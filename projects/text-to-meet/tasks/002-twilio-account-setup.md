@@ -1,7 +1,7 @@
 # Task 002: Twilio account and Messaging Service
 
 **Phase:** 0 (Decisions and setup)
-**Status:** not-started
+**Status:** in-progress (the paid upgrade waits on the owner)
 **Estimated:** 1 hour (owner; Claude can drive the Console in the owner's Chrome)
 **Dependencies:** none
 **Tags:** config, deploy
@@ -16,8 +16,9 @@ and messaging is limited to the US and Canada (spec FR-01).
 
 The account is still a trial. A trial account cannot complete Toll-Free
 Verification or text unverified phones, so the upgrade comes first. The
-webhook URL is not set here; it is set in task 041 so no real text reaches
-the route before go-live.
+plan set the webhook URL in task 041; it was set here instead (see
+Progress), which is safe because the route answers 404 until `SMS_MODE` is
+set.
 
 ## Steps
 
@@ -46,12 +47,35 @@ the route before go-live.
 ## Acceptance Criteria
 
 - [ ] Account is paid
-- [ ] Messaging Service exists with the number, Advanced Opt-Out on, HELP
+- [x] Messaging Service exists with the number, Advanced Opt-Out on, HELP
       text identical to `HELP_REPLY`
-- [ ] Geo permissions allow only the US and Canada
+- [x] Geo permissions allow only the US and Canada
 - [ ] No webhook URL set yet
 
 ## Notes
 
 The owner signs in to Twilio in their own Chrome; sign-in fails in the
 built-in browser pane. Never write the SIDs or the number into the repo.
+
+### Progress (2026-11-29)
+
+Done in the owner's Chrome, with the owner's go-ahead:
+
+- Toll-Free Verification: the number's Regulatory Information tab shows
+  "Approved on 2026-11-27" (step 6).
+- Messaging Service "Spaarke meeting links" created. The Console has no
+  "Customer care" use case; "Engage in a discussion" is the closest. The
+  toll-free number is its only sender. 10DLC registration skipped: it is for
+  local numbers.
+- Step 4 changed on purpose: incoming messages are set to "Send a webhook",
+  POST, `https://www.spaarke.com/api/sms/inbound`, now rather than in task
+  041. The number had been forwarding texts to Twilio's demo reply URL; the
+  site answers 404 while `SMS_MODE` is unset, so no one gets a reply until
+  go-live. The URL matches `SMS_WEBHOOK_URL` exactly (checked by the
+  website-MEET-SMS session too).
+- Advanced Opt-Out turned on (one-way; owner approved). The HELP and INFO
+  reply is `HELP_REPLY`, compared character for character before saving
+  (162 characters). STOP and START keep Twilio's standard replies.
+- Geo permissions: 2 of 237 countries on, the US and Canada. No change.
+- Left: step 1, the upgrade to a paid account (the owner's billing step).
+  The Console still shows the trial balance.
