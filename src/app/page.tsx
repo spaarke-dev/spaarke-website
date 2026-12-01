@@ -1,34 +1,63 @@
 import type { Metadata } from "next";
+import { preconnect, preload } from "react-dom";
+import { AudienceProvider } from "@/components/services/audience";
+import { isAudience } from "@/components/services/audience-types";
 import {
-  Hero,
-  GapStats,
-  ExistingSystems,
-  LOIDiagram,
-  MicrosoftNative,
-  Closing,
-} from "@/components/sections";
+  AiPlatform,
+  Capacity,
+  HomeClosing,
+  HomeHero,
+  LegacySystems,
+  Model,
+  NetworkTeaser,
+  Shift,
+  Writing,
+} from "@/components/home/HomeR2";
+import { homeHeroMedia } from "@/content/home/r2";
 
-// SSR per request so the Hero's TakeTourCTAs receives a runtime-resolved
-// RECAPTCHA_SITE_KEY (Azure SWA app settings are runtime-only — at build
-// time on GH Actions the env var is empty, which produced empty tokens
-// and CAPTCHA_FAILED on submit).
+// Rendered per request: the hero clip is picked on the server (as on
+// /services) and `?audience=` is read for the first paint.
 export const dynamic = "force-dynamic";
 
+const description =
+  "Spaarke delivers managed legal operations on its Legal Operations Intelligence platform: everything other than the lawyering, for law firms and corporate legal departments, in the AI platform your organization chooses.";
+
 export const metadata: Metadata = {
-  title: "Spaarke — Legal Operations Intelligence platform",
-  description:
-    "The shared platform for legal departments, business stakeholders, and outside counsel. It integrates and extends a legal team's core systems and runs where legal teams already work.",
+  title: { absolute: "Spaarke: Legal Operations Intelligence and managed legal operations" },
+  description,
 };
 
-export default function Home() {
+function pickHeroClip(count: number): number | null {
+  return count ? Math.floor(Math.random() * count) : null;
+}
+
+type Props = { searchParams: Promise<{ audience?: string | string[]; hero?: string | string[] }> };
+
+/** Home, release 2 (2026-11-30). Copy: src/content/home/r2.ts. */
+export default async function Home({ searchParams }: Props) {
+  const sp = await searchParams;
+  const raw = sp.audience;
+  // Local preview of product video options (HeroPreview); never on in production.
+  const preview = process.env.NODE_ENV !== "production" && typeof sp.hero === "string" ? sp.hero : undefined;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const fromUrl = isAudience(value);
+  const { videos } = homeHeroMedia;
+  const heroClip = pickHeroClip(videos.length);
+  if (heroClip != null) {
+    preconnect(new URL(videos[heroClip].src).origin);
+    preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
+  }
   return (
-    <>
-      <Hero />
-      <GapStats />
-      <ExistingSystems />
-      <LOIDiagram />
-      <MicrosoftNative />
-      <Closing recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""} />
-    </>
+    <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
+      <HomeHero clip={heroClip} preview={preview} />
+      <Shift />
+      <LegacySystems />
+      <Model />
+      <AiPlatform />
+      <Capacity />
+      <Writing />
+      <NetworkTeaser />
+      <HomeClosing />
+    </AudienceProvider>
   );
 }

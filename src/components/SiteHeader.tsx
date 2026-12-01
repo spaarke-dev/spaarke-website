@@ -80,7 +80,7 @@ export default function SiteHeader() {
                   <Link
                     href={link.href}
                     aria-current={active ? "page" : undefined}
-                    className={`font-display relative text-[15px] font-medium transition-colors ${
+                    className={`font-display relative whitespace-nowrap text-[15px] font-medium transition-colors ${
                       active ? "text-fg" : "text-fg-mid hover:text-fg"
                     }`}
                   >
