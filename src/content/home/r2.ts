@@ -28,16 +28,31 @@ import { hero as servicesHero } from "@/app/services/content";
 
 export type Source = { label: string; verify?: boolean };
 
-/** Same licensed clips as the Services hero (indices into its list), as a
- *  stand-in until the operator-at-a-monitor composites are licensed. */
-export const heroClipIndices = [4, 2];
+/**
+ * Home hero rotation (owner, 2026-12-01): a product screen walkthrough, then
+ * a person, then a walkthrough, then the next person, looping. The people are
+ * the five licensed Services hero clips, 8 seconds each. The walkthroughs are
+ * rendered from app screenshots with synthetic data (names in the invoices
+ * come from the e-billing synthetic invoice set) and served from Azure blob
+ * storage like the Services clips: system-N.mp4 (1280x720),
+ * system-N-sm.mp4 (640x360, phones) and system-N.jpg (first frame). The
+ * folder is versioned with a one-year immutable cache: to change a clip,
+ * upload to a new folder (v2). More functional scenes, in light and dark,
+ * are planned for the next release.
+ */
+const HOME_HERO = "https://stspaarkewebsite.blob.core.windows.net/videos/home/hero/v1";
 
-/** The home hero's clip set (a subset of the Services hero clips). */
+const systemClips = [
+  { src: `${HOME_HERO}/system-1.mp4`, small: `${HOME_HERO}/system-1-sm.mp4`, poster: `${HOME_HERO}/system-1.jpg`, focus: "50% 40%" },
+];
+
 export const homeHeroMedia = {
-  ...servicesHero.media,
-  videos: heroClipIndices.map((i) => servicesHero.media.videos[i]).filter(Boolean),
-  /** All five Services clips, for the people-and-product rotation. */
-  all: servicesHero.media.videos,
+  fallbackImage: servicesHero.media.fallbackImage,
+  fallbackFocus: servicesHero.media.fallbackFocus,
+  clips: servicesHero.media.videos.flatMap((person, i) => [
+    systemClips[i % systemClips.length],
+    { ...person, max: 8 },
+  ]),
 };
 
 export const homeHero = {

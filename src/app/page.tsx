@@ -15,8 +15,7 @@ import {
 } from "@/components/home/HomeR2";
 import { homeHeroMedia } from "@/content/home/r2";
 
-// Rendered per request: the hero clip is picked on the server (as on
-// /services) and `?audience=` is read for the first paint.
+// Rendered per request: `?audience=` is read for the first paint.
 export const dynamic = "force-dynamic";
 
 const description =
@@ -27,29 +26,22 @@ export const metadata: Metadata = {
   description,
 };
 
-function pickHeroClip(count: number): number | null {
-  return count ? Math.floor(Math.random() * count) : null;
-}
-
-type Props = { searchParams: Promise<{ audience?: string | string[]; hero?: string | string[] }> };
+type Props = { searchParams: Promise<{ audience?: string | string[] }> };
 
 /** Home, release 2 (2026-11-30). Copy: src/content/home/r2.ts. */
 export default async function Home({ searchParams }: Props) {
-  const sp = await searchParams;
-  const raw = sp.audience;
-  // Local preview of product video options (HeroPreview); never on in production.
-  const preview = process.env.NODE_ENV !== "production" && typeof sp.hero === "string" ? sp.hero : undefined;
+  const raw = (await searchParams).audience;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const fromUrl = isAudience(value);
-  const { videos } = homeHeroMedia;
-  const heroClip = pickHeroClip(videos.length);
-  if (heroClip != null) {
-    preconnect(new URL(videos[heroClip].src).origin);
-    preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
+  // The rotation always opens on its first clip: fetch that poster early.
+  const first = homeHeroMedia.clips[0];
+  if (first) {
+    preconnect(new URL(first.src).origin);
+    preload(first.poster, { as: "image", fetchPriority: "high" });
   }
   return (
     <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
-      <HomeHero clip={heroClip} preview={preview} />
+      <HomeHero />
       <Shift />
       <LegacySystems />
       <Model />
