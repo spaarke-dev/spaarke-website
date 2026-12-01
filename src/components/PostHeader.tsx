@@ -13,6 +13,9 @@ export default function PostHeader({ post }: PostHeaderProps) {
     year: "numeric",
     month: "long",
     day: "numeric",
+    // Frontmatter dates are calendar days: format in UTC so the server
+    // (UTC) and a visitor west of UTC render the same day.
+    timeZone: "UTC",
   });
 
   return (
