@@ -36,10 +36,6 @@ export const homeHeroMedia = {
 };
 
 export const homeHero = {
-  eyebrow: {
-    firm: "Spaarke for law firms",
-    corporate: "Spaarke for legal departments",
-  } satisfies ByAudience<string>,
   hook: {
     firm: "Get back to being a lawyer.",
     corporate: "Manage legal like a business.",

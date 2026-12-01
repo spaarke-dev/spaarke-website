@@ -109,7 +109,7 @@ function Check({ color }: { color: string }) {
 /* ------------------------------------------------------------------ */
 
 /**
- * The home hero is centered over a full-width video (owner, 2026-11-30):
+ * The home hero is centered and top-aligned over a full-width video (owner, 2026-11-30):
  * home's title block is centered, supporting pages keep the left layout.
  */
 export function HomeHero({ clip }: { clip: number | null }) {
@@ -136,22 +136,23 @@ export function HomeHero({ clip }: { clip: number | null }) {
         />
       </div>
 
-      <div className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-center px-[var(--spacing-shell-x)]" style={{ minHeight: "inherit" }}>
-        <div className="mx-auto flex max-w-5xl flex-col items-center py-[clamp(56px,9vh,110px)] text-center">
+      <div className="relative z-10 mx-auto max-w-[1440px] px-[var(--spacing-shell-x)]">
+        {/* Top-aligned (owner, 2026-11-30). On wider screens each headline phrase
+            and the lead hold one line; the detail wraps to the lead's width (two lines). */}
+        <div className="mx-auto flex w-full flex-col items-center pt-[clamp(48px,9vh,112px)] pb-16 text-center">
           <Flip className="flex flex-col items-center">
-            <Eyebrow>{homeHero.eyebrow[audience]}</Eyebrow>
             <h1
-              className="font-display text-fg mt-6 text-balance"
-              style={{ fontSize: "clamp(48px, 6.4vw, 100px)", lineHeight: 0.98, letterSpacing: "-0.025em", fontWeight: 600 }}
+              className="font-display text-fg"
+              style={{ fontSize: "clamp(40px, 5.2vw, 88px)", lineHeight: 1.02, letterSpacing: "-0.025em", fontWeight: 600 }}
             >
-              {homeHero.hook[audience]}
-              <br />
-              <span className="text-fg-mid">{homeHero.category}</span>
+              <span className="block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
+              <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.category}</span>
             </h1>
-            <div className="mt-8 max-w-3xl">
-              <Lede className="text-balance">
-                <span className="text-fg">{homeHero.lead}</span> {homeHero.detail[audience]}
+            <div className="mt-8 flex max-w-3xl flex-col items-center gap-3 lg:w-fit lg:max-w-none">
+              <Lede className="text-balance lg:whitespace-nowrap">
+                <span className="text-fg">{homeHero.lead}</span>
               </Lede>
+              <Lede className="text-balance lg:w-0 lg:min-w-[116%]">{homeHero.detail[audience]}</Lede>
             </div>
           </Flip>
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
