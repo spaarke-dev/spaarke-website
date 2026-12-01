@@ -5,9 +5,10 @@
  * Law Firm | Corporate choice. Copy lives in src/content/home/r2.ts.
  */
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
-import { Button, Eyebrow, Lede, SectionHead, Shell } from "@/components/primitives";
+import { Button, Eyebrow, SectionHead, Shell } from "@/components/primitives";
+import dynamic from "next/dynamic";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { HeroMedia } from "@/components/services/HeroMedia";
 import { Flip, useAudience } from "@/components/services/audience";
@@ -24,6 +25,10 @@ import {
   writing,
   type Source,
 } from "@/content/home/r2";
+
+// Local preview only (see HeroPreview); loaded on demand so it stays out of
+// the production bundle.
+const HeroPreview = dynamic(() => import("./HeroPreview").then((m) => m.HeroPreview));
 
 const BLUE = "#5078DC";
 const GLOW =
@@ -68,11 +73,6 @@ function Cite({ source, className }: { source: Source; className?: string }) {
   return (
     <p className={["font-mono-display text-fg-low text-[11px] tracking-wide", className].filter(Boolean).join(" ")}>
       {source.label}
-      {source.verify ? (
-        <span className="ml-2 rounded-sm bg-[rgba(214,150,30,0.18)] px-1.5 py-0.5 text-[10px] uppercase text-[#8a5a00] tone-light:text-[#8a5a00]">
-          verify
-        </span>
-      ) : null}
     </p>
   );
 }
@@ -109,63 +109,79 @@ function Check({ color }: { color: string }) {
 /* ------------------------------------------------------------------ */
 
 /**
- * The home hero is centered and top-aligned over a full-width video (owner, 2026-11-30):
- * home's title block is centered, supporting pages keep the left layout.
+ * Home hero (owner, 2026-11-30): the video fills the first screen and the
+ * title sits centered at the bottom: the category, the hook and the two
+ * buttons. The hero is sized to the visible area under the sticky header and
+ * the announcement bar, so the title is in view at any resolution. Supporting
+ * pages keep the left title layout.
  */
-export function HomeHero({ clip }: { clip: number | null }) {
+export function HomeHero({ clip, preview }: { clip: number | null; preview?: string }) {
   const { audience } = useAudience();
-  return (
-    <section data-tone="dark" className="bg-bg text-fg relative isolate overflow-hidden" style={{ minHeight: "92vh" }}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-        <HeroMedia clip={clip} media={homeHeroMedia} fullBleed />
-        {/* Even dim over the whole frame, darker behind the centered text. */}
-        <div className="absolute inset-0 bg-[rgba(10,10,10,0.55)]" />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(ellipse 60% 55% at 50% 50%, rgba(10,10,10,0.6) 0%, rgba(10,10,10,0.35) 55%, rgba(10,10,10,0) 100%)",
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0) 18%, rgba(10,10,10,0) 70%, #0a0a0a 100%)",
-          }}
-        />
-      </div>
+  const ref = useRef<HTMLElement | null>(null);
+  const [height, setHeight] = useState<number | null>(null);
 
-      <div className="relative z-10 mx-auto max-w-[1440px] px-[var(--spacing-shell-x)]">
-        {/* Top-aligned (owner, 2026-11-30). On wider screens each headline phrase
-            and the lead hold one line; the detail wraps to the lead's width (two lines). */}
-        <div className="mx-auto flex w-full flex-col items-center pt-[clamp(48px,9vh,112px)] pb-16 text-center">
-          <Flip className="flex flex-col items-center">
-            <h1
-              className="font-display text-fg"
-              style={{ fontSize: "clamp(40px, 5.2vw, 88px)", lineHeight: 1.02, letterSpacing: "-0.025em", fontWeight: 600 }}
-            >
-              <span className="block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
-              <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.category}</span>
-            </h1>
-            <div className="mt-8 flex max-w-3xl flex-col items-center gap-3 lg:w-fit lg:max-w-none">
-              <Lede className="text-balance lg:whitespace-nowrap">
-                <span className="text-fg">{homeHero.lead}</span>
-              </Lede>
-              <Lede className="text-balance lg:w-0 lg:min-w-[116%]">{homeHero.detail[audience]}</Lede>
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    // Visible height below whatever sits above the hero (bar + sticky header).
+    const fit = () => {
+      const top = el.getBoundingClientRect().top + window.scrollY;
+      setHeight(Math.max(480, window.innerHeight - top));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.body);
+    return () => {
+      window.removeEventListener("resize", fit);
+      ro.disconnect();
+    };
+  }, []);
+
+  return (
+    <>
+      <section
+        ref={ref}
+        data-tone="dark"
+        className="bg-bg text-fg relative isolate flex h-[calc(100svh-118px)] min-h-[480px] flex-col overflow-hidden md:h-[calc(100svh-138px)]"
+        style={height ? { height } : undefined}
+      >
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+          {preview ? <HeroPreview mode={preview} /> : <HeroMedia clip={clip} media={homeHeroMedia} fullBleed />}
+          {/* Light dim so the video reads; dark at the bottom behind the title. */}
+          <div className="absolute inset-0 bg-[rgba(10,10,10,0.2)]" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(180deg, rgba(10,10,10,0.45) 0%, rgba(10,10,10,0) 16%, rgba(10,10,10,0) 42%, rgba(10,10,10,0.78) 72%, #0a0a0a 100%)",
+            }}
+          />
+        </div>
+
+        <div className="relative z-10 mx-auto mt-auto w-full max-w-[1440px] px-[var(--spacing-shell-x)] pb-[clamp(28px,6vh,72px)]">
+          <div className="flex flex-col items-center text-center">
+            <Flip className="flex flex-col items-center">
+              <h1
+                className="font-display text-fg"
+                style={{ fontSize: "clamp(38px, min(5.2vw, 8.5vh), 88px)", lineHeight: 1.02, letterSpacing: "-0.025em", fontWeight: 600 }}
+              >
+                <span className="mb-[10px] block text-balance md:whitespace-nowrap">{homeHero.category}</span>
+                <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
+              </h1>
+            </Flip>
+            <div className="mt-[clamp(20px,4vh,40px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+              <Button variant="primary" href={homeHero.primaryCta.href}>
+                {homeHero.primaryCta.label}
+              </Button>
+              <Button variant="text" href={homeHero.secondaryCta.href} arrow>
+                {homeHero.secondaryCta.label}
+              </Button>
             </div>
-          </Flip>
-          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-            <Button variant="primary" href={homeHero.primaryCta.href}>
-              {homeHero.primaryCta.label}
-            </Button>
-            <Button variant="text" href={homeHero.secondaryCta.href} arrow>
-              {homeHero.secondaryCta.label}
-            </Button>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
 

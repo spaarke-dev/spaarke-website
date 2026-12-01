@@ -7,17 +7,20 @@
  * - Spaarke is a technology-first managed legal operations solution.
  *   Managed legal operations is "everything other than the lawyering"; the
  *   Management Services Organization (MSO) is the legal structure.
- * - Hero: the hook first, then "Legal Operations Intelligence", then
- *   "A unified platform that delivers managed legal operations and AI-native
- *   technology". "AI-native" is approved (brand-positioning.md, section 5).
+ * - Hero (revised 2026-11-30): "Legal Operations Intelligence." first, the
+ *   hook second, then the calls to action, at the bottom over a rotation of
+ *   people clips and product screen walkthroughs (not composited into a
+ *   scene). The tagline "A unified platform ..." left the hero; it is kept
+ *   below to reuse elsewhere. "AI-native" is approved (brand-positioning.md,
+ *   section 5).
  * - Primary call to action: "Get started".
  * - Works in the organization's AI platform of choice; Spaarke provides the
  *   system of record.
  *
  * Evidence: C:\code_files\spaarke-research\2026-11-home-r2\r2-research.md
  * (private archive). Figures marked `verify` came from secondary or vendor
- * sources and must be checked at the primary source, or dropped, before
- * launch.
+ * sources and are still to be checked at the primary source; the owner chose
+ * on 2026-11-30 to publish them meanwhile (the flag is not shown on the page).
  */
 
 import type { ByAudience } from "@/components/services/audience-types";
@@ -33,6 +36,8 @@ export const heroClipIndices = [4, 2];
 export const homeHeroMedia = {
   ...servicesHero.media,
   videos: heroClipIndices.map((i) => servicesHero.media.videos[i]).filter(Boolean),
+  /** All five Services clips, for the people-and-product rotation. */
+  all: servicesHero.media.videos,
 };
 
 export const homeHero = {
@@ -41,6 +46,8 @@ export const homeHero = {
     corporate: "Manage legal like a business.",
   } satisfies ByAudience<string>,
   category: "Legal Operations Intelligence.",
+  /** The lead and detail are not shown on the home page since 2026-11-30;
+   *  kept to reuse elsewhere. */
   lead: "A unified platform that delivers managed legal operations and AI-native technology.",
   detail: {
     firm: "Spaarke runs everything other than the lawyering, from intake and matters to billing, documents and AI, so your lawyers spend their time on clients and the law.",
@@ -154,7 +161,7 @@ export const legacySystems = {
     corporate: "What a typical legal department runs",
   } satisfies ByAudience<string>,
   stackSource: {
-    firm: { label: "Typical stack; no audited count" },
+    firm: { label: "Illustrative" },
     corporate: { label: "Adoption: CLOC State of the Industry, 2025" },
   } satisfies ByAudience<Source>,
   stack: {
@@ -298,8 +305,8 @@ export const aiPlatform = {
   title: "Works in the AI platform your organization chooses.",
   intro:
     "Organizations are standardizing on one enterprise AI platform, and legal teams are building around the one their company chose. Spaarke works there, in Microsoft 365 Copilot, ChatGPT, Claude and others, and supplies what none of them has on its own: the legal team's system of record.",
-  /** Owner to confirm what ships today for ChatGPT and Claude before launch. */
-  surfaces: ["Microsoft 365 Copilot", "ChatGPT", "Claude", "Gemini"],
+  /** Owner confirmed this list on 2026-11-30. */
+  surfaces: ["Microsoft 365 Copilot", "ChatGPT", "Claude"],
   ownAgents: "Your own agents",
   surfacesLabel: "Where your people ask and act",
   governed: {

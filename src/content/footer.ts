@@ -1,5 +1,5 @@
 /**
- * Site footer — brand block + minimal site links + Our Partners
+ * Site footer: brand block + minimal site links + Our Partners
  * panel + social icon row.
  */
 
@@ -57,7 +57,7 @@ export const footerContent: FooterContent = {
   ],
   partnersPanel: {
     heading: "Our partners",
-    body: "We work alongside a growing network of design and engineering partners who help build, deploy, and operate Spaarke for our customers.",
+    body: "We work alongside technology partners who help build, deploy, and operate Spaarke for our customers.",
     partners: [
       {
         name: "Spark Labs",

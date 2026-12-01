@@ -23,7 +23,7 @@ const description =
   "Spaarke delivers managed legal operations on its Legal Operations Intelligence platform: everything other than the lawyering, for law firms and corporate legal departments, in the AI platform your organization chooses.";
 
 export const metadata: Metadata = {
-  title: "Spaarke: Legal Operations Intelligence and managed legal operations",
+  title: { absolute: "Spaarke: Legal Operations Intelligence and managed legal operations" },
   description,
 };
 
@@ -31,11 +31,14 @@ function pickHeroClip(count: number): number | null {
   return count ? Math.floor(Math.random() * count) : null;
 }
 
-type Props = { searchParams: Promise<{ audience?: string | string[] }> };
+type Props = { searchParams: Promise<{ audience?: string | string[]; hero?: string | string[] }> };
 
 /** Home, release 2 (2026-11-30). Copy: src/content/home/r2.ts. */
 export default async function Home({ searchParams }: Props) {
-  const raw = (await searchParams).audience;
+  const sp = await searchParams;
+  const raw = sp.audience;
+  // Local preview of product video options (HeroPreview); never on in production.
+  const preview = process.env.NODE_ENV !== "production" && typeof sp.hero === "string" ? sp.hero : undefined;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const fromUrl = isAudience(value);
   const { videos } = homeHeroMedia;
@@ -46,7 +49,7 @@ export default async function Home({ searchParams }: Props) {
   }
   return (
     <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
-      <HomeHero clip={heroClip} />
+      <HomeHero clip={heroClip} preview={preview} />
       <Shift />
       <LegacySystems />
       <Model />
