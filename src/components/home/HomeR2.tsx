@@ -8,9 +8,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { Button, Eyebrow, SectionHead, Shell } from "@/components/primitives";
-import dynamic from "next/dynamic";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
-import { HeroMedia } from "@/components/services/HeroMedia";
+import { HeroRotation } from "./HeroRotation";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   aiPlatform,
@@ -26,9 +25,6 @@ import {
   type Source,
 } from "@/content/home/r2";
 
-// Local preview only (see HeroPreview); loaded on demand so it stays out of
-// the production bundle.
-const HeroPreview = dynamic(() => import("./HeroPreview").then((m) => m.HeroPreview));
 
 const BLUE = "#5078DC";
 const GLOW =
@@ -115,7 +111,7 @@ function Check({ color }: { color: string }) {
  * the announcement bar, so the title is in view at any resolution. Supporting
  * pages keep the left title layout.
  */
-export function HomeHero({ clip, preview }: { clip: number | null; preview?: string }) {
+export function HomeHero() {
   const { audience } = useAudience();
   const ref = useRef<HTMLElement | null>(null);
   const [height, setHeight] = useState<number | null>(null);
@@ -147,7 +143,7 @@ export function HomeHero({ clip, preview }: { clip: number | null; preview?: str
         style={height ? { height } : undefined}
       >
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-          {preview ? <HeroPreview mode={preview} /> : <HeroMedia clip={clip} media={homeHeroMedia} fullBleed />}
+          <HeroRotation clips={homeHeroMedia.clips} fallbackImage={homeHeroMedia.fallbackImage} fallbackFocus={homeHeroMedia.fallbackFocus} />
           {/* Light dim so the video reads; dark at the bottom behind the title. */}
           <div className="absolute inset-0 bg-[rgba(10,10,10,0.2)]" />
           <div
