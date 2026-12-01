@@ -43,7 +43,7 @@ export const footerContent: FooterContent = {
       alt: "Spaarke",
     },
     positioning:
-      "The shared platform for legal — built on Microsoft 365.",
+      "Legal Operations Intelligence and managed legal operations for law firms and legal departments.",
   },
   columns: [
     {

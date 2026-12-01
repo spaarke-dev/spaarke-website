@@ -21,8 +21,15 @@ import { hero } from "@/app/services/content";
  * load, the component shows the fallback photo. Under reduced motion the
  * video stays paused on its first frame.
  */
-export function HeroMedia({ clip }: { clip: number | null }) {
-  const { videos, fallbackImage, fallbackFocus, interim } = hero.media;
+export function HeroMedia({
+  clip,
+  media = hero.media,
+}: {
+  clip: number | null;
+  /** The clip set; defaults to the Services hero's. The home page passes its own subset. */
+  media?: typeof hero.media;
+}) {
+  const { videos, fallbackImage, fallbackFocus, interim } = media;
   const ref = useRef<HTMLVideoElement | null>(null);
   const video = clip == null ? null : (videos[clip] ?? null);
   const [failed, setFailed] = useState(video == null);
