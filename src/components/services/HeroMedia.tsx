@@ -24,8 +24,11 @@ import { hero } from "@/app/services/content";
 export function HeroMedia({
   clip,
   media = hero.media,
+  fullBleed = false,
 }: {
   clip: number | null;
+  /** Fill the whole hero (home's centered layout) instead of the right two-thirds. */
+  fullBleed?: boolean;
   /** The clip set; defaults to the Services hero's. The home page passes its own subset. */
   media?: typeof hero.media;
 }) {
@@ -57,14 +60,14 @@ export function HeroMedia({
   }, [video]);
 
   return (
-    <div className="absolute inset-0 lg:left-auto lg:w-[68%]">
+    <div className={fullBleed ? "absolute inset-0" : "absolute inset-0 lg:left-auto lg:w-[68%]"}>
       {failed ? (
         <Image
           src={fallbackImage}
           alt=""
           fill
           priority
-          sizes="(min-width: 1024px) 68vw, 100vw"
+          sizes={fullBleed ? "100vw" : "(min-width: 1024px) 68vw, 100vw"}
           className="object-cover"
           style={{ objectPosition: fallbackFocus }}
         />

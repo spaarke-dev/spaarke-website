@@ -108,18 +108,23 @@ function Check({ color }: { color: string }) {
 /* Hero                                                                */
 /* ------------------------------------------------------------------ */
 
+/**
+ * The home hero is centered over a full-width video (owner, 2026-11-30):
+ * home's title block is centered, supporting pages keep the left layout.
+ */
 export function HomeHero({ clip }: { clip: number | null }) {
   const { audience } = useAudience();
   return (
     <section data-tone="dark" className="bg-bg text-fg relative isolate overflow-hidden" style={{ minHeight: "92vh" }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-        <HeroMedia clip={clip} media={homeHeroMedia} />
-        <div className="absolute inset-0 bg-[rgba(10,10,10,0.72)] lg:hidden" />
+        <HeroMedia clip={clip} media={homeHeroMedia} fullBleed />
+        {/* Even dim over the whole frame, darker behind the centered text. */}
+        <div className="absolute inset-0 bg-[rgba(10,10,10,0.55)]" />
         <div
-          className="absolute inset-0 hidden lg:block"
+          className="absolute inset-0"
           style={{
             background:
-              "linear-gradient(90deg, #0a0a0a 0%, rgba(10,10,10,0.96) 32%, rgba(10,10,10,0.72) 46%, rgba(10,10,10,0.38) 62%, rgba(10,10,10,0.22) 80%, rgba(10,10,10,0.22) 100%)",
+              "radial-gradient(ellipse 60% 55% at 50% 50%, rgba(10,10,10,0.6) 0%, rgba(10,10,10,0.35) 55%, rgba(10,10,10,0) 100%)",
           }}
         />
         <div
@@ -129,12 +134,11 @@ export function HomeHero({ clip }: { clip: number | null }) {
               "linear-gradient(180deg, rgba(10,10,10,0.55) 0%, rgba(10,10,10,0) 18%, rgba(10,10,10,0) 70%, #0a0a0a 100%)",
           }}
         />
-        <div className="absolute inset-0" style={{ background: GLOW }} />
       </div>
 
-      <div className="relative z-10 mx-auto flex max-w-[1440px] items-center px-[var(--spacing-shell-x)]" style={{ minHeight: "inherit" }}>
-        <div className="max-w-3xl py-[clamp(56px,9vh,110px)]">
-          <Flip>
+      <div className="relative z-10 mx-auto flex max-w-[1440px] items-center justify-center px-[var(--spacing-shell-x)]" style={{ minHeight: "inherit" }}>
+        <div className="mx-auto flex max-w-5xl flex-col items-center py-[clamp(56px,9vh,110px)] text-center">
+          <Flip className="flex flex-col items-center">
             <Eyebrow>{homeHero.eyebrow[audience]}</Eyebrow>
             <h1
               className="font-display text-fg mt-6 text-balance"
@@ -144,13 +148,13 @@ export function HomeHero({ clip }: { clip: number | null }) {
               <br />
               <span className="text-fg-mid">{homeHero.category}</span>
             </h1>
-            <div className="mt-8 max-w-2xl">
-              <Lede>
+            <div className="mt-8 max-w-3xl">
+              <Lede className="text-balance">
                 <span className="text-fg">{homeHero.lead}</span> {homeHero.detail[audience]}
               </Lede>
             </div>
           </Flip>
-          <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
             <Button variant="primary" href={homeHero.primaryCta.href}>
               {homeHero.primaryCta.label}
             </Button>
