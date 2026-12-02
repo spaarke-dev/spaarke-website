@@ -20,7 +20,10 @@ import type { Capability } from "@/content/home/capabilities";
  * size never exceeds source dimensions, so pixels stay crisp.
  */
 export function CapabilityModule({ capability }: { capability: Capability }) {
-  const [activeId, setActiveId] = useState(capability.features[0]?.id ?? "");
+  // A module with a product loop opens on that feature.
+  const [activeId, setActiveId] = useState(
+    (capability.features.find((f) => f.video) ?? capability.features[0])?.id ?? "",
+  );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [isInView, setIsInView] = useState(false);
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -94,26 +97,31 @@ export function CapabilityModule({ capability }: { capability: Capability }) {
                 style={{
                   border: "1px solid rgba(10,10,10,0.10)",
                   backgroundColor: "#ffffff",
-                  aspectRatio: "4 / 3",
+                  // Product loops are 16:10 recordings; screenshots keep 4:3.
+                  aspectRatio: active.video ? "16 / 10" : "4 / 3",
                   // Screens keep a light shadow so they read as screens;
                   // lighter than before to match the Services frames.
                   boxShadow:
                     "0 12px 32px -12px rgba(15, 23, 42, 0.14), 0 1px 2px rgba(15, 23, 42, 0.05)",
                 }}
               >
-                <Image
-                  key={active?.id}
-                  src={active.screenshot.image}
-                  alt={active.screenshot.alt}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 600px"
-                  placeholder="blur"
-                  className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
-                  style={{
-                    objectFit: "cover",
-                    objectPosition: "left top",
-                  }}
-                />
+                {active.video ? (
+                  <FeatureVideo key={active.id} video={active.video} label={active.screenshot.alt} />
+                ) : (
+                  <Image
+                    key={active?.id}
+                    src={active.screenshot.image}
+                    alt={active.screenshot.alt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 600px"
+                    placeholder="blur"
+                    className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300"
+                    style={{
+                      objectFit: "cover",
+                      objectPosition: "left top",
+                    }}
+                  />
+                )}
               </div>
 
               {/* Pagination dots — one per feature, current is filled
@@ -219,5 +227,47 @@ export function CapabilityModule({ capability }: { capability: Capability }) {
         </div>
       </Shell>
     </section>
+  );
+}
+
+/**
+ * A feature's product loop: muted, looping, played only while on screen.
+ * Phones get the 640-wide copy. Under reduced motion it stays on its poster.
+ */
+function FeatureVideo({
+  video,
+  label,
+}: {
+  video: NonNullable<Capability["features"][number]["video"]>;
+  label: string;
+}) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.src = window.matchMedia("(max-width: 640px)").matches ? video.small : video.src;
+    if (reduce || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) el.play().catch(() => {});
+        else el.pause();
+      },
+      { threshold: 0.25 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [video]);
+  return (
+    <video
+      ref={ref}
+      poster={video.poster}
+      muted
+      loop
+      playsInline
+      preload="metadata"
+      aria-label={label}
+      className="absolute inset-0 h-full w-full object-cover object-left-top"
+    />
   );
 }

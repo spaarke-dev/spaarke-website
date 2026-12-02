@@ -51,6 +51,11 @@ export type CapabilityFeature = {
     image: StaticImageData;
     alt: string;
   };
+  /**
+   * Optional product loop shown in place of the screenshot (muted, looping,
+   * 16:10). The screenshot stays as the poster and the reduced-motion view.
+   */
+  video?: { src: string; small: string; poster: string };
 };
 
 export type Capability = {

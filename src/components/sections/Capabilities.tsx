@@ -7,7 +7,7 @@ import {
   Slab,
 } from "@/components/primitives";
 import { CapabilityModule } from "@/components/sections/CapabilityModule";
-import { capabilitiesContent } from "@/content/home/capabilities";
+import { capabilitiesContent, type Capability } from "@/content/home/capabilities";
 
 type Foundation = typeof capabilitiesContent.foundation;
 
@@ -18,6 +18,8 @@ type CapabilitiesProps = {
   eyebrow?: string;
   /** Optional subtitle / lede beneath the title. */
   subtitle?: ReactNode;
+  /** The modules to show; defaults to every module with every feature. */
+  capabilities?: Capability[];
 };
 
 export function Foundation() {
@@ -31,8 +33,12 @@ export function Foundation() {
   );
 }
 
-export function Capabilities({ title, subtitle, eyebrow = "Capabilities" }: CapabilitiesProps = {}) {
-  const { capabilities } = capabilitiesContent;
+export function Capabilities({
+  title,
+  subtitle,
+  eyebrow = "Capabilities",
+  capabilities = capabilitiesContent.capabilities,
+}: CapabilitiesProps = {}) {
   const hasHeader = Boolean(title || subtitle);
 
   return (

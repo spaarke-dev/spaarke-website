@@ -75,8 +75,9 @@ export function DeploymentModels() {
               their environment, with limited visibility or control.
             </Lede>
             <Lede className="w-full">
-              Spaarke is the only legal SaaS solution that offers the option of
-              fully hosted or customer-tenant deployment.
+              Spaarke offers both: hosted by Spaarke, or deployed in your own
+              Microsoft 365 tenant, where your identity, security and audit
+              already apply.
             </Lede>
           </div>
         </div>
