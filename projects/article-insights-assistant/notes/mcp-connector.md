@@ -43,11 +43,13 @@ on-site assistant.
   gets one paragraph pointing at `/ask#connector`. Both answers are
   `no-store` with `Vary: Accept`: on the first preview deploy the edge cached
   the browser answer and served it to a stream request.
-- Every URL the server prints, and the URL on the `/ask` card, comes from the
-  `SITE_URL` app setting through `siteUrl()`. The deployed app sets the apex
-  (`https://spaarke.com`); locally it defaults to `www`. Both hosts serve
-  `/mcp` directly with no redirect, which matters because a redirected POST
-  breaks some MCP clients.
+- Every URL the server prints comes from the `SITE_URL` app setting through
+  `siteUrl()`, read at request time; the deployed app sets the apex
+  (`https://spaarke.com`). The `/ask` page is prerendered, so its card shows
+  the value at build time, where `SITE_URL` is unset and the default `www`
+  applies. Both hosts serve `/mcp` directly with no redirect, which matters
+  because a redirected POST breaks some MCP clients, so the mismatch is
+  cosmetic. Set `SITE_URL` in the build step if the two should agree.
 - CORS is open (`*`), so browser-based MCP clients work. There is no auth: the
   content is already public. There are no cookies and nothing user-specific.
 - `src/lib/mcp/tools.ts` holds the tools as plain functions;
