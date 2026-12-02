@@ -6,9 +6,10 @@ their own assistant can then list, search and read the articles and cite
 spaarke.com URLs. It is the durable version of the "Learn more" prompt links
 (`src/lib/ask-ai.ts`), which stay as they are.
 
-Status: prototype on `feat/mcp-connector`. Not yet tested from claude.ai or
-ChatGPT against a deployed URL, because neither can reach localhost. Do that on
-the PR preview deployment before merging (see "Before launch").
+Status: prototype on `feat/mcp-connector`, deployed to the PR 244 preview
+(`https://ambitious-bay-0fb5bb10f-244.eastus2.1.azurestaticapps.net/mcp`),
+where `npm run mcp:check -- --url` passes. Not yet tested from claude.ai or
+ChatGPT; do that against the preview before merging (see "Before launch").
 
 ## What it serves
 
@@ -39,7 +40,14 @@ on-site assistant.
   and the platform buffers streams anyway. Every tool returns in milliseconds.
 - `GET` with `Accept: text/event-stream` gets 405, which the transport spec
   allows for servers that offer no server-initiated stream. A browser `GET`
-  gets one paragraph pointing at `/ask#connector`.
+  gets one paragraph pointing at `/ask#connector`. Both answers are
+  `no-store` with `Vary: Accept`: on the first preview deploy the edge cached
+  the browser answer and served it to a stream request.
+- Every URL the server prints, and the URL on the `/ask` card, comes from the
+  `SITE_URL` app setting through `siteUrl()`. The deployed app sets the apex
+  (`https://spaarke.com`); locally it defaults to `www`. Both hosts serve
+  `/mcp` directly with no redirect, which matters because a redirected POST
+  breaks some MCP clients.
 - CORS is open (`*`), so browser-based MCP clients work. There is no auth: the
   content is already public. There are no cookies and nothing user-specific.
 - `src/lib/mcp/tools.ts` holds the tools as plain functions;

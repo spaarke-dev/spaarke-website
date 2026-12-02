@@ -1,6 +1,7 @@
 import { checkRateLimit } from "@/lib/rate-limit";
 import { countersAvailable, countInWindow } from "@/lib/insights/rate-limit-durable";
 import { trackEvent } from "@/lib/logger";
+import { siteUrl } from "@/lib/ask-ai";
 
 /**
  * Abuse controls for the public MCP server.
@@ -60,7 +61,7 @@ export async function checkToolCall(
       trackEvent("mcp.rate_limited", { scope: "ip-hour" });
       return {
         allowed: false,
-        message: `The Spaarke library is receiving too many requests from this connection. Try again in ${minutes(hour.retryAfterSeconds)}, or read the articles at https://www.spaarke.com/why-spaarke.`,
+        message: `The Spaarke library is receiving too many requests from this connection. Try again in ${minutes(hour.retryAfterSeconds)}, or read the articles at ${siteUrl()}/why-spaarke.`,
       };
     }
     const day = await countInWindow(PARTITION.day, ipHash, "day");
@@ -68,7 +69,7 @@ export async function checkToolCall(
       trackEvent("mcp.rate_limited", { scope: "ip-day" });
       return {
         allowed: false,
-        message: `The Spaarke library has reached today's request limit for this connection. Try again tomorrow, or read the articles at https://www.spaarke.com/why-spaarke.`,
+        message: `The Spaarke library has reached today's request limit for this connection. Try again tomorrow, or read the articles at ${siteUrl()}/why-spaarke.`,
       };
     }
     return { allowed: true };

@@ -73,7 +73,11 @@ async function main(): Promise<void> {
 
   const list = textOf(await client.callTool({ name: "list_articles", arguments: {} }));
   check("list_articles names every article", articles.every((a) => list.includes(`- ${a.slug} |`)), `${articles.length} articles`);
-  check("list_articles carries absolute article URLs", articles.every((a) => list.includes(articleUrl(a))));
+  // The host comes from the server's SITE_URL, which differs by environment (www
+  // by default locally, the apex on the deployed app), so take it from the list.
+  const base = /https:\/\/[^/\s]+(?=\/why-spaarke\/)/.exec(list)?.[0] ?? "";
+  const urlOf = (a: (typeof articles)[number], anchor?: string) => `${base}${a.url}${anchor ? `#${anchor}` : ""}`;
+  check("list_articles carries absolute article URLs", base !== "" && articles.every((a) => list.includes(urlOf(a))), base);
   check("list_articles is under its cap", list.length <= MAX_INDEX_CHARS, `${list.length} chars`);
 
   let readOk = 0;
@@ -82,8 +86,8 @@ async function main(): Promise<void> {
     const result = await client.callTool({ name: "read_article", arguments: { slug: a.slug } });
     const t = textOf(result);
     largest = Math.max(largest, t.length);
-    const anchorsPresent = a.headings.every((h) => t.includes(`(${articleUrl(a, h.anchor)})`));
-    if (!result.isError && t.includes(`url: ${articleUrl(a)}`) && anchorsPresent && t.length <= MAX_ARTICLE_CHARS + 100) {
+    const anchorsPresent = a.headings.every((h) => t.includes(`(${urlOf(a, h.anchor)})`));
+    if (!result.isError && t.includes(`url: ${urlOf(a)}\n`) && anchorsPresent && t.length <= MAX_ARTICLE_CHARS + 100) {
       readOk += 1;
     } else {
       check(`read_article ${a.slug}`, false, anchorsPresent ? "missing url or over cap" : "a heading has no section URL");

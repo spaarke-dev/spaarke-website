@@ -1,4 +1,5 @@
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { siteUrl } from "@/lib/ask-ai";
 import { hashIp } from "@/lib/ip-hash";
 import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
 import { buildMcpServer, type ToolCallRecord } from "@/lib/mcp/server";
@@ -128,14 +129,17 @@ export async function POST(request: Request): Promise<Response> {
  * URL into a browser, so it gets a sentence on what this is.
  */
 export async function GET(request: Request): Promise<Response> {
+  // Neither answer is cacheable, and both vary by Accept: on the PR 244 preview
+  // the edge cached the browser answer and served it to a stream request.
+  const headers = { "Cache-Control": "no-store", Vary: "Accept", ...CORS };
   if ((request.headers.get("accept") ?? "").includes("text/event-stream")) {
-    return new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS", ...CORS } });
+    return new Response(null, { status: 405, headers: { Allow: "POST, OPTIONS", ...headers } });
   }
   return new Response(
     "This is Spaarke's MCP server, for AI assistants rather than browsers.\n\n" +
-      "Add https://www.spaarke.com/mcp as a custom connector in Claude or ChatGPT, and your assistant can read and cite Spaarke's published articles.\n" +
-      "Instructions: https://www.spaarke.com/ask#connector\n",
-    { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600", ...CORS } },
+      `Add ${siteUrl()}/mcp as a custom connector in Claude or ChatGPT, and your assistant can read and cite Spaarke's published articles.\n` +
+      `Instructions: ${siteUrl()}/ask#connector\n`,
+    { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8", ...headers } },
   );
 }
 
