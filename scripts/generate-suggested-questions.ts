@@ -121,6 +121,8 @@ async function generate(article: CorpusArticle): Promise<string[]> {
 
   const json = raw
     .replace(/\[\[provenance:[a-z]+\]\]/, "")
+    // The answer shape now ends with suggested next questions; they are not part of the JSON.
+    .replace(/^\s*\[\[(?:next|ask)\]\].*$/gm, "")
     .trim()
     .replace(/^```(?:json)?\s*/, "")
     .replace(/\s*```$/, "");

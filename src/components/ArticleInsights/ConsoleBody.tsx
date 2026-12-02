@@ -138,6 +138,7 @@ export function ConsoleBody({
                     onDismissAsk={() => onDismissAsk(assistant.id)}
                     onAnswerAsk={() => onAnswerAsk(assistant.id)}
                     onRetry={onRetry}
+                    isLatest={isLast}
                   />
                 </div>
               )}

@@ -40,6 +40,8 @@ export type AssistantTurn = {
   /** The one question the assistant may ask back. Always skippable. */
   asked: string | null;
   askDismissed: boolean;
+  /** Questions the reader might ask next, offered as chips under a finished answer. */
+  next: string[];
   /** What the assistant is doing before the answer arrives, such as reading an article. */
   activity: string | null;
   status: TurnStatus;
@@ -58,6 +60,7 @@ export function newAssistantTurn(id: string): AssistantTurn {
     provenance: null,
     asked: null,
     askDismissed: false,
+    next: [],
     activity: null,
     status: "waiting",
     error: null,
@@ -102,6 +105,10 @@ export function applyEvent(turn: AssistantTurn, event: InsightsEvent): Assistant
       if (turn.citations.some((c) => `${c.slug}#${c.anchor ?? ""}` === key)) return turn;
       return { ...turn, citations: [...turn.citations, event.citation], status: "streaming" };
     }
+
+    case "next":
+      if (turn.next.includes(event.text) || turn.next.length >= 3) return turn;
+      return { ...turn, next: [...turn.next, event.text] };
 
     case "question":
       return { ...turn, asked: turn.asked ?? event.text, status: "streaming" };

@@ -64,7 +64,7 @@ export type AnswerOutcome = {
 };
 
 /** Sent after the tool results, where the model's attention is. */
-const AFTER_READING = `Read another article only if the question needs it. Otherwise write the answer now, starting with the provenance marker on its own first line, exactly as the instructions say.`;
+const AFTER_READING = `Read another article only if the question needs it. Otherwise write the answer now, starting with the provenance marker on its own first line, exactly as the instructions say. Keep it to about 80 words, 120 at most, however much you read, then the next-question lines.`;
 
 type Block = { type?: string; id?: string; name?: string; input?: unknown; text?: string };
 
