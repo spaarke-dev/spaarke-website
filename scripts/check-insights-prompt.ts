@@ -20,6 +20,8 @@ import {
   INSTRUCTIONS,
 } from "@/lib/insights/prompt";
 import { answerQuestion } from "@/lib/insights/agent";
+import { GUIDE_SECTIONS } from "@/lib/working-with-spaarke";
+import { buildGuideBlock } from "@/lib/insights/prompt";
 import {
   detectInstructionLeak,
   extractQuotations,
@@ -197,6 +199,24 @@ function parserChecks() {
     "an anchor that differs only in punctuation resolves",
     punctuated.citations[0]?.citation?.anchor ?? punctuated.citations[0]?.verdict,
   );
+
+  // The Working with Spaarke notes are cited like an article, but each section
+  // resolves to the site page that states it rather than to /why-spaarke.
+  const guide = parseAnswer(
+    "[[provenance:corpus]]\n\nFees are fixed or per unit [[cite:working-with-spaarke#how-fees-work]]. Design partners use it free [[cite:working-with-spaarke#design-partner-program]]. Not a section [[cite:working-with-spaarke#price-list]].",
+  );
+  check(
+    guide.citations[0]?.verdict === "verified" &&
+      guide.citations[0]?.citation?.href === "/services" &&
+      guide.citations[1]?.citation?.href === "/design-partners" &&
+      guide.citations[2]?.verdict === "unknown-anchor",
+    "a Working with Spaarke citation resolves to its page, and an invented section fails",
+    guide.citations.map((c) => c.citation?.href ?? c.verdict).join(", "),
+  );
+  const prefix = buildSystemBlocks()[0].text;
+  const guideMarkers = GUIDE_SECTIONS.every((s) => prefix.includes(`[[cite:working-with-spaarke#${s.anchor}]]`));
+  check(guideMarkers, "the cached prefix carries the Working with Spaarke notes with a marker per section");
+  check(!/\$\s?\d/.test(buildGuideBlock()), "the Working with Spaarke notes carry no price figure");
 }
 
 /**

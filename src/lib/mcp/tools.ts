@@ -1,9 +1,10 @@
 import { allArticles, type CorpusArticle } from "@/lib/corpus";
 import { bodyWithHeadingMarks } from "@/lib/insights/prompt";
 import { siteUrl } from "@/lib/ask-ai";
+import { GUIDE_SECTIONS, GUIDE_SLUG, GUIDE_TITLE, guideMarkdown } from "@/lib/working-with-spaarke";
 
 /**
- * The three tools of the public MCP server at /mcp, as plain functions over the
+ * The tools of the public MCP server at /mcp, as plain functions over the
  * build-time corpus. No SDK and no request here, so the offline check
  * (scripts/check-mcp.mts) can exercise them directly and the route stays thin.
  *
@@ -45,6 +46,7 @@ export function listArticles(): { text: string; count: number; truncated: boolea
   const text = [
     `Spaarke has published ${articles.length} articles. Each line is slug | title | date, then the article's URL and a two-sentence summary.`,
     `Pass a slug to read_article for the full text.`,
+    `For buying Spaarke, how its fees work, getting started or the Design Partner Program, call ${GUIDE_TOOL} instead: the articles do not cover them.`,
     "",
     ...articles.map(indexEntry),
   ].join("\n");
@@ -72,7 +74,7 @@ export function resolveSlug(input: string): CorpusArticle | null {
 }
 
 export type ReadResult =
-  | { found: true; article: CorpusArticle; text: string; truncated: boolean }
+  | { found: true; article: CorpusArticle | null; text: string; truncated: boolean }
   | { found: false; text: string };
 
 /**
@@ -81,6 +83,10 @@ export type ReadResult =
  * canonical URL in place of the assistant's internal citation marker.
  */
 export function readArticle(slug: string): ReadResult {
+  // A model that saw the guide's slug may pass it here; answer rather than refuse.
+  if (slug.trim().toLowerCase() === GUIDE_SLUG) {
+    return { found: true, article: null, text: workingWithSpaarke(), truncated: false };
+  }
   const article = resolveSlug(slug);
   if (!article) {
     return {
@@ -104,6 +110,34 @@ export function readArticle(slug: string): ReadResult {
   const capped = cap(`${head}\n\n${body}\n</article>`, MAX_ARTICLE_CHARS, "article");
   return { found: true, article, text: capped.text, truncated: capped.truncated };
 }
+
+/** The tool that returns the Working with Spaarke guide. */
+export const GUIDE_TOOL = "working_with_spaarke";
+
+/**
+ * working_with_spaarke: how Spaarke is bought, how fees work, how an
+ * engagement starts and the Design Partner Program, from the site's own pages
+ * (src/lib/working-with-spaarke.ts). Each heading is followed by the URL of the
+ * page that says it, which is what the assistant should link.
+ */
+export function workingWithSpaarke(): string {
+  const site = siteUrl();
+  return [
+    `<guide slug="${GUIDE_SLUG}">`,
+    `title: ${GUIDE_TITLE}`,
+    "From Spaarke's own pages. Cite a section with the URL printed after its heading. Never estimate a price: send price, quote, contract and demo requests to the URL in the last section.",
+    "",
+    guideMarkdown({ site, mark: (s) => `(${site}${s.path})` }),
+    "</guide>",
+  ].join("\n");
+}
+
+/** The guide as a search candidate, so a keyword search for "pricing" finds it. */
+const GUIDE_TEXT = GUIDE_SECTIONS.map((s) => `${s.heading} ${s.body}`)
+  .join(" ")
+  .toLowerCase();
+const GUIDE_KEYWORDS =
+  "buy buying purchase price prices pricing fee fees license licence licensing quote pilot trial onboarding partner mso managed";
 
 const STOPWORDS = new Set(
   "a an and are as at be by can do does for from has have how i in is it its of on or our the their this to was what when where which who why with you your spaarke".split(
@@ -154,7 +188,17 @@ export function searchArticles(query: string): { text: string; matches: number }
     .sort((x, y) => y.score - x.score || (y.a.date ?? "").localeCompare(x.a.date ?? ""))
     .slice(0, MAX_SEARCH_RESULTS);
 
+  const guideScore = terms.reduce(
+    (n, t) => n + (GUIDE_KEYWORDS.split(" ").includes(t) ? 5 : 0) + (GUIDE_TEXT.includes(t) ? 1 : 0),
+    0,
+  );
+  const guideLine =
+    guideScore >= 5
+      ? [`- For this, call ${GUIDE_TOOL}: ${GUIDE_TITLE}. It covers ways to buy, how fees work, getting started and the Design Partner Program.`, ""]
+      : [];
+
   if (scored.length === 0) {
+    if (guideLine.length > 0) return { text: guideLine[0], matches: 1 };
     return {
       text: "No article title or summary matches those words. Call list_articles to scan the whole library.",
       matches: 0,
@@ -162,6 +206,7 @@ export function searchArticles(query: string): { text: string; matches: number }
   }
   return {
     text: [
+      ...guideLine,
       `${scored.length} matching article${scored.length === 1 ? "" : "s"}, best first. Read the ones that fit with read_article.`,
       "",
       ...scored.map((s) => indexEntry(s.a)),
@@ -176,4 +221,5 @@ How to use it:
 - Call list_articles (or search_articles with a few keywords) to find the articles that answer the question, then read_article for the full text of the one to three that fit best. Base specific claims, figures and quotations only on text you have read.
 - Cite what you use with the spaarke.com URL that read_article prints: the article URL, or the section URL after a heading. Every answer that draws on the articles should give the reader at least one link.
 - If the articles do not cover something, say so plainly and answer from general knowledge, labeled as such.
-- Pricing, contracts, availability, demos and other commercial questions are not in the articles. Do not guess. Send the reader to ${meetUrl()} to book time with the team.`;
+- For how to buy Spaarke, how its fees work, how an engagement starts, or the Design Partner Program, call working_with_spaarke and link the page each section names. It comes from Spaarke's own pages.
+- Never estimate a price. For a price or quote for the reader's organization, contract terms, security review, availability or a demo, send the reader to ${meetUrl()} to book time with the team.`;

@@ -66,7 +66,11 @@ async function main(): Promise<void> {
 
   const { tools } = await client.listTools();
   const names = tools.map((t) => t.name).sort();
-  check("tools/list has the three tools", names.join(",") === "list_articles,read_article,search_articles", names.join(","));
+  check(
+    "tools/list has the four tools",
+    names.join(",") === "list_articles,read_article,search_articles,working_with_spaarke",
+    names.join(","),
+  );
   check("every tool is marked read-only", tools.every((t) => t.annotations?.readOnlyHint === true));
 
   const articles = allArticles();
@@ -108,6 +112,22 @@ async function main(): Promise<void> {
   check("search_articles finds the ontology article", search.includes("legal-operations-ontology"));
   const none = await client.callTool({ name: "search_articles", arguments: { query: "zzqqxx" } });
   check("search_articles with no match says so", textOf(none).startsWith("No article"));
+
+  const guide = textOf(await client.callTool({ name: "working_with_spaarke", arguments: {} }));
+  check(
+    "working_with_spaarke covers ways to buy, fees, getting started and design partners",
+    ["Two ways to work with Spaarke", "How fees work", "Getting started", "Design Partner Program"].every((h) => guide.includes(h)),
+  );
+  check(
+    "working_with_spaarke links absolute spaarke.com pages and /meet",
+    guide.includes(`(${base}/platform#two-ways)`) && guide.includes(`${base}/meet`) && !/\(\/[a-z]/.test(guide),
+  );
+  check("working_with_spaarke states no price figure", !/\$\s?\d/.test(guide));
+  const pricing = textOf(await client.callTool({ name: "search_articles", arguments: { query: "how does pricing work" } }));
+  check("search_articles points pricing questions at working_with_spaarke", pricing.includes("working_with_spaarke"));
+  const ontologyOnly = textOf(await client.callTool({ name: "search_articles", arguments: { query: "ontology" } }));
+  check("search_articles leaves topical queries alone", !ontologyOnly.includes("working_with_spaarke"));
+  check("instructions route buying questions to working_with_spaarke", instructions.includes("working_with_spaarke"));
 
   let rejected = false;
   try {

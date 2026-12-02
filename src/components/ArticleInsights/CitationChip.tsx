@@ -139,6 +139,9 @@ function OtherArticleChip({
 
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         if (window.innerWidth < READER_MIN_WIDTH) return;
+        // The reader shows articles. A citation of the Working with Spaarke guide
+        // points at a site page (/services, /platform#two-ways), so it navigates.
+        if (!citation.href.startsWith("/why-spaarke/")) return;
 
         event.preventDefault();
         openReader({

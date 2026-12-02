@@ -1,11 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
+  GUIDE_TOOL,
   listArticles,
   MAX_QUERY_CHARS,
   readArticle,
   searchArticles,
   SERVER_INSTRUCTIONS,
+  workingWithSpaarke,
 } from "./tools";
 
 /**
@@ -16,9 +18,9 @@ import {
  */
 
 export const MCP_SERVER_NAME = "spaarke";
-export const MCP_SERVER_VERSION = "0.1.0";
+export const MCP_SERVER_VERSION = "0.2.0";
 
-export type ToolName = "list_articles" | "read_article" | "search_articles";
+export type ToolName = "list_articles" | "read_article" | "search_articles" | typeof GUIDE_TOOL;
 
 /** What the route records about each call. No query text, nothing about the caller. */
 export type ToolCallRecord = {
@@ -97,7 +99,7 @@ export function buildMcpServer(opts: {
       opts.record({
         tool: "read_article",
         outcome: r.truncated ? "truncated" : "ok",
-        slug: r.article.slug,
+        slug: r.article?.slug ?? "working-with-spaarke",
         resultChars: r.text.length,
       });
       return text(r.text);
@@ -128,6 +130,26 @@ export function buildMcpServer(opts: {
         queryChars: query.length,
       });
       return text(r.text);
+    },
+  );
+
+  server.registerTool(
+    GUIDE_TOOL,
+    {
+      title: "Working with Spaarke",
+      description:
+        "How to buy and start with Spaarke, from Spaarke's own pages: the two ways to work with Spaarke (license the platform, or " +
+        "Managed Legal Operations), how fees work, how an engagement starts, and the Design Partner Program. Call it for any question " +
+        "about pricing, buying, pilots or getting started; the articles do not cover these. Each section carries the URL of the page to link.",
+      inputSchema: {},
+      annotations: READ_ONLY,
+    },
+    async () => {
+      const refused = await gated(GUIDE_TOOL);
+      if (refused) return refused;
+      const t = workingWithSpaarke();
+      opts.record({ tool: GUIDE_TOOL, outcome: "ok", resultChars: t.length });
+      return text(t);
     },
   );
 

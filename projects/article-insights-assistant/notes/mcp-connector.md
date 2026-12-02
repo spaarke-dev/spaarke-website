@@ -17,12 +17,39 @@ claude.ai on 2026-12-02 (see "claude.ai test"). Not yet tested in ChatGPT.
 |---|---|---|
 | `list_articles` | none | Every article, newest first: slug, title, date, absolute URL, and the reviewed two-sentence summary from `content/insights/article-summaries.json`. About 13,000 characters. |
 | `read_article` | `slug` (also accepts a pasted article URL, any case) | The article as the insights assistant reads it (`articleBlock` in `src/lib/insights/prompt.ts`), with the canonical URL in the header and each heading followed by its section URL, for example `(https://www.spaarke.com/why-spaarke/the-iq-stack#how-the-three-layers-compound)`. Unknown slugs are a tool error the model can read. |
-| `search_articles` | `query`, at most 200 characters | Up to eight articles whose title, headings, tags or summaries contain the query words, best first. A keyword match, not semantic search. |
+| `search_articles` | `query`, at most 200 characters | Up to eight articles whose title, headings, tags or summaries contain the query words, best first. A keyword match, not semantic search. A buying word (price, pricing, fees, license, buy, pilot, partner, MSO and a few more) adds a first line pointing at `working_with_spaarke`. |
+| `working_with_spaarke` | none | The Working with Spaarke guide: two ways to work with Spaarke, how fees work, what Managed Legal Operations is, getting started, the Design Partner Program, and what to take to `/meet`. Each heading is followed by the URL of the page that says it. About 3,700 characters. `read_article` also answers to its slug, `working-with-spaarke`. |
 
-All three are annotated read-only. The server's `instructions` tell the
+### Working with Spaarke (added 2026-12-02)
+
+The articles are about legal operations, so before this a question such as
+"how does pricing work?" got "ask the team" from every route, although the
+site publishes an answer. `src/lib/working-with-spaarke.ts` assembles one
+guide from the copy the pages render (home's two ways to work with Spaarke,
+`/services`, `/design-partners`), so a copy change on a page reaches the
+assistants with the next build. It feeds three routes:
+
+- `/llms-full.txt`, after the article lists. This is the no-install route:
+  the "Ask Claude / ChatGPT / Gemini" prompt links point there, work on a
+  phone, and now offer "How do we buy Spaarke, and how does pricing work?" as
+  a follow-up.
+- The on-site Ask the Library assistant, as a block after the index in the
+  cached prefix, with a citation marker per section. A guide citation
+  resolves to the page that states it (`citations.ts`), and its chip
+  navigates there instead of opening the article reader.
+- This server, as `working_with_spaarke`.
+
+Only sentences live on a page belong in the guide. The `/services` FAQ is
+drafted but hidden (`SHOW_FAQ = false`), so it is not used. One sentence is
+not from any page and needs the owner's confirmation: "Spaarke does not
+publish platform license prices. The Spaarke team prices a license for each
+organization; book a conversation to get one." (`PLATFORM_PRICE`).
+
+All four are annotated read-only. The server's `instructions` tell the
 assistant that the articles are Spaarke's own perspective, to cite spaarke.com
-URLs, to label general knowledge, and to send pricing, contract, availability
-and demo questions to `https://www.spaarke.com/meet`.
+URLs, to label general knowledge, to answer buying and fee questions from
+`working_with_spaarke`, never to estimate a price, and to send quote,
+contract, security review and demo requests to `https://www.spaarke.com/meet`.
 
 There is no new content source. Everything comes from the build-time corpus
 (`src/generated/corpus.json` via `src/lib/corpus.ts`), so a newly published
