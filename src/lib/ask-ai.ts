@@ -128,3 +128,46 @@ export function askLink(provider: AskProvider, src: string, briefKey?: string): 
   const k = isBriefKey(briefKey) ? `&k=${briefKey}` : "";
   return `/ask/${provider}?src=${encodeURIComponent(src)}${k}`;
 }
+
+// ---------------------------------------------------------------------------
+// Ask the Spaarke library: the same idea, answered on spaarke.com
+// ---------------------------------------------------------------------------
+
+/**
+ * The on-site version. The link lands on the library page (or an article) with
+ * the assistant open and the question already being answered from the
+ * published articles, with citations back into them. No prompt to paste, no
+ * file for someone else's assistant to fetch, and the reader stays on the site.
+ *
+ * Every link goes through /ask/library first, for the same reason the provider
+ * links do: the click is counted, and where it lands can change without
+ * touching an email that has already gone out.
+ */
+export const LIBRARY_QUESTION_MAX = 300;
+
+/** Questions that work as a card in an email footer or on a page. */
+export const LIBRARY_QUESTIONS = [
+  "What is Legal Operations Intelligence, and why now?",
+  "How would Spaarke fit with the systems our legal team already runs?",
+  "How does Spaarke keep our data and AI governed?",
+] as const;
+
+/**
+ * The link to put on a page or in an email. `question` is asked as soon as the
+ * page opens; `article` lands the reader on that article instead of the
+ * library page. Both are optional: with neither, the library opens with the
+ * assistant ready.
+ */
+export function libraryLink(src: string, question?: string, article?: string): string {
+  const params = new URLSearchParams({ src });
+  if (question) params.set("q", question.slice(0, LIBRARY_QUESTION_MAX));
+  if (article) params.set("a", article);
+  return `/ask/library?${params.toString()}`;
+}
+
+/** Where /ask/library sends the reader. `slug` must already be a published article. */
+export function libraryDestination(question: string | null, slug: string | null): string {
+  const path = slug ? `/why-spaarke/${slug}` : "/why-spaarke";
+  const q = question?.trim().slice(0, LIBRARY_QUESTION_MAX);
+  return q ? `${path}?ask=${encodeURIComponent(q)}` : path;
+}

@@ -41,12 +41,20 @@ export function SiteAudienceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     try {
-      const fromUrl = new URL(window.location.href).searchParams.get("audience");
-      const stored = isAudience(fromUrl) ? fromUrl : window.localStorage.getItem(STORAGE_KEY);
+      const url = new URL(window.location.href);
+      // The audience links (/lawfirm, /corporate) and `?audience=` are an
+      // explicit choice: apply it and remember it, over any earlier choice.
+      // This runs after the page's own AudienceProvider effect (parents run
+      // their effects last), so it has to know the paths itself.
+      const fromPath = url.pathname === "/lawfirm" ? "firm" : url.pathname === "/corporate" ? "corporate" : null;
+      const param = url.searchParams.get("audience");
+      const explicit = fromPath ?? (isAudience(param) ? param : null);
+      const chosen = explicit ?? window.localStorage.getItem(STORAGE_KEY);
+      if (explicit) window.localStorage.setItem(STORAGE_KEY, explicit);
       // Applying the URL or remembered choice after mount is the only way to
       // honor it without a hydration mismatch on static pages.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (isAudience(stored)) setAudienceState(stored);
+      if (isAudience(chosen)) setAudienceState(chosen);
     } catch {
       /* storage can be blocked; keep the default */
     }

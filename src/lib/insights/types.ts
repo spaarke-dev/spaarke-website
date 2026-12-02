@@ -94,6 +94,8 @@ export type ParsedAnswer = {
   generalParagraphs: number[];
   /** The one question the assistant chose to ask back, or null. Always skippable. */
   askedQuestion: string | null;
+  /** Questions the reader might ask next, offered as chips. At most three. */
+  nextQuestions: string[];
   /**
    * What had to be repaired before this was fit to show a reader. Every one of
    * these is a model behaviour the prompt is trying to reduce, so the counts are
@@ -127,6 +129,8 @@ export const MARKERS = {
   general: "[[general]]",
   /** Last line, the one question asked back: [[ask]] Does your team ... */
   ask: "[[ask]]",
+  /** After the answer, one per line: a question the reader might ask next. Rendered as a chip. */
+  next: "[[next]]",
 } as const;
 
 export const MARKER_PATTERNS = {
@@ -137,6 +141,7 @@ export const MARKER_PATTERNS = {
   attribution: /\[\[cite:([^\]#\s]+)(?:#[^\]#\s]+)?\]\]/,
   generalLead: /^\s*\[\[general\]\]\s*/,
   askLine: /^\s*\[\[ask\]\]\s*(.+)$/,
+  nextLine: /^\s*\[\[next\]\]\s*(.+)$/,
   /** Any marker at all, for the final strip and for the "model emitted junk" check. */
-  any: /\[\[(?:provenance:[a-z]+|cite:[^\]]*|general|ask)\]\]/g,
+  any: /\[\[(?:provenance:[a-z]+|cite:[^\]]*|general|ask|next)\]\]/g,
 } as const;

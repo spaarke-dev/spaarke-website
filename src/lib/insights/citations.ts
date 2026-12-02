@@ -442,8 +442,14 @@ export function parseAnswer(raw: string): ParsedAnswer {
 
   const lines = raw.split("\n");
   let askedQuestion: string | null = null;
+  const nextQuestions: string[] = [];
   const kept: string[] = [];
   for (const line of lines) {
+    const next = MARKER_PATTERNS.nextLine.exec(line);
+    if (next) {
+      if (nextQuestions.length < 3) nextQuestions.push(next[1].trim());
+      continue;
+    }
     const ask = MARKER_PATTERNS.askLine.exec(line);
     if (ask) {
       // Only the first survives. The prompt allows one; more than one is a
@@ -489,6 +495,7 @@ export function parseAnswer(raw: string): ParsedAnswer {
     citations,
     generalParagraphs,
     askedQuestion,
+    nextQuestions,
     repairs: {
       citationsCorrected: citations.filter((c) => c.corrected).length,
       quotationsDemoted: demotion.demoted,

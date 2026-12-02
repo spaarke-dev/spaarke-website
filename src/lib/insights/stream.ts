@@ -39,6 +39,8 @@ export type InsightsEvent =
   | { type: "citation"; citation: Citation }
   /** The one question asked back. Always skippable, never blocking. */
   | { type: "question"; text: string }
+  /** A question the reader might ask next, offered as a chip. Up to three per answer. */
+  | { type: "next"; text: string }
   | {
       type: "done";
       provenance: Provenance;
@@ -110,6 +112,7 @@ export class AnswerAssembler {
 
   provenance: Provenance = "general";
   askedQuestion: string | null = null;
+  nextQuestions: string[] = [];
 
   /**
    * The label to assume if the reply carries none. General by default, the
@@ -198,7 +201,11 @@ export class AnswerAssembler {
 
     let end = match.index + match[0].length;
     for (;;) {
-      const trailing = /^\s*\[\[[^\]]*\]\]\s*/.exec(this.buffer.slice(end));
+      // Only citations attach to the sentence before them, and only on the same
+      // line. A marker that opens the next line ([[next]], [[ask]], [[general]])
+      // belongs to that line; swallowing it here stripped the marker and turned
+      // the line it introduced into prose.
+      const trailing = /^[ \t]*\[\[cite:[^\]]*\]\]\s*/.exec(this.buffer.slice(end));
       if (!trailing) break;
       end += trailing[0].length;
     }
@@ -215,6 +222,17 @@ export class AnswerAssembler {
 
   private emitUnit(unit: string): InsightsEvent[] {
     const events: InsightsEvent[] = [];
+
+    // Suggested next questions are lines of their own, and they are not prose.
+    const next = MARKER_PATTERNS.nextLine.exec(unit.trim());
+    if (next) {
+      const text = normalizeDashes(next[1].replace(MARKER_PATTERNS.any, "").trim()).text;
+      if (text.length > 0 && this.nextQuestions.length < 3 && !this.nextQuestions.includes(text)) {
+        this.nextQuestions.push(text);
+        events.push({ type: "next", text });
+      }
+      return events;
+    }
 
     // The question asked back is a line of its own, and it is not prose.
     const ask = MARKER_PATTERNS.askLine.exec(unit.trim());

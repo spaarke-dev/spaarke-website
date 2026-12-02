@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
+import { MAX_QUESTION_CHARS } from "./Composer";
 import { track } from "@/lib/analytics";
 import { markAssistantUsed } from "@/lib/insights/engagement";
 import { askInsights, newRequestId } from "@/lib/insights/poll-client";
@@ -90,41 +91,16 @@ function pickQuestions(all: EntryOption[], shuffled: boolean): EntryOption[] {
 export type OpenOn = "panel" | "sheet";
 
 /**
- * Open by default on desktop, and stay closed once the reader closes it.
+ * Open by default on desktop, on every page (owner, 2026-12-02: the library
+ * and every article open with the assistant beside them).
  *
  * The panel opens itself on wide screens (lg, 1024px and up), where it sits
  * beside the article rather than over it. On phones it stays closed, because
- * there the console is a sheet that covers the article. Closing it is the
- * reader's decision and holds for the rest of the visit: sessionStorage, so a
- * new visit starts open again. Storage can throw (private modes, blocked
- * cookies), and a failure there means only that the choice is not remembered.
+ * there the console is a sheet that covers the article. Closing it holds for
+ * the page the reader is on; the next page opens it again. (Until 2026-12-02
+ * a close held for the whole visit, which read as "not open by default".)
  */
-const CLOSED_KEY = "spaarke.insights.closed";
 const DESKTOP_QUERY = "(min-width: 1024px)";
-
-function readerClosedIt(): boolean {
-  try {
-    return window.sessionStorage.getItem(CLOSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function rememberClosed(): void {
-  try {
-    window.sessionStorage.setItem(CLOSED_KEY, "1");
-  } catch {
-    // Not remembered, which costs the reader one more close on the next page.
-  }
-}
-
-function forgetClosed(): void {
-  try {
-    window.sessionStorage.removeItem(CLOSED_KEY);
-  } catch {
-    // Nothing to forget.
-  }
-}
 
 /**
  * A cited passage being read beside the conversation.
@@ -142,7 +118,8 @@ export type ReaderTarget = {
 };
 
 /** Where a question came from, which is the interesting half of FR-04. */
-export type QuestionSource = "suggested" | "typed";
+/** Where a question came from: an entry card, the reader typing, a follow-up chip, or a link. */
+export type QuestionSource = "suggested" | "typed" | "followup" | "link";
 
 type InsightsValue = {
   /** Null on the library page, where there is no article to extend. */
@@ -213,7 +190,6 @@ export function InsightsProvider({
   const [openedByDefault, setOpenedByDefault] = useState(false);
 
   useEffect(() => {
-    if (readerClosedIt()) return;
     if (!window.matchMedia(DESKTOP_QUERY).matches) return;
     setOpenOn("panel");
     setOpen(true);
@@ -255,8 +231,6 @@ export function InsightsProvider({
       setOpenOn(on);
       setOpen(true);
       setOpenedByDefault(false);
-      // Reopening undoes the earlier close, so the next page opens it again.
-      forgetClosed();
       // Marked here rather than on the first question, because opening the console
       // is already a reader choosing it over the article. The engagement
       // comparison asks whether that choice costs the article, so the flag has to
@@ -271,7 +245,6 @@ export function InsightsProvider({
     setOpen(false);
     setReader(null);
     setOpenedByDefault(false);
-    rememberClosed();
     triggers.current[openOn]?.focus();
   }, [openOn]);
 
@@ -393,6 +366,30 @@ export function InsightsProvider({
     },
     [busy, runTurn, slug],
   );
+
+  /**
+   * A question that arrived on the link (`?ask=`, from /ask/library). Asked once,
+   * with the console open on whichever surface fits the screen, and then taken
+   * off the address so a reload or a shared copy of the URL does not ask it
+   * again. The captcha still gates it like any first question.
+   */
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if (linkHandled.current) return;
+    linkHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const question = params.get("ask")?.trim().slice(0, MAX_QUESTION_CHARS);
+    if (!question) return;
+    params.delete("ask");
+    const rest = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`,
+    );
+    openConsole(window.matchMedia(DESKTOP_QUERY).matches ? "panel" : "sheet");
+    ask(question, "link");
+  }, [ask, openConsole]);
 
   const retry = useCallback(() => {
     const current = turnsRef.current;

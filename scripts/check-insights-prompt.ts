@@ -31,6 +31,7 @@ import {
 import { allArticles } from "@/lib/corpus";
 import { entryOptions, validateQuestion } from "@/lib/insights/questions";
 import type { Provenance } from "@/lib/insights/types";
+import { AnswerAssembler, type InsightsEvent } from "@/lib/insights/stream";
 
 /** The build's ceiling on the cached prefix, from scripts/build-corpus-manifest.mjs. */
 const CONTEXT_CEILING = 20_000;
@@ -65,8 +66,29 @@ function parserChecks() {
     "[[general]] Our articles do not cover cutover mechanics. Generally, departments run parallel systems.",
     "",
     "[[ask]] Which system are you moving off?",
+    "[[next]] How do we decide what the business may handle?",
+    "[[next]] What does a legal operations function own?",
   ].join("\n");
   const parsed = parseAnswer(full);
+  check(parsed.nextQuestions.length === 2, "suggested next questions are lifted out", JSON.stringify(parsed.nextQuestions));
+
+  // The stream path, fed in small pieces so markers arrive split across deltas.
+  const assembler = new AnswerAssembler();
+  const events: InsightsEvent[] = [];
+  for (let i = 0; i < full.length; i += 7) events.push(...assembler.push(full.slice(i, i + 7)));
+  events.push(...assembler.flush());
+  const nextEvents = events.filter((e) => e.type === "next");
+  const prose = events.flatMap((e) => (e.type === "text" ? [e.text] : [])).join("");
+  check(nextEvents.length === 2, "the stream emits each next question as its own event", String(nextEvents.length));
+  check(
+    events.some((e) => e.type === "question" && e.text === "Which system are you moving off?"),
+    "the stream still lifts the asked question when next lines follow it",
+  );
+  check(!prose.includes("[[") && !prose.includes("How do we decide"), "no next question leaks into the prose", prose);
+  check(
+    events.some((e) => e.type === "text" && e.general),
+    "a [[general]] line after a cited sentence is still marked general",
+  );
   check(parsed.provenance === "corpus", "provenance is read from the first line", parsed.provenance);
   check(parsed.askedQuestion === "Which system are you moving off?", "the asked question is lifted out");
   check(!parsed.text.includes("[["), "no marker survives into the prose");
