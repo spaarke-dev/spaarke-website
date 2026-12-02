@@ -1,0 +1,179 @@
+import { allArticles, type CorpusArticle } from "@/lib/corpus";
+import { bodyWithHeadingMarks } from "@/lib/insights/prompt";
+import { siteUrl } from "@/lib/ask-ai";
+
+/**
+ * The three tools of the public MCP server at /mcp, as plain functions over the
+ * build-time corpus. No SDK and no request here, so the offline check
+ * (scripts/check-mcp.mts) can exercise them directly and the route stays thin.
+ *
+ * Every result is text a reader's own assistant (Claude, ChatGPT) reads, and
+ * every article reference carries its absolute spaarke.com URL, because the
+ * point of the connector is that answers link back to the site.
+ */
+
+/** Upper bound on one read_article result. The largest article is about 42,000 characters. */
+export const MAX_ARTICLE_CHARS = 60_000;
+/** Upper bound on the list_articles result. The whole index is about 14,000 today. */
+export const MAX_INDEX_CHARS = 40_000;
+export const MAX_QUERY_CHARS = 200;
+export const MAX_SEARCH_RESULTS = 8;
+
+export function articleUrl(article: CorpusArticle, anchor?: string): string {
+  return `${siteUrl()}${article.url}${anchor ? `#${anchor}` : ""}`;
+}
+
+export function meetUrl(): string {
+  return `${siteUrl()}/meet`;
+}
+
+function indexEntry(a: CorpusArticle): string {
+  return `- ${a.slug} | ${a.title} | ${a.date ?? "undated"}\n  ${articleUrl(a)}\n  ${a.indexSummary}`;
+}
+
+function cap(text: string, max: number, what: string): { text: string; truncated: boolean } {
+  if (text.length <= max) return { text, truncated: false };
+  return {
+    text: `${text.slice(0, max)}\n\n[${what} truncated at ${max.toLocaleString("en-US")} characters]`,
+    truncated: true,
+  };
+}
+
+/** list_articles: the routing index, newest first, with a URL per article. */
+export function listArticles(): { text: string; count: number; truncated: boolean } {
+  const articles = [...allArticles()].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  const text = [
+    `Spaarke has published ${articles.length} articles. Each line is slug | title | date, then the article's URL and a two-sentence summary.`,
+    `Pass a slug to read_article for the full text.`,
+    "",
+    ...articles.map(indexEntry),
+  ].join("\n");
+  const capped = cap(text, MAX_INDEX_CHARS, "index");
+  return { text: capped.text, count: articles.length, truncated: capped.truncated };
+}
+
+/**
+ * Accepts a slug as the index prints it, in any case, or a pasted article URL or
+ * path. Models copy what they see, and what they see is sometimes the URL.
+ */
+export function resolveSlug(input: string): CorpusArticle | null {
+  const trimmed = input.trim();
+  if (!trimmed || trimmed.length > 300) return null;
+  let candidate = trimmed;
+  try {
+    if (/^https?:\/\//i.test(candidate)) candidate = new URL(candidate).pathname;
+  } catch {
+    return null;
+  }
+  candidate = candidate.split("#")[0].split("?")[0].replace(/\/+$/, "");
+  candidate = candidate.slice(candidate.lastIndexOf("/") + 1).toLowerCase();
+  if (!/^[a-z0-9-]{1,120}$/.test(candidate)) return null;
+  return allArticles().find((a) => a.slug.toLowerCase() === candidate) ?? null;
+}
+
+export type ReadResult =
+  | { found: true; article: CorpusArticle; text: string; truncated: boolean }
+  | { found: false; text: string };
+
+/**
+ * read_article: the article as the insights assistant reads it (articleBlock in
+ * src/lib/insights/prompt.ts), with each heading followed by that section's
+ * canonical URL in place of the assistant's internal citation marker.
+ */
+export function readArticle(slug: string): ReadResult {
+  const article = resolveSlug(slug);
+  if (!article) {
+    return {
+      found: false,
+      text: `No published Spaarke article has the slug "${slug.slice(0, 120)}". Call list_articles or search_articles for the valid slugs.`,
+    };
+  }
+  const head = [
+    `<article slug="${article.slug}" published="${article.date ?? "unknown"}">`,
+    `title: ${article.title}`,
+    `url: ${articleUrl(article)}`,
+    `cite a section with the URL printed after its heading.`,
+    article.summary ? `summary: ${article.summary}` : null,
+    article.keyTakeaways.length > 0
+      ? `key takeaways:\n${article.keyTakeaways.map((t) => `- ${t}`).join("\n")}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const body = bodyWithHeadingMarks(article, (anchor) => `(${articleUrl(article, anchor)})`);
+  const capped = cap(`${head}\n\n${body}\n</article>`, MAX_ARTICLE_CHARS, "article");
+  return { found: true, article, text: capped.text, truncated: capped.truncated };
+}
+
+const STOPWORDS = new Set(
+  "a an and are as at be by can do does for from has have how i in is it its of on or our the their this to was what when where which who why with you your spaarke".split(
+    " ",
+  ),
+);
+
+export function queryTerms(query: string): string[] {
+  return [
+    ...new Set(
+      query
+        .toLowerCase()
+        .slice(0, MAX_QUERY_CHARS)
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length > 1 && !STOPWORDS.has(t)),
+    ),
+  ];
+}
+
+/**
+ * search_articles: a keyword match, deliberately simple. Title and heading hits
+ * weigh more than summary hits. It narrows the index; it does not replace
+ * reading, and the tool description says so.
+ */
+export function searchArticles(query: string): { text: string; matches: number } {
+  const terms = queryTerms(query);
+  if (terms.length === 0) {
+    return { text: "The query has no searchable words. Try a few keywords, or call list_articles.", matches: 0 };
+  }
+  const scored = allArticles()
+    .map((a) => {
+      const title = a.title.toLowerCase();
+      const headings = a.headings.map((h) => h.text).join(" ").toLowerCase();
+      const summary = [a.indexSummary, a.summary ?? "", a.description ?? "", ...a.keyTakeaways]
+        .join(" ")
+        .toLowerCase();
+      const tags = Object.values(a.tags).flat().join(" ").toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (title.includes(t)) score += 5;
+        if (headings.includes(t)) score += 3;
+        if (tags.includes(t)) score += 2;
+        if (summary.includes(t)) score += 1;
+      }
+      return { a, score };
+    })
+    .filter((s) => s.score > 0)
+    .sort((x, y) => y.score - x.score || (y.a.date ?? "").localeCompare(x.a.date ?? ""))
+    .slice(0, MAX_SEARCH_RESULTS);
+
+  if (scored.length === 0) {
+    return {
+      text: "No article title or summary matches those words. Call list_articles to scan the whole library.",
+      matches: 0,
+    };
+  }
+  return {
+    text: [
+      `${scored.length} matching article${scored.length === 1 ? "" : "s"}, best first. Read the ones that fit with read_article.`,
+      "",
+      ...scored.map((s) => indexEntry(s.a)),
+    ].join("\n"),
+    matches: scored.length,
+  };
+}
+
+export const SERVER_INSTRUCTIONS = `This server gives you the articles Spaarke has published on spaarke.com: legal operations, Legal Operations Intelligence, and how the Spaarke platform works. Spaarke wrote them, so they are Spaarke's own perspective rather than independent analysis; say so when it matters to the reader.
+
+How to use it:
+- Call list_articles (or search_articles with a few keywords) to find the articles that answer the question, then read_article for the full text of the one to three that fit best. Base specific claims, figures and quotations only on text you have read.
+- Cite what you use with the spaarke.com URL that read_article prints: the article URL, or the section URL after a heading. Every answer that draws on the articles should give the reader at least one link.
+- If the articles do not cover something, say so plainly and answer from general knowledge, labeled as such.
+- Pricing, contracts, availability, demos and other commercial questions are not in the articles. Do not guess. Send the reader to ${meetUrl()} to book time with the team.`;

@@ -207,6 +207,33 @@ export async function checkDurableLimits(
 }
 
 /**
+ * Counts one event against a named hourly or daily window and returns the new
+ * count, for callers other than the insights endpoint that want the same
+ * durable, cross-instance counting (the public MCP server at /mcp). The caller
+ * decides what a count over its limit means and whether a storage failure
+ * should fail open or closed; this only counts.
+ *
+ * Rows share the insights table and expire with it, so the sampled sweep above
+ * cleans them up too. Keep `partition` distinct from the insights scopes.
+ */
+export async function countInWindow(
+  partition: string,
+  key: string,
+  window: "hour" | "day",
+): Promise<{ count: number; retryAfterSeconds: number }> {
+  const c = getClient();
+  if (!c) throw new Error("STORAGE_ACCOUNT_CONNECTION is not configured");
+  await ensureTable(c);
+  const ends = window === "hour" ? endOfHour() : endOfDay();
+  const rowKey = `${key}-${window === "hour" ? utcHour() : utcDay()}`;
+  const count = await increment(c, partition, rowKey, 1, ends);
+  if (Math.random() < 1 / CLEANUP_SAMPLE) {
+    await sweepExpiredCounters().catch(() => {});
+  }
+  return { count, retryAfterSeconds: Math.max(Math.ceil((ends.getTime() - Date.now()) / 1000), 30) };
+}
+
+/**
  * Records that a session passed the captcha.
  *
  * This row is what makes the captcha more than decoration. Without it a client

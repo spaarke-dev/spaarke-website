@@ -60,6 +60,19 @@ export type InsightsApiMessage = {
  * the rendered page, so a marker copied from here resolves on the real article.
  */
 function bodyWithCitationMarkers(article: CorpusArticle): string {
+  return bodyWithHeadingMarks(article, (anchor) => MARKERS.citation(article.slug, anchor));
+}
+
+/**
+ * The body with `mark(anchor)` appended to every heading line. The insights
+ * assistant appends its citation marker; the public MCP server at /mcp appends
+ * the heading's canonical URL. One pass for both, so the two can never disagree
+ * about which anchor a heading has.
+ */
+export function bodyWithHeadingMarks(
+  article: CorpusArticle,
+  mark: (anchor: string) => string,
+): string {
   const queue = [...article.headings];
   return article.body
     .split("\n")
@@ -69,7 +82,7 @@ function bodyWithCitationMarkers(article: CorpusArticle): string {
       const i = queue.findIndex((h) => h.text === m[2]);
       if (i === -1) return line;
       const [heading] = queue.splice(i, 1);
-      return `${m[1]} ${m[2]} ${MARKERS.citation(article.slug, heading.anchor)}`;
+      return `${m[1]} ${m[2]} ${mark(heading.anchor)}`;
     })
     .join("\n");
 }
