@@ -21,7 +21,7 @@ import type { HeroClipSet } from "@/components/services/HeroMedia";
  * (account stspaarkewebsite, public-read container "videos") under versioned
  * folders with a one-year immutable cache: a file is never replaced in place;
  * a new or changed loop goes in a new folder (v1 holds 1 to 5, v2 holds 6 and
- * 7). If no loop can play, the hero keeps its animated isometric backdrop.
+ * 7). If no loop can play, the hero shows the plain page color.
  */
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 

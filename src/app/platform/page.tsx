@@ -1,11 +1,10 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { preconnect, preload } from "react-dom";
-import { IsometricScroller } from "@/components/IsometricScroller";
 import { HeroMedia } from "@/components/services/HeroMedia";
 import { platformHeroMedia } from "@/content/platform/hero";
 import { TakeTourCTAs } from "@/components/TakeTourCTAs";
-import { Button, SectionHead } from "@/components/primitives";
+import { Button, Eyebrow, SectionHead } from "@/components/primitives";
 import { InlineSvg } from "@/components/InlineSvg";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import {
@@ -42,10 +41,10 @@ export default function Platform() {
   }
   return (
     <>
-      {/* Hero — a loop of the product itself on a tilted screen at the right (one of seven, picked
-          per request), washed into the light page behind the headline. If no
-          loop can play, the animated isometric scroller from the design
-          handoff (resources/backgrounds/design_handoff_platform_hero/) stays. */}
+      {/* Hero — a loop of the product itself on a tilted screen at the right
+          (one of seven, picked per request), washed into the light page
+          behind the headline. If no loop can play, the hero is the plain
+          page color. */}
       <section
         data-tone="light"
         className="relative isolate overflow-hidden"
@@ -65,13 +64,6 @@ export default function Platform() {
             clip={heroClip}
             media={platformHeroMedia}
             tilt
-            fallback={
-              <IsometricScroller
-                theme="light"
-                height="100%"
-                anchor="top-right"
-              />
-            }
           />
           {/* Phones and tablets: the loop sits behind the text, so fade it evenly. */}
           <div
@@ -96,27 +88,27 @@ export default function Platform() {
         </div>
 
 
-        {/* Foreground — vertically centered so the headline + tagline +
-            CTAs sit in the middle of the 100vh hero with breathing
-            room above and below. */}
+        {/* Foreground — top-aligned at --spacing-hero-top, so the eyebrow
+            and headline sit at the same height as on the Services and Why
+            Spaarke heroes. */}
         <div
-          className="relative z-10 mx-auto flex max-w-[1440px] items-center px-[var(--spacing-shell-x)]"
+          className="relative z-10 mx-auto flex max-w-[1440px] items-start px-[var(--spacing-shell-x)]"
           style={{
-            paddingTop: "clamp(38px, 5.6vh, 90px)",
+            paddingTop: "var(--spacing-hero-top)",
             paddingBottom: "clamp(34px, 5vh, 67px)",
             minHeight: "inherit",
           }}
         >
           <div>
+            <Eyebrow>Spaarke Legal IQ Technology</Eyebrow>
             <h1
-              className="font-display"
+              className="font-display mt-6"
               style={{
                 fontSize: "clamp(56px, 7vw, 112px)",
                 lineHeight: 0.98,
                 letterSpacing: "-0.025em",
                 fontWeight: 600,
                 color: "#0a0a0a",
-                margin: 0,
                 maxWidth: "14ch",
               }}
             >

@@ -106,6 +106,9 @@
   /* ===== v2 spacing tokens ===== */
   --spacing-shell-x: clamp(24px, 6vw, 120px);
   --spacing-section-y: clamp(80px, 12vh, 160px);
+  /* Page heroes (Services, Platform, Why Spaarke): space from the top of the
+     hero to the eyebrow, so eyebrow and title sit at the same height on each. */
+  --spacing-hero-top: clamp(64px, 12vh, 120px);
 
   /* ===== Fonts =====
      v1 (kept for existing v1 components on this branch): */
