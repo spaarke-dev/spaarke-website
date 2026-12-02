@@ -176,10 +176,11 @@ function Hero({ clip }: { clip: number | null }) {
       </div>
 
       <div
-        className="relative z-10 mx-auto flex max-w-[1440px] items-center px-[var(--spacing-shell-x)]"
+        className="relative z-10 mx-auto flex max-w-[1440px] items-start px-[var(--spacing-shell-x)]"
         style={{ minHeight: "inherit" }}
       >
-        <div className="max-w-3xl py-[clamp(56px,9vh,110px)]">
+        {/* Top-aligned at --spacing-hero-top, like the Platform and Why Spaarke heroes. */}
+        <div className="max-w-3xl pb-[clamp(56px,9vh,110px)] pt-[var(--spacing-hero-top)]">
           <Eyebrow>{hero.eyebrow}</Eyebrow>
           {/* Title type matches the Platform hero; the subhead uses the home hero's Lede. */}
           <h1

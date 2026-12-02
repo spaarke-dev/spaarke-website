@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Button, Shell, Slab } from "@/components/primitives";
+import { Button, Eyebrow, Shell, Slab } from "@/components/primitives";
 import type { BlogPostMeta } from "@/lib/blog";
 
 type Props = {
@@ -38,7 +38,7 @@ export function WhySpaarkeHero({ posts }: Props) {
   const slide = posts[active];
 
   return (
-    <Slab tone="dark" className="relative overflow-hidden pb-16 md:pb-20">
+    <Slab tone="dark" className="relative overflow-hidden pb-16 pt-[var(--spacing-hero-top)]! md:pb-20">
       {/* Subtle ambient glow at top center — same brand language as home hero */}
       <div
         aria-hidden="true"
@@ -50,8 +50,11 @@ export function WhySpaarkeHero({ posts }: Props) {
       />
 
       <Shell>
+        {/* Top-aligned: the eyebrow starts level with the image's top edge,
+            at --spacing-hero-top, the same height as on the Services and
+            Platform heroes. */}
         <div
-          className="relative grid grid-cols-1 items-center gap-10 md:min-h-[480px] md:grid-cols-2 md:gap-16 lg:min-h-[520px]"
+          className="relative grid grid-cols-1 items-start gap-10 md:min-h-[480px] md:grid-cols-2 md:gap-16 lg:min-h-[520px]"
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocus={() => setPaused(true)}
@@ -61,11 +64,9 @@ export function WhySpaarkeHero({ posts }: Props) {
         >
           {/* Left: copy */}
           <div className="order-2 md:order-1">
-            <p className="text-fg-low font-mono text-[11px] uppercase tracking-[0.18em]">
-              By Spaarke
-            </p>
+            <Eyebrow>Spaarke Legal Operations Insights</Eyebrow>
             <h1
-              className="font-display text-fg mt-4 font-medium leading-[1.05] tracking-[-0.025em]"
+              className="font-display text-fg mt-6 font-medium leading-[1.05] tracking-[-0.025em]"
               style={{ fontSize: "clamp(36px, 4.5vw, 64px)" }}
             >
               {slide.title}
@@ -84,8 +85,10 @@ export function WhySpaarkeHero({ posts }: Props) {
             </div>
           </div>
 
-          {/* Right: image (or gradient fallback) */}
-          <div className="order-1 md:order-2">
+          {/* Right: image (or gradient fallback). On two columns it drops 9px
+              so its top edge is level with the eyebrow's capitals rather
+              than the top of the eyebrow's line box. */}
+          <div className="order-1 md:order-2 md:mt-[9px]">
             <div
               className="border-line relative aspect-[4/3] w-full overflow-hidden rounded-xl border md:aspect-[5/4]"
               style={{

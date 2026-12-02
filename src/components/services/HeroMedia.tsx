@@ -13,7 +13,7 @@ export type HeroClipSet = {
 };
 
 /**
- * A tilted screen: the IsometricScroller's stage angle (rotateX 38deg,
+ * A tilted screen: the angle of the Platform hero's original isometric scroller (rotateX 38deg,
  * rotateZ 18deg) on one 16:10 frame, set a little left and down so the side
  * pane of the app stays on screen. 16:9 clips are cropped to 16:10 at `focus`.
  */
@@ -61,7 +61,7 @@ export function HeroMedia({
   fullBleed?: boolean;
   /** The clip set; defaults to the Services hero's. The home page passes its own subset. */
   media?: HeroClipSet;
-  /** Shown instead of the fallback photo when no clip can play (the Platform hero keeps its animated backdrop). */
+  /** Shown instead of the fallback photo when no clip can play. */
   fallback?: ReactNode;
 }) {
   const { videos, fallbackImage, fallbackFocus, interim } = media;
