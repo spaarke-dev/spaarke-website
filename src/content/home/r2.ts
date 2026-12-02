@@ -29,22 +29,34 @@ import { hero as servicesHero } from "@/app/services/content";
 export type Source = { label: string; verify?: boolean };
 
 /**
- * Home hero rotation (owner, 2026-12-01): a product screen walkthrough, then
- * a person, then a walkthrough, then the next person, looping. The people are
- * the five licensed Services hero clips, 8 seconds each. The walkthroughs are
- * rendered from app screenshots with synthetic data (names in the invoices
- * come from the e-billing synthetic invoice set) and served from Azure blob
- * storage like the Services clips: system-N.mp4 (1280x720),
- * system-N-sm.mp4 (640x360, phones) and system-N.jpg (first frame). The
- * folder is versioned with a one-year immutable cache: to change a clip,
- * upload to a new folder (v2). More functional scenes, in light and dark,
- * are planned for the next release.
+ * Home hero rotation (owner, 2026-12-01): a product walkthrough, then a
+ * person, then a walkthrough, then the next person, looping. The people are
+ * the five licensed Services hero clips, 8 seconds each.
+ *
+ * The walkthroughs are the app itself on a screen in licensed Stocksy clips
+ * (order 1036677): screen recordings with fictional demo data, composited
+ * onto the clip's laptop or monitor and tracked with the camera. Dark and
+ * light alternate:
+ *   1. Daily Briefing, dark, on an over-the-shoulder monitor (5864216)
+ *   2. Contract review in Word, light, on a close-up laptop (7433210)
+ *   3. Contract review in Word, dark, on a laptop on a stand (3656638)
+ *   4. Daily Briefing, light, on the over-the-shoulder monitor (5864216)
+ * Served from Azure blob storage like the Services clips: system-N.mp4
+ * (1280x720), system-N-sm.mp4 (640x360, phones) and system-N.jpg (first
+ * frame). The folder is versioned with a one-year immutable cache: to change
+ * a clip, upload to a new folder (v3). `focus` keeps the screen in view when
+ * a narrow viewport crops the sides.
  */
-const HOME_HERO = "https://stspaarkewebsite.blob.core.windows.net/videos/home/hero/v1";
+const HOME_HERO = "https://stspaarkewebsite.blob.core.windows.net/videos/home/hero/v2";
 
-const systemClips = [
-  { src: `${HOME_HERO}/system-1.mp4`, small: `${HOME_HERO}/system-1-sm.mp4`, poster: `${HOME_HERO}/system-1.jpg`, focus: "50% 40%" },
-];
+const system = (n: number, focus: string) => ({
+  src: `${HOME_HERO}/system-${n}.mp4`,
+  small: `${HOME_HERO}/system-${n}-sm.mp4`,
+  poster: `${HOME_HERO}/system-${n}.jpg`,
+  focus,
+});
+
+const systemClips = [system(1, "30% 50%"), system(2, "35% 50%"), system(3, "15% 50%"), system(4, "30% 50%")];
 
 export const homeHeroMedia = {
   fallbackImage: servicesHero.media.fallbackImage,
