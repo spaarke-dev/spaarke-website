@@ -136,8 +136,11 @@ export function shiftArticle(open: boolean): () => void {
   }
 
   // The panel's left edge, less a gutter, is where the grid's content has to end.
+  // The page body needs no gutter: its sections keep their own side margins,
+  // and a gutter there would show as a dark strip beside light sections.
   const panelLeft = window.innerWidth - PANEL_WIDTH;
-  const overlap = grid.getBoundingClientRect().right - (panelLeft - 24);
+  const gutter = grid.id === "main-content" ? 0 : 24;
+  const overlap = grid.getBoundingClientRect().right - (panelLeft - gutter);
   grid.style.transition = "padding-right 220ms ease";
   grid.style.paddingRight = overlap > 0 ? `${Math.round(overlap)}px` : "";
 
