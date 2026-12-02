@@ -118,10 +118,14 @@ export function InsightsPanel() {
  * because the article has `max-w-[720px] mx-auto` inside that column it re-centers
  * leftward without the prose re-wrapping, until the column drops below 720px.
  *
+ * The library page has no article grid, so there the whole page body (the
+ * layout's <main>) makes room instead: its sections re-center to the left of
+ * the panel rather than sitting under it.
+ *
  * Returns the cleanup, so the caller cannot forget it.
  */
 export function shiftArticle(open: boolean): () => void {
-  const grid = document.getElementById("article-grid");
+  const grid = document.getElementById("article-grid") ?? document.getElementById("main-content");
   if (!grid) return () => {};
 
   if (!open || window.innerWidth < 1024) {
