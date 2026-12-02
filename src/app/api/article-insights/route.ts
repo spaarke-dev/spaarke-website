@@ -291,6 +291,7 @@ export async function POST(request: NextRequest) {
             // question that reads three articles is slow, not hung.
             onReading: (article) => {
               clearTimeout(firstTokenTimer);
+              assembler.assumeIfUnlabeled("mixed");
               send({ type: "status", text: `Reading \u201c${article.title}\u201d` });
             },
             onRoundUsage: (u) => {

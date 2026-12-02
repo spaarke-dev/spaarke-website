@@ -63,6 +63,9 @@ export type AnswerOutcome = {
   stopReason: string | null;
 };
 
+/** Sent after the tool results, where the model's attention is. */
+const AFTER_READING = `Read another article only if the question needs it. Otherwise write the answer now, starting with the provenance marker on its own first line, exactly as the instructions say.`;
+
 type Block = { type?: string; id?: string; name?: string; input?: unknown; text?: string };
 
 function addUsage(total: TurnUsage, part: TurnUsage): void {
@@ -263,7 +266,10 @@ export async function answerQuestion(opts: {
       return [];
     });
     messages.push({ role: "assistant", content: assistantBlocks });
-    messages.push({ role: "user", content: results });
+    // The reminder is measured rather than decorative: without it the model
+    // dropped the provenance line on four of six answers written after a tool
+    // round, and an unlabeled answer reads as general knowledge.
+    messages.push({ role: "user", content: [...results, { type: "text", text: AFTER_READING }] });
   }
 
   // Unreachable: the last round always returns.

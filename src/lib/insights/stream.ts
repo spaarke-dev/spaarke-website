@@ -110,6 +110,17 @@ export class AnswerAssembler {
 
   provenance: Provenance = "general";
   askedQuestion: string | null = null;
+
+  /**
+   * The label to assume if the reply carries none. General by default, the
+   * conservative reading. Once the model has read articles for this answer,
+   * an unlabeled reply is called mixed instead: it was written with articles
+   * in front of it, so "beyond the articles" would be the wrong claim, and
+   * mixed does not overclaim either.
+   */
+  assumeIfUnlabeled(p: Provenance): void {
+    if (!this.provenanceEmitted) this.provenance = p;
+  }
   repairs = { citationsCorrected: 0, quotationsDemoted: 0, dashesNormalized: 0 };
 
   push(delta: string): InsightsEvent[] {
