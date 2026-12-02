@@ -110,6 +110,11 @@ export function AudienceProvider({
   return <AudienceContext.Provider value={value}>{children}</AudienceContext.Provider>;
 }
 
+/** The audience setter, or null outside the providers (the site header's menu links use it). */
+export function useAudienceSetter(): ((a: Audience) => void) | null {
+  return useContext(AudienceContext)?.setAudience ?? null;
+}
+
 /** The audience, or null outside the providers. */
 export function useAudienceMaybe(): Audience | null {
   return useContext(AudienceContext)?.audience ?? null;

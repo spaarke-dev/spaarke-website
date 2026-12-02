@@ -4,6 +4,8 @@ type SlabProps = {
   tone: "dark" | "light";
   children: ReactNode;
   className?: string;
+  /** Anchor for in-page links. */
+  id?: string;
 };
 
 /**
@@ -14,7 +16,7 @@ type SlabProps = {
  * Does NOT wrap children in a Shell — sections may need full-bleed elements
  * (e.g., the hero screenshot) outside the padded shell.
  */
-export function Slab({ tone, children, className }: SlabProps) {
+export function Slab({ tone, children, className, id }: SlabProps) {
   const merged = [
     "bg-bg text-fg py-[var(--spacing-section-y)]",
     className,
@@ -23,7 +25,7 @@ export function Slab({ tone, children, className }: SlabProps) {
     .join(" ");
 
   return (
-    <section data-tone={tone} className={merged}>
+    <section id={id} data-tone={tone} className={merged}>
       {children}
     </section>
   );
