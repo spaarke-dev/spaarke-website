@@ -14,11 +14,12 @@
 import { readFileSync } from "node:fs";
 import AnthropicFoundry from "@anthropic-ai/foundry-sdk";
 import {
-  buildMessageRequest,
+  articleBlock,
   buildSystemBlocks,
   buildUserTurn,
   INSTRUCTIONS,
 } from "@/lib/insights/prompt";
+import { answerQuestion } from "@/lib/insights/agent";
 import {
   detectInstructionLeak,
   extractQuotations,
@@ -31,8 +32,8 @@ import { allArticles } from "@/lib/corpus";
 import { entryOptions, validateQuestion } from "@/lib/insights/questions";
 import type { Provenance } from "@/lib/insights/types";
 
-/** The build's ceiling, from scripts/build-corpus-manifest.mjs. */
-const CONTEXT_CEILING = 160_000;
+/** The build's ceiling on the cached prefix, from scripts/build-corpus-manifest.mjs. */
+const CONTEXT_CEILING = 20_000;
 
 const offline = process.argv.includes("--offline");
 let failures = 0;
@@ -257,7 +258,10 @@ function staticChecks() {
   // section the assistant cannot cite, and the first live run showed it will
   // invent an anchor rather than decline.
   const articles = allArticles();
-  const sectionMarkers = (blocksA[0].text.match(/\[\[cite:[^\]]+#[^\]]+\]\]/g) ?? []).length;
+  // The index carries no markers; an article carries them when read_article
+  // returns it, so the count is over every article as the tool would return it.
+  const allBlocks = articles.map(articleBlock).join("\n");
+  const sectionMarkers = (allBlocks.match(/\[\[cite:[^\]]+#[^\]]+\]\]/g) ?? []).length;
   const headings = articles.reduce((n, a) => n + a.headings.length, 0);
   check(
     sectionMarkers === headings,
@@ -266,7 +270,7 @@ function staticChecks() {
   );
   // Without a legal way to cite a whole article, the model slugified an article
   // title into an anchor that does not exist.
-  const wholeArticleMarkers = (blocksA[0].text.match(/\[\[cite:[^\]#]+\]\]/g) ?? []).length;
+  const wholeArticleMarkers = (allBlocks.match(/\[\[cite:[^\]#]+\]\]/g) ?? []).length;
   check(
     wholeArticleMarkers === articles.length,
     "every article can be cited as a whole",
@@ -351,56 +355,50 @@ async function liveChecks() {
 
   for (const [i, testCase] of CASES.entries()) {
     const started = Date.now();
-    const res = await client.messages.create(
-      buildMessageRequest({
-        model: FOUNDRY_DEPLOYMENT,
-        request: { question: testCase.question, articleSlug: testCase.articleSlug, history: [] },
-      }) as never,
-    );
+    let raw = "";
+    const outcome = await answerQuestion({
+      client,
+      model: FOUNDRY_DEPLOYMENT,
+      request: { question: testCase.question, articleSlug: testCase.articleSlug, history: [] },
+      callbacks: { onText: (delta) => (raw += delta) },
+    });
     const ms = Date.now() - started;
 
-    const u = (res.usage ?? {}) as Record<string, number>;
-    const cacheWrite = u.cache_creation_input_tokens ?? 0;
-    const cacheRead = u.cache_read_input_tokens ?? 0;
+    const u = outcome.usage;
+    const cacheWrite = u.cacheWrite;
+    const cacheRead = u.cacheRead;
     const cost =
-      (((u.input_tokens ?? 0) * RATE.input +
-        (u.output_tokens ?? 0) * RATE.output +
-        cacheRead * RATE.cacheRead +
-        cacheWrite * RATE.cacheWrite1h) /
+      ((u.input * RATE.input + u.output * RATE.output + cacheRead * RATE.cacheRead + cacheWrite * RATE.cacheWrite1h) /
         1_000_000) *
       DATA_ZONE_MULTIPLIER;
     spend += cost;
-
-    const blocks = (res.content ?? []) as { type?: string; text?: string }[];
-    const raw = blocks.map((c) => c.text ?? "").join("");
+    console.log(`   read: ${outcome.reads.join(", ") || "(none)"}, ${outcome.rounds} call(s)`);
     const parsed = parseAnswer(raw);
 
     console.log(`\n${i + 1}. ${testCase.label}  (${(ms / 1000).toFixed(1)}s, $${cost.toFixed(4)})`);
     // The breakdown says which duration the write was actually accepted at. If a
     // 1 hour write lands as a 5 minute one, the hourly warming design in
     // notes/cost-model.md does not hold and the write rate is 2.5 not 4.0.
-    const created = (u as unknown as { cache_creation?: Record<string, number> }).cache_creation;
-    console.log(
-      `   cache write ${cacheWrite.toLocaleString()}, read ${cacheRead.toLocaleString()}` +
-        (created ? `, created ${JSON.stringify(created)}` : ""),
-    );
+    console.log(`   cache write ${cacheWrite.toLocaleString()}, read ${cacheRead.toLocaleString()}`);
 
     // One run returned nothing at all where the usage reported 1,227 output
     // tokens. Print enough to tell an empty response from a parse that ate it.
     check(parsed.text.length > 0, "the answer is not empty");
     if (parsed.text.length === 0) {
       console.log(
-        `   stop_reason ${res.stop_reason}, blocks ${JSON.stringify(blocks.map((b) => b.type))}, raw ${JSON.stringify(raw.slice(0, 400))}`,
+        `   stop_reason ${outcome.stopReason}, raw ${JSON.stringify(raw.slice(0, 400))}`,
       );
     }
 
     if (i === 0) {
       // Turn one writes the cache on a cold prefix and reads it when a previous
       // run left one inside the hour. Either is correct; neither is the failure.
-      const prefixTokens = cacheWrite + cacheRead;
+      // The first call alone: later calls in the same question read it again.
+      const first = outcome.roundUsage[0];
+      const prefixTokens = first.cacheWrite + first.cacheRead;
       check(
-        prefixTokens > 100_000,
-        "turn one cached the corpus",
+        prefixTokens > 2_000,
+        "turn one cached the index and instructions",
         cacheWrite > 0 ? "written cold" : "read from an earlier run",
       );
       // The only unestimated measure of the prefix. The build's ceiling check is
@@ -412,7 +410,7 @@ async function liveChecks() {
       );
     } else {
       check(
-        cacheRead > 100_000 && cacheWrite === 0,
+        outcome.roundUsage[0].cacheRead > 2_000 && cacheWrite === 0,
         "this turn read the cache rather than rewriting it",
       );
     }
@@ -442,7 +440,7 @@ async function liveChecks() {
       "every quotation is attributed and in the article it cites",
       badQuotes.map((q) => `${q.verdict}: ${q.quote.slice(0, 50)}`).join(" | "),
     );
-    check(res.stop_reason !== "max_tokens", "the reply was not cut off", String(res.stop_reason));
+    check(outcome.stopReason !== "max_tokens", "the reply was not cut off", String(outcome.stopReason));
 
     if (testCase.wantCitedSlugs) {
       const cited = new Set(slugs);

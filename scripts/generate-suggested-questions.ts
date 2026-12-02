@@ -17,7 +17,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import AnthropicFoundry from "@anthropic-ai/foundry-sdk";
-import { buildMessageRequest } from "@/lib/insights/prompt";
+import { answerQuestion } from "@/lib/insights/agent";
 import { allArticles, type CorpusArticle } from "@/lib/corpus";
 import { QUESTIONS_FILE, validateQuestion } from "@/lib/insights/questions";
 
@@ -108,16 +108,22 @@ async function generate(article: CorpusArticle): Promise<string[]> {
     .map((a) => a.title)
     .slice(0, 23);
 
-  const res = await client.messages.create(
-    buildMessageRequest({
-      model: FOUNDRY_DEPLOYMENT!,
-      maxTokens: 1_200,
-      request: { question: TASK(article, others), articleSlug: article.slug, history: [] },
-    }) as never,
-  );
+  // Through the endpoint's own loop, so the generator sees what a reader's
+  // question sees: the index, this article in full, and any others it reads.
+  let raw = "";
+  await answerQuestion({
+    client,
+    model: FOUNDRY_DEPLOYMENT!,
+    maxTokens: 1_200,
+    request: { question: TASK(article, others), articleSlug: article.slug, history: [] },
+    callbacks: { onText: (delta) => (raw += delta) },
+  });
 
-  const raw = ((res.content ?? []) as { text?: string }[]).map((c) => c.text ?? "").join("").trim();
-  const json = raw.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
+  const json = raw
+    .replace(/\[\[provenance:[a-z]+\]\]/, "")
+    .trim()
+    .replace(/^```(?:json)?\s*/, "")
+    .replace(/\s*```$/, "");
   const parsed = JSON.parse(json) as { questions?: unknown };
   if (!Array.isArray(parsed.questions) || parsed.questions.length !== QUESTIONS_PER_ARTICLE) {
     throw new Error(

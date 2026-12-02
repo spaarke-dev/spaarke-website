@@ -617,25 +617,38 @@ if (base) {
   );
 }
 
-// ------------------------------------------------------------- corpus tiers
-console.log("\nwhat an article looks like at each tier");
+// ------------------------------------------------------- index and tool
+console.log("\nthe routing index and what read_article returns");
 {
-  const { articleBlock } = await import("@/lib/insights/prompt");
+  const { articleBlock, buildIndexBlock, buildTools } = await import("@/lib/insights/prompt");
   const { allArticles } = await import("@/lib/corpus");
+  const articles = allArticles();
 
-  // The lever exists so that demoting an article later is a one-line change.
-  // It is not meant to be pulled yet, and a stray entry in the config would
-  // quietly cost readers the body of an article, so it is asserted rather than
-  // assumed.
-  const demoted = allArticles().filter((a) => a.tier !== 1);
+  const index = buildIndexBlock();
   check(
-    demoted.length === 0,
-    "every published article ships at tier 1",
-    demoted.length > 0 ? demoted.map((a) => a.slug).join(", ") : "",
+    articles.every((a) => index.includes(`- ${a.slug} | `)),
+    "the index lists every published article",
+  );
+  check(
+    articles.every((a) => a.indexSummary.length > 0 && index.includes(a.indexSummary)),
+    "and carries each one's routing summary",
+  );
+  // The point of the design: the cached prefix does not grow with the library's text.
+  const longest = articles.reduce((a, b) => (a.body.length > b.body.length ? a : b));
+  check(
+    !index.includes(longest.body.slice(200, 400)),
+    "no article body is in the index",
+  );
+
+  const tool = buildTools()[0];
+  const slugs = (tool.input_schema.properties.slug as { enum: string[] }).enum;
+  check(
+    slugs.length === articles.length && articles.every((a) => slugs.includes(a.slug)),
+    "read_article accepts exactly the published slugs",
   );
 
   const sample = {
-    ...allArticles()[0],
+    ...articles[0],
     slug: "a-slug",
     title: "A title",
     summary: "A summary.",
@@ -646,47 +659,12 @@ console.log("\nwhat an article looks like at each tier");
     ],
     body: "## First section\n\nBody of the first.\n\n### Second section\n\nBody of the second.",
   };
-
-  const full = articleBlock({ ...sample, tier: 1 });
-  const outline = articleBlock({ ...sample, tier: 2 });
-
-  check(full.includes("Body of the first."), "tier 1 carries the article's text");
-  check(!outline.includes("Body of the first."), "tier 2 does not");
-
-  // A tier 2 article that loses its markers stops being citable by section,
-  // which is the one thing this design promises it keeps.
+  const block = articleBlock(sample);
+  check(block.includes("Body of the first."), "read_article returns the article's text");
   for (const h of sample.headings) {
-    check(
-      outline.includes(`[[cite:a-slug#${h.anchor}]]`),
-      `tier 2 keeps the marker for ${h.anchor}`,
-    );
+    check(block.includes(`[[cite:a-slug#${h.anchor}]]`), `with the marker for ${h.anchor}`);
   }
-  check(
-    outline.includes("[[cite:a-slug]]"),
-    "and the whole-article marker, so it is still citable as a piece",
-  );
-  check(outline.includes("summary: A summary."), "tier 2 keeps the summary");
-  check(outline.includes("- A takeaway."), "and the key takeaways");
-
-  // Without this the model reads a table of contents as material it has read
-  // and quotes sentences that are not there.
-  check(
-    outline.includes("held as an outline") && outline.includes("do not"),
-    "tier 2 says it is an outline and must not be quoted",
-  );
-
-  // Measured on a real article, not the sample above. The sample's body is
-  // shorter than the outline notice, so it would prove the opposite of the
-  // point: the saving comes from dropping thousands of words, and only a real
-  // article has thousands of words to drop.
-  const real = allArticles().reduce((a, b) => (a.body.length > b.body.length ? a : b));
-  const realFull = articleBlock({ ...real, tier: 1 }).length;
-  const realOutline = articleBlock({ ...real, tier: 2 }).length;
-  check(
-    realOutline < realFull / 10,
-    `tier 2 of ${real.slug} is an order of magnitude smaller`,
-    `${realOutline} against ${realFull}`,
-  );
+  check(block.includes("[[cite:a-slug]]"), "and the whole-article marker");
 }
 
 console.log(failures === 0 ? "\nall checks passed." : `\n${failures} check(s) failed.`);

@@ -28,6 +28,11 @@ import { MARKER_PATTERNS, type Citation, type Provenance } from "./types";
  */
 
 export type InsightsEvent =
+  /**
+   * What the assistant is doing before the answer starts, such as which article
+   * it is reading. Shown in place of the waiting line, never as prose.
+   */
+  | { type: "status"; text: string }
   | { type: "provenance"; value: Provenance }
   /** A run of prose, ready to render. `general` marks a passage from outside the corpus. */
   | { type: "text"; text: string; general: boolean }

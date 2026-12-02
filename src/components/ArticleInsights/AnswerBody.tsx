@@ -95,7 +95,7 @@ export function AnswerBody({
           );
         })}
 
-        {turn.status === "waiting" && <WaitingLine />}
+        {turn.status === "waiting" && <WaitingLine activity={turn.activity} />}
       </div>
 
       {turn.citations.length > 0 && (
@@ -191,14 +191,14 @@ export function AnswerBody({
  * happening, and a reader who is told the library is being read waits differently
  * from one watching a circle turn.
  */
-function WaitingLine() {
+function WaitingLine({ activity }: { activity: string | null }) {
   return (
     <p className="text-fg-low flex items-center gap-2 text-[14px]">
       <span
         aria-hidden="true"
         className="bg-fg-low inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full"
       />
-      Reading the articles
+      {activity ?? "Reading the articles"}
     </p>
   );
 }

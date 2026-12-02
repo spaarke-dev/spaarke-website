@@ -40,6 +40,8 @@ export type AssistantTurn = {
   /** The one question the assistant may ask back. Always skippable. */
   asked: string | null;
   askDismissed: boolean;
+  /** What the assistant is doing before the answer arrives, such as reading an article. */
+  activity: string | null;
   status: TurnStatus;
   error: { code: InsightsErrorCode; message: string; retryable: boolean } | null;
 };
@@ -56,6 +58,7 @@ export function newAssistantTurn(id: string): AssistantTurn {
     provenance: null,
     asked: null,
     askDismissed: false,
+    activity: null,
     status: "waiting",
     error: null,
   };
@@ -77,6 +80,10 @@ const RETRYABLE: ReadonlySet<InsightsErrorCode> = new Set<InsightsErrorCode>([
 
 export function applyEvent(turn: AssistantTurn, event: InsightsEvent): AssistantTurn {
   switch (event.type) {
+    case "status":
+      // Only while waiting. Once prose is arriving the status has nothing to add.
+      return turn.status === "waiting" ? { ...turn, activity: event.text } : turn;
+
     case "provenance":
       return { ...turn, provenance: event.value, status: "streaming" };
 

@@ -5,7 +5,7 @@ import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { trackEvent, trackException, flushTelemetry } from "@/lib/logger";
 import { foundryClient, foundryConfig, isUpstreamRateLimit } from "@/lib/insights/client";
-import { buildMessageRequest } from "@/lib/insights/prompt";
+import { answerQuestion } from "@/lib/insights/agent";
 import { guardRequest } from "@/lib/insights/guard";
 import { countersAvailable } from "@/lib/insights/rate-limit-durable";
 import { recordSpend, turnCostUsd } from "@/lib/insights/ceiling";
@@ -32,9 +32,12 @@ import { randomBytes } from "crypto";
  * Everything a reader experiences passes through here, and the two things that
  * must not be got wrong are the cache and the timeout.
  *
- * The cache is the cost model. A cached turn measured $0.032 and a cache miss
- * $0.379, so the request is composed by `buildMessageRequest` and nothing
- * per-request is allowed into the cached blocks.
+ * The cache is the cost model. Only the routing index and the instructions are
+ * cached, so the request is composed by `buildMessageRequest` and nothing
+ * per-request is allowed into the cached blocks. The articles a question needs
+ * arrive through the read_article tool, run by `answerQuestion` in one to three
+ * model calls (spec KD-07). Only the answer streams to the reader, with a status
+ * line for each article read before it.
  *
  * The timeout is the lesson from the contact form on 2026-09-25: two awaits with
  * no timeout, a promise that never settled, and a visitor who reasonably
@@ -267,41 +270,39 @@ export async function POST(request: NextRequest) {
       }, FIRST_TOKEN_TIMEOUT_MS() + STREAM_TIMEOUT_MS());
 
       const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+      let rounds = 0;
+      let reads: string[] = [];
 
       try {
-        const upstream = await client.messages.stream(
-          buildMessageRequest({
-            model: config.deployment,
-            request: { question, articleSlug, history },
-          }) as never,
-          { signal: abort.signal },
-        );
-
-        for await (const event of upstream) {
-          const kind = (event as { type?: string }).type;
-
-          if (kind === "content_block_delta") {
-            const delta = (event as { delta?: { text?: string } }).delta?.text ?? "";
-            if (delta.length === 0) continue;
-            if (firstTokenAt === null) {
-              firstTokenAt = Date.now();
+        const outcome = await answerQuestion({
+          client,
+          model: config.deployment,
+          request: { question, articleSlug, history },
+          signal: abort.signal,
+          callbacks: {
+            onText: (delta) => {
+              if (firstTokenAt === null) {
+                firstTokenAt = Date.now();
+                clearTimeout(firstTokenTimer);
+              }
+              for (const out of assembler.push(delta)) send(out);
+            },
+            // Reading is progress, so it holds off the first-token deadline: a
+            // question that reads three articles is slow, not hung.
+            onReading: (article) => {
               clearTimeout(firstTokenTimer);
-            }
-            for (const out of assembler.push(delta)) send(out);
-            continue;
-          }
-
-          if (kind === "message_start") {
-            const u = (event as { message?: { usage?: Record<string, number> } }).message?.usage ?? {};
-            usage.input = u.input_tokens ?? 0;
-            usage.cacheRead = u.cache_read_input_tokens ?? 0;
-            usage.cacheWrite = u.cache_creation_input_tokens ?? 0;
-          }
-          if (kind === "message_delta") {
-            const u = (event as { usage?: Record<string, number> }).usage ?? {};
-            usage.output = u.output_tokens ?? usage.output;
-          }
-        }
+              send({ type: "status", text: `Reading \u201c${article.title}\u201d` });
+            },
+            onRoundUsage: (u) => {
+              usage.input += u.input;
+              usage.output += u.output;
+              usage.cacheRead += u.cacheRead;
+              usage.cacheWrite += u.cacheWrite;
+            },
+          },
+        });
+        rounds = outcome.rounds;
+        reads = outcome.reads;
 
         for (const out of assembler.flush()) send(out);
       } catch (err) {
@@ -356,8 +357,8 @@ export async function POST(request: NextRequest) {
           outputTokens: String(usage.output),
           cacheReadTokens: String(usage.cacheRead),
           cacheWriteTokens: String(usage.cacheWrite),
-          // A cache write on a turn that should have read is the expensive
-          // failure, so it is queryable rather than buried in a number.
+          // A cache write is a cold question. With the index design it costs a
+          // few cents rather than the whole library, but it is still queryable.
           cacheMiss: String(usage.cacheWrite > 0),
           // What this turn actually cost, in dollars, computed from the rates in
           // notes/cost-model.md. NFR-01 asks for spend to be observable rather
@@ -366,6 +367,9 @@ export async function POST(request: NextRequest) {
           costUsd: turnCostUsd(usage).toFixed(4),
           repairs: `${answer.repairs.citationsCorrected}/${answer.repairs.quotationsDemoted}/${answer.repairs.dashesNormalized}`,
           firstTokenMs: String(firstTokenAt ? firstTokenAt - started : -1),
+          // How the question was answered: model calls, and the articles read.
+          rounds: String(rounds),
+          readSlugs: reads.join(","),
           totalMs: String(Date.now() - started),
           session: sessionId,
         });

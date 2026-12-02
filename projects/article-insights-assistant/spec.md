@@ -180,10 +180,14 @@ component and renders when the assistant is switched off.
 
 ### Key Decisions
 
-**KD-01 No retrieval layer.** 21 articles at roughly 3,500 words each is
-about 100,000 tokens, which fits a 200K context window. Holding the whole
-corpus removes retrieval miss as a failure class and makes cross-article
-reasoning free. Revisit at 80 to 100 articles, around 400,000 tokens.
+**KD-01 No retrieval layer.** *Superseded by KD-07 on 2026-12-02.* 21
+articles at roughly 3,500 words each is about 100,000 tokens, which fits a
+200K context window. Holding the whole corpus removes retrieval miss as a
+failure class and makes cross-article reasoning free. Revisit at 80 to 100
+articles, around 400,000 tokens. In practice the longer series pieces brought
+the revisit forward: by 26 articles the corpus was 152,600 tokens, 95% of the
+160,000 ceiling, with two articles already held as outlines (task 051) and the
+next article set to fail the build.
 
 **KD-02 Claude in Microsoft Foundry.** GA since 2026-06-29, running on
 Azure infrastructure in a US data region with Entra ID authentication. This
@@ -209,6 +213,43 @@ can see. Release two changes framing only.
 **KD-06 Citations carry structure from the first commit.** Every citation
 is `{slug, heading, anchor}`. Retrofitting citation structure is the
 expensive mistake this decision avoids.
+
+**KD-07 A cached routing index and an on-demand read tool, still with no
+vector store.** Decided by the owner 2026-12-02, replacing KD-01. Two layers,
+both file based and built at deploy time:
+
+1. **The routing index**, in the cached system prompt. For every published
+   article: slug, title, date and a reviewed two-sentence summary (named
+   entities, then the core takeaway). The summaries are written once by
+   `scripts/generate-article-summaries.ts` and committed as reviewed copy in
+   `content/insights/article-summaries.json`; a missing one falls back to the
+   frontmatter summary with a build warning.
+2. **`read_article(slug)`**, a tool the model calls to pull an article's full
+   text, with its citation markers, into the conversation. It runs on the
+   server from the build-time manifest. The model reads one to three articles a
+   question, all in one turn, then answers.
+
+The article the reader is on is preloaded in the user turn, so a question about
+the page needs no tool round. Caps: three reads and two tool rounds a question,
+after which the model must answer (`tool_choice: none`). Only the answer
+streams; while articles are read the console shows "Reading <title>". The tool
+loop is `src/lib/insights/agent.ts`, shared by the endpoint, the evaluation and
+the generators.
+
+The build ceiling now applies to the cached prefix (tool, index,
+instructions): 20,000 tokens, measured at 9,542 with 26 articles. A new
+article adds about 120 tokens to the prefix rather than about 5,000. Tiering
+(task 051) is retired, because nothing has to be demoted to fit.
+
+What KD-01 bought and this keeps: no retrieval infrastructure, no embedding
+drift, citations copied from markers printed beside each heading, and
+verification against the manifest. What it gives up: cross-article reasoning
+is no longer free, because the model has to choose which articles to read, and
+a poor summary can hide an article. The summaries are therefore copy to review,
+and `insights.answer` records `readSlugs` so an article that is never read is
+visible. Measured cost and latency are in `notes/cost-model.md`. Revisit if the
+index itself outgrows the prefix ceiling (several hundred articles) or if
+`readSlugs` shows routing misses.
 
 ### Deployment
 

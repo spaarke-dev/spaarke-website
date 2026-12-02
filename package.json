@@ -19,6 +19,8 @@
     "accelerator:pdf": "tsx scripts/render-accelerator-pdfs.mts",
     "insights:check": "tsx scripts/check-insights-prompt.ts",
     "insights:questions": "tsx scripts/generate-suggested-questions.ts",
+    "insights:summaries": "tsx scripts/generate-article-summaries.ts",
+    "insights:cost": "tsx scripts/measure-insights-cost.ts",
     "insights:eval": "tsx scripts/eval-insights.ts",
     "insights:gap": "tsx scripts/content-gap-report.ts",
     "insights:partial": "tsx scripts/check-insights-partial.mts",
