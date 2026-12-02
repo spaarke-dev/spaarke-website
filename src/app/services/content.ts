@@ -33,7 +33,7 @@ export const ctas = {
 /* ------------------------------------------------------------------ */
 
 /** Licensed hero clips in Azure blob storage (see hero.media). */
-const HERO_MEDIA = "https://stspaarkewebsite.blob.core.windows.net/videos/services/hero/v1";
+const HERO_MEDIA = "https://stspaarkewebsite.blob.core.windows.net/videos/services/hero/v2";
 
 export const hero = {
   eyebrow: "Spaarke Managed Legal Operations",
@@ -67,6 +67,11 @@ export const hero = {
      * one-year immutable cache: to change a clip, upload to a new folder (v2)
      * and change HERO_MEDIA. If the files cannot load, the hero shows the
      * fallback photo.
+     *
+     * v2 (2026-12-02): in hero-1 (3047935) the sticky notes read LITIGATION
+     * (was LIFESTYLE) and REGULATE (was REUNION), composited with
+     * hero-video/pipeline/notes-comp.py in the research repo. Clips 2-5 are
+     * the v1 files, copied unchanged.
      */
     videos: [
       // `focus` is the CSS object-position that keeps the subjects in the visible right side.
