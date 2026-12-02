@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import Image from "next/image";
 import { hero } from "@/app/services/content";
 
@@ -10,6 +10,21 @@ export type HeroClipSet = {
   fallbackImage?: string;
   fallbackFocus?: string;
   interim?: boolean;
+};
+
+/**
+ * A tilted screen: the IsometricScroller's stage angle (rotateX 38deg,
+ * rotateZ 18deg) on one 16:10 frame, set a little left and down so the side
+ * pane of the app stays on screen. 16:9 clips are cropped to 16:10 at `focus`.
+ */
+const TILTED: CSSProperties = {
+  top: "10%",
+  left: "-4%",
+  width: "100%",
+  aspectRatio: "16 / 10",
+  borderRadius: 14,
+  boxShadow: "0 40px 90px -20px rgba(20,24,40,0.35), 0 0 0 1px rgba(20,24,40,0.08)",
+  transform: "perspective(1400px) rotateX(38deg) rotateZ(18deg)",
 };
 
 /**
@@ -34,8 +49,14 @@ export function HeroMedia({
   media = hero.media,
   fullBleed = false,
   fallback,
+  tilt = false,
 }: {
   clip: number | null;
+  /**
+   * Show the clip as a screen tilted at the isometric angle of the Platform
+   * hero's original scroller, instead of filling the box.
+   */
+  tilt?: boolean;
   /** Fill the whole hero (home's centered layout) instead of the right two-thirds. */
   fullBleed?: boolean;
   /** The clip set; defaults to the Services hero's. The home page passes its own subset. */
@@ -93,8 +114,8 @@ export function HeroMedia({
           loop
           playsInline
           preload="auto"
-          className="h-full w-full object-cover"
-          style={{ objectPosition: video.focus }}
+          className={tilt ? "absolute h-auto object-cover" : "h-full w-full object-cover"}
+          style={tilt ? { ...TILTED, objectPosition: video.focus } : { objectPosition: video.focus }}
         >
           <source src={video.small} type="video/mp4" media="(max-width: 767px)" />
           {/* The last source's error means no source could play. */}

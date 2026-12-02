@@ -42,7 +42,7 @@ export default function Platform() {
   }
   return (
     <>
-      {/* Hero — a loop of the product itself on the right (one of five, picked
+      {/* Hero — a loop of the product itself on a tilted screen at the right (one of seven, picked
           per request), washed into the light page behind the headline. If no
           loop can play, the animated isometric scroller from the design
           handoff (resources/backgrounds/design_handoff_platform_hero/) stays. */}
@@ -64,6 +64,7 @@ export default function Platform() {
           <HeroMedia
             clip={heroClip}
             media={platformHeroMedia}
+            tilt
             fallback={
               <IsometricScroller
                 theme="light"
@@ -77,12 +78,12 @@ export default function Platform() {
             className="absolute inset-0 lg:hidden"
             style={{ background: `rgba(${PAGE},0.82)` }}
           />
-          {/* Desktop: dissolve the loop's left edge into the page behind the
-              headline (the Services hero's wash, in the light page colour). */}
+          {/* Desktop: dissolve the tilted screen's left end into the page
+              behind the headline; the right half stays clear. */}
           <div
             className="absolute inset-0 hidden lg:block"
             style={{
-              background: `linear-gradient(90deg, rgb(${PAGE}) 0%, rgba(${PAGE},0.96) 32%, rgba(${PAGE},0.72) 46%, rgba(${PAGE},0.38) 62%, rgba(${PAGE},0.22) 80%, rgba(${PAGE},0.22) 100%)`,
+              background: `linear-gradient(90deg, rgb(${PAGE}) 0%, rgba(${PAGE},0.94) 30%, rgba(${PAGE},0.55) 42%, rgba(${PAGE},0.12) 56%, rgba(${PAGE},0) 66%)`,
             }}
           />
           {/* Top and bottom fades so the hero meets the header and the dark Pillars band softly. */}
