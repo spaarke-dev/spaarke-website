@@ -55,10 +55,10 @@ export function McpConnectorCard({ url }: { url: string }) {
         <div>
           <h3 className="text-fg text-base font-semibold">Claude</h3>
           <ol className="text-fg-mid mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
-            <li>Open Settings, then Connectors.</li>
-            <li>Select Add custom connector.</li>
-            <li>Name it Spaarke, paste the URL, and select Add.</li>
-            <li>In a chat, turn Spaarke on from the tools menu and ask your question.</li>
+            <li>Open Plugins in the sidebar, then select Add and Add custom connector.</li>
+            <li>Name it Spaarke, paste the URL, and select Continue.</li>
+            <li>Leave No sign-in selected and select Add.</li>
+            <li>Start a chat and ask your question. If Spaarke is not used, turn it on from the + menu.</li>
           </ol>
           <p className="text-fg-low mt-2 text-[12px] leading-snug">
             On Team and Enterprise plans, an owner adds the connector for the organization first.

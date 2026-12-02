@@ -8,8 +8,8 @@ spaarke.com URLs. It is the durable version of the "Learn more" prompt links
 
 Status: prototype on `feat/mcp-connector`, deployed to the PR 244 preview
 (`https://ambitious-bay-0fb5bb10f-244.eastus2.1.azurestaticapps.net/mcp`),
-where `npm run mcp:check -- --url` passes. Not yet tested from claude.ai or
-ChatGPT; do that against the preview before merging (see "Before launch").
+where `npm run mcp:check -- --url` passes. Tested as a custom connector in
+claude.ai on 2026-12-02 (see "claude.ai test"). Not yet tested in ChatGPT.
 
 ## What it serves
 
@@ -124,11 +124,14 @@ The `/ask` page carries these steps beside the existing prompt links
 (`src/components/McpConnectorCard.tsx`). Vendor menus move, so check them
 against the live products when either changes.
 
-**Claude (claude.ai or the desktop app).** Settings, then Connectors, then Add
-custom connector. Name it Spaarke, paste `https://www.spaarke.com/mcp`, leave
-the advanced (OAuth) settings empty, and select Add. In a chat, turn Spaarke on
-from the tools menu. On Team and Enterprise plans an owner adds it for the
-organization first.
+**Claude (claude.ai or the desktop app).** As of 2026-12-02 connectors live
+under Plugins (`/settings/connectors` redirects there). Plugins, then Add, then
+Add custom connector. Name it Spaarke, paste `https://www.spaarke.com/mcp`, and
+select Continue. Claude probes the server and preselects No sign-in
+("Detected"); leave it and select Add. The connector page then shows
+Connected and the three tools as read-only, with a Try in chat button. In a
+chat, Claude uses it when relevant; it can be turned on or off from the + menu.
+On Team and Enterprise plans an owner adds it for the organization first.
 
 **ChatGPT.** Settings, then Apps & Connectors, then Advanced settings, and turn
 on Developer mode. Select Create, name it Spaarke, paste the URL, choose No
@@ -150,14 +153,40 @@ Developer mode depends on the plan and workspace admins can restrict it.
   HTTP, URL `http://localhost:3123/mcp`, Connect, then List Tools and run each.
   CLI form: `npx @modelcontextprotocol/inspector --cli http://localhost:3123/mcp --transport http --method tools/list`.
 
+## claude.ai test (2026-12-02)
+
+Added the PR 244 preview URL as "Spaarke (preview)" in claude.ai (Sonnet 5.5).
+It connected with No sign-in detected and listed the three tools as read-only.
+
+- **Two-article question** ("how does the ontology relate to the IQ stack?"):
+  Claude called `search_articles` twice, `list_articles` once, then
+  `read_article` on the ontology, IQ stack and knowledge management articles.
+  The answer said up front that these are Spaarke's own articles, carried 18
+  links, all `https://www.spaarke.com/why-spaarke/<slug>#<section>`, and the
+  anchors checked resolve on the live pages.
+- **Pricing question** ("what would it cost for a 40-lawyer department, and
+  can we pilot next quarter?"): Claude declined to estimate, linked
+  `https://www.spaarke.com/meet`, and offered scoping points from the articles.
+- **App Insights**: `mcp.initialize` and `mcp.tool_call` events arrived within
+  a minute. claude.ai opens several connections while adding and probing the
+  connector, so one reader shows up as several `initialize` events with client
+  names `Anthropic`, `Anthropic/Toolbox`, `Anthropic/ClaudeAI` and, for the chat
+  itself, `claude-code`. Count readers by tool calls, not by `initialize`. The
+  portal shows `protocolVersion` as a date (`2025-11-25T00:00:00Z`) because it
+  parses ISO-looking strings; the client sends `2025-11-25`.
+
+Screenshots: `mcp-connector-img/claude-ai-connected.jpg` and
+`mcp-connector-img/claude-ai-answer.jpg` (sidebar cropped out).
+
 ## Before launch
 
-1. Run `npm run mcp:check -- --url <preview>/mcp` against the PR preview.
-2. Add the preview URL as a custom connector in claude.ai and in ChatGPT
-   developer mode, and ask each a question that needs two articles. Confirm the
-   answers link to spaarke.com sections and that a pricing question goes to
-   `/meet`.
-3. Confirm the `mcp.*` events arrive in App Insights.
+1. ~~Run `npm run mcp:check -- --url <preview>/mcp` against the PR preview.~~
+   Done, 20/20.
+2. ~~Add the preview URL as a custom connector in claude.ai~~ (done, above) and
+   in ChatGPT developer mode, and ask a question that needs two articles.
+   Confirm the answers link to spaarke.com sections and that a pricing question
+   goes to `/meet`.
+3. ~~Confirm the `mcp.*` events arrive in App Insights.~~ Done.
 4. Decide whether to add ChatGPT's `search` and `fetch` tool shapes. ChatGPT's
    deep research and company knowledge features only use connectors that expose
    tools with exactly those names and result shapes; developer mode uses any
