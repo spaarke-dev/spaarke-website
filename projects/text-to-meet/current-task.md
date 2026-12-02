@@ -10,9 +10,14 @@
 | **Task** | 041, Go live (blocked) |
 | **Branch** | Code merged to `main` (PR #178, `da3dc77`); task 041 needs no code change |
 | **Status** | Shipped dark 2026-11-22: `SMS_MODE` unset in production |
-| **Next Action** | Owner: Twilio auth token into Key Vault (003). Then task 041 once the number is Verified and the account is paid (002). |
+| **Next Action** | Owner: upgrade Twilio to paid (002) and put the auth token in Key Vault (003). Then task 041: copy the token to the app settings and set `SMS_MODE=twilio` |
 
 ## Last completed
+
+2026-11-29: the number is Verified (approved 2026-11-27). Messaging Service
+"Spaarke meeting links" set up with the number, the webhook to the site,
+Advanced Opt-Out, and the HELP text; geo permissions are the US and Canada
+only (task 002, all but the paid upgrade).
 
 Task 043: the daily retention purge, run from the reminder schedule
 (branch `feat/text-to-meet-retention`). 193 offline cases pass, and 11
@@ -65,7 +70,7 @@ over MEET (FR-08), flagged for counsel.
 
 | Item | State |
 |---|---|
-| Toll-Free Verification | Resubmitted 2026-11-19 after error 30513; in review |
+| Toll-Free Verification | Approved 2026-11-27 |
 | Twilio account | Trial; must be upgraded to paid (task 002) |
 | Counsel review of the Compliance section | Approved as drafted, 2026-11-23 (task 004) |
 
