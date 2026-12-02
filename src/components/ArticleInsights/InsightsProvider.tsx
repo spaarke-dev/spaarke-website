@@ -33,9 +33,9 @@ import {
  *
  * Two contexts. On an article, `slug` names the piece the reader is on and the
  * answer can extend it. On the library page `slug` is null, which the endpoint
- * already accepts: the corpus is in context either way, so a library question
- * reaches all twenty-four articles rather than fewer. The only difference is that
- * nothing is foregrounded.
+ * already accepts: the model routes from the index of every article either way,
+ * so a library question reaches the whole library. The only difference is that
+ * no article is preloaded.
  *
  * The rail entry point, the desktop panel and the mobile sheet all read the same
  * state from here. **That is why this is a provider rather than a component.** The
@@ -90,6 +90,43 @@ function pickQuestions(all: EntryOption[], shuffled: boolean): EntryOption[] {
 export type OpenOn = "panel" | "sheet";
 
 /**
+ * Open by default on desktop, and stay closed once the reader closes it.
+ *
+ * The panel opens itself on wide screens (lg, 1024px and up), where it sits
+ * beside the article rather than over it. On phones it stays closed, because
+ * there the console is a sheet that covers the article. Closing it is the
+ * reader's decision and holds for the rest of the visit: sessionStorage, so a
+ * new visit starts open again. Storage can throw (private modes, blocked
+ * cookies), and a failure there means only that the choice is not remembered.
+ */
+const CLOSED_KEY = "spaarke.insights.closed";
+const DESKTOP_QUERY = "(min-width: 1024px)";
+
+function readerClosedIt(): boolean {
+  try {
+    return window.sessionStorage.getItem(CLOSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberClosed(): void {
+  try {
+    window.sessionStorage.setItem(CLOSED_KEY, "1");
+  } catch {
+    // Not remembered, which costs the reader one more close on the next page.
+  }
+}
+
+function forgetClosed(): void {
+  try {
+    window.sessionStorage.removeItem(CLOSED_KEY);
+  } catch {
+    // Nothing to forget.
+  }
+}
+
+/**
  * A cited passage being read beside the conversation.
  *
  * Everything here comes from the citation itself, which came from the build-time
@@ -118,6 +155,12 @@ type InsightsValue = {
   busy: boolean;
   open: boolean;
   openOn: OpenOn;
+  /**
+   * True when the panel opened itself on page load rather than because the
+   * reader asked. A surface must not take focus then: moving the cursor into
+   * the console as the page loads would pull the reader away from the article.
+   */
+  openedByDefault: boolean;
   openConsole: (on: OpenOn) => void;
   close: () => void;
   ask: (question: string, source?: QuestionSource) => void;
@@ -163,8 +206,19 @@ export function InsightsProvider({
   children: ReactNode;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
+  // Closed on the server and on the first client render, so the markup matches;
+  // the effect below opens it on a wide screen before the reader can act.
   const [open, setOpen] = useState(false);
   const [openOn, setOpenOn] = useState<OpenOn>("panel");
+  const [openedByDefault, setOpenedByDefault] = useState(false);
+
+  useEffect(() => {
+    if (readerClosedIt()) return;
+    if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+    setOpenOn("panel");
+    setOpen(true);
+    setOpenedByDefault(true);
+  }, []);
   const [reader, setReader] = useState<ReaderTarget | null>(null);
 
   // Chosen once per page load and then held, so the card does not reshuffle
@@ -200,6 +254,9 @@ export function InsightsProvider({
     (on: OpenOn) => {
       setOpenOn(on);
       setOpen(true);
+      setOpenedByDefault(false);
+      // Reopening undoes the earlier close, so the next page opens it again.
+      forgetClosed();
       // Marked here rather than on the first question, because opening the console
       // is already a reader choosing it over the article. The engagement
       // comparison asks whether that choice costs the article, so the flag has to
@@ -213,6 +270,8 @@ export function InsightsProvider({
   const close = useCallback(() => {
     setOpen(false);
     setReader(null);
+    setOpenedByDefault(false);
+    rememberClosed();
     triggers.current[openOn]?.focus();
   }, [openOn]);
 
@@ -377,6 +436,7 @@ export function InsightsProvider({
       busy,
       open,
       openOn,
+      openedByDefault,
       openConsole,
       close,
       ask,
@@ -399,6 +459,7 @@ export function InsightsProvider({
       open,
       openConsole,
       openOn,
+      openedByDefault,
       openReader,
       reader,
       shown,

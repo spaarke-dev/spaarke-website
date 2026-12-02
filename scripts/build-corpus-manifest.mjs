@@ -1,14 +1,18 @@
-// Assemble every published article into a single manifest for the article
-// insights assistant.
+// Assemble every published article into a manifest for the article insights
+// assistant ("Ask the Library").
 //
-// The assistant holds the whole corpus in a cached model context rather than
-// retrieving from it (see projects/article-insights-assistant/spec.md KD-01),
-// so the corpus has to be assembled deterministically at build time. There is
-// no chunking, no embedding, and no vector store.
+// The assistant works in two layers (projects/article-insights-assistant/spec.md,
+// KD-07, which replaced KD-01):
 //
-// The token ceiling is the safety rail on that decision. When the library
-// outgrows a single context window the build should say so rather than
-// degrade quietly.
+//   1. A routing index, in the cached system prompt: every article's slug,
+//      title, date and a reviewed two-sentence summary. About 60 tokens an
+//      article.
+//   2. A read_article tool, which pulls one article's full text into the
+//      conversation on demand. The text comes from this manifest, on the server.
+//
+// So the manifest still carries every body, and the ceiling now applies to what
+// is cached on every request: the index plus the instructions. There is no
+// chunking, no embedding, and no vector store.
 //
 //   node scripts/build-corpus-manifest.mjs [--ceiling N] [--quiet]
 //
@@ -26,32 +30,32 @@ const OUT_FILE = join(OUT_DIR, "corpus.json");
 const args = process.argv.slice(2);
 const quiet = args.includes("--quiet");
 const ceilingArg = args.indexOf("--ceiling");
-// 200K context window. The corpus measured 137,341 real tokens on 2026-09-26
-// (task 002), so 160K leaves about 40K for the conversation and the answer and
-// roughly four more articles of headroom. WARN_AT announces the approach
-// rather than letting the build fail without notice one article later.
-const CEILING = ceilingArg !== -1 ? Number(args[ceilingArg + 1]) : 160_000;
-const WARN_AT = Math.round(CEILING * 0.9);
+// The cached prefix: the tool definition, the index and the instructions. 20K
+// leaves room for a few hundred articles at today's summary length, and keeps a
+// cache write (the extra cost of a cold question) at a few cents. The full text
+// of the articles a question reads is not part of this: it arrives per request
+// through read_article.
+const CEILING = ceilingArg !== -1 ? Number(args[ceilingArg + 1]) : 20_000;
+const WARN_AT = Math.round(CEILING * 0.8);
 
 /**
- * Build-time estimate for the ceiling check only. The API reports the real
- * count and that governs the cost model.
+ * One article read in full has to fit beside the others a question may read
+ * (three, plus the article the reader is on). Above this, say so: the article
+ * still works, but a question that reads several of these is a large request.
+ */
+const ARTICLE_WARN = 25_000;
+
+/**
+ * Build-time estimate only. The API reports the real count and that governs
+ * the cost model.
  *
- * Calibrated directly against a measured 137,341 tokens for the assembled
- * corpus on 2026-09-26 (task 002): 64,125 words, so 2.142 tokens per word, or
- * about 3.2 characters per token. Sonnet 5 uses the tokenizer introduced with
- * Claude 4.7, which produces roughly 30% more tokens than earlier models, so
- * a ratio borrowed from older guidance will read low.
- *
- * Recalibrate by running scripts/measure-insights-cost.mjs and dividing the
- * reported token count by the assembled word count. Guessing at this constant
- * produced errors of 27% and then 13% before it was measured.
+ * Calibrated against a measured 137,341 tokens for the old whole-corpus prompt
+ * on 2026-09-26 (task 002): 64,125 words, so 2.142 tokens per word. Sonnet 5
+ * uses the tokenizer introduced with Claude 4.7, which produces roughly 30% more
+ * tokens than earlier models, so a ratio borrowed from older guidance reads low.
+ * Recalibrate with scripts/measure-insights-cost.ts.
  */
 const TOKENS_PER_WORD = 2.142;
-
-/** Mean tokens per article at 24 articles and 137,341 measured, used only to
- *  say how many more articles fit before the ceiling. */
-const AVG_ARTICLE_TOKENS = 5700;
 
 function estimateTokens(text) {
   const words = text.split(/\s+/).filter(Boolean).length;
@@ -64,14 +68,9 @@ function estimateTokens(text) {
  * answer and does nothing when clicked. Same slugger, same order, including
  * its de-duplication of repeated headings.
  *
- * Every depth from h1 to h6, for two reasons. The table of contents shows only
- * h2 and h3, but rehype-slug anchors all of them, so a deeper heading is a
- * legitimate citation target. Capping this at h3 left 46 sections of the
- * functional specification uncitable, and on the first live run the assistant
- * invented an anchor rather than declining to cite. The slugger also has to see
- * every heading in document order, because its de-duplication counter is what
- * decides whether a repeated title becomes "foo" or "foo-1", and feeding it a
- * subset is how anchors drift from the rendered page.
+ * Every depth from h1 to h6, because rehype-slug anchors all of them, so a
+ * deeper heading is a legitimate citation target, and because the slugger's
+ * de-duplication counter has to see every heading in document order.
  */
 function extractHeadings(content) {
   const slugger = new GithubSlugger();
@@ -95,27 +94,21 @@ function extractHeadings(content) {
 
 // Entry card questions, generated once by scripts/generate-suggested-questions.ts
 // and committed as reviewed copy. Missing questions are a warning rather than a
-// build failure: the console can open without chips, and a nicety must not stop
-// an article from publishing.
+// build failure: the console can open without chips.
 const QUESTIONS_FILE = "content/insights/suggested-questions.json";
 const suggested = existsSync(QUESTIONS_FILE)
   ? JSON.parse(readFileSync(QUESTIONS_FILE, "utf8"))
   : {};
 
-// Which articles the assistant holds in full and which it holds as an outline.
-// Tier 1 is the default and the file is expected to be empty: the lever exists so
-// that demoting an article later is a one-line change rather than a redesign at
-// the moment the ceiling is hit. See tasks/051-tiered-corpus.md.
-//
-// A slug listed here that does not exist is a build failure rather than a
-// warning. A typo would silently fail to demote anything, which is the one
-// outcome this file must not have: it would be discovered as a ceiling error
-// three articles later with no clue that the lever had been pulled at all.
-const TIERS_FILE = "content/insights/corpus-tiers.json";
-const tierConfig = existsSync(TIERS_FILE)
-  ? JSON.parse(readFileSync(TIERS_FILE, "utf8"))
-  : { tier2: [] };
-const tier2 = new Set(Array.isArray(tierConfig.tier2) ? tierConfig.tier2 : []);
+// Routing summaries, generated once by scripts/generate-article-summaries.ts and
+// committed as reviewed copy. They are what the model reads to decide which
+// articles to open, so they are written for that: named entities and the core
+// takeaway. A missing one falls back to the frontmatter summary with a warning,
+// because an article must never fail to publish over a routing summary.
+const SUMMARIES_FILE = "content/insights/article-summaries.json";
+const summaries = existsSync(SUMMARIES_FILE)
+  ? JSON.parse(readFileSync(SUMMARIES_FILE, "utf8"))
+  : {};
 
 const articles = [];
 let skipped = 0;
@@ -132,6 +125,9 @@ for (const file of readdirSync(BLOG_DIR).filter((f) => f.endsWith(".mdx")).sort(
   // Filename is <date>-<slug>.mdx, matching src/lib/blog.ts.
   const slug = file.replace(/^\d{4}-\d{2}-\d{2}-/, "").replace(/\.mdx$/, "");
 
+  const reviewed = typeof summaries[slug] === "string" ? summaries[slug].trim() : "";
+  const fallback = String(data.summary ?? data.description ?? "").replace(/\s+/g, " ").trim();
+
   articles.push({
     slug,
     title: data.title ?? slug,
@@ -145,27 +141,16 @@ for (const file of readdirSync(BLOG_DIR).filter((f) => f.endsWith(".mdx")).sort(
     url: `/why-spaarke/${slug}`,
     headings: extractHeadings(content),
     suggestedQuestions: Array.isArray(suggested[slug]) ? suggested[slug] : [],
-    tier: tier2.has(slug) ? 2 : 1,
+    indexSummary: reviewed || fallback,
+    indexSummarySource: reviewed ? "reviewed" : "frontmatter",
     body: content.trim(),
   });
 }
 
-const knownSlugs = new Set(articles.map((a) => a.slug));
-const unknownTier2 = [...tier2].filter((slug) => !knownSlugs.has(slug));
-if (unknownTier2.length > 0) {
-  console.error(
-    `\nERROR: ${TIERS_FILE} lists ${unknownTier2.length} slug(s) that are not published articles:\n` +
-      unknownTier2.map((s) => `  ${s}`).join("\n") +
-      `\nA typo here demotes nothing and looks like it worked. Fix the slug or remove it.`,
-  );
-  process.exit(1);
-}
-
-// Six are generated per article and the console shows a rotating three, so an
-// article with fewer than three cannot fill a card. Fewer than six means the
-// rotation has nothing to rotate, which is worth saying but is not a fault.
 const QUESTIONS_EXPECTED = 6;
 const withoutQuestions = articles.filter((a) => a.suggestedQuestions.length < QUESTIONS_EXPECTED);
+const withoutSummaries = articles.filter((a) => a.indexSummarySource !== "reviewed");
+const staleSummaries = Object.keys(summaries).filter((s) => !articles.some((a) => a.slug === s));
 
 const manifest = {
   generatedFrom: BLOG_DIR,
@@ -175,94 +160,68 @@ const manifest = {
 
 const serialized = JSON.stringify(manifest, null, 2);
 
-// Estimate what the endpoint actually sends, not just the prose. The system
-// block carries a corpus index, a tagged header per article, and a copyable
-// citation marker on every heading, all of which count against the context
-// window. Leaving them out understated the corpus by about 9%.
-//
-// src/lib/insights/prompt.ts composes the real thing and
-// `npx tsx scripts/check-insights-prompt.ts --offline` measures it. This
-// estimate exists so that `npm run build` can fail without a model call, and
-// the two have to be kept in step when the prompt format changes.
-/**
- * One article as the prompt will carry it, at the tier given.
- *
- * Tier 2 drops the body and keeps everything that makes the article findable
- * and citable: its header, summary, takeaways and every heading marker. The
- * shape has to track src/lib/insights/prompt.ts, which composes the real thing.
- */
-function articleEstimate(a, tier) {
-  const head = [
-    `<article slug="${a.slug}" published="${a.date}">`,
-    `title: ${a.title}`,
-    `summary: ${a.summary ?? a.description ?? ""}`,
-    "key takeaways:",
-    ...a.keyTakeaways.map((t) => `- ${t}`),
-    ...a.headings.map((h) => `[[cite:${a.slug}#${h.anchor}]]`),
-  ];
-  if (tier === 2) return [...head, "</article>"].join("\n");
-  return [...head, a.body, "</article>"].join("\n");
-}
+// Estimate the cached prefix the endpoint actually sends: the read_article tool
+// definition, the index block and the instructions. src/lib/insights/prompt.ts
+// composes the real thing (buildIndexBlock), and `npx tsx
+// scripts/check-insights-prompt.ts --offline` measures it. Keep the shapes in step.
+const indexText = [
+  `<library articles="${articles.length}">`,
+  ...articles.map(
+    (a) => `- ${a.slug} | ${a.title} | ${a.date ?? "undated"}\n  ${a.indexSummary}`,
+  ),
+  "</library>",
+].join("\n");
 
-const corpusIndex = [
-  `<corpus articles="${articles.length}">`,
-  ...articles.map((a) => `- ${a.slug} | ${a.title} | ${a.date ?? "undated"}`),
-];
+// The instruction block and the tool definition are static text, so measured
+// constants are honest. Calibrated 2026-12-02: the API reported a 9,542 token
+// prefix with 26 articles, against an index estimate of 3,200.
+const INSTRUCTION_TOKENS = 5_700;
+const TOOL_TOKENS = 300 + articles.length * 12; // the slug enum grows with the library
 
-const assembled = [
-  ...corpusIndex,
-  ...articles.map((a) => articleEstimate(a, a.tier)),
-].join("\n\n");
+const indexTokens = estimateTokens(indexText);
+const tokens = indexTokens + INSTRUCTION_TOKENS + TOOL_TOKENS;
 
-// The instruction block is static text, so a measured constant is honest here
-// where a guess would not be. 8,943 characters on 2026-09-26.
-const INSTRUCTION_TOKENS = 2_400;
-
-const tokens = estimateTokens(assembled) + INSTRUCTION_TOKENS;
-
-// What the tier lever is worth, reported before it is needed rather than
-// discovered when the build fails. Which articles to demote is a telemetry
-// question, not a build-time one: `insights.answer` records `citedSlugs`, and an
-// article nothing has cited in a month is the candidate. What the build can
-// answer is how much a demotion buys, so it answers that.
-const savings = articles
-  .filter((a) => a.tier === 1)
-  .map((a) => ({
-    slug: a.slug,
-    saves: estimateTokens(articleEstimate(a, 1)) - estimateTokens(articleEstimate(a, 2)),
-  }))
-  .sort((x, y) => y.saves - x.saves);
-
-const demoted = articles.filter((a) => a.tier === 2).length;
-
-/** Tokens freed by demoting the n cheapest and the n dearest, which brackets any real choice of n. */
-function demotionRange(n) {
-  const k = Math.min(n, savings.length);
-  const dearest = savings.slice(0, k).reduce((t, a) => t + a.saves, 0);
-  const cheapest = savings.slice(-k).reduce((t, a) => t + a.saves, 0);
-  return { k, cheapest, dearest };
-}
+/** What one article costs when read_article pulls it in, with its markers. */
+const articleTokens = articles
+  .map((a) => ({ slug: a.slug, tokens: estimateTokens(a.body) + a.headings.length * 12 + 120 }))
+  .sort((x, y) => y.tokens - x.tokens);
+const largest = articleTokens[0];
+const oversized = articleTokens.filter((a) => a.tokens > ARTICLE_WARN);
 
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
 writeFileSync(OUT_FILE, serialized);
 
+// Always printed, even with --quiet, so every build log carries the index size.
+console.log(
+  `corpus: ${articles.length} articles, routing index ~${indexTokens.toLocaleString()} tokens, ` +
+    `cached prefix ~${tokens.toLocaleString()} of ${CEILING.toLocaleString()} ceiling ` +
+    `(${Math.round((tokens / CEILING) * 100)}%), ` +
+    `largest article ~${largest ? largest.tokens.toLocaleString() : 0} (${largest?.slug ?? "none"})`,
+);
+
 if (!quiet) {
-  console.log(`corpus: ${articles.length} articles, ${skipped} draft(s) skipped`);
-  console.log(`         ~${tokens.toLocaleString()} estimated tokens (ceiling ${CEILING.toLocaleString()})`);
+  console.log(`         ${skipped} draft(s) skipped`);
   console.log(`         ${articles.reduce((n, a) => n + a.headings.length, 0)} headings`);
   console.log(
-    `         ${Math.round((tokens / CEILING) * 100)}% of ceiling, room for about ` +
-      `${Math.max(0, Math.floor((CEILING - tokens) / AVG_ARTICLE_TOKENS))} more article(s)`,
-  );
-  const r = demotionRange(8);
-  console.log(
-    `         ${demoted} article(s) held as an outline, ${articles.length - demoted} in full`,
-  );
-  console.log(
-    `         demoting 8 would free ${r.cheapest.toLocaleString()} to ${r.dearest.toLocaleString()} tokens, ` +
-      `about ${Math.floor(r.cheapest / AVG_ARTICLE_TOKENS)} to ${Math.floor(r.dearest / AVG_ARTICLE_TOKENS)} more article(s)`,
+    `         ${articles.length - withoutSummaries.length} reviewed summaries, ${withoutSummaries.length} from frontmatter`,
   );
   console.log(`         -> ${OUT_FILE} (${(serialized.length / 1024).toFixed(0)} kB)`);
+}
+
+if (withoutSummaries.length > 0) {
+  console.warn(
+    `\nWARNING: ${withoutSummaries.length} article(s) have no reviewed routing summary and use the frontmatter summary instead:\n` +
+      withoutSummaries.map((a) => `  ${a.slug}`).join("\n") +
+      `\nRun: npx tsx scripts/generate-article-summaries.ts, read the result, commit it.\n` +
+      `The assistant still finds these articles, less reliably than with a written summary.`,
+  );
+}
+
+if (staleSummaries.length > 0) {
+  console.warn(
+    `\nNOTE: ${SUMMARIES_FILE} has summaries for slugs that are not published:\n` +
+      staleSummaries.map((s) => `  ${s}`).join("\n"),
+  );
 }
 
 if (withoutQuestions.length > 0) {
@@ -274,30 +233,27 @@ if (withoutQuestions.length > 0) {
   );
 }
 
-if (tokens > WARN_AT && tokens <= CEILING) {
-  const pct = Math.round((tokens / CEILING) * 100);
-  const headroom = Math.max(0, Math.floor((CEILING - tokens) / AVG_ARTICLE_TOKENS));
-  const r = demotionRange(8);
+if (oversized.length > 0) {
   console.warn(
-    `\nWARNING: corpus is ~${tokens.toLocaleString()} tokens, ${pct}% of the ${CEILING.toLocaleString()} ceiling.\n` +
-      `Roughly ${headroom} more article(s) before the build fails.\n` +
-      `\nThe lever is ${TIERS_FILE}. Listing a slug under "tier2" holds that article as\n` +
-      `an outline instead of in full: it stays in the index and stays citable, and loses\n` +
-      `only verbatim quotation. Demoting ${r.k} frees ${r.cheapest.toLocaleString()} to ${r.dearest.toLocaleString()} tokens.\n` +
-      `Pick which from citedSlugs on insights.answer: an article nothing cites is the one.`,
+    `\nNOTE: ${oversized.length} article(s) are over ~${ARTICLE_WARN.toLocaleString()} tokens when read in full:\n` +
+      oversized.map((a) => `  ${a.slug} ~${a.tokens.toLocaleString()}`).join("\n") +
+      `\nThey work, and a question that reads several of them is an expensive one.`,
+  );
+}
+
+if (tokens > WARN_AT && tokens <= CEILING) {
+  console.warn(
+    `\nWARNING: the cached prefix is ~${tokens.toLocaleString()} tokens, ${Math.round((tokens / CEILING) * 100)}% of the ` +
+      `${CEILING.toLocaleString()} ceiling. Shorten the longest summaries in ${SUMMARIES_FILE}, or raise the ceiling ` +
+      `knowing that each cold question pays a cache write of this size.`,
   );
 }
 
 if (tokens > CEILING) {
-  const r = demotionRange(8);
   console.error(
-    `\nERROR: corpus is ~${tokens.toLocaleString()} tokens, over the ${CEILING.toLocaleString()} ceiling.\n` +
-      `\nThe cheapest fix is ${TIERS_FILE}. Listing a slug under "tier2" holds that\n` +
-      `article as an outline: it stays in the index, stays citable as a whole and by\n` +
-      `section, and loses only verbatim quotation. Demoting ${r.k} frees ${r.cheapest.toLocaleString()} to\n` +
-      `${r.dearest.toLocaleString()} tokens. Pick which from citedSlugs on insights.answer.\n` +
-      `\nIf that is not enough, the decision in spec KD-01 needs revisiting: a larger\n` +
-      `context window, or the retrieval layer this design deliberately avoided.`,
+    `\nERROR: the cached prefix is ~${tokens.toLocaleString()} tokens, over the ${CEILING.toLocaleString()} ceiling.\n` +
+      `Shorten the summaries in ${SUMMARIES_FILE} (two sentences, about 40 words each), ` +
+      `or revisit spec KD-07 if the library has outgrown a flat index.`,
   );
   process.exit(1);
 }

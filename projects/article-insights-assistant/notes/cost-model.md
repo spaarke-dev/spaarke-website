@@ -4,6 +4,60 @@
 > same day against `spaarke-website-claude-sonnet-5`. Rates change, so the
 > date matters as much as the numbers.
 
+## Current: the routing index and read_article, measured 2026-12-02
+
+Spec KD-07 replaced the whole-library context with a cached routing index and an
+on-demand `read_article` tool. Everything below this section describes the
+earlier design and stays as the record of why it was replaced. The rates in the
+next section have not changed.
+
+**What is cached now.** The tool definition, the index (26 articles, two
+sentences each) and the instructions: **9,542 tokens**, measured, against
+137,000 to 152,600 for the old corpus. A cache write is now about **$0.042**
+rather than $0.60 to $0.69.
+
+**What is not cached.** The text of the articles a question reads arrives as a
+tool result, billed as ordinary input at $2.20 per million with the Data Zone
+multiplier. A typical article is 3,000 to 14,000 tokens, so reading two costs
+about $0.02 to $0.05. The article the reader is on is preloaded in their turn,
+billed the same way.
+
+Five live questions through `npx tsx scripts/measure-insights-cost.ts`, in
+order, against `spaarke-website-claude-sonnet-5`:
+
+| Question | Read | Calls | Input | Cache read | Cache write | Output | Time | **Cost** |
+|---|---|---|---|---|---|---|---|---|
+| Library, ontology vs knowledge management, cold | 2 articles | 2 | 23,835 | 9,542 | 9,542 | 824 | 9.8s | **$0.106** |
+| The same question, warm | 2 articles | 2 | 23,835 | 19,084 | 0 | 828 | 9.1s | **$0.066** |
+| Library, about the newest article | 1 article | 2 | 11,335 | 19,084 | 0 | 796 | 7.8s | **$0.038** |
+| On the newest article, about that article | preloaded | 1 | 11,173 | 9,542 | 0 | 606 | 5.6s | **$0.033** |
+| Library, spans the series | 2 articles | 2 | 8,433 | 19,084 | 0 | 719 | 8.7s | **$0.031** |
+
+**Mean $0.055 a question across the five, $0.042 warm.** Every citation in all
+five answers verified against the manifest.
+
+**What changed in the economics.** The old design was cheap when warm ($0.032 to
+$0.045) and expensive when cold ($0.379 measured, $0.69 by late November, as the
+corpus grew). Traffic is sporadic, so misses dominated: three of five turns on
+the day measured in September were misses. Now a cold question costs about
+$0.04 more than a warm one, so warming no longer pays for itself and task 050
+can stay closed. The warm cost rises with how much a question reads, which is
+the variable to watch: a question that reads three of the long series pieces
+(9,000 to 14,000 tokens each) is about $0.10 to $0.15.
+
+**The $500 monthly ceiling at this rate** is about 9,000 questions a month, or
+300 a day, before allowing for warm reads. The spend ceiling counts dollars, so
+nothing in the defences needs changing.
+
+**Latency.** A question that reads articles takes two model calls: about 1.5s to
+choose and call the tool, then the answer. 8 to 10 seconds end to end against
+the deployment directly, which is close to the 11 seconds the buffered platform
+showed before. A question on the article page needs one call.
+
+**Telemetry.** `insights.answer` now carries `rounds` and `readSlugs`. The
+`cacheMiss` and `costUsd` dimensions are unchanged and sum across the calls in
+a question.
+
 ## How Foundry bills Claude
 
 CCU, the Claude Consumption Unit, is a billing wrapper and nothing more.

@@ -1,7 +1,10 @@
 # Task 051: Tiered corpus
 
 **Phase:** 4 (Instrument and launch)
-**Status:** complete (2026-09-28)
+**Status:** complete (2026-09-28). **Retired 2026-12-02** by spec KD-07: the
+assistant now caches a routing index and reads articles on demand, so nothing has
+to be demoted to fit. `content/insights/corpus-tiers.json` and the tier field are
+gone. Kept as the record of what an outline-only article cost an answer.
 **Estimated:** 4 hours
 **Dependencies:** 010, 040
 **Tags:** typescript, content, cost

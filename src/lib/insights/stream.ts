@@ -28,6 +28,11 @@ import { MARKER_PATTERNS, type Citation, type Provenance } from "./types";
  */
 
 export type InsightsEvent =
+  /**
+   * What the assistant is doing before the answer starts, such as which article
+   * it is reading. Shown in place of the waiting line, never as prose.
+   */
+  | { type: "status"; text: string }
   | { type: "provenance"; value: Provenance }
   /** A run of prose, ready to render. `general` marks a passage from outside the corpus. */
   | { type: "text"; text: string; general: boolean }
@@ -105,6 +110,17 @@ export class AnswerAssembler {
 
   provenance: Provenance = "general";
   askedQuestion: string | null = null;
+
+  /**
+   * The label to assume if the reply carries none. General by default, the
+   * conservative reading. Once the model has read articles for this answer,
+   * an unlabeled reply is called mixed instead: it was written with articles
+   * in front of it, so "beyond the articles" would be the wrong claim, and
+   * mixed does not overclaim either.
+   */
+  assumeIfUnlabeled(p: Provenance): void {
+    if (!this.provenanceEmitted) this.provenance = p;
+  }
   repairs = { citationsCorrected: 0, quotationsDemoted: 0, dashesNormalized: 0 };
 
   push(delta: string): InsightsEvent[] {

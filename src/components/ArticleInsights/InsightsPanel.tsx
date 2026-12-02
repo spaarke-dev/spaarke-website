@@ -26,6 +26,7 @@ export function InsightsPanel() {
   const {
     open,
     openOn,
+    openedByDefault,
     articleTitle,
     eyebrow,
     options,
@@ -43,10 +44,12 @@ export function InsightsPanel() {
   const showing = open && openOn === "panel";
 
   // On open rather than on mount, because the panel is in the page from the start
-  // and stealing focus on page load would be a bug rather than a courtesy.
+  // and stealing focus on page load would be a bug rather than a courtesy. The
+  // same goes for the panel opening itself by default on desktop: it is there to
+  // be seen, and the reader's focus stays on the article until they use it.
   useEffect(() => {
-    if (showing) composer.current?.focus();
-  }, [showing]);
+    if (showing && !openedByDefault) composer.current?.focus();
+  }, [showing, openedByDefault]);
 
   useEffect(() => {
     if (!showing) return;

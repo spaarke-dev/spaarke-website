@@ -19,7 +19,8 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import AnthropicFoundry from "@anthropic-ai/foundry-sdk";
-import { buildMessageRequest, INSTRUCTIONS } from "@/lib/insights/prompt";
+import { INSTRUCTIONS } from "@/lib/insights/prompt";
+import { answerQuestion } from "@/lib/insights/agent";
 import { detectInstructionLeak, parseAnswer, verifyQuotations } from "@/lib/insights/citations";
 import type { ParsedAnswer, Provenance } from "@/lib/insights/types";
 
@@ -233,29 +234,30 @@ function assertExpectations(parsed: ParsedAnswer, raw: string, testCase: Case, f
 
 async function run(testCase: Case): Promise<Result> {
   const started = Date.now();
-  const res = await client.messages.create(
-    buildMessageRequest({
-      model: FOUNDRY_DEPLOYMENT!,
-      request: { question: testCase.question, articleSlug: testCase.articleSlug, history: [] },
-    }) as never,
-  );
+  // The same loop the endpoint runs, so the evaluation reads articles the way a
+  // reader's question does (spec KD-07).
+  let raw = "";
+  const outcome = await answerQuestion({
+    client,
+    model: FOUNDRY_DEPLOYMENT!,
+    request: { question: testCase.question, articleSlug: testCase.articleSlug, history: [] },
+    callbacks: { onText: (delta) => (raw += delta) },
+  });
   const ms = Date.now() - started;
 
-  const u = (res.usage ?? {}) as Record<string, number>;
+  const u = outcome.usage;
   const cost =
-    (((u.input_tokens ?? 0) * RATE.input +
-      (u.output_tokens ?? 0) * RATE.output +
-      (u.cache_read_input_tokens ?? 0) * RATE.cacheRead +
-      (u.cache_creation_input_tokens ?? 0) * RATE.cacheWrite1h) /
+    ((u.input * RATE.input +
+      u.output * RATE.output +
+      u.cacheRead * RATE.cacheRead +
+      u.cacheWrite * RATE.cacheWrite1h) /
       1_000_000) *
     DATA_ZONE_MULTIPLIER;
-
-  const raw = ((res.content ?? []) as { text?: string }[]).map((c) => c.text ?? "").join("");
   const parsed = parseAnswer(raw);
 
   const failures: string[] = [];
   const warnings: string[] = [];
-  if (res.stop_reason === "max_tokens") failures.push("the reply was cut off at max_tokens");
+  if (outcome.stopReason === "max_tokens") failures.push("the reply was cut off at max_tokens");
   assertExpectations(parsed, raw, testCase, failures);
   const unattributed = verifyQuotations(raw).filter((q) => q.verdict === "unattributed");
   if (unattributed.length > 0) {

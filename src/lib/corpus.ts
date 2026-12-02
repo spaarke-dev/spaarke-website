@@ -4,12 +4,12 @@ import manifest from "@/generated/corpus.json";
  * The published article corpus, assembled at build time by
  * scripts/build-corpus-manifest.mjs.
  *
- * The article insights assistant holds all of this in a cached model context
- * rather than retrieving from it, so there is no search function here and
- * there should not be one. See projects/article-insights-assistant/spec.md,
- * KD-01. If a retrieval helper starts to look necessary, the corpus has
- * probably outgrown a single context window, and that is a design decision
- * rather than a missing utility.
+ * The article insights assistant caches a routing index of this (title, slug,
+ * date and `indexSummary` per article) and reads an article's full `body` on
+ * demand through its read_article tool. See projects/article-insights-assistant/
+ * spec.md, KD-07. There is no search function here: the model routes from the
+ * index, and a retrieval layer would be a design decision rather than a
+ * missing utility.
  */
 
 export type CorpusHeading = {
@@ -39,22 +39,13 @@ export type CorpusArticle = {
    */
   suggestedQuestions: string[];
   /**
-   * How much of this article the assistant holds.
-   *
-   * 1 is the default and today's behaviour: the whole body, with a citation
-   * marker on every heading. 2 holds the header, summary, takeaways and heading
-   * markers only, which is about 350 tokens against roughly 4,900.
-   *
-   * A tier 2 article is still in the index, still citable as a whole and by
-   * section, and still reasoned about. What it loses is verbatim quotation. The
-   * point is that the corpus degrades one article at a time instead of the
-   * design collapsing into retrieval the day the ceiling is hit.
-   *
-   * Set in content/insights/corpus-tiers.json, not in article frontmatter: it is
-   * an operational decision about the context budget rather than a fact about
-   * the writing.
+   * The two sentences the routing index carries for this article: its named
+   * entities and its core takeaway. Reviewed copy from
+   * content/insights/article-summaries.json, or the frontmatter summary when no
+   * reviewed one exists yet (the build warns).
    */
-  tier: 1 | 2;
+  indexSummary: string;
+  indexSummarySource: "reviewed" | "frontmatter";
   body: string;
 };
 
