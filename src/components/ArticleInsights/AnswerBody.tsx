@@ -24,13 +24,17 @@ export function AnswerBody({
   onDismissAsk,
   onAnswerAsk,
   onRetry,
+  isLatest = false,
 }: {
   turn: AssistantTurn;
   onDismissAsk: () => void;
   onAnswerAsk: () => void;
   onRetry: () => void;
+  /** Follow-up chips show only under the newest answer. Older ones would be stale. */
+  isLatest?: boolean;
 }) {
-  const { slug } = useInsights();
+  const { slug, ask, busy } = useInsights();
+  const showNext = isLatest && turn.status === "done" && turn.next.length > 0;
   const label = turn.provenance ? PROVENANCE_LABEL[turn.provenance] : null;
 
   // Grouped, because the two kinds of citation do two different things. One
@@ -161,6 +165,30 @@ export function AnswerBody({
               Skip
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Where to go next. Offered, never pushed: the answer is complete without
+          them, and a reader who wants to type their own question still can. */}
+      {showNext && (
+        <div className="mt-5">
+          <p className="text-fg-low font-mono text-[10px] font-medium uppercase tracking-[0.16em]">
+            Ask next
+          </p>
+          <ul className="mt-2 space-y-1.5">
+            {turn.next.map((question) => (
+              <li key={question}>
+                <button
+                  type="button"
+                  onClick={() => ask(question, "followup")}
+                  disabled={busy}
+                  className="border-line text-fg hover:border-line-strong hover:bg-surface focus-visible:ring-spaarke-blue block w-full rounded-md border px-3 py-2 text-left text-[13px] leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-50"
+                >
+                  {question}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
+import { MAX_QUESTION_CHARS } from "./Composer";
 import { track } from "@/lib/analytics";
 import { markAssistantUsed } from "@/lib/insights/engagement";
 import { askInsights, newRequestId } from "@/lib/insights/poll-client";
@@ -142,7 +143,8 @@ export type ReaderTarget = {
 };
 
 /** Where a question came from, which is the interesting half of FR-04. */
-export type QuestionSource = "suggested" | "typed";
+/** Where a question came from: an entry card, the reader typing, a follow-up chip, or a link. */
+export type QuestionSource = "suggested" | "typed" | "followup" | "link";
 
 type InsightsValue = {
   /** Null on the library page, where there is no article to extend. */
@@ -393,6 +395,30 @@ export function InsightsProvider({
     },
     [busy, runTurn, slug],
   );
+
+  /**
+   * A question that arrived on the link (`?ask=`, from /ask/library). Asked once,
+   * with the console open on whichever surface fits the screen, and then taken
+   * off the address so a reload or a shared copy of the URL does not ask it
+   * again. The captcha still gates it like any first question.
+   */
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if (linkHandled.current) return;
+    linkHandled.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const question = params.get("ask")?.trim().slice(0, MAX_QUESTION_CHARS);
+    if (!question) return;
+    params.delete("ask");
+    const rest = params.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`,
+    );
+    openConsole(window.matchMedia(DESKTOP_QUERY).matches ? "panel" : "sheet");
+    ask(question, "link");
+  }, [ask, openConsole]);
 
   const retry = useCallback(() => {
     const current = turnsRef.current;
