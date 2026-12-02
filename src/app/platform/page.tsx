@@ -131,7 +131,6 @@ export default function Platform() {
             <TakeTourCTAs
               recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
               tone="light"
-              secondary={{ label: "Why Spaarke", href: "/why-spaarke" }}
               className="mt-20 max-w-3xl"
             />
           </div>
