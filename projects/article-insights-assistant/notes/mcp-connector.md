@@ -44,12 +44,15 @@ on-site assistant.
   `no-store` with `Vary: Accept`: on the first preview deploy the edge cached
   the browser answer and served it to a stream request.
 - Every URL the server prints comes from the `SITE_URL` app setting through
-  `siteUrl()`, read at request time; the deployed app sets the apex
-  (`https://spaarke.com`). The `/ask` page is prerendered, so its card shows
-  the value at build time, where `SITE_URL` is unset and the default `www`
-  applies. Both hosts serve `/mcp` directly with no redirect, which matters
-  because a redirected POST breaks some MCP clients, so the mismatch is
-  cosmetic. Set `SITE_URL` in the build step if the two should agree.
+  `siteUrl()`, read at request time. The `/ask` page is prerendered, so its
+  card uses the build-time value, where `SITE_URL` is unset and the default
+  `https://www.spaarke.com` applies. `www` is the site's canonical host (every
+  canonical tag, the sitemap and the OG URLs use it), so on 2026-12-02 the
+  production and PR 244 app settings were changed from the apex to
+  `https://www.spaarke.com` and the two now agree. Leave `SITE_URL` out of the
+  build step: setting it there to the apex would move every canonical tag.
+  Both hosts serve `/mcp` directly with no redirect, which matters because a
+  redirected POST breaks some MCP clients.
 - CORS is open (`*`), so browser-based MCP clients work. There is no auth: the
   content is already public. There are no cookies and nothing user-specific.
 - `src/lib/mcp/tools.ts` holds the tools as plain functions;
