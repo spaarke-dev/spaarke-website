@@ -20,9 +20,9 @@ export const metadata: Metadata = {
     url: `${siteUrl}/services`,
     siteName: "Spaarke",
     type: "website",
-    images: [{ url: "/images/og-default.png", width: 1200, height: 630, alt: "Spaarke Managed Legal Operations" }],
+    images: [{ url: "/images/og/og-default.jpg", width: 1200, height: 630, alt: "Spaarke Managed Legal Operations" }],
   },
-  twitter: { card: "summary_large_image", images: ["/images/og-default.png"] },
+  twitter: { card: "summary_large_image", images: ["/images/og/og-default.jpg"] },
 };
 
 /** A random hero clip for this request (review round 3: a different clip on each load). */

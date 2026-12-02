@@ -1,19 +1,6 @@
 import type { Metadata } from "next";
-import { preconnect, preload } from "react-dom";
-import { AudienceProvider } from "@/components/services/audience";
+import { HomePage } from "@/components/home/HomePage";
 import { isAudience } from "@/components/services/audience-types";
-import {
-  AiPlatform,
-  Capacity,
-  HomeClosing,
-  HomeHero,
-  LegacySystems,
-  Model,
-  NetworkTeaser,
-  Shift,
-  Writing,
-} from "@/components/home/HomeR2";
-import { homeHeroMedia } from "@/content/home/r2";
 
 // Rendered per request: `?audience=` is read for the first paint.
 export const dynamic = "force-dynamic";
@@ -28,28 +15,14 @@ export const metadata: Metadata = {
 
 type Props = { searchParams: Promise<{ audience?: string | string[] }> };
 
-/** Home, release 2 (2026-11-30). Copy: src/content/home/r2.ts. */
+/**
+ * Home, release 2 (2026-11-30). Copy: src/content/home/r2.ts. The audience
+ * versions have their own links with their own previews: /lawfirm and
+ * /corporate (src/app/lawfirm, src/app/corporate).
+ */
 export default async function Home({ searchParams }: Props) {
   const raw = (await searchParams).audience;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const fromUrl = isAudience(value);
-  // The rotation always opens on its first clip: fetch that poster early.
-  const first = homeHeroMedia.clips[0];
-  if (first) {
-    preconnect(new URL(first.src).origin);
-    preload(first.poster, { as: "image", fetchPriority: "high" });
-  }
-  return (
-    <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
-      <HomeHero />
-      <Shift />
-      <LegacySystems />
-      <Model />
-      <AiPlatform />
-      <Capacity />
-      <Writing />
-      <NetworkTeaser />
-      <HomeClosing />
-    </AudienceProvider>
-  );
+  return <HomePage initial={fromUrl ? value : "firm"} fromUrl={fromUrl} />;
 }

@@ -16,7 +16,7 @@ import { flattenTags } from "@/lib/blog";
  *   /articles/<slug>/hero.svg          -> /articles/<slug>/linkedin-1920x1080.png
  */
 function resolveOgImage(heroImage: string | undefined, siteUrl: string): string {
-  if (!heroImage) return `${siteUrl}/images/og-default.png`;
+  if (!heroImage) return `${siteUrl}/images/og/og-default.jpg`;
   if (!heroImage.endsWith(".svg")) return heroImage;
 
   const publicDir = path.join(process.cwd(), "public");
