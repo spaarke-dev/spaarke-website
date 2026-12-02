@@ -7,6 +7,8 @@
  * reachable from the Platform page. "Managed Services" (was "Services")
  * moved to the first link on 2026-11-30.
  */
+import type { ByAudience } from "@/components/services/audience-types";
+import { areas, series } from "@/content/why-spaarke/areas";
 
 export type NavLink = {
   label: string;
@@ -15,10 +17,13 @@ export type NavLink = {
   menu?: NavMenu;
 };
 
+/** Plain text, or law firm and corporate versions picked by the site switch. */
+export type NavText = string | ByAudience<string>;
+
 export type NavMenuItem = {
-  label: string;
+  label: NavText;
   href: string;
-  description?: string;
+  description?: NavText;
   /** Also sets the site-wide Law Firm | Corporate choice when followed. */
   audience?: "firm" | "corporate";
 };
@@ -161,12 +166,46 @@ const servicesMenu: NavMenu = {
   ],
 };
 
+/**
+ * Why Spaarke (owner, 2026-12-02): the library by topic area, named in the
+ * visitor's terms, plus the series. Areas filter the library on the page.
+ */
+const whySpaarkeMenu: NavMenu = {
+  overview: {
+    label: "The Spaarke library",
+    href: "/why-spaarke",
+    description: "What we have learned about running legal, and an assistant that answers from all of it.",
+  },
+  groups: [
+    {
+      title: "Topics",
+      items: areas.map((a) => ({
+        label: a.label,
+        href: `/why-spaarke?area=${a.id}#library`,
+        description: a.description,
+      })),
+    },
+    {
+      title: "Series",
+      items: [
+        { label: series.label, href: `/why-spaarke?area=${series.id}#library`, description: series.description },
+        {
+          label: "The Spaarke Method",
+          href: "/why-spaarke/the-spaarke-method",
+          description: "Envision, design, build, deploy and manage",
+        },
+        { label: "Ask the library", href: "/why-spaarke#library", description: "Ask a question, get a cited answer" },
+      ],
+    },
+  ],
+};
+
 export const navLinks: { left: NavLink[]; right: NavLink[] } = {
   left: [],
   right: [
     { label: "Managed Services", href: "/services", menu: servicesMenu },
     { label: "Platform", href: "/platform", menu: platformMenu },
-    { label: "Why Spaarke", href: "/why-spaarke" },
+    { label: "Why Spaarke", href: "/why-spaarke", menu: whySpaarkeMenu },
     { label: "Contact us", href: "/contact" },
     { label: "Sign in", href: "/signin" },
   ],

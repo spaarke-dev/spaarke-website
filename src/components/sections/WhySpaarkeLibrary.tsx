@@ -1,10 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { LibraryAskButton } from "@/components/ArticleInsights";
 import { Heading, Shell, Slab } from "@/components/primitives";
 import PostCard from "@/components/PostCard";
 import type { BlogPostMeta, TagCategories } from "@/lib/blog";
+import { useAudienceMaybe } from "@/components/services/audience";
+import { areas, articleAreas, isAreaFilter, series, type AreaId } from "@/content/why-spaarke/areas";
+
+type AreaFilter = AreaId | typeof series.id | "";
+
+/**
+ * Follows `?area=` (the Why Spaarke menu links here). Its own Suspense
+ * boundary, so reading the URL does not take the library out of the static
+ * HTML: only this empty component waits for the client.
+ */
+function AreaFromUrl({ onArea }: { onArea: (a: AreaFilter) => void }) {
+  const params = useSearchParams();
+  const raw = params.get("area");
+  useEffect(() => {
+    onArea(isAreaFilter(raw) ? raw : "");
+  }, [raw, onArea]);
+  return null;
+}
 
 const PAGE_SIZE = 6;
 
@@ -63,6 +82,22 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
     audience: "",
   });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [area, setArea] = useState<AreaFilter>("");
+  const audience = useAudienceMaybe() ?? "firm";
+
+  /** A chip click: filter, and keep the URL shareable. */
+  const chooseArea = (a: AreaFilter) => {
+    setArea(a);
+    try {
+      const url = new URL(window.location.href);
+      if (a) url.searchParams.set("area", a);
+      else url.searchParams.delete("area");
+      url.hash = "";
+      window.history.replaceState(window.history.state, "", url);
+    } catch {
+      /* ignore */
+    }
+  };
 
   // Audience options = function (roles) + organization (org type) merged
   const audienceOptions = useMemo(
@@ -73,7 +108,12 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return posts.filter((p) => {
+    const list = posts.filter((p) => {
+      if (area === series.id) {
+        if (!series.slugs.includes(p.slug)) return false;
+      } else if (area && !articleAreas(p.slug, p.tags).includes(area)) {
+        return false;
+      }
       if (q) {
         const haystack = `${p.title} ${p.summary ?? ""} ${p.description ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
@@ -88,12 +128,19 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
       }
       return true;
     });
-  }, [posts, search, filters]);
+    // A series reads in order. Otherwise the visitor's own audience comes
+    // first (law firm pieces for the Law Firm view), newest first within each.
+    if (area === series.id) {
+      return list.sort((a, b) => series.slugs.indexOf(a.slug) - series.slugs.indexOf(b.slug));
+    }
+    const mine = audience === "firm" ? "law-firm" : "corporate-legal";
+    return [...list.filter((p) => p.tags.organization.includes(mine)), ...list.filter((p) => !p.tags.organization.includes(mine))];
+  }, [posts, search, filters, area, audience]);
 
   // Reset to first page whenever search or filters change.
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [search, filters]);
+  }, [search, filters, area]);
 
   const visiblePosts = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
@@ -102,7 +149,10 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
     setFilters((prev) => ({ ...prev, [key]: value }));
 
   return (
-    <Slab tone="light" className="pb-32 md:pb-40">
+    <Slab id="library" tone="light" className="scroll-mt-24 pb-32 md:pb-40">
+      <Suspense fallback={null}>
+        <AreaFromUrl onArea={setArea} />
+      </Suspense>
       <Shell>
         <div className="mx-auto max-w-3xl text-center">
           <Heading level={2}>
@@ -112,6 +162,21 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
           </Heading>
         </div>
 
+        {/* Topic areas, named in the visitor's terms, then the series. */}
+        <div className="mt-12 flex flex-wrap justify-center gap-2" role="group" aria-label="Topic areas">
+          <AreaChip active={area === ""} onClick={() => chooseArea("")}>
+            All topics
+          </AreaChip>
+          {areas.map((a) => (
+            <AreaChip key={a.id} active={area === a.id} onClick={() => chooseArea(a.id)}>
+              {a.label[audience]}
+            </AreaChip>
+          ))}
+          <AreaChip active={area === series.id} onClick={() => chooseArea(series.id)}>
+            {series.label}
+          </AreaChip>
+        </div>
+
         {/* Filter bar. The first slot is the assistant where it is switched on and
             the search box where it is not. Keyword search matches titles and
             excerpts across twenty-four articles; a question reaches the whole
@@ -119,7 +184,7 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
             stay either way, because narrowing by topic is a different job from
             asking a question. */}
         <div
-          className={`mt-12 grid grid-cols-1 gap-3 ${
+          className={`mt-6 grid grid-cols-1 gap-3 ${
             assistant
               ? "md:grid-cols-[1fr_1fr_1fr_1.4fr]"
               : "md:grid-cols-[1.4fr_1fr_1fr_1fr]"
@@ -211,6 +276,21 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
         )}
       </Shell>
     </Slab>
+  );
+}
+
+function AreaChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`focus-visible:ring-spaarke-blue min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 ${
+        active ? "border-[#5078DC] bg-[#5078DC] text-white" : "border-line text-fg-mid hover:border-fg hover:text-fg bg-surface"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

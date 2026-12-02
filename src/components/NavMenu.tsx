@@ -2,8 +2,14 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import type { NavMenu as NavMenuData, NavMenuItem } from "@/content/nav";
-import { useAudienceSetter } from "@/components/services/audience";
+import type { NavMenu as NavMenuData, NavMenuItem, NavText } from "@/content/nav";
+import { useAudienceMaybe, useAudienceSetter } from "@/components/services/audience";
+
+/** Text in the visitor's terms (Law Firm | Corporate switch; law firm by default). */
+function useText(): (t: NavText | undefined) => string {
+  const audience = useAudienceMaybe() ?? "firm";
+  return (t) => (t == null ? "" : typeof t === "string" ? t : t[audience]);
+}
 
 /**
  * Header sub-menus (mockup, 2026-12-02). Desktop: a panel under the header,
@@ -50,6 +56,7 @@ export function NavMenuPanel({
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
 }) {
+  const text = useText();
   const cols = menu.groups.length;
   return (
     <div
@@ -71,10 +78,10 @@ export function NavMenuPanel({
         >
           <span>
             <span className="font-display text-fg block text-lg font-medium">
-              {menu.overview.label}
+              {text(menu.overview.label)}
             </span>
             <span className="text-fg-mid mt-2 block text-sm leading-relaxed">
-              {menu.overview.description}
+              {text(menu.overview.description)}
             </span>
           </span>
           <span className="inline-flex items-center gap-2 text-sm font-medium text-[#a9bff3]">
@@ -102,11 +109,11 @@ export function NavMenuPanel({
                     className="hover:bg-surface block rounded-lg px-3 py-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spaarke-blue"
                   >
                     <span className="font-display text-fg block text-[15px] font-medium">
-                      {item.label}
+                      {text(item.label)}
                     </span>
                     {item.description ? (
                       <span className="text-fg-mid mt-0.5 block text-[13px] leading-snug">
-                        {item.description}
+                        {text(item.description)}
                       </span>
                     ) : null}
                   </ItemLink>
@@ -130,6 +137,7 @@ export function NavMenuMobile({
   menu: NavMenuData;
   onNavigate: () => void;
 }) {
+  const text = useText();
   return (
     <div id={id} className="border-line mb-2 ml-2 border-l pl-3">
       <ItemLink
@@ -137,7 +145,7 @@ export function NavMenuMobile({
         onNavigate={onNavigate}
         className="text-fg hover:bg-surface block rounded-md px-2 py-2 text-[15px] font-medium"
       >
-        {menu.overview.label}
+        {text(menu.overview.label)}
       </ItemLink>
       {menu.groups.map((g) => (
         <div key={g.title} className="mt-2">
@@ -152,7 +160,7 @@ export function NavMenuMobile({
                   onNavigate={onNavigate}
                   className="text-fg-mid hover:text-fg hover:bg-surface block rounded-md px-2 py-2 text-[15px]"
                 >
-                  {item.label}
+                  {text(item.label)}
                 </ItemLink>
               </li>
             ))}
