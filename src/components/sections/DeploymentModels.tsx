@@ -40,8 +40,9 @@ const SECTION_STYLE: CSSProperties = {
 export function DeploymentModels() {
   return (
     <section
+      id="deployment"
       data-tone="light"
-      className="relative overflow-hidden"
+      className="relative scroll-mt-28 overflow-hidden"
       style={SECTION_STYLE}
     >
       <Shell>

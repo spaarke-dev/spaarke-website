@@ -91,7 +91,7 @@ function Band({
       id={id}
       data-tone={tone}
       data-services-section={id ? "" : undefined}
-      className={["bg-bg text-fg relative overflow-hidden", SECTION_Y, className].filter(Boolean).join(" ")}
+      className={["bg-bg text-fg relative overflow-hidden scroll-mt-28", SECTION_Y, className].filter(Boolean).join(" ")}
       style={style}
     >
       {children}

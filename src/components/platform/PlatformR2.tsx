@@ -29,7 +29,7 @@ function Band({
     <section
       id={id}
       data-tone={tone}
-      className={["bg-bg text-fg relative overflow-hidden py-[var(--spacing-section-y)]", className].filter(Boolean).join(" ")}
+      className={["bg-bg text-fg relative scroll-mt-28 overflow-hidden py-[var(--spacing-section-y)]", className].filter(Boolean).join(" ")}
       style={style}
     >
       {children}
@@ -73,7 +73,7 @@ export function HowItWorks() {
   const h = howItWorks;
   const last = h.top.items.length - 1;
   return (
-    <Band id={h.id} tone="dark" className="scroll-mt-20">
+    <Band id={h.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
         <SectionHead eyebrow={h.eyebrow} title={h.title} intro={h.intro} />
@@ -183,7 +183,7 @@ export function HowItWorks() {
 export function SpaarkeAi() {
   const a = spaarkeAi;
   return (
-    <Band tone="dark" style={{ backgroundColor: "#0a0a0a" }}>
+    <Band id="spaarke-ai" tone="dark" style={{ backgroundColor: "#0a0a0a" }}>
       <Shell>
         <SectionHead eyebrow={a.eyebrow} title={a.title} intro={a.intro} />
         <div className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
@@ -224,7 +224,7 @@ export function SpaarkeAi() {
 
 export function TwoWays() {
   return (
-    <Band tone="light" className="!bg-white">
+    <Band id="two-ways" tone="light" className="!bg-white">
       <Shell>
         <SectionHead eyebrow={twoWays.eyebrow} title={twoWays.title} />
         <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-2">
