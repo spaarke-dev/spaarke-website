@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { hero } from "@/app/services/content";
+
+/** A hero's clips. The fallback photo is optional when the page passes its own `fallback`. */
+export type HeroClipSet = {
+  videos: { src: string; small: string; poster: string; focus: string }[];
+  fallbackImage?: string;
+  fallbackFocus?: string;
+  interim?: boolean;
+};
 
 /**
  * Background media for the hero: a muted, looping video set behind the right
@@ -25,12 +33,15 @@ export function HeroMedia({
   clip,
   media = hero.media,
   fullBleed = false,
+  fallback,
 }: {
   clip: number | null;
   /** Fill the whole hero (home's centered layout) instead of the right two-thirds. */
   fullBleed?: boolean;
   /** The clip set; defaults to the Services hero's. The home page passes its own subset. */
-  media?: typeof hero.media;
+  media?: HeroClipSet;
+  /** Shown instead of the fallback photo when no clip can play (the Platform hero keeps its animated backdrop). */
+  fallback?: ReactNode;
 }) {
   const { videos, fallbackImage, fallbackFocus, interim } = media;
   const ref = useRef<HTMLVideoElement | null>(null);
@@ -61,7 +72,9 @@ export function HeroMedia({
 
   return (
     <div className={fullBleed ? "absolute inset-0" : "absolute inset-0 lg:left-auto lg:w-[68%]"}>
-      {failed ? (
+      {failed && fallback ? (
+        fallback
+      ) : failed && fallbackImage ? (
         <Image
           src={fallbackImage}
           alt=""

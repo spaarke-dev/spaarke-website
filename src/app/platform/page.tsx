@@ -1,6 +1,9 @@
 import type { CSSProperties } from "react";
 import type { Metadata } from "next";
+import { preconnect, preload } from "react-dom";
 import { IsometricScroller } from "@/components/IsometricScroller";
+import { HeroMedia } from "@/components/services/HeroMedia";
+import { platformHeroMedia } from "@/content/platform/hero";
 import { TakeTourCTAs } from "@/components/TakeTourCTAs";
 import { Button, SectionHead } from "@/components/primitives";
 import { InlineSvg } from "@/components/InlineSvg";
@@ -21,12 +24,28 @@ export const metadata: Metadata = {
     "The Spaarke platform: one platform, all sides, every matter. Operations, Documents & Knowledge, Collaboration, Agents & Automation, and Spend & Performance, running where legal teams already work.",
 };
 
+/** A random backdrop loop for this request (a different one on each load, like the Services hero). */
+function pickHeroClip(count: number): number | null {
+  return count ? Math.floor(Math.random() * count) : null;
+}
+
+const PAGE = "246,246,244"; // #f6f6f4
+
 export default function Platform() {
+  // Picked on the server (the page renders per request) so the video and its
+  // poster are in the first HTML; open the connection to blob storage early.
+  const { videos } = platformHeroMedia;
+  const heroClip = pickHeroClip(videos.length);
+  if (heroClip != null) {
+    preconnect(new URL(videos[heroClip].src).origin);
+    preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
+  }
   return (
     <>
-      {/* Hero — animated isometric scroller backdrop biased to the
-          top-right, headline anchored top-left. Adapted from the
-          design handoff at resources/backgrounds/design_handoff_platform_hero/. */}
+      {/* Hero — a loop of the product itself on the right (one of five, picked
+          per request), washed into the light page behind the headline. If no
+          loop can play, the animated isometric scroller from the design
+          handoff (resources/backgrounds/design_handoff_platform_hero/) stays. */}
       <section
         data-tone="light"
         className="relative isolate overflow-hidden"
@@ -37,23 +56,40 @@ export default function Platform() {
           minHeight: "92vh",
         }}
       >
-        {/* Backdrop (z-0) — iso-scroller + left wash */}
+        {/* Backdrop (z-0) — product loop + washes */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
         >
-          <IsometricScroller
-            theme="light"
-            height="100%"
-            anchor="top-right"
+          <HeroMedia
+            clip={heroClip}
+            media={platformHeroMedia}
+            fallback={
+              <IsometricScroller
+                theme="light"
+                height="100%"
+                anchor="top-right"
+              />
+            }
           />
-          {/* Left-edge wash so the scroller dissolves into the page
-              behind the headline rather than meeting it as a hard line. */}
+          {/* Phones and tablets: the loop sits behind the text, so fade it evenly. */}
+          <div
+            className="absolute inset-0 lg:hidden"
+            style={{ background: `rgba(${PAGE},0.82)` }}
+          />
+          {/* Desktop: dissolve the loop's left edge into the page behind the
+              headline (the Services hero's wash, in the light page colour). */}
+          <div
+            className="absolute inset-0 hidden lg:block"
+            style={{
+              background: `linear-gradient(90deg, rgb(${PAGE}) 0%, rgba(${PAGE},0.96) 32%, rgba(${PAGE},0.72) 46%, rgba(${PAGE},0.38) 62%, rgba(${PAGE},0.22) 80%, rgba(${PAGE},0.22) 100%)`,
+            }}
+          />
+          {/* Top and bottom fades so the hero meets the header and the dark Pillars band softly. */}
           <div
             className="absolute inset-0"
             style={{
-              background:
-                "linear-gradient(90deg, #f6f6f4 0%, rgba(246,246,244,0.9) 18%, rgba(246,246,244,0.4) 38%, rgba(246,246,244,0) 58%)",
+              background: `linear-gradient(180deg, rgba(${PAGE},0.55) 0%, rgba(${PAGE},0) 18%, rgba(${PAGE},0) 70%, rgb(${PAGE}) 100%)`,
             }}
           />
         </div>
