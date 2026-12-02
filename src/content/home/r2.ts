@@ -31,7 +31,8 @@ export type Source = { label: string; verify?: boolean };
 /**
  * Home hero rotation (owner, 2026-12-01): a product walkthrough, then a
  * person, then a walkthrough, then the next person, looping. The people are
- * the five licensed Services hero clips, 8 seconds each.
+ * the five licensed Services hero clips, 8 seconds each, then two women in
+ * conversation (Stocksy 5786700, order 1036677, added 2026-12-02).
  *
  * The walkthroughs are the app itself on a screen in licensed Stocksy clips
  * (order 1036677): screen recordings with fictional demo data, composited
@@ -44,12 +45,15 @@ export type Source = { label: string; verify?: boolean };
  *   5. Cowork decisions, dark, on a laptop across the table (4350222)
  * Served from Azure blob storage like the Services clips: system-N.mp4
  * (1280x720), system-N-sm.mp4 (640x360, phones) and system-N.jpg (first
- * frame). The folder is versioned with a one-year immutable cache: to change
- * a clip, upload to a new folder (v4). `focus` keeps the screen in view when
- * a narrow viewport crops the sides. v3 (2026-12-02) adds clip 5; clips 1-4
- * are the v2 files, copied unchanged.
+ * frame). The folder is versioned with a one-year immutable cache, so a
+ * changed clip goes in a new folder. `focus` keeps the screen in view when
+ * a narrow viewport crops the sides. v3 (2026-12-02) added clip 5. v4
+ * (2026-12-02) recuts clip 5 to 5.7 s without the hands over the screen or
+ * the fast pan, with a steadier track and clean screen edges, and adds
+ * person-6 (5786700); clips 1-4 are the v2 files, copied unchanged. To
+ * change a clip, upload to a new folder (v5).
  */
-const HOME_HERO = "https://stspaarkewebsite.blob.core.windows.net/videos/home/hero/v3";
+const HOME_HERO = "https://stspaarkewebsite.blob.core.windows.net/videos/home/hero/v4";
 
 const system = (n: number, focus: string) => ({
   src: `${HOME_HERO}/system-${n}.mp4`,
@@ -63,13 +67,23 @@ const systemClips = [
   system(2, "35% 50%"),
   system(3, "15% 50%"),
   system(4, "30% 50%"),
-  system(5, "68% 50%"),
+  system(5, "55% 50%"),
+];
+
+const people = [
+  ...servicesHero.media.videos,
+  {
+    src: `${HOME_HERO}/person-6.mp4`,
+    small: `${HOME_HERO}/person-6-sm.mp4`,
+    poster: `${HOME_HERO}/person-6.jpg`,
+    focus: "62% 50%",
+  },
 ];
 
 export const homeHeroMedia = {
   fallbackImage: servicesHero.media.fallbackImage,
   fallbackFocus: servicesHero.media.fallbackFocus,
-  clips: servicesHero.media.videos.flatMap((person, i) => [
+  clips: people.flatMap((person, i) => [
     systemClips[i % systemClips.length],
     { ...person, max: 8 },
   ]),
