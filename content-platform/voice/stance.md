@@ -267,8 +267,9 @@ to accept than one that does not.
 
 Never publish one without the other. A piece carrying only the macro
 claim reads as vendor enthusiasm; a piece carrying only the tool claim
-reads as a competitor attack. This is the article-level form of the "not
-AI-first" position in `brand-positioning.md`, section 5.
+reads as a competitor attack. This is the article-level form of the
+AI-native, AI-directed position in `brand-positioning.md`, section 5:
+the platform is built for AI, and people stay in control of what it does.
 
 The wording below is article 1's. Each piece states both claims in the
 terms its own argument needs, and names the limitation that bears on the

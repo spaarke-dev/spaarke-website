@@ -66,7 +66,7 @@ We don't punch sideways at named competitors in brand writing, and the frame is 
 
 ## 5. What we are not
 
-- **AI-first.** Spaarke is a legal operations platform that uses AI well. AI compounds because the ontology and the record are already there.
+- **AI bolted onto a legacy system, or AI with nothing under it.** Spaarke is AI-native technology: the platform was designed for AI to work across the full context of legal work, and AI compounds because the ontology and the record are already there. AI-native describes how the platform is built; "AI-directed, human-controlled" still describes how AI acts in it, and both belong together. (Until 2026-11-30 this line read "not AI-first". The owner approved "AI-native" for the home page that day; see the note at the end of this file.)
 - **A productivity app.** No "10x productivity", no "faster drafting", no "one-click" anything. The argument is operational intelligence, and the measure is how legal work runs.
 - **A billing or e-billing replacement.** Spend & Performance surfaces the financial picture of matters and counsel and works with the systems that process invoices.
 - **"Copilot for lawyers" or "ChatGPT for legal."** Conversational AI is a surface Spaarke shows up on. The product is the model and the platform underneath it.
@@ -76,4 +76,4 @@ We don't punch sideways at named competitors in brand writing, and the frame is 
 
 ---
 
-*Locked 2026-05-07. Punctuation revised 2026-09-21 (no em dashes). Rewritten 2026-11-14 around the approved overview (ontology and Legal IQ lead; integrates and extends core systems; runs where legal teams work; service as software); see git log for history.*
+*Revised 2026-11-30: the owner approved "AI-native technology" as a description of Spaarke, in the home page line "A unified platform that delivers managed legal operations and AI-native technology". The former "not AI-first" line in section 5 is replaced; "AI-directed, human-controlled" is unchanged. Locked 2026-05-07. Punctuation revised 2026-09-21 (no em dashes). Rewritten 2026-11-14 around the approved overview (ontology and Legal IQ lead; integrates and extends core systems; runs where legal teams work; service as software); see git log for history.*
