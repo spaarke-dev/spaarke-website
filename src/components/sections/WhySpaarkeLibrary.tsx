@@ -1,13 +1,21 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { LibraryAskButton } from "@/components/ArticleInsights";
 import { Heading, Shell, Slab } from "@/components/primitives";
 import PostCard from "@/components/PostCard";
 import type { BlogPostMeta, TagCategories } from "@/lib/blog";
 import { useAudienceMaybe } from "@/components/services/audience";
-import { areas, articleAreas, isAreaFilter, series, type AreaId } from "@/content/why-spaarke/areas";
+import {
+  areas,
+  articleAreas,
+  articleContentType,
+  contentTypes,
+  isAreaFilter,
+  series,
+  type AreaId,
+} from "@/content/why-spaarke/areas";
 
 type AreaFilter = AreaId | typeof series.id | "";
 
@@ -45,7 +53,7 @@ type Props = {
   assistant?: boolean;
 };
 
-type FilterKey = "contentType" | "topic" | "audience";
+type FilterKey = "contentType" | "audience";
 
 // Words that should render as ALL-CAPS abbreviations even though
 // they're stored lowercase in MDX frontmatter (e.g. "ai-copilot" →
@@ -78,14 +86,13 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<FilterKey, string>>({
     contentType: "",
-    topic: "",
     audience: "",
   });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [area, setArea] = useState<AreaFilter>("");
   const audience = useAudienceMaybe() ?? "firm";
 
-  /** A chip click: filter, and keep the URL shareable. */
+  /** A topic choice: filter, and keep the URL shareable. */
   const chooseArea = (a: AreaFilter) => {
     setArea(a);
     try {
@@ -102,9 +109,24 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
   // Audience options = function (roles) + organization (org type) merged
   const audienceOptions = useMemo(
     () =>
-      [...tagsByCategory.function, ...tagsByCategory.organization].sort(),
+      [...tagsByCategory.function, ...tagsByCategory.organization]
+        .sort()
+        .map((t) => ({ value: t, label: formatTag(t) })),
     [tagsByCategory],
   );
+
+  // Only the content types that have an article, so the filter never offers
+  // an empty choice (News and Release notes join it with their first piece).
+  const typeOptions = useMemo(() => {
+    const present = new Set(posts.map((p) => articleContentType(p.slug)));
+    return contentTypes
+      .filter((t) => present.has(t.id))
+      .map((t) => ({ value: t.id, label: t.label }));
+  }, [posts]);
+
+  // Topic areas in the visitor's terms, then the series.
+  const topicOptions = areas.map((a) => ({ value: a.id, label: a.label[audience] }));
+  const seriesOptions = [{ value: series.id, label: series.label }];
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -118,9 +140,8 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
         const haystack = `${p.title} ${p.summary ?? ""} ${p.description ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
       }
-      if (filters.contentType && !p.tags.theme.includes(filters.contentType))
+      if (filters.contentType && articleContentType(p.slug) !== filters.contentType)
         return false;
-      if (filters.topic && !p.tags.topic.includes(filters.topic)) return false;
       if (filters.audience) {
         const inFunction = p.tags.function.includes(filters.audience);
         const inOrg = p.tags.organization.includes(filters.audience);
@@ -162,20 +183,6 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
           </Heading>
         </div>
 
-        {/* Topic areas, named in the visitor's terms, then the series. */}
-        <div className="mt-12 flex flex-wrap justify-center gap-2" role="group" aria-label="Topic areas">
-          <AreaChip active={area === ""} onClick={() => chooseArea("")}>
-            All topics
-          </AreaChip>
-          {areas.map((a) => (
-            <AreaChip key={a.id} active={area === a.id} onClick={() => chooseArea(a.id)}>
-              {a.label[audience]}
-            </AreaChip>
-          ))}
-          <AreaChip active={area === series.id} onClick={() => chooseArea(series.id)}>
-            {series.label}
-          </AreaChip>
-        </div>
 
         {/* Filter bar. The first slot is the assistant where it is switched on and
             the search box where it is not. Keyword search matches titles and
@@ -184,7 +191,7 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
             stay either way, because narrowing by topic is a different job from
             asking a question. */}
         <div
-          className={`mt-6 grid grid-cols-1 gap-3 ${
+          className={`mt-12 grid grid-cols-1 gap-3 ${
             assistant
               ? "md:grid-cols-[1fr_1fr_1fr_1.4fr]"
               : "md:grid-cols-[1.4fr_1fr_1fr_1fr]"
@@ -213,20 +220,26 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
             </label>
           )}
 
+          {/* Topic: the five areas in the visitor's terms, then the series. The
+              Why Spaarke menu links here with ?area=. */}
           <FilterSelect
-            label="Content Type"
+            label="All topics"
+            ariaLabel="Topic"
+            value={area}
+            options={topicOptions}
+            group={{ label: "Series", options: seriesOptions }}
+            onChange={(v) => chooseArea(isAreaFilter(v) ? v : "")}
+          />
+          <FilterSelect
+            label="All content types"
+            ariaLabel="Content type"
             value={filters.contentType}
-            options={tagsByCategory.theme}
+            options={typeOptions}
             onChange={(v) => update("contentType", v)}
           />
           <FilterSelect
-            label="Topic"
-            value={filters.topic}
-            options={tagsByCategory.topic}
-            onChange={(v) => update("topic", v)}
-          />
-          <FilterSelect
-            label="Audience"
+            label="All audiences"
+            ariaLabel="Audience"
             value={filters.audience}
             options={audienceOptions}
             onChange={(v) => update("audience", v)}
@@ -279,43 +292,43 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
   );
 }
 
-function AreaChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`focus-visible:ring-spaarke-blue min-h-10 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 ${
-        active ? "border-[#5078DC] bg-[#5078DC] text-white" : "border-line text-fg-mid hover:border-fg hover:text-fg bg-surface"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
+type Option = { value: string; label: string };
 
 type SelectProps = {
+  /** The "everything" choice, shown when nothing is selected. */
   label: string;
+  ariaLabel: string;
   value: string;
-  options: string[];
+  options: Option[];
+  /** Extra choices under their own heading (the series under Topic). */
+  group?: { label: string; options: Option[] };
   onChange: (value: string) => void;
 };
 
-function FilterSelect({ label, value, options, onChange }: SelectProps) {
+function FilterSelect({ label, ariaLabel, value, options, group, onChange }: SelectProps) {
   return (
     <div className="border-line bg-surface relative rounded-md border">
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        aria-label={label}
+        aria-label={ariaLabel}
         className="text-fg w-full appearance-none bg-transparent px-3 py-2.5 text-sm outline-none"
       >
         <option value="">{label}</option>
         {options.map((opt) => (
-          <option key={opt} value={opt}>
-            {formatTag(opt)}
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
           </option>
         ))}
+        {group ? (
+          <optgroup label={group.label}>
+            {group.options.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </optgroup>
+        ) : null}
       </select>
       <svg
         aria-hidden="true"

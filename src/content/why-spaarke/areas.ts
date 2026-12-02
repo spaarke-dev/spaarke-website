@@ -114,6 +114,39 @@ export function articleAreas(slug: string, tags: { topic: string[]; theme: strin
   return ARTICLE_AREAS[slug] ?? [areaFromTags(tags)];
 }
 
+/**
+ * Content types (owner, 2026-12-02): what kind of piece it is, apart from
+ * what it is about. The library's Content Type filter lists only the types
+ * that have at least one article, so News and Release notes appear in it as
+ * soon as the first piece of that kind is published.
+ */
+export type ContentTypeId = "insights" | "methodology" | "guides" | "news" | "release-notes";
+
+export const contentTypes: { id: ContentTypeId; label: string }[] = [
+  { id: "insights", label: "Insights" },
+  { id: "methodology", label: "Methodology" },
+  { id: "guides", label: "Guides" },
+  { id: "news", label: "News" },
+  { id: "release-notes", label: "Release notes" },
+];
+
+/** Every article not listed here is Insights. */
+const ARTICLE_TYPES: Record<string, ContentTypeId> = {
+  "Spaarke-Functional-Specification-2026": "guides",
+  "spaarke-feature-specification": "guides",
+  "spaarke-for-your-it-team": "guides",
+  "what-attorneys-need-to-know-about-ai": "guides",
+  "loi-maturity-model": "methodology",
+  "legal-operations-ontology": "methodology",
+  "building-the-legal-operations-intelligence-platform": "methodology",
+  "the-spaarke-method": "methodology",
+  "welcome-to-spaarke": "news",
+};
+
+export function articleContentType(slug: string): ContentTypeId {
+  return ARTICLE_TYPES[slug] ?? "insights";
+}
+
 export function isAreaFilter(v: string | null | undefined): v is AreaId | "loi-series" {
   return v === series.id || areas.some((a) => a.id === v);
 }
