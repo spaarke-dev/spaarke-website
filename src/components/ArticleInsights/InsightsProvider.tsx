@@ -5,9 +5,11 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import ReCAPTCHA from "react-google-recaptcha";
@@ -169,6 +171,36 @@ export function useInsights(): InsightsValue {
   return value;
 }
 
+/**
+ * How many page-level providers are mounted. The site-wide one in the root
+ * layout (SiteInsights) steps aside while a page has its own, so a reader never
+ * sees two tiles. Module state, because the layout and the page are separate
+ * trees with no common provider between them.
+ */
+let pageProviders = 0;
+const pageListeners = new Set<() => void>();
+
+function subscribePageProviders(listener: () => void) {
+  pageListeners.add(listener);
+  return () => {
+    pageListeners.delete(listener);
+  };
+}
+
+function changePageProviders(by: number) {
+  pageProviders += by;
+  for (const listener of pageListeners) listener();
+}
+
+/** The number of page-level providers mounted now; 0 on the server. */
+export function usePageInsightsCount(): number {
+  return useSyncExternalStore(
+    subscribePageProviders,
+    () => pageProviders,
+    () => 0,
+  );
+}
+
 export function InsightsProvider({
   slug,
   articleTitle,
@@ -176,6 +208,7 @@ export function InsightsProvider({
   recaptchaSiteKey,
   surface = "library",
   autoOpen = true,
+  siteWide = false,
   children,
 }: {
   slug: string | null;
@@ -187,15 +220,31 @@ export function InsightsProvider({
    * or the Platform and Managed Operations pages (owner, 2026-12-03). Names
    * the console and tags the analytics events.
    */
-  surface?: "library" | "platform" | "services";
+  surface?: "library" | "platform" | "services" | "site";
   /**
    * Whether the panel opens itself on desktop. True for the library and the
    * articles; false on Platform and Managed Operations, where the page itself
    * is the pitch and the Ask Spaarke tile is enough.
    */
   autoOpen?: boolean;
+  /**
+   * The one in the root layout, for pages without their own (owner,
+   * 2026-12-03: Ask Spaarke on every page). It does not count itself as a page
+   * provider, and it loads the robot check only once the reader opens it, so a
+   * page nobody asks from does not pay for the script.
+   */
+  siteWide?: boolean;
   children: ReactNode;
 }) {
+  // Layout effect, so a page provider registers before the browser paints and
+  // the site-wide tile never shows for a frame beside this one.
+  useLayoutEffect(() => {
+    if (siteWide) return;
+    changePageProviders(1);
+    return () => changePageProviders(-1);
+  }, [siteWide]);
+  const [everOpened, setEverOpened] = useState(!siteWide);
+
   const [turns, setTurns] = useState<Turn[]>([]);
   // Closed on the server and on the first client render, so the markup matches;
   // the effect below opens it on a wide screen before the reader can act.
@@ -246,6 +295,7 @@ export function InsightsProvider({
     (on: OpenOn) => {
       setOpenOn(on);
       setOpen(true);
+      setEverOpened(true);
       setOpenedByDefault(false);
       // Marked here rather than on the first question, because opening the console
       // is already a reader choosing it over the article. The engagement
@@ -491,7 +541,7 @@ export function InsightsProvider({
       <ArticleReader />
       <FloatingButton />
       <MobileSheet />
-      {recaptchaSiteKey && (
+      {recaptchaSiteKey && everOpened && (
         <ReCAPTCHA ref={captchaRef} sitekey={recaptchaSiteKey} size="invisible" />
       )}
     </InsightsContext.Provider>

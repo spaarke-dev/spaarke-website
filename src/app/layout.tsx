@@ -7,6 +7,8 @@ import NotificationBar from "@/components/NotificationBar";
 import SiteHeader from "@/components/SiteHeader";
 import { SiteAudienceProvider } from "@/components/services/audience";
 import SiteFooter from "@/components/SiteFooter";
+import { SiteInsights } from "@/components/ArticleInsights/SiteInsights";
+import { siteOptions } from "@/lib/insights/questions";
 import { PlausibleScript } from "@/components/analytics/PlausibleScript";
 import { ClarityScript } from "@/components/analytics/ClarityScript";
 import { AttributionBootstrap } from "@/components/analytics/AttributionBootstrap";
@@ -134,6 +136,14 @@ export default function RootLayout({
             {children}
           </main>
           <SiteFooter />
+          {/* Ask Spaarke for every page without its own (owner,
+              2026-12-03). Off unless INSIGHTS_ENABLED is set. */}
+          {process.env.INSIGHTS_ENABLED === "true" && (
+            <SiteInsights
+              options={siteOptions()}
+              recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+            />
+          )}
           </SiteAudienceProvider>
         </ThemeProvider>
       </body>
