@@ -19,8 +19,8 @@ import {
   whyNow,
 } from "@/app/services/content";
 import { AudienceProvider, AudienceSwitch, Flip, useAudience, type Audience } from "./audience";
-import { mloModel, solves, valueCards, whatIsMlo as mloDefinition, whyCare } from "@/content/mlo";
-import { ModelBody, SolvesTable } from "@/components/mlo/sections";
+import { different, mloModel, mloNetwork, solves, trust, valueCards, whatIsMlo as mloDefinition, whyCare } from "@/content/mlo";
+import { DifferentPoints, ModelBody, NetworkIntro, SolvesTable, TrustPoints } from "@/components/mlo/sections";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
 import { Objectives, type Objective } from "./estimate/parts";
 import { DEFAULT_INPUTS } from "./estimate/model";
@@ -120,8 +120,10 @@ export function ServicesPage({
       <Solves />
       <Model />
       <Financial />
+      <Different />
       <Network />
       <Approach />
+      <Trust />
       {SHOW_FAQ ? <Faq /> : null}
       <Closing />
     </AudienceProvider>
@@ -329,16 +331,11 @@ function Benefits() {
 /* 6. Operating company and network ---------------------------------- */
 
 function Network() {
-  const { audience } = useAudience();
   return (
     <Band id={network.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead
-          eyebrow={network.eyebrow}
-          title={network.title}
-          intro={<Flip as="span">{network.intro[audience]}</Flip>}
-        />
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro dark />} />
         {/* The operator network (handoff 2026-11-22), converted to the dark band. */}
         <Flip className="mt-14">
           <OperatorNetwork />
@@ -392,7 +389,33 @@ function Financial() {
   );
 }
 
-/* 7. Approach -------------------------------------------------------- */
+/* 7. How we're different -------------------------------------------- */
+
+function Different() {
+  return (
+    <Band id={different.id} tone="light" style={CREAM}>
+      <Shell>
+        <SectionHead eyebrow={different.eyebrow} title={different.title} />
+        <DifferentPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+/* 10. Why trust ------------------------------------------------------ */
+
+function Trust() {
+  return (
+    <Band id={trust.id} tone="light" style={WHITE}>
+      <Shell>
+        <SectionHead eyebrow={trust.eyebrow} title={trust.title} />
+        <TrustPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+/* 9. Approach -------------------------------------------------------- */
 
 function Approach() {
   return (

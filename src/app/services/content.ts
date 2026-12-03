@@ -579,13 +579,7 @@ export type NetworkSize = 1 | 3 | 8;
 export const network = {
   id: "network",
   eyebrow: "The operating company and the MLO member network",
-  title: "One operator. A network that gets stronger with every member.",
-  /** Handoff 2026-11-22 (notes/mso-operator-network). No equity in either view (owner, 2026-11-22). */
-  intro: {
-    firm: "Your firm joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is run by Spaarke on the same platform. As the network grows, each firm gets more from its MSO and can offer more to its clients.",
-    corporate:
-      "Your department joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is run by Spaarke on the same platform. As the network grows, each department and firm gets more from its MSO: more specialists, better playbooks and better terms.",
-  } satisfies ByAudience<string>,
+  /** The title and intro are mloNetwork in src/content/mlo. */
   /** Title in the upper left of the diagram card (owner, 2026-11-22). */
   diagramTitle: "Spaarke MSO Network",
   /** Step tabs: how many members show around the hub (phones show at most six). Short labels, owner 2026-11-22. */
