@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "node scripts/build-corpus-manifest.mjs --quiet && next dev",
-    "build": "node scripts/build-corpus-manifest.mjs --quiet && next build",
+    "dev": "node scripts/check-copy-guard.mjs && node scripts/build-corpus-manifest.mjs --quiet && next dev",
+    "build": "node scripts/check-copy-guard.mjs && node scripts/build-corpus-manifest.mjs --quiet && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -15,6 +15,7 @@
     "linkedin:test-kv": "tsx scripts/linkedin-test-kv.ts",
     "linkedin:status": "tsx scripts/linkedin-status.ts",
     "voice:lint": "node scripts/voice-lint.mjs",
+    "check:copy-guard": "node scripts/check-copy-guard.mjs",
     "corpus": "node scripts/build-corpus-manifest.mjs",
     "accelerator:pdf": "tsx scripts/render-accelerator-pdfs.mts",
     "insights:check": "tsx scripts/check-insights-prompt.ts",
