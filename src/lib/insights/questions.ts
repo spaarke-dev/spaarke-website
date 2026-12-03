@@ -111,6 +111,22 @@ export function servicesOptions(): EntryOption[] {
   ];
 }
 
+/**
+ * What the console offers on every other page (owner, 2026-12-03), from the
+ * site-wide Ask Spaarke in the root layout. A general mix, since the reader
+ * could be anywhere: what Spaarke is, the two ways to buy, data and AI.
+ */
+export function siteOptions(): EntryOption[] {
+  return [
+    { kind: "question", text: "What does Spaarke do, and who is it built for?" },
+    { kind: "question", text: "What is Managed Legal Operations, and how is it different from legal managed services?" },
+    { kind: "question", text: "How do we choose between the platform on its own and Managed Legal Operations?" },
+    { kind: "question", text: "What is legal operations intelligence, and how is it different from spend analytics?" },
+    { kind: "question", text: "Where does our data live with Spaarke, and who controls it?" },
+    { kind: "question", text: "How does Spaarke work with Copilot, ChatGPT, Claude or our own agents?" },
+  ];
+}
+
 const MIN_WORDS = 6;
 const MAX_WORDS = 24;
 
