@@ -18,6 +18,7 @@ const NAV: { label: string; href: string; ready: boolean }[] = [
   { label: "Triage", href: "/admin/triage", ready: true },
   { label: "Mailboxes", href: "/admin/mailboxes", ready: true },
   { label: "Import", href: "/admin/import", ready: true },
+  { label: "Email footer", href: "/admin/email-footer", ready: true },
 ];
 
 export default async function AdminLayout({

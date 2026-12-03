@@ -36,7 +36,8 @@
     "market:backfill": "tsx scripts/market/backfill.mts",
     "market:calendar-dedupe": "tsx scripts/market/calendar-dedupe.mts",
     "sms:check": "tsx scripts/check-sms.mts",
-    "mcp:check": "tsx scripts/check-mcp.ts"
+    "mcp:check": "tsx scripts/check-mcp.ts",
+    "email-footer:check": "tsx scripts/check-email-footer.mts"
   },
   "dependencies": {
     "@anthropic-ai/foundry-sdk": "^0.4.9",
