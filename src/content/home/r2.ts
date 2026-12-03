@@ -13,7 +13,8 @@
  *   scene). The tagline "A unified platform ..." left the hero; it is kept
  *   below to reuse elsewhere. "AI-native" is approved (brand-positioning.md,
  *   section 5).
- * - Primary call to action: "Get started".
+ * - Primary call to action: "Get started" in the hero (unchanged); every
+ *   other primary button reads "Start a conversation" (2026-12-03).
  * - Works in the organization's AI platform of choice; Spaarke provides the
  *   system of record.
  *
@@ -515,6 +516,6 @@ export const homeClosing = {
     firm: "Practice law. We'll run the operations.",
     corporate: "Lead the legal work. We'll run the operations.",
   } satisfies ByAudience<string>,
-  primaryCta: { label: "Get started", href: "/meet" },
+  primaryCta: { label: "Start a conversation", href: "/meet" },
   secondaryCta: { label: "Book a meeting", href: "/meet" },
 };

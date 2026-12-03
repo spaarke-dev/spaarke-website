@@ -1,19 +1,19 @@
 /**
- * Top notification bar — dismissible thin strip.
+ * Top notification bar: dismissible thin strip. The text follows the
+ * site-wide Law Firm | Corporate switch; the whole line links to the access
+ * request.
  */
+import type { ByAudience } from "@/components/services/audience-types";
 
 export type NotificationBarContent = {
-  text: string;
-  cta: {
-    label: string;
-    href: string;
-  };
+  text: ByAudience<string>;
+  href: string;
 };
 
 export const notificationBarContent: NotificationBarContent = {
-  text: "Now accepting early access partners",
-  cta: {
-    label: "request access today",
-    href: "/access-request",
+  text: {
+    firm: "Now selecting founding members for Managed Legal Operations.",
+    corporate: "Now selecting design clients.",
   },
+  href: "/access-request",
 };

@@ -159,7 +159,7 @@ export const twoWays = {
     {
       title: "Run it yourself",
       body: "License the Legal Operations Intelligence platform, hosted by Spaarke or in your own environment, with legal engineers to set it up.",
-      link: { label: "Get started", href: "/meet" },
+      link: { label: "Start a conversation", href: "/meet" },
       primary: true,
     },
     {
@@ -173,6 +173,7 @@ export const twoWays = {
 
 export const platformClosing = {
   lines: ["A single system for legal work, data, and decisions.", "Not another tool. A new way to run legal."],
-  primaryCta: { label: "Get started", href: "/meet" },
+  /** One primary button label site-wide (2026-12-03). The hero keeps its own. */
+  primaryCta: { label: "Start a conversation", href: "/meet" },
   secondaryCta: { label: "See Managed Legal Operations", href: "/services" },
 };
