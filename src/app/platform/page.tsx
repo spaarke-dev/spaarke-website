@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { InsightsProvider } from "@/components/ArticleInsights";
+import { platformOptions } from "@/lib/insights/questions";
 import { preconnect, preload } from "react-dom";
 import { HeroMedia } from "@/components/services/HeroMedia";
 import { platformHeroMedia } from "@/content/platform/hero";
@@ -32,7 +34,7 @@ export default function Platform() {
     preconnect(new URL(videos[heroClip].src).origin);
     preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
   }
-  return (
+  const body = (
     <>
       {/* Hero — a loop of the product itself on a tilted screen at the right
           (one of seven, picked per request), washed into the light page
@@ -148,5 +150,21 @@ export default function Platform() {
       <TwoWays />
       <PlatformClosingR2 />
     </>
+  );
+
+  // Ask Spaarke (owner, 2026-12-03): the floating tile only; the panel does
+  // not open itself here. Off unless INSIGHTS_ENABLED is set.
+  if (process.env.INSIGHTS_ENABLED !== "true") return body;
+  return (
+    <InsightsProvider
+      slug={null}
+      surface="platform"
+      autoOpen={false}
+      articleTitle="The Spaarke platform"
+      options={platformOptions()}
+      recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+    >
+      {body}
+    </InsightsProvider>
   );
 }
