@@ -5,6 +5,7 @@ import {
   AiPlatform,
   Capacity,
   Different,
+  Financial,
   HomeClosing,
   HomeHero,
   Model,
@@ -37,6 +38,7 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
       <WhyCare />
       <Solves />
       <Model />
+      <Financial />
       <Different />
       <AiPlatform />
       <Trust />

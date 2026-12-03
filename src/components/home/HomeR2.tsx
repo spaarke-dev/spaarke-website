@@ -24,9 +24,12 @@ import {
   writing,
   type Source,
 } from "@/content/home/r2";
-import { aiPlatformNote, different, mloModel, mloNetwork, solves, trust, whyCare } from "@/content/mlo";
+import { aiPlatformNote, different, financialCard, mloModel, mloNetwork, solves, trust, whyCare } from "@/content/mlo";
 import { DifferentPoints, ModelBody, NetworkIntro, PressureCards, SolvesTable, TrustPoints } from "@/components/mlo/sections";
 import { StructureDiagram } from "@/components/services/StructureDiagram";
+import { FinancialCard } from "@/components/mlo/FinancialCard";
+import { estimateHref } from "@/components/services/estimate/query";
+import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
 import { structure } from "@/app/services/content";
 
 
@@ -369,6 +372,26 @@ export function Model() {
           </div>
           <ArrowLink href={model.reading.href} className="mt-4 !text-[#a9bff3]">Read: {model.reading.label}</ArrowLink>
         </div>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* The financial opportunity (2026-12-03)                              */
+/* ------------------------------------------------------------------ */
+
+export function Financial() {
+  return (
+    <Band id={financialCard.id} tone="light" className="scroll-mt-20" style={{ backgroundColor: "#f6f6f4" }}>
+      <Shell>
+        <FinancialCard
+          estimate={(label) => (
+            <Button variant="outline" href={estimateHref(DEFAULT_INPUTS)} arrow>
+              {label}
+            </Button>
+          )}
+        />
       </Shell>
     </Band>
   );
