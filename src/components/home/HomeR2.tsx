@@ -26,7 +26,6 @@ import { aiPlatformNote, different, financialCard, mloModel, mloNetwork, solves,
 import { DifferentPoints, ModelBody, NetworkIntro, PressureCards, SolvesTable, TrustPoints } from "@/components/mlo/sections";
 import { StructureDiagram } from "@/components/services/StructureDiagram";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
-import { estimateHref } from "@/components/services/estimate/query";
 import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
 import { EstimateModal } from "@/components/services/estimate/EstimateModal";
 import { EstimateProvider } from "@/components/services/estimate/state";
@@ -329,7 +328,6 @@ export function Financial() {
             firm={DEFAULT_INPUTS}
             dept={null}
             onClose={() => setOpen(false)}
-            pageHref={estimateHref(DEFAULT_INPUTS)}
           />
         </EstimateProvider>
       ) : null}
