@@ -227,13 +227,16 @@ export async function checkUnverifiedLimits(ipHash: string): Promise<LimitDecisi
   const day = utcDay();
   const secondsLeft = Math.max(Math.ceil((endOfDay().getTime() - Date.now()) / 1000), 60);
 
-  const allCount = await increment(c, "unverified-day", day, 1, endOfDay());
-  if (allCount > LIMITS.unverifiedPerDay) {
-    return { allowed: false, scope: "unverified-day", limit: LIMITS.unverifiedPerDay, retryAfterSeconds: secondsLeft };
-  }
+  // The address first. Counting the shared total first would let one address
+  // that keeps sending after its own allowance ran out use up the total, and
+  // every other reader's fallback with it.
   const ipCount = await increment(c, "unverified-ip-day", `${ipHash}-${day}`, 1, endOfDay());
   if (ipCount > LIMITS.unverifiedPerIpDay) {
     return { allowed: false, scope: "unverified-ip-day", limit: LIMITS.unverifiedPerIpDay, retryAfterSeconds: secondsLeft };
+  }
+  const allCount = await increment(c, "unverified-day", day, 1, endOfDay());
+  if (allCount > LIMITS.unverifiedPerDay) {
+    return { allowed: false, scope: "unverified-day", limit: LIMITS.unverifiedPerDay, retryAfterSeconds: secondsLeft };
   }
   return { allowed: true };
 }

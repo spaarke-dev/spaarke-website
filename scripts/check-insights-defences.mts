@@ -229,6 +229,14 @@ async function main() {
 
   // The allowance runs out. A fresh address, so the earlier calls do not count.
   const unverifiedIp = `selftest-unverified-${Date.now()}`;
+  const totalNow = async () => {
+    try {
+      return ((await table.getEntity<{ count: number }>("unverified-day", utcDay())).count ?? 0) as number;
+    } catch {
+      return 0;
+    }
+  };
+  const totalBefore = await totalNow();
   let refusedAt = 0;
   for (let i = 1; i <= LIMITS.unverifiedPerIpDay + 1; i += 1) {
     const r = await guardRequest({ ipHash: unverifiedIp, sessionId: `selftestunv${i}`, isFirstTurn: true, captchaToken: "" });
@@ -242,6 +250,14 @@ async function main() {
     refusedAt === LIMITS.unverifiedPerIpDay + 1,
     "unverified questions stop after the daily allowance for one address",
     `refused on ${refusedAt || "none"}`,
+  );
+  // An address past its own allowance must not use up everyone else's.
+  const extra = await guardRequest({ ipHash: unverifiedIp, sessionId: "selftestunvextra", isFirstTurn: true, captchaToken: "" });
+  const totalAdded = (await totalNow()) - totalBefore;
+  check(
+    !extra.ok && totalAdded === LIMITS.unverifiedPerIpDay,
+    "refused requests from one address do not count against the shared daily total",
+    `total grew by ${totalAdded}`,
   );
 
   await markSessionVerified("selftestguardok");
