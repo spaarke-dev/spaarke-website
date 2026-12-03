@@ -111,8 +111,7 @@ const servicesMenu: NavMenu = {
   overview: {
     label: "Managed Legal Operations",
     href: "/services",
-    description:
-      "The business side of legal, run for you through a dedicated MSO.",
+    description: "The business side of legal, run for you by Spaarke.",
   },
   groups: [
     {
