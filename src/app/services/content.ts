@@ -911,7 +911,7 @@ export interface Phase {
   name: string;
   /** Process change list row 2: a rough duration, no hard numbers until the pilot confirms timing. */
   duration: string;
-  summary: string;
+  summary: ByAudience<string>;
   steps: ByAudience<string[]>;
   outcome: ByAudience<string>;
 }
@@ -926,7 +926,12 @@ export const approach = {
    * run the MSO; the Method's five deliver the technology and AI work inside it.
    */
   method: {
-    text: "Inside the MSO, technology and AI work follows the Spaarke Method: one decision at a time, with legal engineers working alongside your team. Your attorneys review all AI output.",
+    /** Corporate: no MSO entity for departments (2026-12-03). */
+    text: {
+      firm: "Inside the MSO, technology and AI work follows the Spaarke Method: one decision at a time, with legal engineers working alongside your team. Your attorneys review all AI output.",
+      corporate:
+        "Technology and AI work follows the Spaarke Method: one decision at a time, with legal engineers working alongside your team. Your attorneys review all AI output.",
+    } satisfies ByAudience<string>,
     link: { label: "Read the Spaarke Method", href: "/why-spaarke/the-spaarke-method" },
   },
   phases: [
@@ -934,7 +939,10 @@ export const approach = {
       id: "design",
       name: "Design",
       duration: "Weeks",
-      summary: "Set the goals, choose the services and fix how fees are set.",
+      summary: {
+        firm: "Set the goals, choose the services and fix how fees are set.",
+        corporate: "Set the goals, choose the services and fix how fees are set.",
+      },
       steps: {
         firm: [
           "Goals and a baseline of the firm’s current costs",
@@ -946,7 +954,7 @@ export const approach = {
         // Process change list row 13 (owner's brief, drafted 2026-11-22): no fee study or ethics review.
         corporate: [
           "Goals and a baseline of cost and response times",
-          "Choose the services the MSO will deliver",
+          "Choose the services Spaarke will deliver",
           "Agree service levels with your stakeholders in the business",
           "Privilege, data security and procurement review",
           "Agree the deployment plan and what Spaarke funds",
@@ -961,7 +969,10 @@ export const approach = {
       id: "implement",
       name: "Implement",
       duration: "Months",
-      summary: "Stand up the MSO and move people and technology across.",
+      summary: {
+        firm: "Stand up the MSO and move people and technology across.",
+        corporate: "Stand up the operations and move people and technology across.",
+      },
       steps: {
         firm: [
           "Set up the MSO",
@@ -970,7 +981,7 @@ export const approach = {
           "Run old and new side by side before cutover",
         ],
         corporate: [
-          "Set up the MSO and connect it to company systems",
+          "Connect the Spaarke platform to company systems",
           "Agree the staff transition plan with you",
           "Migrate data and legacy systems",
           "Run old and new side by side before cutover",
@@ -978,14 +989,17 @@ export const approach = {
       },
       outcome: {
         firm: "The MSO running the chosen functions, with a cutover planned to avoid any break in client service.",
-        corporate: "The MSO running the chosen functions, with a cutover planned to avoid any break in service to the business.",
+        corporate: "Spaarke running the chosen functions, with a cutover planned to avoid any break in service to the business.",
       },
     },
     {
       id: "operate",
       name: "Operate",
       duration: "Ongoing",
-      summary: "Run to service levels and improve every year.",
+      summary: {
+        firm: "Run to service levels and improve every year.",
+        corporate: "Run to service levels and improve every year.",
+      },
       steps: {
         firm: [
           "Service levels and regular reporting",

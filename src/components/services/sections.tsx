@@ -331,15 +331,16 @@ function Benefits() {
 /* 6. Operating company and network ---------------------------------- */
 
 function Network() {
+  const { audience } = useAudience();
   return (
     <Band id={network.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
         <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro dark />} />
-        {/* The operator network (handoff 2026-11-22), converted to the dark band. */}
-        <Flip className="mt-14">
-          <OperatorNetwork />
-        </Flip>
+        {/* The operator network (handoff 2026-11-22), converted to the dark band.
+            Law firm view only: every member in it has its own MSO, and the
+            department view makes no dedicated-entity statement (2026-12-03). */}
+        <Flip className="mt-14">{audience === "firm" ? <OperatorNetwork /> : null}</Flip>
       </Shell>
     </Band>
   );
@@ -418,6 +419,7 @@ function Trust() {
 /* 9. Approach -------------------------------------------------------- */
 
 function Approach() {
+  const { audience } = useAudience();
   return (
     <Band id={approach.id} tone="light" style={TINT}>
       <Shell>
@@ -434,7 +436,7 @@ function Approach() {
           <Phases />
         </div>
         <div className="mt-12 max-w-2xl">
-          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{approach.method.text}</p>
+          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]"><Flip as="span">{approach.method.text[audience]}</Flip></p>
           <div className="mt-3">
             <Button variant="text" href={approach.method.link.href} arrow>
               {approach.method.link.label}

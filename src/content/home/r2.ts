@@ -328,13 +328,21 @@ export const model = {
   ways: [
     {
       title: "Let Spaarke run it",
-      body: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
+      /** Corporate: no dedicated-entity statement (2026-12-03). */
+      body: {
+        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
+        corporate: "Managed legal operations at a fixed or per-unit price, with no upfront investment.",
+      },
       link: { label: "See Managed Legal Operations", href: "/services" },
       primary: true,
     },
     {
       title: "Run it yourself",
-      body: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+      body: {
+        firm: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+        corporate:
+          "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+      },
       link: { label: "See the platform", href: "/platform" },
       primary: false,
     },

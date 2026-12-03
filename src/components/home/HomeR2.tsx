@@ -365,7 +365,7 @@ export function Model() {
                 }`}
               >
                 <span className="font-display text-fg text-2xl font-medium">{w.title}</span>
-                <span className="text-fg-mid text-[15px] leading-relaxed">{w.body}</span>
+                <span className="text-fg-mid text-[15px] leading-relaxed">{w.body[audience]}</span>
                 <span className="mt-1 inline-flex items-center gap-2 text-[15px] font-medium text-[#a9bff3]">
                   {w.link.label}
                   <span aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">→</span>
@@ -453,6 +453,7 @@ const TINT: CSSProperties = {
 };
 
 export function HowItWorks() {
+  const { audience } = useAudience();
   return (
     <Band id="how-it-works" tone="light" style={TINT} className="scroll-mt-20">
       <Shell>
@@ -469,7 +470,7 @@ export function HowItWorks() {
           <Phases />
         </div>
         <div className="mt-10 max-w-2xl">
-          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{approach.method.text}</p>
+          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]"><Flip as="span">{approach.method.text[audience]}</Flip></p>
           <ArrowLink href={approach.method.link.href} className="mt-2">{approach.method.link.label}</ArrowLink>
         </div>
       </Shell>
