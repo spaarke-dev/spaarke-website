@@ -20,6 +20,7 @@
  * copy, function labels and FAQ answers is still to come. Run `npm run voice:lint -- src/app/services/content.ts`.
  */
 import type { ByAudience } from "@/components/services/audience-types";
+import { whyCare } from "@/content/mlo";
 
 /** Owner decisions 2026-11-21: conversations and numbers go to booking; assessments to the contact form with the MLO reason preselected. */
 export const ctas = {
@@ -98,7 +99,7 @@ export const hero = {
 /* ------------------------------------------------------------------ */
 
 export const whatIsMlo = {
-  id: "what-is-mlo",
+  id: "model",
   eyebrow: "What is Managed Legal Operations",
   title: "The operating model built for how legal works",
   definition:
@@ -375,27 +376,24 @@ export const definitions = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 2. Why MLO, why now                                                 */
+/* 2. Why you should care                                              */
 /* ------------------------------------------------------------------ */
 
 /**
  * Review round 3 (2026-11-21): each tile is a small chart beside its text.
  * "donut" = one share of a whole; "waffle" = x in ten; "columns" = two or
- * three values side by side, the highlighted one in the accent color.
+ * three values side by side, the highlighted one in the accent color;
+ * "figure" = the number alone; "none" = text only.
  */
-export type StatChart = "donut" | "waffle" | "columns";
-/**
- * "retrieved-snippet" = seen in a search result during research; confirm in the primary report.
- * "secondary-verify"  = taken from a secondary citation; find and confirm the primary before publishing.
- */
-export type Verification = "retrieved-snippet" | "secondary-verify";
+export type StatChart = "donut" | "waffle" | "columns" | "figure" | "none";
 
 export interface WhyNowStat {
   id: string;
+  /** Mono label above the title; left out when empty. */
   theme: string;
-  /** Action title: states the takeaway, not the topic. Written in each audience's voice. */
+  /** Action title: states the takeaway, not the topic. */
   title: ByAudience<string>;
-  /** The headline number, for "donut" and "waffle". */
+  /** The headline number, for "donut", "waffle" and "figure". */
   figure?: string;
   caption: string;
   chart: StatChart;
@@ -405,165 +403,53 @@ export interface WhyNowStat {
   data?: { label: string; value: number; display: string }[];
   /** Index of the highlighted column; defaults to the last. */
   highlight?: number;
-  source: { name: string; url: string; date?: string; note?: string };
-  verification: Verification;
-  /** Position in each audience's 2 x 2 grid (1 to 4). Leave an audience out to hide the stat there. */
-  rank: Partial<ByAudience<number>>;
+  source: { name: string; url?: string; date?: string; note?: string };
 }
+
+type StatChartSpec = Pick<WhyNowStat, "chart" | "figure" | "value" | "data" | "highlight">;
+
+/**
+ * 2026-12-03: the four tiles carry the same pressures and sources as the home
+ * page's "Why you should care" (src/content/mlo, whyCare); only the charts
+ * live here, one per pressure in the same order. Each number is one the
+ * pressure's evidence states.
+ */
+const whyCareCharts: ByAudience<StatChartSpec[]> = {
+  firm: [
+    { chart: "donut", figure: "90%", value: 90 },
+    { chart: "waffle", figure: "70%", value: 7 },
+    { chart: "figure", figure: "9.7%" },
+    { chart: "none" },
+  ],
+  corporate: [
+    { chart: "donut", figure: "56%", value: 56 },
+    {
+      chart: "columns",
+      data: [
+        { label: "General counsel", value: 86, display: "86%" },
+        { label: "C-suite", value: 17, display: "17%" },
+      ],
+      highlight: 0,
+    },
+    { chart: "donut", figure: "64%", value: 64 },
+    { chart: "donut", figure: "63%", value: 63 },
+  ],
+};
 
 export const whyNow = {
   id: "why-now",
-  eyebrow: "Why Managed Legal Operations, why now",
-  title: "The economics of legal are being rewritten",
-  /** Owner copy, review round 3 (2026-11-21). */
-  intro: {
-    firm: "Law firms face rising client demands for pricing tied to value and outcomes, while new service models reshape how legal work is staffed, delivered and priced.",
-    corporate:
-      "Legal departments face increased pressure to deliver more value, improve responsiveness and better align to business priorities.",
-  } satisfies ByAudience<string>,
-  /**
-   * Owner picks, review round 3: four stats per audience in a 2 x 2 grid.
-   * Law firm: AI use, fee pressure, insourcing, AI-native capital.
-   * Legal department: deployment, redesign, insourcing, AI use (department voice).
-   */
-  stats: [
-    {
-      id: "tech-adoption",
-      theme: "Technology is transforming practice",
-      title: {
-        firm: "Seven in ten law-firm attorneys now use AI every week",
-        corporate: "Seven in ten of your outside counsel now use AI every week",
-      },
-      figure: "70%",
-      caption: "of attorneys at law firms use AI at least once a week, a sharp increase from the year before.",
-      chart: "waffle",
-      value: 7,
-      source: { name: "Law360 Pulse, 2026 AI Survey", url: "https://www.law360.com/legalindustry/articles/2454764", date: "March 2026" },
-      verification: "retrieved-snippet",
-      rank: { firm: 1, corporate: 4 },
-    },
-    {
-      id: "delivery-dynamics",
-      theme: "New service delivery dynamics",
-      title: {
-        firm: "Legal departments have moved from POC to deploying AI",
-        corporate: "Legal departments have moved from POC to deploying AI",
-      },
-      figure: "61%",
-      caption: "of legal departments are in AI deployment phases, and 10% say AI is fully embedded in daily workflows.",
-      chart: "donut",
-      value: 61,
-      source: {
-        name: "Deloitte Legal, The AI Imperative",
-        url: "https://www.deloitte.com/uk/en/about/press-room/ai-set-to-reshape-legal-work-law-firm-pricing-and-legal-careers.html",
-        date: "2026",
-        note: "Survey of 121 senior legal leaders, April to May 2026",
-      },
-      verification: "retrieved-snippet",
-      rank: { corporate: 1 },
-    },
-    {
-      id: "fee-pressure",
-      theme: "Pressure on effort-based fees",
-      title: {
-        firm: "Clients expect AI savings to show up in the bill",
-        corporate: "Departments expect AI savings to show up in the bill",
-      },
-      figure: "92%",
-      caption: "of legal departments expect AI-related rate cuts from their firms.",
-      chart: "donut",
-      value: 92,
-      source: {
-        name: "Axiom survey (vendor-sourced)",
-        url: "https://www.llms-for-lawyers.com/practice-areas/ai-for-in-house-counsel/",
-      },
-      verification: "secondary-verify",
-      rank: { firm: 2 },
-    },
-    {
-      id: "tech-cost-complexity",
-      theme: "Technology cost and complexity",
-      title: {
-        firm: "Technology only pays off when the work is redesigned around it",
-        corporate: "Technology only pays off when the work is redesigned around it",
-      },
-      /** Owner review 2026-11-22: 100 characters at most. */
-      caption: "Cost reduction with workflow redesign versus without. Only 37% see a positive EBIT impact from AI.",
-      chart: "columns",
-      data: [
-        { label: "Without redesign", value: 20, display: "<20%" },
-        { label: "With redesign", value: 60, display: "~60%" },
-      ],
-      source: {
-        name: "BCG; McKinsey",
-        url: "https://www.bcg.com/publications/2026/reinventing-the-operating-system-of-work-with-ai",
-      },
-      verification: "secondary-verify",
-      rank: { corporate: 2 },
-    },
-    {
-      id: "ai-native-competition",
-      theme: "Competition from AI-native firms",
-      title: {
-        firm: "Capital is flowing to AI-native competitors",
-        corporate: "Capital is flowing to AI-native legal providers",
-      },
-      caption: "Legal tech venture funding quadrupled, from $1B in 2023 to more than $4B in 2025.",
-      chart: "columns",
-      data: [
-        { label: "2023", value: 1, display: "$1B" },
-        { label: "2025", value: 4, display: "$4B+" },
-      ],
-      source: { name: "Gavel", url: "https://www.gavel.io/resources/ai-native-law-firms-how-to-respond" },
-      verification: "secondary-verify",
-      rank: { firm: 4 },
-    },
-    {
-      id: "insourcing",
-      theme: "Work moving back in-house",
-      title: {
-        firm: "Clients are keeping more work in-house",
-        corporate: "Legal departments are keeping more work in-house",
-      },
-      /**
-       * Owner copy, 2026-11-22. The survey of 135 corporate law departments
-       * asked who expects to increase outside counsel spend: 58% last year,
-       * 37% this year. The columns show the rest, who expect to keep it level
-       * or reduce it (42% and 63%).
-       */
-      caption: "63% of legal departments expect to keep level or reduce outside counsel spend.",
-      chart: "columns",
-      data: [
-        { label: "Last year", value: 42, display: "42%" },
-        { label: "This year", value: 63, display: "63%" },
-      ],
-      source: {
-        name: "Above the Law",
-        url: "https://abovethelaw.com/2025/12/biglaws-worst-enemy-isnt-ai-its-clients-using-ai-to-stop-paying-them/",
-        date: "December 2025",
-      },
-      verification: "retrieved-snippet",
-      rank: { firm: 3, corporate: 3 },
-    },
-  ] as WhyNowStat[],
-  /**
-   * Shown in review round 2's highlight band; that band was replaced by the
-   * MSO and MLO definitions in round 3. Kept for task 060.
-   */
-  nuance: {
-    title: "AI reallocates the profit pool. It does not shrink it evenly.",
-    body: "Practices that combine high automation with durable pricing power can expand margins, while commoditized, substitutable work faces the most pressure. The question is not whether AI reduces hours, but who keeps pricing and client control.",
-    // A public primary source is still to be found (design.md section 10, status P).
-    source: { name: "Stout and Piper Sandler, law firm MSO white paper (2026)" },
-  },
-  bridge: "The firms and teams that win will not just buy AI tools. They will redesign how legal is operated.",
 };
 
-/** The stats shown to an audience, in its order. */
+/** The four tiles shown to an audience, in order. */
 export function orderedStats(audience: keyof ByAudience<unknown>): WhyNowStat[] {
-  return whyNow.stats
-    .filter((s) => s.rank[audience] != null)
-    .sort((a, b) => (a.rank[audience] ?? 0) - (b.rank[audience] ?? 0));
+  return whyCare.pressures[audience].map((p, i) => ({
+    id: `${audience}-${i + 1}`,
+    theme: "",
+    title: { firm: p.title, corporate: p.title },
+    caption: `${p.line} ${p.proof}`,
+    source: { name: p.source },
+    ...whyCareCharts[audience][i],
+  }));
 }
 
 /* ------------------------------------------------------------------ */

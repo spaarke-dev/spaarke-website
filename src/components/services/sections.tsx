@@ -6,7 +6,6 @@ import {
   approach,
   closing,
   ctas,
-  definitions,
   deptEstimate,
   disclaimers,
   estimate,
@@ -20,6 +19,7 @@ import {
   whyNow,
 } from "@/app/services/content";
 import { AudienceProvider, AudienceSwitch, Flip, useAudience, type Audience } from "./audience";
+import { whatIsMlo as mloDefinition, whyCare } from "@/content/mlo";
 import { HeroMedia } from "./HeroMedia";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { StatTile } from "./StatTile";
@@ -128,8 +128,8 @@ export function ServicesPage({
   return (
     <AudienceProvider initial={initialAudience} fromUrl={fromUrl}>
       <Hero clip={heroClip} />
+      <WhatIsMloDefinition />
       <WhyNow />
-      <Definitions />
       <WhatIsMlo />
       <Financial />
       <Network />
@@ -217,64 +217,49 @@ function WhyNow() {
   return (
     <Band id={whyNow.id} tone="light" style={WHITE}>
       <Shell>
-        <SectionHead
-          center
-          eyebrow={whyNow.eyebrow}
-          title={whyNow.title}
-          intro={<Flip as="span">{whyNow.intro[audience]}</Flip>}
-        />
-        {/* Two by two, four stats per audience (review round 3). */}
-        <Flip className="mx-auto mt-16 grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
+        <SectionHead eyebrow={whyCare.eyebrow} title={<Flip as="span">{whyCare.title[audience]}</Flip>} />
+        {/* Two by two: the four pressures, each with its evidence and source (2026-12-03). */}
+        <Flip className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {stats.map((s) => (
             <StatTile key={s.id} stat={s} tone="light" />
           ))}
+        </Flip>
+        <Flip as="p" className="text-fg mt-10 max-w-3xl text-lg leading-relaxed">
+          {whyCare.close[audience]}
         </Flip>
       </Shell>
     </Band>
   );
 }
 
-/* 3. Definitions: MSO and MLO --------------------------------------- */
+/* 2. What is Managed Legal Operations ------------------------------- */
 
-/** Review round 3 (2026-11-21): replaces the profit-pool highlight band (owner mockup). */
-function Definitions() {
+/** 2026-12-03: replaces the "Two terms" band. The MSO is defined here, once. */
+function WhatIsMloDefinition() {
   const { audience } = useAudience();
-  const terms = [definitions.mso, definitions.mlo];
   return (
     <section
-      id={definitions.id}
+      id={mloDefinition.id}
       data-tone="light"
       data-services-section=""
-      className="bg-bg text-fg relative overflow-hidden py-[clamp(64px,9vh,110px)]"
+      className="bg-bg text-fg relative scroll-mt-28 overflow-hidden py-[clamp(64px,9vh,110px)]"
       style={SOFT_BLUE}
     >
       <Shell>
-        <h2 className="sr-only">{definitions.title}</h2>
-        <Flip>
-          <dl className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_auto_1fr] lg:gap-14">
-            {terms.map((t, i) => (
-              <Fragment key={t.abbr}>
-                {i === 1 ? (
-                  <div aria-hidden="true" className="hidden w-px self-stretch bg-[rgba(63,95,217,0.45)] lg:block" />
-                ) : null}
-                <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8">
-                  <span
-                    aria-hidden="true"
-                    className="font-display text-fg flex h-[120px] w-[120px] shrink-0 items-center justify-center rounded-3xl border border-[rgba(10,10,10,0.12)] bg-white text-[40px] font-semibold tracking-[-0.02em] shadow-[0_8px_30px_rgba(63,95,217,0.10)] md:h-[148px] md:w-[148px] md:text-[48px]"
-                  >
-                    {t.abbr}
-                  </span>
-                  <div>
-                    <dt className="font-display text-fg text-[clamp(20px,1.6vw,24px)] font-medium tracking-[-0.01em]">
-                      {t.term} <span className="sr-only">({t.abbr})</span>
-                    </dt>
-                    <dd className="text-fg-mid mt-3 text-[16px] leading-relaxed">{t.body[audience]}</dd>
-                  </div>
-                </div>
-              </Fragment>
-            ))}
-          </dl>
-        </Flip>
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-14">
+          <span
+            aria-hidden="true"
+            className="font-display text-fg flex h-[120px] w-[120px] shrink-0 items-center justify-center rounded-3xl border border-[rgba(10,10,10,0.12)] bg-white text-[40px] font-semibold tracking-[-0.02em] shadow-[0_8px_30px_rgba(63,95,217,0.10)] md:h-[148px] md:w-[148px] md:text-[48px]"
+          >
+            MLO
+          </span>
+          <div className="max-w-4xl">
+            <h2 className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[rgba(10,10,10,0.72)]">{mloDefinition.eyebrow}</h2>
+            <Flip as="p" className="font-display text-fg mt-5 text-[clamp(21px,2vw,28px)] font-medium leading-[1.35] tracking-[-0.01em]">
+              {mloDefinition.body[audience]}
+            </Flip>
+          </div>
+        </div>
       </Shell>
     </section>
   );
