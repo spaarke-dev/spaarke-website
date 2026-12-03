@@ -15,15 +15,24 @@ import { DETAILS_ANCHOR, type EstimateAudience } from "./query";
  * click on the backdrop go back to /services. It opens scrolled to "How the
  * estimate works"; the calculator sits above, so the page works on its own.
  * Full screen below 900 px (handoff section 6).
+ *
+ * The financial card on the home page (2026-12-03) opens the same modal in
+ * place, without the route: it passes `onClose` and `pageHref`.
  */
 export function EstimateModal({
   audience,
   firm,
   dept,
+  onClose,
+  pageHref,
 }: {
   audience: EstimateAudience;
   firm: EstimateInputs | null;
   dept: DeptInputs | null;
+  /** Opened in place (not by the intercepted route): how to close it. */
+  onClose?: () => void;
+  /** Opened in place: the estimate page with the same inputs. */
+  pageHref?: string;
 }) {
   const copy = audience === "corporate" ? deptEstimate : estimate;
   const router = useRouter();
@@ -46,7 +55,7 @@ export function EstimateModal({
     };
   }, []);
 
-  const close = () => router.back();
+  const close = () => (onClose ? onClose() : router.back());
 
   return (
     <dialog
@@ -71,8 +80,9 @@ export function EstimateModal({
             {/* The URL is already /services/estimate with the inputs; a full
                 load shows it as a page instead of the intercepted modal. */}
             <a
-              href="/services/estimate"
+              href={pageHref ?? "/services/estimate"}
               onClick={(e) => {
+                if (pageHref) return;
                 e.preventDefault();
                 window.location.reload();
               }}

@@ -30,6 +30,8 @@ import { StructureDiagram } from "@/components/services/StructureDiagram";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
 import { estimateHref } from "@/components/services/estimate/query";
 import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
+import { EstimateModal } from "@/components/services/estimate/EstimateModal";
+import { EstimateProvider } from "@/components/services/estimate/state";
 import { structure } from "@/app/services/content";
 
 
@@ -381,18 +383,34 @@ export function Model() {
 /* The financial opportunity (2026-12-03)                              */
 /* ------------------------------------------------------------------ */
 
+/**
+ * The card's first button opens the MSO value estimate as a modal over the
+ * home page, prefilled with the typical firm (the same inputs as the card).
+ */
 export function Financial() {
+  const [open, setOpen] = useState(false);
   return (
     <Band id={financialCard.id} tone="light" className="scroll-mt-20" style={{ backgroundColor: "#f6f6f4" }}>
       <Shell>
         <FinancialCard
           estimate={(label) => (
-            <Button variant="outline" href={estimateHref(DEFAULT_INPUTS)} arrow>
+            <Button variant="outline" onClick={() => setOpen(true)} arrow>
               {label}
             </Button>
           )}
         />
       </Shell>
+      {open ? (
+        <EstimateProvider>
+          <EstimateModal
+            audience="firm"
+            firm={DEFAULT_INPUTS}
+            dept={null}
+            onClose={() => setOpen(false)}
+            pageHref={estimateHref(DEFAULT_INPUTS)}
+          />
+        </EstimateProvider>
+      ) : null}
     </Band>
   );
 }
