@@ -24,8 +24,8 @@ import {
   writing,
   type Source,
 } from "@/content/home/r2";
-import { mloModel, solves, whyCare } from "@/content/mlo";
-import { ModelBody, PressureCards, SolvesTable } from "@/components/mlo/sections";
+import { aiPlatformNote, different, mloModel, mloNetwork, solves, trust, whyCare } from "@/content/mlo";
+import { DifferentPoints, ModelBody, NetworkIntro, PressureCards, SolvesTable, TrustPoints } from "@/components/mlo/sections";
 import { StructureDiagram } from "@/components/services/StructureDiagram";
 import { structure } from "@/app/services/content";
 
@@ -375,6 +375,32 @@ export function Model() {
 }
 
 /* ------------------------------------------------------------------ */
+/* How we're different and Why trust (2026-12-03)                      */
+/* ------------------------------------------------------------------ */
+
+export function Different() {
+  return (
+    <Band id={different.id} tone="light" className="scroll-mt-20 !bg-white">
+      <Shell>
+        <SectionHead eyebrow={different.eyebrow} title={different.title} />
+        <DifferentPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+export function Trust() {
+  return (
+    <Band id={trust.id} tone="light" className="scroll-mt-20 !bg-white">
+      <Shell>
+        <SectionHead eyebrow={trust.eyebrow} title={trust.title} />
+        <TrustPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Your AI platform                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -385,6 +411,7 @@ export function AiPlatform() {
     <Band id="platform" tone="light" style={SOFT_BLUE}>
       <Shell>
         <SectionHead eyebrow={aiPlatform.eyebrow} title={aiPlatform.title} intro={aiPlatform.intro} />
+        <p className="text-fg mt-5 max-w-3xl text-[17px] font-medium leading-relaxed">{aiPlatformNote}</p>
         <div className="mt-12 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
           <figure className="border-line-strong m-0 flex flex-col gap-3 rounded-2xl border bg-white p-5 sm:p-7">
             <figcaption className="sr-only">
@@ -516,19 +543,21 @@ export function Writing() {
   );
 }
 
+/** Network (Part 8): one operator, with the firm-only equity line. */
 export function NetworkTeaser() {
   return (
-    <section data-tone="light" aria-label={network.eyebrow} className="bg-bg text-fg border-line border-t !bg-white py-12">
-      <Shell className="flex flex-wrap items-center justify-between gap-4">
+    <Band id="network" tone="dark" label={network.eyebrow} className="scroll-mt-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
+      <Shell className="relative grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} />
         <div>
-          <Eyebrow>{network.eyebrow}</Eyebrow>
-          <p className="font-display text-fg mt-2 tracking-[-0.01em]" style={{ fontSize: "clamp(22px, 2.4vw, 30px)" }}>
-            {network.line}
-          </p>
+          <div className="text-fg-mid text-lg leading-relaxed">
+            <NetworkIntro dark />
+          </div>
+          <ArrowLink href={network.link.href} className="mt-4 !text-[#a9bff3]">{network.link.label}</ArrowLink>
         </div>
-        <ArrowLink href={network.link.href}>{network.link.label}</ArrowLink>
       </Shell>
-    </section>
+    </Band>
   );
 }
 

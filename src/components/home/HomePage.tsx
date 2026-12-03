@@ -4,11 +4,13 @@ import type { Audience } from "@/components/services/audience-types";
 import {
   AiPlatform,
   Capacity,
+  Different,
   HomeClosing,
   HomeHero,
   Model,
   NetworkTeaser,
   Solves,
+  Trust,
   WhatIsSpaarke,
   WhyCare,
   Writing,
@@ -35,7 +37,9 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
       <WhyCare />
       <Solves />
       <Model />
+      <Different />
       <AiPlatform />
+      <Trust />
       <Capacity />
       <Writing />
       <NetworkTeaser />

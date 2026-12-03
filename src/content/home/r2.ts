@@ -497,9 +497,9 @@ export const writing = {
   } satisfies ByAudience<HomeArticle[]>,
 };
 
+/** Headline and body come from src/content/mlo (mloNetwork). */
 export const network = {
   eyebrow: "The member network",
-  line: "One operator. A network that gets stronger with every member.",
   link: { label: "See how the network works", href: "/services#network" },
 };
 
