@@ -13,7 +13,7 @@ export default function SignIn() {
         <PageHeader
           eyebrow="Sign in"
           title="Welcome back."
-          lede="Sign-in is rolling out to early access partners. If you're an early access partner, your IT team will receive instructions ahead of your kickoff."
+          lede="Sign-in is rolling out to founding members and design clients. If you're one of them, your IT team will receive instructions ahead of your kickoff."
         />
 
         <div className="mt-12 flex flex-wrap gap-4">

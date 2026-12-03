@@ -474,7 +474,7 @@ function Hub({ cfg, size }: { cfg: Cfg; size: NetworkSize }) {
             fontSize="12.5"
             fill={FG_MID}
           >
-            Owns and runs
+            Runs
           </text>
           <text
             x={cx}

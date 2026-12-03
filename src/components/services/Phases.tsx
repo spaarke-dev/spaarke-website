@@ -34,6 +34,7 @@ const PANEL: CSSProperties = {
  * phase, without the pointer.
  */
 export function Phases() {
+  const { audience } = useAudience();
   const [active, setActive] = useState(approach.phases[0].id);
   const index = approach.phases.findIndex((p) => p.id === active);
   const phase = approach.phases[index];
@@ -109,7 +110,7 @@ export function Phases() {
               <span className="font-display text-fg mt-6 block text-[28px] font-medium tracking-[-0.02em]">
                 {p.name}
               </span>
-              <span className="mt-2 block text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{p.summary}</span>
+              <span className="mt-2 block text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{p.summary[audience]}</span>
             </button>
           );
           // Phones: the panel opens right under the selected phase.

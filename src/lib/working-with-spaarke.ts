@@ -1,5 +1,6 @@
 import { model } from "@/content/home/r2";
-import { approach, whatIsMlo } from "@/app/services/content";
+import { approach } from "@/app/services/content";
+import { whatIsMlo } from "@/content/mlo";
 import {
   DESIGN_PARTNER_CONTRIBUTE,
   DESIGN_PARTNER_DESCRIPTION,
@@ -82,9 +83,7 @@ export const GUIDE_SECTIONS: GuideSection[] = [
     anchor: "managed-legal-operations",
     heading: "What Managed Legal Operations is",
     path: "/services#what-is-mlo",
-    body: [model.intro, model.pillars.find((p) => p.kicker === "Structure")?.body, whatIsMlo.boundaryLine]
-      .filter(Boolean)
-      .join("\n\n"),
+    body: [whatIsMlo.body.firm, `For legal departments: ${whatIsMlo.body.corporate}`].join("\n\n"),
   },
   {
     anchor: "getting-started",

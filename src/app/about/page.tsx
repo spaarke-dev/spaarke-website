@@ -5,7 +5,7 @@ import { PageHeader, Shell, Slab } from "@/components/primitives";
 export const metadata: Metadata = {
   title: "About",
   description:
-    "About Spaarke: a Legal Operations Intelligence platform built on an ontology of legal work, delivered as service as software.",
+    "About Spaarke: the Legal Operations Intelligence platform and the operations that run it, built on an ontology of legal work and delivered as service as software.",
 };
 
 export default function About() {
@@ -15,7 +15,7 @@ export default function About() {
         <PageHeader
           eyebrow="About"
           title="See all sides of every matter."
-          lede="Spaarke is the shared platform for the business, in-house counsel, and outside counsel — built on Microsoft 365 to make legal work, data, and decisions navigable across the full legal value chain."
+          lede="Spaarke is the platform and the operations that run it, for the business, in-house counsel, and outside counsel, built on Microsoft 365 to make legal work, data, and decisions navigable."
         />
 
         <div className="text-fg-mid mt-12 max-w-2xl space-y-6 text-base leading-relaxed">
@@ -23,12 +23,13 @@ export default function About() {
             What we are
           </h2>
           <p>
-            Spaarke is a Legal Operations Intelligence platform. It consolidates
-            matters, projects, documents, communications, spend, performance,
-            and AI into one shared platform that the business, the legal team,
-            and outside counsel all work in together. It runs on Microsoft 365
-            — Dataverse, SharePoint Embedded, Azure AI Foundry, and Foundry IQ
-            — so customer data stays inside the customer&rsquo;s own tenant
+            Spaarke is the Legal Operations Intelligence platform and the
+            operations that run it. The platform consolidates matters,
+            projects, documents, communications, spend, performance, and AI
+            into one shared platform that the business, the legal team, and
+            outside counsel all work in together. It runs on Microsoft 365
+            (Dataverse, SharePoint Embedded, Azure AI Foundry, and Foundry IQ),
+            so customer data stays inside the customer&rsquo;s own tenant
             under the controls and compliance posture they already trust.
           </p>
           <p>
@@ -69,11 +70,9 @@ export default function About() {
             The shared platform
           </h2>
           <p>
-            Spaarke is the only legal platform built across the full legal
-            value chain — business clients, in-house counsel, and outside
-            counsel. Every other vendor sees one party in the relationship.
-            Spaarke connects all three, which is what enables shared
-            intelligence and benchmarks no single-sided tool can produce.
+            Spaarke connects business clients, in-house counsel, and outside
+            counsel, which is what enables shared intelligence and benchmarks
+            no single-sided tool can produce.
           </p>
           <ul className="list-disc space-y-2 pl-6">
             <li>
@@ -115,10 +114,11 @@ export default function About() {
           </p>
           <p>
             That posture matters. It means data sovereignty isn&rsquo;t a
-            feature flag — it&rsquo;s the architecture. It means our AI
+            feature flag: it&rsquo;s the architecture. It means our AI
             features are grounded in the customer&rsquo;s own content, under
-            the customer&rsquo;s own enterprise data protections, with no
-            training on customer inputs. And it means a Microsoft-shop legal
+            the customer&rsquo;s own enterprise data protections. Your
+            confidential and proprietary information stays protected, and is
+            never used to train AI models. And it means a Microsoft-shop legal
             team can deploy Spaarke without standing up new vendors, new
             identity surfaces, or new compliance reviews.
           </p>
@@ -152,8 +152,8 @@ export default function About() {
             Spaarke is in early access. We are partnering with a small group
             of corporate legal departments, business stakeholders, and outside
             counsel to validate the platform, sharpen the AI experiences, and
-            shape the roadmap that follows general availability. Early-access
-            partners receive concierge onboarding, direct access to the
+            shape the roadmap that follows general availability. Founding
+            members and design clients receive concierge onboarding, direct access to the
             engineering and product team, and the ability to influence the
             features that ship next.
           </p>

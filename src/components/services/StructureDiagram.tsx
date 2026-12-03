@@ -19,7 +19,7 @@ import { useAudienceMaybe, type Audience } from "./audience";
  *   value arrow is centered on the operator. (Owner, 2026-11-22; the "vary by
  *   state" footnote is out, as no state restriction applies.)
  * - Connectors: the fee and the firm's input go to the MSO, operations and
- *   technology come back, the operator "owns and runs" the MSO, and (law firm
+ *   technology come back, the operator "runs" the MSO, and (law firm
  *   view, behind SHOW_NETWORK_VALUE) a dashed green arrow carries network
  *   value from the operator to the firm's SHARES IN group.
  *
@@ -119,8 +119,9 @@ interface Layout {
   wrap: number;
   client: Rect;
   mso: Rect;
-  operator: Rect;
-  plans: { client: BlockPlan; mso: BlockPlan; operator: BlockPlan };
+  /** null in the department view: two columns, no MSO operator. */
+  operator: Rect | null;
+  plans: { client: BlockPlan; mso: BlockPlan; operator: BlockPlan | null };
   flows: Flow[];
 }
 
@@ -209,20 +210,41 @@ const GROUP_ICON: Record<StructureGroup["id"], ComponentType<{ className?: strin
 interface Show {
   input: boolean;
   share: boolean;
+  /** Label of the flow under the fee: input on staff (law firm) or the rules (department). */
+  inputLines: string[];
 }
 
-function wide(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Show): Layout {
+function wide(c: StructureBlock, m: StructureBlock, o: StructureBlock | null, show: Show): Layout {
   const wrap = 43;
   const bw = 360;
   const top = 20;
   const cNatural = planBlock(c, top, wrap).h;
   const mso = planBlock(m, top, wrap);
+  const f = structure.flows;
+  if (!o) {
+    // Two columns: the department and Spaarke, the same height.
+    const h = Math.max(cNatural, mso.h);
+    const at = (i: number) => top + Math.round((h * i) / 4);
+    return {
+      w: 1000,
+      h: h + 2 * top,
+      wrap,
+      client: [20, top, bw, h],
+      mso: [620, top, bw, h],
+      operator: null,
+      plans: { client: planBlock(c, top, wrap, h - cNatural), mso, operator: null },
+      flows: [
+        { kind: "fee", d: `M380 ${at(1)} H620`, p: [500, at(1)], lines: f.fee },
+        { kind: "input", d: `M380 ${at(2)} H620`, p: [500, at(2)], lines: show.inputLines },
+        { kind: "svc", d: `M620 ${at(3)} H380`, p: [500, at(3)], lines: f.services },
+      ],
+    };
+  }
   const opNatural = planBlock(o, 0, wrap).h;
   const h = Math.max(cNatural, mso.h + OWN_GAP + opNatural);
   const opY = top + mso.h + OWN_GAP;
   const client = planBlock(c, top, wrap, h - cNatural);
   const operator = planBlock(o, opY, wrap);
-  const f = structure.flows;
   // Spread evenly down the MSO: quarters with three flows, thirds with two.
   const n = show.input ? 4 : 3;
   const at = (i: number) => top + Math.round((mso.h * i) / n);
@@ -232,7 +254,7 @@ function wide(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Sho
     { kind: "owns", d: `M800 ${opY} V${top + mso.h}`, p: [800, top + mso.h + OWN_GAP / 2], lines: f.owns },
   ];
   if (show.input) {
-    flows.push({ kind: "input", d: `M380 ${at(2)} H620`, p: [500, at(2)], lines: f.input });
+    flows.push({ kind: "input", d: `M380 ${at(2)} H620`, p: [500, at(2)], lines: show.inputLines });
   }
   if (show.share) {
     // Centered on the operator.
@@ -251,7 +273,7 @@ function wide(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Sho
   };
 }
 
-function tall(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Show): Layout {
+function tall(c: StructureBlock, m: StructureBlock, o: StructureBlock | null, show: Show): Layout {
   // With the network value arrow, the blocks move right to leave it a channel.
   const bx = show.share ? 40 : 16;
   const bw = show.share ? 316 : 340;
@@ -264,23 +286,25 @@ function tall(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Sho
   const mso = planBlock(m, yMso, wrap);
   const msoEnd = yMso + mso.h;
   const opY = msoEnd + OWN_GAP;
-  const operator = planBlock(o, opY, wrap);
+  const operator = o ? planBlock(o, opY, wrap) : null;
   const f = structure.flows;
   const mid = bx + bw / 2;
   // Staggered so the labels do not overlap.
   const flows: Flow[] = show.input
     ? [
         { kind: "fee", d: `M${bx + 50} ${a} V${yMso}`, p: [bx + 50, a + 45], lines: f.fee },
-        { kind: "input", d: `M${mid} ${a} V${yMso}`, p: [mid, a + 105], lines: f.input },
+        { kind: "input", d: `M${mid} ${a} V${yMso}`, p: [mid, a + 105], lines: show.inputLines },
         { kind: "svc", d: `M${bx + bw - 50} ${yMso} V${a}`, p: [bx + bw - 50, a + 165], lines: f.services },
       ]
     : [
         { kind: "fee", d: `M120 ${a} V${yMso}`, p: [120, a + 60], lines: f.fee },
         { kind: "svc", d: `M252 ${yMso} V${a}`, p: [252, a + 120], lines: f.services },
       ];
-  flows.push({ kind: "owns", d: `M${mid} ${opY} V${msoEnd}`, p: [mid, msoEnd + OWN_GAP / 2], lines: f.owns });
+  if (operator) {
+    flows.push({ kind: "owns", d: `M${mid} ${opY} V${msoEnd}`, p: [mid, msoEnd + OWN_GAP / 2], lines: f.owns });
+  }
   const ys = shareY(client);
-  if (show.share && ys !== null) {
+  if (operator && show.share && ys !== null) {
     const cx = bx / 2;
     flows.push({
       kind: "share",
@@ -293,11 +317,11 @@ function tall(c: StructureBlock, m: StructureBlock, o: StructureBlock, show: Sho
   }
   return {
     w: 372,
-    h: opY + operator.h + 12,
+    h: operator ? opY + operator.h + 12 : msoEnd + 12,
     wrap,
     client: [bx, y0, bw, client.h],
     mso: [bx, yMso, bw, mso.h],
-    operator: [bx, opY, bw, operator.h],
+    operator: operator ? [bx, opY, bw, operator.h] : null,
     plans: { client, mso, operator },
     flows,
   };
@@ -321,14 +345,18 @@ export function StructureDiagram({
   const audience = forced ?? fromPage ?? "firm";
   const pal = PALETTES[tone];
   const { client, mso } = structure.blocks[audience];
-  const op = structure.operator;
+  const firm = audience === "firm";
+  // 2026-12-03: the department view has two columns and no entity box.
+  const op = firm ? structure.operator : null;
   const f = Object.fromEntries(
     Object.entries(structure.flows).map(([k, v]) => [k, v.join(" ").toLowerCase()]),
   ) as Record<keyof typeof structure.flows, string>;
-  const firm = audience === "firm";
-  // Owner, 2026-11-22: the department view matches the firm's, except the
-  // network value arrow (a department has no ownership element).
-  const show: Show = { input: true, share: firm && SHOW_NETWORK_VALUE };
+  // Network value arrow: law firm view only (a department has no ownership element).
+  const show: Show = {
+    input: true,
+    share: firm && SHOW_NETWORK_VALUE,
+    inputLines: firm ? structure.flows.input : structure.flows.rules,
+  };
 
   return (
     <div
@@ -348,11 +376,11 @@ export function StructureDiagram({
       <div className="sr-only">
         <p>
           {client.title} pays {mso.title} a {f.fee}
-          {show.input ? ` and gives it ${f.input}` : ""}. {mso.title} provides {f.services} back to{" "}
-          {client.title}. {op.title} owns and runs {mso.title}.
+          {firm ? ` and gives it ${f.input}` : ` and ${f.rules}`}. {mso.title} provides {f.services} back to{" "}
+          {client.title}.{op ? ` ${op.title} runs ${mso.title}.` : ""}
           {show.share ? ` ${client.title} shares in network value.` : ""}
         </p>
-        {[client, mso, op].map((b) => (
+        {(op ? [client, mso, op] : [client, mso]).map((b) => (
           <div key={b.title}>
             <p>
               {b.title} ({b.eyebrow}): {b.sub}
@@ -409,7 +437,9 @@ function Diagram({
 
       <Block rect={L.client} b={client} plan={L.plans.client} colors={pal.client} pal={pal} sharesHref={sharesHref} />
       <Block rect={L.mso} b={mso} plan={L.plans.mso} colors={pal.mso} pal={pal} />
-      <Block rect={L.operator} b={structure.operator} plan={L.plans.operator} colors={pal.operator} pal={pal} />
+      {L.operator && L.plans.operator ? (
+        <Block rect={L.operator} b={structure.operator} plan={L.plans.operator} colors={pal.operator} pal={pal} />
+      ) : null}
 
       {/* Lines first, then every pill on top, so a pill is never crossed by a line. */}
       {L.flows.map((fl) => (

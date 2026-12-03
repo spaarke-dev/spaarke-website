@@ -55,26 +55,31 @@ export function StatTile({ stat, tone = "dark" }: { stat: WhyNowStat; tone?: Ton
       className="flex h-full flex-col rounded-3xl border p-6 md:p-8"
       style={{ backgroundColor: c.card, borderColor: c.border }}
     >
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-[1fr_auto] sm:items-start">
+      <div className={`grid grid-cols-1 gap-6 sm:items-start ${stat.chart === "none" ? "" : "sm:grid-cols-[1fr_auto]"}`}>
         <div className="min-w-0">
-          <p className="font-mono-display text-fg-low text-[11px] uppercase tracking-[0.16em]">{stat.theme}</p>
-          <h3 className="font-display text-fg mt-3 text-[clamp(19px,1.5vw,22px)] font-medium leading-snug tracking-[-0.01em]">
+          {stat.theme ? (
+            <p className="font-mono-display text-fg-low mb-3 text-[11px] uppercase tracking-[0.16em]">{stat.theme}</p>
+          ) : null}
+          <h3 className="font-display text-fg text-[clamp(19px,1.5vw,22px)] font-medium leading-snug tracking-[-0.01em]">
             {stat.title[audience]}
           </h3>
           <p className="text-fg-mid mt-3 text-[15px] leading-relaxed">{stat.caption}</p>
         </div>
-        <div ref={ref} className="flex justify-center sm:w-[168px]">
-          <Chart stat={stat} draw={inView} c={c} label={`${stat.title[audience]}. ${describe(stat)}`} />
-        </div>
+        {stat.chart === "none" ? null : (
+          <div ref={ref} className="flex justify-center sm:w-[168px]">
+            <Chart stat={stat} draw={inView} c={c} label={`${stat.title[audience]}. ${describe(stat)}`} />
+          </div>
+        )}
       </div>
       {/* Owner review 2026-11-22: the source is a one-line footer across the card. */}
       <div className="mt-auto pt-6">
         <p
-          className="font-mono-display text-fg-low border-t pt-4 text-[11px] uppercase leading-relaxed tracking-wider sm:truncate"
+          className={`font-mono-display text-fg-low border-t pt-4 text-[11px] uppercase leading-relaxed tracking-wider ${stat.source.url ? "sm:truncate" : ""}`}
           style={{ borderColor: c.border }}
           title={stat.source.note}
         >
           Source:{" "}
+          {stat.source.url ? (
           <a
             href={stat.source.url}
             target="_blank"
@@ -84,6 +89,9 @@ export function StatTile({ stat, tone = "dark" }: { stat: WhyNowStat; tone?: Ton
           >
             {stat.source.name}
           </a>
+          ) : (
+            stat.source.name
+          )}
           {stat.source.date ? `, ${stat.source.date}` : ""}
         </p>
       </div>
@@ -120,6 +128,16 @@ function Chart({ stat, draw, c, label }: { stat: WhyNowStat; draw: boolean; c: P
           className="font-display text-fg absolute inset-0 flex items-center justify-center font-medium tracking-tight"
           style={{ fontSize: 34 }}
         >
+          {stat.figure}
+        </span>
+      </div>
+    );
+  }
+
+  if (stat.chart === "figure") {
+    return (
+      <div className="flex h-[120px] items-center" role="img" aria-label={label}>
+        <span aria-hidden="true" className="font-display text-fg font-medium leading-none tracking-tight" style={{ fontSize: 52, color: c.accent }}>
           {stat.figure}
         </span>
       </div>

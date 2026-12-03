@@ -13,7 +13,8 @@
  *   scene). The tagline "A unified platform ..." left the hero; it is kept
  *   below to reuse elsewhere. "AI-native" is approved (brand-positioning.md,
  *   section 5).
- * - Primary call to action: "Get started".
+ * - Primary call to action: "Get started" in the hero (unchanged); every
+ *   other primary button reads "Start a conversation" (2026-12-03).
  * - Works in the organization's AI platform of choice; Spaarke provides the
  *   system of record.
  *
@@ -107,241 +108,87 @@ export const homeHero = {
   secondaryCta: { label: "See how it works", href: "#model" },
 };
 
-export type ShiftRow = {
-  label: string;
-  before: { title: string; figure: string; source: Source };
-  after: { title: string; figure: string; source?: Source };
-};
-
-export const shift = {
-  eyebrow: "The shift",
-  title: "Legal services are now bought and delivered differently.",
-  intro: {
-    firm: "Clients are moving work toward fixed prices, their own teams and providers that use AI well. A firm that still sells hours and runs its own back office carries the cost of both, while its clients expect the savings.",
+/**
+ * What is Spaarke (copy v2.2, Part 1, 2026-12-03): the first block under the
+ * hero. Shared Managed Legal Operations blocks are in src/content/mlo.
+ */
+export const whatIsSpaarke = {
+  id: "what-is-spaarke",
+  eyebrow: "What is Spaarke",
+  title: {
+    firm: "Spaarke runs everything in your firm except the lawyering.",
+    corporate: "Spaarke runs the operations around your legal team.",
+  } satisfies ByAudience<string>,
+  body: {
+    firm: "Spaarke is the technology-led managed legal operations partner for law firms. Managed Legal Operations is the technology, people and process that run the business of your practice, delivered through a dedicated MSO under a long-term service agreement. Your firm stays lawyer-owned and your lawyers keep every legal judgment. The platform does the heavy lifting, and your team moves with you.",
     corporate:
-      "Departments are buying outcomes instead of hours and moving routine work in-house or to managed providers. Legal leaders now have to decide how the department will run once AI is part of every workflow, and who will run it.",
+      "Spaarke is the technology-led managed legal operations partner for corporate legal departments. Managed Legal Operations is the technology, people and process behind your legal function, so your lawyers keep the judgment while the business gets faster, closer legal help. The platform can run in your own Microsoft environment, with the AI you choose.",
   } satisfies ByAudience<string>,
-  beforeLabel: "How it has worked",
-  afterLabel: "Where it is heading",
-  rows: [
-    {
-      label: "What clients buy",
-      before: {
-        title: "Hours",
-        figure: "90% of legal dollars still flow through hourly rates.",
-        source: { label: "Thomson Reuters Institute and Georgetown Law, 2026" },
-      },
-      after: {
-        title: "Outcomes and fixed scope",
-        figure: "Departments expect hourly work to fall from 72% to 44% within two to three years.",
-        source: { label: "Deloitte Legal, The AI Imperative, 2026" },
-      },
-    },
-    {
-      label: "Who does the work",
-      before: {
-        title: "Lawyers, in-house or at a firm",
-        figure: "In-house teams 60%, outside counsel 35%, other providers 5%.",
-        source: { label: "CLOC State of the Industry, 2025" },
-      },
-      after: {
-        title: "Lawyers, with managed services and AI",
-        figure: "60% of general counsel are increasing their use of Big Four firms or alternative providers.",
-        source: { label: "EY Law General Counsel Study, 2025" },
-      },
-    },
-    {
-      label: "Where the work lives",
-      before: {
-        title: "Separate systems for each job",
-        figure: "87% of legal departments report data problems: scattered data and disconnected platforms.",
-        source: { label: "EY Law General Counsel Study, 2025" },
-      },
-      after: {
-        title: "One operating record",
-        figure: "People and AI work from the same model of matters, documents, spend and decisions.",
-      },
-    },
-    {
-      label: "How capacity grows",
-      before: {
-        title: "More hours from the same people",
-        figure: "Asking existing staff to take on more is the most common response to rising work (39%).",
-        source: { label: "CLOC State of the Industry, 2025" },
-      },
-      after: {
-        title: "Technology and operations first",
-        figure: "63% of chief legal officers expect headcount to stay level as roles change around AI.",
-        source: { label: "ACC Chief Legal Officers Survey, 2026" },
-      },
-    },
-  ] satisfies ShiftRow[],
-  gap: {
-    expect: { value: "70%", label: "of corporate legal teams expect AI productivity gains from their outside firms" },
-    deliver: { value: "6%", label: "say most of their firms deliver them" },
-    comment: {
-      firm: "That gap is your clients' next conversation about price. Firms that can show the gains will keep the work.",
-      corporate:
-        "The gains have to come from how the department runs its own work, not only from what its firms promise.",
-    } satisfies ByAudience<string>,
-    source: { label: "Thomson Reuters Institute, Future of Professionals 2026" } satisfies Source,
-  },
-  reading: [
-    { label: "The New Mandate for Legal Operations", href: "/why-spaarke/managing-legal-operations" },
-    {
-      label: "How to Build the Legal Operations Intelligence Platform",
-      href: "/why-spaarke/building-the-legal-operations-intelligence-platform",
-    },
-  ],
-};
-
-export type StackTile = { name: string; share?: string; holds: string };
-
-export const legacySystems = {
-  eyebrow: "Why legal systems fall short",
-  title: "Existing systems aren't meeting the challenge.",
-  intro: {
-    firm: "Most firms run practice management, a document system, accounting and billing, and a growing set of AI tools, bought at different times for different jobs. The matter is spread across all of them, and people reconcile it by hand.",
-    corporate:
-      "Most departments run e-billing, document management and matter management as separate products, often from different vendors, with contracts, spreadsheets and email around them. Each holds one view of the work. None holds the whole matter.",
-  } satisfies ByAudience<string>,
-  stackTitle: {
-    firm: "What a typical firm runs to manage one matter",
-    corporate: "What a typical legal department runs",
-  } satisfies ByAudience<string>,
-  stackSource: {
-    firm: { label: "Illustrative" },
-    corporate: { label: "Adoption: CLOC State of the Industry, 2025" },
-  } satisfies ByAudience<Source>,
-  stack: {
+  values: {
     firm: [
-      { name: "Practice management", holds: "Clients, matters, conflicts and time." },
-      { name: "Document management", holds: "Pleadings, contracts and correspondence." },
-      { name: "Accounting and billing", holds: "Invoices, trust accounts and collections." },
-      { name: "Intake and CRM", holds: "Prospects, referrals and new business." },
-      { name: "Email and spreadsheets", holds: "Everything the other systems do not." },
-      { name: "AI tools", holds: "Drafting and research, beside the record." },
+      "Lower cost per unit of work, at a fixed or per-unit price.",
+      "Larger-firm technology and AI, with no upfront technology implementation, under a long-term service agreement.",
+      "A lawyer-owned firm, with equity in Spaarke based on your contribution.",
     ],
     corporate: [
-      { name: "E-billing", share: "84%", holds: "Invoices, rates and outside counsel spend." },
-      { name: "Document management", share: "72%", holds: "Contracts, filings and correspondence." },
-      { name: "Matter management", share: "71%", holds: "Matters, budgets and assignments." },
-      { name: "Contract management", holds: "Agreements, obligations and renewals." },
-      { name: "Spreadsheets and email", holds: "Requests, trackers and reporting." },
-      { name: "AI assistants", holds: "Drafting and review, beside the record." },
+      "Routine legal work the business can handle itself, within rules legal sets.",
+      "More work done in house, at a lower cost per matter and with no upfront technology implementation, under a long-term service agreement.",
+      "One record of legal work that the business can see.",
     ],
-  } as ByAudience<StackTile[]>,
-  glue: {
-    firm: "Staff re-enter the same client and matter data in system after system. It is the most cited source of non-billable time at midsize firms (Actionstep, 2025).",
-    corporate: "Legal operations reconciles matters, invoices and documents by hand, and reporting is rebuilt for every request.",
-  } satisfies ByAudience<string>,
-  cards: [
-    {
-      title: "Each system sees one part of the work.",
-      body: "Built for its own job, no single system holds the full matter, its spend, its documents and the decisions made on it.",
-      link: { label: "The Legal Operations Intelligence Ontology", href: "/why-spaarke/legal-operations-ontology" },
-    },
-    {
-      title: "AI works beside the record.",
-      body: "Assistants and drafting tools answer from what they can reach. On fragmented data they give fragmented answers, only faster.",
-      link: { label: "The AI Readiness Gap", href: "/why-spaarke/the-ai-readiness-gap" },
-    },
-  ],
-  proof: {
-    firm: {
-      value: "6.6",
-      label: "tools used, on average, to manage a single client matter at midsize firms.",
-      source: { label: "Actionstep, 2025 (vendor survey)", verify: true },
-    },
-    corporate: {
-      value: "30%",
-      label: "of legal technology projects met or exceeded their goals.",
-      source: { label: "Gartner, 2025 (via Lawyers Weekly)", verify: true },
-    },
-  } satisfies ByAudience<{ value: string; label: string; source: Source }>,
+  } satisfies ByAudience<string[]>,
 };
 
+/**
+ * The model block (2026-12-03): copy from src/content/mlo (mloModel). Kept
+ * here: the pillars, shown under "How Spaarke solves it" and renamed
+ * Technology, People and process, Structure, and the two ways to work with
+ * Spaarke. Pillar 03 is the MSO structure, so it shows in the law firm view
+ * only.
+ */
 export const model = {
   id: "model",
-  eyebrow: "Managed Legal Operations",
-  title: {
-    firm: "Your firm practices law. Spaarke runs everything else.",
-    corporate: "Your team does the legal work. Spaarke runs the operations behind it.",
-  } satisfies ByAudience<string>,
-  intro:
-    "Spaarke is the managed legal operations partner for law firms and legal departments: a technology-first service that runs everything other than the lawyering, on Spaarke's own Legal Operations Intelligence platform.",
-  diagramTitle: "Where the line sits",
-  diagramNote: "Managed legal operations is everything other than the lawyering",
-  keeps: {
-    title: "The practice of law",
-    label: "Stays with you",
-    items: {
-      firm: [
-        "Legal judgment and advice",
-        "Clients, conflicts and privilege",
-        "Fees, billing rates and trust accounts",
-        "Supervision of all legal work and AI output",
-      ],
-      corporate: [
-        "Legal strategy and advice",
-        "Outside counsel choices and spend decisions",
-        "Priorities, budget and sign-off",
-        "Supervision of all legal work and AI output",
-      ],
-    } satisfies ByAudience<string[]>,
-  },
-  runs: {
-    title: "Everything other than the lawyering",
-    label: "Run by Spaarke",
-    items: {
-      firm: [
-        "Technology and AI",
-        "Intake, matters and documents",
-        "Finance, billing and collections",
-        "IT, security, HR and vendors",
-      ],
-      corporate: [
-        "Intake, matter and spend management",
-        "Contract operations",
-        "Technology and AI platform",
-        "Reporting and benchmarking",
-      ],
-    } satisfies ByAudience<string[]>,
-  },
-  connector: "Services agreement",
   pillars: [
     {
       n: "01",
-      kicker: "Platform",
+      kicker: "Technology",
       title: "Legal Operations Intelligence",
       body: "One system of record for matters, documents, spend and decisions, built on an ontology of legal work, so people and AI work from the full context.",
+      firmOnly: false,
     },
     {
       n: "02",
-      kicker: "People",
+      kicker: "People and process",
       title: "Legal engineers and operators",
       body: "Legal engineers translate your processes into the platform, and an operations team runs and improves them, one decision at a time.",
+      firmOnly: false,
     },
     {
       n: "03",
       kicker: "Structure",
       title: "A dedicated Management Services Organization",
-      body: "An MSO owned and run by Spaarke under a services agreement. The MSO is the legal structure; managed legal operations is the service it provides.",
+      body: "An MSO run by Spaarke under a services agreement. The MSO is the legal structure; managed legal operations is the service it provides.",
+      firmOnly: true,
     },
   ],
-  boundary:
-    "The MSO does not practice law, share in legal fees or direct legal judgment. Its fee is fixed or per unit and never tied to legal fees. Attorneys review all AI output.",
   waysTitle: "Two ways to work with Spaarke",
   ways: [
     {
       title: "Let Spaarke run it",
-      body: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
+      /** Corporate: no dedicated-entity statement (2026-12-03). */
+      body: {
+        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
+        corporate: "Managed legal operations at a fixed or per-unit price, with no upfront investment.",
+      },
       link: { label: "See Managed Legal Operations", href: "/services" },
       primary: true,
     },
     {
       title: "Run it yourself",
-      body: "License the Legal Operations Intelligence platform, hosted by Spaarke or in your own environment, with legal engineers to set it up.",
+      body: {
+        firm: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+        corporate:
+          "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+      },
       link: { label: "See the platform", href: "/platform" },
       primary: false,
     },
@@ -396,63 +243,6 @@ export const aiPlatform = {
   ],
 };
 
-export type HomeStat = { value: string; label: string; source: Source };
-
-export const capacity = {
-  eyebrow: "The capacity gap",
-  title: {
-    firm: "Clients want more for less, and the hour is under pressure.",
-    corporate: "Demand is rising. Budgets and headcount are not.",
-  } satisfies ByAudience<string>,
-  stats: {
-    firm: [
-      {
-        value: "52%",
-        label: "of corporate legal teams expect a larger share of work to move in-house over five years",
-        source: { label: "Thomson Reuters Institute and Georgetown Law, 2026" },
-      },
-      {
-        value: "51%",
-        label: "of lawyers expect AI to move research, drafting and document work to alternative providers",
-        source: { label: "Wolters Kluwer Future Ready Lawyer, 2026" },
-      },
-      {
-        value: "9.7%",
-        label: "rise in law firm technology spending in 2025",
-        source: { label: "Thomson Reuters Institute and Georgetown Law, 2026" },
-      },
-      {
-        value: "40%",
-        label: "of firm professionals have been told by clients both to use AI and not to",
-        source: { label: "Thomson Reuters Institute, AI in Professional Services, 2026" },
-      },
-    ],
-    corporate: [
-      {
-        value: "63%",
-        label: "of legal departments report rising regulatory workload",
-        source: { label: "CLOC State of the Industry, 2026" },
-      },
-      {
-        value: "37%",
-        label: "expect outside counsel spend to rise, down from 58% a year earlier",
-        source: { label: "CLOC State of the Industry, 2026" },
-      },
-      {
-        value: "56%",
-        label: "anticipate a headcount freeze or reduction in 2026",
-        source: { label: "Gartner, 2026 (via Lawyers Weekly)", verify: true },
-      },
-      {
-        value: "86% / 17%",
-        label: "of general counsel see legal as a significant business contributor, against 17% of other executives",
-        source: { label: "Thomson Reuters Institute, State of the Corporate Law Department, 2026" },
-      },
-    ],
-  } satisfies ByAudience<HomeStat[]>,
-  close: "Managed legal operations closes the gap with technology and an operations team, instead of more hours from the same people.",
-};
-
 export type HomeArticle = { tag: string; title: string; blurb: string; href: string };
 
 export const writing = {
@@ -504,9 +294,9 @@ export const writing = {
   } satisfies ByAudience<HomeArticle[]>,
 };
 
+/** Headline and body come from src/content/mlo (mloNetwork). */
 export const network = {
   eyebrow: "The member network",
-  line: "One operator. A network that gets stronger with every member.",
   link: { label: "See how the network works", href: "/services#network" },
 };
 
@@ -515,6 +305,6 @@ export const homeClosing = {
     firm: "Practice law. We'll run the operations.",
     corporate: "Lead the legal work. We'll run the operations.",
   } satisfies ByAudience<string>,
-  primaryCta: { label: "Get started", href: "/meet" },
-  secondaryCta: { label: "Book a meeting", href: "/meet" },
+  /** One button (2026-12-03). */
+  primaryCta: { label: "Start a conversation", href: "/meet" },
 };

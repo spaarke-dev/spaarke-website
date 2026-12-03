@@ -1,13 +1,12 @@
 "use client";
 
-import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
+import { type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
+import { Button, Eyebrow, Lede, SectionHead, Shell } from "@/components/primitives";
 import {
   approach,
   closing,
   ctas,
-  definitions,
-  deptEstimate,
   disclaimers,
   estimate,
   faq,
@@ -20,26 +19,41 @@ import {
   whyNow,
 } from "@/app/services/content";
 import { AudienceProvider, AudienceSwitch, Flip, useAudience, type Audience } from "./audience";
+import {
+  comparison,
+  different,
+  ESTIMATE_NOTE,
+  mloModel,
+  mloNetwork,
+  solves,
+  solveSteps,
+  valueCards,
+  whatIsMlo as mloDefinition,
+  whatSpaarkeDoes,
+  whyMloNow,
+} from "@/content/mlo";
+import { whatIsSpaarke } from "@/content/home/r2";
+import { ModelBody, NetworkIntro, SolvesTable } from "@/components/mlo/sections";
+import { FinancialCard } from "@/components/mlo/FinancialCard";
+import { Objectives, type Objective } from "./estimate/parts";
+import { DEFAULT_INPUTS } from "./estimate/model";
 import { HeroMedia } from "./HeroMedia";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { StatTile } from "./StatTile";
 import { StructureDiagram } from "./StructureDiagram";
 import { OperatorNetwork } from "./OperatorNetwork";
 import { Phases } from "./Phases";
-import { EstimateCalculator } from "./estimate/EstimateCalculator";
-import { useEstimateInputs } from "./estimate/state";
-import { deptEstimateHref, estimateHref } from "./estimate/query";
-import { DeptCalculator } from "./estimate/DeptCalculator";
+import { estimateHref } from "./estimate/query";
 
 /**
  * The /services page body. Everything below the site header is client-side
  * because the audience switch flips content in every section; the copy
  * itself is static and comes from src/app/services/content.ts.
  *
- * Section order and bands after review round 3 (2026-11-21): hero dark, why
- * now white, MSO and MLO definitions soft blue, what is MLO dark, financial
- * cream, network dark, approach tinted (raised cards and a dark panel, process
- * change list 2026-11-22), black closing.
+ * Section order and bands (2026-12-03): hero dark, what is MLO soft blue,
+ * why care white, how MLO solves it cream, the model dark, financial white,
+ * how we're different cream, network dark, approach tinted, why trust
+ * white, black closing.
  */
 
 const SECTION_Y = "py-[clamp(80px,12vh,150px)]";
@@ -99,20 +113,6 @@ function Band({
   );
 }
 
-function BoundaryLine({ dark }: { dark?: boolean }) {
-  return (
-    <p
-      className="font-body max-w-3xl border-l-2 py-1 pl-5 text-[15px] leading-relaxed"
-      style={{
-        borderColor: "#5078DC",
-        color: dark ? "rgba(255,255,255,0.78)" : "rgba(10,10,10,0.72)",
-      }}
-    >
-      {whatIsMlo.boundaryLine}
-    </p>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 
 export function ServicesPage({
@@ -128,10 +128,12 @@ export function ServicesPage({
   return (
     <AudienceProvider initial={initialAudience} fromUrl={fromUrl}>
       <Hero clip={heroClip} />
+      <WhatSpaarkeDoes />
       <WhyNow />
-      <Definitions />
-      <WhatIsMlo />
+      <Solves />
+      <Model />
       <Financial />
+      <Different />
       <Network />
       <Approach />
       {SHOW_FAQ ? <Faq /> : null}
@@ -187,9 +189,11 @@ function Hero({ clip }: { clip: number | null }) {
             className="font-display text-fg mt-6"
             style={{ fontSize: "clamp(56px, 7vw, 112px)", lineHeight: 0.98, letterSpacing: "-0.025em", fontWeight: 600 }}
           >
-            {hero.headline[0]}
-            <br />
-            <span className="text-fg-mid">{hero.headline[1]}</span>
+            <Flip as="span" className="block">
+              {hero.headline[audience][0]}
+              <br />
+              <span className="text-fg-mid">{hero.headline[audience][1]}</span>
+            </Flip>
           </h1>
           <Flip className="mt-8 max-w-xl">
             <Lede>{hero.subhead[audience]}</Lede>
@@ -217,93 +221,133 @@ function WhyNow() {
   return (
     <Band id={whyNow.id} tone="light" style={WHITE}>
       <Shell>
-        <SectionHead
-          center
-          eyebrow={whyNow.eyebrow}
-          title={whyNow.title}
-          intro={<Flip as="span">{whyNow.intro[audience]}</Flip>}
-        />
-        {/* Two by two, four stats per audience (review round 3). */}
-        <Flip className="mx-auto mt-16 grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
+        <SectionHead eyebrow={whyMloNow.eyebrow} title={whyMloNow.title} />
+        {/* Two by two: the four pressures, each with its evidence and source (2026-12-03). */}
+        <Flip className="mt-14 grid grid-cols-1 gap-6 lg:grid-cols-2">
           {stats.map((s) => (
             <StatTile key={s.id} stat={s} tone="light" />
           ))}
         </Flip>
+        <p className="text-fg mt-10 max-w-3xl text-lg leading-relaxed">{whyMloNow.close}</p>
       </Shell>
     </Band>
   );
 }
 
-/* 3. Definitions: MSO and MLO --------------------------------------- */
+/* 2. What Spaarke does, and the value -------------------------------- */
 
-/** Review round 3 (2026-11-21): replaces the profit-pool highlight band (owner mockup). */
-function Definitions() {
+/**
+ * Managed Operations page instructions (2026-12-03): the value proposition
+ * (What is Spaarke, with its three value lines), the MLO definition in
+ * smaller type, then three points for the audience.
+ */
+function WhatSpaarkeDoes() {
   const { audience } = useAudience();
-  const terms = [definitions.mso, definitions.mlo];
   return (
-    <section
-      id={definitions.id}
-      data-tone="light"
-      data-services-section=""
-      className="bg-bg text-fg relative overflow-hidden py-[clamp(64px,9vh,110px)]"
-      style={SOFT_BLUE}
-    >
+    <Band id={whatSpaarkeDoes.id} tone="light" style={SOFT_BLUE} className="scroll-mt-28">
       <Shell>
-        <h2 className="sr-only">{definitions.title}</h2>
-        <Flip>
-          <dl className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_auto_1fr] lg:gap-14">
-            {terms.map((t, i) => (
-              <Fragment key={t.abbr}>
-                {i === 1 ? (
-                  <div aria-hidden="true" className="hidden w-px self-stretch bg-[rgba(63,95,217,0.45)] lg:block" />
-                ) : null}
-                <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8">
-                  <span
-                    aria-hidden="true"
-                    className="font-display text-fg flex h-[120px] w-[120px] shrink-0 items-center justify-center rounded-3xl border border-[rgba(10,10,10,0.12)] bg-white text-[40px] font-semibold tracking-[-0.02em] shadow-[0_8px_30px_rgba(63,95,217,0.10)] md:h-[148px] md:w-[148px] md:text-[48px]"
-                  >
-                    {t.abbr}
-                  </span>
-                  <div>
-                    <dt className="font-display text-fg text-[clamp(20px,1.6vw,24px)] font-medium tracking-[-0.01em]">
-                      {t.term} <span className="sr-only">({t.abbr})</span>
-                    </dt>
-                    <dd className="text-fg-mid mt-3 text-[16px] leading-relaxed">{t.body[audience]}</dd>
-                  </div>
-                </div>
-              </Fragment>
-            ))}
-          </dl>
+        <SectionHead
+          eyebrow={whatSpaarkeDoes.eyebrow}
+          title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
+          intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
+        />
+        <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {whatIsSpaarke.values[audience].map((v, i) => (
+            <li key={v} className="flex flex-col gap-3 rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white p-6">
+              <span className="font-mono-display text-xs text-[#3d63c4]">{String(i + 1).padStart(2, "0")}</span>
+              <p className="text-fg text-[17px] font-medium leading-snug">{v}</p>
+            </li>
+          ))}
         </Flip>
+
+        <div className="mt-14 grid grid-cols-1 gap-8 border-t border-[rgba(10,10,10,0.12)] pt-10 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:gap-12">
+          <span
+            aria-hidden="true"
+            className="font-display text-fg flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white text-[30px] font-semibold tracking-[-0.02em] shadow-[0_8px_30px_rgba(63,95,217,0.10)]"
+          >
+            MLO
+          </span>
+          <div>
+            <h3 className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[rgba(10,10,10,0.72)]">{mloDefinition.eyebrow}</h3>
+            <Flip as="p" className="text-fg mt-3 text-[16px] leading-relaxed">
+              {mloDefinition.body[audience]}
+            </Flip>
+          </div>
+          <Flip as="ul" className="flex flex-col gap-3">
+            {whatSpaarkeDoes.points[audience].map((pt) => (
+              <li key={pt} className="text-fg flex gap-2.5 text-[16px] leading-relaxed">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3d63c4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-[4px] shrink-0">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+                {pt}
+              </li>
+            ))}
+          </Flip>
+        </div>
       </Shell>
-    </section>
+    </Band>
   );
 }
 
-/* 4. What is MLO (with how it works) --------------------------------- */
+/* 4. How Managed Legal Operations solves it ------------------------ */
 
-function WhatIsMlo() {
+function Solves() {
+  const { audience } = useAudience();
+  return (
+    <Band id={solves.id} tone="light" style={CREAM}>
+      <Shell>
+        <SectionHead eyebrow={solves.eyebrow.services} title={solves.title} />
+        <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {solveSteps[audience].map((st, i) => (
+            <li key={st.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
+              <span
+                aria-hidden="true"
+                className="font-mono-display flex h-8 w-8 items-center justify-center rounded-full border border-[#5078DC] text-xs text-[#3d63c4]"
+              >
+                {i + 1}
+              </span>
+              <p className="text-fg text-[16px] leading-relaxed">
+                <b className="font-semibold">{st.title}</b> {st.body}
+              </p>
+              {st.link ? (
+                <Link
+                  href={st.link.href}
+                  className="group mt-auto inline-flex min-h-11 items-center gap-2 text-[15px] font-medium text-[#3d63c4] hover:underline"
+                >
+                  {st.link.label}
+                  <span aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+                    →
+                  </span>
+                </Link>
+              ) : null}
+            </li>
+          ))}
+        </Flip>
+        <SolvesTable />
+      </Shell>
+    </Band>
+  );
+}
+
+/* 5. The model (Part 4, 2026-12-03) ---------------------------------- */
+
+/**
+ * Steps, what stays and what Spaarke runs, the line the MSO holds and your
+ * data and knowledge. Law firm view: one operator, many firms, with the MSO
+ * structure diagram. The department view has no MSO structure.
+ */
+function Model() {
   const { audience } = useAudience();
   return (
     <Band id={whatIsMlo.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16">
-          <SectionHead eyebrow={whatIsMlo.eyebrow} title={<Flip as="span">{structure.title[audience]}</Flip>} />
-          <div className="lg:pt-12">
-            <Flip>
-              <Lede>{structure.lede[audience]}</Lede>
-            </Flip>
-            <div className="mt-8">
-              <BoundaryLine dark />
-            </div>
-          </div>
-        </div>
-        {/* The MSO structure visual (handoff 2026-11-22) replaces the allocation diagram. */}
-        <Flip className="mt-14">
-          <StructureDiagram title={structure.diagramTitle} />
-        </Flip>
-
+        <SectionHead
+          eyebrow={mloModel.eyebrow}
+          title={<Flip as="span">{mloModel.title[audience]}</Flip>}
+          intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
+        />
+        <ModelBody placement="services" diagram={<StructureDiagram title={audience === "firm" ? structure.diagramTitle : undefined} />} />
         {SHOW_BENEFITS ? <Benefits /> : null}
       </Shell>
     </Band>
@@ -348,17 +392,13 @@ function Benefits() {
 /* 6. Operating company and network ---------------------------------- */
 
 function Network() {
-  const { audience } = useAudience();
   return (
     <Band id={network.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead
-          eyebrow={network.eyebrow}
-          title={network.title}
-          intro={<Flip as="span">{network.intro[audience]}</Flip>}
-        />
-        {/* The operator network (handoff 2026-11-22), converted to the dark band. */}
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro dark />} />
+        {/* The operator network (handoff 2026-11-22), converted to the dark band.
+            Kept exactly as it is in both views (2026-12-03). */}
         <Flip className="mt-14">
           <OperatorNetwork />
         </Flip>
@@ -367,78 +407,117 @@ function Network() {
   );
 }
 
-/* 5. Financial opportunity ------------------------------------------ */
+/* 6. Financial opportunity ------------------------------------------ */
 
+/**
+ * 2026-12-03: the financial card (law firm figures from the estimate model)
+ * and, for law firms, three value cards: the estimate's own "Lower operating
+ * cost" and "Technology edge" text, and "Share in the network's growth". The
+ * card's first button opens /services/estimate as a modal over this page,
+ * prefilled with the typical firm. Departments see their card only.
+ */
 function Financial() {
   const { audience } = useAudience();
+  const [cost, tech] = estimate.objectives;
+  const values: Objective[] = [
+    { title: cost.title, question: cost.question },
+    { title: tech.title, question: tech.question, facts: [["Funded by Spaarke", "AI platform and migration"], ["Kept current", "Technology upgrades included at no extra charge"]] },
+    { title: valueCards.network.title, question: valueCards.network.body },
+  ];
   return (
-    <Band id={financial.id} tone="light" style={CREAM}>
-      <Shell>{audience === "firm" ? <FirmEstimate /> : <DeptEstimate />}</Shell>
+    <Band id={financial.id} tone="light" style={WHITE}>
+      <Shell>
+        <FinancialCard
+          estimate={(label) => (
+            <Link
+              href={estimateHref(DEFAULT_INPUTS)}
+              scroll={false}
+              className="border-line-strong text-fg group inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition-all hover:border-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] motion-safe:hover:scale-[1.02]"
+            >
+              {label}
+              <span aria-hidden="true" className="inline-block motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+                →
+              </span>
+            </Link>
+          )}
+        />
+        {audience === "firm" ? (
+          <div className="mt-14">
+            <Objectives items={values} label="What the MSO means for this firm" />
+            <p className="text-fg-low mt-6 text-[13px] leading-relaxed">{ESTIMATE_NOTE}</p>
+          </div>
+        ) : null}
+      </Shell>
     </Band>
   );
 }
 
-/**
- * Law firm view (task 070, 2026-11-22): the MSO value estimate. "See the
- * details" opens /services/estimate as a modal over this page.
- */
-function FirmEstimate() {
-  const { firm, setFirm } = useEstimateInputs();
+/* 7. How we're different -------------------------------------------- */
+
+/** Spaarke MLO against an ALSP or legal managed services, then one line. */
+function Different() {
+  const { audience } = useAudience();
+  const c = comparison[audience];
   return (
-    <>
-      <div className="max-w-4xl">
-        <Eyebrow>{financial.eyebrow}</Eyebrow>
-        <Flip>
-          <Heading level={2} className="mt-5 text-balance">
-            {estimate.title}
-          </Heading>
-          <div className="mt-6 max-w-3xl">
-            <Lede>{estimate.lede}</Lede>
+    <Band id={different.id} tone="light" style={CREAM}>
+      <Shell>
+        <SectionHead eyebrow={different.eyebrow} title={different.title} />
+        <Flip className="mt-12">
+          {/* Phones: one card per row of the table. */}
+          <dl className="flex flex-col gap-4 md:hidden">
+            {c.rows.map(([label, ours, theirs]) => (
+              <div key={label} className="border-line-strong overflow-hidden rounded-2xl border bg-white">
+                <dt className="text-fg border-line-strong border-b px-5 py-3 text-[15px] font-semibold">{label}</dt>
+                <dd className="bg-[#f6f8fd] px-5 py-3">
+                  <span className="font-mono-display block text-[10px] uppercase tracking-[0.14em] text-[#3d63c4]">{c.head[0]}</span>
+                  <span className="text-fg mt-1 block text-[15px] font-medium leading-relaxed">{ours}</span>
+                </dd>
+                <dd className="px-5 py-3">
+                  <span className="font-mono-display text-fg-mid block text-[10px] uppercase tracking-[0.14em]">{c.head[1]}</span>
+                  <span className="text-fg-mid mt-1 block text-[15px] leading-relaxed">{theirs}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="border-line-strong hidden overflow-hidden rounded-2xl border bg-white md:block">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-line-strong border-b">
+                  <th scope="col" className="w-[22%] p-4 sm:px-6">
+                    <span className="sr-only">Compared</span>
+                  </th>
+                  <th scope="col" className="font-mono-display bg-[#edf1fb] p-4 text-[11px] font-normal uppercase tracking-[0.14em] text-[#3d63c4] sm:px-6">
+                    {c.head[0]}
+                  </th>
+                  <th scope="col" className="font-mono-display text-fg-mid p-4 text-[11px] font-normal uppercase tracking-[0.14em] sm:px-6">
+                    {c.head[1]}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {c.rows.map(([label, ours, theirs]) => (
+                  <tr key={label} className="border-line border-b last:border-b-0">
+                    <th scope="row" className="text-fg p-4 align-top text-[15px] font-semibold leading-snug sm:px-6">
+                      {label}
+                    </th>
+                    <td className="text-fg bg-[#f6f8fd] p-4 align-top text-[15px] font-medium leading-relaxed sm:px-6">{ours}</td>
+                    <td className="text-fg-mid p-4 align-top text-[15px] leading-relaxed sm:px-6">{theirs}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
+          <p className="text-fg mt-8 max-w-3xl border-l-2 border-[#5078DC] py-1 pl-5 text-lg font-medium leading-relaxed">{c.line}</p>
         </Flip>
-      </div>
-      <div className="mt-14">
-        <EstimateCalculator
-          inputs={firm}
-          onChange={setFirm}
-          detailsHref={estimateHref(firm)}
-          detailsScroll={false}
-        />
-      </div>
-    </>
+      </Shell>
+    </Band>
   );
 }
 
-/**
- * Legal department view (task 071, 2026-11-22): the department equivalent of
- * the MSO value estimate. No equity figures. "See the details" opens
- * /services/estimate?audience=corporate as a modal over this page.
- */
-function DeptEstimate() {
-  const { dept, setDept } = useEstimateInputs();
-  return (
-    <>
-      <div className="max-w-4xl">
-        <Eyebrow>{financial.eyebrow}</Eyebrow>
-        <Flip>
-          <Heading level={2} className="mt-5 text-balance">
-            {deptEstimate.title}
-          </Heading>
-          <div className="mt-6 max-w-3xl">
-            <Lede>{deptEstimate.lede}</Lede>
-          </div>
-        </Flip>
-      </div>
-      <div className="mt-14">
-        <DeptCalculator inputs={dept} onChange={setDept} detailsHref={deptEstimateHref(dept)} detailsScroll={false} />
-      </div>
-    </>
-  );
-}
-
-/* 7. Approach -------------------------------------------------------- */
+/* 9. Approach -------------------------------------------------------- */
 
 function Approach() {
+  const { audience } = useAudience();
   return (
     <Band id={approach.id} tone="light" style={TINT}>
       <Shell>
@@ -455,7 +534,7 @@ function Approach() {
           <Phases />
         </div>
         <div className="mt-12 max-w-2xl">
-          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{approach.method.text}</p>
+          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]"><Flip as="span">{approach.method.text[audience]}</Flip></p>
           <div className="mt-3">
             <Button variant="text" href={approach.method.link.href} arrow>
               {approach.method.link.label}

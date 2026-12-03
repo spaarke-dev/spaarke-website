@@ -123,14 +123,15 @@ export function articleAreas(slug: string, tags: { topic: string[]; theme: strin
 export type ContentTypeId = "insights" | "methodology" | "guides" | "news" | "release-notes";
 
 export const contentTypes: { id: ContentTypeId; label: string }[] = [
-  { id: "insights", label: "Insights" },
+  // Shown as "Perspectives" since 2026-12-03; the id stays so ?type=insights links keep working.
+  { id: "insights", label: "Perspectives" },
   { id: "methodology", label: "Methodology" },
   { id: "guides", label: "Guides" },
   { id: "news", label: "News" },
   { id: "release-notes", label: "Release notes" },
 ];
 
-/** Every article not listed here is Insights. */
+/** Every article not listed here is Perspectives (id "insights"). */
 const ARTICLE_TYPES: Record<string, ContentTypeId> = {
   "Spaarke-Functional-Specification-2026": "guides",
   "spaarke-feature-specification": "guides",

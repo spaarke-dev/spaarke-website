@@ -13,17 +13,24 @@ import { HeroRotation } from "./HeroRotation";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   aiPlatform,
-  capacity,
   homeClosing,
   homeHero,
   homeHeroMedia,
-  legacySystems,
   model,
   network,
-  shift,
+  whatIsSpaarke,
   writing,
   type Source,
 } from "@/content/home/r2";
+import { aiPlatformNote, different, financialCard, mloModel, mloNetwork, solves, trust, whyCare } from "@/content/mlo";
+import { DifferentPoints, ModelBody, NetworkIntro, PressureCards, SolvesTable, TrustPoints } from "@/components/mlo/sections";
+import { StructureDiagram } from "@/components/services/StructureDiagram";
+import { FinancialCard } from "@/components/mlo/FinancialCard";
+import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
+import { EstimateModal } from "@/components/services/estimate/EstimateModal";
+import { EstimateProvider } from "@/components/services/estimate/state";
+import { approach, structure } from "@/app/services/content";
+import { Phases } from "@/components/services/Phases";
 
 
 const BLUE = "#5078DC";
@@ -182,141 +189,68 @@ export function HomeHero() {
 }
 
 /* ------------------------------------------------------------------ */
-/* The shift                                                           */
+/* What is Spaarke and Why you should care (2026-12-03)                */
 /* ------------------------------------------------------------------ */
 
-export function Shift() {
+export function WhatIsSpaarke() {
   const { audience } = useAudience();
   return (
-    <Band tone="light" className="!bg-white">
+    <Band id={whatIsSpaarke.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        <SectionHead eyebrow={shift.eyebrow} title={shift.title} intro={<Flip as="span">{shift.intro[audience]}</Flip>} />
-
-        <div className="mt-14" role="table" aria-label="How legal services are bought and delivered, before and where it is heading">
-          <div role="row" className="hidden grid-cols-[200px_minmax(0,1fr)_40px_minmax(0,1fr)] gap-4 pb-3 lg:grid">
-            <span role="columnheader"><span className="sr-only">Topic</span></span>
-            <span role="columnheader" className="font-mono-display text-fg-mid text-[11px] uppercase tracking-[0.16em]">{shift.beforeLabel}</span>
-            <span aria-hidden="true" />
-            <span role="columnheader" className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[#3d63c4]">{shift.afterLabel}</span>
-          </div>
-          {shift.rows.map((row) => (
-            <div
-              key={row.label}
-              role="row"
-              className="border-line grid grid-cols-1 gap-3 border-t py-6 lg:grid-cols-[200px_minmax(0,1fr)_40px_minmax(0,1fr)] lg:gap-4"
-            >
-              <div role="rowheader" className="text-fg text-[15px] font-semibold lg:pt-4">{row.label}</div>
-              <div role="cell" className="flex flex-col gap-2 rounded-2xl bg-[#f4f2ee] p-5">
-                <span className="font-mono-display text-fg-mid text-[10px] uppercase tracking-[0.16em] lg:hidden">{shift.beforeLabel}</span>
-                <span className="font-display text-fg text-[19px] font-medium tracking-[-0.01em]">{row.before.title}</span>
-                <p className="text-fg-mid text-[15px] leading-relaxed">{row.before.figure}</p>
-                <Cite source={row.before.source} />
-              </div>
-              <div aria-hidden="true" className="hidden items-center justify-center lg:flex">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12h14" />
-                  <path d="M13 6l6 6-6 6" />
-                </svg>
-              </div>
-              <div role="cell" className="flex flex-col gap-2 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-5">
-                <span className="font-mono-display text-[10px] uppercase tracking-[0.16em] text-[#3d63c4] lg:hidden">{shift.afterLabel}</span>
-                <span className="font-display text-fg text-[19px] font-medium tracking-[-0.01em]">{row.after.title}</span>
-                <p className="text-fg-mid text-[15px] leading-relaxed">{row.after.figure}</p>
-                {row.after.source ? <Cite source={row.after.source} /> : null}
-              </div>
-            </div>
+        <SectionHead
+          eyebrow={whatIsSpaarke.eyebrow}
+          title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
+          intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
+        />
+        <Flip as="ul" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {whatIsSpaarke.values[audience].map((v) => (
+            <li key={v} className="flex gap-3 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-6">
+              <Check color={BLUE} />
+              <span className="text-fg text-[16px] font-medium leading-relaxed">{v}</span>
+            </li>
           ))}
-        </div>
+        </Flip>
+      </Shell>
+    </Band>
+  );
+}
 
-        <div className="mt-12 grid bg-[#0a0a0a] text-white grid-cols-1 items-center gap-8 rounded-2xl p-7 md:grid-cols-2 md:p-10">
-          <div className="flex flex-wrap items-end gap-8">
-            {[shift.gap.expect, shift.gap.deliver].map((s, i) => (
-              <div key={s.value}>
-                <div
-                  className="font-display font-medium leading-none tracking-[-0.03em]"
-                  style={{ fontSize: "clamp(48px, 5vw, 72px)", color: i ? "#8aa6ee" : undefined }}
-                >
-                  {s.value}
-                </div>
-                <p className="mt-2 max-w-[220px] text-sm leading-snug text-[rgba(255,255,255,0.72)]">{s.label}</p>
-              </div>
-            ))}
-          </div>
-          <div>
-            <Flip as="p" className="text-lg leading-relaxed text-white">{shift.gap.comment[audience]}</Flip>
-            <p className="font-mono-display mt-3 text-[11px] tracking-wide text-[rgba(255,255,255,0.6)]">{shift.gap.source.label}</p>
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-x-8">
-          {shift.reading.map((r) => (
-            <ArrowLink key={r.href} href={r.href}>Read: {r.label}</ArrowLink>
-          ))}
-        </div>
+export function WhyCare() {
+  const { audience } = useAudience();
+  return (
+    <Band id={whyCare.id} tone="light" style={STONE} className="scroll-mt-20">
+      <Shell>
+        <SectionHead eyebrow={whyCare.eyebrow} title={<Flip as="span">{whyCare.title[audience]}</Flip>} />
+        <PressureCards />
       </Shell>
     </Band>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* Existing systems                                                    */
+/* How Spaarke solves it (2026-12-03, replaces the existing-systems     */
+/* argument)                                                           */
 /* ------------------------------------------------------------------ */
 
-export function LegacySystems() {
+export function Solves() {
   const { audience } = useAudience();
-  const proof = legacySystems.proof[audience];
+  const pillars = model.pillars.filter((p) => audience === "firm" || !p.firmOnly);
   return (
-    <Band tone="light" style={STONE}>
+    <Band id={solves.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        <SectionHead
-          eyebrow={legacySystems.eyebrow}
-          title={legacySystems.title}
-          intro={<Flip as="span">{legacySystems.intro[audience]}</Flip>}
-        />
-
-        <Flip className="border-line-strong mt-12 rounded-2xl border bg-white p-5 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-fg font-semibold">{legacySystems.stackTitle[audience]}</h3>
-            <Cite source={legacySystems.stackSource[audience]} />
-          </div>
-          <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {legacySystems.stack[audience].map((t) => (
-              <li key={t.name} className="flex min-h-[104px] flex-col gap-1.5 rounded-xl border border-[rgba(10,10,10,0.16)] bg-white p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-fg font-semibold">{t.name}</span>
-                  {t.share ? <span className="font-mono-display text-xs text-[#3d63c4]">{t.share}</span> : null}
-                </div>
-                <p className="text-fg-mid text-sm">{t.holds}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border-[1.5px] border-dashed border-[rgba(10,10,10,0.3)] p-4">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="9" cy="8" r="3.2" />
-              <path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6" />
-              <path d="M16 11h5" />
-              <path d="M18.5 8.5V13.5" />
-            </svg>
-            <p className="text-fg flex-[1_1_320px] text-[15px]">
-              <b>The connection between them is people.</b> {legacySystems.glue[audience]}
-            </p>
-          </div>
-        </Flip>
-
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {legacySystems.cards.map((c) => (
-            <div key={c.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
-              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{c.title}</h3>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{c.body}</p>
-              <ArrowLink href={c.link.href} className="mt-auto">{c.link.label}</ArrowLink>
+        <SectionHead eyebrow={solves.eyebrow.home} title={solves.title} />
+        <SolvesTable />
+        <Flip className={`mt-10 grid grid-cols-1 gap-5 ${pillars.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          {pillars.map((p) => (
+            <div key={p.n} className="border-line-strong flex flex-col gap-2.5 rounded-2xl border bg-[#f7f8fb] p-6">
+              <span className="font-mono-display text-xs text-[#3d63c4]">
+                {p.n} · {p.kicker}
+              </span>
+              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{p.title}</h3>
+              <p className="text-fg-mid text-[15px] leading-relaxed">{p.body}</p>
             </div>
           ))}
-          <Flip className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
-            <div className="font-display text-fg text-[48px] font-medium leading-none tracking-[-0.03em]">{proof.value}</div>
-            <p className="text-fg-mid text-[15px] leading-relaxed">{proof.label}</p>
-            <Cite source={proof.source} className="mt-auto" />
-          </Flip>
-        </div>
+        </Flip>
       </Shell>
     </Band>
   );
@@ -332,63 +266,12 @@ export function Model() {
     <Band id={model.id} tone="dark" className="scroll-mt-20">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead eyebrow={model.eyebrow} title={<Flip as="span">{model.title[audience]}</Flip>} intro={model.intro} />
-
-        <div className="border-line-strong mt-12 rounded-2xl border bg-[rgba(255,255,255,0.02)] p-5 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-fg font-semibold">{model.diagramTitle}</h3>
-            <p className="font-mono-display text-fg-low text-[11px] tracking-wide">{model.diagramNote}</p>
-          </div>
-          <Flip className="mt-6 grid grid-cols-1 items-stretch lg:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
-            <div className="rounded-2xl border border-[rgba(255,255,255,0.18)] p-6">
-              <Eyebrow>{model.keeps.label}</Eyebrow>
-              <h4 className="font-display text-fg mt-2 text-2xl font-medium">{model.keeps.title}</h4>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {model.keeps.items[audience].map((k) => (
-                  <li key={k} className="text-fg flex gap-2.5 text-[15px]">
-                    <Check color="rgba(255,255,255,0.7)" />
-                    {k}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
-              <svg width="56" height="16" viewBox="0 0 56 16" fill="none" stroke="#8aa6ee" strokeWidth="1.6" aria-hidden="true" className="rotate-90 lg:rotate-0">
-                <path d="M2 8h52" />
-                <path d="M8 3L2 8l6 5" />
-                <path d="M48 3l6 5-6 5" />
-              </svg>
-              <span className="font-mono-display text-fg-mid text-[11px]">{model.connector}</span>
-            </div>
-            <div className="rounded-2xl border border-[rgba(138,166,238,0.55)] bg-[rgba(80,120,220,0.12)] p-6">
-              <span className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[#a9bff3]">{model.runs.label}</span>
-              <h4 className="font-display text-fg mt-2 text-2xl font-medium">{model.runs.title}</h4>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {model.runs.items[audience].map((r) => (
-                  <li key={r} className="text-fg flex gap-2.5 text-[15px]">
-                    <Check color="#a9bff3" />
-                    {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Flip>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {model.pillars.map((p) => (
-            <div key={p.n} className="border-line-strong flex flex-col gap-2.5 rounded-2xl border bg-[rgba(255,255,255,0.02)] p-6">
-              <span className="font-mono-display text-xs text-[#a9bff3]">
-                {p.n} · {p.kicker}
-              </span>
-              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{p.title}</h3>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{p.body}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-6 max-w-3xl border-l-2 py-1 pl-5 text-[15px] leading-relaxed text-[rgba(255,255,255,0.78)]" style={{ borderColor: BLUE }}>
-          {model.boundary}
-        </p>
+        <SectionHead
+          eyebrow={mloModel.eyebrow}
+          title={<Flip as="span">{mloModel.title[audience]}</Flip>}
+          intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
+        />
+        <ModelBody diagram={<StructureDiagram title={structure.diagramTitle} />} />
 
         <div className="mt-14">
           <Eyebrow>{model.waysTitle}</Eyebrow>
@@ -402,7 +285,7 @@ export function Model() {
                 }`}
               >
                 <span className="font-display text-fg text-2xl font-medium">{w.title}</span>
-                <span className="text-fg-mid text-[15px] leading-relaxed">{w.body}</span>
+                <span className="text-fg-mid text-[15px] leading-relaxed">{w.body[audience]}</span>
                 <span className="mt-1 inline-flex items-center gap-2 text-[15px] font-medium text-[#a9bff3]">
                   {w.link.label}
                   <span aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">→</span>
@@ -411,6 +294,103 @@ export function Model() {
             ))}
           </div>
           <ArrowLink href={model.reading.href} className="mt-4 !text-[#a9bff3]">Read: {model.reading.label}</ArrowLink>
+        </div>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* The financial opportunity (2026-12-03)                              */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The card's first button opens the MSO value estimate as a modal over the
+ * home page, prefilled with the typical firm (the same inputs as the card).
+ */
+export function Financial() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Band id={financialCard.id} tone="light" className="scroll-mt-20" style={{ backgroundColor: "#f6f6f4" }}>
+      <Shell>
+        <FinancialCard
+          estimate={(label) => (
+            <Button variant="outline" onClick={() => setOpen(true)} arrow>
+              {label}
+            </Button>
+          )}
+        />
+      </Shell>
+      {open ? (
+        <EstimateProvider>
+          <EstimateModal
+            audience="firm"
+            firm={DEFAULT_INPUTS}
+            dept={null}
+            onClose={() => setOpen(false)}
+          />
+        </EstimateProvider>
+      ) : null}
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* How we're different and Why trust (2026-12-03)                      */
+/* ------------------------------------------------------------------ */
+
+export function Different() {
+  return (
+    <Band id={different.id} tone="light" className="scroll-mt-20 !bg-white">
+      <Shell>
+        <SectionHead eyebrow={different.eyebrow} title={different.title} />
+        <DifferentPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+export function Trust() {
+  return (
+    <Band id={trust.id} tone="light" className="scroll-mt-20 !bg-white">
+      <Shell>
+        <SectionHead eyebrow={trust.eyebrow} title={trust.title} />
+        <TrustPoints />
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* How it works: the /services Design, Implement, Operate phases        */
+/* ------------------------------------------------------------------ */
+
+const TINT: CSSProperties = {
+  backgroundColor: "#f3f5fa",
+  backgroundImage:
+    "radial-gradient(ellipse 70% 55% at 80% 0%, rgba(130,165,235,0.16) 0%, transparent 70%), linear-gradient(180deg, #f6f7fb 0%, #eef1f8 100%)",
+};
+
+export function HowItWorks() {
+  const { audience } = useAudience();
+  return (
+    <Band id="how-it-works" tone="light" style={TINT} className="scroll-mt-20">
+      <Shell>
+        <SectionHead
+          eyebrowClassName="text-[rgba(10,10,10,0.72)]!"
+          eyebrow={approach.eyebrow}
+          title={approach.title.split(". ").map((t, i, all) => (
+            <span key={t} className="block">
+              {i < all.length - 1 ? `${t}.` : t}
+            </span>
+          ))}
+        />
+        <div className="mt-14">
+          <Phases />
+        </div>
+        <div className="mt-10 max-w-2xl">
+          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]"><Flip as="span">{approach.method.text[audience]}</Flip></p>
+          <ArrowLink href={approach.method.link.href} className="mt-2">{approach.method.link.label}</ArrowLink>
         </div>
       </Shell>
     </Band>
@@ -428,6 +408,7 @@ export function AiPlatform() {
     <Band id="platform" tone="light" style={SOFT_BLUE}>
       <Shell>
         <SectionHead eyebrow={aiPlatform.eyebrow} title={aiPlatform.title} intro={aiPlatform.intro} />
+        <p className="text-fg mt-5 max-w-3xl text-[17px] font-medium leading-relaxed">{aiPlatformNote}</p>
         <div className="mt-12 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
           <figure className="border-line-strong m-0 flex flex-col gap-3 rounded-2xl border bg-white p-5 sm:p-7">
             <figcaption className="sr-only">
@@ -498,33 +479,6 @@ export function AiPlatform() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Capacity statistics                                                 */
-/* ------------------------------------------------------------------ */
-
-export function Capacity() {
-  const { audience } = useAudience();
-  return (
-    <Band tone="light" className="!bg-white">
-      <Shell>
-        <SectionHead eyebrow={capacity.eyebrow} title={<Flip as="span">{capacity.title[audience]}</Flip>} />
-        <Flip className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {capacity.stats[audience].map((s) => (
-            <div key={s.value + s.label} className="border-line-strong flex flex-col gap-2.5 border-t pt-5">
-              <div className="font-display text-fg font-medium leading-none tracking-[-0.03em]" style={{ fontSize: "clamp(40px, 4.4vw, 60px)" }}>
-                {s.value}
-              </div>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{s.label}</p>
-              <Cite source={s.source} className="mt-auto" />
-            </div>
-          ))}
-        </Flip>
-        <p className="text-fg mt-10 max-w-3xl text-lg leading-relaxed">{capacity.close}</p>
-      </Shell>
-    </Band>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* From our writing + network                                          */
 /* ------------------------------------------------------------------ */
 
@@ -559,19 +513,21 @@ export function Writing() {
   );
 }
 
+/** Network (Part 8): one operator, with the firm-only equity line. */
 export function NetworkTeaser() {
   return (
-    <section data-tone="light" aria-label={network.eyebrow} className="bg-bg text-fg border-line border-t !bg-white py-12">
-      <Shell className="flex flex-wrap items-center justify-between gap-4">
+    <Band id="network" tone="dark" label={network.eyebrow} className="scroll-mt-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
+      <Shell className="relative grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-end lg:gap-16">
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} />
         <div>
-          <Eyebrow>{network.eyebrow}</Eyebrow>
-          <p className="font-display text-fg mt-2 tracking-[-0.01em]" style={{ fontSize: "clamp(22px, 2.4vw, 30px)" }}>
-            {network.line}
-          </p>
+          <div className="text-fg-mid text-lg leading-relaxed">
+            <NetworkIntro dark />
+          </div>
+          <ArrowLink href={network.link.href} className="mt-4 !text-[#a9bff3]">{network.link.label}</ArrowLink>
         </div>
-        <ArrowLink href={network.link.href}>{network.link.label}</ArrowLink>
       </Shell>
-    </section>
+    </Band>
   );
 }
 
@@ -582,7 +538,7 @@ export function NetworkTeaser() {
 export function HomeClosing() {
   const { audience } = useAudience();
   return (
-    <section data-tone="dark" aria-label="Get started" className="text-fg relative overflow-hidden bg-black py-[clamp(88px,10vw,140px)]">
+    <section data-tone="dark" aria-label="Start a conversation" className="text-fg relative overflow-hidden bg-black py-[clamp(88px,10vw,140px)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative flex flex-col items-center gap-8 text-center">
         <ClosingWordmark />
@@ -592,14 +548,9 @@ export function HomeClosing() {
         >
           <span style={{ fontSize: "clamp(22px, 3vw, 40px)", letterSpacing: "-0.02em", lineHeight: 1.2 }}>{homeClosing.line[audience]}</span>
         </Flip>
-        <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-          <Button variant="primary" href={homeClosing.primaryCta.href}>
-            {homeClosing.primaryCta.label}
-          </Button>
-          <Button variant="text" href={homeClosing.secondaryCta.href} arrow>
-            {homeClosing.secondaryCta.label}
-          </Button>
-        </div>
+        <Button variant="primary" href={homeClosing.primaryCta.href}>
+          {homeClosing.primaryCta.label}
+        </Button>
       </Shell>
     </section>
   );

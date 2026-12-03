@@ -213,7 +213,7 @@ export function Flip({
 }: {
   children: ReactNode;
   className?: string;
-  as?: "div" | "span" | "p";
+  as?: "div" | "span" | "p" | "ul" | "ol";
 }) {
   const { audience } = useAudience();
   return (

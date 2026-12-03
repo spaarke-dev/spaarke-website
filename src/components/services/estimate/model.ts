@@ -4,7 +4,7 @@
  * 2026-11-22), then reworked to the owner's value page change list the same
  * day (spaarke-value-page-change-list.md):
  *
- * - The firm's MSO is a wholly owned Spaarke subsidiary. The firm stays 100%
+ * - The firm's MSO is run by Spaarke. The firm stays 100%
  *   lawyer-owned and gets no MSO profit share, and no equity is valued here
  *   (rows 1 to 8).
  * - The base case is the cost saving alone. New matters and new client
