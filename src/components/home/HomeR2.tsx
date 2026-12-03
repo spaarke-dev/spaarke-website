@@ -32,7 +32,8 @@ import { estimateHref } from "@/components/services/estimate/query";
 import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
 import { EstimateModal } from "@/components/services/estimate/EstimateModal";
 import { EstimateProvider } from "@/components/services/estimate/state";
-import { structure } from "@/app/services/content";
+import { approach, structure } from "@/app/services/content";
+import { Phases } from "@/components/services/Phases";
 
 
 const BLUE = "#5078DC";
@@ -442,6 +443,41 @@ export function Trust() {
 }
 
 /* ------------------------------------------------------------------ */
+/* How it works: the /services Design, Implement, Operate phases        */
+/* ------------------------------------------------------------------ */
+
+const TINT: CSSProperties = {
+  backgroundColor: "#f3f5fa",
+  backgroundImage:
+    "radial-gradient(ellipse 70% 55% at 80% 0%, rgba(130,165,235,0.16) 0%, transparent 70%), linear-gradient(180deg, #f6f7fb 0%, #eef1f8 100%)",
+};
+
+export function HowItWorks() {
+  return (
+    <Band id="how-it-works" tone="light" style={TINT} className="scroll-mt-20">
+      <Shell>
+        <SectionHead
+          eyebrowClassName="text-[rgba(10,10,10,0.72)]!"
+          eyebrow={approach.eyebrow}
+          title={approach.title.split(". ").map((t, i, all) => (
+            <span key={t} className="block">
+              {i < all.length - 1 ? `${t}.` : t}
+            </span>
+          ))}
+        />
+        <div className="mt-14">
+          <Phases />
+        </div>
+        <div className="mt-10 max-w-2xl">
+          <p className="text-[16px] leading-relaxed text-[rgba(10,10,10,0.78)]">{approach.method.text}</p>
+          <ArrowLink href={approach.method.link.href} className="mt-2">{approach.method.link.label}</ArrowLink>
+        </div>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /* Your AI platform                                                    */
 /* ------------------------------------------------------------------ */
 
@@ -609,7 +645,7 @@ export function NetworkTeaser() {
 export function HomeClosing() {
   const { audience } = useAudience();
   return (
-    <section data-tone="dark" aria-label="Get started" className="text-fg relative overflow-hidden bg-black py-[clamp(88px,10vw,140px)]">
+    <section data-tone="dark" aria-label="Start a conversation" className="text-fg relative overflow-hidden bg-black py-[clamp(88px,10vw,140px)]">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative flex flex-col items-center gap-8 text-center">
         <ClosingWordmark />
@@ -619,14 +655,9 @@ export function HomeClosing() {
         >
           <span style={{ fontSize: "clamp(22px, 3vw, 40px)", letterSpacing: "-0.02em", lineHeight: 1.2 }}>{homeClosing.line[audience]}</span>
         </Flip>
-        <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-          <Button variant="primary" href={homeClosing.primaryCta.href}>
-            {homeClosing.primaryCta.label}
-          </Button>
-          <Button variant="text" href={homeClosing.secondaryCta.href} arrow>
-            {homeClosing.secondaryCta.label}
-          </Button>
-        </div>
+        <Button variant="primary" href={homeClosing.primaryCta.href}>
+          {homeClosing.primaryCta.label}
+        </Button>
       </Shell>
     </section>
   );

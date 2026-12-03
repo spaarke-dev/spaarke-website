@@ -3,11 +3,11 @@ import { AudienceProvider } from "@/components/services/audience";
 import type { Audience } from "@/components/services/audience-types";
 import {
   AiPlatform,
-  Capacity,
   Different,
   Financial,
   HomeClosing,
   HomeHero,
+  HowItWorks,
   Model,
   NetworkTeaser,
   Solves,
@@ -33,6 +33,10 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
   }
   return (
     <AudienceProvider initial={initial} fromUrl={fromUrl}>
+      {/* Block order (2026-12-03): hero, what is Spaarke, why you should
+          care, how Spaarke solves it, the model, the financial opportunity,
+          how we're different, how it works, your AI platform, why trust,
+          the network, from our writing, closing. */}
       <HomeHero />
       <WhatIsSpaarke />
       <WhyCare />
@@ -40,11 +44,11 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
       <Model />
       <Financial />
       <Different />
+      <HowItWorks />
       <AiPlatform />
       <Trust />
-      <Capacity />
-      <Writing />
       <NetworkTeaser />
+      <Writing />
       <HomeClosing />
     </AudienceProvider>
   );

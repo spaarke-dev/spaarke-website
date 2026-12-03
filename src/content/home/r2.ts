@@ -508,6 +508,6 @@ export const homeClosing = {
     firm: "Practice law. We'll run the operations.",
     corporate: "Lead the legal work. We'll run the operations.",
   } satisfies ByAudience<string>,
+  /** One button (2026-12-03). */
   primaryCta: { label: "Start a conversation", href: "/meet" },
-  secondaryCta: { label: "Book a meeting", href: "/meet" },
 };
