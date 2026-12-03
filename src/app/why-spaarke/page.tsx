@@ -41,16 +41,14 @@ export default function WhySpaarke() {
   // the whole corpus is in the model's context either way, so a question here
   // reaches all of it rather than less of it.
   //
-  // The console is off unless INSIGHTS_ENABLED is set, and when it is off the
-  // filter bar renders its search box instead of the assistant, so nothing is
-  // missing rather than something being broken.
+  // The console is off unless INSIGHTS_ENABLED is set; when it is off there is
+  // no floating chat button, and the library's search and filters work as usual.
   const insightsEnabled = process.env.INSIGHTS_ENABLED === "true";
 
   const library = (
     <WhySpaarkeLibrary
       posts={allPosts}
       tagsByCategory={tagsByCategory}
-      assistant={insightsEnabled}
     />
   );
 

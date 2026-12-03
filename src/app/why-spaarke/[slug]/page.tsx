@@ -12,7 +12,7 @@ import { ArticleRelated } from "@/components/article/ArticleRelated";
 import { ArticleProgressBar } from "@/components/article/ArticleProgressBar";
 import { ArticleLink } from "@/components/article/ArticleLink";
 import { ArticleReadTracker } from "@/components/analytics/ArticleReadTracker";
-import { InsightsProvider, RailEntry } from "@/components/ArticleInsights";
+import { InsightsProvider } from "@/components/ArticleInsights";
 import { entryOptions } from "@/lib/insights/questions";
 import {
   getAllPosts,
@@ -185,15 +185,6 @@ export default async function WhySpaarkeArticle({ params }: Props) {
                 )}
                 {toc.length < 3 && (
                   <ArticleShare url={articleUrl} title={post.title} />
-                )}
-                {/* A surface rather than another hairline. Below a table of
-                    contents and a share row, both of which are quiet lists of
-                    links, one more section divided by a rule read as a third
-                    quiet list. */}
-                {insightsEnabled && (
-                  <div className="border-line bg-surface rounded-lg border p-4 shadow-sm">
-                    <RailEntry />
-                  </div>
                 )}
                 <div className="border-line bg-surface rounded-lg border p-4 shadow-sm">
                   <AskAiCard src="article" />

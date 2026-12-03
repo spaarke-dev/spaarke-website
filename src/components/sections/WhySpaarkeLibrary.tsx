@@ -2,7 +2,6 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LibraryAskButton } from "@/components/ArticleInsights";
 import { Heading, Shell, Slab } from "@/components/primitives";
 import PostCard from "@/components/PostCard";
 import type { BlogPostMeta, TagCategories } from "@/lib/blog";
@@ -38,19 +37,6 @@ const PAGE_SIZE = 6;
 type Props = {
   posts: BlogPostMeta[];
   tagsByCategory: TagCategories;
-  /**
-   * Whether the assistant takes the first slot of the filter bar, where the
-   * search box used to be. When it does not, the search box renders instead, so
-   * turning the assistant off restores search rather than leaving a gap.
-   *
-   * A flag rather than the element itself. Passing the element made React attribute
-   * it to the page that created it and warn about a missing key, because an element
-   * built in one component and rendered among another's static siblings is not
-   * covered by the compiler's static-children optimisation. This also matches how
-   * `RailEntry` already works on the article page: the component reads the context
-   * itself, and only renders where a provider exists.
-   */
-  assistant?: boolean;
 };
 
 type FilterKey = "contentType" | "audience";
@@ -82,7 +68,7 @@ function formatTag(tag: string): string {
     .join(" ");
 }
 
-export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
+export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<Record<FilterKey, string>>({
     contentType: "",
@@ -169,6 +155,36 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
   const update = (key: FilterKey, value: string) =>
     setFilters((prev) => ({ ...prev, [key]: value }));
 
+  // What the reader is looking at, as removable tags above the filters
+  // (owner, 2026-12-03): a dropdown shows one choice at a time, and three of
+  // them side by side do not say at a glance what the list below is.
+  const active: { key: string; label: string; clear: () => void }[] = [];
+  if (area) {
+    active.push({
+      key: "area",
+      label: area === series.id ? series.label : (areas.find((a) => a.id === area)?.label[audience] ?? area),
+      clear: () => chooseArea(""),
+    });
+  }
+  if (filters.contentType) {
+    active.push({
+      key: "contentType",
+      label: contentTypes.find((t) => t.id === filters.contentType)?.label ?? filters.contentType,
+      clear: () => update("contentType", ""),
+    });
+  }
+  if (filters.audience) {
+    active.push({ key: "audience", label: formatTag(filters.audience), clear: () => update("audience", "") });
+  }
+  if (search.trim()) {
+    active.push({ key: "search", label: `“${search.trim()}”`, clear: () => setSearch("") });
+  }
+  const clearAll = () => {
+    chooseArea("");
+    setFilters({ contentType: "", audience: "" });
+    setSearch("");
+  };
+
   return (
     <Slab id="library" tone="light" className="scroll-mt-24 pb-32 md:pb-40">
       <Suspense fallback={null}>
@@ -183,42 +199,69 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
           </Heading>
         </div>
 
-
-        {/* Filter bar. The first slot is the assistant where it is switched on and
-            the search box where it is not. Keyword search matches titles and
-            excerpts across twenty-four articles; a question reaches the whole
-            corpus and comes back citing the piece that answers it. The filters
-            stay either way, because narrowing by topic is a different job from
-            asking a question. */}
-        <div
-          className={`mt-12 grid grid-cols-1 gap-3 ${
-            assistant
-              ? "md:grid-cols-[1fr_1fr_1fr_1.4fr]"
-              : "md:grid-cols-[1.4fr_1fr_1fr_1fr]"
-          }`}
-        >
-          {assistant || (
-            <label className="border-line bg-surface flex items-center gap-2 rounded-md border px-3 py-2.5">
-              <svg
-                className="text-fg-low h-4 w-4 flex-shrink-0"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <circle cx="11" cy="11" r="7" />
-                <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
-              </svg>
-              <input
-                type="search"
-                placeholder="Search all resources"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="text-fg placeholder:text-fg-low w-full bg-transparent text-sm outline-none"
-              />
-            </label>
+        {/* What the list shows: the active filters as tags, each removable. */}
+        <div className="mt-12 flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
+          <span className="text-fg-mid mr-1 text-sm">Showing</span>
+          {active.length === 0 ? (
+            <span className="border-line text-fg-mid rounded-full border px-3 py-1 text-sm">All articles</span>
+          ) : (
+            <>
+              {active.map((t) => (
+                <span
+                  key={t.key}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#5078DC] py-1 pl-3 pr-1 text-sm font-medium text-white"
+                >
+                  {t.label}
+                  <button
+                    type="button"
+                    onClick={t.clear}
+                    aria-label={`Remove filter: ${t.label}`}
+                    className="flex h-6 w-6 items-center justify-center rounded-full transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round">
+                      <path d="M3 3l6 6M9 3l-6 6" />
+                    </svg>
+                  </button>
+                </span>
+              ))}
+              {active.length > 1 && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue ml-1 rounded text-sm underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2"
+                >
+                  Clear all
+                </button>
+              )}
+            </>
           )}
+        </div>
+
+        {/* Filter bar: keyword search, then topic, content type and audience.
+            Asking the library a question is the floating chat button
+            (ArticleInsights/FloatingButton), so search is back in the first slot. */}
+        <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+          <label className="border-line bg-surface flex items-center gap-2 rounded-md border px-3 py-2.5">
+            <svg
+              className="text-fg-low h-4 w-4 flex-shrink-0"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="M21 21l-4.3-4.3" strokeLinecap="round" />
+            </svg>
+            <input
+              type="search"
+              placeholder="Search all articles"
+              aria-label="Search all articles"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="text-fg placeholder:text-fg-low w-full bg-transparent text-sm outline-none"
+            />
+          </label>
 
           {/* Topic: the five areas in the visitor's terms, then the series. The
               Why Spaarke menu links here with ?area=. */}
@@ -244,11 +287,6 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory, assistant }: Props) {
             options={audienceOptions}
             onChange={(v) => update("audience", v)}
           />
-
-          {/* Last, and the wide column. The filters are the familiar thing; this
-              is the one control here that does something the reader has not seen
-              before, and matched to them it disappeared into the row. */}
-          {assistant && <LibraryAskButton />}
         </div>
 
         <div className="text-fg-mid mt-3 text-sm">
