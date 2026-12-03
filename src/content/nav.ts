@@ -5,7 +5,9 @@
  * the site-wide Law Firm | Corporate switch (SiteHeader). The "Get
  * access" pill left the header on 2026-11-23; /access-request stays
  * reachable from the Platform page. "Managed Services" (was "Services")
- * moved to the first link on 2026-11-30.
+ * moved to the first link on 2026-11-30, and became "Managed Operations"
+ * on 2026-12-03: the category is managed legal operations, set apart from
+ * legal managed services, so the label leads with operations, not services.
  */
 import type { ByAudience } from "@/components/services/audience-types";
 import { areas, series } from "@/content/why-spaarke/areas";
@@ -203,7 +205,7 @@ const whySpaarkeMenu: NavMenu = {
 export const navLinks: { left: NavLink[]; right: NavLink[] } = {
   left: [],
   right: [
-    { label: "Managed Services", href: "/services", menu: servicesMenu },
+    { label: "Managed Operations", href: "/services", menu: servicesMenu },
     { label: "Platform", href: "/platform", menu: platformMenu },
     { label: "Why Spaarke", href: "/why-spaarke", menu: whySpaarkeMenu },
     { label: "Contact us", href: "/contact" },
