@@ -1,14 +1,41 @@
+"use client";
+
 /**
- * Platform page, release 2 (mockup, 2026-12-02). Copy: src/content/platform/r2.ts.
- * Styling follows the home R2 sections (src/components/home/HomeR2.tsx).
+ * Platform page, release 2 (mockup, 2026-12-02; page instructions 2026-12-03).
+ * Copy: src/content/platform/r2.ts. Styling follows the home R2 sections
+ * (src/components/home/HomeR2.tsx). Slots that differ by audience read the
+ * Law Firm | Corporate switch, so the page renders inside an AudienceProvider.
  */
 import type { CSSProperties, ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { Button, Eyebrow, SectionHead, Shell } from "@/components/primitives";
+import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
-import { howItWorks, moduleLinks, platformClosing, spaarkeAi, twoWays } from "@/content/platform/r2";
+import { Capabilities } from "@/components/sections/Capabilities";
+import { Flip, useAudience } from "@/components/services/audience";
+import {
+  capabilitiesHead,
+  decisionIntelligence,
+  howItWorks,
+  moduleLinks,
+  platformCapabilities,
+  platformClosing,
+  platformHero,
+  platformNetwork,
+  spaarkeAi,
+  twoWays,
+  whatSpaarkeDoes,
+  whyPlatform,
+  yourData,
+} from "@/content/platform/r2";
 
 const BLUE = "#5078DC";
+const SOFT_BLUE: CSSProperties = {
+  backgroundColor: "#ebf2ff",
+  backgroundImage:
+    "radial-gradient(ellipse 80% 70% at 50% 100%, rgba(80,120,220,0.18) 0%, rgba(130,165,235,0.08) 35%, transparent 70%), linear-gradient(135deg, #f0f5ff 0%, #ebf2ff 45%, #d2e1ff 100%)",
+};
+const CREAM: CSSProperties = { backgroundColor: "#f6f6f4" };
 const GLOW =
   "radial-gradient(ellipse 75% 60% at 30% 50%, rgba(130,165,235,0.18) 0%, rgba(80,120,220,0.08) 35%, rgba(130,165,235,0.03) 60%, transparent 78%)";
 
@@ -65,11 +92,111 @@ function Chip({ children, dashed }: { children: ReactNode; dashed?: boolean }) {
   );
 }
 
+function Check({ dark }: { dark?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={dark ? "#a9bff3" : "#3d63c4"}
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="mt-[4px] shrink-0"
+    >
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
 /* ------------------------------------------------------------------ */
-/* How it works: the stack from the systems you keep to your AI        */
+/* 1. Hero headline: two lines, dark then grey, by audience            */
+/* ------------------------------------------------------------------ */
+
+export function PlatformHeroHeadline() {
+  const { audience } = useAudience();
+  const [first, second] = platformHero.headline[audience];
+  return (
+    <h1
+      className="font-display mt-6 text-balance"
+      style={{
+        fontSize: "clamp(42px, 4.6vw, 76px)",
+        lineHeight: 1.02,
+        letterSpacing: "-0.025em",
+        fontWeight: 600,
+        color: "#0a0a0a",
+        // Wraps inside the left half, clear of the product loop at the right.
+        maxWidth: "10em",
+      }}
+    >
+      <Flip as="span" className="block">
+        <span className="block">{first}</span>
+        <span className="text-fg-mid block">{second}</span>
+      </Flip>
+    </h1>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 2. What Spaarke does, and the value                                 */
+/* ------------------------------------------------------------------ */
+
+export function WhatSpaarkeDoes() {
+  const { audience } = useAudience();
+  const w = whatSpaarkeDoes;
+  return (
+    <Band id={w.id} tone="light" style={SOFT_BLUE}>
+      <Shell>
+        <SectionHead eyebrow={w.eyebrow} title={w.title} intro={<Flip as="span">{w.body[audience]}</Flip>} />
+        <ol className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {w.values.map((v, i) => (
+            <li key={v} className="flex flex-col gap-3 rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white p-6">
+              <span className="font-mono-display text-xs text-[#3d63c4]">{String(i + 1).padStart(2, "0")}</span>
+              <p className="text-fg text-[17px] font-medium leading-snug">{v}</p>
+            </li>
+          ))}
+        </ol>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 3. Why a platform, why now                                          */
+/* ------------------------------------------------------------------ */
+
+export function WhyPlatform() {
+  const { audience } = useAudience();
+  const w = whyPlatform;
+  return (
+    <Band id={w.id} tone="light" className="!bg-white">
+      <Shell>
+        <SectionHead eyebrow={w.eyebrow} title={w.title} />
+        <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {w.cards[audience].map((c, i) => (
+            <li key={c.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border p-6" style={CREAM}>
+              <span className="font-mono-display text-xs text-[#3d63c4]">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="font-display text-fg text-[20px] font-medium leading-snug tracking-[-0.01em]">{c.title}</h3>
+              <p className="text-fg-mid text-[15px] leading-relaxed">{c.body}</p>
+            </li>
+          ))}
+        </Flip>
+        <p className="text-fg mt-10 max-w-3xl border-l-2 py-1 pl-5 text-lg font-medium leading-relaxed" style={{ borderColor: BLUE }}>
+          {w.close}
+        </p>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 4. How it works: the stack from the systems you keep to your AI     */
 /* ------------------------------------------------------------------ */
 
 export function HowItWorks() {
+  const { audience } = useAudience();
   const h = howItWorks;
   const last = h.top.items.length - 1;
   return (
@@ -152,7 +279,7 @@ export function HowItWorks() {
         <div className="mt-10">
           <Eyebrow>{h.modulesLabel}</Eyebrow>
           <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {moduleLinks.map((m) => (
+            {moduleLinks[audience].map((m) => (
               <li key={m.id}>
                 <a
                   href={`#${m.id}`}
@@ -177,7 +304,23 @@ export function HowItWorks() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Spaarke AI                                                          */
+/* 5. Modules, one record                                              */
+/* ------------------------------------------------------------------ */
+
+export function PlatformModules() {
+  const { audience } = useAudience();
+  return (
+    <Capabilities
+      eyebrow={capabilitiesHead.eyebrow}
+      title={capabilitiesHead.title}
+      subtitle={capabilitiesHead.intro}
+      capabilities={platformCapabilities[audience]}
+    />
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 6. Spaarke AI                                                       */
 /* ------------------------------------------------------------------ */
 
 export function SpaarkeAi() {
@@ -206,6 +349,7 @@ export function SpaarkeAi() {
             </p>
           ))}
         </div>
+        <p className="text-fg mt-8 max-w-3xl text-[17px] leading-relaxed">{a.modelLine}</p>
         <div className="mt-6 flex flex-wrap gap-x-8">
           {a.reading.map((r) => (
             <ArrowLink key={r.href} href={r.href} className="text-[#a9bff3]">
@@ -219,10 +363,80 @@ export function SpaarkeAi() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Two ways to work with Spaarke                                       */
+/* 7. Decision Intelligence                                            */
+/* ------------------------------------------------------------------ */
+
+export function DecisionIntelligence() {
+  const d = decisionIntelligence;
+  return (
+    <Band id={d.id} tone="light" className="!bg-white">
+      <Shell>
+        <div className="max-w-4xl">
+          <Heading level={2} className="text-balance">
+            {d.title}
+          </Heading>
+          <Lede className="mt-6 max-w-3xl">{d.body}</Lede>
+        </div>
+        <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2">
+          {d.panels.map((p) => (
+            <figure key={p.title} className="m-0 flex flex-col gap-4">
+              <div className="border-line-strong overflow-hidden rounded-2xl border bg-white shadow-[0_8px_30px_rgba(63,95,217,0.10)]">
+                <Image
+                  src={p.image.src}
+                  width={p.image.width}
+                  height={p.image.height}
+                  alt={p.image.alt}
+                  sizes="(min-width: 768px) 50vw, 100vw"
+                  className="aspect-[3/2] h-auto w-full object-cover object-left-top"
+                />
+              </div>
+              <figcaption className="text-fg-mid text-[16px] leading-relaxed">
+                <b className="text-fg font-semibold">{p.title}</b> {p.caption}
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+        <p className="text-fg mt-10 max-w-3xl border-l-2 py-1 pl-5 text-lg font-medium leading-relaxed" style={{ borderColor: BLUE }}>
+          {d.line}
+        </p>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 8. Your data, your knowledge                                        */
+/* ------------------------------------------------------------------ */
+
+export function YourData() {
+  const { audience } = useAudience();
+  const y = yourData;
+  return (
+    <Band id={y.id} tone="dark" style={{ backgroundColor: "#0a0a0a" }}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
+      <Shell className="relative">
+        <Heading level={2} className="max-w-4xl text-balance">
+          {y.title}
+        </Heading>
+        <Flip as="ul" className="mt-12 grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
+          {y.points[audience].map((pt) => (
+            <li key={pt} className="flex gap-3 text-[17px] leading-relaxed text-[rgba(255,255,255,0.86)]">
+              <Check dark />
+              {pt}
+            </li>
+          ))}
+        </Flip>
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 10. Two ways to work with Spaarke                                   */
 /* ------------------------------------------------------------------ */
 
 export function TwoWays() {
+  const { audience } = useAudience();
   return (
     <Band id="two-ways" tone="light" className="!bg-white">
       <Shell>
@@ -237,7 +451,9 @@ export function TwoWays() {
               }`}
             >
               <span className="font-display text-fg text-2xl font-medium">{w.title}</span>
-              <span className="text-fg-mid text-[15px] leading-relaxed">{w.body}</span>
+              <Flip as="span" className="text-fg-mid block text-[15px] leading-relaxed">
+                {w.body[audience]}
+              </Flip>
               <span className="mt-1 inline-flex items-center gap-2 text-[15px] font-medium text-[#3d63c4]">
                 {w.link.label}
                 <span aria-hidden="true" className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
@@ -253,7 +469,22 @@ export function TwoWays() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Closing                                                             */
+/* 11. The network (text only)                                         */
+/* ------------------------------------------------------------------ */
+
+export function PlatformNetwork() {
+  const n = platformNetwork;
+  return (
+    <Band id={n.id} tone="light" style={CREAM}>
+      <Shell>
+        <SectionHead eyebrow={n.eyebrow} title={n.title} intro={n.body} />
+      </Shell>
+    </Band>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* 12. Closing                                                         */
 /* ------------------------------------------------------------------ */
 
 export function PlatformClosingR2() {
