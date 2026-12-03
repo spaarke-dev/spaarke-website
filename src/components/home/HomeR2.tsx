@@ -13,13 +13,11 @@ import { HeroRotation } from "./HeroRotation";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   aiPlatform,
-  capacity,
   homeClosing,
   homeHero,
   homeHeroMedia,
   model,
   network,
-  shift,
   whatIsSpaarke,
   writing,
   type Source,
@@ -225,83 +223,6 @@ export function WhyCare() {
       <Shell>
         <SectionHead eyebrow={whyCare.eyebrow} title={<Flip as="span">{whyCare.title[audience]}</Flip>} />
         <PressureCards />
-      </Shell>
-    </Band>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* The shift                                                           */
-/* ------------------------------------------------------------------ */
-
-export function Shift() {
-  const { audience } = useAudience();
-  return (
-    <Band tone="light" className="!bg-white">
-      <Shell>
-        <SectionHead eyebrow={shift.eyebrow} title={shift.title} intro={<Flip as="span">{shift.intro[audience]}</Flip>} />
-
-        <div className="mt-14" role="table" aria-label="How legal services are bought and delivered, before and where it is heading">
-          <div role="row" className="hidden grid-cols-[200px_minmax(0,1fr)_40px_minmax(0,1fr)] gap-4 pb-3 lg:grid">
-            <span role="columnheader"><span className="sr-only">Topic</span></span>
-            <span role="columnheader" className="font-mono-display text-fg-mid text-[11px] uppercase tracking-[0.16em]">{shift.beforeLabel}</span>
-            <span aria-hidden="true" />
-            <span role="columnheader" className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[#3d63c4]">{shift.afterLabel}</span>
-          </div>
-          {shift.rows.map((row) => (
-            <div
-              key={row.label}
-              role="row"
-              className="border-line grid grid-cols-1 gap-3 border-t py-6 lg:grid-cols-[200px_minmax(0,1fr)_40px_minmax(0,1fr)] lg:gap-4"
-            >
-              <div role="rowheader" className="text-fg text-[15px] font-semibold lg:pt-4">{row.label}</div>
-              <div role="cell" className="flex flex-col gap-2 rounded-2xl bg-[#f4f2ee] p-5">
-                <span className="font-mono-display text-fg-mid text-[10px] uppercase tracking-[0.16em] lg:hidden">{shift.beforeLabel}</span>
-                <span className="font-display text-fg text-[19px] font-medium tracking-[-0.01em]">{row.before.title}</span>
-                <p className="text-fg-mid text-[15px] leading-relaxed">{row.before.figure}</p>
-                <Cite source={row.before.source} />
-              </div>
-              <div aria-hidden="true" className="hidden items-center justify-center lg:flex">
-                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={BLUE} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M5 12h14" />
-                  <path d="M13 6l6 6-6 6" />
-                </svg>
-              </div>
-              <div role="cell" className="flex flex-col gap-2 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-5">
-                <span className="font-mono-display text-[10px] uppercase tracking-[0.16em] text-[#3d63c4] lg:hidden">{shift.afterLabel}</span>
-                <span className="font-display text-fg text-[19px] font-medium tracking-[-0.01em]">{row.after.title}</span>
-                <p className="text-fg-mid text-[15px] leading-relaxed">{row.after.figure}</p>
-                {row.after.source ? <Cite source={row.after.source} /> : null}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-12 grid bg-[#0a0a0a] text-white grid-cols-1 items-center gap-8 rounded-2xl p-7 md:grid-cols-2 md:p-10">
-          <div className="flex flex-wrap items-end gap-8">
-            {[shift.gap.expect, shift.gap.deliver].map((s, i) => (
-              <div key={s.value}>
-                <div
-                  className="font-display font-medium leading-none tracking-[-0.03em]"
-                  style={{ fontSize: "clamp(48px, 5vw, 72px)", color: i ? "#8aa6ee" : undefined }}
-                >
-                  {s.value}
-                </div>
-                <p className="mt-2 max-w-[220px] text-sm leading-snug text-[rgba(255,255,255,0.72)]">{s.label}</p>
-              </div>
-            ))}
-          </div>
-          <div>
-            <Flip as="p" className="text-lg leading-relaxed text-white">{shift.gap.comment[audience]}</Flip>
-            <p className="font-mono-display mt-3 text-[11px] tracking-wide text-[rgba(255,255,255,0.6)]">{shift.gap.source.label}</p>
-          </div>
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-x-8">
-          {shift.reading.map((r) => (
-            <ArrowLink key={r.href} href={r.href}>Read: {r.label}</ArrowLink>
-          ))}
-        </div>
       </Shell>
     </Band>
   );
@@ -554,33 +475,6 @@ export function AiPlatform() {
             </div>
           </div>
         </div>
-      </Shell>
-    </Band>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Capacity statistics                                                 */
-/* ------------------------------------------------------------------ */
-
-export function Capacity() {
-  const { audience } = useAudience();
-  return (
-    <Band tone="light" className="!bg-white">
-      <Shell>
-        <SectionHead eyebrow={capacity.eyebrow} title={<Flip as="span">{capacity.title[audience]}</Flip>} />
-        <Flip className="mt-12 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-          {capacity.stats[audience].map((s) => (
-            <div key={s.value + s.label} className="border-line-strong flex flex-col gap-2.5 border-t pt-5">
-              <div className="font-display text-fg font-medium leading-none tracking-[-0.03em]" style={{ fontSize: "clamp(40px, 4.4vw, 60px)" }}>
-                {s.value}
-              </div>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{s.label}</p>
-              <Cite source={s.source} className="mt-auto" />
-            </div>
-          ))}
-        </Flip>
-        <p className="text-fg mt-10 max-w-3xl text-lg leading-relaxed">{capacity.close}</p>
       </Shell>
     </Band>
   );

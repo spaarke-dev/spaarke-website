@@ -342,40 +342,6 @@ export const structure = {
 };
 
 /* ------------------------------------------------------------------ */
-/* 3. Definitions: MSO and MLO                                         */
-/* ------------------------------------------------------------------ */
-
-/**
- * Review round 3 (2026-11-21): a light-blue band that defines the two terms,
- * from the owner's mockup. The MSO text is the owner's; the corporate
- * variant drops the ownership clause (corporate arrangements have no
- * ownership element). The MLO text is drafted to pair with it. Counsel
- * reviews both.
- */
-export const definitions = {
-  id: "definitions",
-  title: "Two terms",
-  mso: {
-    abbr: "MSO",
-    term: "Management Services Organization",
-    body: {
-      firm: "An operating company separate from the law firm that delivers non-legal business functions under a services agreement. It is organized to enable non-lawyer ownership and facilitate technology and operational transformation to improve legal service performance.",
-      corporate:
-        "An operating company separate from the legal department that delivers non-legal business functions under a services agreement. It is organized to bring technology and operational transformation to the department and improve legal service performance.",
-    } satisfies ByAudience<string>,
-  },
-  mlo: {
-    abbr: "MLO",
-    term: "Managed Legal Operations",
-    body: {
-      firm: "The managed service an MSO delivers to a law firm: the technology, AI, operations, finance and administration that run the business side of legal, so lawyers can concentrate on the practice of law.",
-      corporate:
-        "The managed service an MSO delivers to a legal department: the technology, AI, operations and reporting that run the business side of legal, so lawyers can concentrate on legal work.",
-    } satisfies ByAudience<string>,
-  },
-};
-
-/* ------------------------------------------------------------------ */
 /* 2. Why you should care                                              */
 /* ------------------------------------------------------------------ */
 

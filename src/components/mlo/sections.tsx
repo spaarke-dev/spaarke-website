@@ -255,7 +255,8 @@ export function TrustPoints({ dark }: { dark?: boolean }) {
 export function NetworkIntro({ dark }: { dark?: boolean }) {
   const { audience } = useAudience();
   return (
-    <Flip>
+    // A span: SectionHead renders the intro inside a <p>.
+    <Flip as="span" className="block">
       <span className="block">{mloNetwork.body}</span>
       {audience === "firm" ? (
         <span className={cx("mt-4 block", dark ? "text-[rgba(255,255,255,0.86)]" : "text-fg")}>{mloNetwork.equity}</span>

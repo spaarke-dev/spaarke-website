@@ -37,10 +37,10 @@ import { estimateHref } from "./estimate/query";
  * because the audience switch flips content in every section; the copy
  * itself is static and comes from src/app/services/content.ts.
  *
- * Section order and bands after review round 3 (2026-11-21): hero dark, why
- * now white, MSO and MLO definitions soft blue, what is MLO dark, financial
- * cream, network dark, approach tinted (raised cards and a dark panel, process
- * change list 2026-11-22), black closing.
+ * Section order and bands (2026-12-03): hero dark, what is MLO soft blue,
+ * why care white, how MLO solves it cream, the model dark, financial white,
+ * how we're different cream, network dark, approach tinted, why trust
+ * white, black closing.
  */
 
 const SECTION_Y = "py-[clamp(80px,12vh,150px)]";
