@@ -115,10 +115,11 @@ export default function About() {
           </p>
           <p>
             That posture matters. It means data sovereignty isn&rsquo;t a
-            feature flag — it&rsquo;s the architecture. It means our AI
+            feature flag: it&rsquo;s the architecture. It means our AI
             features are grounded in the customer&rsquo;s own content, under
-            the customer&rsquo;s own enterprise data protections, with no
-            training on customer inputs. And it means a Microsoft-shop legal
+            the customer&rsquo;s own enterprise data protections. Your
+            confidential and proprietary information stays protected, and is
+            never used to train AI models. And it means a Microsoft-shop legal
             team can deploy Spaarke without standing up new vendors, new
             identity surfaces, or new compliance reviews.
           </p>
