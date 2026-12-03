@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
+import { type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
+import { Button, Eyebrow, Lede, SectionHead, Shell } from "@/components/primitives";
 import {
   approach,
   closing,
   ctas,
-  deptEstimate,
   disclaimers,
   estimate,
   faq,
@@ -19,17 +19,18 @@ import {
   whyNow,
 } from "@/app/services/content";
 import { AudienceProvider, AudienceSwitch, Flip, useAudience, type Audience } from "./audience";
-import { whatIsMlo as mloDefinition, whyCare } from "@/content/mlo";
+import { mloModel, solves, valueCards, whatIsMlo as mloDefinition, whyCare } from "@/content/mlo";
+import { ModelBody, SolvesTable } from "@/components/mlo/sections";
+import { FinancialCard } from "@/components/mlo/FinancialCard";
+import { Objectives, type Objective } from "./estimate/parts";
+import { DEFAULT_INPUTS } from "./estimate/model";
 import { HeroMedia } from "./HeroMedia";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { StatTile } from "./StatTile";
 import { StructureDiagram } from "./StructureDiagram";
 import { OperatorNetwork } from "./OperatorNetwork";
 import { Phases } from "./Phases";
-import { EstimateCalculator } from "./estimate/EstimateCalculator";
-import { useEstimateInputs } from "./estimate/state";
-import { deptEstimateHref, estimateHref } from "./estimate/query";
-import { DeptCalculator } from "./estimate/DeptCalculator";
+import { estimateHref } from "./estimate/query";
 
 /**
  * The /services page body. Everything below the site header is client-side
@@ -99,20 +100,6 @@ function Band({
   );
 }
 
-function BoundaryLine({ dark }: { dark?: boolean }) {
-  return (
-    <p
-      className="font-body max-w-3xl border-l-2 py-1 pl-5 text-[15px] leading-relaxed"
-      style={{
-        borderColor: "#5078DC",
-        color: dark ? "rgba(255,255,255,0.78)" : "rgba(10,10,10,0.72)",
-      }}
-    >
-      {whatIsMlo.boundaryLine}
-    </p>
-  );
-}
-
 /* ------------------------------------------------------------------ */
 
 export function ServicesPage({
@@ -130,7 +117,8 @@ export function ServicesPage({
       <Hero clip={heroClip} />
       <WhatIsMloDefinition />
       <WhyNow />
-      <WhatIsMlo />
+      <Solves />
+      <Model />
       <Financial />
       <Network />
       <Approach />
@@ -265,30 +253,38 @@ function WhatIsMloDefinition() {
   );
 }
 
-/* 4. What is MLO (with how it works) --------------------------------- */
+/* 4. How Managed Legal Operations solves it ------------------------ */
 
-function WhatIsMlo() {
+function Solves() {
+  return (
+    <Band id={solves.id} tone="light" style={CREAM}>
+      <Shell>
+        <SectionHead eyebrow={solves.eyebrow.services} title={solves.title} />
+        <SolvesTable />
+      </Shell>
+    </Band>
+  );
+}
+
+/* 5. The model (Part 4, 2026-12-03) ---------------------------------- */
+
+/**
+ * Steps, what stays and what Spaarke runs, the line the MSO holds and your
+ * data and knowledge. Law firm view: one operator, many firms, with the MSO
+ * structure diagram. The department view has no MSO structure.
+ */
+function Model() {
   const { audience } = useAudience();
   return (
     <Band id={whatIsMlo.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-16">
-          <SectionHead eyebrow={whatIsMlo.eyebrow} title={<Flip as="span">{structure.title[audience]}</Flip>} />
-          <div className="lg:pt-12">
-            <Flip>
-              <Lede>{structure.lede[audience]}</Lede>
-            </Flip>
-            <div className="mt-8">
-              <BoundaryLine dark />
-            </div>
-          </div>
-        </div>
-        {/* The MSO structure visual (handoff 2026-11-22) replaces the allocation diagram. */}
-        <Flip className="mt-14">
-          <StructureDiagram title={structure.diagramTitle} />
-        </Flip>
-
+        <SectionHead
+          eyebrow={mloModel.eyebrow}
+          title={<Flip as="span">{mloModel.title[audience]}</Flip>}
+          intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
+        />
+        <ModelBody diagram={<StructureDiagram title={structure.diagramTitle} />} />
         {SHOW_BENEFITS ? <Benefits /> : null}
       </Shell>
     </Band>
@@ -352,72 +348,47 @@ function Network() {
   );
 }
 
-/* 5. Financial opportunity ------------------------------------------ */
+/* 6. Financial opportunity ------------------------------------------ */
 
+/**
+ * 2026-12-03: the financial card (law firm figures from the estimate model)
+ * and, for law firms, three value cards: the estimate's own "Lower operating
+ * cost" and "Technology edge" text, and "Share in the network's growth". The
+ * card's first button opens /services/estimate as a modal over this page,
+ * prefilled with the typical firm. Departments see their card only.
+ */
 function Financial() {
   const { audience } = useAudience();
+  const [cost, tech] = estimate.objectives;
+  const values: Objective[] = [
+    { title: cost.title, question: cost.question },
+    { title: tech.title, question: tech.question, facts: [["Funded by Spaarke", "AI platform and migration"], ["Kept current", "Technology upgrades included at no extra charge"]] },
+    { title: valueCards.network.title, question: valueCards.network.body },
+  ];
   return (
-    <Band id={financial.id} tone="light" style={CREAM}>
-      <Shell>{audience === "firm" ? <FirmEstimate /> : <DeptEstimate />}</Shell>
-    </Band>
-  );
-}
-
-/**
- * Law firm view (task 070, 2026-11-22): the MSO value estimate. "See the
- * details" opens /services/estimate as a modal over this page.
- */
-function FirmEstimate() {
-  const { firm, setFirm } = useEstimateInputs();
-  return (
-    <>
-      <div className="max-w-4xl">
-        <Eyebrow>{financial.eyebrow}</Eyebrow>
-        <Flip>
-          <Heading level={2} className="mt-5 text-balance">
-            {estimate.title}
-          </Heading>
-          <div className="mt-6 max-w-3xl">
-            <Lede>{estimate.lede}</Lede>
-          </div>
-        </Flip>
-      </div>
-      <div className="mt-14">
-        <EstimateCalculator
-          inputs={firm}
-          onChange={setFirm}
-          detailsHref={estimateHref(firm)}
-          detailsScroll={false}
+    <Band id={financial.id} tone="light" style={WHITE}>
+      <Shell>
+        <FinancialCard
+          estimate={(label) => (
+            <Link
+              href={estimateHref(DEFAULT_INPUTS)}
+              scroll={false}
+              className="border-line-strong text-fg group inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition-all hover:border-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] motion-safe:hover:scale-[1.02]"
+            >
+              {label}
+              <span aria-hidden="true" className="inline-block motion-safe:transition-transform motion-safe:group-hover:translate-x-1">
+                →
+              </span>
+            </Link>
+          )}
         />
-      </div>
-    </>
-  );
-}
-
-/**
- * Legal department view (task 071, 2026-11-22): the department equivalent of
- * the MSO value estimate. No equity figures. "See the details" opens
- * /services/estimate?audience=corporate as a modal over this page.
- */
-function DeptEstimate() {
-  const { dept, setDept } = useEstimateInputs();
-  return (
-    <>
-      <div className="max-w-4xl">
-        <Eyebrow>{financial.eyebrow}</Eyebrow>
-        <Flip>
-          <Heading level={2} className="mt-5 text-balance">
-            {deptEstimate.title}
-          </Heading>
-          <div className="mt-6 max-w-3xl">
-            <Lede>{deptEstimate.lede}</Lede>
+        {audience === "firm" ? (
+          <div className="mt-14">
+            <Objectives items={values} label="What the MSO means for this firm" />
           </div>
-        </Flip>
-      </div>
-      <div className="mt-14">
-        <DeptCalculator inputs={dept} onChange={setDept} detailsHref={deptEstimateHref(dept)} detailsScroll={false} />
-      </div>
-    </>
+        ) : null}
+      </Shell>
+    </Band>
   );
 }
 
