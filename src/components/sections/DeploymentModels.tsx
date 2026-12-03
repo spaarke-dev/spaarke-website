@@ -27,7 +27,7 @@ const CUSTOMER_HOSTED_SVG = readFileSync(
  * Both diagram SVGs (architecture-spaarke-hosted.svg and
  * architecture-customer-hosted.svg) share byte-identical coordinates
  * for every internal element so the wipe boundary lines up exactly
- * — only the surrounding section frames differ.
+ * (only the surrounding section frames differ).
  */
 const SECTION_STYLE: CSSProperties = {
   backgroundColor: "#ebf2ff",
@@ -76,9 +76,9 @@ export function DeploymentModels() {
               their environment, with limited visibility or control.
             </Lede>
             <Lede className="w-full">
-              Spaarke offers both: hosted by Spaarke, or deployed in your own
-              Microsoft 365 tenant, where your identity, security and audit
-              already apply.
+              Spaarke offers both: hosted by Spaarke, or run in your own
+              Microsoft 365 environment, where your identity, security and
+              audit already apply.
             </Lede>
           </div>
         </div>
@@ -91,7 +91,7 @@ export function DeploymentModels() {
           </h3>
         </div>
 
-        {/* Compare slider — drag, click, or arrow-keys to wipe between
+        {/* Compare slider: drag, click, or arrow-keys to wipe between
             Spaarke-hosted and Customer-hosted versions of the same
             architecture. Doubled top spacing so the larger diagram
             title has room to breathe before the slider. Hidden below
@@ -101,10 +101,10 @@ export function DeploymentModels() {
           <ArchitectureCompareSlider
             topSvg={SPAARKE_HOSTED_SVG}
             topAlt="Spaarke-hosted deployment architecture: Spaarke runs Platform Modules, Portal, Data & Analytics, and Infrastructure; the customer Microsoft 365 tenant connects via Entra ID, Exchange, SharePoint, and Copilot Studio."
-            topLabel="Spaarke-Hosted"
+            topLabel="Hosted by Spaarke"
             bottomSvg={CUSTOMER_HOSTED_SVG}
             bottomAlt="Customer-tenant deployment architecture: Spaarke modules and portal sit alongside Infrastructure inside the customer's environment."
-            bottomLabel="Customer-Hosted"
+            bottomLabel="Run in your own Microsoft 365 environment"
           />
           <p className="mt-4 text-center text-[13px] text-fg-mid">
             Drag the divider, click anywhere, or use ← → keys to compare
@@ -112,12 +112,12 @@ export function DeploymentModels() {
           </p>
         </div>
 
-        {/* Mobile prose substitute — same value props as the slider,
+        {/* Mobile prose substitute: same value props as the slider,
             optimized for narrow viewports. */}
         <div className="mt-12 grid grid-cols-1 gap-6 md:hidden">
           <div className="rounded-2xl border border-line bg-surface p-5">
             <h4 className="font-display text-fg text-[17px] font-semibold">
-              Spaarke-Hosted
+              Hosted by Spaarke
             </h4>
             <p className="text-fg-mid mt-2 text-[14px] leading-relaxed">
               Spaarke runs Platform Modules, Portal, Data & Analytics,
@@ -127,7 +127,7 @@ export function DeploymentModels() {
           </div>
           <div className="rounded-2xl border border-line bg-surface p-5">
             <h4 className="font-display text-fg text-[17px] font-semibold">
-              Customer-Hosted
+              Run in your own Microsoft 365 environment
             </h4>
             <p className="text-fg-mid mt-2 text-[14px] leading-relaxed">
               Spaarke modules and portal sit alongside Infrastructure

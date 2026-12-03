@@ -4,18 +4,86 @@
  * platform with governed actions, Microsoft is named only in the deployment
  * section, and the page offers both ways to buy.
  *
- * Section order: hero, how it works, capabilities, Spaarke AI, deployment,
- * two ways to work with Spaarke, closing.
+ * Platform page instructions (2026-12-03), 12 blocks: hero, what Spaarke
+ * does, why a platform, how it works, modules, Spaarke AI, Decision
+ * Intelligence, your data, deployment, two ways to work with Spaarke, the
+ * network, closing. Slots typed ByAudience change with the Law Firm |
+ * Corporate switch; the rest is the same for both.
  */
 import { capabilitiesContent, type Capability } from "@/content/home/capabilities";
+import type { ByAudience } from "@/components/services/audience-types";
 
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 
 export const platformHero = {
   eyebrow: "Legal Operations Intelligence platform",
-  line: "All your legal work, connected.",
-  primaryCta: { label: "Get started", href: "/meet" },
+  /** Two lines: the first in the primary dark color, the second in grey. */
+  headline: {
+    firm: ["The platform that runs your firm.", "Everything except the lawyering."],
+    corporate: ["The platform behind your legal function.", "Faster for the business. Controlled by legal."],
+  } satisfies ByAudience<[string, string]>,
+  primaryCta: { label: "Start a conversation", href: "/meet" },
   secondaryCta: { label: "See how it works", href: "#how-it-works" },
+};
+
+/** Block 2, straight after the hero. */
+export const whatSpaarkeDoes = {
+  id: "what-spaarke-does",
+  eyebrow: "What Spaarke does",
+  title: "Technology that runs the operations of legal.",
+  body: {
+    firm: "The technology at the center of Managed Legal Operations: one system of record for your firm’s work, with AI that runs in the tools your lawyers already use.",
+    corporate:
+      "The technology at the center of Managed Legal Operations: one system of record for your department’s work, with AI that runs in the tools your team already uses.",
+  } satisfies ByAudience<string>,
+  values: [
+    "Connected to the systems you already use. Each stays the record for its own data.",
+    "AI in the tools you choose, working from the same grounded data and rules. AI proposes, people confirm, and every action is logged.",
+    "Hosted by Spaarke, or run in your own Microsoft 365 environment.",
+  ],
+};
+
+export interface WhyCard {
+  title: string;
+  body: string;
+}
+
+/** Block 3. */
+export const whyPlatform = {
+  id: "why-platform",
+  eyebrow: "Why a platform, why now",
+  title: "AI is already in the working day. The operations behind it have not caught up.",
+  cards: {
+    firm: [
+      {
+        title: "AI is now part of the working day.",
+        body: "28% of legal professionals use generative AI every day and another 31% several times a week (8am 2026 Legal Industry Report, survey of more than 1,300 legal professionals; vendor-sourced). 70% of law-firm attorneys use AI at least weekly (Law360 Pulse 2026 AI Survey, March 2026).",
+      },
+      {
+        title: "Technology costs more every year, and small firms struggle to fund and connect it.",
+        body: "Law firm technology spending rose 9.7% in 2025 (Thomson Reuters Institute and Georgetown Law, 2026).",
+      },
+      {
+        title: "Redundant data, and time lost entering it again.",
+        body: "Re-entering the same data across systems is the most cited source of non-billable time at midsize firms (Actionstep, 2025; vendor survey).",
+      },
+    ],
+    corporate: [
+      {
+        title: "Routine legal work waits in queue.",
+        body: "56% of legal teams take a week or more to close standard contracts such as NDAs (SpotDraft 2025 Contract Efficiency Benchmarking Survey, 115 in-house legal departments; vendor-sourced).",
+      },
+      {
+        title: "An opportunity to bring work in house that has typically gone to more expensive outside counsel.",
+        body: "64% of in-house teams expect to outsource less work to law firms because of AI, and 50% expect to cut outside counsel spend (ACC and Everlaw, 2025).",
+      },
+      {
+        title: "Legal teams are asked to hold headcount level while meeting the business’s growing need for legal support.",
+        body: "63% of chief legal officers expect headcount to stay level (ACC, 2026); the most common response to rising work is asking existing staff to do more, at 39% (CLOC, 2025).",
+      },
+    ],
+  } satisfies ByAudience<WhyCard[]>,
+  close: "Adding tools and AI does not fix this on its own. Connected data, shared rules and an operation to run them do.",
 };
 
 export const howItWorks = {
@@ -96,23 +164,49 @@ const RENAME: Record<string, { name?: string; description?: string }> = {
   },
 };
 
-const MODULE_COPY: Record<string, { description?: string }> = {
+type ModuleCopy = Record<string, { name?: string; description?: string }>;
+
+const MODULE_COPY: ModuleCopy = {
   "ai-automation": {
     description:
       "AI summaries, AI in the platform your organization chooses, and event-driven playbooks: operational intelligence that runs in the background.",
   },
+  "spend-performance": {
+    description:
+      "The financial and operational truth about every matter and every firm: invoicing and e-billing, budgets, OCG compliance, and outcomes.",
+  },
 };
 
-export const platformCapabilities: Capability[] = capabilitiesContent.capabilities.map((cap) => ({
-  ...cap,
-  ...MODULE_COPY[cap.id],
-  features: (PICK[cap.id] ?? cap.features.map((f) => f.id))
-    .map((id) => cap.features.find((f) => f.id === id))
-    .filter((f): f is Capability["features"][number] => Boolean(f))
-    .map((f) => ({ ...f, ...RENAME[f.id], ...(VIDEOS[f.id] ? { video: VIDEOS[f.id] } : {}) })),
-}));
+/** Law firm view: the Matter Management module is Case Management. */
+const FIRM_COPY: ModuleCopy = {
+  "matter-management": {
+    name: "Case Management",
+    description:
+      "A unified system for managing cases with complete visibility into work, documents, collaboration, and external counsel.",
+  },
+};
 
-export const moduleLinks = capabilitiesContent.capabilities.map((c) => ({ id: c.id, name: c.name }));
+function modules(extra: ModuleCopy): Capability[] {
+  return capabilitiesContent.capabilities.map((cap) => ({
+    ...cap,
+    ...MODULE_COPY[cap.id],
+    ...extra[cap.id],
+    features: (PICK[cap.id] ?? cap.features.map((f) => f.id))
+      .map((id) => cap.features.find((f) => f.id === id))
+      .filter((f): f is Capability["features"][number] => Boolean(f))
+      .map((f) => ({ ...f, ...RENAME[f.id], ...(VIDEOS[f.id] ? { video: VIDEOS[f.id] } : {}) })),
+  }));
+}
+
+export const platformCapabilities: ByAudience<Capability[]> = {
+  firm: modules(FIRM_COPY),
+  corporate: modules({}),
+};
+
+export const moduleLinks: ByAudience<{ id: string; name: string }[]> = {
+  firm: platformCapabilities.firm.map((c) => ({ id: c.id, name: c.name })),
+  corporate: platformCapabilities.corporate.map((c) => ({ id: c.id, name: c.name })),
+};
 
 export const spaarkeAi = {
   eyebrow: "Spaarke AI",
@@ -146,10 +240,60 @@ export const spaarkeAi = {
       body: "AI proposes and people confirm. Each action is recorded with its evidence and who approved it.",
     },
   ],
+  /** Under the two callouts. */
+  modelLine: "Spaarke works with the AI you choose. Your use of frontier AI models is not used to train them.",
   reading: [
     { label: "What Attorneys Need to Know About AI Architecture", href: "/why-spaarke/what-attorneys-need-to-know-about-ai" },
     { label: "Microsoft Is Now the Platform for Legal AI", href: "/why-spaarke/microsoft-is-now-the-platform-for-legal-ai" },
   ],
+};
+
+/** Block 7, directly after Spaarke AI. Stills from the platform hero loops 6 and 7. */
+export const decisionIntelligence = {
+  id: "decision-intelligence",
+  title: "Decision Intelligence.",
+  body: "AI proposes. People decide. Every decision is recorded.",
+  panels: [
+    {
+      title: "The Worklist.",
+      caption: "The actions and decisions waiting on you, in one place, with the context to decide.",
+      image: { src: "/platform/decision-intelligence/worklist.jpg", width: 924, height: 616, alt: "The Spaarke Worklist" },
+    },
+    {
+      title: "Decision records.",
+      caption: "What was decided, the evidence behind it, and who approved it.",
+      image: { src: "/platform/decision-intelligence/decision-record.jpg", width: 1013, height: 663, alt: "A Spaarke decision record" },
+    },
+  ],
+  line: "The record stays if the AI model changes.",
+};
+
+/** Block 8. */
+export const yourData = {
+  id: "your-data",
+  title: "Your data, your knowledge.",
+  points: {
+    firm: [
+      "Client data stays segregated in your environment.",
+      "Your firm’s practices, standards and proprietary processes stay yours.",
+      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
+      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
+    ],
+    corporate: [
+      "Company data stays segregated in your environment.",
+      "Your department’s playbooks, standards and processes stay yours.",
+      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
+      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
+    ],
+  } satisfies ByAudience<string[]>,
+};
+
+/** Block 11, text only. */
+export const platformNetwork = {
+  id: "network",
+  eyebrow: "The network",
+  title: "One operator. A network that gets stronger with every member.",
+  body: "Methods that work across the network improve the platform for every member. Your own practices stay yours.",
 };
 
 export const twoWays = {
@@ -158,13 +302,21 @@ export const twoWays = {
   ways: [
     {
       title: "Run it yourself",
-      body: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
+      body: {
+        firm: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft 365 environment, with legal engineers to set it up.",
+        corporate:
+          "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft 365 environment, with legal engineers to set it up.",
+      } satisfies ByAudience<string>,
       link: { label: "Start a conversation", href: "/meet" },
       primary: true,
     },
     {
       title: "Let Spaarke run it",
-      body: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
+      body: {
+        firm: "Managed Legal Operations: the technology, people and process behind your practice, through a dedicated MSO run by Spaarke, at a fixed or per-unit fee. Technology development and investment are handled as part of the managed legal operations platform, under a long-term service agreement. The MSO does not practice law, share in your legal fees, or direct legal judgment.",
+        corporate:
+          "Managed Legal Operations: the technology, people and process behind your legal function, run by Spaarke’s operations team, at a fixed or per-unit fee. Technology development and investment are handled as part of the managed legal operations platform, under a long-term service agreement. Your lawyers keep every legal decision.",
+      } satisfies ByAudience<string>,
       link: { label: "See Managed Legal Operations", href: "/services" },
       primary: false,
     },

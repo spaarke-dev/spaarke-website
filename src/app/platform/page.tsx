@@ -5,9 +5,23 @@ import { preconnect, preload } from "react-dom";
 import { HeroMedia } from "@/components/services/HeroMedia";
 import { platformHeroMedia } from "@/content/platform/hero";
 import { Button, Eyebrow } from "@/components/primitives";
-import { Capabilities, DeploymentModels } from "@/components/sections";
-import { HowItWorks, PlatformClosingR2, SpaarkeAi, TwoWays } from "@/components/platform/PlatformR2";
-import { capabilitiesHead, platformCapabilities, platformHero } from "@/content/platform/r2";
+import { DeploymentModels } from "@/components/sections";
+import {
+  DecisionIntelligence,
+  HowItWorks,
+  PlatformClosingR2,
+  PlatformHeroHeadline,
+  PlatformModules,
+  PlatformNetwork,
+  SpaarkeAi,
+  TwoWays,
+  WhatSpaarkeDoes,
+  WhyPlatform,
+  YourData,
+} from "@/components/platform/PlatformR2";
+import { AudienceProvider } from "@/components/services/audience";
+import { isAudience } from "@/components/services/audience-types";
+import { platformHero } from "@/content/platform/r2";
 
 // SSR per request so each load picks a different hero loop.
 export const dynamic = "force-dynamic";
@@ -25,7 +39,13 @@ function pickHeroClip(count: number): number | null {
 
 const PAGE = "246,246,244"; // #f6f6f4
 
-export default function Platform() {
+type Props = { searchParams: Promise<{ audience?: string | string[] }> };
+
+export default async function Platform({ searchParams }: Props) {
+  // `?audience=` sets the first paint; otherwise the visitor's site choice.
+  const raw = (await searchParams).audience;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const fromUrl = isAudience(value);
   // Picked on the server (the page renders per request) so the video and its
   // poster are in the first HTML; open the connection to blob storage early.
   const { videos } = platformHeroMedia;
@@ -35,8 +55,8 @@ export default function Platform() {
     preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
   }
   const body = (
-    <>
-      {/* Hero — a loop of the product itself on a tilted screen at the right
+    <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
+      {/* Hero: a loop of the product itself on a tilted screen at the right
           (one of seven, picked per request), washed into the light page
           behind the headline. If no loop can play, the hero is the plain
           page color. */}
@@ -50,7 +70,7 @@ export default function Platform() {
           minHeight: "92vh",
         }}
       >
-        {/* Backdrop (z-0) — product loop + washes */}
+        {/* Backdrop (z-0): product loop + washes */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
@@ -83,7 +103,7 @@ export default function Platform() {
         </div>
 
 
-        {/* Foreground — top-aligned at --spacing-hero-top, so the eyebrow
+        {/* Foreground: top-aligned at --spacing-hero-top, so the eyebrow
             and headline sit at the same height as on the Services and Why
             Spaarke heroes. */}
         <div
@@ -96,33 +116,7 @@ export default function Platform() {
         >
           <div>
             <Eyebrow>{platformHero.eyebrow}</Eyebrow>
-            <h1
-              className="font-display mt-6"
-              style={{
-                fontSize: "clamp(56px, 7vw, 112px)",
-                lineHeight: 0.98,
-                letterSpacing: "-0.025em",
-                fontWeight: 600,
-                color: "#0a0a0a",
-                maxWidth: "14ch",
-              }}
-            >
-              One platform.
-              <br />
-              All sides.
-              <br />
-              Every matter.
-            </h1>
-            <p
-              className="font-body mt-8 whitespace-nowrap"
-              style={{
-                fontSize: "clamp(20px, 1.6vw, 28px)",
-                lineHeight: 1.4,
-                color: "rgba(10, 10, 10, 0.66)",
-              }}
-            >
-              {platformHero.line}
-            </p>
+            <PlatformHeroHeadline />
             <div className="mt-14 flex flex-wrap items-center gap-x-8 gap-y-3">
               <Button variant="primary" href={platformHero.primaryCta.href}>
                 {platformHero.primaryCta.label}
@@ -135,21 +129,20 @@ export default function Platform() {
         </div>
       </section>
 
-      {/* R2 mockup (2026-12-02): how it works, capabilities (three features
-          per module, one product loop), Spaarke AI, deployment, two ways to
-          work with Spaarke, closing. Copy: src/content/platform/r2.ts. */}
+      {/* Platform page instructions (2026-12-03), 12 blocks in order.
+          Copy: src/content/platform/r2.ts. */}
+      <WhatSpaarkeDoes />
+      <WhyPlatform />
       <HowItWorks />
-      <Capabilities
-        eyebrow={capabilitiesHead.eyebrow}
-        title={capabilitiesHead.title}
-        subtitle={capabilitiesHead.intro}
-        capabilities={platformCapabilities}
-      />
+      <PlatformModules />
       <SpaarkeAi />
+      <DecisionIntelligence />
+      <YourData />
       <DeploymentModels />
       <TwoWays />
+      <PlatformNetwork />
       <PlatformClosingR2 />
-    </>
+    </AudienceProvider>
   );
 
   // Ask Spaarke (owner, 2026-12-03): the floating tile only; the panel does
