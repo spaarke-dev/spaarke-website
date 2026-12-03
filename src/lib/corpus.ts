@@ -32,7 +32,7 @@ export type CorpusArticle = {
   url: string;
   headings: CorpusHeading[];
   /**
-   * The three entry card questions, generated once and committed as reviewed
+   * The six entry card questions (the console shows three), generated once and committed as reviewed
    * copy in content/insights/suggested-questions.json. Empty when an article has
    * not been through the generator, which is a degraded console rather than a
    * broken one. See src/lib/insights/questions.ts.

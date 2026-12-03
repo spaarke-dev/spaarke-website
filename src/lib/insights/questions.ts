@@ -3,13 +3,13 @@ import { articleBySlug } from "@/lib/corpus";
 /**
  * The entry card's suggested questions.
  *
- * The three questions are generated once by
+ * The six questions are generated once by
  * `scripts/generate-suggested-questions.ts`, reviewed by hand, and committed as
  * data. Nothing here calls a model, because a reader who opens the console has
  * not asked anything yet and should not cost anything.
  *
  * Ordering is enforced here rather than left to the component. Summarize is
- * offered fourth, always, because an entry card that leads with summarize is a
+ * offered after the questions, always, because an entry card that leads with summarize is a
  * machine for teaching readers not to read the article (spec FR-04).
  */
 
@@ -145,7 +145,7 @@ export function validateQuestion(question: string): string[] {
     problems.push("contains a dash");
   }
   if (/\b(summar|overview|key takeaways|tl;?dr)/i.test(question)) {
-    problems.push("asks for a summary, which the fourth option already offers");
+    problems.push("asks for a summary, which the summarize option already offers");
   }
   if (/\b(unpack|deep[- ]?dive|leverage|synerg|at a high level|holistic)/i.test(question)) {
     problems.push("consultant filler");
