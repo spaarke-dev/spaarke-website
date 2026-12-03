@@ -174,12 +174,26 @@ export function InsightsProvider({
   articleTitle,
   options,
   recaptchaSiteKey,
+  surface = "library",
+  autoOpen = true,
   children,
 }: {
   slug: string | null;
   articleTitle: string;
   options: EntryOption[];
   recaptchaSiteKey: string;
+  /**
+   * Which page hosts it when there is no article (`slug` null): the library,
+   * or the Platform and Managed Operations pages (owner, 2026-12-03). Names
+   * the console and tags the analytics events.
+   */
+  surface?: "library" | "platform" | "services";
+  /**
+   * Whether the panel opens itself on desktop. True for the library and the
+   * articles; false on Platform and Managed Operations, where the page itself
+   * is the pitch and the Ask Spaarke tile is enough.
+   */
+  autoOpen?: boolean;
   children: ReactNode;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -190,10 +204,12 @@ export function InsightsProvider({
   const [openedByDefault, setOpenedByDefault] = useState(false);
 
   useEffect(() => {
-    if (!window.matchMedia(DESKTOP_QUERY).matches) return;
+    if (!autoOpen || !window.matchMedia(DESKTOP_QUERY).matches) return;
     setOpenOn("panel");
     setOpen(true);
     setOpenedByDefault(true);
+    // On mount only: the page decides once whether it opens itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [reader, setReader] = useState<ReaderTarget | null>(null);
 
@@ -236,9 +252,9 @@ export function InsightsProvider({
       // comparison asks whether that choice costs the article, so the flag has to
       // be set by the choice and not by what follows it.
       markAssistantUsed();
-      track("Assistant Opened", { article_slug: slug ?? "library", surface: on });
+      track("Assistant Opened", { article_slug: slug ?? surface, surface: on });
     },
-    [slug],
+    [slug, surface],
   );
 
   const close = useCallback(() => {
@@ -305,7 +321,7 @@ export function InsightsProvider({
           captchaToken = "";
           // Reported under the existing goal, so it shows without a new one in
           // Plausible. Not shown to the reader: the question still goes ahead.
-          track("Assistant Error", { article_slug: slug ?? "library", code: "CAPTCHA_SKIPPED" });
+          track("Assistant Error", { article_slug: slug ?? surface, code: "CAPTCHA_SKIPPED" });
         }
       }
 
@@ -329,7 +345,7 @@ export function InsightsProvider({
 
       if (outcome.status === "error") {
         updateAssistant(id, (t) => failTurn(t, outcome.code, outcome.message));
-        track("Assistant Error", { article_slug: slug ?? "library", code: outcome.code });
+        track("Assistant Error", { article_slug: slug ?? surface, code: outcome.code });
         return;
       }
 
@@ -337,7 +353,7 @@ export function InsightsProvider({
       // on one article is a subject the library does not cover, which makes this
       // the brief for the next piece as much as a health check.
       track("Assistant Answer", {
-        article_slug: slug ?? "library",
+        article_slug: slug ?? surface,
         provenance,
         citations,
         asked_back: askedBack,
@@ -350,7 +366,7 @@ export function InsightsProvider({
       // wrong.
       updateAssistant(id, (t) => (t.status === "done" ? t : { ...t, status: "done" }));
     },
-    [commit, recaptchaSiteKey, slug, updateAssistant],
+    [commit, recaptchaSiteKey, slug, surface, updateAssistant],
   );
 
   const ask = useCallback(
@@ -358,13 +374,13 @@ export function InsightsProvider({
       if (busy) return;
       markAssistantUsed();
       track("Assistant Question", {
-        article_slug: slug ?? "library",
+        article_slug: slug ?? surface,
         source,
         turn: turnsRef.current.filter((t) => t.role === "reader").length + 1,
       });
       void runTurn(question, turnsRef.current);
     },
-    [busy, runTurn, slug],
+    [busy, runTurn, slug, surface],
   );
 
   /**
@@ -427,7 +443,7 @@ export function InsightsProvider({
     () => ({
       slug,
       articleTitle,
-      eyebrow: slug === null ? "Ask the library" : "Ask about this piece",
+      eyebrow: slug !== null ? "Ask about this piece" : surface === "library" ? "Ask the library" : "Ask Spaarke",
       options: shown,
       turns,
       busy,
@@ -463,6 +479,7 @@ export function InsightsProvider({
       registerTrigger,
       retry,
       slug,
+      surface,
       turns,
     ],
   );

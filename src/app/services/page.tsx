@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { InsightsProvider } from "@/components/ArticleInsights";
+import { servicesOptions } from "@/lib/insights/questions";
 import { preconnect, preload } from "react-dom";
 import { hero } from "./content";
 import { ServicesPage } from "@/components/services/sections";
@@ -50,5 +52,21 @@ export default async function Services({ searchParams }: Props) {
     preconnect(new URL(videos[heroClip].src).origin);
     preload(videos[heroClip].poster, { as: "image", fetchPriority: "high" });
   }
-  return <ServicesPage initialAudience={fromUrl ? value : "firm"} fromUrl={fromUrl} heroClip={heroClip} />;
+  const body = <ServicesPage initialAudience={fromUrl ? value : "firm"} fromUrl={fromUrl} heroClip={heroClip} />;
+
+  // Ask Spaarke (owner, 2026-12-03): the floating tile only; the panel does
+  // not open itself here. Off unless INSIGHTS_ENABLED is set.
+  if (process.env.INSIGHTS_ENABLED !== "true") return body;
+  return (
+    <InsightsProvider
+      slug={null}
+      surface="services"
+      autoOpen={false}
+      articleTitle="Managed Legal Operations"
+      options={servicesOptions()}
+      recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+    >
+      {body}
+    </InsightsProvider>
+  );
 }

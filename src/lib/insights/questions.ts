@@ -83,6 +83,34 @@ export function libraryOptions(): EntryOption[] {
   ];
 }
 
+/**
+ * What the console offers on the Platform page (owner, 2026-12-03). Written,
+ * like the library's, and aimed at the questions a buyer has on that page:
+ * how the platform works with what they already run.
+ */
+export function platformOptions(): EntryOption[] {
+  return [
+    { kind: "question", text: "How does Spaarke connect matter, document, email and spend data into one model?" },
+    { kind: "question", text: "What is the legal operations ontology, and why does the platform need one?" },
+    { kind: "question", text: "How does Spaarke work with Copilot, ChatGPT, Claude or our own agents?" },
+    { kind: "question", text: "Where does our data live in a Spaarke deployment, and who controls it?" },
+    { kind: "question", text: "What does it take to roll out the platform alongside the systems we already run?" },
+    { kind: "question", text: "What is Legal IQ, and what can it do that a search tool cannot?" },
+  ];
+}
+
+/** What the console offers on the Managed Operations page (/services). */
+export function servicesOptions(): EntryOption[] {
+  return [
+    { kind: "question", text: "What is Managed Legal Operations, and how is it different from legal managed services?" },
+    { kind: "question", text: "What does the MSO run for us, and what stays with our lawyers?" },
+    { kind: "question", text: "How do we choose between the platform on its own and Managed Legal Operations?" },
+    { kind: "question", text: "How does Managed Legal Operations work for a law firm compared with a legal department?" },
+    { kind: "question", text: "What do the member firms in the network do in Managed Legal Operations?" },
+    { kind: "question", text: "What changes in the first months after a legal team moves to Managed Legal Operations?" },
+  ];
+}
+
 const MIN_WORDS = 6;
 const MAX_WORDS = 24;
 

@@ -118,8 +118,10 @@ export const Composer = forwardRef<
 
   const field = (
     <>
+      {/* Matches what the field shows; the console now sits on the Platform
+          and Managed Operations pages too, where "this article" is wrong. */}
       <label htmlFor={fieldId} className="sr-only">
-        Ask about this article
+        {placeholder ?? "Ask a question"}
       </label>
       <textarea
         id={fieldId}
