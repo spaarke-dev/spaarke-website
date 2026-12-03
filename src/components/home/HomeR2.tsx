@@ -17,7 +17,6 @@ import {
   homeClosing,
   homeHero,
   homeHeroMedia,
-  legacySystems,
   model,
   network,
   shift,
@@ -25,8 +24,10 @@ import {
   writing,
   type Source,
 } from "@/content/home/r2";
-import { whyCare } from "@/content/mlo";
-import { PressureCards } from "@/components/mlo/sections";
+import { mloModel, solves, whyCare } from "@/content/mlo";
+import { ModelBody, PressureCards, SolvesTable } from "@/components/mlo/sections";
+import { StructureDiagram } from "@/components/services/StructureDiagram";
+import { structure } from "@/app/services/content";
 
 
 const BLUE = "#5078DC";
@@ -301,64 +302,29 @@ export function Shift() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Existing systems                                                    */
+/* How Spaarke solves it (2026-12-03, replaces the existing-systems     */
+/* argument)                                                           */
 /* ------------------------------------------------------------------ */
 
-export function LegacySystems() {
+export function Solves() {
   const { audience } = useAudience();
-  const proof = legacySystems.proof[audience];
+  const pillars = model.pillars.filter((p) => audience === "firm" || !p.firmOnly);
   return (
-    <Band tone="light" style={STONE}>
+    <Band id={solves.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        <SectionHead
-          eyebrow={legacySystems.eyebrow}
-          title={legacySystems.title}
-          intro={<Flip as="span">{legacySystems.intro[audience]}</Flip>}
-        />
-
-        <Flip className="border-line-strong mt-12 rounded-2xl border bg-white p-5 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-fg font-semibold">{legacySystems.stackTitle[audience]}</h3>
-            <Cite source={legacySystems.stackSource[audience]} />
-          </div>
-          <ul className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {legacySystems.stack[audience].map((t) => (
-              <li key={t.name} className="flex min-h-[104px] flex-col gap-1.5 rounded-xl border border-[rgba(10,10,10,0.16)] bg-white p-4">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-fg font-semibold">{t.name}</span>
-                  {t.share ? <span className="font-mono-display text-xs text-[#3d63c4]">{t.share}</span> : null}
-                </div>
-                <p className="text-fg-mid text-sm">{t.holds}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 flex flex-wrap items-center gap-4 rounded-xl border-[1.5px] border-dashed border-[rgba(10,10,10,0.3)] p-4">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0a0a0a" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <circle cx="9" cy="8" r="3.2" />
-              <path d="M3.5 19c.8-3 3-4.6 5.5-4.6s4.7 1.6 5.5 4.6" />
-              <path d="M16 11h5" />
-              <path d="M18.5 8.5V13.5" />
-            </svg>
-            <p className="text-fg flex-[1_1_320px] text-[15px]">
-              <b>The connection between them is people.</b> {legacySystems.glue[audience]}
-            </p>
-          </div>
-        </Flip>
-
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {legacySystems.cards.map((c) => (
-            <div key={c.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
-              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{c.title}</h3>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{c.body}</p>
-              <ArrowLink href={c.link.href} className="mt-auto">{c.link.label}</ArrowLink>
+        <SectionHead eyebrow={solves.eyebrow.home} title={solves.title} />
+        <SolvesTable />
+        <Flip className={`mt-10 grid grid-cols-1 gap-5 ${pillars.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+          {pillars.map((p) => (
+            <div key={p.n} className="border-line-strong flex flex-col gap-2.5 rounded-2xl border bg-[#f7f8fb] p-6">
+              <span className="font-mono-display text-xs text-[#3d63c4]">
+                {p.n} · {p.kicker}
+              </span>
+              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{p.title}</h3>
+              <p className="text-fg-mid text-[15px] leading-relaxed">{p.body}</p>
             </div>
           ))}
-          <Flip className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
-            <div className="font-display text-fg text-[48px] font-medium leading-none tracking-[-0.03em]">{proof.value}</div>
-            <p className="text-fg-mid text-[15px] leading-relaxed">{proof.label}</p>
-            <Cite source={proof.source} className="mt-auto" />
-          </Flip>
-        </div>
+        </Flip>
       </Shell>
     </Band>
   );
@@ -374,63 +340,12 @@ export function Model() {
     <Band id={model.id} tone="dark" className="scroll-mt-20">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead eyebrow={model.eyebrow} title={<Flip as="span">{model.title[audience]}</Flip>} intro={model.intro} />
-
-        <div className="border-line-strong mt-12 rounded-2xl border bg-[rgba(255,255,255,0.02)] p-5 sm:p-8">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-fg font-semibold">{model.diagramTitle}</h3>
-            <p className="font-mono-display text-fg-low text-[11px] tracking-wide">{model.diagramNote}</p>
-          </div>
-          <Flip className="mt-6 grid grid-cols-1 items-stretch lg:grid-cols-[minmax(0,1fr)_140px_minmax(0,1fr)]">
-            <div className="rounded-2xl border border-[rgba(255,255,255,0.18)] p-6">
-              <Eyebrow>{model.keeps.label}</Eyebrow>
-              <h4 className="font-display text-fg mt-2 text-2xl font-medium">{model.keeps.title}</h4>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {model.keeps.items[audience].map((k) => (
-                  <li key={k} className="text-fg flex gap-2.5 text-[15px]">
-                    <Check color="rgba(255,255,255,0.7)" />
-                    {k}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="flex flex-col items-center justify-center gap-2 py-4 text-center">
-              <svg width="56" height="16" viewBox="0 0 56 16" fill="none" stroke="#8aa6ee" strokeWidth="1.6" aria-hidden="true" className="rotate-90 lg:rotate-0">
-                <path d="M2 8h52" />
-                <path d="M8 3L2 8l6 5" />
-                <path d="M48 3l6 5-6 5" />
-              </svg>
-              <span className="font-mono-display text-fg-mid text-[11px]">{model.connector}</span>
-            </div>
-            <div className="rounded-2xl border border-[rgba(138,166,238,0.55)] bg-[rgba(80,120,220,0.12)] p-6">
-              <span className="font-mono-display text-[11px] uppercase tracking-[0.16em] text-[#a9bff3]">{model.runs.label}</span>
-              <h4 className="font-display text-fg mt-2 text-2xl font-medium">{model.runs.title}</h4>
-              <ul className="mt-4 flex flex-col gap-2.5">
-                {model.runs.items[audience].map((r) => (
-                  <li key={r} className="text-fg flex gap-2.5 text-[15px]">
-                    <Check color="#a9bff3" />
-                    {r}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </Flip>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {model.pillars.map((p) => (
-            <div key={p.n} className="border-line-strong flex flex-col gap-2.5 rounded-2xl border bg-[rgba(255,255,255,0.02)] p-6">
-              <span className="font-mono-display text-xs text-[#a9bff3]">
-                {p.n} · {p.kicker}
-              </span>
-              <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{p.title}</h3>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{p.body}</p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-6 max-w-3xl border-l-2 py-1 pl-5 text-[15px] leading-relaxed text-[rgba(255,255,255,0.78)]" style={{ borderColor: BLUE }}>
-          {model.boundary}
-        </p>
+        <SectionHead
+          eyebrow={mloModel.eyebrow}
+          title={<Flip as="span">{mloModel.title[audience]}</Flip>}
+          intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
+        />
+        <ModelBody diagram={<StructureDiagram title={structure.diagramTitle} />} />
 
         <div className="mt-14">
           <Eyebrow>{model.waysTitle}</Eyebrow>

@@ -6,9 +6,9 @@ import {
   Capacity,
   HomeClosing,
   HomeHero,
-  LegacySystems,
   Model,
   NetworkTeaser,
+  Solves,
   WhatIsSpaarke,
   WhyCare,
   Writing,
@@ -33,7 +33,7 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
       <HomeHero />
       <WhatIsSpaarke />
       <WhyCare />
-      <LegacySystems />
+      <Solves />
       <Model />
       <AiPlatform />
       <Capacity />

@@ -292,76 +292,38 @@ export const legacySystems = {
   } satisfies ByAudience<{ value: string; label: string; source: Source }>,
 };
 
+/**
+ * The model block (2026-12-03): copy from src/content/mlo (mloModel). Kept
+ * here: the pillars, shown under "How Spaarke solves it" and renamed
+ * Technology, People and process, Structure, and the two ways to work with
+ * Spaarke. Pillar 03 is the MSO structure, so it shows in the law firm view
+ * only.
+ */
 export const model = {
   id: "model",
-  eyebrow: "Managed Legal Operations",
-  title: {
-    firm: "Your firm practices law. Spaarke runs everything else.",
-    corporate: "Your team does the legal work. Spaarke runs the operations behind it.",
-  } satisfies ByAudience<string>,
-  intro:
-    "Spaarke is the managed legal operations partner for law firms and legal departments: a technology-first service that runs everything other than the lawyering, on Spaarke's own Legal Operations Intelligence platform.",
-  diagramTitle: "Where the line sits",
-  diagramNote: "Managed legal operations is everything other than the lawyering",
-  keeps: {
-    title: "The practice of law",
-    label: "Stays with you",
-    items: {
-      firm: [
-        "Legal judgment and advice",
-        "Clients, conflicts and privilege",
-        "Fees, billing rates and trust accounts",
-        "Supervision of all legal work and AI output",
-      ],
-      corporate: [
-        "Legal strategy and advice",
-        "Outside counsel choices and spend decisions",
-        "Priorities, budget and sign-off",
-        "Supervision of all legal work and AI output",
-      ],
-    } satisfies ByAudience<string[]>,
-  },
-  runs: {
-    title: "Everything other than the lawyering",
-    label: "Run by Spaarke",
-    items: {
-      firm: [
-        "Technology and AI",
-        "Intake, matters and documents",
-        "Finance, billing and collections",
-        "IT, security, HR and vendors",
-      ],
-      corporate: [
-        "Intake, matter and spend management",
-        "Contract operations",
-        "Technology and AI platform",
-        "Reporting and benchmarking",
-      ],
-    } satisfies ByAudience<string[]>,
-  },
-  connector: "Services agreement",
   pillars: [
     {
       n: "01",
-      kicker: "Platform",
+      kicker: "Technology",
       title: "Legal Operations Intelligence",
       body: "One system of record for matters, documents, spend and decisions, built on an ontology of legal work, so people and AI work from the full context.",
+      firmOnly: false,
     },
     {
       n: "02",
-      kicker: "People",
+      kicker: "People and process",
       title: "Legal engineers and operators",
       body: "Legal engineers translate your processes into the platform, and an operations team runs and improves them, one decision at a time.",
+      firmOnly: false,
     },
     {
       n: "03",
       kicker: "Structure",
       title: "A dedicated Management Services Organization",
       body: "An MSO run by Spaarke under a services agreement. The MSO is the legal structure; managed legal operations is the service it provides.",
+      firmOnly: true,
     },
   ],
-  boundary:
-    "The MSO does not practice law, share in legal fees or direct legal judgment. Its fee is fixed or per unit and never tied to legal fees. Attorneys review all AI output.",
   waysTitle: "Two ways to work with Spaarke",
   ways: [
     {
