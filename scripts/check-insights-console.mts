@@ -208,7 +208,7 @@ console.log("\nthe surfaces share a console rather than forking it");
   // runtime, it is somebody answering a mobile bug by copying the panel. Task 031
   // says it in as many words: two implementations diverge, and the mobile one
   // always falls behind.
-  const { readFileSync } = await import("node:fs");
+  const { readFileSync, existsSync } = await import("node:fs");
   const read = (f: string) => readFileSync(`src/components/ArticleInsights/${f}`, "utf8");
   const panel = read("InsightsPanel.tsx");
   const sheet = read("MobileSheet.tsx");
@@ -238,8 +238,12 @@ console.log("\nthe surfaces share a console rather than forking it");
   check(sheet.includes("onClick={close}"), "and so does a tap on the backdrop");
   check(sheet.includes('document.body.style.overflow = "hidden"'), "the article cannot scroll behind it");
 
-  check(button.includes("lg:hidden"), "the floating button is hidden where the rail exists");
-  check(panel.includes("lg:flex"), "and the panel is shown only where it does");
+  // One entry point on every screen size since the rail box was removed: the
+  // tile opens the panel on wide screens and the sheet on phones, and steps out
+  // of the way while either is open.
+  check(button.includes("(min-width: 1024px)"), "the floating tile opens the panel on wide screens and the sheet on phones");
+  check(button.includes("pointer-events-none opacity-0"), "and hides while the console is open");
+  check(panel.includes("lg:flex"), "and the panel is shown only on wide screens");
   check(button.includes("fixed bottom-") && button.includes("right-"), "the button is fixed bottom right");
   check(button.includes("safe-area-inset-bottom"), "and clear of the home indicator");
 
@@ -322,21 +326,9 @@ console.log("\nthe surfaces share a console rather than forking it");
     "and lands on the cited heading, measured against the scroller",
   );
 
-  // The entry point sits in a row of filter controls. Matched to them it
-  // disappeared into the row, which is the wrong place for the one control here
-  // that does something the reader has not seen before.
-  const libraryButton = read("LibraryAskButton.tsx");
-  check(libraryButton.includes("bg-fg text-bg"), "the library entry is dark against a light row");
-  check(libraryButton.includes("shadow-md"), "and raised off it");
-  for (const token of ["px-3", "py-2.5", "text-sm"]) {
-    check(libraryButton.includes(token), `while still lining up with the filters on ${token}`);
-  }
-
-  const librarySection = read("../sections/WhySpaarkeLibrary.tsx");
-  check(
-    librarySection.indexOf("<LibraryAskButton />") > librarySection.lastIndexOf("label=\"Audience\""),
-    "and sits last in the row rather than first",
-  );
+  // The library's filter-bar button was replaced by the floating tile, so the
+  // library page has to mount the tile rather than a button of its own.
+  check(!existsSync("src/components/ArticleInsights/LibraryAskButton.tsx"), "the library has no filter-bar button of its own");
 
   // Always the same three read as a fixed menu. Six are generated and three are
   // drawn each load, with the first render deliberately not random so it matches

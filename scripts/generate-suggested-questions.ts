@@ -1,4 +1,4 @@
-// Generate the three suggested questions shown on each article's entry card.
+// Generate the six suggested questions shown on each article's entry card.
 //
 // Task 013. Run on demand, never at build time and never per request. The
 // output is committed to content/insights/suggested-questions.json and read by

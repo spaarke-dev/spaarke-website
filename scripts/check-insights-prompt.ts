@@ -227,10 +227,10 @@ function questionChecks() {
   console.log("\nentry card checks");
 
   const articles = allArticles();
-  const missing = articles.filter((a) => a.suggestedQuestions.length !== 3);
+  const missing = articles.filter((a) => a.suggestedQuestions.length !== 6);
   check(
     missing.length === 0,
-    "every article has three questions",
+    "every article has six questions",
     missing.length ? missing.map((a) => a.slug).join(", ") : `${articles.length} articles`,
   );
 
@@ -248,8 +248,8 @@ function questionChecks() {
   const options = entryOptions(articles[0].slug);
   check(options[0].kind === "question", "summarize is never the first option", options[0].kind);
   check(
-    options.at(-1)?.kind === "summarize" && options.length === 4,
-    "summarize is offered last, after the three",
+    options.at(-1)?.kind === "summarize" && options.length === 7,
+    "summarize is offered last, after the six",
     `${options.length} options`,
   );
   check(
