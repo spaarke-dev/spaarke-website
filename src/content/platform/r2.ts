@@ -158,7 +158,7 @@ export const twoWays = {
   ways: [
     {
       title: "Run it yourself",
-      body: "License the Legal Operations Intelligence platform, hosted by Spaarke or in your own environment, with legal engineers to set it up.",
+      body: "License the Legal Operations Intelligence platform, hosted by Spaarke or run in your own Microsoft environment, with legal engineers to set it up.",
       link: { label: "Start a conversation", href: "/meet" },
       primary: true,
     },
