@@ -9,7 +9,8 @@ import {
   LegacySystems,
   Model,
   NetworkTeaser,
-  Shift,
+  WhatIsSpaarke,
+  WhyCare,
   Writing,
 } from "@/components/home/HomeR2";
 import { homeHeroMedia } from "@/content/home/r2";
@@ -30,7 +31,8 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
   return (
     <AudienceProvider initial={initial} fromUrl={fromUrl}>
       <HomeHero />
-      <Shift />
+      <WhatIsSpaarke />
+      <WhyCare />
       <LegacySystems />
       <Model />
       <AiPlatform />

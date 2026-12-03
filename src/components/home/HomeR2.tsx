@@ -21,9 +21,12 @@ import {
   model,
   network,
   shift,
+  whatIsSpaarke,
   writing,
   type Source,
 } from "@/content/home/r2";
+import { whyCare } from "@/content/mlo";
+import { PressureCards } from "@/components/mlo/sections";
 
 
 const BLUE = "#5078DC";
@@ -178,6 +181,45 @@ export function HomeHero() {
         </div>
       </section>
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* What is Spaarke and Why you should care (2026-12-03)                */
+/* ------------------------------------------------------------------ */
+
+export function WhatIsSpaarke() {
+  const { audience } = useAudience();
+  return (
+    <Band id={whatIsSpaarke.id} tone="light" className="scroll-mt-20 !bg-white">
+      <Shell>
+        <SectionHead
+          eyebrow={whatIsSpaarke.eyebrow}
+          title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
+          intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
+        />
+        <Flip as="ul" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {whatIsSpaarke.values[audience].map((v) => (
+            <li key={v} className="flex gap-3 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-6">
+              <Check color={BLUE} />
+              <span className="text-fg text-[16px] font-medium leading-relaxed">{v}</span>
+            </li>
+          ))}
+        </Flip>
+      </Shell>
+    </Band>
+  );
+}
+
+export function WhyCare() {
+  const { audience } = useAudience();
+  return (
+    <Band id={whyCare.id} tone="light" style={STONE} className="scroll-mt-20">
+      <Shell>
+        <SectionHead eyebrow={whyCare.eyebrow} title={<Flip as="span">{whyCare.title[audience]}</Flip>} />
+        <PressureCards />
+      </Shell>
+    </Band>
   );
 }
 

@@ -108,6 +108,36 @@ export const homeHero = {
   secondaryCta: { label: "See how it works", href: "#model" },
 };
 
+/**
+ * What is Spaarke (copy v2.2, Part 1, 2026-12-03): the first block under the
+ * hero. Shared Managed Legal Operations blocks are in src/content/mlo.
+ */
+export const whatIsSpaarke = {
+  id: "what-is-spaarke",
+  eyebrow: "What is Spaarke",
+  title: {
+    firm: "Spaarke runs everything in your firm except the lawyering.",
+    corporate: "Spaarke runs the operations around your legal team.",
+  } satisfies ByAudience<string>,
+  body: {
+    firm: "Spaarke is the technology-led managed legal operations partner for law firms. Managed Legal Operations is the technology, people and process that run the business of your practice, delivered through a dedicated MSO under a long-term service agreement. Your firm stays lawyer-owned and your lawyers keep every legal judgment. The platform does the heavy lifting, and your team moves with you.",
+    corporate:
+      "Spaarke is the technology-led managed legal operations partner for corporate legal departments. Managed Legal Operations is the technology, people and process behind your legal function, so your lawyers keep the judgment while the business gets faster, closer legal help. The platform can run in your own Microsoft environment, with the AI you choose.",
+  } satisfies ByAudience<string>,
+  values: {
+    firm: [
+      "Lower cost per unit of work, at a fixed or per-unit price.",
+      "Larger-firm technology and AI, with no upfront technology implementation, under a long-term service agreement.",
+      "A lawyer-owned firm, with equity in Spaarke based on your contribution.",
+    ],
+    corporate: [
+      "Routine legal work the business can handle itself, within rules legal sets.",
+      "More work done in house, at a lower cost per matter and with no upfront technology implementation, under a long-term service agreement.",
+      "One record of legal work that the business can see.",
+    ],
+  } satisfies ByAudience<string[]>,
+};
+
 export type ShiftRow = {
   label: string;
   before: { title: string; figure: string; source: Source };
