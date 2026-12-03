@@ -463,8 +463,24 @@ function Different() {
       <Shell>
         <SectionHead eyebrow={different.eyebrow} title={different.title} />
         <Flip className="mt-12">
-          <div className="border-line-strong overflow-x-auto rounded-2xl border bg-white">
-            <table className="w-full min-w-[640px] border-collapse text-left">
+          {/* Phones: one card per row of the table. */}
+          <dl className="flex flex-col gap-4 md:hidden">
+            {c.rows.map(([label, ours, theirs]) => (
+              <div key={label} className="border-line-strong overflow-hidden rounded-2xl border bg-white">
+                <dt className="text-fg border-line-strong border-b px-5 py-3 text-[15px] font-semibold">{label}</dt>
+                <dd className="bg-[#f6f8fd] px-5 py-3">
+                  <span className="font-mono-display block text-[10px] uppercase tracking-[0.14em] text-[#3d63c4]">{c.head[0]}</span>
+                  <span className="text-fg mt-1 block text-[15px] font-medium leading-relaxed">{ours}</span>
+                </dd>
+                <dd className="px-5 py-3">
+                  <span className="font-mono-display text-fg-mid block text-[10px] uppercase tracking-[0.14em]">{c.head[1]}</span>
+                  <span className="text-fg-mid mt-1 block text-[15px] leading-relaxed">{theirs}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <div className="border-line-strong hidden overflow-hidden rounded-2xl border bg-white md:block">
+            <table className="w-full border-collapse text-left">
               <thead>
                 <tr className="border-line-strong border-b">
                   <th scope="col" className="w-[22%] p-4 sm:px-6">
