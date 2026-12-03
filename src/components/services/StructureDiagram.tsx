@@ -19,7 +19,7 @@ import { useAudienceMaybe, type Audience } from "./audience";
  *   value arrow is centered on the operator. (Owner, 2026-11-22; the "vary by
  *   state" footnote is out, as no state restriction applies.)
  * - Connectors: the fee and the firm's input go to the MSO, operations and
- *   technology come back, the operator "owns and runs" the MSO, and (law firm
+ *   technology come back, the operator "runs" the MSO, and (law firm
  *   view, behind SHOW_NETWORK_VALUE) a dashed green arrow carries network
  *   value from the operator to the firm's SHARES IN group.
  *
@@ -349,7 +349,7 @@ export function StructureDiagram({
         <p>
           {client.title} pays {mso.title} a {f.fee}
           {show.input ? ` and gives it ${f.input}` : ""}. {mso.title} provides {f.services} back to{" "}
-          {client.title}. {op.title} owns and runs {mso.title}.
+          {client.title}. {op.title} runs {mso.title}.
           {show.share ? ` ${client.title} shares in network value.` : ""}
         </p>
         {[client, mso, op].map((b) => (

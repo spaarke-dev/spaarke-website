@@ -215,16 +215,16 @@ export const structure = {
   } satisfies ByAudience<string>,
   lede: {
     /** Owner copy 2026-11-22; the department text follows it. */
-    firm: "The law firm stays 100% lawyer-owned. Its non-legal operations move into a dedicated management services organization (MSO) that Spaarke owns and runs on its platform. Spaarke funds the transition, so the firm makes no upfront investment, and pricing is designed to cost less per unit than doing the same work in-house.",
+    firm: "The law firm stays 100% lawyer-owned. Its non-legal operations move into a dedicated management services organization (MSO) that Spaarke runs on its platform. Spaarke funds the transition, so the firm makes no upfront investment, and pricing is designed to cost less per unit than doing the same work in-house.",
     corporate:
-      "The legal department stays part of the company, with its lawyers, judgment and decisions. Its legal operations and technology move into a dedicated management services organization (MSO) that Spaarke owns and runs on its platform. Spaarke funds the transition, so the department makes no upfront investment, and pricing is designed to cost less per unit than doing the same work in-house.",
+      "The legal department stays part of the company, with its lawyers, judgment and decisions. Its legal operations and technology move into a dedicated management services organization (MSO) that Spaarke runs on its platform. Spaarke funds the transition, so the department makes no upfront investment, and pricing is designed to cost less per unit than doing the same work in-house.",
   } satisfies ByAudience<string>,
   /** Connector labels, one entry per line of the label (owner, 2026-11-22). */
   flows: {
     fee: ["Fixed or", "per-unit fee"],
     services: ["Operations and", "technology"],
     /** Operator to MSO, both views. */
-    owns: ["Owns and runs"],
+    owns: ["Runs"],
     /** Client to MSO, under the fee (both views since 2026-11-22). */
     input: ["Input on staff,", "culture and standards"],
     /** Law firm view only, behind SHOW_NETWORK_VALUE: operator to firm, dashed, centered on the operator. */
@@ -234,7 +234,7 @@ export const structure = {
   operator: {
     eyebrow: "MSO operator · Spaarke",
     title: "Spaarke MSO Operator",
-    sub: "Owns and runs your MSO",
+    sub: "Runs your MSO",
     items: ["Technology and AI platform", "Shared services", "Business process transformation"],
   } satisfies StructureBlock,
   blocks: {
@@ -279,7 +279,7 @@ export const structure = {
         ],
       },
       mso: {
-        eyebrow: "Dedicated MSO · Spaarke-owned",
+        eyebrow: "Dedicated MSO · Run by Spaarke",
         title: "Your firm’s MSO",
         sub: "Your operations, run to your standards",
         items: [
@@ -325,7 +325,7 @@ export const structure = {
         ],
       },
       mso: {
-        eyebrow: "Dedicated MSO · Spaarke-owned",
+        eyebrow: "Dedicated MSO · Run by Spaarke",
         title: "Your department’s MSO",
         sub: "Your operations, run to your standards",
         items: [
@@ -696,9 +696,9 @@ export const network = {
   title: "One operator. A network that gets stronger with every member.",
   /** Handoff 2026-11-22 (notes/mso-operator-network). No equity in either view (owner, 2026-11-22). */
   intro: {
-    firm: "Your firm joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is owned and run by Spaarke on the same platform. As the network grows, each firm gets more from its MSO and can offer more to its clients.",
+    firm: "Your firm joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is run by Spaarke on the same platform. As the network grows, each firm gets more from its MSO and can offer more to its clients.",
     corporate:
-      "Your department joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is owned and run by Spaarke on the same platform. As the network grows, each department and firm gets more from its MSO: more specialists, better playbooks and better terms.",
+      "Your department joins a network, not just a vendor. Every member has its own dedicated MSO, and every MSO is run by Spaarke on the same platform. As the network grows, each department and firm gets more from its MSO: more specialists, better playbooks and better terms.",
   } satisfies ByAudience<string>,
   /** Title in the upper left of the diagram card (owner, 2026-11-22). */
   diagramTitle: "Spaarke MSO Network",
@@ -803,7 +803,7 @@ export const financial = {
  * The MSO value estimate (task 070): the law firm view of the financial
  * section and the /services/estimate page. Reworked to the owner's value page
  * change list (spaarke-value-page-change-list.md, 2026-11-22): the firm's MSO
- * is a wholly owned Spaarke subsidiary, so there is no MSO profit share and
+ * is run by Spaarke, so there is no MSO profit share and
  * no equity figure anywhere; the base case is the cost saving alone. Rows 1
  * to 8, 19 and 20 need securities counsel before launch. "Availability varies
  * by state" is left out of the disclaimers: the owner confirmed the same day
@@ -813,7 +813,7 @@ export const financial = {
 export const estimate = {
   title: "Run leaner, compete on technology, and build equity",
   /** Change list 2026-11-22, rows 24 to 34 (rows 32 to 34 need securities counsel). */
-  lede: "Your firm moves its back office and technology into a dedicated MSO that Spaarke owns and runs. Spaarke funds the transition, and the firm stays fully lawyer-owned.",
+  lede: "Your firm moves its back office and technology into a dedicated MSO that Spaarke runs. Spaarke funds the transition, and the firm stays fully lawyer-owned.",
   presetsLabel: "Start from a typical firm",
   presets: [
     { key: "small", label: "Small firm" },
@@ -872,7 +872,7 @@ export const estimate = {
   structure: {
     title: "The structure",
     caption:
-      "The law firm stays 100% lawyer-owned and keeps the practice of law. Spaarke owns and runs the MSO, which handles everything that is not legal advice.",
+      "The law firm stays 100% lawyer-owned and keeps the practice of law. Spaarke runs the MSO, which handles everything that is not legal advice.",
   },
   details: {
     title: "How the estimate works",
@@ -997,7 +997,7 @@ export const deptEstimate = {
   structure: {
     title: "The structure",
     caption:
-      "The department keeps every legal decision and all privileged work. Spaarke owns and runs the MSO, which handles legal operations and technology under a services agreement. The department owns no part of it.",
+      "The department keeps every legal decision and all privileged work. Spaarke runs the MSO, which handles legal operations and technology under a services agreement. The department owns no part of it.",
   },
   details: {
     title: "How the estimate works",

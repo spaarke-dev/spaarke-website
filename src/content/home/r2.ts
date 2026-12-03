@@ -327,7 +327,7 @@ export const model = {
       n: "03",
       kicker: "Structure",
       title: "A dedicated Management Services Organization",
-      body: "An MSO owned and run by Spaarke under a services agreement. The MSO is the legal structure; managed legal operations is the service it provides.",
+      body: "An MSO run by Spaarke under a services agreement. The MSO is the legal structure; managed legal operations is the service it provides.",
     },
   ],
   boundary:
