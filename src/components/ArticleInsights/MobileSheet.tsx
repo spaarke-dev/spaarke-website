@@ -33,7 +33,11 @@ export function MobileSheet() {
 
   useEffect(() => {
     if (!showing) return;
-    composer.current?.focus();
+    // Not on a touch screen. Focusing the field there opens the keyboard, which
+    // takes half the screen before the reader has asked for it, and on a link
+    // that arrives with a question it covers the answer as it starts to stream.
+    // The reader taps the field when they want to type.
+    if (!window.matchMedia("(pointer: coarse)").matches) composer.current?.focus();
 
     // The article must not scroll under the sheet. Overflow hidden keeps the
     // scroll position, which is what makes closing land the reader back on the
@@ -115,6 +119,7 @@ export function MobileSheet() {
           onAnswerAsk={answerAsk}
           onRetry={retry}
           composerRef={composer}
+          compact
         />
       </div>
     </div>

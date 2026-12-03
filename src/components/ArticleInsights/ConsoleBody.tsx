@@ -35,6 +35,7 @@ export function ConsoleBody({
   onAnswerAsk,
   onRetry,
   composerRef,
+  compact = false,
 }: {
   options: EntryOption[];
   turns: Turn[];
@@ -44,6 +45,8 @@ export function ConsoleBody({
   onAnswerAsk: (id: string) => void;
   onRetry: () => void;
   composerRef: RefObject<HTMLTextAreaElement | null>;
+  /** The phone sheet: a one-line composer, so the answer keeps the screen. */
+  compact?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const lastExchange = useRef<HTMLDivElement | null>(null);
@@ -147,13 +150,14 @@ export function ConsoleBody({
         })}
       </div>
 
-      <div className="border-line shrink-0 border-t px-4 py-3">
+      <div className={`border-line shrink-0 border-t px-4 ${compact ? "py-2" : "py-3"}`}>
         <Composer
           ref={composerRef}
           onSubmit={(question) => onAsk(question, "typed")}
           busy={busy}
+          compact={compact}
           placeholder={exchanges.length === 0 ? "Ask a question" : "Ask a follow-up"}
-          footer={<Disclaimer className="mt-2" />}
+          footer={<Disclaimer className={compact ? "mt-1.5" : "mt-2"} />}
         />
       </div>
     </>

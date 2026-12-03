@@ -1,5 +1,6 @@
 import {
   checkDurableLimits,
+  checkUnverifiedLimits,
   isSessionVerified,
   markSessionVerified,
   LIMITS,
@@ -16,19 +17,32 @@ import type { InsightsErrorCode } from "./stream";
  * per-session counters come last, since they are writes.
  *
  * Nothing here calls the model, and every refusal costs a fraction of a cent.
+ *
+ * **A failed robot check is no longer a refusal on its own.** It was, and a
+ * reader on a phone who arrived from an email link was told the robot check
+ * could not run, which reads as either broken or dangerous. The check fails for
+ * people far more often than it stops anything: it needs Google's script to
+ * load and finish, and phones on slow networks, privacy settings and corporate
+ * proxies all get in the way. So a session that did not pass is let through on
+ * a small allowance of its own (LIMITS.unverifiedPerIpDay, and a daily total
+ * across all addresses), on top of the ordinary per-IP, per-session and spend
+ * limits. A script without a browser gets six questions a day per address
+ * instead of none, and the spend ceiling still bounds everything.
  */
 
 export type GuardDefence =
   | "ceiling"
   | "captcha_required"
   | "captcha_failed"
+  | "unverified_limit"
   | "ip_hour"
   | "ip_day"
   | "session"
   | "counters_error";
 
 export type GuardResult =
-  | { ok: true }
+  /** `verified` is false when the session is on the unverified allowance. */
+  | { ok: true; verified: boolean }
   | {
       ok: false;
       defence: GuardDefence;
@@ -46,12 +60,12 @@ export type GuardResult =
  * would leave the model endpoint open to anything that can post JSON.
  */
 async function verifyCaptcha(token: string): Promise<boolean> {
+  if (!token) return false;
   const secret = process.env.RECAPTCHA_SECRET_KEY;
   if (!secret) {
     console.error("[insights] RECAPTCHA_SECRET_KEY is not set, so the first-question check cannot pass.");
     return false;
   }
-  if (!token) return false;
 
   try {
     const res = await fetch("https://www.google.com/recaptcha/api/siteverify", {
@@ -89,22 +103,28 @@ export async function guardRequest(input: {
       };
     }
 
-    // The captcha gates the first question of a session. Later turns are not
-    // re-gated, which would make a conversation painful, so the verified session
-    // is recorded. Without that record a client could fabricate a history and
-    // skip the check on every request.
+    // The captcha is checked on the first question of a session. Later turns are
+    // not re-checked, which would make a conversation painful, so a verified
+    // session is recorded. Without that record a client could fabricate a history
+    // and claim the verified allowance on every request.
+    let verified: boolean;
     if (input.isFirstTurn) {
-      if (!(await verifyCaptcha(input.captchaToken))) {
+      verified = await verifyCaptcha(input.captchaToken);
+      if (verified) await markSessionVerified(input.sessionId);
+    } else {
+      verified = await isSessionVerified(input.sessionId);
+    }
+    if (!verified) {
+      const unverified = await checkUnverifiedLimits(input.ipHash);
+      if (!unverified.allowed) {
         return {
           ok: false,
-          defence: input.captchaToken ? "captcha_failed" : "captcha_required",
-          code: input.captchaToken ? "CAPTCHA_FAILED" : "CAPTCHA_REQUIRED",
-          status: 400,
+          defence: "unverified_limit",
+          code: "CAPTCHA_REQUIRED",
+          status: 429,
+          detail: `${unverified.scope} limit ${unverified.limit}${input.captchaToken ? ", token failed" : ", no token"}`,
         };
       }
-      await markSessionVerified(input.sessionId);
-    } else if (!(await isSessionVerified(input.sessionId))) {
-      return { ok: false, defence: "captcha_required", code: "CAPTCHA_REQUIRED", status: 400 };
     }
 
     const limits = await checkDurableLimits(input.ipHash, input.sessionId);
@@ -123,7 +143,7 @@ export async function guardRequest(input: {
       };
     }
 
-    return { ok: true };
+    return { ok: true, verified };
   } catch (err) {
     // Fail closed. If the counters cannot be trusted, the spend cannot be
     // bounded, and unmetered spend is worse than a few minutes of downtime.

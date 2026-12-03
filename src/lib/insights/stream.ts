@@ -68,12 +68,12 @@ export const ERROR_COPY: Record<InsightsErrorCode, string> = {
   DISABLED: "The article assistant is not switched on yet.",
   VALIDATION_ERROR: "That question could not be read. Try rewording it.",
   RATE_LIMITED: "That is a lot of questions in a short time. Give it a minute and ask again.",
-  // Shown when the robot check did not produce a token, which is never something
-  // the reader can fix by confirming anything: the check is invisible and runs on
-  // submit. Telling them to confirm was an instruction with no button attached.
+  // Shown only once a browser whose security check did not pass has used up its
+  // small daily allowance (see guard.ts). It says what to do, and avoids the word
+  // "robot", which a reader took to mean the site was broken or unsafe.
   CAPTCHA_REQUIRED:
-    "The check that keeps robots out could not run, so the assistant cannot start. Reloading the page usually works. Ad blockers and strict privacy settings can stop it.",
-  CAPTCHA_FAILED: "That check did not pass. Reload the page and try again.",
+    "The assistant has answered as many questions as it can for this browser today. Reloading the page usually lets it continue, or you can book a conversation with the Spaarke team.",
+  CAPTCHA_FAILED: "The assistant could not continue in this browser. Reloading the page usually works.",
   DAILY_CEILING:
     "The assistant has reached its daily limit and is resting until tomorrow. The article itself is all still here, and you are welcome to get in touch.",
   TIMEOUT: "The answer took too long and was stopped. Asking again usually works.",

@@ -38,6 +38,14 @@ export const LIMITS = {
   perIpDay: 30,
   /** One conversation. Long enough for a real exchange, short enough to bound a script. */
   perSession: 25,
+  /**
+   * Questions from a browser whose robot check did not pass, per IP per day.
+   * Enough for one short conversation from a reader whose phone, network or
+   * privacy settings stopped the check; far too few to be worth scripting.
+   */
+  unverifiedPerIpDay: 6,
+  /** The same across every address, so a script on many addresses is bounded too. */
+  unverifiedPerDay: 200,
 } as const;
 
 /** Counter rows older than this are swept away by the sampled cleanup. */
@@ -45,7 +53,7 @@ const COUNTER_RETENTION_HOURS = 72;
 /** Roughly one request in this many runs the cleanup. */
 const CLEANUP_SAMPLE = 50;
 
-export type Scope = "ip-hour" | "ip-day" | "session" | "global";
+export type Scope = "ip-hour" | "ip-day" | "session" | "global" | "unverified-ip-day" | "unverified-day";
 
 export type LimitDecision =
   | { allowed: true }
@@ -203,6 +211,30 @@ export async function checkDurableLimits(
     });
   }
 
+  return { allowed: true };
+}
+
+/**
+ * Counts a question from a session that did not pass the robot check, against
+ * a small allowance per address and a larger one across all of them. Checked
+ * in addition to the ordinary limits, never instead of them.
+ */
+export async function checkUnverifiedLimits(ipHash: string): Promise<LimitDecision> {
+  const c = getClient();
+  if (!c) throw new Error("STORAGE_ACCOUNT_CONNECTION is not configured");
+  await ensureTable(c);
+
+  const day = utcDay();
+  const secondsLeft = Math.max(Math.ceil((endOfDay().getTime() - Date.now()) / 1000), 60);
+
+  const allCount = await increment(c, "unverified-day", day, 1, endOfDay());
+  if (allCount > LIMITS.unverifiedPerDay) {
+    return { allowed: false, scope: "unverified-day", limit: LIMITS.unverifiedPerDay, retryAfterSeconds: secondsLeft };
+  }
+  const ipCount = await increment(c, "unverified-ip-day", `${ipHash}-${day}`, 1, endOfDay());
+  if (ipCount > LIMITS.unverifiedPerIpDay) {
+    return { allowed: false, scope: "unverified-ip-day", limit: LIMITS.unverifiedPerIpDay, retryAfterSeconds: secondsLeft };
+  }
   return { allowed: true };
 }
 

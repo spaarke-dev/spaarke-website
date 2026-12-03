@@ -191,11 +191,14 @@ async function main() {
   const { guardRequest } = await import("@/lib/insights/guard");
   const guardIp = "selftest-guard";
 
+  // A failed or missing robot check is let through on the unverified allowance,
+  // not refused: the check fails for real readers far more often than it stops
+  // anything. What it must not do is count as verified.
   const noToken = await guardRequest({ ipHash: guardIp, sessionId: "selftestguard1", isFirstTurn: true, captchaToken: "" });
   check(
-    !noToken.ok && noToken.code === "CAPTCHA_REQUIRED",
-    "a first question with no captcha token is refused before the model is called",
-    !noToken.ok ? noToken.defence : "allowed",
+    noToken.ok && noToken.verified === false,
+    "a first question with no captcha token goes ahead on the unverified allowance",
+    noToken.ok ? `verified=${noToken.verified}` : noToken.defence,
   );
 
   const badToken = await guardRequest({
@@ -205,13 +208,13 @@ async function main() {
     captchaToken: "not-a-real-token",
   });
   check(
-    !badToken.ok && (badToken.code === "CAPTCHA_FAILED" || badToken.code === "CAPTCHA_REQUIRED"),
-    "a bad captcha token is refused",
-    !badToken.ok ? badToken.code : "allowed",
+    badToken.ok && badToken.verified === false,
+    "a bad captcha token is not treated as verified",
+    badToken.ok ? `verified=${badToken.verified}` : badToken.code,
   );
 
-  // The bypass this closes: claiming a conversation is already under way to skip
-  // the only turn that is gated.
+  // The bypass this closes: claiming a conversation is already under way to get
+  // the verified allowance without the check.
   const fakeHistory = await guardRequest({
     ipHash: guardIp,
     sessionId: "selftestguardfake",
@@ -219,9 +222,26 @@ async function main() {
     captchaToken: "",
   });
   check(
-    !fakeHistory.ok && fakeHistory.code === "CAPTCHA_REQUIRED",
-    "a fabricated history cannot skip the captcha, because the verified session is recorded",
-    !fakeHistory.ok ? fakeHistory.defence : "allowed",
+    fakeHistory.ok && fakeHistory.verified === false,
+    "a fabricated history does not count as verified, because the verified session is recorded",
+    fakeHistory.ok ? `verified=${fakeHistory.verified}` : fakeHistory.defence,
+  );
+
+  // The allowance runs out. A fresh address, so the earlier calls do not count.
+  const unverifiedIp = `selftest-unverified-${Date.now()}`;
+  let refusedAt = 0;
+  for (let i = 1; i <= LIMITS.unverifiedPerIpDay + 1; i += 1) {
+    const r = await guardRequest({ ipHash: unverifiedIp, sessionId: `selftestunv${i}`, isFirstTurn: true, captchaToken: "" });
+    if (!r.ok) {
+      refusedAt = i;
+      check(r.defence === "unverified_limit" && r.code === "CAPTCHA_REQUIRED", "the refusal names the unverified allowance", r.defence);
+      break;
+    }
+  }
+  check(
+    refusedAt === LIMITS.unverifiedPerIpDay + 1,
+    "unverified questions stop after the daily allowance for one address",
+    `refused on ${refusedAt || "none"}`,
   );
 
   await markSessionVerified("selftestguardok");
@@ -231,7 +251,11 @@ async function main() {
     isFirstTurn: false,
     captchaToken: "",
   });
-  check(verified.ok, "a later turn in a verified session is not re-gated", verified.ok ? "" : verified.defence);
+  check(
+    verified.ok && verified.verified,
+    "a later turn in a verified session is not re-gated and counts as verified",
+    verified.ok ? "" : verified.defence,
+  );
 
   process.env.INSIGHTS_DAILY_CEILING_USD = "0.0001";
   const atCeiling = await guardRequest({

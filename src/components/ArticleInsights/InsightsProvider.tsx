@@ -282,8 +282,14 @@ export function InsightsProvider({
         newAssistantTurn(id),
       ]);
 
-      // The captcha gates the first question of a session. A later turn is not
-      // re-gated, because the endpoint remembers that the session passed.
+      // The captcha runs on the first question of a session. A later turn is not
+      // re-checked, because the endpoint remembers that the session passed.
+      //
+      // When it cannot finish, the question goes ahead without a token. The
+      // endpoint answers it from a small allowance for unverified browsers
+      // (src/lib/insights/guard.ts), so a reader whose phone or network stopped
+      // the check still gets an answer, and is never told about a robot check
+      // they cannot see.
       let captchaToken = "";
       if (history.length === 0 && recaptchaSiteKey && captchaRef.current) {
         try {
@@ -296,16 +302,10 @@ export function InsightsProvider({
           ]);
           captchaToken = token ?? "";
         } catch {
-          // Corporate networks and privacy tools block this, and this audience sits
-          // behind both, so the copy says what to try rather than what failed.
-          updateAssistant(id, (t) =>
-            failTurn(
-              t,
-              "CAPTCHA_FAILED",
-              "The robot check could not run. Ad blockers, privacy extensions and some corporate networks stop it. Reloading the page usually works.",
-            ),
-          );
-          return;
+          captchaToken = "";
+          // Reported under the existing goal, so it shows without a new one in
+          // Plausible. Not shown to the reader: the question still goes ahead.
+          track("Assistant Error", { article_slug: slug ?? "library", code: "CAPTCHA_SKIPPED" });
         }
       }
 
