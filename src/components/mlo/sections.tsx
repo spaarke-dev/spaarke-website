@@ -120,10 +120,13 @@ export function SolvesTable({ dark }: { dark?: boolean }) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Dark band. `diagram` is the structure diagram, shown with "One operator,
- * many firms" in the law firm view only (no MSO structure for departments).
+ * Dark band. `diagram` is the structure diagram. Home: shown with "One
+ * operator, many firms" in the law firm view only, after the data block.
+ * /services (`placement="services"`): shown in both views (the department
+ * diagram has two columns and no entity box), between the line we hold and
+ * the data block.
  */
-export function ModelBody({ diagram }: { diagram?: ReactNode }) {
+export function ModelBody({ diagram, placement = "home" }: { diagram?: ReactNode; placement?: "home" | "services" }) {
   const { audience } = useAudience();
   const firm = audience === "firm";
   const table = mloModel.table[audience];
@@ -181,6 +184,8 @@ export function ModelBody({ diagram }: { diagram?: ReactNode }) {
         </div>
       ) : null}
 
+      {placement === "services" && diagram ? <div className="mt-12">{diagram}</div> : null}
+
       <div className="mt-10">
         <div className={cx(card(true), "p-6 sm:p-7")}>
           <h3 className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">{mloModel.dataTitle}</h3>
@@ -195,7 +200,7 @@ export function ModelBody({ diagram }: { diagram?: ReactNode }) {
         </div>
       </div>
 
-      {firm && diagram ? (
+      {placement === "home" && firm && diagram ? (
         <div className="mt-12">
           <h3 className="font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.01em]">{mloModel.operator.title}</h3>
           <p className="text-fg-mid mt-3 max-w-3xl text-[16px] leading-relaxed">{mloModel.operator.body}</p>

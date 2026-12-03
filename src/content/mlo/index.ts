@@ -341,7 +341,7 @@ export const financialCard = {
 export const valueCards = {
   network: {
     title: "Share in the network’s growth",
-    body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement.",
+    body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement. You do not only cut cost: you own part of the platform your firm runs on.",
   },
 };
 
@@ -463,4 +463,92 @@ export const whatIsMlo = {
     corporate:
       "Managed Legal Operations (MLO) is how the service runs: the technology, people and process behind your legal function, everything other than the legal judgment. The platform can run in your own Microsoft environment. Your lawyers keep every legal decision.",
   } satisfies ByAudience<string>,
+};
+
+/* ------------------------------------------------------------------ */
+/* Managed Operations page (/services), 2026-12-03                     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Block 2, "What Spaarke does, and the value": the What is Spaarke text
+ * (src/content/home/r2.ts), the MLO definition above, then these points.
+ */
+export const whatSpaarkeDoes = {
+  id: "what-is-mlo",
+  eyebrow: "What Spaarke does",
+  points: {
+    firm: [
+      "Your firm stays 100% lawyer-owned.",
+      "Your non-legal operations move into a dedicated MSO run by Spaarke.",
+      "The fee is fixed or per-unit, benchmarked to fair market value, and never tied to your legal fees. Attorneys review all AI output.",
+    ],
+    corporate: [
+      "Your lawyers keep legal judgment, privileged work and every decision about outside counsel.",
+      "Spaarke’s platform and operations team run the operations around them.",
+      "The fee is fixed or per-unit. Your lawyers review all AI output.",
+    ],
+  } satisfies ByAudience<string[]>,
+};
+
+/** Block 3 on /services: headline and closing line for both audiences. */
+export const whyMloNow = {
+  id: "why-now",
+  eyebrow: "Why MLO, why now",
+  title: "The economics of legal are being rewritten.",
+  close: "The firms and teams that win will not just buy AI tools. They will redesign how legal is operated.",
+};
+
+export type SolveStep = { title: string; body: string; link?: { label: string; href: string } };
+
+/** Block 4 on /services: three steps above the solves table. */
+export const solveSteps: ByAudience<SolveStep[]> = {
+  firm: [
+    { title: "The platform.", body: "One system of record and AI for the work, in the tools your lawyers already use." },
+    {
+      title: "The redesign.",
+      body: "Legal engineers work alongside your team, using the Spaarke Method, to redo each workflow on the platform.",
+      link: { label: "Read the Spaarke Method", href: "/why-spaarke/the-spaarke-method" },
+    },
+    { title: "The operation.", body: "Your dedicated MSO’s team runs it day to day to agreed service levels, and improves it each year." },
+  ],
+  corporate: [
+    {
+      title: "The platform.",
+      body: "One system of record and AI for the work, in the tools your team already uses. It can run in your own Microsoft environment.",
+    },
+    {
+      title: "The redesign.",
+      body: "Legal engineers work alongside your team, using the Spaarke Method, to redo each workflow on the platform.",
+      link: { label: "Read the Spaarke Method", href: "/why-spaarke/the-spaarke-method" },
+    },
+    { title: "The operation.", body: "Spaarke’s operations team runs it day to day to agreed service levels, and improves it each year." },
+  ],
+};
+
+export type Comparison = { head: [string, string]; rows: [string, string, string][]; line: string };
+
+/** Block 7 on /services: Spaarke MLO against an ALSP or legal managed services. */
+export const comparison: ByAudience<Comparison> = {
+  firm: {
+    head: ["Spaarke MLO", "ALSP or legal managed services"],
+    rows: [
+      ["What it is", "The technology, people and process that run your operations", "People and technology performing legal tasks"],
+      ["Who does the legal work", "Your lawyers, always", "Typically the provider takes on the work"],
+      ["What it does for your firm", "Makes your team able to do more of its own work", "Takes work from your team"],
+      ["Technology", "One platform and system of record, leading the service", "The provider’s tools"],
+      ["Pricing", "Fixed or per-unit", "Typically by task, hour or team"],
+    ],
+    line: "ALSPs take on your work. We make your team able to do more of it.",
+  },
+  corporate: {
+    head: ["Spaarke MLO", "Legal managed services or ALSP"],
+    rows: [
+      ["What it is", "The technology, people and process behind your legal function", "People and technology performing legal tasks"],
+      ["Who does the legal work", "Your lawyers, always", "Typically the provider takes on the work"],
+      ["What it does for your team", "Makes your team able to do more of its own work", "Takes work from your team"],
+      ["Record of the work", "One governed record the business can see", "The provider’s systems"],
+      ["Pricing", "Fixed or per-unit", "Typically by task, hour or team"],
+    ],
+    line: "Managed services perform work for you. We run the operations around your team, and legal judgment and legal work stay with you.",
+  },
 };
