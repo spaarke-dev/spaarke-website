@@ -231,6 +231,11 @@ export async function POST(request: NextRequest) {
       await flushTelemetry();
       return errorResponse(guard.code, guard.status, guard.headers);
     }
+    // Let through on the small allowance for a browser whose robot check did not
+    // pass. Counted, so a rise here is visible before it reaches the ceiling.
+    if (!guard.verified) {
+      trackEvent("insights.unverified", { slug: articleSlug ?? "none", turns: String(history.length) });
+    }
   }
 
   const client = foundryClient(config);
