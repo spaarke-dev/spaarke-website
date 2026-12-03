@@ -11,14 +11,18 @@ import {
 import DesignPartnerForm from "@/components/DesignPartnerForm";
 import { OverviewDownload } from "@/components/OverviewDownload";
 import { SlideStrip } from "@/components/SlideStrip";
+import {
+  DESIGN_PARTNER_CONTRIBUTE as CONTRIBUTE,
+  DESIGN_PARTNER_DESCRIPTION,
+  DESIGN_PARTNER_RECEIVE as RECEIVE,
+} from "@/content/design-partners";
 
 // Dynamic for the same reason as /access-request: the reCAPTCHA site key is an
 // app setting read at request time, not a build-time value.
 export const dynamic = "force-dynamic";
 
 const TITLE = "Design Partner Program";
-const DESCRIPTION =
-  "Spaarke design partners are legal operations leaders in law departments and law firms who shape the product while we build it, with early access and free use of Spaarke.";
+const DESCRIPTION = DESIGN_PARTNER_DESCRIPTION;
 const OG_IMAGE = {
   url: "/design-partners/og.png",
   width: 1200,
@@ -45,18 +49,6 @@ export const metadata: Metadata = {
 // Spaarke spectral palette, as under the /contact and /access-request headlines.
 const SPECTRAL_GRADIENT =
   "linear-gradient(90deg, #000BFF 0%, #00F7FF 14%, #1AFF00 28%, #8CFF00 42%, #DBFF00 56%, #FFD200 70%, #FF9400 85%, #FF4600 100%)";
-
-const CONTRIBUTE = [
-  "Product direction: which decisions matter most to your legal operation, and which to address first.",
-  "Functional requirements: how the work runs today, the rules it follows, and what a useful answer looks like.",
-  "Feedback from the people who will use the platform, as each capability is built.",
-];
-
-const RECEIVE = [
-  "A direct say in the direction of the product.",
-  "Early access to new capabilities, before general release.",
-  "Free access to Spaarke.",
-];
 
 export default function DesignPartners() {
   return (

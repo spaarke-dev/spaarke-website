@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Button, PageHeader, Shell, Slab } from "@/components/primitives";
 import { AskAiCard } from "@/components/AskAiCard";
+import { McpConnectorCard } from "@/components/McpConnectorCard";
+import { siteUrl } from "@/lib/ask-ai";
 
 const TITLE = "Learn more about Spaarke";
 const DESCRIPTION =
@@ -32,6 +34,9 @@ export default function AskPage() {
           </a>
           . You can also paste that link into any assistant that reads web pages.
         </p>
+        <div id="connector" className="border-line bg-surface mt-12 max-w-2xl scroll-mt-32 rounded-lg border p-6 shadow-sm md:p-8">
+          <McpConnectorCard url={`${siteUrl()}/mcp`} />
+        </div>
         <div className="mt-10 flex flex-wrap gap-4">
           <Button variant="primary" href="/meet">
             Book a meeting

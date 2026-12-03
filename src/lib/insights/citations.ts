@@ -1,4 +1,5 @@
 import { allArticles, articleBySlug } from "@/lib/corpus";
+import { GUIDE_SECTIONS, GUIDE_SHORT_TITLE, GUIDE_SLUG, guideSection } from "@/lib/working-with-spaarke";
 import {
   MARKER_PATTERNS,
   type CitationRef,
@@ -47,6 +48,25 @@ function loosen(anchor: string): string {
  * real and the citation fails.
  */
 export function verifyCitation(ref: CitationRef): VerifiedCitation {
+  // The Working with Spaarke guide is not an article: each of its sections
+  // points at the site page that states it.
+  if (ref.slug === GUIDE_SLUG) {
+    const section = ref.anchor ? guideSection(ref.anchor) : GUIDE_SECTIONS[0];
+    if (!section) return { ref, verdict: "unknown-anchor", corrected: false, citation: null };
+    return {
+      ref,
+      verdict: "verified",
+      corrected: false,
+      citation: {
+        slug: GUIDE_SLUG,
+        title: GUIDE_SHORT_TITLE,
+        heading: ref.anchor ? section.heading : "",
+        anchor: ref.anchor ? section.anchor : undefined,
+        href: section.path,
+      },
+    };
+  }
+
   const article = articleBySlug(ref.slug);
 
   const asCitation = (

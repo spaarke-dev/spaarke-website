@@ -60,7 +60,7 @@ export const FOLLOW_UPS = [
   "What is Legal Operations Intelligence?",
   "How does Spaarke work inside Microsoft 365?",
   "How does Spaarke keep our data and AI governed?",
-  "What does getting started look like?",
+  "How do we buy Spaarke, and how does pricing work?",
   "How is Spaarke different from other legal AI tools?",
 ] as const;
 
