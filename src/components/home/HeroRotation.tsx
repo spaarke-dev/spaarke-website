@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import Image from "next/image";
+import { TILTED } from "@/components/services/HeroMedia";
 
 export type RotationClip = {
   src: string;
@@ -37,18 +38,30 @@ function useReducedMotion() {
  * Only the previous (fading out), current and next clip are in the page, so
  * a visitor downloads one clip ahead rather than the whole list. With
  * reduced motion the first clip's poster stays still. If clips fail to load
- * they are skipped; if none can play, the fallback photo shows.
+ * they are skipped; if none can play, the fallback photo (or `fallback`) shows.
+ *
+ * The Platform hero (2026-12-03) passes `tilt`, so each clip plays on the
+ * tilted screen, and `start`, the clip the server picked for this load.
  */
 export function HeroRotation({
   clips,
   fallbackImage,
   fallbackFocus,
+  fallback,
+  start = 0,
+  tilt = false,
 }: {
   clips: RotationClip[];
-  fallbackImage: string;
+  fallbackImage?: string;
   fallbackFocus?: string;
+  /** Shown instead of the fallback photo when no clip can play. */
+  fallback?: ReactNode;
+  /** The clip to open on. */
+  start?: number;
+  /** Play each clip on the tilted screen of the Platform hero. */
+  tilt?: boolean;
 }) {
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => (start >= 0 && start < clips.length ? start : 0));
   const still = useReducedMotion();
   const [failed, setFailed] = useState<Set<number>>(() => new Set());
   const refs = useRef(new Map<number, HTMLVideoElement>());
@@ -86,6 +99,7 @@ export function HeroRotation({
   }, [active, still, allFailed, clips, n]);
 
   if (allFailed) {
+    if (fallback !== undefined || !fallbackImage) return <>{fallback ?? null}</>;
     return (
       <div className="absolute inset-0">
         <Image src={fallbackImage} alt="" fill priority sizes="100vw" className="object-cover" style={{ objectPosition: fallbackFocus }} />
@@ -98,7 +112,7 @@ export function HeroRotation({
     if (i === active) setActive((a) => (a + 1) % n);
   };
 
-  const shown = still ? [0] : [...new Set([(active - 1 + n) % n, active, (active + 1) % n])];
+  const shown = still ? [active] : [...new Set([(active - 1 + n) % n, active, (active + 1) % n])];
 
   return (
     <div className="absolute inset-0">
@@ -116,8 +130,9 @@ export function HeroRotation({
             playsInline
             loop={n === 1}
             preload={i === active || i === (active + 1) % n ? "auto" : "none"}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={tilt ? "absolute h-auto object-cover" : "absolute inset-0 h-full w-full object-cover"}
             style={{
+              ...(tilt ? TILTED : null),
               objectPosition: clip.focus ?? "50% 50%",
               opacity: i === active ? 1 : 0,
               transition: `opacity ${FADE_MS}ms ease`,

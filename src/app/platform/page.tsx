@@ -2,12 +2,11 @@ import type { Metadata } from "next";
 import { InsightsProvider } from "@/components/ArticleInsights";
 import { platformOptions } from "@/lib/insights/questions";
 import { preconnect, preload } from "react-dom";
-import { HeroMedia } from "@/components/services/HeroMedia";
+import { HeroRotation } from "@/components/home/HeroRotation";
 import { platformHeroMedia } from "@/content/platform/hero";
 import { Button, Eyebrow } from "@/components/primitives";
 import { DeploymentModels } from "@/components/sections";
 import {
-  DecisionIntelligence,
   HowItWorks,
   PlatformClosingR2,
   PlatformHeroHeadline,
@@ -29,7 +28,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Platform",
   description:
-    "The Spaarke Legal Operations Intelligence platform: one model of legal work, Legal IQ and governed actions, with Matter Management, Documents & Email, Collaboration, AI & Automation, and Spend & Performance, in the AI platform your organization chooses.",
+    "The Spaarke Legal Operations Intelligence platform: one model of legal work, Legal IQ and governed actions, with Matter Management, Decision Intelligence, Documents & Email, Collaboration, AI & Automation, and Spend & Performance, in the AI platform your organization chooses.",
 };
 
 /** A random backdrop loop for this request (a different one on each load, like the Services hero). */
@@ -57,7 +56,7 @@ export default async function Platform({ searchParams }: Props) {
   const body = (
     <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
       {/* Hero: a loop of the product itself on a tilted screen at the right
-          (one of seven, picked per request), washed into the light page
+          (all seven in turn, from one picked per request), washed into the light page
           behind the headline. If no loop can play, the hero is the plain
           page color. */}
       <section
@@ -75,11 +74,12 @@ export default async function Platform({ searchParams }: Props) {
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-0"
         >
-          <HeroMedia
-            clip={heroClip}
-            media={platformHeroMedia}
-            tilt
-          />
+          {/* All seven loops in turn on the tilted screen (2026-12-03),
+              starting with the one picked for this load. If none can play,
+              the hero is the plain page color. */}
+          <div className="absolute inset-0 lg:left-auto lg:w-[68%]">
+            <HeroRotation clips={videos} start={heroClip ?? 0} tilt fallback={null} />
+          </div>
           {/* Phones and tablets: the loop sits behind the text, so fade it evenly. */}
           <div
             className="absolute inset-0 lg:hidden"
@@ -129,14 +129,13 @@ export default async function Platform({ searchParams }: Props) {
         </div>
       </section>
 
-      {/* Platform page instructions (2026-12-03), 12 blocks in order.
+      {/* Platform page instructions (2026-12-03); Decision Intelligence is a module.
           Copy: src/content/platform/r2.ts. */}
       <WhatSpaarkeDoes />
       <WhyPlatform />
       <HowItWorks />
       <PlatformModules />
       <SpaarkeAi />
-      <DecisionIntelligence />
       <YourData />
       <DeploymentModels />
       <TwoWays />

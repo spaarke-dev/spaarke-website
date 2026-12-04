@@ -83,6 +83,11 @@ const platformMenu: NavMenu = {
           description: "Matters, briefings and tasks",
         },
         {
+          label: "Decision Intelligence",
+          href: "/platform#decision-intelligence",
+          description: "Worklist, policy rules and decision records",
+        },
+        {
           label: "Documents & Email",
           href: "/platform#documents-email",
           description: "Every document and email on the record",

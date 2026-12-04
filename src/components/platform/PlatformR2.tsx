@@ -7,7 +7,6 @@
  * Law Firm | Corporate switch, so the page renders inside an AudienceProvider.
  */
 import type { CSSProperties, ReactNode } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
@@ -15,7 +14,6 @@ import { Capabilities } from "@/components/sections/Capabilities";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   capabilitiesHead,
-  decisionIntelligence,
   howItWorks,
   moduleLinks,
   platformCapabilities,
@@ -282,7 +280,7 @@ export function HowItWorks() {
 
         <div className="mt-10">
           <Eyebrow>{h.modulesLabel}</Eyebrow>
-          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {moduleLinks[audience].map((m) => (
               <li key={m.id}>
                 <a
@@ -361,48 +359,6 @@ export function SpaarkeAi() {
             </ArrowLink>
           ))}
         </div>
-      </Shell>
-    </Band>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 7. Decision Intelligence                                            */
-/* ------------------------------------------------------------------ */
-
-export function DecisionIntelligence() {
-  const d = decisionIntelligence;
-  return (
-    <Band id={d.id} tone="light" className="!bg-white">
-      <Shell>
-        <div className="max-w-4xl">
-          <Heading level={2} className="text-balance">
-            {d.title}
-          </Heading>
-          <Lede className="mt-6 max-w-3xl">{d.body}</Lede>
-        </div>
-        <div className="mt-12 grid grid-cols-1 gap-8 md:grid-cols-2">
-          {d.panels.map((p) => (
-            <figure key={p.title} className="m-0 flex flex-col gap-4">
-              <div className="border-line-strong overflow-hidden rounded-2xl border bg-white shadow-[0_8px_30px_rgba(63,95,217,0.10)]">
-                <Image
-                  src={p.image.src}
-                  width={p.image.width}
-                  height={p.image.height}
-                  alt={p.image.alt}
-                  sizes="(min-width: 768px) 50vw, 100vw"
-                  className="aspect-[3/2] h-auto w-full object-cover object-left-top"
-                />
-              </div>
-              <figcaption className="text-fg-mid text-[16px] leading-relaxed">
-                <b className="text-fg font-semibold">{p.title}</b> {p.caption}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-        <p className="text-fg mt-10 max-w-3xl border-l-2 py-1 pl-5 text-lg font-medium leading-relaxed" style={{ borderColor: BLUE }}>
-          {d.line}
-        </p>
       </Shell>
     </Band>
   );
