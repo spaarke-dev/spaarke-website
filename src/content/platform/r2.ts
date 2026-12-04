@@ -22,20 +22,21 @@ export const platformHero = {
     firm: ["The platform that runs your firm.", "Everything except the lawyering."],
     corporate: ["The platform behind your legal function.", "Faster for the business. Controlled by legal."],
   } satisfies ByAudience<[string, string]>,
-  primaryCta: { label: "Start a conversation", href: "/meet" },
-  secondaryCta: { label: "See how it works", href: "#how-it-works" },
-};
-
-/** Block 2, straight after the hero. */
-export const whatSpaarkeDoes = {
-  id: "what-spaarke-does",
-  eyebrow: "What Spaarke does",
-  title: "Technology that runs the operations of legal.",
-  body: {
+  /** Under the headline, as on the Managed Operations hero (2026-12-03). */
+  sub: {
     firm: "The technology at the center of Managed Legal Operations: one system of record for your firm’s work, with AI that runs in the tools your lawyers already use.",
     corporate:
       "The technology at the center of Managed Legal Operations: one system of record for your department’s work, with AI that runs in the tools your team already uses.",
   } satisfies ByAudience<string>,
+  primaryCta: { label: "Start a conversation", href: "/meet" },
+  secondaryCta: { label: "See how it works", href: "#how-it-works" },
+};
+
+/** Block 2, straight after the hero. Its body is the hero's sub-line. */
+export const whatSpaarkeDoes = {
+  id: "what-spaarke-does",
+  eyebrow: "What Spaarke does",
+  title: "Technology that runs the operations of legal.",
   values: [
     "Connected to the systems you already use. Each stays the record for its own data.",
     "AI in the tools you choose, working from the same grounded data and rules. AI proposes, people confirm, and every action is logged.",

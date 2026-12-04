@@ -112,30 +112,35 @@ function Check({ dark }: { dark?: boolean }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 1. Hero headline: two lines, dark then grey, by audience            */
+/* 1. Hero headline (two lines, dark then grey) and sub, by audience  */
 /* ------------------------------------------------------------------ */
 
 export function PlatformHeroHeadline() {
   const { audience } = useAudience();
   const [first, second] = platformHero.headline[audience];
   return (
-    <h1
-      className="font-display mt-6 text-balance"
-      style={{
-        fontSize: "clamp(42px, 4.6vw, 76px)",
-        lineHeight: 1.02,
-        letterSpacing: "-0.025em",
-        fontWeight: 600,
-        color: "#0a0a0a",
-        // Wraps inside the left half, clear of the product loop at the right.
-        maxWidth: "10em",
-      }}
-    >
-      <Flip as="span" className="block">
-        <span className="block">{first}</span>
-        <span className="text-fg-mid block">{second}</span>
+    <>
+      <h1
+        className="font-display mt-6 text-balance"
+        style={{
+          fontSize: "clamp(42px, 4.6vw, 76px)",
+          lineHeight: 1.02,
+          letterSpacing: "-0.025em",
+          fontWeight: 600,
+          color: "#0a0a0a",
+          // Wraps inside the left half, clear of the product loop at the right.
+          maxWidth: "10em",
+        }}
+      >
+        <Flip as="span" className="block">
+          <span className="block">{first}</span>
+          <span className="text-fg-mid block">{second}</span>
+        </Flip>
+      </h1>
+      <Flip className="mt-8 max-w-xl">
+        <Lede>{platformHero.sub[audience]}</Lede>
       </Flip>
-    </h1>
+    </>
   );
 }
 
@@ -144,12 +149,11 @@ export function PlatformHeroHeadline() {
 /* ------------------------------------------------------------------ */
 
 export function WhatSpaarkeDoes() {
-  const { audience } = useAudience();
   const w = whatSpaarkeDoes;
   return (
     <Band id={w.id} tone="light" style={SOFT_BLUE}>
       <Shell>
-        <SectionHead eyebrow={w.eyebrow} title={w.title} intro={<Flip as="span">{w.body[audience]}</Flip>} />
+        <SectionHead eyebrow={w.eyebrow} title={w.title} />
         <ol className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
           {w.values.map((v, i) => (
             <li key={v} className="flex flex-col gap-3 rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white p-6">
