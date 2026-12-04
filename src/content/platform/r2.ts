@@ -5,7 +5,7 @@
  * section, and the page offers both ways to buy.
  *
  * Platform page instructions (2026-12-03): hero, what Spaarke does, why a
- * platform, how it works, modules (six, with Decision Intelligence), Spaarke
+ * platform, how it works, modules (six, Decision Intelligence second), Spaarke
  * AI, your data, deployment, two ways to work with Spaarke, the network,
  * closing. Slots typed ByAudience change with the Law Firm |
  * Corporate switch; the rest is the same for both.
@@ -192,7 +192,7 @@ const FIRM_COPY: ModuleCopy = {
 };
 
 /**
- * The sixth module, after AI & Automation. Screenshots: the Worklist (platform
+ * The second module, after Case / Matter Management. Screenshots: the Worklist (platform
  * hero loop 6), a policy rule in Ontology admin, and the Confirm step of
  * Decide invoice (loop 7).
  */
@@ -237,7 +237,7 @@ function modules(extra: ModuleCopy): Capability[] {
       .filter((f): f is Capability["features"][number] => Boolean(f))
       .map((f) => ({ ...f, ...RENAME[f.id], ...(VIDEOS[f.id] ? { video: VIDEOS[f.id] } : {}) })),
   }));
-  const at = list.findIndex((c) => c.id === "ai-automation") + 1;
+  const at = list.findIndex((c) => c.id === "matter-management") + 1;
   return [...list.slice(0, at), DECISION_INTELLIGENCE, ...list.slice(at)];
 }
 
