@@ -7,7 +7,6 @@ import { platformHeroMedia } from "@/content/platform/hero";
 import { Button, Eyebrow } from "@/components/primitives";
 import { DeploymentModels } from "@/components/sections";
 import {
-  DecisionIntelligence,
   HowItWorks,
   PlatformClosingR2,
   PlatformHeroHeadline,
@@ -29,7 +28,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Platform",
   description:
-    "The Spaarke Legal Operations Intelligence platform: one model of legal work, Legal IQ and governed actions, with Matter Management, Documents & Email, Collaboration, AI & Automation, and Spend & Performance, in the AI platform your organization chooses.",
+    "The Spaarke Legal Operations Intelligence platform: one model of legal work, Legal IQ and governed actions, with Matter Management, Documents & Email, Collaboration, AI & Automation, Decision Intelligence, and Spend & Performance, in the AI platform your organization chooses.",
 };
 
 /** A random backdrop loop for this request (a different one on each load, like the Services hero). */
@@ -129,14 +128,13 @@ export default async function Platform({ searchParams }: Props) {
         </div>
       </section>
 
-      {/* Platform page instructions (2026-12-03), 12 blocks in order.
+      {/* Platform page instructions (2026-12-03); Decision Intelligence is a module.
           Copy: src/content/platform/r2.ts. */}
       <WhatSpaarkeDoes />
       <WhyPlatform />
       <HowItWorks />
       <PlatformModules />
       <SpaarkeAi />
-      <DecisionIntelligence />
       <YourData />
       <DeploymentModels />
       <TwoWays />

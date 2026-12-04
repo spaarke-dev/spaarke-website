@@ -4,14 +4,18 @@
  * platform with governed actions, Microsoft is named only in the deployment
  * section, and the page offers both ways to buy.
  *
- * Platform page instructions (2026-12-03), 12 blocks: hero, what Spaarke
- * does, why a platform, how it works, modules, Spaarke AI, Decision
- * Intelligence, your data, deployment, two ways to work with Spaarke, the
- * network, closing. Slots typed ByAudience change with the Law Firm |
+ * Platform page instructions (2026-12-03): hero, what Spaarke does, why a
+ * platform, how it works, modules (six, with Decision Intelligence), Spaarke
+ * AI, your data, deployment, two ways to work with Spaarke, the network,
+ * closing. Slots typed ByAudience change with the Law Firm |
  * Corporate switch; the rest is the same for both.
  */
 import { capabilitiesContent, type Capability } from "@/content/home/capabilities";
 import type { ByAudience } from "@/components/services/audience-types";
+
+import aiMonitoring from "../../../resources/screenshots/decision-intelligence/ai-powered-monitoring-light.png";
+import policyRules from "../../../resources/screenshots/decision-intelligence/policy-rules-light.png";
+import decisionHistory from "../../../resources/screenshots/decision-intelligence/decision-history-light.png";
 
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 
@@ -124,15 +128,15 @@ export const howItWorks = {
     items: ["Document management", "E-billing", "Contracts", "Practice management", "Email and Teams", "Finance"],
     note: "Each system stays the record for what it holds. Where a team has no system for the work, Spaarke supplies the record.",
   },
-  modulesLabel: "Five capability modules on one model",
+  modulesLabel: "Six capability modules on one model",
   reading: { label: "The Legal Operations Intelligence Ontology", href: "/why-spaarke/legal-operations-ontology" },
 };
 
 export const capabilitiesHead = {
   eyebrow: "Capabilities",
-  title: "Five modules, one record.",
+  title: "Six modules, one record.",
   intro:
-    "Every module works from the same model, so a matter carries its documents, emails, tasks, workspace, budget and counsel performance with it.",
+    "Every module works from the same model, so a matter carries its documents, emails, tasks, workspace, budget, counsel performance and decisions with it.",
 };
 
 /**
@@ -187,8 +191,44 @@ const FIRM_COPY: ModuleCopy = {
   },
 };
 
+/**
+ * The sixth module, after AI & Automation. Screenshots: the Worklist (platform
+ * hero loop 6), a policy rule in Ontology admin, and the Confirm step of
+ * Decide invoice (loop 7).
+ */
+const DECISION_INTELLIGENCE: Capability = {
+  id: "decision-intelligence",
+  name: "Decision Intelligence",
+  description:
+    "Rules your team sets turn what Spaarke finds into decisions for the right person, and each decision is kept with its evidence.",
+  tagline: "So every decision has a reason, and the reason stays on file.",
+  features: [
+    {
+      id: "ai-monitoring",
+      name: "AI-powered monitoring",
+      description:
+        "Spaarke watches matters, invoices and correspondence, and gathers what needs a decision into one worklist, with a summary of what is due.",
+      screenshot: { image: aiMonitoring, alt: "The Spaarke Worklist: items to decide and to do, with a summary written by the assistant" },
+    },
+    {
+      id: "policy-rules",
+      name: "Policy rules signal decisions",
+      description:
+        "Your team sets each rule in plain language: what to watch for, what the message says, and which actions to offer. Every rule shows how often it fires and how often people act on it.",
+      screenshot: { image: policyRules, alt: "A Spaarke policy rule: its condition, wording, decision plan and action rate" },
+    },
+    {
+      id: "decision-history",
+      name: "Actions provide decision history",
+      description:
+        "Each action records what was decided, the evidence behind it, and who approved it. The history stays with the work, so the next reviewer starts from what was already decided.",
+      screenshot: { image: decisionHistory, alt: "A Spaarke decision record: the decision, the amounts and the line decisions, before it is recorded" },
+    },
+  ],
+};
+
 function modules(extra: ModuleCopy): Capability[] {
-  return capabilitiesContent.capabilities.map((cap) => ({
+  const list = capabilitiesContent.capabilities.map((cap) => ({
     ...cap,
     ...MODULE_COPY[cap.id],
     ...extra[cap.id],
@@ -197,6 +237,8 @@ function modules(extra: ModuleCopy): Capability[] {
       .filter((f): f is Capability["features"][number] => Boolean(f))
       .map((f) => ({ ...f, ...RENAME[f.id], ...(VIDEOS[f.id] ? { video: VIDEOS[f.id] } : {}) })),
   }));
+  const at = list.findIndex((c) => c.id === "ai-automation") + 1;
+  return [...list.slice(0, at), DECISION_INTELLIGENCE, ...list.slice(at)];
 }
 
 export const platformCapabilities: ByAudience<Capability[]> = {
@@ -247,26 +289,6 @@ export const spaarkeAi = {
     { label: "What Attorneys Need to Know About AI Architecture", href: "/why-spaarke/what-attorneys-need-to-know-about-ai" },
     { label: "Microsoft Is Now the Platform for Legal AI", href: "/why-spaarke/microsoft-is-now-the-platform-for-legal-ai" },
   ],
-};
-
-/** Block 7, directly after Spaarke AI. Stills from the platform hero loops 6 and 7. */
-export const decisionIntelligence = {
-  id: "decision-intelligence",
-  title: "Decision Intelligence.",
-  body: "AI proposes. People decide. Every decision is recorded.",
-  panels: [
-    {
-      title: "The Worklist.",
-      caption: "The actions and decisions waiting on you, in one place, with the context to decide.",
-      image: { src: "/platform/decision-intelligence/worklist.jpg", width: 924, height: 616, alt: "The Spaarke Worklist" },
-    },
-    {
-      title: "Decision records.",
-      caption: "What was decided, the evidence behind it, and who approved it.",
-      image: { src: "/platform/decision-intelligence/decision-record.jpg", width: 1013, height: 663, alt: "A Spaarke decision record" },
-    },
-  ],
-  line: "The record stays if the AI model changes.",
 };
 
 /** Block 8. */

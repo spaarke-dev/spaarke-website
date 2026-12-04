@@ -98,6 +98,11 @@ const platformMenu: NavMenu = {
           description: "Summaries, AI platforms and playbooks",
         },
         {
+          label: "Decision Intelligence",
+          href: "/platform#decision-intelligence",
+          description: "Worklist, policy rules and decision records",
+        },
+        {
           label: "Spend & Performance",
           href: "/platform#spend-performance",
           description: "Budgets, invoices and counsel metrics",
