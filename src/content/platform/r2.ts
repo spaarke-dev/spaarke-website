@@ -16,6 +16,7 @@ import type { ByAudience } from "@/components/services/audience-types";
 import aiMonitoring from "../../../resources/screenshots/decision-intelligence/ai-powered-monitoring-light.png";
 import policyRules from "../../../resources/screenshots/decision-intelligence/policy-rules-light.png";
 import decisionHistory from "../../../resources/screenshots/decision-intelligence/decision-history-light.png";
+import decideLine from "../../../resources/screenshots/platform/decide-line.png";
 
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 
@@ -36,59 +37,103 @@ export const platformHero = {
   secondaryCta: { label: "See how it works", href: "#how-it-works" },
 };
 
-/** Block 2, straight after the hero. Its body is the hero's sub-line. */
+export interface ValueCard {
+  label: string;
+  lead: string;
+  body: string;
+  visual: "connect" | "decide" | "run";
+}
+
+/**
+ * Block 2, straight after the hero. A three-part promise, one part per card,
+ * in the hero's dark-then-grey treatment.
+ */
 export const whatSpaarkeDoes = {
   id: "what-spaarke-does",
   eyebrow: "What Spaarke does",
-  title: "Technology that runs the operations of legal.",
-  values: [
-    "Connected to the systems you already use. Each stays the record for its own data.",
-    "AI in the tools you choose, working from the same grounded data and rules. AI proposes, people confirm, and every action is logged.",
-    "Hosted by Spaarke, or run in your own Microsoft 365 environment.",
-  ],
+  /** One beat per line, one per card: the first two dark, the last in grey. */
+  title: ["Connect your systems.", "Put AI to work.", "Run it your way."] as [string, string, string],
+  cards: [
+    {
+      label: "Connect",
+      lead: "Your systems, one view.",
+      body: "Spaarke links document management, email, billing and finance, so the whole matter is in one place. Nothing you rely on is replaced.",
+      visual: "connect",
+    },
+    {
+      label: "Decide",
+      lead: "AI proposes. People decide.",
+      body: "AI works in the tools you choose, on your own data and rules. Every action is logged with its evidence and who approved it.",
+      visual: "decide",
+    },
+    {
+      label: "Run",
+      lead: "Yours to host, or ours to run.",
+      body: "Hosted by Spaarke or in your own Microsoft 365 environment. Or let Spaarke run the operations for you.",
+      visual: "run",
+    },
+  ] satisfies ValueCard[],
+  decideImage: { image: decideLine, alt: "A Spaarke invoice line: the AI flags a timekeeper not on the roster, and the reviewer decides to accept, reduce or disallow" },
 };
 
-export interface WhyCard {
-  title: string;
-  body: string;
+export interface WhyStat {
+  figure: string;
+  line: string;
+  /** A second, smaller figure under the line. */
+  extra?: string;
+  source: string;
 }
 
-/** Block 3. */
+/**
+ * Block 3. Three figures on the page background, then the closing line as the
+ * bridge to the rest of the page.
+ */
 export const whyPlatform = {
   id: "why-platform",
   eyebrow: "Why a platform, why now",
-  title: "AI is already in the working day. The operations behind it have not caught up.",
-  cards: {
+  /** Two lines: the first in the primary dark color, the second in grey. */
+  title: {
+    firm: ["Lawyers have taken up AI.", "The firm’s operations have not kept pace."],
+    corporate: ["More work for legal.", "The same team to do it."],
+  } satisfies ByAudience<[string, string]>,
+  stats: {
     firm: [
       {
-        title: "AI is now part of the working day.",
-        body: "28% of legal professionals use generative AI every day and another 31% several times a week (8am 2026 Legal Industry Report, survey of more than 1,300 legal professionals; vendor-sourced). 70% of law-firm attorneys use AI at least weekly (Law360 Pulse 2026 AI Survey, March 2026).",
+        figure: "28%",
+        line: "of legal professionals use generative AI every day",
+        extra: "70% of law-firm attorneys use AI at least weekly",
+        source: "8am Legal Industry Report, 2026; vendor-sourced. Law360 Pulse, 2026",
       },
       {
-        title: "Technology costs more every year, and small firms struggle to fund and connect it.",
-        body: "Law firm technology spending rose 9.7% in 2025 (Thomson Reuters Institute and Georgetown Law, 2026).",
+        figure: "9.7%",
+        line: "rise in law firm technology spending in 2025",
+        source: "Thomson Reuters Institute and Georgetown Law, 2026",
       },
       {
-        title: "Redundant data, and time lost entering it again.",
-        body: "Re-entering the same data across systems is the most cited source of non-billable time at midsize firms (Actionstep, 2025; vendor survey).",
+        figure: "No. 1",
+        line: "source of non-billable time at midsize firms: re-entering the same data across systems",
+        source: "Actionstep, 2025; vendor survey",
       },
     ],
     corporate: [
       {
-        title: "Routine legal work waits in queue.",
-        body: "56% of legal teams take a week or more to close standard contracts such as NDAs (SpotDraft 2025 Contract Efficiency Benchmarking Survey, 115 in-house legal departments; vendor-sourced).",
+        figure: "56%",
+        line: "of legal teams take a week or more to close standard contracts such as NDAs",
+        source: "SpotDraft, 2025; vendor-sourced",
       },
       {
-        title: "An opportunity to bring work in house that has typically gone to more expensive outside counsel.",
-        body: "64% of in-house teams expect to outsource less work to law firms because of AI, and 50% expect to cut outside counsel spend (ACC and Everlaw, 2025).",
+        figure: "64%",
+        line: "expect to send less work to law firms because of AI: a chance to bring work in house",
+        source: "ACC and Everlaw, 2025",
       },
       {
-        title: "Legal teams are asked to hold headcount level while meeting the business’s growing need for legal support.",
-        body: "63% of chief legal officers expect headcount to stay level (ACC, 2026); the most common response to rising work is asking existing staff to do more, at 39% (CLOC, 2025).",
+        figure: "63%",
+        line: "of chief legal officers expect headcount to stay level",
+        source: "ACC, 2026",
       },
     ],
-  } satisfies ByAudience<WhyCard[]>,
-  close: "Adding tools and AI does not fix this on its own. Connected data, shared rules and an operation to run them do.",
+  } as ByAudience<WhyStat[]>,
+  close: "More tools and more AI don’t fix this. Connected data, shared rules and an operation to run them do.",
 };
 
 export const howItWorks = {
