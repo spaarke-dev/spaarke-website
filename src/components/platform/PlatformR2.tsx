@@ -293,20 +293,40 @@ function RunVisual() {
 export function WhyPlatform() {
   const { audience } = useAudience();
   const w = whyPlatform;
+  const [first, second] = w.title[audience];
   return (
     <Band id={w.id} tone="light" className="!bg-white">
       <Shell>
-        <SectionHead eyebrow={w.eyebrow} title={w.title} />
-        <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {w.cards[audience].map((c, i) => (
-            <li key={c.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border p-6" style={CREAM}>
-              <span className="font-mono-display text-xs text-[#3d63c4]">{String(i + 1).padStart(2, "0")}</span>
-              <h3 className="font-display text-fg text-[20px] font-medium leading-snug tracking-[-0.01em]">{c.title}</h3>
-              <p className="text-fg-mid text-[15px] leading-relaxed">{c.body}</p>
+        <SectionHead
+          eyebrow={w.eyebrow}
+          title={
+            <Flip as="span" className="block">
+              <span className="block">{first}</span>
+              <span className="text-fg-mid block">{second}</span>
+            </Flip>
+          }
+        />
+        <Flip as="ul" className="mt-14 grid grid-cols-1 gap-10 md:grid-cols-3 md:gap-8">
+          {w.stats[audience].map((s) => (
+            <li key={s.figure} className="flex flex-col border-t border-[rgba(10,10,10,0.14)] pt-6">
+              <div className="flex items-start gap-4">
+                <span
+                  className="font-display shrink-0 font-semibold leading-none tracking-[-0.03em]"
+                  style={{ fontSize: "clamp(48px, 4.4vw, 68px)", color: "#3d63c4" }}
+                >
+                  {s.figure}
+                </span>
+                <p className="text-fg pt-1 text-[17px] font-medium leading-snug">{s.line}</p>
+              </div>
+              {s.extra ? <p className="text-fg-mid mt-4 text-[15px] leading-relaxed">{s.extra}</p> : null}
+              <p className="font-mono-display text-fg-mid mt-auto pt-4 text-[11px] uppercase tracking-[0.08em]">{s.source}</p>
             </li>
           ))}
         </Flip>
-        <p className="text-fg mt-10 max-w-3xl border-l-2 py-1 pl-5 text-lg font-medium leading-relaxed" style={{ borderColor: BLUE }}>
+        <p
+          className="font-display text-fg mt-16 max-w-4xl text-balance font-medium leading-tight tracking-[-0.015em]"
+          style={{ fontSize: "clamp(26px, 2.6vw, 38px)" }}
+        >
           {w.close}
         </p>
       </Shell>

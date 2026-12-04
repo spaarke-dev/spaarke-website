@@ -76,47 +76,64 @@ export const whatSpaarkeDoes = {
   decideImage: { image: decideLine, alt: "A Spaarke invoice line: the AI flags a timekeeper not on the roster, and the reviewer decides to accept, reduce or disallow" },
 };
 
-export interface WhyCard {
-  title: string;
-  body: string;
+export interface WhyStat {
+  figure: string;
+  line: string;
+  /** A second, smaller figure under the line. */
+  extra?: string;
+  source: string;
 }
 
-/** Block 3. */
+/**
+ * Block 3. Three figures on the page background, then the closing line as the
+ * bridge to the rest of the page.
+ */
 export const whyPlatform = {
   id: "why-platform",
   eyebrow: "Why a platform, why now",
-  title: "AI is already in the working day. The operations behind it have not caught up.",
-  cards: {
+  /** Two lines: the first in the primary dark color, the second in grey. */
+  title: {
+    firm: ["Lawyers have taken up AI.", "The firm’s operations have not kept pace."],
+    corporate: ["More work for legal.", "The same team to do it."],
+  } satisfies ByAudience<[string, string]>,
+  stats: {
     firm: [
       {
-        title: "AI is now part of the working day.",
-        body: "28% of legal professionals use generative AI every day and another 31% several times a week (8am 2026 Legal Industry Report, survey of more than 1,300 legal professionals; vendor-sourced). 70% of law-firm attorneys use AI at least weekly (Law360 Pulse 2026 AI Survey, March 2026).",
+        figure: "28%",
+        line: "of legal professionals use generative AI every day",
+        extra: "70% of law-firm attorneys use AI at least weekly",
+        source: "8am Legal Industry Report, 2026; vendor-sourced. Law360 Pulse, 2026",
       },
       {
-        title: "Technology costs more every year, and small firms struggle to fund and connect it.",
-        body: "Law firm technology spending rose 9.7% in 2025 (Thomson Reuters Institute and Georgetown Law, 2026).",
+        figure: "9.7%",
+        line: "rise in law firm technology spending in 2025",
+        source: "Thomson Reuters Institute and Georgetown Law, 2026",
       },
       {
-        title: "Redundant data, and time lost entering it again.",
-        body: "Re-entering the same data across systems is the most cited source of non-billable time at midsize firms (Actionstep, 2025; vendor survey).",
+        figure: "No. 1",
+        line: "source of non-billable time at midsize firms: re-entering the same data across systems",
+        source: "Actionstep, 2025; vendor survey",
       },
     ],
     corporate: [
       {
-        title: "Routine legal work waits in queue.",
-        body: "56% of legal teams take a week or more to close standard contracts such as NDAs (SpotDraft 2025 Contract Efficiency Benchmarking Survey, 115 in-house legal departments; vendor-sourced).",
+        figure: "56%",
+        line: "of legal teams take a week or more to close standard contracts such as NDAs",
+        source: "SpotDraft, 2025; vendor-sourced",
       },
       {
-        title: "An opportunity to bring work in house that has typically gone to more expensive outside counsel.",
-        body: "64% of in-house teams expect to outsource less work to law firms because of AI, and 50% expect to cut outside counsel spend (ACC and Everlaw, 2025).",
+        figure: "64%",
+        line: "expect to send less work to law firms because of AI: a chance to bring work in house",
+        source: "ACC and Everlaw, 2025",
       },
       {
-        title: "Legal teams are asked to hold headcount level while meeting the business’s growing need for legal support.",
-        body: "63% of chief legal officers expect headcount to stay level (ACC, 2026); the most common response to rising work is asking existing staff to do more, at 39% (CLOC, 2025).",
+        figure: "63%",
+        line: "of chief legal officers expect headcount to stay level",
+        source: "ACC, 2026",
       },
     ],
-  } satisfies ByAudience<WhyCard[]>,
-  close: "Adding tools and AI does not fix this on its own. Connected data, shared rules and an operation to run them do.",
+  } as ByAudience<WhyStat[]>,
+  close: "More tools and more AI don’t fix this. Connected data, shared rules and an operation to run them do.",
 };
 
 export const howItWorks = {
