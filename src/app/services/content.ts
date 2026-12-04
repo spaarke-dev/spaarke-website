@@ -42,7 +42,7 @@ export const hero = {
   /** Two lines; the second is set in the lighter color. */
   headline: {
     firm: ["Practice law.", "We’ll run the operations."],
-    corporate: ["Legal that moves at", "the speed of the business."],
+    corporate: ["Legal that moves", "at the speed of business."],
   } satisfies ByAudience<[string, string]>,
   subhead: {
     firm: "Spaarke is the technology-led managed legal operations partner for law firms: the platform, the people and the process behind your practice, through a dedicated MSO.",
