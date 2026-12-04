@@ -17,7 +17,7 @@ export type HeroClipSet = {
  * rotateZ 18deg) on one 16:10 frame, set a little left and down so the side
  * pane of the app stays on screen. 16:9 clips are cropped to 16:10 at `focus`.
  */
-const TILTED: CSSProperties = {
+export const TILTED: CSSProperties = {
   top: "10%",
   left: "-4%",
   width: "100%",
