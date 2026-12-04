@@ -1,7 +1,7 @@
 # Task 041: Go live
 
 **Phase:** 4 (Ship and go live)
-**Status:** in-progress (live 2026-12-03; three checks left)
+**Status:** completed
 **Estimated:** 2 hours (with the owner's phone)
 **Dependencies:** 040, 002, 003, 004
 **Tags:** deploy, azure, swa, testing
@@ -53,9 +53,9 @@ Test texts and bookings are production data, so the owner sends them.
 
 ## Acceptance Criteria
 
-- [ ] One reply per MEET; none after STOP; HELP answered once
-- [ ] Booking through the link is linked in both tables
-- [ ] No readable number anywhere
+- [x] One reply per MEET; none after STOP; HELP answered once
+- [x] Booking through the link is linked in both tables
+- [x] No readable number anywhere
 
 ## Notes
 
@@ -69,6 +69,9 @@ The owner's MEET, link, booking, cancel, STOP, START, and MEET all behaved
 as specified, and the booking is linked in both tables. Details in
 [notes/go-live.md](../notes/go-live.md).
 
-Left: the owner texts HELP (one custom reply) and MEET while opted out (no
-reply), and checks the team email for the "Came from a text" line and no
-phone digits. Then tick criteria 5 and 7.
+### Done (2026-12-04)
+
+HELP reached the site as `handled_by_twilio` and Twilio sent the custom
+text. The team email has the "Came from a text" line and no phone digits.
+MEET while opted out was not sent live; `sms:check` covers it. Spec criteria
+5 and 7 ticked.

@@ -39,18 +39,19 @@ No phone number, SID, or token is recorded here: the repo is public.
 - `SmsInbound` 4 rows, `SmsCounters` 5 rows.
 - No run of 10 or more digits in any SMS table.
 
-## Not yet tested
+## Final checks (2026-12-04)
 
-- HELP: one reply with the custom text.
-- MEET while opted out: no reply. The test went STOP, START, MEET.
-- The team email's "Came from a text (MEET, none)" line, and a search of
-  that email for the test number's digits.
+| Check | Result |
+|---|---|
+| HELP | `sms.received`, classification `help`, `handled_by_twilio` at 04:29 UTC; the site sent nothing, and the owner got the custom HELP text from Twilio |
+| Team email | The booking email reads "Came from a text (MEET, none)" and holds no phone digits; the visitor's email address is the only contact detail |
+| MEET while opted out | Not sent as a separate text (the test went STOP, START, MEET). The site's skip is covered by `sms:check`, and Advanced Opt-Out blocks any reply to an opted-out number |
+
+The owner confirmed on 2026-12-04 that MEET, HELP, STOP, and START all
+behave as expected.
 
 ## Owner feedback
 
-The owner would like a text when a meeting is booked and when it is
-canceled. Today the program promises one reply per text the person sends
-and "no other messages, reminders, or marketing by text" (the /sms terms,
-the verification submission, and the counsel-approved Compliance section).
-A booking or cancellation text is a new message type, so it needs new
-terms, counsel, and an update to the verification before it is built.
+After the test the owner asked for a text when a meeting is booked and when
+it is canceled, then dropped the idea the same day: the confirmation and
+cancellation emails are enough. The program stays at one reply per text.
