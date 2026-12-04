@@ -8,8 +8,8 @@
 | ID | Task | Phase | Depends on | Est. | Status |
 |---|---|---|---|---|---|
 | 001 | [Owner decisions and spec sign-off](001-owner-decisions.md) | 0 | none | 1h | not-started (owner) |
-| 002 | [Twilio account and Messaging Service](002-twilio-account-setup.md) | 0 | none | 1h | in-progress (paid upgrade, owner) |
-| 003 | [Secrets and app settings](003-secrets-and-settings.md) | 0 | none | 1h | in-progress (auth token, owner) |
+| 002 | [Twilio account and Messaging Service](002-twilio-account-setup.md) | 0 | none | 1h | completed |
+| 003 | [Secrets and app settings](003-secrets-and-settings.md) | 0 | none | 1h | completed |
 | 004 | [Counsel review](004-counsel-review.md) | 0 | none | external | completed (approved 2026-11-23) |
 | 010 | [Config, signature check, keywords](010-config-signature-keywords.md) | 1 | none | 3h | **complete** |
 | 011 | [SMS link token and phone hash](011-token-and-phone-hash.md) | 1 | 010 | 2h | complete |
@@ -21,7 +21,7 @@
 | 031 | [Booking linked to the text](031-booking-link.md) | 3 | 030 | 3h | complete |
 | 032 | [Footer line, setup guide, env example](032-footer-and-setup-guide.md) | 3 | 021 | 2h | complete |
 | 040 | [Pull request and preview checks](040-pull-request.md) | 4 | 022, 031, 032 | 2h | completed |
-| 041 | [Go live](041-go-live.md) | 4 | 040, 002, 003, 004 | 2h | blocked (paid account, auth token) |
+| 041 | [Go live](041-go-live.md) | 4 | 040, 002, 003, 004 | 2h | in-progress (live; HELP, opt-out, email checks left) |
 | 043 | [Retention cleanup](043-retention-cleanup.md) | 4 | 004 | 3h | completed |
 | 042 | [Next card placement](042-next-card-placement.md) | 4 | 041 | 0.5h | deferred (print date) |
 | 090 | [Project wrap-up](090-project-wrap-up.md) | 4 | 041 | 2h | not-started |

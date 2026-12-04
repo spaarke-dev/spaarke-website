@@ -1,7 +1,7 @@
 # Task 003: Secrets and app settings
 
 **Phase:** 0 (Decisions and setup)
-**Status:** in-progress (auth token waits on the owner)
+**Status:** completed
 **Estimated:** 1 hour
 **Dependencies:** none (the Twilio values need 002)
 **Tags:** azure, keyvault, swa, config
@@ -40,10 +40,10 @@ route returns 404, so setting the rest early changes nothing on the site.
 
 ## Acceptance Criteria
 
-- [ ] All settings present on the SWA, `SMS_MODE` absent
-- [ ] `SMS_PHONE_HASH_SECRET` noted as never rotated (rotating it splits
+- [x] All settings present on the SWA, `SMS_MODE` absent (until go-live)
+- [x] `SMS_PHONE_HASH_SECRET` noted as never rotated (rotating it splits
       every sender's history)
-- [ ] No value printed in the session or committed
+- [x] No value printed in the session or committed
 
 ## Notes
 
@@ -69,3 +69,9 @@ webhook URL must both name the host that answers directly. Check with
 - Left: step 2. The owner puts the Twilio auth token in Key Vault as
   `twilio-auth-token` at a hidden prompt; then it is copied to the
   `TWILIO_AUTH_TOKEN` app setting without printing it.
+
+### Done (2026-12-03)
+
+The owner stored the auth token in Key Vault as `twilio-auth-token` at a
+hidden prompt (32 hex characters, checked without printing). It was copied
+to `TWILIO_AUTH_TOKEN` on the static web app, again without printing.

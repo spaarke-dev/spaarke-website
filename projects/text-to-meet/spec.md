@@ -546,16 +546,18 @@ it carries the same never-404 rule.
 1. [ ] Spec signed off by the owner. Verify by: sign-off on this branch.
 2. [x] Counsel has approved the Compliance section. Verify by: the counsel
        checklist ticked.
-3. [ ] The toll-free number is Verified. Verify by: Twilio console status.
-4. [ ] A MEET text from a test phone returns one reply, worded as in FR-07,
+3. [x] The toll-free number is Verified. Verify by: Twilio console status.
+4. [x] A MEET text from a test phone returns one reply, worded as in FR-07,
        whose link opens /meet with the welcome line. Verify by: live test.
 5. [ ] STOP gets only Twilio's reply, and MEET after STOP gets nothing. HELP
        gets the custom text once. Verify by: live test.
-6. [ ] In Graph mode, a booking through the link carries
+6. [x] In Graph mode, a booking through the link carries
        `smsConversationId`, and the conversation shows `booked`. Verify by:
        the tables after a test booking.
 7. [ ] No readable phone number in any table, log, or email. Verify by:
        search after the live test.
+   Results: [notes/go-live.md](notes/go-live.md). Criterion 5 waits on the
+   HELP and MEET-while-opted-out texts; criterion 7 on the team email check.
 8. [ ] `npm run typecheck`, `npm run lint`, `npm run sms:check`, and
        `npm run voice:lint` on changed copy pass. Verify by: CI and local.
 
