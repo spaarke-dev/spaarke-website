@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { NavMenu as NavMenuData, NavMenuItem, NavText } from "@/content/nav";
 import { useAudienceMaybe, useAudienceSetter } from "@/components/services/audience";
 
@@ -29,12 +30,21 @@ function ItemLink({
   children: ReactNode;
 }) {
   const setAudience = useAudienceSetter();
+  const pathname = usePathname();
   return (
     <Link
       href={item.href}
       className={className}
-      onClick={() => {
+      onClick={(e) => {
         if (item.audience && setAudience) setAudience(item.audience);
+        // A link to the page already open would only close the menu and
+        // leave the visitor mid-page: take them to its top instead.
+        const plain = !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey);
+        if (item.href === pathname && plain) {
+          e.preventDefault();
+          const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          window.scrollTo({ top: 0, behavior: smooth ? "smooth" : "auto" });
+        }
         onNavigate();
       }}
     >
@@ -74,17 +84,17 @@ export function NavMenuPanel({
         <ItemLink
           item={menu.overview}
           onNavigate={onNavigate}
-          className="group flex flex-col justify-between gap-6 rounded-xl bg-[rgba(80,120,220,0.14)] p-5 transition-colors hover:bg-[rgba(80,120,220,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spaarke-blue"
+          className="group flex cursor-pointer flex-col justify-between gap-6 rounded-xl border border-transparent bg-[rgba(80,120,220,0.14)] p-5 transition-colors hover:border-[rgba(138,166,238,0.55)] hover:bg-[rgba(80,120,220,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spaarke-blue"
         >
           <span>
-            <span className="font-display text-fg block text-lg font-medium">
+            <span className="font-display text-fg block text-lg font-medium group-hover:text-white">
               {text(menu.overview.label)}
             </span>
             <span className="text-fg-mid mt-2 block text-sm leading-relaxed">
               {text(menu.overview.description)}
             </span>
           </span>
-          <span className="inline-flex items-center gap-2 text-sm font-medium text-[#a9bff3]">
+          <span className="inline-flex items-center gap-2 text-sm font-medium text-[#a9bff3] group-hover:underline">
             View the page
             <span
               aria-hidden="true"
