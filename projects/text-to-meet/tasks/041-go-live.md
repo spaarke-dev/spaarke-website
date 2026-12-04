@@ -1,7 +1,7 @@
 # Task 041: Go live
 
 **Phase:** 4 (Ship and go live)
-**Status:** blocked (paid account, auth token; number Verified 2026-11-27, counsel approved 2026-11-23)
+**Status:** completed
 **Estimated:** 2 hours (with the owner's phone)
 **Dependencies:** 040, 002, 003, 004
 **Tags:** deploy, azure, swa, testing
@@ -53,10 +53,25 @@ Test texts and bookings are production data, so the owner sends them.
 
 ## Acceptance Criteria
 
-- [ ] One reply per MEET; none after STOP; HELP answered once
-- [ ] Booking through the link is linked in both tables
-- [ ] No readable number anywhere
+- [x] One reply per MEET; none after STOP; HELP answered once
+- [x] Booking through the link is linked in both tables
+- [x] No readable number anywhere
 
 ## Notes
 
 Rollback: unset `SMS_MODE` (route returns 404) and clear the Twilio webhook.
+Twilio still answers STOP and HELP itself, as the terms promise.
+
+### Progress (2026-12-03)
+
+Live: `SMS_MODE=twilio` set at 21:31 UTC; the /meet line showed at 21:36.
+The owner's MEET, link, booking, cancel, STOP, START, and MEET all behaved
+as specified, and the booking is linked in both tables. Details in
+[notes/go-live.md](../notes/go-live.md).
+
+### Done (2026-12-04)
+
+HELP reached the site as `handled_by_twilio` and Twilio sent the custom
+text. The team email has the "Came from a text" line and no phone digits.
+MEET while opted out was not sent live; `sms:check` covers it. Spec criteria
+5 and 7 ticked.

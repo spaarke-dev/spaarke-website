@@ -7,12 +7,19 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 041, Go live (blocked) |
+| **Task** | None active; 041 (go live) completed 2026-12-04 |
 | **Branch** | Code merged to `main` (PR #178, `da3dc77`); task 041 needs no code change |
-| **Status** | Shipped dark 2026-11-22: `SMS_MODE` unset in production |
-| **Next Action** | Owner: upgrade Twilio to paid (002) and put the auth token in Key Vault (003). Then task 041: copy the token to the app settings and set `SMS_MODE=twilio` |
+| **Status** | Live since 2026-12-03 21:31 UTC (`SMS_MODE=twilio`) |
+| **Next Action** | Task 090 (wrap-up) when the owner is ready; task 001 owner questions still open; 042 waits on the next card print |
 
 ## Last completed
+
+2026-12-04: task 041 complete. HELP and the team email checked; spec
+criteria 5 and 7 ticked. The owner dropped the idea of booking and
+cancellation texts: the emails are enough.
+
+2026-12-03: Text MEET is live. The owner's test (MEET, link, booking,
+cancel, STOP, START, MEET) passed; results in `notes/go-live.md`.
 
 2026-11-29: the number is Verified (approved 2026-11-27). Messaging Service
 "Spaarke meeting links" set up with the number, the webhook to the site,
@@ -71,7 +78,7 @@ over MEET (FR-08), flagged for counsel.
 | Item | State |
 |---|---|
 | Toll-Free Verification | Approved 2026-11-27 |
-| Twilio account | Trial; must be upgraded to paid (task 002) |
+| Twilio account | Paid since 2026-12-03 |
 | Counsel review of the Compliance section | Approved as drafted, 2026-11-23 (task 004) |
 
 ## Standing rules
