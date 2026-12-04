@@ -6,7 +6,8 @@
  * (src/components/home/HomeR2.tsx). Slots that differ by audience read the
  * Law Firm | Corporate switch, so the page renders inside an AudienceProvider.
  */
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
@@ -148,20 +149,140 @@ export function PlatformHeroHeadline() {
 
 export function WhatSpaarkeDoes() {
   const w = whatSpaarkeDoes;
+  const [first, second, third] = w.title;
   return (
     <Band id={w.id} tone="light" style={SOFT_BLUE}>
       <Shell>
-        <SectionHead eyebrow={w.eyebrow} title={w.title} />
+        <SectionHead
+          eyebrow={w.eyebrow}
+          title={
+            <>
+              <span className="block">{first}</span>
+              <span className="block">{second}</span>
+              <span className="text-fg-mid block">{third}</span>
+            </>
+          }
+        />
         <ol className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {w.values.map((v, i) => (
-            <li key={v} className="flex flex-col gap-3 rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white p-6">
-              <span className="font-mono-display text-xs text-[#3d63c4]">{String(i + 1).padStart(2, "0")}</span>
-              <p className="text-fg text-[17px] font-medium leading-snug">{v}</p>
+          {w.cards.map((c, i) => (
+            <li key={c.label} className="flex flex-col rounded-2xl border border-[rgba(10,10,10,0.12)] bg-white p-5">
+              <div className="relative aspect-[16/9] overflow-hidden rounded-xl border border-[rgba(10,10,10,0.08)] bg-[#f6f8fc]">
+                {c.visual === "connect" ? <ConnectVisual /> : c.visual === "decide" ? <DecideVisual /> : <RunVisual />}
+              </div>
+              <p className="font-mono-display mt-6 text-xs uppercase tracking-[0.08em] text-[#3d63c4]">
+                {String(i + 1).padStart(2, "0")} {c.label}
+              </p>
+              <h3 className="font-display text-fg mt-2 text-[22px] font-semibold leading-tight tracking-[-0.01em]">{c.lead}</h3>
+              <p className="text-fg-mid mt-3 text-[15px] leading-relaxed">{c.body}</p>
             </li>
           ))}
         </ol>
       </Shell>
     </Band>
+  );
+}
+
+const CONNECT_LEFT = ["Documents", "Email", "Billing"];
+const CONNECT_RIGHT = ["Contracts", "Finance", "Calendar"];
+const ROWS = [20, 50, 80];
+
+/** Your tools, each linked to Spaarke in the middle. */
+function ConnectVisual() {
+  return (
+    <div className="absolute inset-0" aria-hidden="true">
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 90" preserveAspectRatio="none">
+        {ROWS.map((y) => (
+          <g key={y} stroke={BLUE} strokeOpacity="0.45" strokeWidth="1" strokeDasharray="3 3" vectorEffect="non-scaling-stroke">
+            <line x1="46" y1={(y * 90) / 100} x2="64" y2="45" vectorEffect="non-scaling-stroke" />
+            <line x1="114" y1={(y * 90) / 100} x2="96" y2="45" vectorEffect="non-scaling-stroke" />
+          </g>
+        ))}
+      </svg>
+      {CONNECT_LEFT.map((t, i) => (
+        <ToolChip key={t} label={t} style={{ left: "16%", top: `${ROWS[i]}%` }} />
+      ))}
+      {CONNECT_RIGHT.map((t, i) => (
+        <ToolChip key={t} label={t} style={{ left: "84%", top: `${ROWS[i]}%` }} />
+      ))}
+      <span
+        className="font-display absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full px-4 py-2 text-sm font-semibold text-white shadow-[0_6px_18px_rgba(61,99,196,0.35)]"
+        style={{ backgroundColor: "#3d63c4" }}
+      >
+        Spaarke
+      </span>
+    </div>
+  );
+}
+
+function ToolChip({ label, style }: { label: string; style: CSSProperties }) {
+  return (
+    <span
+      className="text-fg absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full border border-[rgba(10,10,10,0.12)] bg-white px-3 py-1 text-[12px] font-medium"
+      style={style}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** An invoice line from the hero loop: the AI flag and the reviewer's decision. */
+function DecideVisual() {
+  const { image, alt } = whatSpaarkeDoes.decideImage;
+  return <Image src={image} alt={alt} fill sizes="(min-width: 768px) 33vw, 100vw" className="object-cover object-left-top" />;
+}
+
+/** Hosted by Spaarke or in your own environment: the same Spaarke, a different boundary. */
+function RunVisual() {
+  const [own, setOwn] = useState(false);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = window.setInterval(() => setOwn((v) => !v), 3200);
+    return () => window.clearInterval(t);
+  }, [auto]);
+  const pick = (v: boolean) => {
+    setAuto(false);
+    setOwn(v);
+  };
+  return (
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-2 sm:px-4">
+      <div role="group" aria-label="Where Spaarke runs" className="inline-flex rounded-full border border-[rgba(10,10,10,0.12)] bg-white p-1 text-[11px] font-medium sm:text-[12px]">
+        {[
+          { v: false, label: "Hosted by Spaarke" },
+          { v: true, label: "Your Microsoft 365" },
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            aria-pressed={own === o.v}
+            onClick={() => pick(o.v)}
+            className={`whitespace-nowrap rounded-full px-2.5 py-1 transition-colors sm:px-3 ${own === o.v ? "text-white" : "text-fg-mid hover:text-fg"}`}
+            style={own === o.v ? { backgroundColor: "#3d63c4" } : undefined}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <div
+        aria-hidden="true"
+        className="relative w-full max-w-[270px] rounded-xl border-2 border-dashed px-3 pb-3 pt-5 transition-colors duration-500"
+        style={{ borderColor: own ? "#3d63c4" : "rgba(10,10,10,0.22)", backgroundColor: own ? "rgba(80,120,220,0.08)" : "white" }}
+      >
+        <span
+          className="absolute -top-2.5 left-3 rounded bg-[#f6f8fc] px-1.5 text-[11px] font-medium transition-colors duration-500"
+          style={{ color: own ? "#3d63c4" : "rgba(10,10,10,0.55)" }}
+        >
+          {own ? "Your environment" : "Spaarke cloud"}
+        </span>
+        <div className="flex justify-center gap-2 text-[12px] font-medium">
+          <span className="rounded-full px-3 py-1 text-white" style={{ backgroundColor: "#3d63c4" }}>
+            Spaarke
+          </span>
+          <span className="text-fg rounded-full border border-[rgba(10,10,10,0.12)] bg-white px-3 py-1">Your data</span>
+          <span className="text-fg rounded-full border border-[rgba(10,10,10,0.12)] bg-white px-3 py-1">AI</span>
+        </div>
+      </div>
+    </div>
   );
 }
 

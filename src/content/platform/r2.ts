@@ -16,6 +16,7 @@ import type { ByAudience } from "@/components/services/audience-types";
 import aiMonitoring from "../../../resources/screenshots/decision-intelligence/ai-powered-monitoring-light.png";
 import policyRules from "../../../resources/screenshots/decision-intelligence/policy-rules-light.png";
 import decisionHistory from "../../../resources/screenshots/decision-intelligence/decision-history-light.png";
+import decideLine from "../../../resources/screenshots/platform/decide-line.png";
 
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 
@@ -36,16 +37,43 @@ export const platformHero = {
   secondaryCta: { label: "See how it works", href: "#how-it-works" },
 };
 
-/** Block 2, straight after the hero. Its body is the hero's sub-line. */
+export interface ValueCard {
+  label: string;
+  lead: string;
+  body: string;
+  visual: "connect" | "decide" | "run";
+}
+
+/**
+ * Block 2, straight after the hero. A three-part promise, one part per card,
+ * in the hero's dark-then-grey treatment.
+ */
 export const whatSpaarkeDoes = {
   id: "what-spaarke-does",
   eyebrow: "What Spaarke does",
-  title: "Technology that runs the operations of legal.",
-  values: [
-    "Connected to the systems you already use. Each stays the record for its own data.",
-    "AI in the tools you choose, working from the same grounded data and rules. AI proposes, people confirm, and every action is logged.",
-    "Hosted by Spaarke, or run in your own Microsoft 365 environment.",
-  ],
+  /** One beat per line, one per card: the first two dark, the last in grey. */
+  title: ["Connect your systems.", "Put AI to work.", "Run it your way."] as [string, string, string],
+  cards: [
+    {
+      label: "Connect",
+      lead: "Your systems, one view.",
+      body: "Spaarke links document management, email, billing and finance, so the whole matter is in one place. Nothing you rely on is replaced.",
+      visual: "connect",
+    },
+    {
+      label: "Decide",
+      lead: "AI proposes. People decide.",
+      body: "AI works in the tools you choose, on your own data and rules. Every action is logged with its evidence and who approved it.",
+      visual: "decide",
+    },
+    {
+      label: "Run",
+      lead: "Yours to host, or ours to run.",
+      body: "Hosted by Spaarke or in your own Microsoft 365 environment. Or let Spaarke run the operations for you.",
+      visual: "run",
+    },
+  ] satisfies ValueCard[],
+  decideImage: { image: decideLine, alt: "A Spaarke invoice line: the AI flags a timekeeper not on the roster, and the reviewer decides to accept, reduce or disallow" },
 };
 
 export interface WhyCard {
