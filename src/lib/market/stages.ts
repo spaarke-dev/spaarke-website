@@ -335,8 +335,8 @@ function latestMarks(slug: string, activities: readonly Activity[]): Map<string,
  */
 export async function markStage(
   campaign: Pick<Campaign, "slug" | "visibility">,
-  member: Pick<Member, "contactId">,
-  stage: Pick<Stage, "id" | "name">,
+  member: Pick<Member, "contactId"> & Partial<Pick<Member, "moreInfoAt">>,
+  stage: Pick<Stage, "id" | "name"> & Partial<Pick<Stage, "trigger">>,
   done: boolean,
   who: string,
   now = new Date(),
@@ -344,7 +344,10 @@ export async function markStage(
   const activities = await listContactActivities(member.contactId, 2000);
   const marks = activities.map((a) => parseMark(a, campaign.slug)).filter((m): m is Mark => m?.stageId === stage.id);
   const latest = marks.sort((a, b) => b.seq - a.seq)[0];
-  if ((latest?.done ?? false) === done) return false;
+  // A more-information request newer than the "answered" mark reopens the
+  // stage (see stageProgress), so marking it answered again must write.
+  const stale = done && latest?.done && stage.trigger === "more_info_answered" && isStaleAnswer(latest.at, member.moreInfoAt);
+  if ((latest?.done ?? false) === done && !stale) return false;
   const seq = (latest?.seq ?? 0) + 1;
   await recordActivity({
     type: "stage.marked",
@@ -368,6 +371,11 @@ export async function markStage(
     now,
   );
   return true;
+}
+
+/** True when a request came after the mark that answered the previous one. */
+function isStaleAnswer(markedAt: string, moreInfoAt: string | undefined): boolean {
+  return Boolean(moreInfoAt && markedAt < moreInfoAt);
 }
 
 // ----- Progress -----
@@ -423,7 +431,7 @@ function earliest(activities: readonly Activity[], types: readonly ActivityType[
  */
 export function stageProgress(
   campaign: Pick<Campaign, "slug" | "startDate" | "endDate">,
-  member: Pick<Member, "createdAt" | "code" | "briefLabel">,
+  member: Pick<Member, "createdAt" | "code" | "briefLabel"> & Partial<Pick<Member, "moreInfoAt">>,
   activities: readonly Activity[],
   stages: readonly Stage[],
 ): Progress {
@@ -433,7 +441,9 @@ export function stageProgress(
   for (const stage of stages) {
     if (!stage.enabled) continue;
     const mark = marks.get(stage.id);
-    if (mark?.done) {
+    // "Answered" covers the requests before it; a newer request reopens the stage.
+    const reopened = stage.trigger === "more_info_answered" && mark?.done && isStaleAnswer(mark.at, member.moreInfoAt);
+    if (mark?.done && !reopened) {
       out.push({ stage, done: true, at: mark.at, marked: true });
       continue;
     }

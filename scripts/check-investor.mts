@@ -779,7 +779,7 @@ async function newContact(local: string) {
   const slug = `mat-${run}`;
   await campAdmin.createCampaign({ slug, name: "Check material", kind: "raise" }, who);
   const first = await material.saveMaterial(slug, "overview", "Version one.", who);
-  assert.equal(first.previous, undefined);
+  assert.equal(first.previous, "", "the first save's previous version is the blank text");
   await material.saveMaterial(slug, "overview", "Version two.", who);
   let all = await material.getMaterial(slug);
   assert.equal(all.overview.text, "Version two.");
@@ -792,6 +792,9 @@ async function newContact(local: string) {
   assert.equal(all.overview.text, "Version one.");
   assert.equal(all.overview.previous, "Version two.", "undo keeps what it replaced, so it toggles");
   await assert.rejects(material.undoMaterial(slug, "bio", who), /no earlier version/);
+  await material.saveMaterial(slug, "memo", "First memo.", who);
+  await material.undoMaterial(slug, "memo", who);
+  assert.equal((await material.getMaterial(slug)).memo.text, "", "undo of a first save puts back the blank text");
   ok("a saved text reads back at once, and undo restores the previous version (FR-22)");
 
   // The brief: a raise member's key serves the material; other campaigns are unchanged.
@@ -1290,6 +1293,31 @@ async function newContact(local: string) {
   else process.env.INVESTOR_ALERT_TO = before;
   if (savedFrom !== undefined) process.env.INVESTOR_FROM_EMAIL = savedFrom;
   ok("each alert event sends one email to the alert address, a repeat within the hour sends none (FR-26, NFR-03)");
+}
+
+{
+  const slug = `reopen-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check reopen", kind: "raise" }, who);
+  const ro = await newContact("reopen");
+  await camp.addMember({ campaignSlug: slug, contactId: ro.id });
+  const stages = await stagesLib.listStages(slug);
+  const deeper = stages.find((s) => s.trigger === "more_info_answered")!;
+  const camp1 = (await camp.getCampaign(slug))!;
+  const actions = await import("@/lib/market/investor-actions");
+  const acc = () => camp.getMember(slug, ro.id).then((m) => ({ campaign: camp1, member: m!, contact: ro, key: "" }) as never);
+  const pipeLib = await import("@/lib/market/pipeline");
+  const open = async () => (await pipeLib.campaignPipeline(camp1, (await camp.listMembers(slug))!, stages)).byContact.get(ro.id)!;
+  await actions.requestMoreInfo(await acc(), "First question.", new Date("2026-06-01T10:00:00.000Z"));
+  assert.equal((await open()).moreInfoOpen, true);
+  assert.equal(await stagesLib.markStage(camp1, (await camp.getMember(slug, ro.id))!, deeper, true, who, new Date("2026-06-02T10:00:00.000Z")), true);
+  assert.equal((await open()).moreInfoOpen, false, "answered");
+  await actions.requestMoreInfo(await acc(), "A second question.", new Date("2026-06-03T10:00:00.000Z"));
+  const again = await open();
+  assert.equal(again.moreInfoOpen, true, "a newer request reopens it");
+  assert.ok(again.marks.some((m) => m.id === deeper.id && !m.done), "and offers Mark answered again");
+  assert.equal(await stagesLib.markStage(camp1, (await camp.getMember(slug, ro.id))!, deeper, true, who, new Date("2026-06-04T10:00:00.000Z")), true, "marking it answered again writes");
+  assert.equal((await open()).moreInfoOpen, false);
+  ok("a more-information request after an answered one reopens it in the pipeline (FR-12, FR-24)");
 }
 
 console.log(`\n${passed} checks passed.`);

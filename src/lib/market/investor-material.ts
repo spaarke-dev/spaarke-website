@@ -77,7 +77,8 @@ function fromEntity(e: Entity): MaterialText {
     text: e.text ?? "",
     updatedAt: e.updatedAt || undefined,
     updatedBy: e.updatedBy || undefined,
-    previous: e.previous || undefined,
+    // An empty previous text is a real version (the text was blank), not "none".
+    previous: typeof e.previous === "string" ? e.previous : undefined,
     previousAt: e.previousAt || undefined,
   };
 }

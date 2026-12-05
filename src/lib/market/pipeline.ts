@@ -78,6 +78,7 @@ export function memberPipeline(
     currentName: open?.stage.name ?? "Done",
     fit: isFitAnswer(member.fitAnswer) ? member.fitAnswer : undefined,
     notNow: Boolean(member.notNow),
+    // stageProgress reopens the stage when a request is newer than its answered mark.
     moreInfoOpen: Boolean(member.moreInfoAt) && Boolean(moreInfo) && !moreInfo!.done,
     referredBy: member.referredBy,
     marks: offeredMarks(member, progress),
