@@ -74,7 +74,7 @@ export function ClaimForm({ recaptchaSiteKey, domain }: { recaptchaSiteKey: stri
 
   if (done) {
     return (
-      <div role="status" className="max-w-md rounded-lg border border-line bg-white p-5">
+      <div role="status" className="border-line max-w-md rounded-lg border p-5">
         {done.outcome === "sent" ? (
           <>
             <p className="font-medium">Check your inbox.</p>
