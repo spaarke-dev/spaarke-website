@@ -10,7 +10,7 @@ import { usePathname } from "next/navigation";
  */
 export function isUnrecordedPath(pathname: string | null): boolean {
   if (!pathname) return false;
-  return pathname === "/investor" || pathname.startsWith("/investor/") || pathname.startsWith("/i/");
+  return pathname === "/investor" || pathname.startsWith("/investor/") || pathname.startsWith("/i/") || pathname.startsWith("/email/");
 }
 
 export function ClarityScript() {

@@ -23,6 +23,7 @@ import { MoreInfoForm } from "@/components/investor/MoreInfoForm";
 import { Markdown } from "@/components/investor/Markdown";
 import { SignOut } from "@/components/investor/SignOut";
 import { PhoneBar } from "@/components/investor/PhoneBar";
+import { ShareForm } from "@/components/investor/ShareForm";
 
 export const dynamic = "force-dynamic";
 
@@ -186,7 +187,12 @@ export default async function InvestorPage({
           <p className="text-fg-low mt-4 text-sm">
             Prepared for{" "}
             <span className="text-fg font-medium">{view.name}</span> ·{" "}
-            <SignOut />
+            <a
+              href="#share-self"
+              className="underline underline-offset-4 hover:text-black"
+            >
+              Not you? Get your own access
+            </a>
           </p>
         </div>
 
@@ -316,13 +322,30 @@ export default async function InvestorPage({
               </section>
             )}
 
+            <section id="share" aria-labelledby="share-h" className={SECTION}>
+              <h2 id="share-h" className={H2}>
+                Share with a colleague
+              </h2>
+              <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
+                Know someone who should see this? Add them here and they get
+                their own access.
+              </p>
+              <ShareForm
+                recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+                sharer={view.firstName}
+              />
+            </section>
+
             <footer className="border-line text-fg-low mt-20 border-t pt-8 text-[13px] leading-relaxed">
               {disclaimer && (
                 <p className="whitespace-pre-line">{disclaimer}</p>
               )}
               <p className={disclaimer ? "mt-3" : ""}>
                 This page and its link are personal to you. Please do not
-                forward the link.
+                forward the link; use Share with a colleague instead.
+              </p>
+              <p className="mt-3">
+                On a shared computer? <SignOut />
               </p>
             </footer>
           </div>

@@ -30,8 +30,8 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [030](030-share-flow.md) | Share flow | 012, 020 | not-started |
-| [031](031-share-invitation-and-opt-out.md) | Share invitation and opt-out | 002, 030 | not-started |
+| [030](030-share-flow.md) | Share flow | 012, 020 | done |
+| [031](031-share-invitation-and-opt-out.md) | Share invitation and opt-out | 002, 030 | done (real send at UAT) |
 
 ## Phase 4: Chat and connector
 

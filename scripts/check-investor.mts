@@ -289,6 +289,42 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   const plain = linksCsvLib.linksCsv([{ ...row, investorUrl: undefined }]);
   assert.ok(plain.split("\r\n")[0].startsWith("\uFEFFEmail"), "other campaigns keep their columns");
   ok("a raise campaign's link export leads with the personal link (FR-01)");
+  const flagged = linksCsvLib.linksCsv([row, { ...row, email: "b@example.test", emailOptOut: true }]).split("\r\n");
+  assert.ok(flagged[0].endsWith(",No email"));
+  assert.ok(flagged[1].endsWith(",") && flagged[2].endsWith(",yes"), "an opted-out member is flagged");
+  ok("the links export flags opted-out members (FR-16)");
+}
+
+{
+  const share = await import("@/lib/market/share");
+  const parsed = share.parseShare({ people: [{ name: " Ann  Lee ", email: "Ann@Example.test" }, { name: "", email: "" }, { name: "Ann", email: "ann@example.test" }], note: " hi " });
+  assert.deepEqual(parsed, { people: [{ name: "Ann Lee", email: "ann@example.test" }], note: "hi" }, "blank rows and repeats drop out");
+  assert.throws(() => share.parseShare({ people: [] }), /at least one/);
+  assert.throws(() => share.parseShare({ people: [{ name: "A", email: "nope" }] }), /email address/);
+  assert.throws(() => share.parseShare({ people: [{ name: "", email: "a@example.test" }] }), /name/);
+  const six = Array.from({ length: 6 }, (_, i) => ({ name: `P${i}`, email: `p${i}@example.test` }));
+  assert.throws(() => share.parseShare({ people: six }), /up to 5/);
+  assert.throws(() => share.parseShare({ people: [six[0]], note: "x".repeat(501) }), /500/);
+  const parts = { recipient: "Ann", sharer: "Jordan Lee", note: "Worth a look.", link: "https://x.test/i/K", code: "R-002", site: "https://x.test" };
+  const text = share.invitationText("", parts);
+  assert.ok(text.startsWith("Hello Ann,") && text.includes("Jordan Lee added a note:\n\nWorth a look.") && text.includes("https://x.test/i/K") && text.includes("R-002"));
+  assert.ok(!text.includes("{") && !text.includes("\u2014"), "every placeholder is filled, no em dash");
+  const noNote = share.invitationText("", { ...parts, note: "" });
+  assert.ok(!/\n{3}/.test(noNote) && !noNote.includes("added a note"));
+  assert.equal(share.invitationText("Hi {recipient}, from {sharer}. {link} {code}", parts), "Hi Ann, from Jordan Lee. https://x.test/i/K R-002", "Ralph's template wins");
+  const html = share.invitationHtml("A <b> line\nnext\n\nhttps://x.test/i/K", "https://x.test/email/opt-out?t=a.b");
+  assert.ok(html.includes("&lt;b&gt;") && html.includes('<a href="https://x.test/i/K"') && html.includes("Don't email me about this"));
+  ok("the share form's input is checked and the invitation fills its template (FR-14, FR-15)");
+
+  const optOut = await import("@/lib/market/opt-out");
+  const id = "a".repeat(64);
+  const tok = optOut.optOutToken(id)!;
+  assert.ok(tok, "INVESTOR_SESSION_SECRET is set for the checks");
+  assert.equal(optOut.readOptOutToken(tok), id);
+  assert.equal(optOut.readOptOutToken(`${"b".repeat(64)}.${tok.split(".")[1]}`), null, "a token cannot be moved to another contact");
+  assert.equal(optOut.readOptOutToken(`${id}.x`), null);
+  assert.equal(optOut.readOptOutToken(`${tok}.x`), null);
+  ok("an opt-out token names one contact and cannot be forged (FR-16)");
 }
 
 // ----- Task 013 -----
@@ -818,6 +854,99 @@ async function newContact(local: string) {
   assert.ok(view.steps.find((s) => s.trigger === "content_viewed")!.done, "viewing the deck completes the content step");
   assert.ok(view.steps.find((s) => s.trigger === "fit_answered")!.done);
   ok("page events, the fit answer, more info and not right now log once and show on the page (FR-07 to FR-12, NFR-03)");
+}
+
+{
+  const slug = `sh-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check share", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `S${run.toUpperCase()}` }, who);
+  const sharer = await newContact("sharer");
+  const already = await newContact("already");
+  const quiet = await newContact("quiet");
+  const uncoded = await newContact("uncoded");
+  await camp.addMember({ campaignSlug: slug, contactId: sharer.id });
+  await camp.addMember({ campaignSlug: slug, contactId: already.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await camp.addMember({ campaignSlug: slug, contactId: uncoded.id });
+  await contactAdmin.setContactOptOut(quiet.id, true, who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const sm = (await camp.getMember(slug, sharer.id))!;
+  const sharerKey = (await privateBrief.listCampaignBriefRows(slug)).find((r) => r.label === sm.briefLabel)!.key;
+  const a = (await access.accessForKey(sharerKey))!;
+  const share = await import("@/lib/market/share");
+  const activityLib = await import("@/lib/market/activity");
+
+  const mails: { to: string; text: string; unsubscribe: string | null }[] = [];
+  const fakeSend: typeof share.sendInvitation = async (to, _subject, text, _html, unsubscribe) => {
+    mails.push({ to, text, unsubscribe });
+    return { sent: true, fallback: false };
+  };
+  const day = new Date("2026-05-01T12:00:00.000Z");
+  const r = await share.shareWith(
+    a,
+    share.parseShare({
+      people: [
+        { name: "New Person", email: addr("newbie") },
+        { name: "Already", email: addr("already") },
+        { name: "Quiet", email: addr("quiet") },
+      ],
+      note: "Have a look.",
+    }),
+    "https://site.test",
+    day,
+    fakeSend,
+  );
+  assert.deepEqual(r.outcomes, ["added", "member", "opted-out"]);
+  assert.equal(r.sent, 1);
+  assert.equal(mails.length, 1, "one invitation, to the new person only");
+  const newbie = (await contacts.findContactByEmail(addr("newbie")))!;
+  assert.equal(newbie.visibility, "investor");
+  const nm = (await camp.getMember(slug, newbie.id))!;
+  assert.equal(nm.group, "Referred");
+  assert.equal(nm.referredBy, sharer.id);
+  assert.ok(nm.code && nm.briefLabel, "the new member has a code and a key");
+  assert.equal((await camp.getMember(slug, uncoded.id))!.code, undefined, "nobody else is given a code");
+  const nkey = (await privateBrief.listCampaignBriefRows(slug)).find((x) => x.label === nm.briefLabel)!.key;
+  assert.equal((await access.accessForKey(nkey))!.member.contactId, newbie.id, "the emailed link signs the new member in");
+  assert.ok(mails[0].text.includes(`https://site.test/i/${nkey}`) && mails[0].text.includes(nm.code!) && mails[0].text.includes("Have a look."));
+  assert.ok(mails[0].text.includes("https://site.test/email/opt-out?t="));
+  assert.ok(mails[0].unsubscribe?.startsWith("https://site.test/api/email/opt-out?t="));
+  assert.equal(await camp.getMember(slug, quiet.id), null, "an opted-out address is not added");
+  const nlog = await activityLib.listContactActivities(newbie.id, 100);
+  assert.equal(nlog.filter((x) => x.type === "investor.invited_by").length, 1);
+  assert.equal(nlog.filter((x) => x.type === "email.sent").length, 1);
+  ok("sharing adds a coded Referred member and invites only them; members and opted-out addresses get nothing (FR-14 to FR-16)");
+
+  // A repeat adds nothing, sends nothing and does not count again.
+  const again = await share.shareWith(a, share.parseShare({ people: [{ name: "New Person", email: addr("newbie") }] }), "https://site.test", day, fakeSend);
+  assert.deepEqual(again.outcomes, ["member"]);
+  assert.equal(mails.length, 1);
+  assert.equal(await share.sharedToday(a, day), 3);
+  // The daily limit: 3 used, 7 more fit, an 11th is refused before anyone is added.
+  const seven = Array.from({ length: 5 }, (_, i) => ({ name: `Lim ${i}`, email: addr(`lim${i}`) }));
+  await share.shareWith(a, share.parseShare({ people: seven }), "https://site.test", day, fakeSend);
+  await share.shareWith(a, share.parseShare({ people: seven.slice(0, 2).map((p, i) => ({ ...p, email: addr(`lim-b${i}`) })) }), "https://site.test", day, fakeSend);
+  assert.equal(await share.sharedToday(a, day), 10);
+  await assert.rejects(
+    share.shareWith(a, share.parseShare({ people: [{ name: "Eleven", email: addr("eleven") }] }), "https://site.test", day, fakeSend),
+    (e: Error) => e instanceof share.ShareError && /10 people today/.test(e.message),
+  );
+  assert.equal(await contacts.findContactByEmail(addr("eleven")), null, "the refused person is not created");
+  assert.equal(await share.sharedToday(a, new Date("2026-05-02T08:00:00.000Z")), 0, "the limit resets the next day");
+  ok("a repeat share adds nothing, and the 11th person in a day is refused (FR-16, NFR-03)");
+
+  // The opt-out link.
+  const optOut = await import("@/lib/market/opt-out");
+  const t = new URL(mails[0].text.match(/https:\/\/site\.test\/email\/opt-out\?t=\S+/)![0]).searchParams.get("t")!;
+  assert.equal(await optOut.applyOptOut("bad.token"), null);
+  const out = (await optOut.applyOptOut(t))!;
+  assert.equal(out.emailOptOut, true);
+  await optOut.applyOptOut(t);
+  const outLog = (await activityLib.listContactActivities(newbie.id, 100)).filter((x) => x.type === "email.opted_out");
+  assert.equal(outLog.length, 1, "opting out twice logs once");
+  ok("the opt-out link works without signing in, and logs once (FR-16)");
 }
 
 console.log(`\n${passed} checks passed.`);

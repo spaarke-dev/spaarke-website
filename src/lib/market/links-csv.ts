@@ -21,6 +21,8 @@ export type MemberLinks = {
   pageUrl?: string;
   /** A raise campaign's personal link, `/i/<key>` (investor raise FR-01). */
   investorUrl?: string;
+  /** The contact asked for no email from the site (investor raise FR-16). */
+  emailOptOut?: boolean;
 };
 
 const HEADER = [
@@ -51,7 +53,9 @@ export function csvCell(value: string | undefined): string {
 export function linksCsv(rows: readonly MemberLinks[]): string {
   // A raise campaign's export leads with the personal link (investor raise FR-01).
   const personal = rows.some((r) => r.investorUrl);
-  const lines = [(personal ? ["Personal link", ...HEADER] : HEADER).join(",")];
+  // Opted-out members are flagged, so Ralph leaves them out of an Outlook send (FR-16).
+  const flagged = personal || rows.some((r) => r.emailOptOut);
+  const lines = [[...(personal ? ["Personal link"] : []), ...HEADER, ...(flagged ? ["No email"] : [])].join(",")];
   for (const r of rows) {
     lines.push(
       [
@@ -67,6 +71,7 @@ export function linksCsv(rows: readonly MemberLinks[]): string {
         r.ask.chatgpt,
         r.ask.gemini,
         r.pageUrl,
+        ...(flagged ? [r.emailOptOut ? "yes" : ""] : []),
       ]
         .map(csvCell)
         .join(","),

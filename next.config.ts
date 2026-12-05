@@ -14,7 +14,7 @@ const nextConfig: NextConfig = {
       { key: "Referrer-Policy", value: "no-referrer" },
       { key: "Cache-Control", value: "no-store" },
     ];
-    return ["/investor", "/investor/:path*", "/i/:path*", "/api/investor/:path*", "/mcp/i/:path*"].map((source) => ({
+    return ["/investor", "/investor/:path*", "/i/:path*", "/api/investor/:path*", "/mcp/i/:path*", "/email/opt-out", "/api/email/opt-out"].map((source) => ({
       source,
       headers: privateHeaders,
     }));

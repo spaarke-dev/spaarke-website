@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 
-/** "Not you? Sign out": clears the session cookie on this browser. */
+/** "Sign out": clears the session cookie on this browser. */
 export function SignOut() {
   const router = useRouter();
   return (
@@ -14,7 +14,7 @@ export function SignOut() {
         router.refresh();
       }}
     >
-      Not you? Sign out
+      Sign out
     </button>
   );
 }

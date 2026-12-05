@@ -4,6 +4,7 @@ import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sameSite } from "@/lib/market/admin-api";
 import { accessForSession, SESSION_COOKIE, type InvestorAccess } from "@/lib/market/investor-access";
+import { siteUrl } from "@/lib/ask-ai";
 
 /**
  * Shared steps for the /api/investor/* routes (investor raise NFR-05): a
@@ -55,4 +56,19 @@ export async function investorRequest(
     }
   }
   return { access, body };
+}
+
+/**
+ * The site address for links in an email sent from this request: the host
+ * the request came to, when it is this site, a preview of it or a local dev
+ * server; otherwise the configured site. A forged Host header cannot point a
+ * link somewhere else.
+ */
+export function siteBase(request: Request): string {
+  const configured = siteUrl();
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  if (!host) return configured;
+  if (process.env.NODE_ENV === "development" && /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) return `http://${host}`;
+  const ok = host === new URL(configured).host || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.azurestaticapps\.net$/.test(host);
+  return ok ? `https://${host}` : configured;
 }

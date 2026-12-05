@@ -105,6 +105,7 @@ export async function campaignLinks(
       pageUrl: page ? taggedPageUrl(page, slug, m.code) : undefined,
       // The key, never the sequential code, signs an investor in (investor raise FR-01).
       investorUrl: campaign.kind === "raise" && key ? `${site}/i/${key}` : undefined,
+      emailOptOut: c.emailOptOut || undefined,
     });
   }
   out.sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email) || a.code.localeCompare(b.code));

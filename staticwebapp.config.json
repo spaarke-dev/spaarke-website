@@ -35,6 +35,14 @@
       "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
     },
     {
+      "route": "/email/opt-out",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
+      "route": "/api/email/opt-out",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
       "route": "/.auth/login/github",
       "statusCode": 404
     }
