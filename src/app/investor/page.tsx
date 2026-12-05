@@ -94,6 +94,15 @@ function nextStep(view: InvestorView, shown: Shown): NextStep | undefined {
   return { name: c.name, text: c.text, cta, href };
 }
 
+/**
+ * The reCAPTCHA site key for this page's forms, only when the server checks
+ * the answer. The build bakes the site key in, so without this a preview with
+ * the secret removed would still run a widget that fails on its address.
+ */
+function captchaSiteKey(): string {
+  return process.env.RECAPTCHA_SECRET_KEY ? (process.env.RECAPTCHA_SITE_KEY ?? "") : "";
+}
+
 function SignInPage({ unknownLink }: { unknownLink: boolean }) {
   return (
     <div className="mx-auto max-w-3xl px-6 py-16 sm:py-24">
@@ -106,7 +115,7 @@ function SignInPage({ unknownLink }: { unknownLink: boolean }) {
       </p>
       <div className="mt-10">
         <InvestorSignIn
-          recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+          recaptchaSiteKey={captchaSiteKey()}
           unknownLink={unknownLink}
         />
       </div>
@@ -132,7 +141,7 @@ function ClaimPage({ sharedEmail }: { sharedEmail: string }) {
       </p>
       <div className="mt-10">
         <ClaimForm
-          recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+          recaptchaSiteKey={captchaSiteKey()}
           domain={domain}
         />
       </div>
@@ -156,7 +165,7 @@ async function BookSection({ view }: { view: InvestorView }) {
         <MeetBookingFlow
           initialSlots={graph.slots}
           durationMinutes={graph.durationMinutes}
-          recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+          recaptchaSiteKey={captchaSiteKey()}
           compact
           idPrefix="inv-book"
           prefill={{
@@ -398,7 +407,7 @@ export default async function InvestorPage({
                 their own access.
               </p>
               <ShareForm
-                recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+                recaptchaSiteKey={captchaSiteKey()}
                 sharer={view.firstName}
               />
             </section>
