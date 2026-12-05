@@ -1,7 +1,7 @@
 # Task 041: Chat on the page and transcripts
 
 **Phase:** 4 (Chat and connector)
-**Status:** not-started
+**Status:** done
 **Estimated:** 4 hours
 **Dependencies:** 040
 **Tags:** nextjs, react, storage, api
@@ -35,10 +35,20 @@ FR-18 and owner decision 3. The article assistant's privacy promise stays untouc
 
 ## Acceptance criteria
 
-- [ ] A question asked on the page shows on the contact within a minute.
-- [ ] The line about Ralph seeing questions is visible before the first question.
-- [ ] Nothing reaches `InsightsConversations`.
+- [ ] A question asked on the page shows on the contact within a minute. (At UAT: the save path is checked in `investor:check`; the live run needs Foundry.)
+- [x] The line about Ralph seeing questions is visible before the first question.
+- [x] Nothing reaches `InsightsConversations`.
 
 ## Notes
 
 Spec references: FR-18, NFR-01, NFR-05. Do not turn the chat on for real investors until task 042 is ready to merge.
+
+## As built
+
+- `ChatPanel.tsx` (Sparkle icon top left, suggested questions, the "Ralph sees your questions" line above the input, citation chips, a booking button on a handoff) in the `#ask` section.
+- `POST /api/investor/chat`: off unless `INVESTOR_CHAT_ENABLED=true`; session, 1000-character question, 8 turns of history, the shared spend ceiling, 40 a day per member. JSON reply rather than a stream (the platform buffers streams). Telemetry carries no question text.
+- `MaInvestorChat` (partition contact ID) via `src/lib/market/investor-chat-log.ts`; an `investor.chat` activity with the question and the answer (folds open on the contact page). Nothing is written to `InsightsConversations`.
+- Purge: 12 months after a campaign closes, swept on a sample of writes and from the daily report (task 051).
+- `unanswerableSince` feeds the morning report (task 051).
+- Checked locally: with the flag off the page has no `#ask` section and the route answers 503. `investor:check` covers the save, the daily count, the handoff list and the purge with canned dates.
+- At UAT: set `INVESTOR_CHAT_ENABLED=true` on the preview environment only, ask a question, and see it on the contact. Keep it off in production until the task 042 privacy section is ready to merge.

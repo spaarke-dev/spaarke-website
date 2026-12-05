@@ -24,6 +24,8 @@ import { Markdown } from "@/components/investor/Markdown";
 import { SignOut } from "@/components/investor/SignOut";
 import { PhoneBar } from "@/components/investor/PhoneBar";
 import { ShareForm } from "@/components/investor/ShareForm";
+import { ChatPanel } from "@/components/investor/ChatPanel";
+import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +43,13 @@ const NOT_YET =
   "text-fg-mid mt-6 rounded-2xl border border-dashed border-black/20 bg-white/60 p-6 text-[15px]";
 
 /** Which sections the page shows: each appears once its material exists (task 020). */
-type Shown = { video: boolean; overview: boolean; round: boolean; ai: boolean };
+type Shown = {
+  video: boolean;
+  overview: boolean;
+  round: boolean;
+  ai: boolean;
+  chat: boolean;
+};
 
 function shownSections(view: InvestorView): Shown {
   const m = view.material;
@@ -55,6 +63,13 @@ function shownSections(view: InvestorView): Shown {
       has(m.bio.text) ||
       has(m.memo.text) ||
       has(m.qa.text),
+    // The chat needs material to answer from, and goes live with its privacy section (FR-19).
+    chat:
+      investorChatEnabled() &&
+      (has(m.overview.text) ||
+        has(m.memo.text) ||
+        has(m.qa.text) ||
+        has(m.deck_text.text)),
   };
 }
 
@@ -271,6 +286,15 @@ export default async function InvestorPage({
               </section>
             )}
 
+            {shown.chat && (
+              <section id="ask" aria-labelledby="ask-h" className={SECTION}>
+                <h2 id="ask-h" className={H2}>
+                  Ask about Spaarke
+                </h2>
+                <ChatPanel questions={view.questions} />
+              </section>
+            )}
+
             {shown.round && (
               <section id="round" aria-labelledby="round-h" className={SECTION}>
                 <h2 id="round-h" className={H2}>
@@ -350,7 +374,10 @@ export default async function InvestorPage({
             </footer>
           </div>
         </div>
-        <PhoneBar askHref={shown.ai ? "#ai" : undefined} showBook />
+        <PhoneBar
+          askHref={shown.chat ? "#ask" : shown.ai ? "#ai" : undefined}
+          showBook
+        />
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 # Task 040: Investor mode
 
 **Phase:** 4 (Chat and connector)
-**Status:** not-started
+**Status:** done
 **Estimated:** 4 hours
 **Dependencies:** 001, 013
 **Tags:** typescript, api, ai
@@ -30,10 +30,18 @@ FR-17. The chat is the page's most useful and riskiest part.
 
 ## Acceptance criteria
 
-- [ ] The eval set passes the refusal and citation checks.
-- [ ] The article assistant's behavior and cost are unchanged.
-- [ ] No material in the repo.
+- [ ] The eval set passes the refusal and citation checks. (At UAT: needs Foundry keys and the written material.)
+- [x] The article assistant's behavior and cost are unchanged.
+- [x] No material in the repo.
 
 ## Notes
 
 Spec references: FR-17, NFR-01, NFR-07.
+
+## As built
+
+- `prompt.ts`: investor mode adds the material as a second system block after the article index, then `INVESTOR_INSTRUCTIONS` with the cache breakpoint. The article request is unchanged (a check compares it).
+- Material citations are per text (`investor-overview`, `-bio`, `-memo`, `-qa`, `-deck_text`), defined in `src/lib/insights/investor-sources.ts` and verified first in `citations.ts`.
+- `guard.ts` was not changed: the out-of-bounds topics (valuation, returns, exit, suitability, tax, eligibility, other investors, terms) are handled by the instructions, which hand them to Ralph with the contact label. The eval checks that.
+- Eval: `projects/investor-raise/eval/questions.json` (18 generic questions) plus up to 12 from the campaign's own Q&A at run time. Runner: `npm run investor:eval -- <campaign>`. It prints verdicts and cost only, never answers or material.
+- Not run yet: there are no Foundry keys locally and no written material. Run it at UAT once the material is in, and record the pass count in `notes/` (no quotes).

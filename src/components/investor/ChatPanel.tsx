@@ -1,0 +1,164 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { Sparkle24Filled } from "@fluentui/react-icons";
+import { investorCall } from "./client";
+
+type Part = { type: "text"; text: string; general: boolean } | { type: "citation"; citation: { title: string; heading: string; href: string } };
+
+type Answer = { provenance: string; parts: Part[]; next: string[]; ask: string | null; raw: string };
+type Turn = { question: string; answer?: Answer; error?: string };
+
+function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
+  return (
+    <div>
+      <div className="text-[15px] leading-relaxed whitespace-pre-line">
+        {a.parts.map((p, i) =>
+          p.type === "text" ? (
+            <span key={i} className={p.general ? "text-fg-mid" : undefined}>
+              {p.text}
+            </span>
+          ) : (
+            <a
+              key={i}
+              href={p.citation.href}
+              target={p.citation.href.startsWith("/investor") ? undefined : "_blank"}
+              rel="noopener noreferrer"
+              className="border-line text-cta-blue mx-0.5 inline-flex items-center rounded-full border bg-white px-2 py-0.5 align-baseline text-xs font-medium no-underline hover:border-[#4060DC]"
+            >
+              {p.citation.heading ? `${p.citation.title}: ${p.citation.heading}` : p.citation.title}
+            </a>
+          ),
+        )}
+      </div>
+      {a.provenance === "contact" && (
+        <a href="#book" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
+          Book a call with Ralph
+        </a>
+      )}
+      {a.ask && <p className="text-fg mt-3 text-[15px] font-medium">{a.ask}</p>}
+      {a.next.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {a.next.map((q) => (
+            <button key={q} type="button" onClick={() => onAsk(q)} className="border-line rounded-full border bg-white px-3 py-1.5 text-left text-sm hover:border-[#4060DC]">
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Ask about Spaarke" (investor raise FR-17, FR-18): the investor assistant
+ * on the page, with the material's suggested questions. The line saying
+ * Ralph sees the questions is above the input from the start.
+ */
+export function ChatPanel({ questions }: { questions: string[] }) {
+  const id = useId();
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (turns.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [turns]);
+
+  async function ask(question: string) {
+    const q = question.trim();
+    if (!q || busy) return;
+    const history = turns.flatMap((t) =>
+      t.answer ? [{ role: "user" as const, content: t.question }, { role: "assistant" as const, content: t.answer.raw }] : [],
+    );
+    setTurns((ts) => [...ts, { question: q }]);
+    setText("");
+    setBusy(true);
+    const r = await investorCall<Answer>("/api/investor/chat", { body: { question: q, history } });
+    setBusy(false);
+    setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? (r.ok ? { ...t, answer: r } : { ...t, error: r.error }) : t)));
+  }
+
+  return (
+    <div className="border-line mt-6 rounded-2xl border bg-white p-5 sm:p-7">
+      <div className="flex items-center gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4060DC]/10 text-[#4060DC]" aria-hidden="true">
+          <Sparkle24Filled />
+        </span>
+        <div>
+          <p className="text-[15px] font-semibold">Spaarke&rsquo;s AI assistant</p>
+          <p className="text-fg-mid text-sm">Answers from the material on this page and Spaarke&rsquo;s published articles, with sources.</p>
+        </div>
+      </div>
+
+      {turns.length === 0 && questions.length > 0 && (
+        <div className="mt-5 flex flex-wrap gap-2">
+          {questions.map((q) => (
+            <button key={q} type="button" onClick={() => ask(q)} className="border-line rounded-full border bg-[#f6f6f4] px-3.5 py-2 text-left text-sm hover:border-[#4060DC]">
+              {q}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {turns.length > 0 && (
+        <ol className="mt-6 flex flex-col gap-6" aria-live="polite">
+          {turns.map((t, i) => (
+            <li key={i}>
+              <p className="ml-auto w-fit max-w-[85%] rounded-2xl bg-[#f0f0ec] px-4 py-2.5 text-[15px]">{t.question}</p>
+              <div className="mt-3">
+                {t.answer ? (
+                  <AnswerView a={t.answer} onAsk={ask} />
+                ) : t.error ? (
+                  <p role="alert" className="text-sm text-[#b42318]">
+                    {t.error}
+                  </p>
+                ) : (
+                  <p className="text-fg-mid text-sm">Reading the material…</p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div ref={endRef} />
+
+      <form
+        className="mt-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void ask(text);
+        }}
+      >
+        <p id={`${id}-note`} className="text-fg-mid mb-2 text-sm">
+          Ralph sees your questions, so he can follow up.
+        </p>
+        <label htmlFor={`${id}-q`} className="sr-only">
+          Your question
+        </label>
+        <div className="flex gap-2">
+          <textarea
+            id={`${id}-q`}
+            value={text}
+            rows={2}
+            maxLength={1000}
+            aria-describedby={`${id}-note`}
+            placeholder="Ask about the company, the product or the round"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void ask(text);
+              }
+            }}
+            className="border-line-strong min-h-12 flex-1 resize-y rounded-xl border bg-white px-3 py-2.5 text-[15px]"
+          />
+          <button type="submit" disabled={busy || !text.trim()} className="bg-fg inline-flex min-h-12 items-center self-end rounded-full px-5 text-sm font-medium text-white disabled:opacity-40">
+            Ask
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

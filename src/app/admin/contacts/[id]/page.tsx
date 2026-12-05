@@ -49,7 +49,14 @@ function TimelineItem({ a }: { a: Activity }) {
           <span className="text-xs text-fg-mid">{formatWhen(a.occurredAt)}</span>
         </div>
         {a.subject ? <div className="mt-1 text-sm [overflow-wrap:anywhere]">{a.subject}</div> : null}
-        {summary ? <div className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">{summary}</div> : null}
+        {summary && a.type === "investor.chat" ? (
+          <details className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">
+            <summary className="cursor-pointer select-none">Answer</summary>
+            <div className="mt-1">{summary}</div>
+          </details>
+        ) : summary ? (
+          <div className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">{summary}</div>
+        ) : null}
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-low">
           {a.source === "admin" && a.type !== "note" ? <span>Logged by hand</span> : null}
           {a.campaignSlug ? <span>Campaign: {a.campaignSlug}</span> : null}

@@ -421,6 +421,34 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("the page's inputs are checked, the latest fit answer counts, and not right now stops follow-ups (FR-11, FR-12)");
 }
 
+{
+  const prompt = await import("@/lib/insights/prompt");
+  const citations = await import("@/lib/insights/citations");
+  const req = { question: "What does Spaarke do?", articleSlug: null, history: [] };
+  const article = prompt.buildMessageRequest({ model: "m", request: req });
+  assert.equal(article.system.length, 2, "the article assistant keeps its two blocks");
+  assert.equal(article.system[1].text, prompt.INSTRUCTIONS);
+  const inv = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "Overview text.", memo: "Memo text.", bio: "  " } } });
+  assert.equal(inv.system.length, 3);
+  assert.equal(inv.system[0].text, article.system[0].text, "the index block is the same as the article assistant's");
+  assert.ok(inv.system[1].text.includes("[[cite:investor-overview]]") && inv.system[1].text.includes("Memo text."));
+  assert.ok(!inv.system[1].text.includes('name="bio"'), "an empty text is left out");
+  assert.ok(!inv.system[1].cache_control && inv.system[2].cache_control, "the breakpoint is after the instructions");
+  assert.equal(inv.system[2].text, prompt.INVESTOR_INSTRUCTIONS);
+  assert.ok(!/—/.test(prompt.INVESTOR_INSTRUCTIONS), "no em dash in the instructions");
+  const userTurn = String(inv.messages[inv.messages.length - 1].content);
+  assert.ok(userTurn.includes("What does Spaarke do?") && !userTurn.includes("@"), "nothing about the member in the turn");
+  const v = citations.verifyCitation({ slug: "investor-memo" });
+  assert.equal(v.verdict, "verified");
+  assert.equal(v.citation!.href, "/investor#round");
+  assert.equal(citations.verifyCitation({ slug: "investor-overview", anchor: "x" }).corrected, true);
+  assert.equal(citations.verifyCitation({ slug: "investor-nope" }).verdict, "unknown-slug");
+  const parsed = citations.parseAnswer("[[provenance:corpus]]\nSpaarke raises a seed round. [[cite:investor-memo]]\n[[next]] What is the use of funds?");
+  assert.equal(parsed.provenance, "corpus");
+  assert.equal(parsed.citations[0].citation!.title, "The round");
+  ok("investor mode adds the material as a cached block with its own instructions; the article request is unchanged (FR-17)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -947,6 +975,52 @@ async function newContact(local: string) {
   const outLog = (await activityLib.listContactActivities(newbie.id, 100)).filter((x) => x.type === "email.opted_out");
   assert.equal(outLog.length, 1, "opting out twice logs once");
   ok("the opt-out link works without signing in, and logs once (FR-16)");
+}
+
+{
+  const slug = `chat-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check chat", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `H${run.toUpperCase()}` }, who);
+  const viv = await newContact("viv");
+  await camp.addMember({ campaignSlug: slug, contactId: viv.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const vm = (await camp.getMember(slug, viv.id))!;
+  const vkey = (await privateBrief.listCampaignBriefRows(slug)).find((r) => r.label === vm.briefLabel)!.key;
+  const a = (await access.accessForKey(vkey))!;
+  const chat = await import("@/lib/market/investor-chat-log");
+  const tables = await import("@/lib/market/tables");
+  assert.ok(tables.tableName("investorChat").startsWith("MaInvestorChat"), "transcripts have their own table");
+
+  const day = new Date("2026-06-01T10:00:00.000Z");
+  await chat.saveChat(a, { question: "What is the round?", answer: "A seed round.", provenance: "corpus", sources: [{ title: "The round", href: "/investor#round" }] }, day);
+  await chat.saveChat(a, { question: "What will the valuation be at exit?", answer: "That one is for Ralph.", provenance: "contact", sources: [] }, new Date("2026-06-01T11:00:00.000Z"));
+  const rows = await chat.listChats(viv.id);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].question, "What will the valuation be at exit?", "newest first");
+  assert.equal(rows[0].answerable, false);
+  assert.deepEqual(rows[1].sources, [{ title: "The round", href: "/investor#round" }]);
+  assert.equal(await chat.chatsToday(viv.id, slug, new Date("2026-06-01T23:00:00.000Z")), 2);
+  assert.equal(await chat.chatsToday(viv.id, slug, new Date("2026-06-02T01:00:00.000Z")), 0, "the count resets each day");
+  const activityLib = await import("@/lib/market/activity");
+  const logged = (await activityLib.listContactActivities(viv.id, 100)).filter((x) => x.type === "investor.chat");
+  assert.equal(logged.length, 2);
+  assert.ok(logged.some((x) => x.subject === "What is the round?" && x.summary === "A seed round." && x.visibility === "investor"));
+  const handed = await chat.unanswerableSince(new Date("2026-05-31T00:00:00.000Z"));
+  assert.ok(handed.some((r) => r.contactId === viv.id && r.question.startsWith("What will")), "handed-off questions are listed for the report");
+
+  // Retention: 12 months after the campaign closes.
+  await campAdmin.updateCampaign(slug, { closed: true }, who);
+  const closedAt = (await camp.getCampaign(slug))!.closedAt!;
+  const elevenMonths = new Date(new Date(closedAt).getTime() + 335 * 86_400_000);
+  const thirteenMonths = new Date(new Date(closedAt).getTime() + 400 * 86_400_000);
+  assert.equal(await chat.purgeClosedCampaignChats(elevenMonths), 0, "kept within 12 months of close");
+  assert.equal((await chat.listChats(viv.id)).length, 2);
+  assert.ok((await chat.purgeClosedCampaignChats(thirteenMonths)) >= 2);
+  assert.equal((await chat.listChats(viv.id)).length, 0, "purged after 12 months");
+  ok("a chat turn is kept on the contact, counted per day, listed when handed to Ralph, and purged 12 months after close (FR-18)");
 }
 
 console.log(`\n${passed} checks passed.`);
