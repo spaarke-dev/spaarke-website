@@ -1,7 +1,7 @@
 # Task 042: Privacy section
 
 **Phase:** 4 (Chat and connector)
-**Status:** not-started
+**Status:** done
 **Estimated:** 2 hours
 **Dependencies:** 041
 **Tags:** content, legal
@@ -28,10 +28,18 @@ FR-19. The live policy must not describe a feature before it exists, or miss one
 
 ## Acceptance criteria
 
-- [ ] The section states the retention period the spec sets.
-- [ ] Voice lint passes.
-- [ ] The PR merges with the chat release, not before.
+- [x] The section states the retention period the spec sets.
+- [x] Voice lint passes.
+- [ ] The PR merges with the chat release, not before. (Draft PR 260, held; merge with the investor raise release.)
 
 ## Notes
 
 Spec references: FR-19. Counsel may want to see it with the disclaimer.
+
+## As built
+
+- Draft PR 260 (`feat/investor-privacy`, its own worktree `spaarke-website-wt-investor-privacy`), held until the investor raise release.
+- Two sections after "Article assistant", which is unchanged: "Investor pages" (what the page records on the contact, the connector, sharing) and "Investor assistant" (kept on the contact, who sees it, 12 months after the round closes, deletion on request).
+- The page records went in too, because they go live with the same release and the existing "Contact and activity records" section only covered opening a private brief.
+- To keep the deletion promise true, a contact delete now removes the transcripts and a merge moves them (main branch, `contact-admin.ts`, checked in `investor:check` and `market:check`).
+- `voice:lint`: no new findings in the added lines.
