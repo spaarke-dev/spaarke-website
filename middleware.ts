@@ -6,8 +6,10 @@ import { trackAiCrawler } from "@/lib/logger";
 /**
  * The private pages (investor raise FR-05): never indexed, never cached, and
  * no referrer leaves them. Their API routes, /i/[key] and /mcp/i set the same
- * headers themselves. Kept here rather than in next.config headers(): Azure
- * Static Web Apps failed to deploy the functions with those.
+ * headers themselves. On Azure Static Web Apps these do not reach Next pages
+ * (nor do the staticwebapp.config.json route headers), so the pages' metadata
+ * carries the robots and referrer rules too; next.config headers() broke the
+ * SWA deploy.
  */
 const PRIVATE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",

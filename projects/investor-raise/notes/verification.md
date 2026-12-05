@@ -19,10 +19,11 @@ Evidence for the spec's success criteria (task 090), 2026-12-05. No investor dat
 ## Page checks
 
 - `/investor`, `/mcp/i/<key>`, `/email/opt-out`: `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` (local dev server). The page also carries a robots meta tag.
+- On the preview (Azure), the pages `/investor` and `/email/opt-out` answer `Cache-Control: no-store, private` but without the robots and referrer headers: Azure drops both the `staticwebapp.config.json` route headers and the middleware's for Next pages. The pages' `<meta name="robots" content="noindex, nofollow, nocache">` and `<meta name="referrer" content="no-referrer">` carry the same rules. `/i/<key>` and the investor API routes set the headers themselves and keep them.
 - axe (WCAG 2.1 A and AA, best practice) on `/investor` and the raise campaign page: no findings inside `<main>` after moving the deck card off `<aside>`. Two findings remain in the site's shared header and announcement bar (the audience toggle's contrast, the announcement link outside a landmark); they are on every page and outside this project.
 - 375 px: the investor page and the campaign page do not overflow; the member table scrolls in its own box.
 - Lighthouse: not run locally (no Lighthouse in the project). Run it on the preview's `/investor` with a test member.
 
 ## Suites
 
-`investor:check` 45, `market:check` 84, `meet:check` 30, `mcp:check` all, `sms:check` 193, typecheck and lint clean.
+`investor:check` 46, `market:check` 84, `meet:check` 30, `mcp:check` all, `sms:check` 193, typecheck and lint clean.
