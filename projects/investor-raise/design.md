@@ -1,6 +1,6 @@
 # Investor raise: design
 
-Design notes from 2026-12-05. Ralph wants to run the seed raise through the website's outreach tool (`projects/market-access/`, `projects/market-access-phase-2/`): build a list of prospective investors, give each one a personal way into a private investor page, and let them learn about Spaarke on their own time. The page tracks how far each investor has gone, and they can see it too. This note sets out the approach, what it reuses, the scope of the first release and the decisions still open, before `spec.md` is written.
+Design notes from 2026-12-05. Ralph wants to run the seed raise through the website's outreach tool (`projects/market-access/`, `projects/market-access-phase-2/`): build a list of prospective investors, give each one a personal way into a private investor page, and let them learn about Spaarke on their own time. The page tracks how far each investor has gone, and they can see it too. This note sets out the approach, what it reuses, the scope of the first release and the owner's decisions (2026-12-05), before `spec.md` is written.
 
 **This repository is public.** The round's terms, amounts, investor names, codes and the investor material itself never go in git. They live in storage, the way `PrivateBriefs` and the investor overview PDF do today. This note describes the mechanism only.
 
@@ -40,8 +40,8 @@ So this is a third phase of the outreach tool, not a new system. The new pieces 
 
 Every person has their own email and code, so every view counts for the right person.
 
-- **Personal link.** The invitation link carries the code. Opening it starts a session on that browser (a signed cookie, as the download links are signed today), so later visits need nothing.
-- **Email and code.** The fallback for a new browser or device, or a link that has expired: a short form on the page asks for both. They must match a member of the campaign.
+- **Personal link.** The invitation link carries the code. Opening it starts a session on that browser (a signed cookie, as the download links are signed today), so later visits need nothing. The session lasts 90 days and renews on each visit (decision 7). The code itself stays valid while the campaign is open, so the invitation link keeps working.
+- **Email and code.** The fallback for a new browser or device, or a session that has lapsed: a short form on the page asks for both. They must match a member of the campaign.
 - **Forwarded links.** A forwarded link still opens as the original person, so the page says whose page it is ("Prepared for Jane") with a "Not you? Get your own access" link that opens the share form. That keeps forwarding from blurring the tracking without adding a step for the right person.
 - **Not indexed.** The pages are `noindex`, not linked from the site, and not in the sitemap.
 
@@ -53,7 +53,7 @@ A clear "Share with a colleague" button on the page. The investor enters one or 
 - gives them a code;
 - sends them an invitation by SendGrid that names the person who shared it, with their personal link;
 - logs a "Shared with" entry on the sharer's timeline and an "Invited by" entry on the new contact's;
-- tells Ralph (decision 4).
+- emails Ralph straight away (decision 4).
 
 Safeguards: a limit on how many people one investor can add in a day, the same rate limiter and reCAPTCHA the site's forms use, and no invitation to an address that is already a member or has opted out.
 
@@ -62,7 +62,7 @@ Safeguards: a limit on how many people one investor can add in a day, the same r
 One page, in this order:
 
 1. **Your progress.** The timeline (below), with the next step as a clear call to action.
-2. **Welcome video.** Ralph introducing the company and himself. The page works without it until it is recorded.
+2. **Welcome video.** Ralph introducing the company and himself. An MP4 in the site's private storage, played on the page through a short-lived signed link, so plays count for the investor, no third-party player sets cookies and nothing is public (decision 6). The page works without it until it is recorded.
 3. **Overview.** A short, few-page overview, readable on the page, with the deck to view or download.
 4. **Ask about Spaarke.** The chat, with suggested first questions.
 5. **The round.** What is being raised, why, the use of funds, the SAFE and the unit size, and the "does this fit" question.
@@ -123,9 +123,14 @@ The investor is not asked for an amount. The question is whether the round fits 
 
 The answer completes step 5, shows on the contact in the admin area, and "Possibly" offers the booking link straight away.
 
-### Configurable or fixed
+### Stored as data
 
-The steps above are the investor journey. The design keeps them as data on the campaign, not code: each step has a name, investor-facing text, who it is for and a completion rule picked from a fixed list of triggers (first visit, content viewed, call booked, call held, fit answered, more info asked, marked by Ralph). The investor raise ships with this journey as a template. Other campaigns keep the current statuses until they choose a journey (decision 1).
+The steps above are the investor journey. They are stored as data on the campaign, not in code (decision 1). In the data and the admin area they are called **stages**, because phase 2 already uses "steps" for its follow-up rules (`MaSteps`, `src/lib/market/steps.ts`). The investor page still shows them as "your steps".
+
+- Each stage has a name, investor-facing text, who it is for (Spaarke or the investor) and a completion rule picked from a fixed list of triggers: first visit, content viewed, call booked, call held, fit answered, more info asked, marked by Ralph.
+- The investor raise is seeded from a template with the stages above.
+- In the admin area Ralph can edit a stage's name and text, reorder stages and switch them on or off. He cannot add triggers; a new trigger is a code change.
+- Other campaigns keep the current statuses until they are given a journey.
 
 ## Chat in investor mode
 
@@ -135,20 +140,28 @@ The Ask the Library engine with a second content set and a different brief.
 - **What it answers.** What Spaarke does, the market and the problem, the solution's premise, the product today, the team and Ralph, and the raise: what, why and on what terms, as the material states them. It can walk through the deck conversationally. Every claim is cited to its source, as now.
 - **What it does not do.** No predictions of valuation, returns or exits; no terms that are not in the material; no legal, tax or investment advice to the investor. A question it cannot answer from the material gets an honest "that's one for Ralph" and the booking link.
 - **Suggested questions.** Four or five starters on the page, for example "What problem does Spaarke solve?" and "Why raise now, and what will the money do?"
-- **What is kept.** Each question and answer is logged on the investor's contact, so Ralph can see what they care about before he meets them. A weekly list of questions the chat could not answer feeds the prepared Q&A. The page says the conversation is kept (decision 3).
+- **What is kept** (decision 3). Each question and answer is saved on the investor's contact, so Ralph can see what they care about before he meets them. A line above the chat says so plainly, for example "Ralph sees your questions so he can follow up." A weekly list of questions the chat could not answer feeds the prepared Q&A.
+- **Its own store and policy.** The article assistant promises that questions are never linked to a name or email and that question text is kept for 90 days (`src/lib/insights/capture.ts`, the privacy page). The investor chat breaks both on purpose, so it writes to its own table, never `InsightsConversations`, and the privacy page gets a separate "Investor assistant" section. Transcripts are kept for the life of the raise and deleted after it closes (the period is set in the spec).
 
 ## Use your own AI
 
 - **Prompt links.** The existing Ask Claude / ChatGPT / Gemini links, pointed at the investor brief by its key, as the TLTF emails did. They work on a phone with nothing to install.
 - **Personal connector.** A personal address, for example `spaarke.com/mcp/i/<code>`, that serves the four public tools plus one that reads the investor material. The code in the address identifies the investor, so connector use counts toward step 2 and shows on their contact. The public `spaarke.com/mcp` stays as it is.
 
-The connector is the smaller of the two in practice: few investors add a custom connector. It ships in this release only if it stays small (decision 5).
+Few investors will add a custom connector, but it ships in this release (decision 5): it is a route, a code lookup and one tool on the existing stateless server. The investor tool serves the same material as the chat and nothing more. An unknown or closed code gets the public tools only. Limits follow `src/lib/mcp/limits.ts`, counted per code as well as per IP.
 
 ## What Ralph sees
 
 - **Pipeline.** On the campaign page, a count of investors at each step, and a list with each investor's current step, last activity, fit answer and who referred them. Filters by step, by group (including "Referred") and by "Not right now".
 - **Contact timeline.** The existing timeline, with the new entries: page visits, video plays, overview and deck views, chat questions, fit answer, more-info requests, shares and "Not right now".
-- **Alerts.** The morning report lists yesterday's investor activity. An immediate email goes to Ralph for a booked call, a "Yes, it fits" or "Possibly", a more-info request and a share (decision 4).
+- **Alerts** (decision 4). An immediate email goes to Ralph for:
+  - a booked call;
+  - a fit answer of "Yes, it fits" or "Possibly";
+  - a more-info request;
+  - a share with a colleague;
+  - a "Not right now".
+
+  Everything else, including first visits, video plays, overview and deck views, chat questions and "Not at this level", goes in a new investor section of the morning report (`src/lib/reports/daily.ts`).
 
 ## Content to prepare
 
@@ -168,16 +181,18 @@ Separate from the build, and the build does not wait for it. The page shows each
 - **Investor eligibility.** Reviewed by Ralph and counsel outside the tool.
 - **The deal room.** Documents, data room access and signing come in a later release; steps 7 to 9 are marked by hand until then.
 - **Confidential material.** No NDA gate or document watermarking, since nothing confidential is shared at this stage.
-- **Sending the first invitations from the tool.** These go from Outlook with the codes and links export, as phase 2 campaigns do (decision 2). Only the share flow sends by itself.
+- **Sending the first invitations from the tool.** These go from Ralph's Outlook with the codes and links export, as phase 2 campaigns do (decision 2). Mail sync logs each one, which completes "Invited". Only the share flow sends by itself, through SendGrid.
 
-## Decisions
+## Decisions (owner, 2026-12-05)
 
-1. **Journey as data.** Keep the steps as data on the campaign, with a fixed list of triggers, and ship the investor journey as a template? The alternative is a fixed investor journey in code, which is quicker to build and harder to change.
-2. **First invitations.** Send from Outlook with the export, as today, or from the site by SendGrid like the share invitations? Outlook keeps the personal touch and the mail sync sees them; SendGrid lets the site send the whole list.
-3. **Chat transcripts.** Keep each investor's questions and answers, shown on their contact? This is the most useful signal the page produces. It needs a line on the page and in the privacy page.
-4. **Alerts.** Which events email Ralph straight away, and which wait for the morning report?
-5. **Personal connector.** In this release, or with the deal room?
-6. **The video.** Hosted in the site's private storage and played on the page (views tracked, nothing public), or on a video service with an unlisted link?
-7. **Session length.** How long a personal link keeps a browser signed in: 30 days, as the download links do, or longer?
+| # | Question | Decision |
+|---|---|---|
+| 1 | Journey as data or in code | Data on the campaign, called stages, with a fixed trigger list. The investor journey is a seeded template. Admin edits text, order and on/off; no new triggers without code. |
+| 2 | First invitations | From Outlook with the codes and links export, as in phase 2. Mail sync completes "Invited". Only share invitations go by SendGrid. |
+| 3 | Chat transcripts | Kept: questions and answers on the investor's contact, said above the chat, in their own table, with a separate "Investor assistant" privacy section. Deleted after the raise closes. |
+| 4 | Alerts | Immediate email for a booked call, fit "Yes" or "Possibly", a more-info request, a share and "Not right now". Everything else goes in the morning report. |
+| 5 | Personal connector | In this release. |
+| 6 | The video | Private storage, played on the page through a short-lived signed link. |
+| 7 | Session length | 90 days, renewed on each visit. The code stays valid while the campaign is open. |
 
-After these are answered, `spec.md` turns the proposals into requirements, with its assumptions listed for review.
+Owner decisions made before this note: each person has their own email and code; "Share with a colleague" adds the person to the campaign, gives them a code and emails their invitation; the fit question replaces asking for an amount; investor eligibility is out of scope; the investor sees their own steps as a timeline on their page. Next, `spec.md` turns this note into requirements, with its assumptions listed for review.
