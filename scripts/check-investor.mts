@@ -1132,5 +1132,72 @@ async function newContact(local: string) {
   ok("transcripts follow a contact merge and go with a contact delete (FR-18, FR-19)");
 }
 
+{
+  const slug = `pipe-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check pipeline", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `N${run.toUpperCase()}` }, who);
+  const stages = (await stagesLib.listStages(slug)).length ? await stagesLib.listStages(slug) : await stagesLib.applyInvestorTemplate(slug, who);
+  const p1 = await newContact("pipe-one");
+  const p2 = await newContact("pipe-two");
+  const p3 = await newContact("pipe-three");
+  for (const c of [p1, p2, p3]) await camp.addMember({ campaignSlug: slug, contactId: c.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const activityLib = await import("@/lib/market/activity");
+  const when = new Date();
+  // p2 has been sent the invitation and visited; p3 also answered the fit question.
+  for (const c of [p2, p3]) {
+    await activityLib.recordActivity({ type: "email.sent", source: "check", sourceId: `sent-${c.id}`, occurredAt: when, contactId: c.id, campaignSlug: slug });
+    await activityLib.recordActivity({ type: "investor.visit", source: "check", sourceId: `visit-${c.id}`, occurredAt: when, contactId: c.id, campaignSlug: slug });
+  }
+  const actions = await import("@/lib/market/investor-actions");
+  const acc3 = { campaign: (await camp.getCampaign(slug))!, member: (await camp.getMember(slug, p3.id))!, contact: p3, key: "" };
+  await actions.answerFit(acc3 as never, { answer: "yes", note: "" });
+
+  const pipeLib = await import("@/lib/market/pipeline");
+  const members = (await camp.listMembers(slug))!;
+  const pipe = await pipeLib.campaignPipeline((await camp.getCampaign(slug))!, members, stages);
+  const name = (id: string) => pipe.stages.find((s) => s.id === id)!.name;
+  assert.equal(name(pipe.byContact.get(p1.id)!.current), "Invited", "coded but not sent: at Invited");
+  assert.equal(name(pipe.byContact.get(p2.id)!.current), "Get to know Spaarke");
+  assert.equal(name(pipe.byContact.get(p3.id)!.current), "Get to know Spaarke", "a later stage done leaves the earlier one current");
+  assert.equal(pipe.byContact.get(p3.id)!.fit, "yes");
+  assert.equal(pipe.fit.yes, 1);
+  const sum = pipe.stages.reduce((n, s) => n + s.at, 0) + pipe.done;
+  assert.equal(sum, 3, "every member is counted once");
+  const visited = pipe.stages.find((s) => s.trigger === "first_visit")!;
+  assert.equal(visited.reached, 2, "reached counts match the timelines");
+  assert.deepEqual(pipeLib.filterPipeline(members, pipe, { fit: "yes" }).map((m) => m.contactId), [p3.id]);
+  assert.equal(pipeLib.filterPipeline(members, pipe, { fit: "none" }).length, 2);
+  assert.equal(pipeLib.filterPipeline(members, pipe, { stage: visited.id }).length, 0);
+
+  // Mark stage 7 (Review the documents) through the route: investor role only, shows on the timeline, undo.
+  const review = stages.find((s) => s.name === "Review the documents")!;
+  assert.ok(pipe.byContact.get(p3.id)!.marks.some((m) => m.id === review.id && !m.done), "the closing stages are markable from the list");
+  const principalFor = (roles: string[]) =>
+    Buffer.from(JSON.stringify({ identityProvider: "aad", userId: "u1", userDetails: who, userRoles: ["anonymous", "authenticated", ...roles] })).toString("base64");
+  const markRoute = await import("@/app/api/admin/campaigns/[slug]/members/[contactId]/stages/route");
+  const post = (roles: string[], done: boolean) =>
+    markRoute.POST(
+      new Request(`http://localhost/api/admin/campaigns/${slug}/members/${p3.id}/stages`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-ms-client-principal": principalFor(roles) },
+        body: JSON.stringify({ stageId: review.id, done }),
+      }),
+      { params: Promise.resolve({ slug, contactId: p3.id }) },
+    );
+  assert.equal((await post(["admin"], true)).status, 404, "an admin without the investor role cannot mark");
+  assert.equal((await post(["admin", "investor"], true)).status, 200);
+  const view = await (await import("@/lib/market/investor-page")).loadInvestorView({ ...acc3, campaign: (await camp.getCampaign(slug))!, member: (await camp.getMember(slug, p3.id))! } as never);
+  assert.ok(view.steps.some((s) => s.id === review.id && s.done), "a marked stage shows on the investor's timeline");
+  const again = await pipeLib.campaignPipeline((await camp.getCampaign(slug))!, (await camp.listMembers(slug))!, stages);
+  assert.ok(again.byContact.get(p3.id)!.marks.some((m) => m.id === review.id && m.done && m.marked));
+  assert.equal((await post(["admin", "investor"], false)).status, 200);
+  const undone = await pipeLib.campaignPipeline((await camp.getCampaign(slug))!, (await camp.listMembers(slug))!, stages);
+  assert.ok(undone.byContact.get(p3.id)!.marks.some((m) => m.id === review.id && !m.done), "undo puts it back");
+  ok("the pipeline counts each member once at their first open stage, filters, and marks stage 7 for the investor role only (FR-24)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

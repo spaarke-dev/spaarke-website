@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { campaignRequest, changed, fail, json, who } from "@/lib/market/admin-api";
+import { changed, fail, json, raiseRequest, who } from "@/lib/market/admin-api";
 import { getMember } from "@/lib/market/campaigns";
 import { getStage, markStage, StageError } from "@/lib/market/stages";
 
@@ -10,7 +10,7 @@ type Ctx = { params: Promise<{ slug: string; contactId: string }> };
 /** Mark a stage done for a member, or undo a mark. Body: `{ stageId, done: boolean }` (investor raise FR-13). */
 export async function POST(request: Request, { params }: Ctx) {
   const { slug, contactId } = await params;
-  const ctx = await campaignRequest(request, slug, { body: true });
+  const ctx = await raiseRequest(request, slug, { body: true });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const body = ctx.body as { stageId?: unknown; done?: unknown } | null;
