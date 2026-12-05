@@ -1,0 +1,51 @@
+# Investor raise: task index
+
+Status values are `not-started`, `in-progress`, `blocked` and `done`, and each task is sized at 2 to 4 hours.
+
+## Phase 0: Spike and setup
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [001](001-spike.md) | Spike | none | not-started |
+| [002](002-azure-setup.md) | Azure setup | none | not-started |
+
+## Phase 1: Foundations
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [010](010-raise-campaign-and-fields.md) | Raise campaign and new fields | none | not-started |
+| [011](011-stages.md) | Stages | 010 | not-started |
+| [012](012-investor-access.md) | Investor access | 001, 002, 010 | not-started |
+| [013](013-investor-material.md) | Investor material | 002, 010 | not-started |
+
+## Phase 2: The investor page
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [020](020-page-and-timeline.md) | Page and timeline | 011, 012, 013 | not-started |
+| [021](021-video-overview-deck.md) | Video, overview and deck | 001, 020 | not-started |
+| [022](022-booking-and-actions.md) | Booking and investor actions | 001, 020 | not-started |
+
+## Phase 3: Share with a colleague
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [030](030-share-flow.md) | Share flow | 012, 020 | not-started |
+| [031](031-share-invitation-and-opt-out.md) | Share invitation and opt-out | 002, 030 | not-started |
+
+## Phase 4: Chat and connector
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [040](040-investor-mode.md) | Investor mode | 001, 013 | not-started |
+| [041](041-chat-and-transcripts.md) | Chat on the page and transcripts | 040 | not-started |
+| [042](042-privacy-section.md) | Privacy section | 041 | not-started |
+| [043](043-personal-connector.md) | Personal connector | 001, 012, 013 | not-started |
+
+## Phase 5: What Ralph sees
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [050](050-pipeline.md) | Pipeline | 011, 022 | not-started |
+| [051](051-alerts-and-report.md) | Alerts and morning report | 022, 030, 041 | not-started |
+| [090](090-project-wrap-up.md) | Project wrap-up | all | not-started |
