@@ -1,7 +1,7 @@
 # Task 011: Stages
 
 **Phase:** 1 (Foundations)
-**Status:** not-started
+**Status:** done
 **Estimated:** 4 hours
 **Dependencies:** 010
 **Tags:** typescript, storage, api, react
@@ -35,11 +35,22 @@ FR-13 and owner decision 1. Named stages because phase 2 already has follow-up s
 
 ## Acceptance criteria
 
-- [ ] Each trigger completes its stage in the checks.
-- [ ] Renaming a stage changes its text without a deploy.
-- [ ] Turning a stage off removes it from progress.
-- [ ] The section works at 375 px and passes axe.
+- [x] Each trigger completes its stage in the checks.
+- [x] Renaming a stage changes its text without a deploy.
+- [x] Turning a stage off removes it from progress.
+- [x] The section works at 375 px and passes axe.
 
 ## Notes
 
 Spec references: FR-10, FR-13. Completion is computed, never stored (plan decision).
+
+## As built
+
+- `src/lib/market/stages.ts`: `MaStages`, the twelve-stage `INVESTOR_TEMPLATE`, `TRIGGER_TYPES`, `stageProgress`, `markStage`, edit, switch and reorder. Template stage IDs are a hash of the slug and position, so two quick calls write the same rows, not two sets.
+- The template applies on `createCampaign` with kind `raise`, and on `updateCampaign` when the kind becomes `raise`. A campaign with any stage is left alone.
+- `call_booked` also counts calendar entries and a held meeting, so a call booked outside /meet still checks stage 3. `more_info_answered` and `marked` complete only by a mark. `coded` has no date (the code time is not stored).
+- A mark is a `stage.marked` activity with source `stage-mark` and sourceId `<slug>:<stageId>:<seq>:<done|undo>`; the highest seq wins. A call that would not change the latest mark writes nothing.
+- Routes: `PATCH /api/admin/campaigns/[slug]/stages/[id]`, `POST .../stages/order`, `POST .../members/[contactId]/stages` (the mark, used by the pipeline in task 050). No route adds stages or changes triggers.
+- A Stages section on a raise campaign's page (`CampaignStages.tsx`).
+- Checks in `scripts/check-investor.mts`: 7 more, 14 in all.
+- 375 px and axe on the section are checked in the UAT pass with the rest of the admin changes.

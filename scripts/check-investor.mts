@@ -20,6 +20,7 @@ const camp = await import("@/lib/market/campaigns");
 const campAdmin = await import("@/lib/market/campaign-admin");
 const results = await import("@/lib/market/results");
 const format = await import("@/components/admin/format");
+const stagesLib = await import("@/lib/market/stages");
 
 let passed = 0;
 function ok(name: string) {
@@ -85,6 +86,123 @@ const INVESTOR_TYPES = [
   const other = [act("investor.visit", "2026-02-01T00:00:00.000Z", "other")];
   assert.equal(results.deriveMemberStatus(member, results.memberActivities(campaign, member, other)).status, "planned");
   ok("investor page use counts as engaged and an answer as replied, only in its own campaign (task 010)");
+}
+
+// ----- Task 011 -----
+
+type StageT = import("@/lib/market/stages").Stage;
+const STAGES: StageT[] = stagesLib.INVESTOR_TEMPLATE.map((t, i) => ({
+  ...t,
+  campaignSlug: "r",
+  id: `${"0".repeat(10)}${String(i).padStart(2, "0")}`,
+  order: i,
+  enabled: true,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+}));
+const sid = (trigger: string, nth = 0) => STAGES.filter((s) => s.trigger === trigger)[nth].id;
+function act(type: string, at: string, extra: Record<string, unknown> = {}) {
+  return { id: at, contactId: "x", type, source: "check", sourceId: at, occurredAt: at, recordedAt: at, visibility: "investor", campaignSlug: "r", ...extra } as never;
+}
+const MEMBER = { contactId: "x", createdAt: "2026-01-01T00:00:00.000Z", code: "C-001", briefLabel: "r:C-001" };
+const CAMPAIGN = { slug: "r", startDate: undefined, endDate: undefined };
+const doneOf = (p: ReturnType<typeof stagesLib.stageProgress>, trigger: string, nth = 0) =>
+  p.stages.find((s) => s.stage.id === sid(trigger, nth))!.done;
+
+{
+  assert.equal(stagesLib.INVESTOR_TEMPLATE.length, 12);
+  assert.equal(stagesLib.INVESTOR_TEMPLATE.filter((s) => s.audience === "spaarke").length, 3);
+  assert.equal(stagesLib.INVESTOR_TEMPLATE.filter((s) => s.audience === "investor").length, 9);
+  const cases: [string, string][] = [
+    ["invited", "email.sent"],
+    ["invited", "investor.invited_by"],
+    ["first_visit", "investor.visit"],
+    ["content_viewed", "investor.video"],
+    ["content_viewed", "investor.overview"],
+    ["content_viewed", "investor.deck"],
+    ["content_viewed", "investor.chat"],
+    ["content_viewed", "investor.connector"],
+    ["call_booked", "meeting.booked"],
+    ["call_booked", "calendar.booked"],
+    ["call_held", "calendar.held"],
+    ["call_held", "meeting.in_person"],
+    ["fit_answered", "investor.fit"],
+  ];
+  for (const [trigger, type] of cases) {
+    const p = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act(type, "2026-02-01T00:00:00.000Z")], STAGES);
+    assert.equal(doneOf(p, trigger), true, `${type} completes ${trigger}`);
+  }
+  const none = stagesLib.stageProgress(CAMPAIGN, { ...MEMBER, code: undefined }, [], STAGES);
+  assert.equal(doneOf(none, "added"), true, "added is done for every member");
+  assert.equal(doneOf(none, "coded"), false, "coded needs a code and a brief");
+  assert.equal(doneOf(stagesLib.stageProgress(CAMPAIGN, MEMBER, [], STAGES), "coded"), true);
+  assert.equal(doneOf(none, "more_info_answered"), false, "a request alone does not answer it");
+  const asked = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act("investor.more_info", "2026-02-01T00:00:00.000Z")], STAGES);
+  assert.equal(doneOf(asked, "more_info_answered"), false);
+  // Untagged mail inside the window counts; another campaign's activity never does.
+  const untagged = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act("email.sent", "2026-02-01T00:00:00.000Z", { campaignSlug: undefined })], STAGES);
+  assert.equal(doneOf(untagged, "invited"), true);
+  const elsewhere = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act("investor.visit", "2026-02-01T00:00:00.000Z", { campaignSlug: "other" })], STAGES);
+  assert.equal(doneOf(elsewhere, "first_visit"), false);
+  ok("each trigger completes its stage, and nothing else does (FR-13)");
+}
+
+{
+  const p = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act("meeting.booked", "2026-02-03T00:00:00.000Z")], STAGES);
+  assert.equal(doneOf(p, "call_booked"), true, "a later stage is done out of order");
+  assert.equal(doneOf(p, "first_visit"), false, "an earlier one stays open");
+  assert.equal(p.current?.trigger, "first_visit");
+  assert.equal(p.stages.find((s) => s.stage.id === sid("call_booked"))!.at, "2026-02-03T00:00:00.000Z", "with the date");
+  const visited = stagesLib.stageProgress(
+    CAMPAIGN,
+    MEMBER,
+    [act("investor.visit", "2026-02-01T00:00:00.000Z"), act("meeting.booked", "2026-02-03T00:00:00.000Z")],
+    STAGES,
+  );
+  assert.equal(visited.current?.trigger, "content_viewed", "booked before watching: stage 3 checked, stage 2 current (FR-10)");
+  assert.equal(visited.investorDone, 2);
+  assert.equal(visited.investorTotal, 9);
+
+  const off = STAGES.map((s) => (s.trigger === "first_visit" ? { ...s, enabled: false } : s));
+  const pOff = stagesLib.stageProgress(CAMPAIGN, MEMBER, [], off);
+  assert.ok(!pOff.stages.some((s) => s.stage.trigger === "first_visit"), "a switched-off stage leaves progress");
+  assert.equal(pOff.current?.trigger, "content_viewed");
+  assert.equal(pOff.investorTotal, 8);
+  ok("stages complete out of order, the current stage is the first open one, and a switched-off stage is skipped (FR-10, FR-13)");
+}
+
+{
+  const held = sid("call_held");
+  const mark = (seq: number, done: boolean, at: string) =>
+    act("stage.marked", at, { source: stagesLib.MARK_SOURCE, sourceId: `r:${held}:${seq}:${done ? "done" : "undo"}` });
+  const marked = stagesLib.stageProgress(CAMPAIGN, MEMBER, [mark(1, true, "2026-02-05T00:00:00.000Z")], STAGES);
+  const st = marked.stages.find((s) => s.stage.id === held)!;
+  assert.equal(st.done, true);
+  assert.equal(st.marked, true);
+  const undone = stagesLib.stageProgress(CAMPAIGN, MEMBER, [mark(2, false, "2026-02-06T00:00:00.000Z"), mark(1, true, "2026-02-05T00:00:00.000Z")], STAGES);
+  assert.equal(undone.stages.find((s) => s.stage.id === held)!.done, false, "the latest entry wins");
+  const fallback = stagesLib.stageProgress(
+    CAMPAIGN,
+    MEMBER,
+    [mark(2, false, "2026-02-06T00:00:00.000Z"), mark(1, true, "2026-02-05T00:00:00.000Z"), act("calendar.held", "2026-02-07T00:00:00.000Z")],
+    STAGES,
+  );
+  assert.equal(fallback.stages.find((s) => s.stage.id === held)!.done, true, "an undo falls back to the trigger");
+  const other = stagesLib.stageProgress(CAMPAIGN, MEMBER, [act("stage.marked", "2026-02-05T00:00:00.000Z", { source: stagesLib.MARK_SOURCE, sourceId: `other:${held}:1:done` })], STAGES);
+  assert.equal(other.stages.find((s) => s.stage.id === held)!.done, false, "a mark in another campaign does not count");
+  ok("a mark completes a stage, an undo reverses it, and the latest entry wins (FR-13)");
+}
+
+{
+  assert.deepEqual(stagesLib.parseStagePatch({ name: "  Meet  Ralph ", text: " Book a call. ", enabled: false }), {
+    name: "Meet Ralph",
+    text: "Book a call.",
+    enabled: false,
+  });
+  assert.throws(() => stagesLib.parseStagePatch({ trigger: "added" }), /trigger cannot be set/);
+  assert.throws(() => stagesLib.parseStagePatch({ name: " " }), /needs a name/);
+  assert.throws(() => stagesLib.parseStagePatch({ text: "x".repeat(401) }), /longer than 400/);
+  ok("a stage edit takes name, text and on or off only; triggers are fixed (FR-13)");
 }
 
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
@@ -192,6 +310,63 @@ async function newContact(local: string) {
   assert.equal(read.emailOptOut, undefined);
   assert.equal(read.emailOptOutAt, undefined);
   ok("the email opt-out sets and clears by hand (FR-24)");
+}
+
+{
+  const slug = `stg-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check stages", kind: "raise" }, who);
+  const first = await stagesLib.listStages(slug);
+  assert.equal(first.length, 12, "a new raise campaign gets the template");
+  assert.deepEqual(first.map((s) => s.order), [...Array(12).keys()]);
+  assert.deepEqual(await stagesLib.applyInvestorTemplate(slug, who), [], "the template never applies twice");
+  await campAdmin.updateCampaign(slug, { name: "Check stages again" }, who);
+  assert.equal((await stagesLib.listStages(slug)).length, 12);
+
+  const plain = `stg-plain-${run}`;
+  await campAdmin.createCampaign({ slug: plain, name: "Check plain stages", kind: "outreach" }, who);
+  assert.equal((await stagesLib.listStages(plain)).length, 0, "other kinds get no stages");
+  await campAdmin.updateCampaign(plain, { kind: "raise" }, who);
+  assert.equal((await stagesLib.listStages(plain)).length, 12, "becoming a raise campaign applies the template");
+  ok("the investor template is applied once, on create or on becoming a raise campaign (FR-13)");
+
+  const book = first.find((s) => s.trigger === "call_booked")!;
+  const renamed = await stagesLib.editStage(slug, book.id, { name: "Book a call", text: "Pick a time that suits you." }, who);
+  assert.equal(renamed!.name, "Book a call");
+  assert.equal((await stagesLib.getStage(slug, book.id))!.text, "Pick a time that suits you.");
+  await stagesLib.editStage(slug, book.id, { enabled: false }, who);
+  assert.equal((await stagesLib.getStage(slug, book.id))!.enabled, false);
+  const ids = first.map((s) => s.id).reverse();
+  await stagesLib.reorderStages(slug, ids, who);
+  assert.deepEqual((await stagesLib.listStages(slug)).map((s) => s.id), ids);
+  await assert.rejects(stagesLib.reorderStages(slug, ids.slice(1), who), /every stage once/);
+  const { getTable } = await import("@/lib/market/tables");
+  const auditTable = await getTable("audit");
+  const actions: string[] = [];
+  for await (const e of auditTable!.listEntities<{ action: string; entityId: string }>()) {
+    if (String(e.entityId).startsWith(slug)) actions.push(e.action);
+  }
+  for (const a of ["stage.template", "stage.edit", "stage.switch", "stage.order"]) assert.ok(actions.includes(a), `${a} is audited`);
+  ok("stage edits, switches and order are saved and audited (FR-13, NFR-06)");
+
+  const zed = await newContact("zed");
+  await camp.addMember({ campaignSlug: slug, contactId: zed.id });
+  const campaign = (await camp.getCampaign(slug))!;
+  const member = (await camp.getMember(slug, zed.id))!;
+  const held = first.find((s) => s.trigger === "call_held")!;
+  assert.equal(await stagesLib.markStage(campaign, member, held, true, who), true);
+  assert.equal(await stagesLib.markStage(campaign, member, held, true, who), false, "a repeat adds nothing");
+  const activityLib = await import("@/lib/market/activity");
+  const log = await activityLib.listContactActivities(zed.id, 500);
+  const stagesNow = await stagesLib.listStages(slug);
+  let p = stagesLib.stageProgress(campaign, member, log, stagesNow);
+  assert.equal(p.stages.find((s) => s.stage.id === held.id)!.done, true);
+  assert.equal(await stagesLib.markStage(campaign, member, held, false, who), true);
+  p = stagesLib.stageProgress(campaign, member, await activityLib.listContactActivities(zed.id, 500), stagesNow);
+  assert.equal(p.stages.find((s) => s.stage.id === held.id)!.done, false);
+  const entries = (await activityLib.listContactActivities(zed.id, 500)).filter((a) => a.type === "stage.marked");
+  assert.equal(entries.length, 2, "a mark and its undo are both on the timeline");
+  assert.ok(entries.every((a) => a.visibility === "investor" && a.campaignSlug === slug));
+  ok("marking and undoing a stage log stage.marked entries, and a repeat adds nothing (FR-13, NFR-03)");
 }
 
 console.log(`\n${passed} checks passed.`);

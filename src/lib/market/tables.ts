@@ -25,6 +25,8 @@ export const TABLES = {
   steps: "MaSteps",
   calendarEvents: "MaCalendarEvents",
   stepRuns: "MaStepRuns",
+  // Investor raise (projects/investor-raise).
+  stages: "MaStages",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

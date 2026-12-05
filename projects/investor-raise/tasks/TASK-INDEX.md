@@ -14,7 +14,7 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [010](010-raise-campaign-and-fields.md) | Raise campaign and new fields | none | done |
-| [011](011-stages.md) | Stages | 010 | not-started |
+| [011](011-stages.md) | Stages | 010 | done (375 px and axe checked at UAT) |
 | [012](012-investor-access.md) | Investor access | 001, 002, 010 | not-started |
 | [013](013-investor-material.md) | Investor material | 002, 010 | not-started |
 

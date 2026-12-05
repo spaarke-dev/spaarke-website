@@ -25,6 +25,8 @@ import { StatusOverride } from "@/components/admin/StatusOverride";
 import { StopSteps } from "@/components/admin/StopSteps";
 import { CampaignSteps } from "@/components/admin/CampaignSteps";
 import { listSteps } from "@/lib/market/steps";
+import { listStages, TRIGGER_LABELS } from "@/lib/market/stages";
+import { CampaignStages } from "@/components/admin/CampaignStages";
 import { campaignFollowUpRows, type DueRow } from "@/lib/market/followup-admin";
 import { FollowUpStatus } from "@/components/admin/FollowUpStatus";
 import { WriteInOutlook } from "@/components/admin/WriteInOutlook";
@@ -212,6 +214,7 @@ export default async function CampaignPage({
   const briefLinks = codedRows.filter((r) => r.briefLabel && brief.labels.has(r.briefLabel)).length;
   // Follow-up steps (phase 2 FR-09).
   const steps = await listSteps(campaign.slug);
+  const stages = campaign.kind === "raise" ? await listStages(campaign.slug) : [];
   // Open follow-ups (phase 2 FR-11), for contacts this user may see.
   const followUps = await campaignFollowUpRows(campaign.slug, principal.roles);
 
@@ -307,6 +310,29 @@ export default async function CampaignPage({
         </p>
         <CampaignLinks slug={campaign.slug} coded={codedRows.length} />
       </section>
+
+      {campaign.kind === "raise" ? (
+        <section aria-labelledby="stages" className="space-y-3">
+          <h2 id="stages" className="text-lg font-semibold">
+            Stages
+          </h2>
+          <p className="text-sm text-fg-mid">
+            The investor stages show on each investor&apos;s page, in this order. Rename or reword them here; a stage switched
+            off leaves the page and the pipeline.
+          </p>
+          <CampaignStages
+            slug={campaign.slug}
+            stages={stages.map((s) => ({
+              id: s.id,
+              name: s.name,
+              text: s.text,
+              audience: s.audience,
+              triggerLabel: TRIGGER_LABELS[s.trigger],
+              enabled: s.enabled,
+            }))}
+          />
+        </section>
+      ) : null}
 
       <section aria-labelledby="steps" className="space-y-3">
         <h2 id="steps" className="text-lg font-semibold">

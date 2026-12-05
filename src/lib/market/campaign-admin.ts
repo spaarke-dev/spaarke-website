@@ -21,6 +21,7 @@ import {
 } from "@/lib/market/campaigns";
 import { checkPrefixChange, isCodePrefix } from "@/lib/market/codes";
 import { recomputeCampaign } from "@/lib/market/results";
+import { applyInvestorTemplate } from "@/lib/market/stages";
 import { VISIBILITIES, type Visibility } from "@/lib/market/types";
 
 /**
@@ -133,6 +134,8 @@ export async function createCampaign(
   );
   if (!created) throw new CampaignError("Storage is not configured", 503);
   await audit({ who, action: "campaign.create", entity: "campaign", entityId: created.slug, after: auditFields(created) }, now);
+  // A raise campaign starts with the investor stages (investor raise FR-13).
+  if (created.kind === "raise") await applyInvestorTemplate(created.slug, who, now);
   return created;
 }
 
@@ -160,6 +163,8 @@ export async function updateCampaign(
   if (JSON.stringify(before) !== JSON.stringify(after)) {
     await audit({ who, action: "campaign.edit", entity: "campaign", entityId: slug, before, after }, now);
   }
+  // Becoming a raise campaign seeds the stages; the template never applies twice.
+  if (r.after.kind === "raise" && r.before.kind !== "raise") await applyInvestorTemplate(slug, who, now);
   return r.after;
 }
 
