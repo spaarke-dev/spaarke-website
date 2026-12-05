@@ -1,0 +1,81 @@
+import { recordActivitySafe } from "@/lib/market/activity";
+import { accessForKey, dayKey, type InvestorAccess } from "@/lib/market/investor-access";
+import { getMaterial } from "@/lib/market/investor-material";
+import { sha256 } from "@/lib/market/keys";
+import type { InvestorConnector } from "./http";
+import { checkKeyToolCall } from "./limits";
+import type { InvestorMaterialTexts } from "./tools";
+
+/**
+ * The personal investor address, /mcp/i/<key> (investor raise FR-21): the
+ * public tools plus read_investor_material for the member the key belongs to.
+ *
+ * The key is the member's brief key, the same one in their /i/<key> link, so
+ * the connector stops working when the link does: a closed campaign, a key
+ * switched off, a member removed. Any of those, or a key that never existed,
+ * gets the public tools only, with nothing to say why.
+ *
+ * The key is never logged. Telemetry names the route, and the counters are
+ * keyed by its hash.
+ */
+
+/** Brief keys are 32 URL-safe characters; anything far from that is not one. */
+const KEY_SHAPE = /^[A-Za-z0-9_-]{16,64}$/;
+
+/** `investor.connector` on the contact, once a day: the activity's source ID does the rest. */
+export async function logConnectorUse(access: InvestorAccess, now = new Date()) {
+  return recordActivitySafe({
+    type: "investor.connector",
+    source: "investor",
+    sourceId: `connector:${access.campaign.slug}:${access.member.contactId}:${dayKey(now)}`,
+    occurredAt: now,
+    contactId: access.member.contactId,
+    campaignSlug: access.campaign.slug,
+    memberId: access.member.contactId,
+    visibility: "investor",
+    summary: "Used the personal connector in their own AI assistant.",
+  });
+}
+
+/** Members already logged today in this instance, to skip a write per tool call. */
+const loggedToday = new Set<string>();
+
+export async function investorConnectorFor(key: string, base: string): Promise<InvestorConnector | null> {
+  if (!KEY_SHAPE.test(key)) return null;
+  const access = await accessForKey(key);
+  if (!access) return null;
+  const keyHash = sha256(key);
+  let material: InvestorMaterialTexts | null = null;
+  let pending: Promise<unknown> | null = null;
+  return {
+    pageUrl: `${base}/investor`,
+    material: async () => {
+      if (!material) {
+        const m = await getMaterial(access.campaign.slug);
+        material = {
+          overview: m.overview.text,
+          bio: m.bio.text,
+          memo: m.memo.text,
+          qa: m.qa.text,
+          deck_text: m.deck_text.text,
+          disclaimer: m.disclaimer.text,
+        };
+      }
+      return material;
+    },
+    gate: () => checkKeyToolCall(keyHash),
+    onToolCall: () => {
+      const now = new Date();
+      const tag = `${access.member.contactId}:${access.campaign.slug}:${dayKey(now)}`;
+      if (loggedToday.has(tag)) return;
+      if (loggedToday.size > 5_000) loggedToday.clear();
+      loggedToday.add(tag);
+      pending = logConnectorUse(access, now);
+    },
+    // Awaited before the response goes back, so an instance that freezes
+    // after responding has already written the entry.
+    settle: async () => {
+      if (pending) await pending;
+    },
+  };
+}

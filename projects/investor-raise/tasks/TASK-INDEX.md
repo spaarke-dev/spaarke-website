@@ -40,7 +40,7 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 | [040](040-investor-mode.md) | Investor mode | 001, 013 | done (eval runs at UAT) |
 | [041](041-chat-and-transcripts.md) | Chat on the page and transcripts | 040 | done (live check at UAT) |
 | [042](042-privacy-section.md) | Privacy section | 041 | not-started |
-| [043](043-personal-connector.md) | Personal connector | 001, 012, 013 | not-started |
+| [043](043-personal-connector.md) | Personal connector | 001, 012, 013 | done (Claude test at UAT) |
 
 ## Phase 5: What Ralph sees
 

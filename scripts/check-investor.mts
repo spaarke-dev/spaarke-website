@@ -449,6 +449,24 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("investor mode adds the material as a cached block with its own instructions; the article request is unchanged (FR-17)");
 }
 
+{
+  const tools = await import("@/lib/mcp/tools");
+  const empty = tools.investorMaterialText({}, undefined, "https://x.test/investor");
+  assert.equal(empty.found, false, "no material yet is said plainly");
+  const m = { overview: "Overview body.", memo: "Memo body.", disclaimer: "Not an offer.", qa: "Q and A." };
+  const start = tools.investorMaterialText(m, undefined, "https://x.test/investor");
+  assert.ok(start.found && start.text.includes("Overview body.") && start.text.includes("Memo body.") && !start.text.includes("Q and A."));
+  assert.ok(start.text.includes("- qa: Questions and answers") && !start.text.includes("- bio"), "the contents list only the parts that exist");
+  assert.ok(start.text.includes('url="https://x.test/investor#round"') && start.text.includes("Not an offer."), "the round carries its URL and the disclaimer");
+  const qa = tools.investorMaterialText(m, "qa", "https://x.test/investor");
+  assert.ok(qa.found && qa.text.includes("Q and A.") && !qa.text.includes("Overview body."));
+  assert.equal(tools.investorMaterialText(m, "bio", "https://x.test/investor").found, false);
+  const big = tools.investorMaterialText({ overview: "x".repeat(tools.MAX_INVESTOR_PART_CHARS + 10) }, "overview", "u");
+  assert.ok(big.text.includes("truncated"), "a part is capped");
+  assert.ok(!/—/.test(tools.investorInstructions("u")), "no em dash in the connector instructions");
+  ok("read_investor_material shapes the material: contents, the overview and the round first, one part on request, capped (FR-21)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -1021,6 +1039,67 @@ async function newContact(local: string) {
   assert.ok((await chat.purgeClosedCampaignChats(thirteenMonths)) >= 2);
   assert.equal((await chat.listChats(viv.id)).length, 0, "purged after 12 months");
   ok("a chat turn is kept on the contact, counted per day, listed when handed to Ralph, and purged 12 months after close (FR-18)");
+}
+
+{
+  const slug = `conn-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check connector", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `K${run.toUpperCase()}` }, who);
+  const kim = await newContact("kim");
+  await camp.addMember({ campaignSlug: slug, contactId: kim.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const km = (await camp.getMember(slug, kim.id))!;
+  const kkey = (await privateBrief.listCampaignBriefRows(slug)).find((r) => r.label === km.briefLabel)!.key;
+  await material.saveMaterial(slug, "overview", "Connector overview text.", who);
+  await material.saveMaterial(slug, "memo", "Connector memo text.", who);
+
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
+  const route = await import("../src/app/mcp/i/[key]/route");
+  async function connect(key: string) {
+    const send = async (input: string | URL | Request, init?: RequestInit) => {
+      const req = new Request(input, init);
+      const ctx = { params: Promise.resolve({ key }) };
+      if (req.method === "POST") return route.POST(req, ctx);
+      if (req.method === "GET") return route.GET(req);
+      return route.OPTIONS();
+    };
+    const client = new Client({ name: "investor-check", version: "1.0.0" });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`https://www.spaarke.com/mcp/i/${key}`), { fetch: send }));
+    return client;
+  }
+  const textOf = (r: unknown) => ((r as { content?: Array<{ text?: string }> }).content ?? []).map((c) => c.text ?? "").join("\n");
+
+  const good = await connect(kkey);
+  const names = (await good.listTools()).tools.map((t) => t.name).sort();
+  assert.ok(names.includes("read_investor_material") && names.includes("read_article"), "the personal address has the public tools and the material");
+  assert.ok((good.getInstructions() ?? "").includes("read_investor_material"));
+  const first = textOf(await good.callTool({ name: "read_investor_material", arguments: {} }));
+  assert.ok(first.includes("Connector overview text.") && first.includes("Connector memo text."));
+  assert.ok(first.includes("https://www.spaarke.com/investor#round"), "citations point at the investor page");
+  await good.callTool({ name: "read_investor_material", arguments: { part: "overview" } });
+  await good.close();
+
+  for (const bad of ["not-a-key", "A".repeat(32)]) {
+    const c = await connect(bad);
+    const n = (await c.listTools()).tools.map((t) => t.name);
+    assert.ok(!n.includes("read_investor_material") && n.includes("read_article"), "a bad key gets the public tools only");
+    await c.close();
+  }
+
+  const activityLib = await import("@/lib/market/activity");
+  const used = (await activityLib.listContactActivities(kim.id, 100)).filter((x) => x.type === "investor.connector");
+  assert.equal(used.length, 1, "use is logged once a day");
+  assert.equal(used[0].campaignSlug, slug);
+
+  await campAdmin.updateCampaign(slug, { closed: true }, who);
+  const closed = await connect(kkey);
+  assert.ok(!(await closed.listTools()).tools.some((t) => t.name === "read_investor_material"), "a closed campaign's key gets the public tools only");
+  await closed.close();
+  ok("the personal connector adds the material for a good key, logs use once a day, and serves a bad or closed key the public tools only (FR-21)");
 }
 
 console.log(`\n${passed} checks passed.`);

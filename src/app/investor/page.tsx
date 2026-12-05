@@ -25,6 +25,9 @@ import { SignOut } from "@/components/investor/SignOut";
 import { PhoneBar } from "@/components/investor/PhoneBar";
 import { ShareForm } from "@/components/investor/ShareForm";
 import { ChatPanel } from "@/components/investor/ChatPanel";
+import { ConnectorCard } from "@/components/investor/ConnectorCard";
+import { headers } from "next/headers";
+import { siteBase } from "@/lib/market/investor-api";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 
 export const dynamic = "force-dynamic";
@@ -161,6 +164,13 @@ async function BookSection({ view }: { view: InvestorView }) {
  * session it shows the email-and-code form; with one, the member's own page:
  * the progress rail beside the video, overview, round, booking and AI links.
  */
+/** The host this page was asked for, so a preview environment's page gives its own connector address. */
+async function connectorBase(): Promise<string> {
+  return siteBase(
+    new Request("http://localhost/", { headers: await headers() }),
+  );
+}
+
 export default async function InvestorPage({
   searchParams,
 }: {
@@ -323,7 +333,7 @@ export default async function InvestorPage({
                 <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
                   Prefer your own assistant? Each link opens it with a prompt
                   that reads Spaarke&rsquo;s investor material, prepared for
-                  you.
+                  you. Or add Spaarke as a connector, below.
                 </p>
                 <div className="border-line mt-6 rounded-2xl border bg-white p-6">
                   <h3 className="text-[17px] font-semibold">
@@ -343,6 +353,9 @@ export default async function InvestorPage({
                     ))}
                   </div>
                 </div>
+                <ConnectorCard
+                  url={`${await connectorBase()}/mcp/i/${view.key}`}
+                />
               </section>
             )}
 
