@@ -69,7 +69,10 @@ jobs:
           # packages the Functions zip. Otherwise Azure's 100 MB Functions
           # content limit (104,857,600 bytes) trips on apps with even a few
           # MB of /public/ assets — see Azure/static-web-apps#1034.
-          api_build_command: 'rm -rf ./node_modules/@next/swc-* && rm -rf ./.next/cache'
+          # Server source maps go too (about half of .next/server): Node does
+          # not read them without --enable-source-maps, and the investor raise
+          # routes took the package past the limit with them.
+          api_build_command: 'rm -rf ./node_modules/@next/swc-* && rm -rf ./.next/cache && find ./.next/server -name "*.map" -delete'
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'
