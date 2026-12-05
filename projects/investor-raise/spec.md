@@ -1,6 +1,6 @@
 # Investor Raise (Market Access Phase 3): AI Implementation Specification
 
-> **Status**: Draft for owner review
+> **Status**: Accepted by the owner (2026-12-05), with its assumptions
 > **Created**: 2026-12-05
 > **Source**: `design.md` (2026-12-05, owner decisions 1 to 7) and the owner's answers recorded below
 > **Builds on**: `projects/market-access/spec.md` (phase 1) and `projects/market-access-phase-2/spec.md` (phase 2), the Ask the Library assistant (`projects/article-insights-assistant/`) and the `/mcp` connector. FR numbers here are new; earlier ones are written as "phase 1 FR-nn" and "phase 2 FR-nn".
@@ -326,7 +326,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 ## Unresolved Questions
 
-- [ ] None blocking the build. The assumptions above stand unless Ralph changes them in review. The launch gates (disclaimer, counsel's review, privacy section, minimum content) block sending invitations, not building.
+- [ ] None blocking the build. Ralph accepted the assumptions above on 2026-12-05, including transcript retention and the sender. The launch gates (disclaimer, counsel's review, privacy section, minimum content) block sending invitations, not building.
 
 ---
 

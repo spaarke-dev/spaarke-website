@@ -116,7 +116,7 @@ These fill gaps the spec leaves to implementation. Each can be reversed.
 | # | Item | Raised at | Recommendation |
 |---|---|---|---|
 | 1 | Ralph runs or approves the Azure setup commands. | Task 002 | Early, so access work is not blocked. |
-| 2 | Spec assumptions (transcript retention of 12 months after close; sender and alerts on Ralph's spaarke.com address). | Plan approval | Confirm or change before task 031 and task 041. |
+| 2 | Spec assumptions (transcript retention of 12 months after close; sender and alerts on Ralph's spaarke.com address). | Plan approval | **Accepted 2026-12-05.** |
 | 3 | The investor material, written in the editor. | After task 013 | The page shows sections as texts arrive; the build does not wait. |
 | 4 | Counsel's disclaimer and review of the page, share flow and invitation texts. | Task 090 | A launch gate for sending invitations, not for building. |
 | 5 | When the privacy section (task 042) merges. | Task 041 | With the release that turns the chat on. |
