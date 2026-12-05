@@ -72,7 +72,7 @@ One page, in this order:
 
 A short disclaimer, with text from counsel, sits at the foot of the page and of the round section.
 
-Layout (owner, 2026-12-05): one column, with the progress card at the top, as layout A of the private prototype. On a phone the steps fold to "Step N of 9", and a bar pinned to the bottom holds Ask and Book.
+Layout (owner, 2026-12-05): a progress rail beside the content, as layout B of the private prototype. The rail holds the timeline, the next step, "Not right now" and the share button, and stays on screen on wide screens. On a phone it stacks on top with the steps folded to "Step N of 9", and a bar pinned to the bottom holds Ask and Book. The chat shows a sparkle icon so it reads as AI.
 
 ## The journey
 

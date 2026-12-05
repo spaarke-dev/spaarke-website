@@ -22,12 +22,12 @@
 | 1 | Spec assumptions: transcript retention (12 months after close) and the sender address | Awaiting Ralph |
 | 2 | Azure setup: container, session secret, SendGrid sender | Task 002 |
 | 3 | Investor material and counsel's disclaimer | Content work, outside the build |
-| 4 | Page layout | Decided 2026-12-05: layout A, one column with the timeline at the top. Prototype (private): https://claude.ai/artifact/RqoukeSbyyU8JAzbacKymd |
+| 4 | Page layout | Decided 2026-12-05: layout B, the progress rail beside the content (A was chosen first, then changed). Prototype (private): https://claude.ai/artifact/RqoukeSbyyU8JAzbacKymd |
 
 ## Decisions made
 
 - 2026-12-05: owner decisions 1 to 7 recorded in `design.md`. Links carry the member's random key, not the code. Texts are edited in admin; the deck and the video are uploaded by a script.
-- 2026-12-05: page layout A chosen from the prototype: one column, a progress card at the top (steps on the left, next step on the right), sections in the spec's order, share as a dark block at the end. On a phone the steps fold to "Step N of 9" with a bottom bar for Ask and Book.
+- 2026-12-05: page layout B chosen from the prototype: a progress rail (steps, next step, "Not right now", share button) that stays on screen beside the content on wide screens, sections in the spec's order in the content column, share as a dark block at the end. On a phone the rail stacks on top with the steps folded to "Step N of 9", and a bottom bar holds Ask and Book. The chat pane carries the Fluent sparkle icon and an "AI assistant" label at its top left.
 
 ## Log
 
