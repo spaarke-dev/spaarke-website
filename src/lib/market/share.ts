@@ -1,6 +1,7 @@
 import sgMail from "@sendgrid/mail";
 import { listContactActivities, recordActivitySafe } from "@/lib/market/activity";
 import { fillBriefRows } from "@/lib/market/campaign-brief";
+import { NO_CLICK_TRACKING } from "@/lib/market/alerts";
 import { addMember, getCampaign, getMember, type Campaign } from "@/lib/market/campaigns";
 import { assignMemberCode } from "@/lib/market/codes";
 import { resolveContact } from "@/lib/market/contacts";
@@ -146,7 +147,10 @@ export async function sendInvitation(
   if (!apiKey || !from) return { sent: false, fallback: false };
   sgMail.setApiKey(apiKey);
   const headers = unsubscribe ? { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
-  const base = { to, subject, text, html, headers };
+  // No click tracking: SendGrid's rewrite would send the personal key through
+  // its tracking address (whose HTTPS certificate does not cover it), as the
+  // /meet emails also avoid.
+  const base = { to, subject, text, html, headers, trackingSettings: NO_CLICK_TRACKING };
   try {
     await sgMail.send({ ...base, from, replyTo: from });
     return { sent: true, fallback: false };

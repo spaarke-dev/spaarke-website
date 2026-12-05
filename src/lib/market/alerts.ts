@@ -87,6 +87,9 @@ export function alertText(
   return lines.join("\n");
 }
 
+/** Links go straight to the site, not through SendGrid's click tracking (whose address has no valid certificate). */
+export const NO_CLICK_TRACKING = { clickTracking: { enable: false, enableText: false } };
+
 async function defaultSender(mail: AlertMail): Promise<boolean> {
   const apiKey = process.env.SENDGRID_API_KEY;
   const investorFrom = process.env.INVESTOR_FROM_EMAIL?.trim();
@@ -95,13 +98,13 @@ async function defaultSender(mail: AlertMail): Promise<boolean> {
   if (!apiKey || !from) return false;
   sgMail.setApiKey(apiKey);
   try {
-    await sgMail.send({ ...mail, from });
+    await sgMail.send({ ...mail, from, trackingSettings: NO_CLICK_TRACKING });
     return true;
   } catch (err) {
     const status = (err as { code?: number }).code;
     if (investorFrom && siteFrom && siteFrom !== investorFrom && (status === 403 || status === 400)) {
       try {
-        await sgMail.send({ ...mail, from: siteFrom, replyTo: investorFrom });
+        await sgMail.send({ ...mail, from: siteFrom, replyTo: investorFrom, trackingSettings: NO_CLICK_TRACKING });
         return true;
       } catch {
         return false;

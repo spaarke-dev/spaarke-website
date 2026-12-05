@@ -2,7 +2,7 @@ import sgMail from "@sendgrid/mail";
 import { siteUrl } from "@/lib/ask-ai";
 import { listActivitiesInMonth } from "@/lib/market/activity";
 import type { Activity } from "@/lib/market/types";
-import { alertRecipient } from "@/lib/market/alerts";
+import { alertRecipient, NO_CLICK_TRACKING } from "@/lib/market/alerts";
 import { getContact } from "@/lib/market/contacts";
 import { purgeClosedCampaignChats, unanswerableSince } from "@/lib/market/investor-chat-log";
 import { purgeAccessRequests } from "@/lib/market/access-requests";
@@ -197,13 +197,13 @@ export async function sendInvestorReport(report: { text: string; quiet: boolean;
   sgMail.setApiKey(apiKey);
   const subject = `[Spaarke] ${report.date}: investor report`;
   try {
-    await sgMail.send({ to, from, subject, text: report.text });
+    await sgMail.send({ to, from, subject, text: report.text, trackingSettings: NO_CLICK_TRACKING });
     return "sent";
   } catch {
     const site = process.env.SENDGRID_FROM_EMAIL?.trim();
     if (site && site !== from) {
       try {
-        await sgMail.send({ to, from: site, subject, text: report.text });
+        await sgMail.send({ to, from: site, subject, text: report.text, trackingSettings: NO_CLICK_TRACKING });
         return "sent";
       } catch {
         return "failed";
