@@ -1,5 +1,7 @@
 import { TableClient } from "@azure/data-tables";
 import { isBriefKey } from "@/lib/ask-ai";
+import { getCampaign } from "@/lib/market/campaigns";
+import { getMaterial, materialBrief } from "@/lib/market/investor-material";
 
 /**
  * Private briefs: text shared through an unlisted link rather than published.
@@ -41,14 +43,31 @@ function table(): TableClient | null {
   return client;
 }
 
-/** The brief for this key, or null when the key is malformed, unknown or switched off. */
+/** Served while a raise campaign's material is still empty. */
+const MATERIAL_PENDING = "The investor material for this round is being prepared. For anything not covered here, suggest a conversation with Ralph Schroeder.";
+
+/**
+ * The brief for this key, or null when the key is malformed, unknown or
+ * switched off. A raise member's brief (investor raise FR-20) serves the
+ * campaign's investor material in place of the row's text, and ends when the
+ * campaign closes.
+ */
 export async function getPrivateBrief(key: string): Promise<PrivateBrief | null> {
   if (!isBriefKey(key)) return null;
   const t = table();
   if (!t) return null;
   try {
     const row = await t.getEntity<BriefEntity>(PARTITION, key);
-    if (row.active === false || typeof row.text !== "string" || !row.text.trim()) return null;
+    if (row.active === false) return null;
+    if (row.campaign) {
+      const campaign = await getCampaign(row.campaign);
+      if (campaign?.kind === "raise") {
+        if (campaign.closedAt) return null;
+        const text = materialBrief(await getMaterial(campaign.slug)) || MATERIAL_PENDING;
+        return { label: row.label ?? "unlabeled", text, audience: "investor" };
+      }
+    }
+    if (typeof row.text !== "string" || !row.text.trim()) return null;
     return { label: row.label ?? "unlabeled", text: row.text, audience: row.audience === "general" ? "general" : "investor" };
   } catch {
     return null;

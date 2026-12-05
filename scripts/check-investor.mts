@@ -7,7 +7,13 @@
 // write to the live tables. Locally, against the Azurite emulator:
 //
 //   npx -p azurite azurite-table --inMemoryPersistence &
-//   STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true" MA_TABLE_SUFFIX=Check npm run investor:check
+//   STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true" MA_TABLE_SUFFIX=Inv npm run investor:check
+//
+// Use a suffix of its own (Inv, not Check): the market check counts rows in
+// its tables, and the rows these checks leave behind would upset it. For the
+// upload and signed-link checks, also run the blob emulator:
+//
+//   npx -p azurite azurite-blob --inMemoryPersistence &
 //
 // Every address is made up, under example.test, with a per-run tag so runs do
 // not collide. Nothing here is real round material.
@@ -23,6 +29,7 @@ const format = await import("@/components/admin/format");
 const stagesLib = await import("@/lib/market/stages");
 const access = await import("@/lib/market/investor-access");
 const linksCsvLib = await import("@/lib/market/links-csv");
+const material = await import("@/lib/market/investor-material");
 
 let passed = 0;
 function ok(name: string) {
@@ -284,6 +291,72 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("a raise campaign's link export leads with the personal link (FR-01)");
 }
 
+// ----- Task 013 -----
+
+{
+  const empty = Object.fromEntries(material.MATERIAL_NAMES.map((n) => [n, { name: n, text: "" }])) as never as Parameters<typeof material.materialBrief>[0];
+  assert.equal(material.materialBrief(empty), "");
+  const m = { ...empty, overview: { name: "overview", text: "Overview text." }, qa: { name: "qa", text: "Q and A." }, deck_text: { name: "deck_text", text: "Deck words." } } as typeof empty;
+  const brief = material.materialBrief(m);
+  assert.ok(brief.includes("### Investor overview\n\nOverview text."));
+  assert.ok(brief.includes("### Questions and answers"));
+  assert.ok(!brief.includes("About the founder"), "an empty text is left out");
+  assert.ok(!brief.includes("Deck words"), "the brief serves the overview, bio, memo and Q&A only");
+  const q = material.suggestedQuestions({ questions: { name: "questions", text: "1. First?\n- Second?\n\n Third? \n4) Fourth?\nFifth?\nSixth?" } });
+  assert.deepEqual(q, ["First?", "Second?", "Third?", "Fourth?", "Fifth?"]);
+  assert.equal(material.parseMaterialText("bio", { text: " a\r\nb " }), "a\nb");
+  assert.throws(() => material.parseMaterialText("questions", { text: "x".repeat(2001) }), /longer than 2000/);
+  ok("the material brief, suggested questions and text limits (FR-20, FR-22)");
+}
+
+{
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const up = await import("./investor-upload.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "inv-up-"));
+  const txt = join(dir, "notes.pdf");
+  writeFileSync(txt, "just text, not a pdf");
+  const pdf = join(dir, "deck.pdf");
+  writeFileSync(pdf, "%PDF-1.7\n% check\n");
+  // An MP4 with the index first, and one with it last.
+  const box = (type: string, body = Buffer.alloc(0)) => {
+    const b = Buffer.alloc(8 + body.length);
+    b.writeUInt32BE(8 + body.length, 0);
+    b.write(type, 4, "latin1");
+    body.copy(b, 8);
+    return b;
+  };
+  const ftyp = box("ftyp", Buffer.from("isom0000isomiso2", "latin1"));
+  const fast = join(dir, "fast.mp4");
+  writeFileSync(fast, Buffer.concat([ftyp, box("moov", Buffer.alloc(16)), box("mdat", Buffer.alloc(32))]));
+  const slow = join(dir, "slow.mp4");
+  writeFileSync(slow, Buffer.concat([ftyp, box("mdat", Buffer.alloc(32)), box("moov", Buffer.alloc(16))]));
+  assert.equal(up.looksLikePdf(Buffer.from("%PDF-1.4")), true);
+  assert.equal(up.looksLikeMp4(ftyp), true);
+  assert.equal(up.looksLikeMp4(Buffer.from("%PDF-1.4 and more")), false);
+  assert.equal(await up.moovFirst(fast, 8 + 16 + 24 + 40), true);
+  assert.equal(await up.moovFirst(slow, 8 + 16 + 40 + 24), false);
+  const run = (...args: string[]) => {
+    const env = { ...process.env };
+    delete env.STORAGE_ACCOUNT_CONNECTION;
+    return spawnSync(process.execPath, ["scripts/investor-upload.mjs", ...args], { encoding: "utf8", env });
+  };
+  let r = run("seed-check", "deck", txt);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /is not a PDF/);
+  r = run("seed-check", "video", pdf);
+  assert.match(r.stderr, /is not an MP4/);
+  r = run("Bad Slug", "deck", pdf);
+  assert.match(r.stderr, /short name/);
+  r = run("seed-check", "deck", pdf);
+  assert.match(r.stderr, /set STORAGE_ACCOUNT_CONNECTION/, "a good file gets as far as the connection");
+  r = run("seed-check", "video", slow);
+  assert.match(r.stderr, /index is at the end/);
+  ok("the upload script refuses a non-PDF deck and a non-MP4 video, and warns on a slow-start video (FR-23)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -538,6 +611,118 @@ async function newContact(local: string) {
   assert.equal(await access.accessForKey(ivyKey), null);
   void campaign;
   ok("a switched-off key, a closed campaign or a removed member ends access (FR-02)");
+}
+
+{
+  const slug = `mat-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check material", kind: "raise" }, who);
+  const first = await material.saveMaterial(slug, "overview", "Version one.", who);
+  assert.equal(first.previous, undefined);
+  await material.saveMaterial(slug, "overview", "Version two.", who);
+  let all = await material.getMaterial(slug);
+  assert.equal(all.overview.text, "Version two.");
+  assert.equal(all.overview.previous, "Version one.");
+  assert.equal(all.bio.text, "", "an unwritten text is empty");
+  const same = await material.saveMaterial(slug, "overview", "Version two.", who);
+  assert.equal(same.previous, "Version one.", "saving the same text changes nothing");
+  await material.undoMaterial(slug, "overview", who);
+  all = await material.getMaterial(slug);
+  assert.equal(all.overview.text, "Version one.");
+  assert.equal(all.overview.previous, "Version two.", "undo keeps what it replaced, so it toggles");
+  await assert.rejects(material.undoMaterial(slug, "bio", who), /no earlier version/);
+  ok("a saved text reads back at once, and undo restores the previous version (FR-22)");
+
+  // The brief: a raise member's key serves the material; other campaigns are unchanged.
+  const m1 = await newContact("mia");
+  await camp.addMember({ campaignSlug: slug, contactId: m1.id });
+  await campAdmin.updateCampaign(slug, { codePrefix: `M${run.toUpperCase()}` }, who);
+  const codes = await import("@/lib/market/codes");
+  const briefLib = await import("@/lib/market/campaign-brief");
+  const privateBrief = await import("@/lib/private-brief");
+  const fresh = (await camp.getCampaign(slug))!;
+  await codes.assignCodes(fresh, ["admin", "investor"], who);
+  await briefLib.fillBriefRows(fresh);
+  const key = (await privateBrief.listCampaignBriefRows(slug))[0].key;
+  let brief = (await privateBrief.getPrivateBrief(key))!;
+  assert.equal(brief.audience, "investor");
+  assert.ok(brief.text.includes("Version one."), "the brief serves the material");
+  await material.saveMaterial(slug, "qa", "Prepared answers.", who);
+  brief = (await privateBrief.getPrivateBrief(key))!;
+  assert.ok(brief.text.includes("Prepared answers."), "an edit shows on the next request");
+  await campAdmin.updateCampaign(slug, { closed: true }, who);
+  assert.equal(await privateBrief.getPrivateBrief(key), null, "a closed campaign's brief ends");
+  await campAdmin.updateCampaign(slug, { closed: false }, who);
+
+  const gslug = `gen-${run}`;
+  const gen = await campAdmin.createCampaign({ slug: gslug, name: "Check general brief", kind: "outreach", visibility: "general" }, who);
+  const g1 = await newContact("gus");
+  await camp.addMember({ campaignSlug: gslug, contactId: g1.id });
+  await campAdmin.updateCampaign(gslug, { codePrefix: `G${run.toUpperCase()}` }, who);
+  await codes.assignCodes((await camp.getCampaign(gslug))!, ["admin"], who);
+  assert.equal(await briefLib.fillBriefRows((await camp.getCampaign(gslug))!), 0, "a general campaign still waits for brief text");
+  await briefLib.saveCampaignBrief((await camp.getCampaign(gslug))!, "A general note.", who);
+  const gkey = (await privateBrief.listCampaignBriefRows(gslug))[0].key;
+  const gb = (await privateBrief.getPrivateBrief(gkey))!;
+  assert.equal(gb.text, "A general note.");
+  assert.equal(gb.audience, "general");
+  void gen;
+  ok("a raise member's brief serves the material and ends on close; other briefs are unchanged (FR-20)");
+
+  // The admin routes: investor role only.
+  const principalFor = (roles: string[]) =>
+    Buffer.from(JSON.stringify({ identityProvider: "aad", userId: "u1", userDetails: who, userRoles: ["anonymous", "authenticated", ...roles] })).toString("base64");
+  const routeMod = await import("@/app/api/admin/investor-material/[slug]/[name]/route");
+  const put = (roles: string[], name = "bio") =>
+    routeMod.PUT(
+      new Request(`http://localhost/api/admin/investor-material/${slug}/${name}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-ms-client-principal": principalFor(roles) },
+        body: JSON.stringify({ text: "Founder bio." }),
+      }),
+      { params: Promise.resolve({ slug, name }) },
+    );
+  assert.equal((await put(["admin"])).status, 404, "an admin without the investor role gets nothing");
+  assert.equal((await put(["admin", "investor"], "nope")).status, 404);
+  assert.equal((await put(["admin", "investor"])).status, 200);
+  assert.equal((await material.getMaterial(slug)).bio.text, "Founder bio.");
+  ok("the material routes need the investor role (FR-22, NFR-02)");
+
+  // Files: absent, then uploaded through the script, with a signed link.
+  const files = await import("@/lib/market/investor-files");
+  let blobUp = false;
+  try {
+    const { BlobServiceClient } = await import("@azure/storage-blob");
+    await BlobServiceClient.fromConnectionString(cs!).getContainerClient(files.INVESTOR_CONTAINER).createIfNotExists();
+    blobUp = true;
+  } catch {
+    console.log("  --  blob checks skipped: no blob emulator on 10000");
+  }
+  if (blobUp) {
+    assert.equal(await files.fileInfo(slug, "deck"), null);
+    assert.equal(await files.signedFileUrl(slug, "deck"), null);
+    const { mkdtempSync, writeFileSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const { spawnSync } = await import("node:child_process");
+    const pdf = join(mkdtempSync(join(tmpdir(), "inv-up-")), "deck.pdf");
+    writeFileSync(pdf, "%PDF-1.7\n% check deck\n");
+    const r = spawnSync(process.execPath, ["scripts/investor-upload.mjs", slug, "deck", pdf], { encoding: "utf8" });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Uploaded PDF/);
+    assert.ok(!r.stdout.includes("AccountKey") && !r.stderr.includes("AccountKey"), "the connection string is never printed");
+    const info = (await files.fileInfo(slug, "deck"))!;
+    assert.equal(info.size, 22);
+    assert.ok(info.uploadedAt);
+    const url = (await files.signedFileUrl(slug, "deck", { download: "Spaarke deck.pdf" }))!;
+    assert.ok(url.includes(`/${files.INVESTOR_CONTAINER}/${slug}/deck.pdf?`) && url.includes("sp=r") && url.includes("se="));
+    const got = await fetch(url);
+    assert.equal(got.status, 200);
+    assert.equal(got.headers.get("content-type"), "application/pdf");
+    assert.match(got.headers.get("content-disposition") ?? "", /attachment/);
+    const anon = await fetch(url.split("?")[0]);
+    assert.notEqual(anon.status, 200, "no read without the signature");
+    ok("an uploaded deck shows its size and date, and a signed read link fetches it (FR-08, FR-22, FR-23)");
+  }
 }
 
 console.log(`\n${passed} checks passed.`);
