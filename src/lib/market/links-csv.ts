@@ -19,6 +19,8 @@ export type MemberLinks = {
   ask: Record<LinkProvider, string>;
   /** The site page Ralph entered, tagged for this member. */
   pageUrl?: string;
+  /** A raise campaign's personal link, `/i/<key>` (investor raise FR-01). */
+  investorUrl?: string;
 };
 
 const HEADER = [
@@ -47,10 +49,13 @@ export function csvCell(value: string | undefined): string {
 
 /** The whole file, with a byte order mark so Excel reads it as UTF-8. */
 export function linksCsv(rows: readonly MemberLinks[]): string {
-  const lines = [HEADER.join(",")];
+  // A raise campaign's export leads with the personal link (investor raise FR-01).
+  const personal = rows.some((r) => r.investorUrl);
+  const lines = [(personal ? ["Personal link", ...HEADER] : HEADER).join(",")];
   for (const r of rows) {
     lines.push(
       [
+        ...(personal ? [r.investorUrl] : []),
         r.email,
         r.name,
         r.organization,

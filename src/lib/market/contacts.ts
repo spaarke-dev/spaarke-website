@@ -275,7 +275,7 @@ function stripUndefined<T extends object>(o: T): T {
 }
 
 /**
- * Set or clear a contact's email opt-out (investor raise FR-24). Returns the
+ * Set or clear a contact's email opt-out (investor raise FR-16). Returns the
  * contact before and after, or null when there is none. The caller audits.
  */
 export async function setEmailOptOut(

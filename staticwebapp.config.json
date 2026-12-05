@@ -15,6 +15,26 @@
       "headers": { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" }
     },
     {
+      "route": "/investor",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
+      "route": "/investor/*",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
+      "route": "/i/*",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
+      "route": "/api/investor/*",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
+      "route": "/mcp/i/*",
+      "headers": { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store" }
+    },
+    {
       "route": "/.auth/login/github",
       "statusCode": 404
     }

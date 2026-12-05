@@ -3,7 +3,7 @@
 import { QUIET, useAdminRequest } from "@/components/admin/useAdminRequest";
 
 /**
- * Close or reopen a campaign (investor raise FR-25). A closed raise campaign
+ * Close or reopen a campaign (investor raise, campaign close). A closed raise campaign
  * shows its investors a closed notice and stops shares, chat and new answers.
  */
 export function CloseCampaign({ slug, closed }: { slug: string; closed: boolean }) {

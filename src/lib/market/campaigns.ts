@@ -50,7 +50,7 @@ export type Campaign = {
   updatedAt: string;
   /** When member statuses were last derived from the log (task 033). */
   resultsAt?: string;
-  /** Set when Ralph closes the campaign (investor raise FR-25); unset means open. */
+  /** Set when Ralph closes the campaign (investor raise, campaign close); unset means open. */
   closedAt?: string;
 };
 
@@ -246,7 +246,7 @@ export type CampaignPatch = Partial<Record<CampaignText, string | null>> & {
   visibility?: Visibility;
   /** Checked by the caller (codes.ts); null goes back to the default. */
   codePrefix?: string | null;
-  /** Close (true) or reopen (false) the campaign (investor raise FR-25). */
+  /** Close (true) or reopen (false) the campaign (investor raise, campaign close). */
   closed?: boolean;
 };
 

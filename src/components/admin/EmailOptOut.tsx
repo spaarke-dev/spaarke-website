@@ -2,7 +2,7 @@
 
 import { useAdminRequest } from "@/components/admin/useAdminRequest";
 
-/** Set or clear a contact's email opt-out by hand (investor raise FR-24). */
+/** Set or clear a contact's email opt-out by hand (investor raise FR-16). */
 export function EmailOptOut({ contactId, optedOut }: { contactId: string; optedOut: boolean }) {
   const { send, busy, error } = useAdminRequest();
   return (

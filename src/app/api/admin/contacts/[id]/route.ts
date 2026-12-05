@@ -12,7 +12,7 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const ctx = await contactRequest(request, (await params).id, { body: true });
   if (ctx instanceof NextResponse) return ctx;
   try {
-    // The email opt-out (investor raise FR-24) is set on its own: `{ emailOptOut: boolean }`.
+    // The email opt-out (investor raise FR-16) is set on its own: `{ emailOptOut: boolean }`.
     const body = ctx.body as Record<string, unknown> | null;
     if (body && typeof body === "object" && !Array.isArray(body) && "emailOptOut" in body) {
       if (Object.keys(body).length !== 1 || typeof body.emailOptOut !== "boolean") {

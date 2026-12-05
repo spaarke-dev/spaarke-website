@@ -1,8 +1,22 @@
+"use client";
+
 import Script from "next/script";
+import { usePathname } from "next/navigation";
+
+/**
+ * Paths that never load Clarity or any session recording: the investor pages
+ * (investor raise FR-05). They are reached by a personal link, not by site
+ * navigation, so Clarity never starts in an investor's tab.
+ */
+export function isUnrecordedPath(pathname: string | null): boolean {
+  if (!pathname) return false;
+  return pathname === "/investor" || pathname.startsWith("/investor/") || pathname.startsWith("/i/");
+}
 
 export function ClarityScript() {
+  const pathname = usePathname();
   const id = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
-  if (!id) return null;
+  if (!id || isUnrecordedPath(pathname)) return null;
   return (
     <Script id="clarity-init" strategy="afterInteractive">
       {`

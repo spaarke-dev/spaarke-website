@@ -55,6 +55,25 @@ export async function getPrivateBrief(key: string): Promise<PrivateBrief | null>
   }
 }
 
+/**
+ * The campaign and label a key belongs to, whatever its text (investor raise
+ * FR-01). A raise member's brief serves the material, not the row's text, so
+ * this reader does not care about text. Null when the key is malformed,
+ * unknown, switched off or not from a campaign.
+ */
+export async function briefRowForKey(key: string): Promise<{ campaign: string; label: string } | null> {
+  if (!isBriefKey(key)) return null;
+  const t = table();
+  if (!t) return null;
+  try {
+    const row = await t.getEntity<BriefEntity>(PARTITION, key);
+    if (row.active === false || !row.campaign || !row.label) return null;
+    return { campaign: row.campaign, label: row.label };
+  } catch {
+    return null;
+  }
+}
+
 /** One campaign's brief row, as the admin area reads it. The key is the secret in the link. */
 export type CampaignBriefRow = { key: string; label: string; text: string; active: boolean; audience: BriefAudience };
 

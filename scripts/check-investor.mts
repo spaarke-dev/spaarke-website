@@ -21,6 +21,8 @@ const campAdmin = await import("@/lib/market/campaign-admin");
 const results = await import("@/lib/market/results");
 const format = await import("@/components/admin/format");
 const stagesLib = await import("@/lib/market/stages");
+const access = await import("@/lib/market/investor-access");
+const linksCsvLib = await import("@/lib/market/links-csv");
 
 let passed = 0;
 function ok(name: string) {
@@ -69,7 +71,7 @@ const INVESTOR_TYPES = [
   assert.deepEqual(campAdmin.parseCampaign({ closed: true }), { closed: true });
   assert.throws(() => campAdmin.parseCampaign({ closed: "yes" }), /closed must be true or false/);
   assert.throws(() => campAdmin.parseCampaign({ closedAt: "2026-01-01" }), /closedAt cannot be set/);
-  ok("raise is a campaign kind, always investor-only, and closed parses as a boolean (FR-25)");
+  ok("raise is a campaign kind, always investor-only, and closed parses as a boolean (campaign close)");
 }
 
 {
@@ -205,6 +207,83 @@ const doneOf = (p: ReturnType<typeof stagesLib.stageProgress>, trigger: string, 
   ok("a stage edit takes name, text and on or off only; triggers are fixed (FR-13)");
 }
 
+// ----- Task 012 -----
+
+process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
+
+{
+  const now = new Date("2026-03-01T00:00:00.000Z");
+  const p = { slug: "r", contactId: "a".repeat(64), key: "K".repeat(32) };
+  const token = access.sealSession(p, now)!;
+  assert.ok(token.startsWith("1."));
+  assert.ok(!token.includes(p.key) && !token.includes(p.contactId), "the cookie does not show the key or the member");
+  const opened = access.openSession(token, now)!;
+  assert.deepEqual({ slug: opened.slug, contactId: opened.contactId, key: opened.key }, p);
+  assert.equal(opened.expires, now.getTime() + 90 * 86_400_000);
+  assert.ok(access.openSession(token, new Date(now.getTime() + 89 * 86_400_000)), "valid on day 89");
+  assert.equal(access.openSession(token, new Date(now.getTime() + 90 * 86_400_000 + 1)), null, "expired after 90 days");
+  const renewed = access.sealSession(p, new Date(now.getTime() + 80 * 86_400_000))!;
+  assert.ok(access.openSession(renewed, new Date(now.getTime() + 120 * 86_400_000)), "a renewal resets the 90 days");
+  const raw = Buffer.from(token.slice(2), "base64url");
+  raw[raw.length - 1] ^= 1;
+  assert.equal(access.openSession(`1.${raw.toString("base64url")}`, now), null, "a tampered cookie fails");
+  assert.equal(access.openSession("1.garbage", now), null);
+  assert.equal(access.openSession(undefined, now), null);
+  const saved = process.env.INVESTOR_SESSION_SECRET;
+  process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
+  assert.equal(access.openSession(token, now), null, "a new secret signs everyone out");
+  process.env.INVESTOR_SESSION_SECRET = "short";
+  assert.equal(access.sealSession(p, now), null, "no session without a proper secret");
+  process.env.INVESTOR_SESSION_SECRET = saved;
+  const c = access.sessionCookie(token);
+  assert.deepEqual([c.name, c.httpOnly, c.secure, c.sameSite, c.path, c.maxAge], ["inv_s", true, true, "lax", "/", 90 * 86_400]);
+  ok("the session seals, opens, expires after 90 days, renews, and refuses tampering or a new secret (FR-02)");
+}
+
+{
+  assert.equal(access.firstName({ name: "Jane Q. Doe", email: "x@example.test" }), "Jane");
+  assert.equal(access.firstName({ name: undefined, email: "pat.lee@example.test" }), "Pat");
+  const { isUnrecordedPath } = await import("@/components/analytics/ClarityScript");
+  for (const pth of ["/investor", "/investor/x", "/i/abc"]) assert.equal(isUnrecordedPath(pth), true, pth);
+  for (const pth of ["/", "/meet", "/investors", "/ideas"]) assert.equal(isUnrecordedPath(pth), false, pth);
+  const config = (await import("../next.config")).default;
+  const rules = await config.headers!();
+  for (const src of ["/investor", "/i/:path*", "/api/investor/:path*", "/mcp/i/:path*"]) {
+    const r = rules.find((x) => x.source === src);
+    assert.ok(r, `${src} has headers`);
+    const h = Object.fromEntries(r!.headers.map((x) => [x.key, x.value]));
+    assert.equal(h["X-Robots-Tag"], "noindex, nofollow");
+    assert.equal(h["Referrer-Policy"], "no-referrer");
+  }
+  const { readFileSync } = await import("node:fs");
+  const swa = JSON.parse(readFileSync(new URL("../staticwebapp.config.json", import.meta.url), "utf8")) as { routes: { route: string; headers?: Record<string, string> }[] };
+  for (const route of ["/investor", "/i/*", "/api/investor/*", "/mcp/i/*"]) {
+    assert.equal(swa.routes.find((r) => r.route === route)?.headers?.["Referrer-Policy"], "no-referrer", route);
+  }
+  const sitemap = (await import("@/app/sitemap")).default();
+  assert.ok(!sitemap.some((e) => /\/investor|\/i\//.test(e.url)), "not in the sitemap");
+  const robots = (await import("@/app/robots")).default();
+  assert.ok(!JSON.stringify(robots).includes("investor"), "not listed in robots.txt");
+  assert.ok(!readFileSync(new URL("../public/llms.txt", import.meta.url), "utf8").includes("/investor"), "not in llms.txt");
+  ok("the investor paths send noindex and no-referrer, skip Clarity, and stay out of the sitemap, robots and llms.txt (FR-05)");
+}
+
+{
+  const row = {
+    contactId: "x",
+    email: "a@example.test",
+    code: "R-001",
+    ask: { claude: "c", chatgpt: "g", gemini: "m" },
+    investorUrl: "https://www.spaarke.com/i/KEY",
+  };
+  const csv = linksCsvLib.linksCsv([row]);
+  assert.ok(csv.split("\r\n")[0].startsWith("\uFEFFPersonal link,Email"), "the personal link is the first column");
+  assert.ok(csv.split("\r\n")[1].startsWith("https://www.spaarke.com/i/KEY,"));
+  const plain = linksCsvLib.linksCsv([{ ...row, investorUrl: undefined }]);
+  assert.ok(plain.split("\r\n")[0].startsWith("\uFEFFEmail"), "other campaigns keep their columns");
+  ok("a raise campaign's link export leads with the personal link (FR-01)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -248,7 +327,7 @@ async function newContact(local: string) {
   const general = await campAdmin.createCampaign({ slug: `plain-${run}`, name: "Check plain", kind: "outreach", visibility: "general" }, who);
   assert.equal(general.visibility, "general", "other kinds keep their visibility");
   assert.equal(general.closedAt, undefined);
-  ok("a raise campaign stays investor-only, and close and reopen work (FR-25)");
+  ok("a raise campaign stays investor-only, and close and reopen work (campaign close)");
 }
 
 {
@@ -292,7 +371,7 @@ async function newContact(local: string) {
   const c = (await contacts.getContact(survivor.id))!;
   assert.equal(c.emailOptOut, true, "an opt-out on the merged record holds");
   assert.ok(c.emailOptOutAt);
-  ok("merge keeps the member's not right now and the contact's opt-out (FR-12, FR-24)");
+  ok("merge keeps the member's not right now and the contact's opt-out (FR-12, FR-16)");
 }
 
 {
@@ -309,7 +388,7 @@ async function newContact(local: string) {
   const read = (await contacts.getContact(eve.id))!;
   assert.equal(read.emailOptOut, undefined);
   assert.equal(read.emailOptOutAt, undefined);
-  ok("the email opt-out sets and clears by hand (FR-24)");
+  ok("the email opt-out sets and clears by hand (FR-16)");
 }
 
 {
@@ -367,6 +446,98 @@ async function newContact(local: string) {
   assert.equal(entries.length, 2, "a mark and its undo are both on the timeline");
   assert.ok(entries.every((a) => a.visibility === "investor" && a.campaignSlug === slug));
   ok("marking and undoing a stage log stage.marked entries, and a repeat adds nothing (FR-13, NFR-03)");
+}
+
+{
+  const slug = `acc-${run}`;
+  const campaign = await campAdmin.createCampaign({ slug, name: "Check access", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `A${run.toUpperCase()}` }, who);
+  const inv = await newContact("ivy");
+  const other = await newContact("oscar");
+  await camp.addMember({ campaignSlug: slug, contactId: inv.id });
+  await camp.addMember({ campaignSlug: slug, contactId: other.id });
+  const codes = await import("@/lib/market/codes");
+  const fresh = (await camp.getCampaign(slug))!;
+  await codes.assignCodes(fresh, ["admin", "investor"], who);
+  const briefLib = await import("@/lib/market/campaign-brief");
+  const made = await briefLib.fillBriefRows(fresh);
+  assert.equal(made, 2, "a raise campaign's coded members get keys before any brief text");
+  const privateBrief = await import("@/lib/private-brief");
+  const rows = await privateBrief.listCampaignBriefRows(slug);
+  const ivy = (await camp.getMember(slug, inv.id))!;
+  const ivyKey = rows.find((r) => r.label === ivy.briefLabel)!.key;
+  assert.ok(ivy.code && ivyKey);
+
+  const a = (await access.accessForKey(ivyKey))!;
+  assert.equal(a.member.contactId, inv.id);
+  assert.equal(a.campaign.slug, slug);
+  assert.equal(await access.accessForKey(ivy.code!), null, "a code in the link signs no one in");
+  assert.equal(await access.accessForKey(randomBytes(24).toString("base64url")), null, "a guessed key signs no one in");
+  assert.equal(await access.accessForKey("../etc"), null);
+
+  // The links export.
+  const linksLib = await import("@/lib/market/campaign-links");
+  const links = await linksLib.campaignLinks(fresh, ["admin", "investor"], null, who);
+  assert.equal(links.find((l) => l.contactId === inv.id)!.investorUrl?.endsWith(`/i/${ivyKey}`), true);
+  ok("a raise member's key resolves to them, and a code or a guessed key resolves to no one (FR-01)");
+
+  // Email and code.
+  assert.equal((await access.accessForCode(addr("ivy").toUpperCase(), ivy.code))!.member.contactId, inv.id, "case does not matter");
+  assert.equal((await access.accessForCode(` ${addr("ivy")} `, ivy.code!.toLowerCase()))!.member.contactId, inv.id);
+  assert.equal(await access.accessForCode(addr("oscar"), ivy.code), null, "a right code with another member's email fails");
+  assert.equal(await access.accessForCode(addr("nobody"), ivy.code), null, "a right code with an unknown email fails");
+  assert.equal(await access.accessForCode(addr("ivy"), `${ivy.code}9`), null, "a wrong code fails");
+  assert.equal(await access.accessForCode("not an email", ivy.code), null);
+  await contacts.addAlternateEmail(inv.id, addr("ivy.alt"));
+  assert.ok(await access.accessForCode(addr("ivy.alt"), ivy.code), "an alternate email works");
+  ok("email and code sign in only as a matching pair (FR-03)");
+
+  // Sessions and the visit.
+  const token = access.sealSession({ slug, contactId: inv.id, key: ivyKey })!;
+  assert.equal((await access.accessForSession(token))!.member.contactId, inv.id);
+  const forged = access.sealSession({ slug, contactId: other.id, key: ivyKey })!;
+  assert.equal(await access.accessForSession(forged), null, "a session must name the key's own member");
+  const day = new Date("2026-04-02T10:00:00.000Z");
+  await access.logVisit(a, day);
+  await access.logVisit(a, new Date("2026-04-02T18:00:00.000Z"));
+  await access.logVisit(a, new Date("2026-04-03T09:00:00.000Z"));
+  const activityLib = await import("@/lib/market/activity");
+  const visits = (await activityLib.listContactActivities(inv.id, 500)).filter((x) => x.type === "investor.visit");
+  assert.equal(visits.length, 2, "one visit a day");
+  assert.ok(visits.every((v) => v.campaignSlug === slug && v.visibility === "investor"));
+  ok("a session works for its own member, and a visit logs once a day (FR-01, FR-02)");
+
+  // The route: cookie, relative redirect, no key in the address.
+  const route = await import("@/app/i/[key]/route");
+  const res = await route.GET(new Request(`http://localhost/i/${ivyKey}`), { params: Promise.resolve({ key: ivyKey }) });
+  assert.equal(res.status, 303);
+  assert.equal(res.headers.get("location"), "/investor");
+  assert.equal(res.headers.get("referrer-policy"), "no-referrer");
+  assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
+  const set = res.headers.get("set-cookie") ?? "";
+  assert.ok(/^inv_s=1\./.test(set) && /HttpOnly/i.test(set) && /Secure/i.test(set) && /SameSite=lax/i.test(set), set.replace(/=.*?;/, "=…;"));
+  const bad = await route.GET(new Request("http://localhost/i/x"), { params: Promise.resolve({ key: ivy.code! }) });
+  assert.equal(bad.headers.get("location"), "/investor?link=unknown");
+  assert.equal(bad.headers.get("set-cookie"), null, "an unknown key sets no cookie");
+  ok("/i/<key> sets the cookie and goes to /investor; any other key goes to the form (FR-01)");
+
+  // Switched off, closed, removed.
+  await privateBrief.setBriefActive(ivyKey, false);
+  assert.equal(await access.accessForKey(ivyKey), null, "a switched-off key fails");
+  assert.equal(await access.accessForSession(token), null, "and so does its session");
+  assert.equal(await access.accessForCode(addr("ivy"), ivy.code), null);
+  await privateBrief.setBriefActive(ivyKey, true);
+  assert.ok(await access.accessForSession(token));
+  await campAdmin.updateCampaign(slug, { closed: true }, who);
+  assert.equal(await access.accessForSession(token), null, "closing the campaign ends sessions");
+  assert.equal(await access.accessForCode(addr("ivy"), ivy.code), null);
+  await campAdmin.updateCampaign(slug, { closed: false }, who);
+  assert.ok(await access.accessForSession(token));
+  await contactAdmin.deleteContact(inv.id, who);
+  assert.equal(await access.accessForSession(token), null, "a removed member's session fails");
+  assert.equal(await access.accessForKey(ivyKey), null);
+  void campaign;
+  ok("a switched-off key, a closed campaign or a removed member ends access (FR-02)");
 }
 
 console.log(`\n${passed} checks passed.`);

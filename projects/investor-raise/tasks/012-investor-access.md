@@ -1,7 +1,7 @@
 # Task 012: Investor access
 
 **Phase:** 1 (Foundations)
-**Status:** not-started
+**Status:** done
 **Estimated:** 4 hours
 **Dependencies:** 001, 002, 010
 **Tags:** nextjs, api, security, forms
@@ -36,11 +36,24 @@ FR-01 to FR-05, owner decision 7, and the link-token clarification: links carry 
 
 ## Acceptance criteria
 
-- [ ] An exported link opens `/investor` signed in, with the key gone from the address bar.
-- [ ] A guessed key or a code in the link signs no one in.
-- [ ] The headers are set and the paths are absent from the sitemap and `llms*.txt`.
-- [ ] No key appears in any log line.
+- [x] An exported link opens `/investor` signed in, with the key gone from the address bar.
+- [x] A guessed key or a code in the link signs no one in.
+- [x] The headers are set and the paths are absent from the sitemap and `llms*.txt`.
+- [x] No key appears in any log line.
 
 ## Notes
 
 Use `siteUrl()` for absolute redirects (PR 153). Spec references: FR-01 to FR-05, NFR-01, NFR-05.
+
+## As built
+
+- `src/lib/market/investor-access.ts`: `accessForKey` (brief row via `briefRowForKey`, the label index, an open raise campaign, a live member whose stored key hash matches, a live contact), `accessForSession`, `accessForCode`, `logVisit` (sourceId per member per UTC day), `firstName`.
+- The `inv_s` cookie is sealed with AES-256-GCM under a key derived from `INVESTOR_SESSION_SECRET`, instead of a plain HMAC: GCM authenticates the same way and also hides the campaign, the member and the key, which the cookie has to carry so every use can check that the key is still on. HttpOnly, Secure, SameSite=Lax, path /, 90 days.
+- Renewal: `/investor` mounts `SessionRenew`, which posts to `/api/investor/session`; that reseals the cookie and logs the day's visit. A server component cannot set cookies, so the page cannot renew it itself. `DELETE` on the same route signs out on that browser.
+- `/i/[key]` answers 303 with a relative `Location`, so the redirect stays on the host that served the link (a preview environment during UAT), rather than `siteUrl()`, which would send a preview visitor to production without their cookie.
+- Codes are matched as typed, upper case and lower case; a mixed-case prefix must be typed in its own case.
+- A raise campaign's coded members get brief rows (keys) as soon as they are coded, with empty text: `fill` in `campaign-brief.ts` no longer waits for brief text on a raise campaign.
+- FR-05: headers in `next.config.ts` and `staticwebapp.config.json`; `metadata.robots` on the page; `ClarityScript` is now a client component that skips `/investor` and `/i/`. Sitemap, robots and `llms.txt` already left these paths out; the checks hold that.
+- The placeholder page shows the form, or "Prepared for <first name>". Task 020 builds the page.
+- No key, email or code is logged: telemetry gets only `investor.access_ok` and `investor.access_failed`.
+- 8 more checks, 22 in all.

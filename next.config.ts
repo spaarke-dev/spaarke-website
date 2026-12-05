@@ -5,6 +5,20 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["@fluentui/react-icons"],
   },
   serverExternalPackages: ["applicationinsights"],
+  // The investor pages are private (investor raise FR-05): never indexed,
+  // never cached, and no referrer leaves them. staticwebapp.config.json sets
+  // the same on Azure; these cover the Next server itself.
+  async headers() {
+    const privateHeaders = [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "Cache-Control", value: "no-store" },
+    ];
+    return ["/investor", "/investor/:path*", "/i/:path*", "/api/investor/:path*", "/mcp/i/:path*"].map((source) => ({
+      source,
+      headers: privateHeaders,
+    }));
+  },
   async redirects() {
     return [
       // Permanent redirects: old /blog and intermediate /insights routes

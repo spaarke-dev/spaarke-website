@@ -120,7 +120,7 @@ export type Contact = {
   lastActivityAt?: string;
   /** Fields a person changed by hand, which writers and imports never overwrite. */
   editedFields: string[];
-  /** The person asked for no more email from the site (investor raise FR-24). */
+  /** The person asked for no more email from the site (investor raise FR-16). */
   emailOptOut?: boolean;
   emailOptOutAt?: string;
 };

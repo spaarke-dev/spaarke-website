@@ -191,7 +191,7 @@ export async function editContact(
 }
 
 /**
- * Set or clear the email opt-out by hand (investor raise FR-24), audited.
+ * Set or clear the email opt-out by hand (investor raise FR-16), audited.
  * The opt-out link (task 031) calls setEmailOptOut itself and logs an activity.
  */
 export async function setContactOptOut(contactId: string, optOut: boolean, who: string, now = new Date()): Promise<Contact | null> {
@@ -464,7 +464,7 @@ export async function mergeContacts(
     patch.lastActivityAt = other.lastActivityAt;
   }
   patch.editedFields = JSON.stringify([...new Set([...survivor.editedFields, ...other.editedFields])]);
-  // An opt-out on either record holds for the person (investor raise FR-24).
+  // An opt-out on either record holds for the person (investor raise FR-16).
   if (other.emailOptOut && !survivor.emailOptOut) {
     patch.emailOptOut = true;
     patch.emailOptOutAt = other.emailOptOutAt ?? now.toISOString();
