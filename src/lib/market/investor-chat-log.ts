@@ -198,3 +198,31 @@ async function maybePurge(now: Date): Promise<void> {
     console.warn("[investor] chat purge failed:", (err as Error).message);
   }
 }
+
+/** Remove every chat row of a contact, for a contact delete. Returns how many went. */
+export async function deleteChatsFor(contactId: string): Promise<number> {
+  const t = await getTable("investorChat");
+  if (!t) return 0;
+  let removed = 0;
+  for (const r of await listChats(contactId, 100_000)) {
+    await t.deleteEntity(contactId, r.id);
+    removed += 1;
+  }
+  return removed;
+}
+
+/** Move a contact's chat rows to the survivor of a merge. Returns how many moved. */
+export async function moveChats(fromId: string, toId: string): Promise<number> {
+  const t = await getTable("investorChat");
+  if (!t || fromId === toId) return 0;
+  let moved = 0;
+  for await (const e of t.listEntities<Entity>({ queryOptions: { filter: `PartitionKey eq '${fromId.replace(/'/g, "''")}'` } })) {
+    const { partitionKey: _p, rowKey, ...rest } = e as Entity & Record<string, unknown>;
+    void _p;
+    const keep = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith("odata") && k !== "etag" && k !== "timestamp"));
+    await t.upsertEntity({ ...keep, partitionKey: toId, rowKey }, "Replace");
+    await t.deleteEntity(fromId, rowKey);
+    moved += 1;
+  }
+  return moved;
+}

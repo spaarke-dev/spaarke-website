@@ -1102,5 +1102,35 @@ async function newContact(local: string) {
   ok("the personal connector adds the material for a good key, logs use once a day, and serves a bad or closed key the public tools only (FR-21)");
 }
 
+{
+  const slug = `chatdel-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check chat delete", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `D${run.toUpperCase()}` }, who);
+  const a1 = await newContact("del-one");
+  const a2 = await newContact("del-two");
+  await camp.addMember({ campaignSlug: slug, contactId: a1.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const m1 = (await camp.getMember(slug, a1.id))!;
+  const k1 = (await privateBrief.listCampaignBriefRows(slug)).find((r) => r.label === m1.briefLabel)!.key;
+  const acc = (await access.accessForKey(k1))!;
+  const chat = await import("@/lib/market/investor-chat-log");
+  await chat.saveChat(acc, { question: "Q one?", answer: "A one.", provenance: "corpus", sources: [] });
+  await chat.saveChat(acc, { question: "Q two?", answer: "A two.", provenance: "corpus", sources: [] });
+  const contactAdmin = await import("@/lib/market/contact-admin");
+  const merged = await contactAdmin.mergeContacts(a2.id, a1.id, who);
+  assert.equal(merged.chats, 2, "a merge moves the transcripts to the survivor");
+  assert.equal((await chat.listChats(a1.id)).length, 0);
+  const moved = await chat.listChats(a2.id);
+  assert.equal(moved.length, 2);
+  assert.ok(moved.some((r) => r.question === "Q one?" && r.campaignSlug === slug));
+  const deleted = await contactAdmin.deleteContact(a2.id, who);
+  assert.equal(deleted!.chats, 2, "a contact delete removes its transcripts");
+  assert.equal((await chat.listChats(a2.id)).length, 0);
+  ok("transcripts follow a contact merge and go with a contact delete (FR-18, FR-19)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

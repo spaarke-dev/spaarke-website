@@ -5,6 +5,7 @@ import { aliasKeys, contactKeys, emailHash, hashPartition, monthKey } from "@/li
 import { getContact, setEmailOptOut } from "@/lib/market/contacts";
 import { idempotencyKey, recordActivity, type RecordResult } from "@/lib/market/activity";
 import { audit } from "@/lib/market/audit";
+import { deleteChatsFor, listChats, moveChats } from "@/lib/market/investor-chat-log";
 import { widen } from "@/lib/market/visibility";
 import {
   CONTACT_KINDS,
@@ -298,6 +299,8 @@ export type MergeSummary = {
   memberships: number;
   followUps: number;
   aliases: number;
+  /** Investor chat transcripts moved to the survivor (investor raise FR-18). */
+  chats: number;
 };
 
 export class MergeError extends Error {
@@ -310,11 +313,12 @@ export class MergeError extends Error {
 /** Counts for the confirmation step, without changing anything. */
 export async function previewMerge(survivorId: string, otherId: string): Promise<MergeSummary> {
   if (survivorId === otherId) throw new MergeError("Pick a different contact");
-  const [acts, members, fus, aliases] = await Promise.all([
+  const [acts, members, fus, aliases, chats] = await Promise.all([
     contactActivities(otherId),
     memberRows(otherId),
     followUpRows(otherId),
     aliasRowsFor(otherId),
+    listChats(otherId, 100_000),
   ]);
   return {
     survivorId,
@@ -323,6 +327,7 @@ export async function previewMerge(survivorId: string, otherId: string): Promise
     memberships: members?.rows.length ?? 0,
     followUps: fus?.own.length ?? 0,
     aliases: aliases.length + 1,
+    chats: chats.length,
   };
 }
 
@@ -345,7 +350,7 @@ export async function mergeContacts(
   const other = await getContact(otherId);
   if (!contacts || !survivor || !other) throw new MergeError("Both contacts must exist");
 
-  const summary: MergeSummary = { survivorId, mergedId: otherId, activities: 0, memberships: 0, followUps: 0, aliases: 0 };
+  const summary: MergeSummary = { survivorId, mergedId: otherId, activities: 0, memberships: 0, followUps: 0, aliases: 0, chats: 0 };
 
   // Activities: same row key under the survivor's partition, month index and marker pointed at it.
   const acts = await contactActivities(otherId);
@@ -437,6 +442,8 @@ export async function mergeContacts(
     }
   }
 
+  summary.chats = await moveChats(otherId, survivorId);
+
   // Emails: the other's primary and its alternates now point at the survivor.
   const aliases = await aliasRowsFor(otherId);
   for (const a of aliases) {
@@ -499,7 +506,7 @@ export async function mergeContacts(
 
 // ----- Delete -----
 
-export type DeleteSummary = { activities: number; memberships: number; followUps: number; emails: number };
+export type DeleteSummary = { activities: number; memberships: number; followUps: number; emails: number; chats: number };
 
 /**
  * Remove a contact and everything about it (FR-17), and tombstone each of its
@@ -512,7 +519,7 @@ export async function deleteContact(contactId: string, who: string, now = new Da
   const contact = await getContact(contactId);
   if (!contacts || !tombstones || !contact) return null;
 
-  const summary: DeleteSummary = { activities: 0, memberships: 0, followUps: 0, emails: 0 };
+  const summary: DeleteSummary = { activities: 0, memberships: 0, followUps: 0, emails: 0, chats: 0 };
 
   // Tombstones first: from here on no writer can bring the contact back, even mid-delete.
   const aliases = await aliasRowsFor(contactId);
@@ -552,6 +559,9 @@ export async function deleteContact(contactId: string, who: string, now = new Da
       if (f.partitionKey === contactId) summary.followUps++;
     }
   }
+
+  // Investor chat transcripts (investor raise FR-18, FR-19).
+  summary.chats = await deleteChatsFor(contactId);
 
   for (const a of aliases) await deleteRow(contacts, a.partitionKey, a.rowKey);
   await deleteRow(contacts, hashPartition(contactId), contactId);
