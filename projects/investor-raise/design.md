@@ -72,6 +72,8 @@ One page, in this order:
 
 A short disclaimer, with text from counsel, sits at the foot of the page and of the round section.
 
+Layout (owner, 2026-12-05): one column, with the progress card at the top, as layout A of the private prototype. On a phone the steps fold to "Step N of 9", and a bar pinned to the bottom holds Ask and Book.
+
 ## The journey
 
 The journey has steps for Spaarke and steps for the investor. Only the investor steps appear on the investor's page, written from their side, with check marks, dates and a short line on what comes next. Ralph sees every step in the admin area.

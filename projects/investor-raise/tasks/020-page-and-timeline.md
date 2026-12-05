@@ -40,4 +40,5 @@ FR-04, FR-06, FR-10 and FR-20 (the prompt links). The page is the product an inv
 
 ## Notes
 
-Spec references: FR-04, FR-06, FR-10, FR-20, NFR-04, NFR-06, NFR-07.
+- **Layout (owner, 2026-12-05):** layout A of the prototype at https://claude.ai/artifact/RqoukeSbyyU8JAzbacKymd: one column; a progress card at the top with the steps on the left and "Your next step" on the right; sections in the spec's order; share as a dark block at the end; "Not right now" as a quiet link under the next step. On a phone the steps fold to "Step N of 9" with a progress bar and a "Show all nine steps" toggle, and a pinned bottom bar holds Ask a question and Book a call. Sample data only in the prototype.
+- Spec references: FR-04, FR-06, FR-10, FR-20, NFR-04, NFR-06, NFR-07.

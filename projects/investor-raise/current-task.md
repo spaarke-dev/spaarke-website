@@ -9,7 +9,7 @@
 | **Task** | none started |
 | **Step** | Spec and plan drafted; waiting on the owner's approval |
 | **Status** | not started |
-| **Next action** | Ralph reviews the page prototype and picks layout A or B; reviews the spec's two assumptions; then task 001 |
+| **Next action** | Ralph confirms the spec's two assumptions; then task 001 |
 
 ## Where the work is
 
@@ -22,11 +22,12 @@
 | 1 | Spec assumptions: transcript retention (12 months after close) and the sender address | Awaiting Ralph |
 | 2 | Azure setup: container, session secret, SendGrid sender | Task 002 |
 | 3 | Investor material and counsel's disclaimer | Content work, outside the build |
-| 4 | Page layout: A (one column, timeline at top) or B (progress rail beside the content); phone with folded steps | Prototype (private): https://claude.ai/artifact/RqoukeSbyyU8JAzbacKymd. The chosen layout becomes the reference for tasks 020 to 022 |
+| 4 | Page layout | Decided 2026-12-05: layout A, one column with the timeline at the top. Prototype (private): https://claude.ai/artifact/RqoukeSbyyU8JAzbacKymd |
 
 ## Decisions made
 
 - 2026-12-05: owner decisions 1 to 7 recorded in `design.md`. Links carry the member's random key, not the code. Texts are edited in admin; the deck and the video are uploaded by a script.
+- 2026-12-05: page layout A chosen from the prototype: one column, a progress card at the top (steps on the left, next step on the right), sections in the spec's order, share as a dark block at the end. On a phone the steps fold to "Step N of 9" with a bottom bar for Ask and Book.
 
 ## Log
 
