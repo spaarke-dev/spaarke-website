@@ -1,7 +1,7 @@
 # Task 001: Spike
 
 **Phase:** 0 (Spike and setup)
-**Status:** not-started
+**Status:** done
 **Estimated:** 3 hours
 **Dependencies:** none
 **Tags:** nextjs, azure, storage, api
@@ -32,10 +32,15 @@ The plan leans on five things the code has not done before. Each answer changes 
 
 ## Acceptance criteria
 
-- [ ] Each of the five questions has an answer with evidence.
-- [ ] No investor data, keys or test material are committed.
-- [ ] Throwaway code and containers are removed.
+- [x] Each of the five questions has an answer with evidence.
+- [x] No investor data, keys or test material are committed.
+- [x] Throwaway code and containers are removed.
 
 ## Notes
 
 Spec references: FR-01, FR-07, FR-09, FR-17, FR-21. Use the Check tables and a preview environment, never live data.
+
+## As built
+
+- `notes/spike.md`: the five answers. No throwaway route or container was needed: the MCP route and phone playback are checked on the project's UAT preview instead, which this project's PR builds.
+- Plan unchanged. Additions picked up by later tasks: `briefRowForKey` (012), SAS links in `investor-files.ts` (021), `prefill` and `lockIdentity` on the booking flow (022), Clarity skipped on investor paths and route headers in `staticwebapp.config.json` (012).

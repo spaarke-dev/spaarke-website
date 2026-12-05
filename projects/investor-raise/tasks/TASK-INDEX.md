@@ -6,7 +6,7 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [001](001-spike.md) | Spike | none | not-started |
+| [001](001-spike.md) | Spike | none | done (MCP route and phone playback verified at UAT) |
 | [002](002-azure-setup.md) | Azure setup | none | not-started |
 
 ## Phase 1: Foundations
