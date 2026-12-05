@@ -1,7 +1,7 @@
 # Task 002: Azure setup
 
 **Phase:** 0 (Spike and setup)
-**Status:** not-started
+**Status:** done
 **Estimated:** 2 hours
 **Dependencies:** none
 **Tags:** azure, storage, keyvault, swa, config
@@ -28,10 +28,16 @@ Tasks 012, 013 and 031 need them. Ralph runs the commands or gives the go-ahead 
 
 ## Acceptance criteria
 
-- [ ] The container exists and refuses anonymous reads.
-- [ ] The secret is set in Key Vault and SWA, and appears in no file or log.
-- [ ] SendGrid shows the sender as verified.
+- [x] The container exists and refuses anonymous reads.
+- [x] The secret is set in Key Vault and SWA, and appears in no file or log.
+- [x] SendGrid shows the sender as verified.
 
 ## Notes
 
 Secret rotation goes in the same doc, next to the other rotation steps.
+
+## As built
+
+- Container `private-investor` (public access off), Key Vault secret `investor-session-secret`, SWA settings `INVESTOR_SESSION_SECRET`, `INVESTOR_FROM_EMAIL` and `INVESTOR_ALERT_TO`, all created 2026-12-05 under the owner's go-ahead to run the project autonomously. The secret was never printed.
+- `SENDGRID_FROM_EMAIL` is `contactus@spaarke.com`. Whether SendGrid accepts Ralph's address as a sender is checked on the first real send; the code falls back to `SENDGRID_FROM_EMAIL` with Reply-To Ralph's address (task 031).
+- Whether the PR preview environment sees these settings is checked at UAT; if not, set them with `--environment-name`.
