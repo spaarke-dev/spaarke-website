@@ -7,6 +7,7 @@ import {
   type InvestorView,
 } from "@/lib/market/investor-page";
 import { loadGraphFlow } from "@/lib/meet/graph-flow";
+import { investorWindowDays } from "@/lib/meet/config";
 import { getBookingsPageUrl } from "@/lib/bookings";
 import { ASK_PROVIDER_LABEL, ASK_PROVIDERS, askLink } from "@/lib/ask-ai";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
@@ -14,9 +15,16 @@ import { InvestorSignIn } from "@/components/investor/InvestorSignIn";
 import { ClaimForm } from "@/components/investor/ClaimForm";
 import { SessionRenew } from "@/components/investor/SessionRenew";
 import {
-  ProgressRail,
+  ProgressStrip,
   type NextStep,
-} from "@/components/investor/ProgressRail";
+} from "@/components/investor/ProgressStrip";
+import {
+  HeaderOffset,
+  OpenOnHash,
+  SectionTags,
+  type SectionTag,
+} from "@/components/investor/SectionTags";
+import { AiPane } from "@/components/investor/AiPane";
 import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
 import { ReadTracker } from "@/components/investor/ReadTracker";
@@ -43,12 +51,14 @@ export const metadata: Metadata = {
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 const H2 = "font-display text-[28px] font-medium tracking-tight sm:text-[36px]";
-const SECTION = "scroll-mt-6 pt-16 first:pt-0";
+// Sections land below the sticky site header and the row of section tags.
+const SECTION = "scroll-mt-[calc(var(--site-h,88px)+72px)] pt-16";
 const NOT_YET =
   "text-fg-mid mt-6 rounded-2xl border border-dashed border-black/20 bg-white/60 p-6 text-[15px]";
 
 /** Which sections the page shows: each appears once its material exists (task 020). */
 type Shown = {
+  founder: boolean;
   video: boolean;
   overview: boolean;
   round: boolean;
@@ -60,9 +70,11 @@ function shownSections(view: InvestorView): Shown {
   const m = view.material;
   const has = (t: string) => Boolean(t.trim());
   return {
+    founder: view.hasVideo || has(m.bio.text),
     video: view.hasVideo,
-    overview: has(m.overview.text) || has(m.bio.text) || view.hasDeck,
-    round: has(m.memo.text),
+    overview: has(m.overview.text) || view.hasDeck,
+    // At a glance, the full terms and the fit question go together.
+    round: has(m.summary.text) || has(m.memo.text),
     ai:
       has(m.overview.text) ||
       has(m.bio.text) ||
@@ -78,6 +90,19 @@ function shownSections(view: InvestorView): Shown {
   };
 }
 
+/** The section tags, for the sections this page shows. */
+function sectionTags(shown: Shown): SectionTag[] {
+  const tags: (SectionTag | false)[] = [
+    shown.founder && { id: "founder", label: "Founder" },
+    shown.overview && { id: "overview", label: "Learn more" },
+    shown.round && { id: "round", label: "Raise" },
+    shown.round && { id: "fit", label: "Fit" },
+    { id: "book", label: "Meet" },
+    { id: "share", label: "Share" },
+  ];
+  return tags.filter((t): t is SectionTag => Boolean(t));
+}
+
 /** The next step's button, pointed at a section that is on the page. */
 function nextStep(view: InvestorView, shown: Shown): NextStep | undefined {
   const c = view.current;
@@ -86,10 +111,10 @@ function nextStep(view: InvestorView, shown: Shown): NextStep | undefined {
   let href = action?.href;
   let cta = action?.cta;
   if (href === "#video" && !shown.video) {
-    href = shown.overview ? "#overview" : shown.ai ? "#ai" : undefined;
+    href = shown.overview ? "#overview" : shown.round ? "#round" : undefined;
     cta = href ? "Read the overview" : undefined;
   }
-  if ((href === "#round" || href === "#more") && !shown.round)
+  if ((href === "#fit" || href === "#more") && !shown.round)
     href = cta = undefined;
   return { name: c.name, text: c.text, cta, href };
 }
@@ -150,7 +175,9 @@ function ClaimPage({ sharedEmail }: { sharedEmail: string }) {
 }
 
 async function BookSection({ view }: { view: InvestorView }) {
-  const graph = await loadGraphFlow("investor.page");
+  const graph = await loadGraphFlow("investor.page", {
+    windowDays: investorWindowDays(),
+  });
   const bookingsUrl = graph ? null : getBookingsPageUrl();
   return (
     <section id="book" aria-labelledby="book-h" className={SECTION}>
@@ -167,6 +194,8 @@ async function BookSection({ view }: { view: InvestorView }) {
           durationMinutes={graph.durationMinutes}
           recaptchaSiteKey={captchaSiteKey()}
           compact
+          split
+          availabilityUrl="/api/meet/availability?for=investor"
           idPrefix="inv-book"
           prefill={{
             name: view.name,
@@ -196,11 +225,7 @@ async function BookSection({ view }: { view: InvestorView }) {
   );
 }
 
-/**
- * The investor page (investor raise FR-01 to FR-12, layout B). Without a
- * session it shows the email-and-code form; with one, the member's own page:
- * the progress rail beside the video, overview, round, booking and AI links.
- */
+
 /** The host this page was asked for, so a preview environment's page gives its own connector address. */
 async function connectorBase(): Promise<string> {
   return siteBase(
@@ -208,6 +233,49 @@ async function connectorBase(): Promise<string> {
   );
 }
 
+/**
+ * The links that open the visitor's own assistant with the material, and the
+ * personal connector. In the AI pane when the page's own chat is off; a
+ * section of the page when the chat fills the pane.
+ */
+async function OwnAi({ view, inPane }: { view: InvestorView; inPane: boolean }) {
+  return (
+    <div className={inPane ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-5" : "mt-6"}>
+      {inPane && (
+        <p className="text-fg-mid text-[15px] leading-relaxed">
+          Ask your own assistant about Spaarke. Each link opens it with a
+          prompt that reads the investor material, prepared for you.
+        </p>
+      )}
+      <div className={inPane ? "mt-4 flex flex-col gap-2.5" : "border-line rounded-2xl border bg-white p-6"}>
+        {!inPane && (
+          <h3 className="text-[17px] font-semibold">Ask your assistant</h3>
+        )}
+        <div className={inPane ? "flex flex-col gap-2.5" : "mt-4 flex flex-wrap gap-3"}>
+          {ASK_PROVIDERS.map((p) => (
+            <a
+              key={p}
+              href={askLink(p, "investor-page", view.key)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="border-line-strong inline-flex min-h-12 items-center justify-center rounded-full border px-6 text-sm font-medium hover:border-black"
+            >
+              Ask {ASK_PROVIDER_LABEL[p]}
+            </a>
+          ))}
+        </div>
+      </div>
+      <ConnectorCard url={`${await connectorBase()}/mcp/i/${view.key}`} />
+    </div>
+  );
+}
+
+/**
+ * The investor page (investor raise FR-01 to FR-12). Without a session it
+ * shows the email-and-code form; with one, the member's own page: a progress
+ * line, the section tags, At a glance, the founder, the overview, the fit
+ * question, booking and sharing, with the AI pane open beside them.
+ */
 export default async function InvestorPage({
   searchParams,
 }: {
@@ -224,213 +292,222 @@ export default async function InvestorPage({
   const m = view.material;
   const disclaimer = m.disclaimer.text.trim();
   const shown = shownSections(view);
+  const summary = m.summary.text.trim();
+  const memo = m.memo.text.trim();
+  const paneHasAi = shown.chat || shown.ai;
 
   return (
     <div data-tone="light" className="bg-[#f6f6f4] text-fg">
-      <div className="mx-auto max-w-[1240px] px-5 pb-32 sm:px-8 lg:px-12 lg:pb-24">
-        <SessionRenew />
-        <div className="pt-14 pb-10 sm:pt-[72px]">
-          <p className="text-fg-mid text-[13px] font-semibold tracking-[0.08em] uppercase">
-            {view.campaignName} · Your private page
-          </p>
-          <h1 className="font-display mt-5 text-[40px] leading-[1.04] font-medium tracking-[-0.03em] sm:text-[64px]">
-            Welcome, {view.firstName}.
-          </h1>
-          <div
-            aria-hidden="true"
-            className="mt-7 h-[2px] w-72 max-w-full"
-            style={{
-              background:
-                "linear-gradient(90deg,#000BFF 0%,#00F7FF 14%,#1AFF00 28%,#8CFF00 42%,#DBFF00 56%,#FFD200 70%,#FF9400 85%,#FF4600 100%)",
-            }}
-          />
-          <p className="text-fg-mid mt-7 max-w-[640px] text-[19px] leading-relaxed">
-            This page is yours: everything about Spaarke and the round, in one
-            place. Watch, read and ask at your own pace, and tell us where you
-            stand when you are ready.
-          </p>
-          <p className="text-fg-low mt-4 text-sm">
-            Prepared for{" "}
-            <span className="text-fg font-medium">{view.name}</span> ·{" "}
-            <a
-              href="#share-self"
-              className="underline underline-offset-4 hover:text-black"
-            >
-              Not you? Get your own access
-            </a>
-          </p>
-        </div>
+      <HeaderOffset />
+      <SessionRenew />
+      <div className="mx-auto flex max-w-[1480px] items-start gap-8 px-5 pb-32 sm:px-8 lg:pb-24 xl:gap-10 xl:px-12">
+        <div className="w-full min-w-0 flex-1">
+          <div className="pt-12 pb-8 sm:pt-16">
+            <p className="text-fg-mid text-[13px] font-semibold tracking-[0.08em] uppercase">
+              {view.campaignName} · Your private page
+            </p>
+            <h1 className="font-display mt-4 text-[40px] leading-[1.04] font-medium tracking-[-0.03em] sm:text-[56px]">
+              Welcome, {view.firstName}.
+            </h1>
+            <div
+              aria-hidden="true"
+              className="mt-6 h-[2px] w-72 max-w-full"
+              style={{
+                background:
+                  "linear-gradient(90deg,#000BFF 0%,#00F7FF 14%,#1AFF00 28%,#8CFF00 42%,#DBFF00 56%,#FFD200 70%,#FF9400 85%,#FF4600 100%)",
+              }}
+            />
+            <p className="text-fg-mid mt-6 max-w-[640px] text-[18px] leading-relaxed">
+              This page is yours: everything about Spaarke and the round, in
+              one place. Ask the AI beside you anything as you go, and tell us
+              where you stand when you are ready.
+            </p>
+            <p className="text-fg-low mt-3 text-sm">
+              Prepared for{" "}
+              <span className="text-fg font-medium">{view.name}</span> ·{" "}
+              <a
+                href="#share-self"
+                className="underline underline-offset-4 hover:text-black"
+              >
+                Not you? Get your own access
+              </a>
+            </p>
+            <div className="mt-8">
+              <ProgressStrip
+                steps={view.steps.map((s) => ({
+                  id: s.id,
+                  n: s.n,
+                  name: s.name,
+                  text: s.text,
+                  done: s.done,
+                  at: s.at,
+                  current: s.current,
+                }))}
+                stepsDone={view.stepsDone}
+                next={nextStep(view, shown)}
+                notNow={view.notNow}
+              />
+            </div>
+          </div>
 
-        <div className="flex flex-col items-start gap-12 lg:flex-row">
-          <ProgressRail
-            steps={view.steps.map((s) => ({
-              id: s.id,
-              n: s.n,
-              name: s.name,
-              text: s.text,
-              done: s.done,
-              at: s.at,
-              current: s.current,
-            }))}
-            stepsDone={view.stepsDone}
-            next={nextStep(view, shown)}
-            notNow={view.notNow}
-          />
+          <SectionTags tags={sectionTags(shown)} />
 
-          <div className="w-full min-w-0 flex-1">
-            {shown.video && (
-              <section id="video" aria-labelledby="video-h" className={SECTION}>
-                <h2 id="video-h" className={H2}>
-                  A word from Ralph
+          {shown.round && (
+            <section id="round" aria-labelledby="round-h" className="scroll-mt-[calc(var(--site-h,88px)+72px)] pt-8">
+              <div className="border-line rounded-2xl border bg-white p-6 sm:p-8">
+                <p className="text-[13px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">
+                  The raise
+                </p>
+                <h2 id="round-h" className="font-display mt-2 text-[26px] font-medium tracking-tight sm:text-[30px]">
+                  At a glance
                 </h2>
-                <div className="mt-6">
+                {summary && <Markdown text={summary} className="mt-4" />}
+                {memo && (
+                  <details
+                    id="terms"
+                    open={!summary}
+                    className="border-line group mt-6 border-t pt-5"
+                  >
+                    <summary className="text-cta-blue cursor-pointer list-none text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+                      <span className="group-open:hidden">Read the full terms</span>
+                      <span className="hidden group-open:inline">Hide the full terms</span>
+                    </summary>
+                    <div className="mt-5">
+                      <Markdown text={memo} />
+                      {disclaimer && (
+                        <p className="text-fg-low mt-6 text-[13px] leading-relaxed whitespace-pre-line">
+                          {disclaimer}
+                        </p>
+                      )}
+                    </div>
+                  </details>
+                )}
+                {memo && <OpenOnHash detailsId="terms" hashes={["terms", "round"]} />}
+              </div>
+            </section>
+          )}
+
+          {shown.founder && (
+            <section id="founder" aria-labelledby="founder-h" className={SECTION}>
+              <h2 id="founder-h" className={H2}>
+                A word from Ralph
+              </h2>
+              {shown.video && (
+                <div id="video" className="mt-6 scroll-mt-[calc(var(--site-h,88px)+72px)]">
                   <VideoPlayer firstName={view.firstName} />
                 </div>
-              </section>
-            )}
-
-            {shown.overview && (
-              <section
-                id="overview"
-                aria-labelledby="overview-h"
-                className={SECTION}
-              >
-                <h2 id="overview-h" className={H2}>
-                  Spaarke in brief
-                </h2>
-                <div className="mt-6 grid gap-8 xl:grid-cols-[minmax(0,1fr)_260px]">
-                  <div className="min-w-0">
-                    {m.overview.text.trim() && (
-                      <ReadTracker>
-                        <Markdown text={m.overview.text} />
-                      </ReadTracker>
-                    )}
-                    {m.bio.text.trim() && (
-                      <div className={m.overview.text.trim() ? "mt-10" : ""}>
-                        <h3 className="text-lg font-semibold">About Ralph</h3>
-                        <Markdown text={m.bio.text} className="mt-3" />
-                      </div>
-                    )}
-                  </div>
-                  <div
-                    className="border-line h-fit rounded-2xl border bg-white p-6"
-                  >
-                    <h3 id="deck-h" className="text-[17px] font-semibold">
-                      The deck
-                    </h3>
-                    {view.hasDeck ? (
-                      <>
-                        <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">
-                          The full investor presentation, as a PDF.
-                        </p>
-                        <DeckActions />
-                      </>
-                    ) : (
-                      <p className="text-fg-mid mt-2 text-[15px]">
-                        The deck will be here shortly.
-                      </p>
-                    )}
-                  </div>
+              )}
+              {m.bio.text.trim() && (
+                <div className="mt-10">
+                  <h3 className="text-lg font-semibold">About Ralph</h3>
+                  <Markdown text={m.bio.text} className="mt-3" />
                 </div>
-              </section>
-            )}
+              )}
+            </section>
+          )}
 
-            {shown.chat && (
-              <section id="ask" aria-labelledby="ask-h" className={SECTION}>
-                <h2 id="ask-h" className={H2}>
-                  Ask about Spaarke
-                </h2>
-                <ChatPanel questions={view.questions} />
-              </section>
-            )}
-
-            {shown.round && (
-              <section id="round" aria-labelledby="round-h" className={SECTION}>
-                <h2 id="round-h" className={H2}>
-                  The round
-                </h2>
-                <div className="mt-6">
-                  <Markdown text={m.memo.text} />
+          {shown.overview && (
+            <section id="overview" aria-labelledby="overview-h" className={SECTION}>
+              <h2 id="overview-h" className={H2}>
+                Spaarke in brief
+              </h2>
+              <div className="mt-6 grid gap-8 2xl:grid-cols-[minmax(0,1fr)_260px]">
+                <div className="min-w-0">
+                  {m.overview.text.trim() && (
+                    <ReadTracker>
+                      <Markdown text={m.overview.text} />
+                    </ReadTracker>
+                  )}
                 </div>
-                <FitForm initial={view.fit} />
-                <MoreInfoForm sentBefore={view.moreInfoSent} />
-                {disclaimer && (
-                  <p className="text-fg-low mt-6 text-[13px] leading-relaxed whitespace-pre-line">
-                    {disclaimer}
-                  </p>
-                )}
-              </section>
-            )}
-
-            <BookSection view={view} />
-
-            {shown.ai && (
-              <section id="ai" aria-labelledby="ai-h" className={SECTION}>
-                <h2 id="ai-h" className={H2}>
-                  Use your own AI
-                </h2>
-                <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
-                  Prefer your own assistant? Each link opens it with a prompt
-                  that reads Spaarke&rsquo;s investor material, prepared for
-                  you. Or add Spaarke as a connector, below.
-                </p>
-                <div className="border-line mt-6 rounded-2xl border bg-white p-6">
-                  <h3 className="text-[17px] font-semibold">
-                    Ask your assistant
+                <div className="border-line h-fit rounded-2xl border bg-white p-6">
+                  <h3 id="deck-h" className="text-[17px] font-semibold">
+                    The deck
                   </h3>
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    {ASK_PROVIDERS.map((p) => (
-                      <a
-                        key={p}
-                        href={askLink(p, "investor-page", view.key)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="border-line-strong inline-flex min-h-12 items-center rounded-full border px-6 text-sm font-medium hover:border-black"
-                      >
-                        Ask {ASK_PROVIDER_LABEL[p]}
-                      </a>
-                    ))}
-                  </div>
+                  {view.hasDeck ? (
+                    <>
+                      <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">
+                        The full investor presentation, as a PDF.
+                      </p>
+                      <DeckActions />
+                    </>
+                  ) : (
+                    <p className="text-fg-mid mt-2 text-[15px]">
+                      The deck will be here shortly.
+                    </p>
+                  )}
                 </div>
-                <ConnectorCard
-                  url={`${await connectorBase()}/mcp/i/${view.key}`}
-                />
-              </section>
-            )}
+              </div>
+            </section>
+          )}
 
-            <section id="share" aria-labelledby="share-h" className={SECTION}>
-              <h2 id="share-h" className={H2}>
-                Share with a colleague
+          {shown.round && (
+            <section id="fit" aria-labelledby="fit-h" className={SECTION}>
+              <h2 id="fit-h" className={H2}>
+                Is it a fit?
               </h2>
               <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
-                Know someone who should see this? Add them here and they get
-                their own access.
+                Tell Ralph where the round sits for you, or ask for more.
               </p>
-              <ShareForm
-                recaptchaSiteKey={captchaSiteKey()}
-                sharer={view.firstName}
-              />
+              <FitForm initial={view.fit} />
+              <MoreInfoForm sentBefore={view.moreInfoSent} />
             </section>
+          )}
 
-            <footer className="border-line text-fg-low mt-20 border-t pt-8 text-[13px] leading-relaxed">
-              {disclaimer && (
-                <p className="whitespace-pre-line">{disclaimer}</p>
-              )}
-              <p className={disclaimer ? "mt-3" : ""}>
-                This page and its link are personal to you. Please do not
-                forward the link; use Share with a colleague instead.
+          <BookSection view={view} />
+
+          {shown.chat && shown.ai && (
+            <section id="ai" aria-labelledby="ai-h" className={SECTION}>
+              <h2 id="ai-h" className={H2}>
+                Use your own AI
+              </h2>
+              <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
+                Prefer your own assistant? Each link opens it with a prompt
+                that reads Spaarke&rsquo;s investor material, prepared for
+                you. Or add Spaarke as a connector.
               </p>
-              <p className="mt-3">
-                On a shared computer? <SignOut />
-              </p>
-            </footer>
-          </div>
+              <OwnAi view={view} inPane={false} />
+            </section>
+          )}
+
+          <section id="share" aria-labelledby="share-h" className={SECTION}>
+            <h2 id="share-h" className={H2}>
+              Share with a colleague
+            </h2>
+            <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
+              Know someone who should see this? Add them here and they get
+              their own access.
+            </p>
+            <ShareForm
+              recaptchaSiteKey={captchaSiteKey()}
+              sharer={view.firstName}
+            />
+          </section>
+
+          <footer className="border-line text-fg-low mt-20 border-t pt-8 text-[13px] leading-relaxed">
+            {disclaimer && <p className="whitespace-pre-line">{disclaimer}</p>}
+            <p className={disclaimer ? "mt-3" : ""}>
+              This page and its link are personal to you. Please do not
+              forward the link; use Share with a colleague instead.
+            </p>
+            <p className="mt-3">
+              On a shared computer? <SignOut />
+            </p>
+          </footer>
         </div>
-        <PhoneBar
-          askHref={shown.chat ? "#ask" : shown.ai ? "#ai" : undefined}
-          showBook
-        />
+
+        {paneHasAi && (
+          <div className="contents" id="ask">
+            <AiPane title={shown.chat ? "Ask Spaarke AI" : "Ask your own AI"}>
+              {shown.chat ? (
+                <ChatPanel questions={view.questions} variant="pane" />
+              ) : (
+                <OwnAi view={view} inPane />
+              )}
+            </AiPane>
+          </div>
+        )}
       </div>
+      <PhoneBar showAsk={paneHasAi} showBook />
     </div>
   );
 }

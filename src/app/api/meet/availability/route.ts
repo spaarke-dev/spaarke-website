@@ -3,14 +3,16 @@ import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { trackException, flushTelemetry } from "@/lib/logger";
 import { getOpenSlots } from "@/lib/meet/service";
-import { getMeetConfig } from "@/lib/meet/config";
+import { getMeetConfig, investorWindowDays, withWindowDays } from "@/lib/meet/config";
+import { currentInvestor } from "@/lib/market/investor-session";
 import { activeConfig, errorOf, json, lookupManagedBooking } from "@/lib/meet/routes";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Open slots for the /meet picker, as UTC ISO strings. With `t` (a manage
- * token), the visitor's own meeting does not block the times beside it.
+ * token), the visitor's own meeting does not block the times beside it. With
+ * `for=investor` and an investor session, the investor page's longer window.
  */
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("t");
@@ -32,7 +34,8 @@ export async function GET(request: NextRequest) {
       exclude = { start: found.value.event.start, end: found.value.event.end };
     }
 
-    const slots = await getOpenSlots(config, { exclude });
+    const investor = request.nextUrl.searchParams.get("for") === "investor" && (await currentInvestor());
+    const slots = await getOpenSlots(investor ? withWindowDays(config, investorWindowDays()) : config, { exclude });
     return json(
       {
         ok: true,

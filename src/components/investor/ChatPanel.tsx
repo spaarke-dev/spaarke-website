@@ -55,16 +55,22 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
  * on the page, with the material's suggested questions. The line saying
  * Ralph sees the questions is above the input from the start.
  */
-export function ChatPanel({ questions }: { questions: string[] }) {
+export function ChatPanel({ questions, variant = "card" }: { questions: string[]; variant?: "card" | "pane" }) {
   const id = useId();
+  const pane = variant === "pane";
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (turns.length) endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [turns]);
+    if (!turns.length) return;
+    // In the pane only its own list scrolls; the page stays where the reader left it.
+    const box = scrollRef.current;
+    if (pane && box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+    else endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [turns, pane]);
 
   async function ask(question: string) {
     const q = question.trim();
@@ -80,20 +86,25 @@ export function ChatPanel({ questions }: { questions: string[] }) {
     setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? (r.ok ? { ...t, answer: r } : { ...t, error: r.error }) : t)));
   }
 
+  const about = "Answers from the material on this page and Spaarke’s published articles, with sources.";
   return (
-    <div className="border-line mt-6 rounded-2xl border bg-white p-5 sm:p-7">
-      <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4060DC]/10 text-[#4060DC]" aria-hidden="true">
-          <Sparkle24Filled />
-        </span>
-        <div>
-          <p className="text-[15px] font-semibold">Spaarke&rsquo;s AI assistant</p>
-          <p className="text-fg-mid text-sm">Answers from the material on this page and Spaarke&rsquo;s published articles, with sources.</p>
+    <div className={pane ? "flex min-h-0 flex-1 flex-col" : "border-line mt-6 rounded-2xl border bg-white p-5 sm:p-7"}>
+      {!pane && (
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4060DC]/10 text-[#4060DC]" aria-hidden="true">
+            <Sparkle24Filled />
+          </span>
+          <div>
+            <p className="text-[15px] font-semibold">Spaarke&rsquo;s AI assistant</p>
+            <p className="text-fg-mid text-sm">{about}</p>
+          </div>
         </div>
-      </div>
+      )}
+      <div ref={scrollRef} className={pane ? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-2" : undefined}>
+        {pane && <p className="text-fg-mid text-sm">{about}</p>}
 
       {turns.length === 0 && questions.length > 0 && (
-        <div className="mt-5 flex flex-wrap gap-2">
+        <div className={pane ? "mt-4 flex flex-col items-start gap-2" : "mt-5 flex flex-wrap gap-2"}>
           {questions.map((q) => (
             <button key={q} type="button" onClick={() => ask(q)} className="border-line rounded-full border bg-[#f6f6f4] px-3.5 py-2 text-left text-sm hover:border-[#4060DC]">
               {q}
@@ -122,16 +133,17 @@ export function ChatPanel({ questions }: { questions: string[] }) {
           ))}
         </ol>
       )}
-      <div ref={endRef} />
+        <div ref={endRef} />
+      </div>
 
       <form
-        className="mt-6"
+        className={pane ? "border-line border-t px-5 pt-3 pb-4" : "mt-6"}
         onSubmit={(e) => {
           e.preventDefault();
           void ask(text);
         }}
       >
-        <p id={`${id}-note`} className="text-fg-mid mb-2 text-sm">
+        <p id={`${id}-note`} className={pane ? "text-fg-low mb-2 text-[13px]" : "text-fg-mid mb-2 text-sm"}>
           Ralph sees your questions, so he can follow up.
         </p>
         <label htmlFor={`${id}-q`} className="sr-only">

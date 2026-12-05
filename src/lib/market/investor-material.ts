@@ -13,6 +13,7 @@ import { getTable, statusOf } from "@/lib/market/tables";
  */
 
 export const MATERIAL_NAMES = [
+  "summary",
   "overview",
   "bio",
   "memo",
@@ -26,12 +27,17 @@ export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
 /** What each text is, for the editor. */
 export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; max: number }> = {
+  summary: {
+    label: "At a glance",
+    hint: "The box at the top of the page: a few lines on what Spaarke is and the round's key terms. Markdown, short.",
+    max: 2_000,
+  },
   overview: { label: "Overview", hint: "Shown on the page under \"Read the overview\". Markdown.", max: 40_000 },
   bio: { label: "Founder bio", hint: "Ralph's background, for the page and the chat. Markdown.", max: 10_000 },
-  memo: { label: "Raise memo", hint: "The round section on the page: the terms in plain words. Markdown.", max: 20_000 },
+  memo: { label: "Raise memo", hint: "The full terms, under \"Read the full terms\" in the At a glance box. Markdown.", max: 20_000 },
   deck_text: { label: "Deck text", hint: "The deck's words, so the chat can answer from it. Not shown on the page.", max: 40_000 },
   qa: { label: "Prepared Q&A", hint: "Questions and answers the chat can draw on. Markdown.", max: 40_000 },
-  disclaimer: { label: "Disclaimer", hint: "Shown under the round section and at the foot of the page.", max: 5_000 },
+  disclaimer: { label: "Disclaimer", hint: "Shown under the full terms and at the foot of the page.", max: 5_000 },
   questions: { label: "Suggested questions", hint: "One per line, four or five, shown above the chat.", max: 2_000 },
   share_template: {
     label: "Share invitation",

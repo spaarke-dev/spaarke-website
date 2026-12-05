@@ -105,15 +105,17 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 **The investor page**
 
-6. **FR-06 Page layout.** `/investor`, for a signed-in member, in this order:
-   1. your progress (FR-10);
-   2. welcome video (FR-07);
-   3. overview, readable on the page, with the deck to view or download (FR-08);
-   4. ask about Spaarke (FR-17), with four or five suggested questions;
-   5. the round: the raise memo's text and the fit question (FR-11);
-   6. book an intro call (FR-09);
-   7. use your own AI (FR-20, FR-21);
-   8. share with a colleague (FR-14).
+6. **FR-06 Page layout.** `/investor`, for a signed-in member, in this order (revised at UAT, 2026-12-05):
+   1. the welcome and a one-line progress strip (FR-10);
+   2. section tags that stay in view: Founder, Learn more, Raise, Fit, Meet, Share;
+   3. At a glance (Raise): a short admin text on Spaarke and the round's key terms, with the raise memo under "Read the full terms";
+   4. Founder: the welcome video (FR-07) and the bio;
+   5. Learn more: the overview, readable on the page, with the deck to view or download (FR-08);
+   6. Fit: the fit question (FR-11) and the request for more information;
+   7. Meet: book an intro call (FR-09);
+   8. use your own AI (FR-20, FR-21), when the page's chat fills the AI pane;
+   9. share with a colleague (FR-14).
+   - Ask about Spaarke (FR-17) is a pane on the right, open from the start on a wide screen, folding to a slim tab; on a phone it opens over the page from the bottom bar. With the chat off, the pane holds the links to the visitor's own AI and the connector.
    - A section whose content is missing is left out without a gap or placeholder.
    - The disclaimer text, an admin-edited text like the material, sits at the foot of the page and of the round section.
    - Acceptance: with no material at all the page shows progress, booking and share only; adding each text makes its section appear without a deploy.
@@ -123,13 +125,13 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 8. **FR-08 Overview and deck.** The overview text is shown on the page, opened with "Read the overview". The deck opens or downloads from a short-lived signed link.
    - Opening the overview logs `investor.overview`; opening the deck logs `investor.deck`.
    - Acceptance: both log once per session and complete stage 2.
-9. **FR-09 Booking.** The `/meet` booking flow on the page, with the member's name and email filled in.
+9. **FR-09 Booking.** The `/meet` booking flow on the page, with the member's name and email filled in. A small month calendar with arrows between months, the times beside it, and a 60-day window (`INVESTOR_MEET_WINDOW_DAYS`) where `/meet` keeps its own.
    - A booking logs `meeting.booked` on the contact through the existing path, which completes stage 3 and shows the date.
    - Acceptance: a test booking from the page appears on the contact and on the timeline with its date.
 
 **Stages and the timeline**
 
-10. **FR-10 Timeline.** A vertical timeline of the investor-facing stages, stacked on a phone:
+10. **FR-10 Timeline.** One line under the welcome with the current stage and its button; "All steps" opens the full list of the investor-facing stages:
     - a check mark and the date on each completed stage;
     - the current stage highlighted, with its call to action (watch, read, book, answer, ask);
     - later stages lighter;
@@ -207,7 +209,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 **Investor material**
 
-22. **FR-22 Material editor.** `/admin/investor-material`, for admins with the `investor` role: markdown editors for the overview, bio, raise memo, deck text, prepared Q&A, disclaimer, suggested questions and the share invitation template, per campaign (owner clarification, material).
+22. **FR-22 Material editor.** `/admin/investor-material`, for admins with the `investor` role: markdown editors for At a glance, the overview, bio, raise memo, deck text, prepared Q&A, disclaimer, suggested questions and the share invitation template, per campaign (owner clarification, material).
     - Stored in Table Storage like private briefs, never in git. Each save keeps the previous version for undo.
     - Shows whether the deck and the video exist in storage, with their size and upload date.
     - Acceptance: an edit appears on the page and in the chat on the next request; nothing is written to the repo.
@@ -320,6 +322,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Link token | Codes are sequential; what goes in the link? | The member's random key; the code only with the email (2026-12-05) | FR-01, FR-03, FR-21 |
 | Material | How does it get onto the site? | Texts in admin; deck and video uploaded by a local script (2026-12-05) | FR-22, FR-23 |
 | Shared inboxes | How does someone at contact@firm.com get in? | Their own work email; the same organization gets a link by email, any other needs approval; no personal email services on that form; the link shows only the request form; this release (2026-12-05) | FR-27 |
+| Page layout | The progress column takes too much room; how should the page read? | Progress as one line with "All steps"; section tags; At a glance replaces the round section; the AI pane open on the right and foldable; a smaller calendar with month arrows and a 60-day window (UAT, 2026-12-05) | FR-06, FR-09, FR-10, FR-22 |
 
 ## Assumptions
 

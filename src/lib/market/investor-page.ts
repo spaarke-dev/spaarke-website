@@ -30,7 +30,7 @@ export const STAGE_ACTIONS: Partial<Record<StageTrigger, { cta: string; href: st
   content_viewed: { cta: "Watch, read or ask", href: "#video" },
   call_booked: { cta: "Book a call", href: "#book" },
   call_held: { cta: "See your booking", href: "#book" },
-  fit_answered: { cta: "Answer the fit question", href: "#round" },
+  fit_answered: { cta: "Answer the fit question", href: "#fit" },
   more_info_answered: { cta: "Ask for more", href: "#more" },
 };
 

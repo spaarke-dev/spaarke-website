@@ -19,6 +19,7 @@ Optional settings, off or at their defaults until set:
 | Setting | Default | Purpose |
 |---|---|---|
 | `INVESTOR_CHAT_ENABLED` | off | Turns the assistant on the investor page on (`true`). Only after the privacy section PR is merged. |
+| `INVESTOR_MEET_WINDOW_DAYS` | 60 | How far ahead a signed-in investor can book a call (1 to 90). `/meet` keeps `MEET_WINDOW_DAYS`. |
 | `MCP_TOOL_CALLS_PER_KEY_HOUR`, `MCP_TOOL_CALLS_PER_KEY_DAY` | 200, 1000 | Limits on one personal connector address. |
 
 ## Alerts and the investor report

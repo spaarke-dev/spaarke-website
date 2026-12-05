@@ -15,13 +15,16 @@ const MINUTE = 60_000;
 // up to a minute old still covers every slot the window can offer.
 const RANGE_PADDING_MS = 60 * MINUTE;
 
-let cache: { at: number; host: string; busy: Interval[] } | null = null;
+let cache: { at: number; host: string; until: number; busy: Interval[] } | null = null;
 
 async function loadBusy(config: MeetConfig, now: number): Promise<Interval[]> {
-  if (cache && cache.host === config.host && now - cache.at < CACHE_MS) return cache.busy;
   const range = scheduleRange(now, config.rules);
-  const busy = await getBusyIntervals(config, { start: range.start, end: range.end + RANGE_PADDING_MS });
-  cache = { at: now, host: config.host, busy };
+  // A cached list fetched for a shorter window (the investor page asks for a
+  // longer one than /meet) does not cover this one, so it is fetched again.
+  if (cache && cache.host === config.host && now - cache.at < CACHE_MS && cache.until >= range.end) return cache.busy;
+  const until = range.end + RANGE_PADDING_MS;
+  const busy = await getBusyIntervals(config, { start: range.start, end: until });
+  cache = { at: now, host: config.host, until, busy };
   return busy;
 }
 

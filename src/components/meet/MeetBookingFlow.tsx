@@ -44,6 +44,8 @@ export function MeetBookingFlow({
   smsToken,
   prefill,
   lockIdentity = false,
+  split = false,
+  availabilityUrl = "/api/meet/availability",
 }: {
   initialSlots: string[];
   durationMinutes: number;
@@ -58,6 +60,10 @@ export function MeetBookingFlow({
   prefill?: { name?: string; email?: string; organization?: string };
   /** Show the prefilled name and email read-only, so the booking lands on the right contact. */
   lockIdentity?: boolean;
+  /** With compact, the small calendar and the times side by side (the investor page). */
+  split?: boolean;
+  /** Where the picker refreshes its open times; the investor page asks for its longer window. */
+  availabilityUrl?: string;
 }) {
   const top = compact ? "mt-6" : "mt-12";
   const [timeZone, setTimeZone] = useVisitorTimeZone();
@@ -82,7 +88,7 @@ export function MeetBookingFlow({
 
   async function refreshSlots() {
     try {
-      const res = await fetch("/api/meet/availability", { cache: "no-store" });
+      const res = await fetch(availabilityUrl, { cache: "no-store" });
       const data = (await res.json()) as { ok?: boolean; slots?: string[] };
       if (data.ok && data.slots) setSlots(data.slots);
     } catch {
@@ -258,6 +264,7 @@ export function MeetBookingFlow({
             onSelect={setSelected}
             durationMinutes={durationMinutes}
             compact={compact}
+            split={split}
             idPrefix={idPrefix}
           />
           <div

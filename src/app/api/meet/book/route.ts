@@ -30,6 +30,7 @@ import {
   updateBooking,
 } from "@/lib/meet/store";
 import { createManageToken } from "@/lib/meet/tokens";
+import { investorWindowDays, withWindowDays } from "@/lib/meet/config";
 import { sendBookingEmails } from "@/lib/meet/notify";
 import { meetingTime, recordMeeting } from "@/lib/market/writers";
 import { raiseMemberForBooking, sendInvestorAlert } from "@/lib/market/alerts";
@@ -108,8 +109,10 @@ export async function POST(request: NextRequest) {
 
   try {
     // Only times the picker could have offered, so a crafted request cannot
-    // book outside business hours or inside the minimum notice.
-    const open = await getOpenSlots(config);
+    // book outside business hours or inside the minimum notice. A signed-in
+    // investor's picker offers the investor page's longer window.
+    const offered = (await currentInvestor()) ? withWindowDays(config, investorWindowDays()) : config;
+    const open = await getOpenSlots(offered);
     if (!open.includes(start)) {
       trackEvent("meet.slot_taken", { stage: "list" });
       return json({ ok: false, error: "SLOT_TAKEN" }, 409);

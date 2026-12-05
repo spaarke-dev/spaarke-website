@@ -27,14 +27,33 @@ type Props = {
   dayHeading?: string;
   /** Stacks the calendar above the times, for a narrow side panel. */
   compact?: boolean;
+  /** With compact, puts the small calendar and the times side by side once there is room. */
+  split?: boolean;
   /** Prefix for element IDs, so two pickers can share a page. */
   idPrefix?: string;
 };
 
+/** The YYYY-MM-01 key of the month a day falls in. */
+function monthOf(key: string): string {
+  return `${key.slice(0, 7)}-01`;
+}
+
+/** The first day of the month after the one given. */
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+}
+
+function prevMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 10);
+}
+
 /**
- * A month-style grid of the booking window with the open times for the chosen
- * day beside it. Days with no open time are shown but disabled, so the
- * visitor can see the shape of the window rather than a list with gaps.
+ * A month calendar of the booking window with the open times for the chosen
+ * day beside it, one month at a time with arrows to the others. Days with no
+ * open time are shown but disabled, so the visitor can see the shape of the
+ * window rather than a list with gaps.
  */
 export function SlotPicker({
   slots,
@@ -45,6 +64,7 @@ export function SlotPicker({
   durationMinutes,
   dayHeading = "Choose a day",
   compact = false,
+  split = false,
   idPrefix = "meet",
 }: Props) {
   const byDay = useMemo(() => groupByDay(slots, timeZone), [slots, timeZone]);
@@ -61,48 +81,75 @@ export function SlotPicker({
     dayKeys[0] ||
     null;
 
-  const cells = useMemo(() => {
-    if (dayKeys.length === 0) return [];
-    const today = dateKeyOf(new Date().toISOString(), timeZone);
-    const first = addDays(today, -weekdayOf(today));
-    const last = dayKeys[dayKeys.length - 1];
-    const end = addDays(last, 6 - weekdayOf(last));
-    const out: { key: string; inWindow: boolean }[] = [];
-    for (let k = first; k <= end; k = addDays(k, 1)) out.push({ key: k, inWindow: k >= today });
-    return out;
-  }, [dayKeys, timeZone]);
+  // The months the window covers, from today's to the last open day's.
+  const today = dateKeyOf(new Date().toISOString(), timeZone);
+  const firstMonth = monthOf(today);
+  const lastMonth = dayKeys.length ? monthOf(dayKeys[dayKeys.length - 1]) : firstMonth;
+  const [chosenMonth, setChosenMonth] = useState<string | null>(null);
+  const shownMonth = (() => {
+    const m = chosenMonth ?? (activeDay ? monthOf(activeDay) : firstMonth);
+    return m < firstMonth ? firstMonth : m > lastMonth ? lastMonth : m;
+  })();
+
+  // One month: blanks up to its first weekday, then each of its days.
+  const monthEnd = addDays(nextMonth(shownMonth), -1);
+  const cells: ({ key: string; inWindow: boolean } | null)[] = [];
+  for (let i = 0; i < weekdayOf(shownMonth); i++) cells.push(null);
+  for (let k = shownMonth; k <= monthEnd; k = addDays(k, 1)) cells.push({ key: k, inWindow: k >= today });
+
+  /** Show another month, choosing its first open day so the times follow. */
+  function goToMonth(month: string) {
+    setChosenMonth(month);
+    const firstOpen = dayKeys.find((k) => monthOf(k) === month);
+    if (firstOpen) setChosenDay(firstOpen);
+  }
 
   const times = activeDay ? (byDay.get(activeDay) ?? []) : [];
-  const monthTitle = (() => {
-    if (cells.length === 0) return "";
-    const a = dayLabel(cells[0].key, { month: "long", year: "numeric" });
-    const b = dayLabel(cells[cells.length - 1].key, { month: "long", year: "numeric" });
-    return a === b ? a : `${dayLabel(cells[0].key, { month: "long" })} to ${b}`;
-  })();
+  const monthTitle = dayLabel(shownMonth, { month: "long", year: "numeric" });
+  const canBack = shownMonth > firstMonth;
+  const canForward = shownMonth < lastMonth;
+  const arrow =
+    "text-fg flex h-9 w-9 items-center justify-center rounded-full border border-line-strong hover:border-cta-blue disabled:cursor-default disabled:opacity-30 disabled:hover:border-line-strong focus-visible:ring-cta-blue focus-visible:outline-none focus-visible:ring-2";
 
   return (
     <div
       className={
-        compact
-          ? "grid grid-cols-1 gap-8"
-          : "grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-12"
+        compact && split
+          ? "grid grid-cols-1 gap-8 sm:grid-cols-[minmax(0,19rem)_minmax(0,1fr)] sm:gap-10"
+          : compact
+            ? "grid grid-cols-1 gap-8"
+            : "grid grid-cols-1 gap-10 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] md:gap-12"
       }
     >
-      <div>
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="font-display text-fg text-lg font-medium">{dayHeading}</h2>
-          <p className="text-fg-low text-sm" aria-hidden="true">
+      <div className="min-w-0 max-w-[22rem]">
+        <h2 className="font-display text-fg text-lg font-medium">{dayHeading}</h2>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <button type="button" className={arrow} disabled={!canBack} onClick={() => goToMonth(prevMonth(shownMonth))}>
+            <span className="sr-only">Previous month</span>
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <p className="text-fg text-[15px] font-medium" aria-live="polite">
             {monthTitle}
           </p>
+          <button type="button" className={arrow} disabled={!canForward} onClick={() => goToMonth(nextMonth(shownMonth))}>
+            <span className="sr-only">Next month</span>
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
         </div>
 
-        <div className="mt-5 grid grid-cols-7 gap-1 sm:gap-1.5" role="group" aria-label="Days">
+        <div className="mt-4 grid grid-cols-7 gap-1" role="group" aria-label={`Days in ${monthTitle}`}>
           {WEEKDAYS.map((d) => (
             <div key={d} className="text-fg-low pb-2 text-center font-mono text-[10px] uppercase tracking-[0.14em]">
               {d}
             </div>
           ))}
-          {cells.map(({ key, inWindow }) => {
+          {cells.map((cell, i) => {
+            if (!cell) return <div key={`pad-${i}`} aria-hidden="true" />;
+            const { key, inWindow } = cell;
             const open = byDay.has(key);
             const isActive = key === activeDay;
             const label = dayLabel(key, { weekday: "long", month: "long", day: "numeric" });
@@ -115,7 +162,7 @@ export function SlotPicker({
                 aria-label={open ? `${label}, ${byDay.get(key)!.length} times open` : `${label}, no times open`}
                 onClick={() => setChosenDay(key)}
                 className={[
-                  "flex aspect-square flex-col items-center justify-center rounded-lg text-sm transition-colors",
+                  "flex h-10 flex-col items-center justify-center rounded-lg text-sm transition-colors",
                   "focus-visible:ring-cta-blue focus-visible:outline-none focus-visible:ring-2",
                   isActive
                     ? "bg-cta-blue font-medium text-white"
@@ -132,7 +179,7 @@ export function SlotPicker({
           })}
         </div>
 
-        <div className={compact ? "mt-6" : "mt-8 max-w-xs"}>
+        <div className={compact ? "mt-6" : "mt-8"}>
           <label htmlFor={`${idPrefix}-tz`} className={labelClass}>
             Time zone
           </label>
@@ -168,7 +215,7 @@ export function SlotPicker({
           {activeDay ? dayLabel(activeDay, { weekday: "long", month: "long", day: "numeric" }) : "Times"}
         </h2>
         <p className="text-fg-low mt-1 text-sm">{durationMinutes} minute meeting, Microsoft Teams</p>
-        <div className={`mt-5 grid gap-2 ${compact ? "grid-cols-3" : "grid-cols-2"}`} role="group" aria-label="Open times">
+        <div className={`mt-5 grid gap-2 ${compact && !split ? "grid-cols-3" : "grid-cols-2 sm:grid-cols-3"}`} role="group" aria-label="Open times">
           {times.map((iso) => {
             const isSelected = iso === selected;
             return (

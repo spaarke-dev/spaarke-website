@@ -1,5 +1,5 @@
 import { trackException } from "@/lib/logger";
-import { getMeetConfig, wantsGraphMode } from "@/lib/meet/config";
+import { getMeetConfig, wantsGraphMode, withWindowDays } from "@/lib/meet/config";
 import { getOpenSlots } from "@/lib/meet/service";
 import { isStorageConfigured } from "@/lib/meet/store";
 
@@ -10,11 +10,16 @@ export type GraphFlow = { slots: string[]; durationMinutes: number };
  * needs is present and Graph answers. Null means fall back: to the Bookings
  * embed when its URL is set, otherwise to /contact. The fallback is decided
  * per request, so a Graph outage degrades the page rather than breaking it.
- * Used by /meet and by the investor page's booking section.
+ * Used by /meet and by the investor page's booking section, which asks for
+ * a longer window.
  */
-export async function loadGraphFlow(step = "meet.page"): Promise<GraphFlow | null> {
+export async function loadGraphFlow(
+  step = "meet.page",
+  options: { windowDays?: number } = {},
+): Promise<GraphFlow | null> {
   if (!wantsGraphMode()) return null;
-  const config = getMeetConfig();
+  const base = getMeetConfig();
+  const config = base && options.windowDays ? withWindowDays(base, options.windowDays) : base;
   if (!config || !isStorageConfigured()) {
     console.warn("[meet] MEET_BOOKING_MODE=graph but Graph or storage settings are missing; falling back.");
     return null;

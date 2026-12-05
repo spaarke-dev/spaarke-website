@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Sparkle24Filled } from "@fluentui/react-icons";
+
+const STORE = "inv-ai-pane";
+/** Other parts of the page (the phone bar, a link to #ask) open the pane with this event. */
+export const OPEN_AI_EVENT = "investor:open-ai";
+const FOLD_EVENT = "investor:ai-fold";
+
+/** Whether the visitor folded the pane, kept in this browser. */
+function readFolded(): boolean {
+  try {
+    return window.localStorage.getItem(STORE) === "collapsed";
+  } catch {
+    return false; // Storage blocked: the pane starts open.
+  }
+}
+
+function writeFolded(v: boolean) {
+  try {
+    window.localStorage.setItem(STORE, v ? "collapsed" : "open");
+  } catch {
+    // Storage blocked: the event below still updates this visit.
+  }
+  window.dispatchEvent(new Event(FOLD_EVENT));
+}
+
+function subscribeFolded(onChange: () => void) {
+  window.addEventListener(FOLD_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(FOLD_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/**
+ * The AI pane on the investor page: Spaarke's AI assistant beside the content,
+ * open from the start on a wide screen so a visitor uses it as they read. It
+ * folds to a slim "Ask Spaarke AI" tab and remembers that. On a phone it
+ * opens over the page from the bottom bar or any link to #ask.
+ */
+export function AiPane({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  const collapsed = useSyncExternalStore(subscribeFolded, readFolded, () => false);
+  const [phoneOpen, setPhoneOpen] = useState(false);
+
+  useEffect(() => {
+    const open = () => {
+      if (readFolded()) writeFolded(false);
+      setPhoneOpen(true);
+    };
+    const onHash = () => {
+      if (window.location.hash === "#ask") open();
+    };
+    onHash();
+    window.addEventListener(OPEN_AI_EVENT, open);
+    window.addEventListener("hashchange", onHash);
+    return () => {
+      window.removeEventListener(OPEN_AI_EVENT, open);
+      window.removeEventListener("hashchange", onHash);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!phoneOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPhoneOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [phoneOpen]);
+
+  const setFolded = writeFolded;
+
+  const desktopBox = "lg:sticky lg:top-[calc(var(--site-h,88px)+16px)] lg:h-[calc(100vh-var(--site-h,88px)-32px)]";
+
+  return (
+    <>
+      {collapsed && (
+        <button
+          type="button"
+          onClick={() => setFolded(false)}
+          aria-controls={id}
+          aria-expanded={false}
+          className={`border-line hidden w-12 shrink-0 flex-col items-center gap-3 rounded-2xl border bg-white py-4 text-[#2f4bc0] hover:border-[#4060DC] lg:flex ${desktopBox} lg:h-auto`}
+        >
+          <Sparkle24Filled aria-hidden="true" />
+          <span className="text-sm font-medium [writing-mode:vertical-rl]">{title}</span>
+        </button>
+      )}
+      <aside
+        id={id}
+        aria-label={title}
+        className={[
+          phoneOpen ? "fixed inset-0 z-[60] flex" : "hidden",
+          collapsed ? "lg:hidden" : "lg:flex",
+          "flex-col overflow-hidden bg-white",
+          "lg:border-line lg:inset-auto lg:z-auto lg:w-[380px] lg:shrink-0 lg:rounded-2xl lg:border xl:w-[420px]",
+          desktopBox,
+        ].join(" ")}
+      >
+        <div className="border-line flex items-center gap-3 border-b px-5 py-3.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#4060DC]/10 text-[#4060DC]" aria-hidden="true">
+            <Sparkle24Filled />
+          </span>
+          <p className="min-w-0 flex-1 text-[15px] font-semibold">{title}</p>
+          <button
+            type="button"
+            onClick={() => setFolded(true)}
+            aria-expanded={true}
+            aria-controls={id}
+            className="text-fg-mid hidden h-9 w-9 items-center justify-center rounded-full hover:bg-black/5 hover:text-black lg:flex"
+            title="Fold the pane"
+          >
+            <span className="sr-only">Fold the AI pane</span>
+            <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M9 6l6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhoneOpen(false)}
+            className="text-fg-mid flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5 lg:hidden"
+          >
+            <span className="sr-only">Close</span>
+            <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      </aside>
+    </>
+  );
+}
