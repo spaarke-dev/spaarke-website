@@ -76,6 +76,13 @@ export type Member = {
   notNowReason?: string;
   /** The contact who shared the invitation (investor raise FR-16). */
   referredBy?: string;
+  /** The latest fit answer and its full note (investor raise FR-11); the log keeps each change. */
+  fitAnswer?: string;
+  fitNote?: string;
+  fitAt?: string;
+  /** The latest "more information" request in full (FR-12); the log keeps a short summary. */
+  moreInfoText?: string;
+  moreInfoAt?: string;
   lastActivityAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -178,6 +185,11 @@ function memberFromEntity(e: MemberEntity): Member {
     notNowAt: e.notNow === true ? e.notNowAt || undefined : undefined,
     notNowReason: e.notNow === true ? e.notNowReason || undefined : undefined,
     referredBy: e.referredBy && CONTACT_ID_RE.test(e.referredBy) ? e.referredBy : undefined,
+    fitAnswer: e.fitAnswer || undefined,
+    fitNote: e.fitNote || undefined,
+    fitAt: e.fitAt || undefined,
+    moreInfoText: e.moreInfoText || undefined,
+    moreInfoAt: e.moreInfoAt || undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -369,6 +381,21 @@ export async function setNotNow(
   };
 }
 
+/** Write investor answers on the member row (investor raise FR-11, FR-12), leaving the rest alone. */
+export async function saveMemberAnswers(
+  slug: string,
+  contactId: string,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt">>,
+  now = new Date(),
+): Promise<void> {
+  const table = await getTable("members");
+  if (!table) return;
+  const row: Record<string, unknown> = { partitionKey: slug, rowKey: contactId, updatedAt: now.toISOString() };
+  // Merge cannot remove a property: "" reads back as unset.
+  for (const [k, v] of Object.entries(fields)) row[k] = v ?? "";
+  await table.updateEntity(row as { partitionKey: string; rowKey: string }, "Merge");
+}
+
 /** Set or clear a member's status override. Returns the member before and after, or null. */
 export async function setStatusOverride(
   slug: string,
@@ -496,6 +523,11 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     notNowReason: existing?.notNowReason,
     // The first referrer stays: a second share of the same person does not change who brought them.
     referredBy: existing?.referredBy ?? input.referredBy,
+    fitAnswer: existing?.fitAnswer,
+    fitNote: existing?.fitNote,
+    fitAt: existing?.fitAt,
+    moreInfoText: existing?.moreInfoText,
+    moreInfoAt: existing?.moreInfoAt,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });

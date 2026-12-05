@@ -1,7 +1,7 @@
 # Task 021: Video, overview and deck
 
 **Phase:** 2 (The investor page)
-**Status:** not-started
+**Status:** done
 **Estimated:** 3 hours
 **Dependencies:** 001, 020
 **Tags:** nextjs, react, storage, api
@@ -31,10 +31,20 @@ FR-07, FR-08 and owner decision 6.
 
 ## Acceptance criteria
 
-- [ ] The blob is never public; the link stops working after 2 hours.
-- [ ] Each first view shows once on the timeline and completes stage 2.
-- [ ] The video plays and seeks on a phone.
+- [x] The blob is never public; the link stops working after 2 hours.
+- [x] Each first view shows once on the timeline and completes stage 2.
+- [ ] The video plays and seeks on a phone. (UAT: needs the real file.)
 
 ## Notes
 
 Spec references: FR-07, FR-08, FR-13 (content viewed).
+
+## As built
+
+- `GET /api/investor/file?f=video|deck[&download=1]` returns a two-hour read link from `signedFileUrl`, or 404 while the file is not uploaded. The blob container stays private.
+- `VideoPlayer`: the private file is fetched only on Play; the first play logs `investor.video`.
+- `DeckActions`: View opens the PDF in a new tab (opened inside the click so a pop-up blocker allows it), Download sends it as an attachment; either logs `investor.deck`.
+- `ReadTracker`: the overview counts as read after eight seconds on screen and logs `investor.overview`.
+- `POST /api/investor/event` logs each event at most once a day per member (`logPageEvent`), so the timeline shows returns without a row per click. Any of the three completes "Get to know Spaarke".
+- Overview, bio and memo render as plain Markdown (`format: "md"`, GFM tables), never MDX.
+- Not verified locally: playback and seeking on a phone, which needs the real video (UAT).

@@ -5,10 +5,8 @@ import { BookingsNewTabLink } from "@/components/BookingsNewTabLink";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
 import { SmsLinkOpened } from "@/components/meet/SmsLinkOpened";
 import { getBookingsPageUrl } from "@/lib/bookings";
-import { flushTelemetry, trackException } from "@/lib/logger";
-import { getMeetConfig, wantsGraphMode } from "@/lib/meet/config";
-import { getOpenSlots } from "@/lib/meet/service";
-import { isStorageConfigured } from "@/lib/meet/store";
+import { flushTelemetry } from "@/lib/logger";
+import { loadGraphFlow } from "@/lib/meet/graph-flow";
 import { getSmsConfig } from "@/lib/sms/config";
 import { openSmsLink } from "@/lib/sms/link-open";
 import { displayNumber, meetPageLine } from "@/lib/sms/messages";
@@ -31,34 +29,6 @@ export const metadata: Metadata = {
     url: "/meet",
   },
 };
-
-type GraphFlow = { slots: string[]; durationMinutes: number };
-
-/**
- * The Graph booking flow, when MEET_BOOKING_MODE=graph and every setting it
- * needs is present and Graph answers. Null means fall back: to the Bookings
- * embed when its URL is set, otherwise to /contact. The fallback is decided
- * per request, so a Graph outage degrades the page rather than breaking it.
- */
-async function loadGraphFlow(): Promise<GraphFlow | null> {
-  if (!wantsGraphMode()) return null;
-  const config = getMeetConfig();
-  if (!config || !isStorageConfigured()) {
-    console.warn("[meet] MEET_BOOKING_MODE=graph but Graph or storage settings are missing; falling back.");
-    return null;
-  }
-  try {
-    const slots = await getOpenSlots(config);
-    return {
-      slots: slots.map((s) => new Date(s).toISOString()),
-      durationMinutes: config.rules.durationMinutes,
-    };
-  } catch (err) {
-    console.error("[meet] availability failed; falling back:", err);
-    trackException(err instanceof Error ? err : new Error(String(err)), { step: "meet.page" });
-    return null;
-  }
-}
 
 const CONTACT_LINE = (
   <p>

@@ -403,6 +403,11 @@ export async function mergeContacts(
           "notNowAt",
           "notNowReason",
           "referredBy",
+          "fitAnswer",
+          "fitNote",
+          "fitAt",
+          "moreInfoText",
+          "moreInfoAt",
         ]) {
           if (!existing[f] && m[f]) fill[f] = m[f];
         }

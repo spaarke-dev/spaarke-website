@@ -22,9 +22,9 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [020](020-page-and-timeline.md) | Page and timeline | 011, 012, 013 | not-started |
-| [021](021-video-overview-deck.md) | Video, overview and deck | 001, 020 | not-started |
-| [022](022-booking-and-actions.md) | Booking and investor actions | 001, 020 | not-started |
+| [020](020-page-and-timeline.md) | Page and timeline | 011, 012, 013 | done |
+| [021](021-video-overview-deck.md) | Video, overview and deck | 001, 020 | done (video on a phone at UAT) |
+| [022](022-booking-and-actions.md) | Booking and investor actions | 001, 020 | done (test booking at UAT) |
 
 ## Phase 3: Share with a colleague
 

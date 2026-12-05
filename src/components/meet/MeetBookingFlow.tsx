@@ -42,6 +42,8 @@ export function MeetBookingFlow({
   compact = false,
   idPrefix = "meet",
   smsToken,
+  prefill,
+  lockIdentity = false,
 }: {
   initialSlots: string[];
   durationMinutes: number;
@@ -52,6 +54,10 @@ export function MeetBookingFlow({
   idPrefix?: string;
   /** The verified token from a text link (FR-16), sent with the booking so the route can link the two. */
   smsToken?: string;
+  /** Details already known, such as a signed-in investor's (investor raise FR-09). */
+  prefill?: { name?: string; email?: string; organization?: string };
+  /** Show the prefilled name and email read-only, so the booking lands on the right contact. */
+  lockIdentity?: boolean;
 }) {
   const top = compact ? "mt-6" : "mt-12";
   const [timeZone, setTimeZone] = useVisitorTimeZone();
@@ -59,9 +65,9 @@ export function MeetBookingFlow({
   const [selected, setSelected] = useState<string | null>(null);
   const [step, setStep] = useState<"pick" | "details" | "done">("pick");
   const [values, setValues] = useState<Record<Fields, string>>({
-    name: "",
-    email: "",
-    organization: "",
+    name: prefill?.name ?? "",
+    email: prefill?.email ?? "",
+    organization: prefill?.organization ?? "",
     role: "",
     topic: "",
   });
@@ -294,8 +300,8 @@ export function MeetBookingFlow({
 
           <div className={`${compact ? "mt-8" : "mt-10"} space-y-7`}>
             <div className={`grid grid-cols-1 gap-7 ${compact ? "" : "sm:grid-cols-2"}`}>
-              <Field idPrefix={idPrefix} id="name" label="Name" required value={values.name} error={fieldErrors.name} autoComplete="name" onChange={set} />
-              <Field idPrefix={idPrefix} id="email" label="Work email" required type="email" value={values.email} error={fieldErrors.email} autoComplete="email" onChange={set} />
+              <Field idPrefix={idPrefix} id="name" label="Name" required value={values.name} error={fieldErrors.name} autoComplete="name" onChange={set} readOnly={lockIdentity && Boolean(prefill?.name)} />
+              <Field idPrefix={idPrefix} id="email" label="Work email" required type="email" value={values.email} error={fieldErrors.email} autoComplete="email" onChange={set} readOnly={lockIdentity && Boolean(prefill?.email)} />
             </div>
             <div className={`grid grid-cols-1 gap-7 ${compact ? "" : "sm:grid-cols-2"}`}>
               <Field idPrefix={idPrefix} id="organization" label="Organization" required value={values.organization} error={fieldErrors.organization} autoComplete="organization" onChange={set} />
@@ -379,6 +385,7 @@ function Field({
   type = "text",
   autoComplete,
   onChange,
+  readOnly = false,
 }: {
   idPrefix: string;
   id: Fields;
@@ -389,6 +396,7 @@ function Field({
   type?: string;
   autoComplete?: string;
   onChange: (field: Fields, value: string) => void;
+  readOnly?: boolean;
 }) {
   return (
     <div>
@@ -403,9 +411,10 @@ function Field({
         required={required}
         autoComplete={autoComplete}
         onChange={(e) => onChange(id, e.target.value)}
+        readOnly={readOnly}
         aria-invalid={!!error}
         aria-describedby={error ? `${idPrefix}-${id}-error` : undefined}
-        className={`${inputBase} ${inputBorder(!!error)}`}
+        className={`${inputBase} ${inputBorder(!!error)}${readOnly ? " text-fg-mid" : ""}`}
       />
       {error && (
         <p id={`${idPrefix}-${id}-error`} className="text-error mt-1.5 text-sm" role="alert">

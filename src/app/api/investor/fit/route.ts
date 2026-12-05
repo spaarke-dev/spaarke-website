@@ -1,0 +1,20 @@
+import { NextResponse } from "next/server";
+import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
+import { ActionError, answerFit, parseFit } from "@/lib/market/investor-actions";
+
+export const dynamic = "force-dynamic";
+
+/** Save the fit answer (investor raise FR-11). Body: `{ answer: "yes" | "possibly" | "no", note? }`. */
+export async function POST(request: Request) {
+  const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 10 });
+  if (ctx instanceof NextResponse) return ctx;
+  try {
+    const input = parseFit(ctx.body);
+    const changed = await answerFit(ctx.access, input);
+    return investorJson({ ok: true, changed, answer: input.answer });
+  } catch (err) {
+    if (err instanceof ActionError) return investorFail(err.status, err.message);
+    console.error("[investor] fit failed:", (err as Error).message);
+    return investorFail(500, "Your answer was not saved. Please try again.");
+  }
+}

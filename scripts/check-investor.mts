@@ -357,6 +357,34 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("the upload script refuses a non-PDF deck and a non-MP4 video, and warns on a slow-start video (FR-23)");
 }
 
+{
+  const actions = await import("@/lib/market/investor-actions");
+  const page = await import("@/lib/market/investor-page");
+  const stepRun = await import("@/lib/market/step-run");
+  assert.deepEqual(actions.parseFit({ answer: "yes", note: "  fine \r\n " }), { answer: "yes", note: "fine" });
+  assert.throws(() => actions.parseFit({ answer: "maybe" }), /three answers/);
+  assert.throws(() => actions.parseFit({ answer: "no", note: 5 }), /must be text/);
+  assert.throws(() => actions.parseFit({ answer: "no", note: "x".repeat(1001) }), /1,000/);
+  assert.throws(() => actions.parseMoreInfo({ text: "   " }), /would like/);
+  assert.equal(actions.parseMoreInfo({ text: " data room " }), "data room");
+  assert.equal(actions.parseNotNow({}), "");
+  assert.equal(actions.isPageEvent("deck"), true);
+  assert.equal(actions.isPageEvent("toString"), false, "only own keys count as events");
+  const fit = page.latestFit(
+    [
+      act("investor.fit", "2026-04-01T00:00:00.000Z", { subject: "no" }),
+      act("investor.fit", "2026-04-03T00:00:00.000Z", { subject: "possibly", summary: "talk" }),
+      act("investor.fit", "2026-04-05T00:00:00.000Z", { campaignSlug: "other", subject: "yes" }),
+    ],
+    "r",
+  );
+  assert.deepEqual(fit, { answer: "possibly", note: "talk", at: "2026-04-03T00:00:00.000Z" }, "the latest answer in this campaign counts");
+  const base = { status: "sent", reached: [] } as never as Parameters<typeof stepRun.audienceVerdict>[1];
+  assert.equal(stepRun.audienceVerdict("no-reply", base), "match");
+  assert.equal(stepRun.audienceVerdict("no-reply", { ...base, notNow: true }), "stop", "not right now stops step follow-ups");
+  ok("the page's inputs are checked, the latest fit answer counts, and not right now stops follow-ups (FR-11, FR-12)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -723,6 +751,73 @@ async function newContact(local: string) {
     assert.notEqual(anon.status, 200, "no read without the signature");
     ok("an uploaded deck shows its size and date, and a signed read link fetches it (FR-08, FR-22, FR-23)");
   }
+}
+
+{
+  const slug = `pg-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check page", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `P${run.toUpperCase()}` }, who);
+  const pat = await newContact("pat");
+  await camp.addMember({ campaignSlug: slug, contactId: pat.id });
+  const codesLib = await import("@/lib/market/codes");
+  const fresh = (await camp.getCampaign(slug))!;
+  await codesLib.assignCodes(fresh, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows(fresh);
+  const privateBrief = await import("@/lib/private-brief");
+  const key = (await privateBrief.listCampaignBriefRows(slug))[0].key;
+  const a = (await access.accessForKey(key))!;
+  const actions = await import("@/lib/market/investor-actions");
+  const page = await import("@/lib/market/investor-page");
+  const activityLib = await import("@/lib/market/activity");
+  const mine = async (type: string) => (await activityLib.listContactActivities(pat.id, 500)).filter((x) => x.type === type);
+
+  let view = await page.loadInvestorView(a);
+  assert.equal(view.steps.length, 9, "the nine investor stages");
+  assert.equal(view.firstName, "Check");
+  assert.equal(view.current?.trigger, "first_visit", "no visit yet, so the first visit is next");
+  assert.equal(view.fit, undefined);
+  assert.equal(view.hasVideo, false);
+
+  const d1 = new Date("2026-04-02T10:00:00.000Z");
+  assert.equal(await actions.logPageEvent(a, "deck", d1), true);
+  assert.equal(await actions.logPageEvent(a, "deck", new Date("2026-04-02T15:00:00.000Z")), false, "once a day");
+  assert.equal(await actions.logPageEvent(a, "deck", new Date("2026-04-03T15:00:00.000Z")), true);
+  assert.equal((await mine("investor.deck")).length, 2);
+
+  assert.equal(await actions.answerFit(a, { answer: "possibly", note: "talk first" }, d1), true);
+  assert.equal(await actions.answerFit(a, { answer: "possibly", note: "talk first" }, d1), false, "the same answer again changes nothing");
+  assert.equal(await actions.answerFit(a, { answer: "yes", note: "" }, new Date("2026-04-04T10:00:00.000Z")), true);
+  assert.equal(await actions.answerFit(a, { answer: "possibly", note: "talk first" }, new Date("2026-04-05T10:00:00.000Z")), true, "changing back logs again");
+  const fits = await mine("investor.fit");
+  assert.equal(fits.length, 3);
+  assert.ok(fits.every((f) => f.visibility === "investor" && f.campaignSlug === slug));
+  const m = (await camp.getMember(slug, pat.id))!;
+  assert.equal(m.fitAnswer, "possibly");
+  assert.equal(m.fitNote, "talk first");
+
+  const long = "Please send the data room. ".repeat(40).trim();
+  assert.equal(await actions.requestMoreInfo(a, long, d1), true);
+  assert.equal(await actions.requestMoreInfo(a, long, d1), false, "the same request twice adds nothing");
+  const more = await mine("investor.more_info");
+  assert.equal(more.length, 1);
+  assert.ok((more[0].summary ?? "").length <= 280, "the log holds a clipped summary");
+  assert.equal((await camp.getMember(slug, pat.id))!.moreInfoText, long, "the member row holds the full text");
+
+  assert.equal(await actions.sayNotNow(a, "timing", d1), true);
+  assert.equal(await actions.sayNotNow(a, "timing", d1), false);
+  assert.equal((await camp.getMember(slug, pat.id))!.notNowReason, "timing");
+  assert.equal(await actions.pickUpAgain(a, d1), true);
+  assert.equal(await actions.pickUpAgain(a, d1), false);
+  assert.equal((await mine("investor.not_now")).length, 1);
+  assert.equal((await mine("investor.resumed")).length, 1);
+
+  view = await page.loadInvestorView((await access.accessForKey(key))!);
+  assert.equal(view.fit?.answer, "possibly");
+  assert.equal(view.moreInfoSent, 1);
+  assert.equal(view.notNow, undefined);
+  assert.ok(view.steps.find((s) => s.trigger === "content_viewed")!.done, "viewing the deck completes the content step");
+  assert.ok(view.steps.find((s) => s.trigger === "fit_answered")!.done);
+  ok("page events, the fit answer, more info and not right now log once and show on the page (FR-07 to FR-12, NFR-03)");
 }
 
 console.log(`\n${passed} checks passed.`);
