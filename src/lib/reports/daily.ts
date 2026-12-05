@@ -1,4 +1,5 @@
 import { TableClient, odata } from "@azure/data-tables";
+import { investorCountsSection } from "@/lib/reports/investors";
 import { dueForReport } from "@/lib/market/followup-admin";
 import { FAIL_ALERT_STREAK, listMailboxes, type Mailbox } from "@/lib/market/mailboxes";
 import { newContacts } from "@/lib/market/queries";
@@ -458,65 +459,124 @@ async function claritySection(token: string | undefined, days: number): Promise<
   }
 }
 
-// ---------------------------------------------------------------------------
-// Health: the mail sync and the Graph secret (phase 2 FR-13, FR-14)
-// ---------------------------------------------------------------------------
-
-/** A sync older than this is worth a warning: runs are every 15 minutes, and GitHub can run them late. */
-const SYNC_STALE_MS = 60 * 60_000;
-
-function whenUtc(iso: string): string {
-  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
-}
-
-/**
- * When the mail sync last worked, and each mailbox that has failed three
- * runs in a row with its error. Mailbox addresses are the team's own.
- */
-export async function mailSyncSection(now = new Date(), mailboxes?: readonly Mailbox[]): Promise<ReportSection> {
-  try {
-    const enabled = (mailboxes ?? (await listMailboxes())).filter((m) => m.enabled);
-    if (!enabled.length) return { title: "Mail sync", health: true, lines: ["No mailboxes registered."] };
-    const last = enabled.map((m) => m.lastSyncAt ?? "").sort().pop();
-    const lines: string[] = [];
-    if (!last) lines.push("Warning: no mailbox has synced yet.");
-    else if (now.getTime() - Date.parse(last) > SYNC_STALE_MS) {
-      lines.push(`Warning: the last successful sync was ${whenUtc(last)}, more than an hour ago.`);
-    } else lines.push(`Last successful sync ${whenUtc(last)}.`);
-    const failing = enabled.filter((m) => (m.failStreak ?? 0) >= FAIL_ALERT_STREAK);
-    for (const m of failing) {
-      lines.push(`  ${m.label || m.address} <${m.address}>: failed ${m.failStreak} runs in a row. ${m.lastError ?? ""}`.trimEnd());
-    }
-    if (failing.length) lines.push("", "Check them at https://spaarke.com/admin/mailboxes");
-    return { title: "Mail sync", health: true, lines };
-  } catch (err) {
-    return { title: "Mail sync", health: true, lines: [], problem: err instanceof Error ? err.message : String(err) };
-  }
-}
-
-const SECRET_WARN_DAYS = 30;
-
-/**
- * The Graph app secret that /meet and the mail sync share. Its expiry date is
- * set by hand at each rotation, because the site does not read it from Entra.
- */
-export function secretSection(value: string | undefined, now = new Date()): ReportSection {
-  const title = "Graph secret";
-  const v = value?.trim() ?? "";
-  const ms = /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : Number.NaN;
-  if (Number.isNaN(ms)) {
-    return { title, health: true, lines: ["Secret expiry date unknown. Set MEET_GRAPH_SECRET_EXPIRES (yyyy-mm-dd) on the site."] };
-  }
-  const days = Math.ceil((ms - now.getTime()) / 86_400_000);
-  if (days < 0) return { title, health: true, lines: [`Warning: the secret expired on ${v}. The /meet booking and the mail sync have stopped.`] };
-  if (days <= SECRET_WARN_DAYS) {
-    return { title, health: true, lines: [`Warning: the secret expires on ${v}, in ${plural(days, "day")}. Rotate it before then.`] };
-  }
-  return { title, health: true, lines: [`Expires ${v}.`] };
-}
-
-// ---------------------------------------------------------------------------
-
+// ---------------------------------------------------------------------------
+
+// Health: the mail sync and the Graph secret (phase 2 FR-13, FR-14)
+
+// ---------------------------------------------------------------------------
+
+
+
+/** A sync older than this is worth a warning: runs are every 15 minutes, and GitHub can run them late. */
+
+const SYNC_STALE_MS = 60 * 60_000;
+
+
+
+function whenUtc(iso: string): string {
+
+  return `${iso.slice(0, 16).replace("T", " ")} UTC`;
+
+}
+
+
+
+/**
+
+ * When the mail sync last worked, and each mailbox that has failed three
+
+ * runs in a row with its error. Mailbox addresses are the team's own.
+
+ */
+
+export async function mailSyncSection(now = new Date(), mailboxes?: readonly Mailbox[]): Promise<ReportSection> {
+
+  try {
+
+    const enabled = (mailboxes ?? (await listMailboxes())).filter((m) => m.enabled);
+
+    if (!enabled.length) return { title: "Mail sync", health: true, lines: ["No mailboxes registered."] };
+
+    const last = enabled.map((m) => m.lastSyncAt ?? "").sort().pop();
+
+    const lines: string[] = [];
+
+    if (!last) lines.push("Warning: no mailbox has synced yet.");
+
+    else if (now.getTime() - Date.parse(last) > SYNC_STALE_MS) {
+
+      lines.push(`Warning: the last successful sync was ${whenUtc(last)}, more than an hour ago.`);
+
+    } else lines.push(`Last successful sync ${whenUtc(last)}.`);
+
+    const failing = enabled.filter((m) => (m.failStreak ?? 0) >= FAIL_ALERT_STREAK);
+
+    for (const m of failing) {
+
+      lines.push(`  ${m.label || m.address} <${m.address}>: failed ${m.failStreak} runs in a row. ${m.lastError ?? ""}`.trimEnd());
+
+    }
+
+    if (failing.length) lines.push("", "Check them at https://spaarke.com/admin/mailboxes");
+
+    return { title: "Mail sync", health: true, lines };
+
+  } catch (err) {
+
+    return { title: "Mail sync", health: true, lines: [], problem: err instanceof Error ? err.message : String(err) };
+
+  }
+
+}
+
+
+
+const SECRET_WARN_DAYS = 30;
+
+
+
+/**
+
+ * The Graph app secret that /meet and the mail sync share. Its expiry date is
+
+ * set by hand at each rotation, because the site does not read it from Entra.
+
+ */
+
+export function secretSection(value: string | undefined, now = new Date()): ReportSection {
+
+  const title = "Graph secret";
+
+  const v = value?.trim() ?? "";
+
+  const ms = /^\d{4}-\d{2}-\d{2}$/.test(v) ? Date.parse(`${v}T00:00:00Z`) : Number.NaN;
+
+  if (Number.isNaN(ms)) {
+
+    return { title, health: true, lines: ["Secret expiry date unknown. Set MEET_GRAPH_SECRET_EXPIRES (yyyy-mm-dd) on the site."] };
+
+  }
+
+  const days = Math.ceil((ms - now.getTime()) / 86_400_000);
+
+  if (days < 0) return { title, health: true, lines: [`Warning: the secret expired on ${v}. The /meet booking and the mail sync have stopped.`] };
+
+  if (days <= SECRET_WARN_DAYS) {
+
+    return { title, health: true, lines: [`Warning: the secret expires on ${v}, in ${plural(days, "day")}. Rotate it before then.`] };
+
+  }
+
+  return { title, health: true, lines: [`Expires ${v}.`] };
+
+}
+
+
+
+// ---------------------------------------------------------------------------
+
+
+
 export async function buildDailyReport(options: {
   connectionString?: string;
   clarityToken?: string;
@@ -542,6 +602,7 @@ export async function buildDailyReport(options: {
     sections.push(await leadsSection(options.connectionString, since));
     sections.push(await followUpsSection());
     sections.push(await newContactsSection(days));
+    sections.push(await investorCountsSection(days));
     sections.push(await mailSyncSection());
   }
 

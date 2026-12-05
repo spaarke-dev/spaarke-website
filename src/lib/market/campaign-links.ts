@@ -51,8 +51,8 @@ export function parsePagePath(value: unknown): string | null {
 }
 
 /** The page link for one member, tagged for the campaign and the member's code. */
-export function taggedPageUrl(path: string, slug: string, code: string): string {
-  const url = new URL(path, `${siteUrl()}/`);
+export function taggedPageUrl(path: string, slug: string, code: string, site = siteUrl()): string {
+  const url = new URL(path, `${site}/`);
   url.searchParams.set("utm_source", "email");
   url.searchParams.set("utm_medium", "outreach");
   url.searchParams.set("utm_campaign", slug);
@@ -71,6 +71,8 @@ export async function campaignLinks(
   page: string | null,
   who: string,
   now = new Date(),
+  /** The address links start with; the configured site when not given. */
+  site = siteUrl(),
 ): Promise<MemberLinks[]> {
   const slug = campaign.slug;
   const [members, contacts, briefs] = await Promise.all([
@@ -80,7 +82,6 @@ export async function campaignLinks(
   ]);
   const byId = new Map(contacts.map((c) => [c.id, c]));
   const keyByLabel = new Map(briefs.filter((b) => b.active).map((b) => [b.label, b.key]));
-  const site = siteUrl();
   const out: MemberLinks[] = [];
 
   for (const m of members) {
@@ -102,7 +103,10 @@ export async function campaignLinks(
       code: m.code,
       briefUrl: key ? `${site}/brief/${key}` : undefined,
       ask,
-      pageUrl: page ? taggedPageUrl(page, slug, m.code) : undefined,
+      pageUrl: page ? taggedPageUrl(page, slug, m.code, site) : undefined,
+      // The key, never the sequential code, signs an investor in (investor raise FR-01).
+      investorUrl: campaign.kind === "raise" && key ? `${site}/i/${key}` : undefined,
+      emailOptOut: c.emailOptOut || undefined,
     });
   }
   out.sort((a, b) => (a.name ?? a.email).localeCompare(b.name ?? b.email) || a.code.localeCompare(b.code));

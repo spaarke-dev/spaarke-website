@@ -1,5 +1,6 @@
 import { allArticles, articleBySlug } from "@/lib/corpus";
 import { GUIDE_SECTIONS, GUIDE_SHORT_TITLE, GUIDE_SLUG, guideSection } from "@/lib/working-with-spaarke";
+import { investorSource } from "./investor-sources";
 import {
   MARKER_PATTERNS,
   type CitationRef,
@@ -48,6 +49,19 @@ function loosen(anchor: string): string {
  * real and the citation fails.
  */
 export function verifyCitation(ref: CitationRef): VerifiedCitation {
+  // The investor material (investor raise FR-17): cited per text, pointing at
+  // the investor page. Never emitted by the article assistant, whose prompt
+  // has no such source.
+  const material = investorSource(ref.slug);
+  if (material) {
+    return {
+      ref,
+      verdict: "verified",
+      corrected: Boolean(ref.anchor),
+      citation: { slug: ref.slug, title: material.title, heading: "", href: material.href },
+    };
+  }
+
   // The Working with Spaarke guide is not an article: each of its sections
   // points at the site page that states it.
   if (ref.slug === GUIDE_SLUG) {

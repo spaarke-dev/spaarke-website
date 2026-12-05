@@ -56,6 +56,22 @@ export const ACTIVITY_TYPES = [
   "followup.done",
   "list.import",
   "contact.added",
+  // Investor raise (projects/investor-raise, task 010).
+  "investor.visit",
+  "investor.video",
+  "investor.overview",
+  "investor.deck",
+  "investor.chat",
+  "investor.fit",
+  "investor.more_info",
+  "investor.not_now",
+  "investor.resumed",
+  "investor.shared",
+  "investor.invited_by",
+  "investor.access_requested",
+  "investor.connector",
+  "stage.marked",
+  "email.opted_out",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
@@ -105,6 +121,9 @@ export type Contact = {
   lastActivityAt?: string;
   /** Fields a person changed by hand, which writers and imports never overwrite. */
   editedFields: string[];
+  /** The person asked for no more email from the site (investor raise FR-16). */
+  emailOptOut?: boolean;
+  emailOptOutAt?: string;
 };
 
 export type Organization = {

@@ -79,3 +79,43 @@ export async function checkToolCall(
     return { allowed: true };
   }
 }
+
+/*
+ * The personal investor address (investor raise FR-21) also counts tool calls
+ * per key, so one leaked address cannot be scripted from many networks. The
+ * counter row is named by a hash of the key, never the key itself. Same fail
+ * open rule: the material is already the member's to read.
+ */
+
+export const MCP_KEY_LIMITS = {
+  toolCallsPerKeyHour: () => envInt("MCP_TOOL_CALLS_PER_KEY_HOUR", 200),
+  toolCallsPerKeyDay: () => envInt("MCP_TOOL_CALLS_PER_KEY_DAY", 1_000),
+};
+
+const KEY_PARTITION = { hour: "mcp-key-hour", day: "mcp-key-day" } as const;
+
+export async function checkKeyToolCall(
+  keyHash: string,
+): Promise<{ allowed: true } | { allowed: false; message: string }> {
+  if (!countersAvailable()) return { allowed: true };
+  try {
+    const hour = await countInWindow(KEY_PARTITION.hour, keyHash, "hour");
+    if (hour.count > MCP_KEY_LIMITS.toolCallsPerKeyHour()) {
+      trackEvent("mcp.rate_limited", { scope: "key-hour", route: "mcp-investor" });
+      return {
+        allowed: false,
+        message: `This connector has made many requests in the last hour. Try again in ${minutes(hour.retryAfterSeconds)}.`,
+      };
+    }
+    const day = await countInWindow(KEY_PARTITION.day, keyHash, "day");
+    if (day.count > MCP_KEY_LIMITS.toolCallsPerKeyDay()) {
+      trackEvent("mcp.rate_limited", { scope: "key-day", route: "mcp-investor" });
+      return { allowed: false, message: "This connector has reached today's request limit. Try again tomorrow." };
+    }
+    return { allowed: true };
+  } catch (err) {
+    console.error("[mcp] durable key counter failed, serving anyway:", (err as Error)?.message);
+    trackEvent("mcp.counters_error", { message: String((err as Error)?.message ?? err).slice(0, 200) });
+    return { allowed: true };
+  }
+}

@@ -20,15 +20,23 @@ import { DataTable, type Column } from "@/components/admin/DataTable";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { RecomputeButton } from "@/components/admin/RecomputeButton";
+import { CloseCampaign } from "@/components/admin/CloseCampaign";
 import { StatusOverride } from "@/components/admin/StatusOverride";
 import { StopSteps } from "@/components/admin/StopSteps";
 import { CampaignSteps } from "@/components/admin/CampaignSteps";
 import { listSteps } from "@/lib/market/steps";
+import { listStages, TRIGGER_LABELS } from "@/lib/market/stages";
+import { CampaignStages } from "@/components/admin/CampaignStages";
 import { campaignFollowUpRows, type DueRow } from "@/lib/market/followup-admin";
 import { FollowUpStatus } from "@/components/admin/FollowUpStatus";
 import { WriteInOutlook } from "@/components/admin/WriteInOutlook";
 import { formatDay, formatWhen, label } from "@/components/admin/format";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
+import { StageMarks } from "@/components/admin/StageMarks";
+import { AccessRequestActions, SharedInboxToggle } from "@/components/admin/SharedInbox";
+import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
+import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
+import { FIT_ANSWERS } from "@/lib/market/investor-page";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +73,81 @@ function FunnelTiles({ funnel }: { funnel: Funnel }) {
   );
 }
 
-function columns(slug: string): Column<ResultRow>[] {
+const FIT_SHORT: Record<(typeof FIT_ANSWERS)[number], string> = { yes: "Fits", possibly: "Possibly", no: "Not at this level" };
+
+/** Counts by stage for a raise campaign (investor raise FR-24); each count filters the member list. */
+function PipelineTiles({ pipeline, base, current }: { pipeline: Pipeline; base: string; current?: string }) {
+  const tile = (key: string, name: string, at: number, hint: string, spaarke = false) => (
+    <li key={key}>
+      <Link
+        href={current === key ? `${base}#members` : `${base}?stage=${encodeURIComponent(key)}#members`}
+        aria-current={current === key ? "true" : undefined}
+        className={`block h-full rounded-lg border p-3 hover:border-fg ${current === key ? "border-spaarke-blue" : "border-line"} ${spaarke ? "bg-surface-2" : "bg-surface"}`}
+      >
+        <span className="block text-xs text-fg-mid [overflow-wrap:anywhere]">{name}</span>
+        <span className="mt-1 block text-2xl font-semibold tabular-nums">{at}</span>
+        <span className="block text-xs text-fg-low">{hint}</span>
+      </Link>
+    </li>
+  );
+  return (
+    <div className="space-y-3">
+      <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        {pipeline.stages.map((s) => tile(s.id, s.name, s.at, `${s.reached} reached`, s.audience === "spaarke"))}
+        {tile(DONE, "Done", pipeline.done, "Every stage done")}
+      </ol>
+      <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-mid">
+        {FIT_ANSWERS.map((f) => (
+          <Link key={f} href={`${base}?fit=${f}#members`} className="hover:underline">
+            {FIT_SHORT[f]}: <span className="tabular-nums">{pipeline.fit[f]}</span>
+          </Link>
+        ))}
+        <Link href={`${base}?notnow=1#members`} className="hover:underline">
+          Not right now: <span className="tabular-nums">{pipeline.notNow}</span>
+        </Link>
+        <Link href={`${base}?moreinfo=1#members`} className="hover:underline">
+          More information to answer: <span className="tabular-nums">{pipeline.moreInfoOpen}</span>
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string>): Column<ResultRow> {
+  return {
+    key: "stage",
+    header: "Stage",
+    cell: (r) => {
+      const m = pipeline.byContact.get(r.contactId);
+      if (!m) return null;
+      return (
+        <div className="flex flex-col items-start gap-1">
+          <span className="font-medium">{m.currentName}</span>
+          <span className="flex flex-wrap gap-1">
+            {m.sharedInbox ? <Badge tone="neutral">Shared inbox</Badge> : null}
+            {m.fit ? <Badge tone={m.fit === "no" ? "neutral" : "blue"}>{FIT_SHORT[m.fit]}</Badge> : null}
+            {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
+            {m.moreInfoOpen ? <Badge tone="amber">More info asked</Badge> : null}
+          </span>
+          {m.referredBy ? (
+            <span className="text-xs text-fg-mid">
+              Referred by{" "}
+              <Link href={`/admin/contacts/${m.referredBy}`} className="hover:underline">
+                {names.get(m.referredBy) ?? "a contact"}
+              </Link>
+            </span>
+          ) : null}
+          {m.sharedInbox ? null : (
+            <StageMarks slug={slug} contactId={r.contactId} who={r.contactName || r.contactEmail} marks={m.marks} />
+          )}
+          <SharedInboxToggle slug={slug} contactId={r.contactId} shared={m.sharedInbox} who={r.contactName || r.contactEmail} />
+        </div>
+      );
+    },
+  };
+}
+
+function columns(slug: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
   return [
     {
       key: "contact",
@@ -85,6 +167,7 @@ function columns(slug: string): Column<ResultRow>[] {
         </div>
       ),
     },
+    ...(stage ? [stage] : []),
     {
       key: "code",
       header: "Code",
@@ -211,6 +294,7 @@ export default async function CampaignPage({
   const briefLinks = codedRows.filter((r) => r.briefLabel && brief.labels.has(r.briefLabel)).length;
   // Follow-up steps (phase 2 FR-09).
   const steps = await listSteps(campaign.slug);
+  const stages = campaign.kind === "raise" ? await listStages(campaign.slug) : [];
   // Open follow-ups (phase 2 FR-11), for contacts this user may see.
   const followUps = await campaignFollowUpRows(campaign.slug, principal.roles);
 
@@ -221,8 +305,23 @@ export default async function CampaignPage({
     ? (statusParam as MemberStatus)
     : undefined;
   const group = one(sp, "group");
-  const shown = filterResults(rows, { q, status, group });
-  const filtered = Boolean(q || status || group);
+  // The raise pipeline (investor raise FR-24), for an admin with the investor role.
+  const pipeline = campaign.kind === "raise" && canSeeInvestor(principal) ? await campaignPipeline(campaign, rows, stages) : null;
+  // Access requests from shared inboxes waiting for approval (investor raise FR-27).
+  const requests: AccessRequest[] = pipeline ? await listAccessRequests(campaign.slug) : [];
+  const stageParam = one(sp, "stage");
+  const pf = pipeline
+    ? {
+        stage: stageParam && (stageParam === DONE || pipeline.stages.some((s) => s.id === stageParam)) ? stageParam : undefined,
+        fit: one(sp, "fit"),
+        notNow: one(sp, "notnow") === "1",
+        moreInfo: one(sp, "moreinfo") === "1",
+      }
+    : {};
+  const byResults = filterResults(rows, { q, status, group });
+  const shown = pipeline ? filterPipeline(byResults, pipeline, pf) : byResults;
+  const filtered = Boolean(q || status || group || pf.stage || pf.fit || pf.notNow || pf.moreInfo);
+  const names = new Map(rows.map((r) => [r.contactId, r.contactName || r.contactEmail]));
   const base = `/admin/campaigns/${campaign.slug}`;
 
   return (
@@ -236,9 +335,10 @@ export default async function CampaignPage({
           {label(campaign.kind)} · {dates(campaign.startDate, campaign.endDate)}
           {campaign.utmCampaign ? ` · UTM ${campaign.utmCampaign}` : ""}
         </p>
-        {campaign.visibility === "investor" ? (
-          <div className="mt-3">
-            <Badge tone="amber">Investor only</Badge>
+        {campaign.visibility === "investor" || campaign.closedAt ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {campaign.visibility === "investor" ? <Badge tone="amber">Investor only</Badge> : null}
+            {campaign.closedAt ? <Badge tone="neutral">Closed {formatDay(campaign.closedAt)}</Badge> : null}
           </div>
         ) : null}
         {campaign.notes ? (
@@ -260,6 +360,7 @@ export default async function CampaignPage({
               codePrefixFixed,
             }}
           />
+          <CloseCampaign slug={campaign.slug} closed={Boolean(campaign.closedAt)} />
         </div>
       </div>
 
@@ -279,6 +380,18 @@ export default async function CampaignPage({
           and links whose code a gateway rewrote.
         </p>
       </section>
+
+      {pipeline ? (
+        <section aria-labelledby="pipeline" className="space-y-3">
+          <h2 id="pipeline" className="text-lg font-semibold">
+            Pipeline
+          </h2>
+          <p className="text-sm text-fg-mid">
+            Where each member is: the first stage not done yet. Select a count to list those members.
+          </p>
+          <PipelineTiles pipeline={pipeline} base={base} current={pf.stage} />
+        </section>
+      ) : null}
 
       <section aria-labelledby="brief" className="space-y-3">
         <h2 id="brief" className="text-lg font-semibold">
@@ -304,6 +417,60 @@ export default async function CampaignPage({
         </p>
         <CampaignLinks slug={campaign.slug} coded={codedRows.length} />
       </section>
+
+      {pipeline && requests.length ? (
+        <section aria-labelledby="requests" className="space-y-3">
+          <h2 id="requests" className="text-lg font-semibold">
+            Access requests
+          </h2>
+          <p className="text-sm text-fg-mid">
+            People who asked for their own access from a shared inbox&apos;s link, with an address at another organization
+            or after ten people from that inbox. Approving emails them their own link; declining sends nothing.
+          </p>
+          <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
+            {requests.map((r) => (
+              <li key={r.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <div className="font-medium">{r.name}</div>
+                  <div className="text-xs text-fg-mid">{r.email}</div>
+                  <div className="text-xs text-fg-mid">
+                    From the invitation to{" "}
+                    <Link href={`/admin/contacts/${r.sharedContactId}`} className="hover:underline">
+                      {names.get(r.sharedContactId) ?? "a shared inbox"}
+                    </Link>
+                    {" · "}
+                    {r.reason === "domain" ? "Another organization" : "Over ten from this inbox"} · {formatWhen(r.createdAt)}
+                  </div>
+                </div>
+                <AccessRequestActions slug={campaign.slug} id={r.id} who={r.name} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {campaign.kind === "raise" ? (
+        <section aria-labelledby="stages" className="space-y-3">
+          <h2 id="stages" className="text-lg font-semibold">
+            Stages
+          </h2>
+          <p className="text-sm text-fg-mid">
+            The investor stages show on each investor&apos;s page, in this order. Rename or reword them here; a stage switched
+            off leaves the page and the pipeline.
+          </p>
+          <CampaignStages
+            slug={campaign.slug}
+            stages={stages.map((s) => ({
+              id: s.id,
+              name: s.name,
+              text: s.text,
+              audience: s.audience,
+              triggerLabel: TRIGGER_LABELS[s.trigger],
+              enabled: s.enabled,
+            }))}
+          />
+        </section>
+      ) : null}
 
       <section aria-labelledby="steps" className="space-y-3">
         <h2 id="steps" className="text-lg font-semibold">
@@ -372,11 +539,44 @@ export default async function CampaignPage({
                 options: MEMBER_STATUSES.map((s) => ({ value: s, label: label(s) })),
               },
               { name: "group", label: "Group", value: group, options: groups.map((g) => ({ value: g, label: g })) },
+              ...(pipeline
+                ? [
+                    {
+                      name: "stage",
+                      label: "Stage",
+                      value: pf.stage,
+                      options: [...pipeline.stages.map((s) => ({ value: s.id, label: s.name })), { value: DONE, label: "Done" }],
+                    },
+                    {
+                      name: "fit",
+                      label: "Fit answer",
+                      value: pf.fit,
+                      options: [...FIT_ANSWERS.map((f) => ({ value: f, label: FIT_SHORT[f] })), { value: "none", label: "Not answered" }],
+                    },
+                    {
+                      name: "notnow",
+                      label: "Not right now",
+                      value: pf.notNow ? "1" : undefined,
+                      options: [{ value: "1", label: "Said not right now" }],
+                    },
+                    {
+                      name: "moreinfo",
+                      label: "More information",
+                      value: pf.moreInfo ? "1" : undefined,
+                      options: [{ value: "1", label: "To answer" }],
+                    },
+                  ]
+                : []),
             ]}
           />
         ) : null}
         {shown.length ? (
-          <DataTable rows={shown} columns={columns(campaign.slug)} rowKey={(r) => r.contactId} caption="Members" />
+          <DataTable
+            rows={shown}
+            columns={columns(campaign.slug, pipeline ? stageColumn(campaign.slug, pipeline, names) : undefined)}
+            rowKey={(r) => r.contactId}
+            caption="Members"
+          />
         ) : (
           <EmptyState title={filtered ? "No members match" : "No members yet"}>
             {filtered ? "Clear a filter to see more." : "Add the contacts this campaign reaches out to."}

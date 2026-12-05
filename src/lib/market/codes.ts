@@ -194,3 +194,29 @@ export async function assignCodes(
   }
   return { status: "ok", coded: visible, clashes, more: uncoded.length > batch.length };
 }
+
+/**
+ * Give one member the campaign's next code, as `assignCodes` would, without
+ * touching anyone else (investor raise FR-14: a colleague added by share).
+ * Returns the code, the one it already had, or null when there is no such
+ * member. The campaign must already have codes, so its prefix is fixed.
+ */
+export async function assignMemberCode(campaign: Campaign, contactId: string, now = new Date()): Promise<string | null> {
+  const slug = campaign.slug;
+  const prefix = codePrefixOf(campaign);
+  let number = await claimNumbers(slug, 1);
+  for (let attempt = 0; attempt < CLASH_TRIES; attempt++) {
+    const fresh = await getMember(slug, contactId);
+    if (!fresh) return null;
+    if (fresh.code) return fresh.code;
+    const code = formatCode(prefix, number);
+    try {
+      await addMember({ campaignSlug: slug, contactId, code, briefLabel: briefLabelFor(slug, code) }, now);
+      return code;
+    } catch (err) {
+      if (!(err instanceof MemberConflictError)) throw err;
+      number = await claimNumbers(slug, 1);
+    }
+  }
+  throw new Error("Too many codes already taken; set a different code prefix");
+}

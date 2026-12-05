@@ -1,4 +1,5 @@
 import { getTable, statusOf } from "@/lib/market/tables";
+import { isSharedSetting, type SharedSetting } from "@/lib/market/shared-inbox";
 import { isSafeKey, sha256 } from "@/lib/market/keys";
 import type { Visibility } from "@/lib/market/types";
 
@@ -16,8 +17,16 @@ import type { Visibility } from "@/lib/market/types";
  * the secret in the link, and the label is enough to resolve a read.
  */
 
-export const CAMPAIGN_KINDS = ["outreach", "event", "linkedin", "website", "other"] as const;
+export const CAMPAIGN_KINDS = ["outreach", "event", "linkedin", "website", "raise", "other"] as const;
 export type CampaignKind = (typeof CAMPAIGN_KINDS)[number];
+
+/**
+ * A raise campaign (projects/investor-raise) is always investor-only: its
+ * members, codes and activity never show to a user without the investor role.
+ */
+export function visibilityFor(kind: CampaignKind, wanted: Visibility): Visibility {
+  return kind === "raise" ? "investor" : wanted;
+}
 
 export const MEMBER_STATUSES = ["planned", "sent", "bounced", "replied", "engaged", "meeting", "done"] as const;
 export type MemberStatus = (typeof MEMBER_STATUSES)[number];
@@ -42,6 +51,8 @@ export type Campaign = {
   updatedAt: string;
   /** When member statuses were last derived from the log (task 033). */
   resultsAt?: string;
+  /** Set when Ralph closes the campaign (investor raise, campaign close); unset means open. */
+  closedAt?: string;
 };
 
 export type Member = {
@@ -60,6 +71,21 @@ export type Member = {
   stopSteps?: boolean;
   /** Every stage the log shows, for the funnel (task 033). */
   reached: MemberStage[];
+  /** The investor chose "Not right now" (investor raise FR-12); cleared when they come back. */
+  notNow?: boolean;
+  notNowAt?: string;
+  notNowReason?: string;
+  /** The contact who shared the invitation (investor raise FR-16). */
+  referredBy?: string;
+  /** The latest fit answer and its full note (investor raise FR-11); the log keeps each change. */
+  fitAnswer?: string;
+  fitNote?: string;
+  fitAt?: string;
+  /** The latest "more information" request in full (FR-12); the log keeps a short summary. */
+  moreInfoText?: string;
+  moreInfoAt?: string;
+  /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
+  sharedInbox?: SharedSetting;
   lastActivityAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -134,6 +160,7 @@ function campaignFromEntity(e: CampaignEntity): Campaign {
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
     resultsAt: e.resultsAt,
+    closedAt: e.closedAt || undefined,
   };
 }
 
@@ -157,6 +184,16 @@ function memberFromEntity(e: MemberEntity): Member {
     stopSteps: e.stopSteps === true ? true : undefined,
     reached: parseStages(e.reached),
     lastActivityAt: e.lastActivityAt || undefined,
+    notNow: e.notNow === true ? true : undefined,
+    notNowAt: e.notNow === true ? e.notNowAt || undefined : undefined,
+    notNowReason: e.notNow === true ? e.notNowReason || undefined : undefined,
+    referredBy: e.referredBy && CONTACT_ID_RE.test(e.referredBy) ? e.referredBy : undefined,
+    fitAnswer: e.fitAnswer || undefined,
+    fitNote: e.fitNote || undefined,
+    fitAt: e.fitAt || undefined,
+    moreInfoText: e.moreInfoText || undefined,
+    moreInfoAt: e.moreInfoAt || undefined,
+    sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -187,19 +224,21 @@ export async function upsertCampaign(input: CampaignInput, now = new Date()): Pr
 
   const existing = await getCampaign(input.slug);
   const at = now.toISOString();
+  const kind = input.kind ?? existing?.kind ?? "outreach";
   const entity: CampaignEntity = stripUndefined({
     partitionKey: CAMPAIGN_PARTITION,
     rowKey: input.slug,
     name,
-    kind: input.kind ?? existing?.kind ?? "outreach",
+    kind,
     utmCampaign: clean(input.utmCampaign, 100) ?? existing?.utmCampaign,
     startDate: clean(input.startDate, 10) ?? existing?.startDate,
     endDate: clean(input.endDate, 10) ?? existing?.endDate,
     owner: clean(input.owner, 200) ?? existing?.owner,
     // Unset means investor-only, so a campaign is never exposed by omission (FR-02).
-    visibility: input.visibility ?? existing?.visibility ?? "investor",
+    visibility: visibilityFor(kind, input.visibility ?? existing?.visibility ?? "investor"),
     notes: clean(input.notes, 2000) ?? existing?.notes,
     codePrefix: existing?.codePrefix,
+    closedAt: existing?.closedAt,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
@@ -223,6 +262,8 @@ export type CampaignPatch = Partial<Record<CampaignText, string | null>> & {
   visibility?: Visibility;
   /** Checked by the caller (codes.ts); null goes back to the default. */
   codePrefix?: string | null;
+  /** Close (true) or reopen (false) the campaign (investor raise, campaign close). */
+  closed?: boolean;
 };
 
 /**
@@ -255,6 +296,9 @@ export async function editCampaign(
   if (patch.kind) next.kind = patch.kind;
   if (patch.visibility) next.visibility = patch.visibility;
   if ("codePrefix" in patch) next.codePrefix = patch.codePrefix ?? undefined;
+  next.visibility = visibilityFor(next.kind, next.visibility);
+  if (patch.closed === true && !before.closedAt) next.closedAt = now.toISOString();
+  if (patch.closed === false) next.closedAt = undefined;
   if (next.startDate !== before.startDate || next.endDate !== before.endDate) next.resultsAt = undefined;
 
   const { slug: _slug, ...fields } = next;
@@ -305,6 +349,73 @@ export async function setStopSteps(
   if (!table || !before) return null;
   await table.updateEntity({ partitionKey: slug, rowKey: contactId, stopSteps: stop, updatedAt: now.toISOString() }, "Merge");
   return { before, after: { ...before, stopSteps: stop || undefined, updatedAt: now.toISOString() } };
+}
+
+/**
+ * Set or clear "Not right now" for one member (investor raise FR-12). The
+ * reason is optional free text, cut to 500 characters. Returns the member
+ * before and after, or null.
+ */
+export async function setNotNow(
+  slug: string,
+  contactId: string,
+  notNow: boolean,
+  reason?: string,
+  now = new Date(),
+): Promise<{ before: Member; after: Member } | null> {
+  const table = await getTable("members");
+  const before = await getMember(slug, contactId);
+  if (!table || !before) return null;
+  const at = now.toISOString();
+  const why = notNow ? clean(reason, 500) : undefined;
+  // Merge cannot remove a property: false and "" read back as unset.
+  await table.updateEntity(
+    { partitionKey: slug, rowKey: contactId, notNow, notNowAt: notNow ? at : "", notNowReason: why ?? "", updatedAt: at },
+    "Merge",
+  );
+  return {
+    before,
+    after: {
+      ...before,
+      notNow: notNow || undefined,
+      notNowAt: notNow ? at : undefined,
+      notNowReason: why,
+      updatedAt: at,
+    },
+  };
+}
+
+/** Write investor answers on the member row (investor raise FR-11, FR-12), leaving the rest alone. */
+export async function saveMemberAnswers(
+  slug: string,
+  contactId: string,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt">>,
+  now = new Date(),
+): Promise<void> {
+  const table = await getTable("members");
+  if (!table) return;
+  const row: Record<string, unknown> = { partitionKey: slug, rowKey: contactId, updatedAt: now.toISOString() };
+  // Merge cannot remove a property: "" reads back as unset.
+  for (const [k, v] of Object.entries(fields)) row[k] = v ?? "";
+  await table.updateEntity(row as { partitionKey: string; rowKey: string }, "Merge");
+}
+
+/**
+ * Mark a member as a shared inbox or not (investor raise FR-27), or clear the
+ * setting so the address decides. Returns the member before and after, or null.
+ */
+export async function setSharedInbox(
+  slug: string,
+  contactId: string,
+  value: SharedSetting | null,
+  now = new Date(),
+): Promise<{ before: Member; after: Member } | null> {
+  const table = await getTable("members");
+  const before = await getMember(slug, contactId);
+  if (!table || !before) return null;
+  // Merge cannot remove a property: "" reads back as unset.
+  await table.updateEntity({ partitionKey: slug, rowKey: contactId, sharedInbox: value ?? "", updatedAt: now.toISOString() }, "Merge");
+  return { before, after: { ...before, sharedInbox: value ?? undefined, updatedAt: now.toISOString() } };
 }
 
 /** Set or clear a member's status override. Returns the member before and after, or null. */
@@ -360,6 +471,8 @@ export type MemberInput = {
   group?: string;
   templateLabel?: string;
   status?: MemberStatus;
+  /** The contact who shared the invitation (investor raise FR-16). Kept once set. */
+  referredBy?: string;
 };
 
 /**
@@ -401,6 +514,7 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     throw new Error(`Invalid brief label: ${input.briefLabel}`);
   }
   if (input.status !== undefined && !isMemberStatus(input.status)) throw new Error(`Unknown status: ${input.status}`);
+  if (input.referredBy !== undefined && !CONTACT_ID_RE.test(input.referredBy)) throw new Error("Invalid referring contact ID");
 
   const table = await getTable("members");
   if (!table) return null;
@@ -426,6 +540,17 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     stopSteps: existing?.stopSteps,
     reached: existing?.reached.length ? existing.reached.join(",") : undefined,
     lastActivityAt: existing?.lastActivityAt,
+    notNow: existing?.notNow,
+    notNowAt: existing?.notNowAt,
+    notNowReason: existing?.notNowReason,
+    // The first referrer stays: a second share of the same person does not change who brought them.
+    referredBy: existing?.referredBy ?? input.referredBy,
+    fitAnswer: existing?.fitAnswer,
+    fitNote: existing?.fitNote,
+    fitAt: existing?.fitAt,
+    moreInfoText: existing?.moreInfoText,
+    moreInfoAt: existing?.moreInfoAt,
+    sharedInbox: existing?.sharedInbox,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
