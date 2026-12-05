@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { accessForKey, logVisit, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { accessForKey, claimCookie, isSharedAccess, logVisit, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,9 @@ const PRIVATE = { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-re
  *
  * The redirect is relative, so it stays on whichever host served the link
  * (production, or a preview environment during UAT).
+ *
+ * A shared inbox's link (FR-27) signs no one in: it sets a two-hour claim,
+ * and /investor asks for the person's own work email.
  */
 export async function GET(_request: Request, { params }: Ctx) {
   const { key } = await params;
@@ -24,12 +27,14 @@ export async function GET(_request: Request, { params }: Ctx) {
   } catch (err) {
     console.error("[investor] link check failed:", (err as Error).message);
   }
-  const token = access ? sealSession({ slug: access.campaign.slug, contactId: access.member.contactId, key: access.key }) : null;
+  const shared = access ? isSharedAccess(access) : false;
+  const ref = access ? { slug: access.campaign.slug, contactId: access.member.contactId, key: access.key } : null;
+  const token = ref ? (shared ? sealClaim(ref) : sealSession(ref)) : null;
   if (!access || !token) {
     return new NextResponse(null, { status: 303, headers: { ...PRIVATE, Location: "/investor?link=unknown" } });
   }
   await logVisit(access);
   const res = new NextResponse(null, { status: 303, headers: { ...PRIVATE, Location: "/investor" } });
-  res.cookies.set(sessionCookie(token));
+  res.cookies.set(shared ? claimCookie(token) : sessionCookie(token));
   return res;
 }

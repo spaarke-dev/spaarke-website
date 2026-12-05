@@ -3,6 +3,7 @@ import { recordActivitySafe } from "@/lib/market/activity";
 import { findMemberByBriefLabel, findMemberByCode, getCampaign, getMember, isMemberCode, type Campaign, type Member } from "@/lib/market/campaigns";
 import { findContactByEmail, getContact } from "@/lib/market/contacts";
 import { normalizeEmail, sha256 } from "@/lib/market/keys";
+import { isSharedInbox } from "@/lib/market/shared-inbox";
 import type { Contact } from "@/lib/market/types";
 import { briefRowForKey, listCampaignBriefRows } from "@/lib/private-brief";
 
@@ -25,14 +26,25 @@ export const SESSION_DAYS = 90;
 const SESSION_MS = SESSION_DAYS * 86_400_000;
 const VERSION = "1";
 
+/**
+ * A shared inbox's link (FR-27) sets this instead of a session: it lets the
+ * person ask for their own access for two hours, and opens nothing else.
+ */
+export const CLAIM_COOKIE = "inv_c";
+export const CLAIM_HOURS = 2;
+const CLAIM_MS = CLAIM_HOURS * 3_600_000;
+
+/** Sessions and claims are sealed under different keys, so one cannot pass for the other. */
+type Purpose = "inv_s" | "inv_c";
+
 export type InvestorAccess = { campaign: Campaign; member: Member; contact: Contact; key: string };
 
 type SessionBody = { c: string; m: string; k: string; e: number };
 
-function sealKey(): Buffer | null {
+function sealKey(purpose: Purpose = "inv_s"): Buffer | null {
   const secret = process.env.INVESTOR_SESSION_SECRET?.trim();
   if (!secret || secret.length < 32) return null;
-  return createHash("sha256").update(`inv_s:${secret}`).digest();
+  return createHash("sha256").update(`${purpose}:${secret}`).digest();
 }
 
 /** Whether sessions can be made: the secret is set. */
@@ -40,20 +52,40 @@ export function isAccessConfigured(): boolean {
   return Boolean(sealKey());
 }
 
-/** Seal a session for this member. Null without the secret. */
-export function sealSession(p: { slug: string; contactId: string; key: string }, now = new Date()): string | null {
-  const k = sealKey();
+function seal(purpose: Purpose, p: { slug: string; contactId: string; key: string }, lifeMs: number, now: Date): string | null {
+  const k = sealKey(purpose);
   if (!k) return null;
-  const body: SessionBody = { c: p.slug, m: p.contactId, k: p.key, e: now.getTime() + SESSION_MS };
+  const body: SessionBody = { c: p.slug, m: p.contactId, k: p.key, e: now.getTime() + lifeMs };
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", k, iv);
   const data = Buffer.concat([cipher.update(JSON.stringify(body), "utf8"), cipher.final()]);
   return `${VERSION}.${Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url")}`;
 }
 
+/** Seal a session for this member. Null without the secret. */
+export function sealSession(p: { slug: string; contactId: string; key: string }, now = new Date()): string | null {
+  return seal("inv_s", p, SESSION_MS, now);
+}
+
+/** Seal a claim for a shared inbox's link (FR-27). Null without the secret. */
+export function sealClaim(p: { slug: string; contactId: string; key: string }, now = new Date()): string | null {
+  return seal("inv_c", p, CLAIM_MS, now);
+}
+
+type Opened = { slug: string; contactId: string; key: string; expires: number };
+
 /** Open a sealed session. Null when it is malformed, tampered with or expired. */
-export function openSession(token: string | undefined, now = new Date()): { slug: string; contactId: string; key: string; expires: number } | null {
-  const k = sealKey();
+export function openSession(token: string | undefined, now = new Date()): Opened | null {
+  return open("inv_s", token, now);
+}
+
+/** Open a sealed claim. Null when it is malformed, tampered with or expired. */
+export function openClaim(token: string | undefined, now = new Date()): Opened | null {
+  return open("inv_c", token, now);
+}
+
+function open(purpose: Purpose, token: string | undefined, now: Date): Opened | null {
+  const k = sealKey(purpose);
   if (!k || !token || token.length > 1000 || !token.startsWith(`${VERSION}.`)) return null;
   try {
     const raw = Buffer.from(token.slice(VERSION.length + 1), "base64url");
@@ -88,6 +120,21 @@ export function clearedCookie() {
   return { ...sessionCookie(""), maxAge: 0 };
 }
 
+/** The claim cookie: as the session's, for two hours. */
+export function claimCookie(value: string) {
+  return { ...sessionCookie(value), name: CLAIM_COOKIE, maxAge: CLAIM_HOURS * 3600 };
+}
+
+/** A cookie that clears the claim. */
+export function clearedClaimCookie() {
+  return { ...claimCookie(""), maxAge: 0 };
+}
+
+/** Whether this access is a shared inbox's (FR-27): it gets a claim, never a session or the connector. */
+export function isSharedAccess(access: InvestorAccess): boolean {
+  return isSharedInbox(access.member, access.contact.email);
+}
+
 function isOpenRaise(c: Campaign | null): c is Campaign {
   return Boolean(c && c.kind === "raise" && !c.closedAt);
 }
@@ -111,13 +158,25 @@ export async function accessForKey(key: string): Promise<InvestorAccess | null> 
   return { campaign, member, contact, key };
 }
 
-/** The member a session cookie names, checked again against the store. */
+/**
+ * The member a session cookie names, checked again against the store. A
+ * member marked as a shared inbox after signing in loses the session.
+ */
 export async function accessForSession(token: string | undefined, now = new Date()): Promise<InvestorAccess | null> {
   const s = openSession(token, now);
   if (!s) return null;
   const access = await accessForKey(s.key);
   if (!access || access.campaign.slug !== s.slug || access.member.contactId !== s.contactId) return null;
-  return access;
+  return isSharedAccess(access) ? null : access;
+}
+
+/** The shared inbox a claim cookie names, checked again: still a shared inbox of an open campaign. */
+export async function accessForClaim(token: string | undefined, now = new Date()): Promise<InvestorAccess | null> {
+  const s = openClaim(token, now);
+  if (!s) return null;
+  const access = await accessForKey(s.key);
+  if (!access || access.campaign.slug !== s.slug || access.member.contactId !== s.contactId) return null;
+  return isSharedAccess(access) ? access : null;
 }
 
 /**

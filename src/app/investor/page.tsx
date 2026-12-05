@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { currentInvestor } from "@/lib/market/investor-session";
+import { currentClaim, currentInvestor } from "@/lib/market/investor-session";
+import { emailDomain } from "@/lib/market/shared-inbox";
 import {
   loadInvestorView,
   STAGE_ACTIONS,
@@ -10,6 +11,7 @@ import { getBookingsPageUrl } from "@/lib/bookings";
 import { ASK_PROVIDER_LABEL, ASK_PROVIDERS, askLink } from "@/lib/ask-ai";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
 import { InvestorSignIn } from "@/components/investor/InvestorSignIn";
+import { ClaimForm } from "@/components/investor/ClaimForm";
 import { SessionRenew } from "@/components/investor/SessionRenew";
 import {
   ProgressRail,
@@ -112,6 +114,32 @@ function SignInPage({ unknownLink }: { unknownLink: boolean }) {
   );
 }
 
+/**
+ * A shared inbox's link (investor raise FR-27): the page asks for the
+ * person's own work email and shows nothing else.
+ */
+function ClaimPage({ sharedEmail }: { sharedEmail: string }) {
+  const domain = emailDomain(sharedEmail) ?? "yourfirm.com";
+  return (
+    <div className="mx-auto max-w-3xl px-6 py-16 sm:py-24">
+      <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
+        Please use your direct email
+      </h1>
+      <p className="text-fg-mid mt-3 max-w-xl text-base leading-relaxed">
+        This invitation went to {sharedEmail}, an inbox that several people
+        share. Each person gets their own page, so enter your name and work
+        email and we will send you your personal link.
+      </p>
+      <div className="mt-10">
+        <ClaimForm
+          recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
+          domain={domain}
+        />
+      </div>
+    </div>
+  );
+}
+
 async function BookSection({ view }: { view: InvestorView }) {
   const graph = await loadGraphFlow("investor.page");
   const bookingsUrl = graph ? null : getBookingsPageUrl();
@@ -177,8 +205,11 @@ export default async function InvestorPage({
   searchParams: SearchParams;
 }) {
   const access = await currentInvestor();
-  if (!access)
+  if (!access) {
+    const claim = await currentClaim();
+    if (claim) return <ClaimPage sharedEmail={claim.contact.email} />;
     return <SignInPage unknownLink={(await searchParams).link === "unknown"} />;
+  }
 
   const view = await loadInvestorView(access);
   const m = view.material;

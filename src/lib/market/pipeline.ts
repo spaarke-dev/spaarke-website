@@ -2,6 +2,7 @@ import { listContactActivities } from "@/lib/market/activity";
 import type { Campaign, Member } from "@/lib/market/campaigns";
 import { isFitAnswer, type FitAnswer } from "@/lib/market/investor-page";
 import { isMarkable, stageProgress, type Stage, type StageAudience, type StageTrigger } from "@/lib/market/stages";
+import { isSharedInbox } from "@/lib/market/shared-inbox";
 
 /**
  * The raise pipeline on a campaign's admin page (investor raise FR-24): how
@@ -37,6 +38,8 @@ export type MemberPipeline = {
   /** A "more information" request whose stage is not done. */
   moreInfoOpen: boolean;
   referredBy?: string;
+  /** A shared inbox (FR-27): its people come in as their own members, so it is left out of the counts. */
+  sharedInbox: boolean;
   /** The stages Ralph can mark from the list, with their state. */
   marks: MemberMark[];
 };
@@ -70,6 +73,7 @@ async function mapLimited<T, R>(items: readonly T[], fn: (item: T) => Promise<R>
 export function memberPipeline(
   member: Pick<Member, "notNow" | "fitAnswer" | "moreInfoAt" | "referredBy">,
   progress: ReturnType<typeof stageProgress>,
+  sharedInbox = false,
 ): MemberPipeline {
   const open = progress.stages.find((s) => !s.done);
   const moreInfo = progress.stages.find((s) => s.stage.trigger === "more_info_answered");
@@ -81,6 +85,7 @@ export function memberPipeline(
     // stageProgress reopens the stage when a request is newer than its answered mark.
     moreInfoOpen: Boolean(member.moreInfoAt) && Boolean(moreInfo) && !moreInfo!.done,
     referredBy: member.referredBy,
+    sharedInbox,
     marks: offeredMarks(member, progress),
   };
 }
@@ -126,6 +131,7 @@ export function pipelineCounts(stages: readonly Stage[], members: ReadonlyMap<st
   let notNow = 0;
   let moreInfoOpen = 0;
   for (const [contactId, m] of members) {
+    if (m.sharedInbox) continue;
     if (m.current === DONE) done += 1;
     else byId.get(m.current)!.at += 1;
     for (const s of progress.get(contactId)?.stages ?? []) if (s.done) byId.get(s.stage.id)!.reached += 1;
@@ -139,7 +145,7 @@ export function pipelineCounts(stages: readonly Stage[], members: ReadonlyMap<st
 /** The pipeline for these member rows (already limited to what the user may see). */
 export async function campaignPipeline(
   campaign: Pick<Campaign, "slug" | "startDate" | "endDate">,
-  rows: readonly Member[],
+  rows: readonly (Member & { contactEmail?: string })[],
   stages: readonly Stage[],
 ): Promise<Pipeline> {
   const progress = new Map<string, ReturnType<typeof stageProgress>>();
@@ -148,7 +154,7 @@ export async function campaignPipeline(
   for (const [m, activities] of all) {
     const p = stageProgress(campaign, m, activities, stages);
     progress.set(m.contactId, p);
-    byContact.set(m.contactId, memberPipeline(m, p));
+    byContact.set(m.contactId, memberPipeline(m, p, m.contactEmail ? isSharedInbox(m, m.contactEmail) : m.sharedInbox === "yes"));
   }
   return { ...pipelineCounts(stages, byContact, progress), byContact };
 }

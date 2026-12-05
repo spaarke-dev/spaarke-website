@@ -75,6 +75,7 @@ Every PR merges dark for visitors: `/i/*` and `/investor` answer only for member
 |---|---|
 | 050 Pipeline | Counts by stage, the member list with stage, last activity, fit answer, referred by and "not right now", its filters, and "Mark stage" (FR-24). |
 | 051 Alerts and morning report | The five immediate alerts with the one-hour repeat guard, and the investor section of the morning report (FR-26). |
+| 052 Shared inboxes | A shared inbox's link asks for the person's work email; same organization gets their own link, others wait for approval (FR-27). Added at UAT, 2026-12-05. |
 | 090 Wrap-up | Every success criterion verified, the privacy search rerun with a test key, Lighthouse and axe, the launch gates listed for Ralph, lessons in `notes/`. The README is marked complete only after Ralph's checks. |
 
 **Milestone M5:** success criteria 7 to 9, and the launch gates are in Ralph's hands.
@@ -92,6 +93,7 @@ Every PR merges dark for visitors: `/i/*` and `/investor` answer only for member
 012, 013 ─▶ 043
 011 ─▶ 050
 022, 030 ─▶ 051
+030, 051 ─▶ 052
 everything ─▶ 090
 ```
 

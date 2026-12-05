@@ -9,8 +9,9 @@ import { trackEvent } from "@/lib/logger";
 /**
  * Immediate investor alerts (investor raise FR-26, owner decision 4): one
  * email to Ralph for each event that needs a reply. A booked call, a fit
- * answer of "Yes" or "Possibly", a more-information request, a share, and
- * "not right now". Everything else waits for the morning report.
+ * answer of "Yes" or "Possibly", a more-information request, a share,
+ * "not right now", and an access request from a shared inbox that needs
+ * approval (FR-27). Everything else waits for the morning report.
  *
  * The mail goes to INVESTOR_ALERT_TO (Ralph's own address, not the shared
  * contact inbox), from INVESTOR_FROM_EMAIL, falling back to the site's sender
@@ -22,7 +23,7 @@ import { trackEvent } from "@/lib/logger";
  * cannot be written sends anyway: a second email is better than a lost one.
  */
 
-export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now"] as const;
+export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request"] as const;
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
 
 export type AlertInput = {
@@ -33,6 +34,8 @@ export type AlertInput = {
   detail?: string;
   /** The fit answer, for the subject line. */
   fit?: string;
+  /** Tells apart alerts of one member and event in the same hour, such as two people's access requests. */
+  guardKey?: string;
 };
 
 export type AlertOutcome = "sent" | "duplicate" | "skipped" | "failed";
@@ -64,6 +67,8 @@ export function alertSubject(input: Pick<AlertInput, "event" | "fit">, who: stri
       return `Investor: ${who} shared the page`;
     case "not_now":
       return `Investor: ${who} said not right now`;
+    case "access_request":
+      return `Investor: an access request to approve (${who})`;
   }
 }
 
@@ -113,7 +118,7 @@ async function firstThisHour(input: AlertInput, now: Date): Promise<boolean> {
   try {
     await t.createEntity({
       partitionKey: input.campaignSlug,
-      rowKey: `${input.contactId}:${input.event}:${alertHour(now)}`,
+      rowKey: `${input.contactId}:${input.event}:${alertHour(now)}${input.guardKey ? `:${input.guardKey}` : ""}`,
       at: now.toISOString(),
     });
     return true;

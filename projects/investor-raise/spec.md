@@ -230,6 +230,14 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 26. **FR-26 Alerts.** An immediate email to the alert recipient for a booked call, a fit answer of "Yes" or "Possibly", a more-info request, a share and a "not right now" (owner decision 4). It names the investor and links to the contact.
     - Everything else, including first visits, plays, views, chat questions and "Not at this level", goes in a new investor section of the morning report. The report section also lists unanswerable chat questions weekly (FR-18).
     - Acceptance: each of the five events sends one email; a repeat of the same event within an hour sends none; the next morning report lists the rest.
+27. **FR-27 Shared inboxes.** An invitation sent to a shared inbox (contact@firm.com) gives each person there their own access (owner clarification 2026-12-05, task 052).
+    - A member is a shared inbox when Ralph marks it so on the campaign page, or, with nothing marked, when the address starts with a usual shared name (contact, info, investors, ir, deals, office, team and similar).
+    - Its link, or its email and code, signs no one in. It sets a two-hour claim, and `/investor` shows only a request form: name and work email. The connector gives a shared key the public tools only.
+    - Personal email services (gmail, hotmail, outlook.com, yahoo, icloud and the like) and shared addresses are refused on this form only. Invitations and "share with a colleague" still accept them.
+    - An address at the shared inbox's organization (the same domain, or a subdomain) becomes a Referred member, referred by the shared inbox, and gets an email with their own link and code. A person who is already a member gets their link again.
+    - Any other address, and every request after ten people have come in through one shared inbox, waits for approval: a request on the campaign page and an immediate alert. Approving sends the email; declining sends nothing, and the person is not told.
+    - Five requests per shared inbox per day. Requests are deleted after 90 days. The shared inbox is left out of the pipeline counts.
+    - Acceptance: in the checks, a same-organization address gets a member and a link at once; another organization's waits, is alerted once, and gets its link only on approval; a personal address is refused; the sixth request in a day is refused.
 
 ### Non-Functional Requirements
 
@@ -311,6 +319,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Session | How long? | 90 days, renewed on each visit (2026-12-05, decision 7) | FR-02 |
 | Link token | Codes are sequential; what goes in the link? | The member's random key; the code only with the email (2026-12-05) | FR-01, FR-03, FR-21 |
 | Material | How does it get onto the site? | Texts in admin; deck and video uploaded by a local script (2026-12-05) | FR-22, FR-23 |
+| Shared inboxes | How does someone at contact@firm.com get in? | Their own work email; the same organization gets a link by email, any other needs approval; no personal email services on that form; the link shows only the request form; this release (2026-12-05) | FR-27 |
 
 ## Assumptions
 

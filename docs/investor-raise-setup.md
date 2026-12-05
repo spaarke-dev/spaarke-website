@@ -12,7 +12,7 @@ Azure pieces for the investor page (`projects/investor-raise/`). Everything here
 | `INVESTOR_FROM_EMAIL` | SWA app settings | Sender and reply-to of the share invitation (Ralph's spaarke.com address) |
 | `INVESTOR_ALERT_TO` | SWA app settings | Where the immediate investor alerts go (Ralph's spaarke.com address) |
 
-The tables (`MaStages`, `MaInvestorMaterial`, `MaInvestorChat`, `MaInvestorAlerts`) are created by the code on first use, as the other market access tables are.
+The tables (`MaStages`, `MaInvestorMaterial`, `MaInvestorChat`, `MaInvestorAlerts`, `MaAccessRequests`) are created by the code on first use, as the other market access tables are.
 
 Optional settings, off or at their defaults until set:
 

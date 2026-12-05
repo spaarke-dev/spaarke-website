@@ -81,6 +81,7 @@ const ICONS: Record<string, [FluentIcon, keyof typeof TINT]> = {
   "investor.resumed": [ArrowCounterclockwise16Regular, "engagement"],
   "investor.shared": [Share16Regular, "linkedin"],
   "investor.invited_by": [PersonArrowLeft16Regular, "touch"],
+  "investor.access_requested": [PersonArrowLeft16Regular, "form"],
   "investor.connector": [PlugConnected16Regular, "engagement"],
   "stage.marked": [Flag16Regular, "done"],
   "email.opted_out": [MailOff16Regular, "bounce"],

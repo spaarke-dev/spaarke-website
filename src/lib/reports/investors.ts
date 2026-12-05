@@ -5,6 +5,7 @@ import type { Activity } from "@/lib/market/types";
 import { alertRecipient } from "@/lib/market/alerts";
 import { getContact } from "@/lib/market/contacts";
 import { purgeClosedCampaignChats, unanswerableSince } from "@/lib/market/investor-chat-log";
+import { purgeAccessRequests } from "@/lib/market/access-requests";
 import { monthKey } from "@/lib/market/keys";
 import type { ReportSection } from "@/lib/reports/daily";
 
@@ -32,6 +33,7 @@ export const COUNTED = {
   "investor.deck": ["deck view", "deck views"],
   "investor.chat": ["chat question", "chat questions"],
   "investor.connector": ["connector use", "connector uses"],
+  "investor.access_requested": ["access request from a shared inbox", "access requests from a shared inbox"],
 } as const;
 type CountedType = keyof typeof COUNTED;
 
@@ -181,6 +183,7 @@ export async function buildInvestorReport(days: number, now = new Date()): Promi
   const date = now.toISOString().slice(0, 10);
   // The daily job is also where closed campaigns' transcripts are swept.
   await purgeClosedCampaignChats(now).catch((err: Error) => console.warn("[investor] chat purge failed:", err.message));
+  await purgeAccessRequests(now).catch((err: Error) => console.warn("[investor] request purge failed:", err.message));
   return { ...renderInvestorReport(digest, names, handedOff, { date, days, base: siteUrl() }), date };
 }
 

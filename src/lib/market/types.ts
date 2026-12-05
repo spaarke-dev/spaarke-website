@@ -68,6 +68,7 @@ export const ACTIVITY_TYPES = [
   "investor.resumed",
   "investor.shared",
   "investor.invited_by",
+  "investor.access_requested",
   "investor.connector",
   "stage.marked",
   "email.opted_out",

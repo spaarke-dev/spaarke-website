@@ -1,7 +1,7 @@
 import sgMail from "@sendgrid/mail";
 import { listContactActivities, recordActivitySafe } from "@/lib/market/activity";
 import { fillBriefRows } from "@/lib/market/campaign-brief";
-import { addMember, getCampaign, getMember } from "@/lib/market/campaigns";
+import { addMember, getCampaign, getMember, type Campaign } from "@/lib/market/campaigns";
 import { assignMemberCode } from "@/lib/market/codes";
 import { resolveContact } from "@/lib/market/contacts";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
@@ -173,9 +173,43 @@ export type PersonOutcome = "added" | "member" | "opted-out" | "self" | "unavail
 
 export type ShareResult = { outcomes: PersonOutcome[]; sent: number };
 
-async function keyFor(slug: string, label: string | undefined): Promise<string | null> {
+/** A member's active personal-link key, from their brief label. */
+export async function keyFor(slug: string, label: string | undefined): Promise<string | null> {
   if (!label) return null;
   return (await listCampaignBriefRows(slug)).find((r) => r.label === label && r.active)?.key ?? null;
+}
+
+/**
+ * Add a contact to a raise campaign as a "Referred" member brought by another
+ * member, with a code and a personal link, and log "invited by" on them.
+ * Used by sharing (FR-16) and by a shared inbox's access request (FR-27).
+ */
+export async function addReferredMember(
+  campaign: Campaign,
+  contactId: string,
+  referrerId: string,
+  summary: string,
+  now = new Date(),
+): Promise<{ code: string | null; key: string | null }> {
+  const slug = campaign.slug;
+  await addMember({ campaignSlug: slug, contactId, group: REFERRED_GROUP, referredBy: referrerId }, now);
+  const fresh = (await getCampaign(slug)) ?? campaign;
+  const code = await assignMemberCode(fresh, contactId, now);
+  await fillBriefRows(fresh, now);
+  const member = await getMember(slug, contactId);
+  const key = await keyFor(slug, member?.briefLabel);
+  await recordActivitySafe({
+    type: "investor.invited_by",
+    source: "investor",
+    sourceId: `invitedby:${slug}:${contactId}`,
+    occurredAt: now,
+    contactId,
+    campaignSlug: slug,
+    memberId: contactId,
+    visibility: "investor",
+    summary: summary.slice(0, 120),
+  });
+  return { code: code ?? null, key };
 }
 
 /**
@@ -246,23 +280,7 @@ export async function shareWith(
       continue;
     }
 
-    await addMember({ campaignSlug: slug, contactId: contact.id, group: REFERRED_GROUP, referredBy: sharerId }, now);
-    const campaign = (await getCampaign(slug)) ?? access.campaign;
-    const code = await assignMemberCode(campaign, contact.id, now);
-    await fillBriefRows(campaign, now);
-    const member = await getMember(slug, contact.id);
-    const key = await keyFor(slug, member?.briefLabel);
-    await recordActivitySafe({
-      type: "investor.invited_by",
-      source: "investor",
-      sourceId: `invitedby:${slug}:${contact.id}`,
-      occurredAt: now,
-      contactId: contact.id,
-      campaignSlug: slug,
-      memberId: contact.id,
-      visibility: "investor",
-      summary: `Invited by ${sharerName.slice(0, 80)}`,
-    });
+    const { code, key } = await addReferredMember(access.campaign, contact.id, sharerId, `Invited by ${sharerName.slice(0, 80)}`, now);
     outcomes.push("added");
     if (!code || !key) continue;
 

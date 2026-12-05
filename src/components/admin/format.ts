@@ -80,6 +80,7 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "investor.resumed": "Came back after not right now",
   "investor.shared": "Shared with a colleague",
   "investor.invited_by": "Invited by a colleague",
+  "investor.access_requested": "Access asked for from a shared inbox",
   "investor.connector": "Used the personal connector",
   "stage.marked": "Step marked done",
   "email.opted_out": "Opted out of email",

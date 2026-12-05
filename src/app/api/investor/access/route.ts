@@ -3,7 +3,7 @@ import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { verifyCaptcha } from "@/lib/meet/service";
 import { trackEvent } from "@/lib/logger";
-import { accessForCode, isAccessConfigured, logVisit, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { accessForCode, claimCookie, isAccessConfigured, isSharedAccess, logVisit, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +11,8 @@ export const dynamic = "force-dynamic";
  * Sign in with email and code (investor raise FR-03). Both must match one
  * member of an open raise campaign. A failure says only that the pair did not
  * match. Rate limited per connection, and reCAPTCHA when it is configured.
- * Neither the email nor the code is logged.
+ * Neither the email nor the code is logged. A shared inbox's email and code
+ * (FR-27) set a claim instead of a session, as its link does.
  */
 export async function POST(request: Request) {
   let body: { email?: unknown; code?: unknown; captchaToken?: unknown; hp?: unknown };
@@ -40,7 +41,9 @@ export async function POST(request: Request) {
 
   try {
     const access = await accessForCode(body.email, body.code);
-    const token = access ? sealSession({ slug: access.campaign.slug, contactId: access.member.contactId, key: access.key }) : null;
+    const shared = access ? isSharedAccess(access) : false;
+    const ref = access ? { slug: access.campaign.slug, contactId: access.member.contactId, key: access.key } : null;
+    const token = ref ? (shared ? sealClaim(ref) : sealSession(ref)) : null;
     if (!access || !token) {
       trackEvent("investor.access_failed");
       return NextResponse.json({ ok: false, error: "NO_MATCH" }, { status: 401 });
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     await logVisit(access);
     trackEvent("investor.access_ok");
     const res = NextResponse.json({ ok: true });
-    res.cookies.set(sessionCookie(token));
+    res.cookies.set(shared ? claimCookie(token) : sessionCookie(token));
     return res;
   } catch (err) {
     console.error("[investor] sign-in failed:", (err as Error).message);

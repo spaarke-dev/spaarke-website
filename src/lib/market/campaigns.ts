@@ -1,4 +1,5 @@
 import { getTable, statusOf } from "@/lib/market/tables";
+import { isSharedSetting, type SharedSetting } from "@/lib/market/shared-inbox";
 import { isSafeKey, sha256 } from "@/lib/market/keys";
 import type { Visibility } from "@/lib/market/types";
 
@@ -83,6 +84,8 @@ export type Member = {
   /** The latest "more information" request in full (FR-12); the log keeps a short summary. */
   moreInfoText?: string;
   moreInfoAt?: string;
+  /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
+  sharedInbox?: SharedSetting;
   lastActivityAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -190,6 +193,7 @@ function memberFromEntity(e: MemberEntity): Member {
     fitAt: e.fitAt || undefined,
     moreInfoText: e.moreInfoText || undefined,
     moreInfoAt: e.moreInfoAt || undefined,
+    sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -396,6 +400,24 @@ export async function saveMemberAnswers(
   await table.updateEntity(row as { partitionKey: string; rowKey: string }, "Merge");
 }
 
+/**
+ * Mark a member as a shared inbox or not (investor raise FR-27), or clear the
+ * setting so the address decides. Returns the member before and after, or null.
+ */
+export async function setSharedInbox(
+  slug: string,
+  contactId: string,
+  value: SharedSetting | null,
+  now = new Date(),
+): Promise<{ before: Member; after: Member } | null> {
+  const table = await getTable("members");
+  const before = await getMember(slug, contactId);
+  if (!table || !before) return null;
+  // Merge cannot remove a property: "" reads back as unset.
+  await table.updateEntity({ partitionKey: slug, rowKey: contactId, sharedInbox: value ?? "", updatedAt: now.toISOString() }, "Merge");
+  return { before, after: { ...before, sharedInbox: value ?? undefined, updatedAt: now.toISOString() } };
+}
+
 /** Set or clear a member's status override. Returns the member before and after, or null. */
 export async function setStatusOverride(
   slug: string,
@@ -528,6 +550,7 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     fitAt: existing?.fitAt,
     moreInfoText: existing?.moreInfoText,
     moreInfoAt: existing?.moreInfoAt,
+    sharedInbox: existing?.sharedInbox,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });

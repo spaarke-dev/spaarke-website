@@ -1,5 +1,5 @@
 import { recordActivitySafe } from "@/lib/market/activity";
-import { accessForKey, dayKey, type InvestorAccess } from "@/lib/market/investor-access";
+import { accessForKey, dayKey, isSharedAccess, type InvestorAccess } from "@/lib/market/investor-access";
 import { getMaterial } from "@/lib/market/investor-material";
 import { sha256 } from "@/lib/market/keys";
 import type { InvestorConnector } from "./http";
@@ -43,7 +43,8 @@ const loggedToday = new Set<string>();
 export async function investorConnectorFor(key: string, base: string): Promise<InvestorConnector | null> {
   if (!KEY_SHAPE.test(key)) return null;
   const access = await accessForKey(key);
-  if (!access) return null;
+  // A shared inbox's key (FR-27) gets the public tools only, as an unknown key does.
+  if (!access || isSharedAccess(access)) return null;
   const keyHash = sha256(key);
   let material: InvestorMaterialTexts | null = null;
   let pending: Promise<unknown> | null = null;

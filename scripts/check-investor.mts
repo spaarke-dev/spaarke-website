@@ -253,15 +253,17 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   const { isUnrecordedPath } = await import("@/components/analytics/ClarityScript");
   for (const pth of ["/investor", "/investor/x", "/i/abc"]) assert.equal(isUnrecordedPath(pth), true, pth);
   for (const pth of ["/", "/meet", "/investors", "/ideas"]) assert.equal(isUnrecordedPath(pth), false, pth);
-  const config = (await import("../next.config")).default;
-  const rules = await config.headers!();
-  for (const src of ["/investor", "/i/:path*", "/api/investor/:path*", "/mcp/i/:path*"]) {
-    const r = rules.find((x) => x.source === src);
-    assert.ok(r, `${src} has headers`);
-    const h = Object.fromEntries(r!.headers.map((x) => [x.key, x.value]));
-    assert.equal(h["X-Robots-Tag"], "noindex, nofollow");
-    assert.equal(h["Referrer-Policy"], "no-referrer");
+  // The pages get their headers from the middleware (Azure drops route headers for Next pages; the
+  // page metadata carries the same rules). /i/<key>, /mcp/i and the investor API set their own.
+  const { middleware } = await import("../middleware");
+  const { NextRequest } = await import("next/server");
+  for (const pth of ["/investor", "/investor/x", "/email/opt-out"]) {
+    const h = middleware(new NextRequest(`https://site.test${pth}`)).headers;
+    assert.equal(h.get("X-Robots-Tag"), "noindex, nofollow", pth);
+    assert.equal(h.get("Referrer-Policy"), "no-referrer", pth);
+    assert.equal(h.get("Cache-Control"), "no-store", pth);
   }
+  assert.equal(middleware(new NextRequest("https://site.test/investors")).headers.get("X-Robots-Tag"), null, "public pages keep theirs");
   const { readFileSync } = await import("node:fs");
   const swa = JSON.parse(readFileSync(new URL("../staticwebapp.config.json", import.meta.url), "utf8")) as { routes: { route: string; headers?: Record<string, string> }[] };
   for (const route of ["/investor", "/i/*", "/api/investor/*", "/mcp/i/*"]) {
@@ -517,6 +519,42 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   assert.equal(span.name, "GET /brief/[key]");
   assert.equal(span.attributes["url.full"], "https://www.spaarke.com/brief/[key]");
   ok("link keys are blanked in telemetry span names and URLs (NFR-01)");
+}
+
+{
+  const si = await import("@/lib/market/shared-inbox");
+  assert.equal(si.looksShared("Contact@Firm.com"), true);
+  assert.equal(si.looksShared("investors+deals@firm.com"), true, "a plus tag does not hide a shared name");
+  assert.equal(si.looksShared("jane.doe@firm.com"), false);
+  assert.equal(si.isSharedInbox({}, "info@firm.com"), true, "unset, the address decides");
+  assert.equal(si.isSharedInbox({ sharedInbox: "no" }, "info@firm.com"), false, "a hand setting wins");
+  assert.equal(si.isSharedInbox({ sharedInbox: "yes" }, "jane@firm.com"), true);
+  assert.equal(si.orgDomain("us.firm.com"), "firm.com");
+  assert.equal(si.orgDomain("mail.firm.co.uk"), "firm.co.uk");
+  assert.equal(si.sameOrganization("jane@us.firm.com", "contact@firm.com"), true);
+  assert.equal(si.sameOrganization("jane@firm.co.uk", "contact@other.co.uk"), false, "two firms under co.uk are not one");
+  assert.equal(si.sameOrganization("jane@firmcapital.com", "contact@firm.com"), false);
+  assert.equal(si.isPersonalEmail("someone@gmail.com"), true);
+  assert.equal(si.isPersonalEmail("someone@Hotmail.co.uk"), true);
+  assert.equal(si.isPersonalEmail("jane@firm.com"), false);
+  const ar = await import("@/lib/market/access-requests");
+  const code = (body: unknown) => {
+    try {
+      ar.parseClaim(body);
+      return "ok";
+    } catch (e) {
+      return (e as InstanceType<typeof ar.ClaimError>).code;
+    }
+  };
+  assert.equal(code({ name: "Jane", email: "jane@firm.com" }), "ok");
+  assert.equal(code({ name: "", email: "jane@firm.com" }), "NAME");
+  assert.equal(code({ name: "Jane", email: "not an address" }), "INVALID");
+  assert.equal(code({ name: "Jane", email: "jane@gmail.com" }), "PERSONAL_EMAIL");
+  assert.equal(code({ name: "Jane", email: "info@firm.com" }), "SHARED_ADDRESS");
+  const text = ar.grantText({ recipient: "Jane", shared: "contact@firm.com", link: "https://site.test/i/KEY", code: "X-001", site: "https://site.test" });
+  assert.ok(text.includes("https://site.test/i/KEY") && text.includes("X-001") && text.includes("contact@firm.com"));
+  assert.ok(!/\u2014/.test(text), "no em dash in the email");
+  ok("shared-inbox addresses, personal domains, same organization, and the request form's checks (FR-27)");
 }
 
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
@@ -1275,15 +1313,18 @@ async function newContact(local: string) {
   for (const event of alerts.ALERT_EVENTS) {
     assert.equal(await alerts.sendInvestorAlert({ event, campaignSlug: slug, contactId: al.id, fit: "yes", detail: `Detail for ${event}.` }, hour, send), "sent");
   }
-  assert.equal(sent.length, 5, "each of the five events sends one email");
+  assert.equal(sent.length, alerts.ALERT_EVENTS.length, "each event sends one email");
   assert.ok(sent.every((m) => m.to === "ralph@example.test" && m.text.includes(`/admin/contacts/${al.id}`) && m.text.includes("Check alerts")));
   assert.ok(sent.some((m) => m.subject.includes("said not right now") && m.text.includes("Detail for not_now.")));
   for (const event of alerts.ALERT_EVENTS) {
     assert.equal(await alerts.sendInvestorAlert({ event, campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T10:55:00.000Z"), send), "duplicate");
   }
-  assert.equal(sent.length, 5, "a repeat within the hour sends none");
+  const n = alerts.ALERT_EVENTS.length;
+  assert.equal(sent.length, n, "a repeat within the hour sends none");
   assert.equal(await alerts.sendInvestorAlert({ event: "more_info", campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T11:01:00.000Z"), send), "sent");
-  assert.equal(sent.length, 6, "the next hour sends again");
+  assert.equal(sent.length, n + 1, "the next hour sends again");
+  assert.equal(await alerts.sendInvestorAlert({ event: "access_request", campaignSlug: slug, contactId: al.id, guardKey: "other-person" }, new Date("2026-06-01T10:58:00.000Z"), send), "sent");
+  assert.equal(sent.length, n + 2, "a second person's access request in the same hour sends its own alert");
   const failing = async () => false;
   assert.equal(await alerts.sendInvestorAlert({ event: "fit", campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T12:00:00.000Z"), failing), "failed");
   const found = await alerts.raiseMemberForBooking(al.email);
@@ -1318,6 +1359,133 @@ async function newContact(local: string) {
   assert.equal(await stagesLib.markStage(camp1, (await camp.getMember(slug, ro.id))!, deeper, true, who, new Date("2026-06-04T10:00:00.000Z")), true, "marking it answered again writes");
   assert.equal((await open()).moreInfoOpen, false);
   ok("a more-information request after an answered one reopens it in the pipeline (FR-12, FR-24)");
+}
+
+{
+  // Shared inboxes (FR-27). Separate top-level domains, so the organizations differ.
+  const slug = `si-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check shared inbox", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `I${run.toUpperCase()}` }, who);
+  const firm = `firm${run}.test`;
+  const other = `other${run}.test`;
+  const r0 = await contacts.resolveContact({ email: `contact@${firm}`, name: "Firm inbox" }, { source: "contact.added" });
+  const inbox = (r0 as { contact: { id: string; email: string } }).contact;
+  await camp.addMember({ campaignSlug: slug, contactId: inbox.id });
+  const codesLib = await import("@/lib/market/codes");
+  await codesLib.assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const keyOf = async (contactId: string) => {
+    const m = (await camp.getMember(slug, contactId))!;
+    return (await privateBrief.listCampaignBriefRows(slug)).find((x) => x.label === m.briefLabel)!.key;
+  };
+  const inboxKey = await keyOf(inbox.id);
+  const shared = (await access.accessForKey(inboxKey))!;
+  assert.equal(access.isSharedAccess(shared), true, "contact@ is a shared inbox without a hand setting");
+  const ref = { slug, contactId: inbox.id, key: inboxKey };
+  assert.equal(await access.accessForSession(access.sealSession(ref)!), null, "a shared inbox never has a session");
+  assert.equal((await access.accessForClaim(access.sealClaim(ref)!))!.member.contactId, inbox.id, "it has a claim");
+  assert.equal(await access.accessForClaim(access.sealSession(ref)!), null, "a session token does not pass as a claim");
+  assert.equal(await access.accessForClaim(access.sealClaim(ref, new Date(Date.now() - 3 * 3_600_000))!), null, "a claim ends after two hours");
+  const mcpInv = await import("@/lib/mcp/investor");
+  assert.equal(await mcpInv.investorConnectorFor(inboxKey, "https://site.test"), null, "the shared key gets no investor tools");
+  ok("a shared inbox's link gives a two-hour claim, never a session or the connector (FR-27)");
+
+  const ar = await import("@/lib/market/access-requests");
+  const activityLib = await import("@/lib/market/activity");
+  const mails: { to: string; text: string }[] = [];
+  const fakeSend = async (to: string, _s: string, text: string) => {
+    mails.push({ to, text });
+    return { sent: true, fallback: false };
+  };
+  const alerts: { detail?: string; guardKey?: string }[] = [];
+  const fakeAlert = (async (input: { detail?: string; guardKey?: string }) => {
+    alerts.push(input);
+    return "sent";
+  }) as never;
+  const day = new Date("2026-07-01T12:00:00.000Z");
+
+  // Same organization: their own member and their link, at once.
+  const jane = { name: "Jane Firm", email: `jane@us.${firm}` };
+  assert.equal(await ar.requestAccess(shared, jane, "https://site.test", day, fakeSend, fakeAlert), "sent");
+  const janeC = (await contacts.findContactByEmail(jane.email))!;
+  const jm = (await camp.getMember(slug, janeC.id))!;
+  assert.equal(jm.group, "Referred");
+  assert.equal(jm.referredBy, inbox.id);
+  assert.equal(janeC.visibility, "investor");
+  const janeKey = await keyOf(janeC.id);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, jane.email);
+  assert.ok(mails[0].text.includes(`https://site.test/i/${janeKey}`) && mails[0].text.includes(jm.code!));
+  const janeAccess = (await access.accessForKey(janeKey))!;
+  assert.equal(access.isSharedAccess(janeAccess), false, "the person's own link is a normal one");
+  assert.ok(await access.accessForSession(access.sealSession({ slug, contactId: janeC.id, key: janeKey })!));
+  // Again: the same link, no second member.
+  assert.equal(await ar.requestAccess(shared, jane, "https://site.test", day, fakeSend, fakeAlert), "sent");
+  assert.equal(mails.length, 2);
+  assert.ok(mails[1].text.includes(`/i/${janeKey}`), "a repeat sends the same link");
+  assert.equal((await camp.listMembers(slug)).length, 2);
+  assert.equal(alerts.length, 0, "same organization needs no approval");
+  ok("an address at the shared inbox's organization gets its own member and link by email (FR-27)");
+
+  // Another organization: waits for approval, alerted once.
+  const bob = { name: "Bob Other", email: `bob@${other}` };
+  assert.equal(await ar.requestAccess(shared, bob, "https://site.test", day, fakeSend, fakeAlert), "pending");
+  assert.equal(await contacts.findContactByEmail(bob.email), null, "nobody is created before approval");
+  assert.equal(await ar.requestAccess(shared, bob, "https://site.test", day, fakeSend, fakeAlert), "pending");
+  assert.equal(alerts.length, 1, "one alert per pending request");
+  assert.ok(alerts[0].detail!.includes(bob.email) && alerts[0].guardKey, "the alert names the person and has its own guard");
+  const pending = await ar.listAccessRequests(slug);
+  assert.equal(pending.length, 1);
+  assert.equal(pending[0].reason, "domain");
+  const sentBefore = mails.length;
+  const approved = (await ar.decideAccessRequest(slug, pending[0].id, true, who, "https://site.test", day, fakeSend))!;
+  assert.equal(approved.outcome, "sent");
+  assert.equal(approved.request.status, "approved");
+  assert.equal(mails.length, sentBefore + 1);
+  const bobC = (await contacts.findContactByEmail(bob.email))!;
+  assert.equal((await camp.getMember(slug, bobC.id))!.referredBy, inbox.id);
+  assert.equal((await ar.listAccessRequests(slug)).length, 0, "approved requests leave the list");
+
+  const carol = { name: "Carol Other", email: `carol@${other}` };
+  assert.equal(await ar.requestAccess(shared, carol, "https://site.test", day, fakeSend, fakeAlert), "pending");
+  const cid = ar.requestId(carol.email);
+  assert.equal((await ar.decideAccessRequest(slug, cid, false, who, "https://site.test", day, fakeSend))!.request.status, "declined");
+  const alertsBefore = alerts.length;
+  assert.equal(await ar.requestAccess(shared, carol, "https://site.test", day, fakeSend, fakeAlert), "pending", "a declined person sees the same answer");
+  assert.equal(alerts.length, alertsBefore, "and Ralph is not alerted again");
+  assert.equal(await contacts.findContactByEmail(carol.email), null);
+  ok("another organization's address waits for approval; approving sends the link, declining sends nothing (FR-27)");
+
+  // The daily limit: jane, bob and carol so far (repeats count once).
+  const log = (await activityLib.listContactActivities(inbox.id, 200)).filter((x) => x.type === "investor.access_requested");
+  assert.equal(log.length, 3);
+  await ar.requestAccess(shared, { name: "Dan", email: `dan@${other}` }, "https://site.test", day, fakeSend, fakeAlert);
+  await ar.requestAccess(shared, { name: "Eve", email: `eve@${other}` }, "https://site.test", day, fakeSend, fakeAlert);
+  await assert.rejects(
+    ar.requestAccess(shared, { name: "Fay", email: `fay@${other}` }, "https://site.test", day, fakeSend, fakeAlert),
+    (e: Error) => e instanceof ar.ClaimError && e.code === "DAILY_LIMIT",
+  );
+  await assert.rejects(
+    ar.requestAccess(shared, { name: "Inbox", email: `contact@${firm}` }, "https://site.test", new Date("2026-07-02T12:00:00.000Z"), fakeSend, fakeAlert),
+    (e: Error) => e instanceof ar.ClaimError && e.code === "SHARED_ADDRESS",
+  );
+  ok("five requests a day per shared inbox, and the inbox's own address is refused (FR-27)");
+
+  // The pipeline leaves the shared inbox out; a hand setting turns it into a normal member.
+  const stages = await stagesLib.listStages(slug);
+  const pipeLib = await import("@/lib/market/pipeline");
+  const rows = await Promise.all((await camp.listMembers(slug)).map(async (m) => ({ ...m, contactEmail: (await contacts.getContact(m.contactId))!.email })));
+  const pipe = await pipeLib.campaignPipeline((await camp.getCampaign(slug))!, rows, stages);
+  assert.equal(pipe.byContact.get(inbox.id)!.sharedInbox, true);
+  assert.equal(pipe.stages.reduce((n, s) => n + s.at, 0) + pipe.done, rows.length - 1, "the counts leave the shared inbox out");
+  await camp.setSharedInbox(slug, inbox.id, "no");
+  const plain = (await access.accessForKey(inboxKey))!;
+  assert.equal(access.isSharedAccess(plain), false);
+  assert.ok(await access.accessForSession(access.sealSession(ref)!), "marked not shared, its link signs in");
+  await camp.setSharedInbox(slug, inbox.id, "yes");
+  assert.equal(await access.accessForSession(access.sealSession(ref)!), null, "marked shared again, the session ends");
+  ok("the pipeline leaves shared inboxes out, and the hand setting decides (FR-24, FR-27)");
 }
 
 console.log(`\n${passed} checks passed.`);
