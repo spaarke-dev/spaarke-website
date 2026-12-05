@@ -8,8 +8,7 @@ import { trackAiCrawler } from "@/lib/logger";
  * no referrer leaves them. Their API routes, /i/[key] and /mcp/i set the same
  * headers themselves. On Azure Static Web Apps these do not reach Next pages
  * (nor do the staticwebapp.config.json route headers), so the pages' metadata
- * carries the robots and referrer rules too; next.config headers() broke the
- * SWA deploy.
+ * carries the robots and referrer rules too.
  */
 const PRIVATE_HEADERS: Record<string, string> = {
   "X-Robots-Tag": "noindex, nofollow",
