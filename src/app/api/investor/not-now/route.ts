@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendInvestorAlert } from "@/lib/market/alerts";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { ActionError, parseNotNow, pickUpAgain, sayNotNow } from "@/lib/market/investor-actions";
 
@@ -9,7 +10,16 @@ export async function POST(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "notnow", perMinute: 10 });
   if (ctx instanceof NextResponse) return ctx;
   try {
-    const changed = await sayNotNow(ctx.access, parseNotNow(ctx.body));
+    const reason = parseNotNow(ctx.body);
+    const changed = await sayNotNow(ctx.access, reason);
+    if (changed) {
+      await sendInvestorAlert({
+        event: "not_now",
+        campaignSlug: ctx.access.campaign.slug,
+        contactId: ctx.access.member.contactId,
+        detail: reason ? `Reason: ${reason}` : "No reason given.",
+      });
+    }
     return investorJson({ ok: true, changed });
   } catch (err) {
     if (err instanceof ActionError) return investorFail(err.status, err.message);

@@ -467,6 +467,44 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("read_investor_material shapes the material: contents, the overview and the round first, one part on request, capped (FR-21)");
 }
 
+{
+  const rep = await import("@/lib/reports/investors");
+  const act = (type: string, contactId: string, extra: Record<string, string> = {}) =>
+    ({ type, contactId, campaignSlug: "r1", occurredAt: "2026-06-01T10:00:00.000Z", visibility: "investor", source: "investor", sourceId: "x", ...extra }) as never;
+  const d = rep.digestActivities([
+    act("investor.visit", "c1"),
+    act("investor.video", "c1"),
+    act("investor.chat", "c1"),
+    act("investor.chat", "c1"),
+    act("investor.visit", "c2"),
+    act("investor.fit", "c2", { subject: "no" }),
+    act("investor.fit", "c3", { subject: "yes" }),
+    act("email.sent", "c4", { summary: "Sent from the fallback sender" }),
+    { ...(act("investor.visit", "c9") as object), campaignSlug: undefined } as never,
+  ]);
+  assert.equal(d.totals["investor.visit"], 2, "an activity without a campaign is not counted");
+  assert.equal(d.totals["investor.chat"], 2);
+  assert.equal(d.notAtThisLevel, 1);
+  assert.equal(d.fallbackSends, 1);
+  const shared = rep.countsSection(d);
+  const sharedText = shared.lines.join("\n");
+  assert.ok(sharedText.includes("2 visits") && sharedText.includes("2 chat questions") && sharedText.includes('"Not at this level"'));
+  assert.ok(!/c1|c2|Avery/.test(sharedText), "the shared report names no investor");
+  const names = new Map([["c1", "Avery Check <avery@example.test>"], ["c2", "Blake Check <blake@example.test>"]]);
+  const mine = rep.renderInvestorReport(d, names, [{ contactId: "c1", question: "What is the valuation?", at: "2026-06-01" }], { date: "2026-06-02", days: 1, base: "https://x.test" });
+  assert.ok(mine.text.includes("Avery Check <avery@example.test>: 1 visit, 1 video play, 2 chat questions"));
+  assert.ok(mine.text.includes('Blake Check <blake@example.test>: 1 visit; answered "Not at this level"'));
+  assert.ok(mine.text.includes("https://x.test/admin/contacts/c1") && mine.text.includes("What is the valuation?"));
+  assert.ok(!mine.text.includes("c3"), "a Yes was alerted already and has no page activity to report");
+  assert.equal(rep.renderInvestorReport(rep.digestActivities([]), new Map(), null, { date: "d", days: 1, base: "b" }).quiet, true);
+  assert.equal(rep.isWeeklyDay(new Date("2026-06-01T07:00:00Z")), true, "Mondays carry the week's handed-off questions");
+  assert.equal(rep.isWeeklyDay(new Date("2026-06-02T07:00:00Z")), false);
+  const alerts = await import("@/lib/market/alerts");
+  assert.equal(alerts.alertSubject({ event: "fit", fit: "possibly" }, "Avery"), "Investor: Avery: Possibly, I'd like to talk it through");
+  assert.equal(alerts.alertSubject({ event: "call_booked" }, "Avery"), "Investor: Avery booked a call");
+  ok("the investor report counts by investor for Ralph and only counts in the shared report (FR-18, FR-26)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -1197,6 +1235,47 @@ async function newContact(local: string) {
   const undone = await pipeLib.campaignPipeline((await camp.getCampaign(slug))!, (await camp.listMembers(slug))!, stages);
   assert.ok(undone.byContact.get(p3.id)!.marks.some((m) => m.id === review.id && !m.done), "undo puts it back");
   ok("the pipeline counts each member once at their first open stage, filters, and marks stage 7 for the investor role only (FR-24)");
+}
+
+{
+  const slug = `alert-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check alerts", kind: "raise" }, who);
+  const al = await newContact("alert-one");
+  await camp.addMember({ campaignSlug: slug, contactId: al.id });
+  const alerts = await import("@/lib/market/alerts");
+  const sent: { to: string; subject: string; text: string }[] = [];
+  const send = async (m: { to: string; subject: string; text: string }) => {
+    sent.push(m);
+    return true;
+  };
+  const before = process.env.INVESTOR_ALERT_TO;
+  delete process.env.INVESTOR_ALERT_TO;
+  const savedFrom = process.env.INVESTOR_FROM_EMAIL;
+  delete process.env.INVESTOR_FROM_EMAIL;
+  assert.equal(await alerts.sendInvestorAlert({ event: "share", campaignSlug: slug, contactId: al.id }, new Date(), send), "skipped", "no recipient, no alert");
+  process.env.INVESTOR_ALERT_TO = "ralph@example.test";
+  const hour = new Date("2026-06-01T10:05:00.000Z");
+  for (const event of alerts.ALERT_EVENTS) {
+    assert.equal(await alerts.sendInvestorAlert({ event, campaignSlug: slug, contactId: al.id, fit: "yes", detail: `Detail for ${event}.` }, hour, send), "sent");
+  }
+  assert.equal(sent.length, 5, "each of the five events sends one email");
+  assert.ok(sent.every((m) => m.to === "ralph@example.test" && m.text.includes(`/admin/contacts/${al.id}`) && m.text.includes("Check alerts")));
+  assert.ok(sent.some((m) => m.subject.includes("said not right now") && m.text.includes("Detail for not_now.")));
+  for (const event of alerts.ALERT_EVENTS) {
+    assert.equal(await alerts.sendInvestorAlert({ event, campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T10:55:00.000Z"), send), "duplicate");
+  }
+  assert.equal(sent.length, 5, "a repeat within the hour sends none");
+  assert.equal(await alerts.sendInvestorAlert({ event: "more_info", campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T11:01:00.000Z"), send), "sent");
+  assert.equal(sent.length, 6, "the next hour sends again");
+  const failing = async () => false;
+  assert.equal(await alerts.sendInvestorAlert({ event: "fit", campaignSlug: slug, contactId: al.id }, new Date("2026-06-01T12:00:00.000Z"), failing), "failed");
+  const found = await alerts.raiseMemberForBooking(al.email);
+  assert.deepEqual(found, { campaignSlug: slug, contactId: al.id }, "a booking by a member's email belongs to the open raise");
+  assert.equal(await alerts.raiseMemberForBooking("nobody-at-all@example.test"), null);
+  if (before === undefined) delete process.env.INVESTOR_ALERT_TO;
+  else process.env.INVESTOR_ALERT_TO = before;
+  if (savedFrom !== undefined) process.env.INVESTOR_FROM_EMAIL = savedFrom;
+  ok("each alert event sends one email to the alert address, a repeat within the hour sends none (FR-26, NFR-03)");
 }
 
 console.log(`\n${passed} checks passed.`);

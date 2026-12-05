@@ -12,7 +12,18 @@ Azure pieces for the investor page (`projects/investor-raise/`). Everything here
 | `INVESTOR_FROM_EMAIL` | SWA app settings | Sender and reply-to of the share invitation (Ralph's spaarke.com address) |
 | `INVESTOR_ALERT_TO` | SWA app settings | Where the immediate investor alerts go (Ralph's spaarke.com address) |
 
-The tables (`MaStages`, `MaInvestorMaterial`, `MaInvestorChat`) are created by the code on first use, as the other market access tables are.
+The tables (`MaStages`, `MaInvestorMaterial`, `MaInvestorChat`, `MaInvestorAlerts`) are created by the code on first use, as the other market access tables are.
+
+Optional settings, off or at their defaults until set:
+
+| Setting | Default | Purpose |
+|---|---|---|
+| `INVESTOR_CHAT_ENABLED` | off | Turns the assistant on the investor page on (`true`). Only after the privacy section PR is merged. |
+| `MCP_TOOL_CALLS_PER_KEY_HOUR`, `MCP_TOOL_CALLS_PER_KEY_DAY` | 200, 1000 | Limits on one personal connector address. |
+
+## Alerts and the investor report
+
+The five events that need a reply (a booked call, a fit answer of Yes or Possibly, a more-information request, a share, "not right now") email `INVESTOR_ALERT_TO` at once, at most once per investor, event and hour. The daily report job also mails an investor report, with names, to the same address; the shared daily report to `CONTACT_EMAIL_TO` carries counts only. On Mondays the investor report lists the week's chat questions the assistant handed to Ralph. The job also deletes chat transcripts 12 months after their campaign closes.
 
 ## Commands, for a rebuild
 
@@ -34,7 +45,7 @@ Setting a new value signs everyone out: each investor's next visit shows the ema
 
 ## The sender
 
-SendGrid sends the site's other mail from `contactus@spaarke.com` (`SENDGRID_FROM_EMAIL`). The share invitation uses `INVESTOR_FROM_EMAIL`. If SendGrid refuses that address (the spaarke.com domain not authenticated for it), the send falls back to `SENDGRID_FROM_EMAIL` with Reply-To set to `INVESTOR_FROM_EMAIL`, and the morning report says so.
+SendGrid sends the site's other mail from `contactus@spaarke.com` (`SENDGRID_FROM_EMAIL`). The share invitation uses `INVESTOR_FROM_EMAIL`. If SendGrid refuses that address (the spaarke.com domain not authenticated for it), the send falls back to `SENDGRID_FROM_EMAIL` with Reply-To set to `INVESTOR_FROM_EMAIL`, and the investor report says so.
 
 ## Exporting the welcome video
 

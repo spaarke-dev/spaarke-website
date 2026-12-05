@@ -29,6 +29,7 @@ export const TABLES = {
   stages: "MaStages",
   investorMaterial: "MaInvestorMaterial",
   investorChat: "MaInvestorChat",
+  investorAlerts: "MaInvestorAlerts",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

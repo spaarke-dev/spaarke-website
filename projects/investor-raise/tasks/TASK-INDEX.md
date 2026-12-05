@@ -47,5 +47,5 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [050](050-pipeline.md) | Pipeline | 011, 022 | done (axe at 090) |
-| [051](051-alerts-and-report.md) | Alerts and morning report | 022, 030, 041 | not-started |
+| [051](051-alerts-and-report.md) | Alerts and morning report | 022, 030, 041 | done (live sends at UAT) |
 | [090](090-project-wrap-up.md) | Project wrap-up | all | not-started |
