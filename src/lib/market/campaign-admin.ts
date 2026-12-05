@@ -37,7 +37,7 @@ export class CampaignError extends Error {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TEXT_FIELDS = ["name", "utmCampaign", "startDate", "endDate", "notes"] as const;
-const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix"]);
+const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix", "closed"]);
 const MAX: Record<(typeof TEXT_FIELDS)[number], number> = {
   name: 200,
   utmCampaign: 100,
@@ -82,6 +82,10 @@ export function parseCampaign(body: unknown): CampaignPatch & { slug?: string } 
   if ("visibility" in input) {
     if (!(VISIBILITIES as readonly unknown[]).includes(input.visibility)) throw new CampaignError("Unknown visibility");
     out.visibility = input.visibility as Visibility;
+  }
+  if ("closed" in input) {
+    if (typeof input.closed !== "boolean") throw new CampaignError("closed must be true or false");
+    out.closed = input.closed;
   }
   if ("codePrefix" in input) {
     const v = input.codePrefix;

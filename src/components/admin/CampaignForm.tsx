@@ -24,6 +24,7 @@ const KINDS = [
   ["event", "Event"],
   ["linkedin", "LinkedIn"],
   ["website", "Website"],
+  ["raise", "Investor raise"],
   ["other", "Other"],
 ] as const;
 

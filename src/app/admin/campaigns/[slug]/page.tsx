@@ -20,6 +20,7 @@ import { DataTable, type Column } from "@/components/admin/DataTable";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { FilterBar } from "@/components/admin/FilterBar";
 import { RecomputeButton } from "@/components/admin/RecomputeButton";
+import { CloseCampaign } from "@/components/admin/CloseCampaign";
 import { StatusOverride } from "@/components/admin/StatusOverride";
 import { StopSteps } from "@/components/admin/StopSteps";
 import { CampaignSteps } from "@/components/admin/CampaignSteps";
@@ -236,9 +237,10 @@ export default async function CampaignPage({
           {label(campaign.kind)} · {dates(campaign.startDate, campaign.endDate)}
           {campaign.utmCampaign ? ` · UTM ${campaign.utmCampaign}` : ""}
         </p>
-        {campaign.visibility === "investor" ? (
-          <div className="mt-3">
-            <Badge tone="amber">Investor only</Badge>
+        {campaign.visibility === "investor" || campaign.closedAt ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {campaign.visibility === "investor" ? <Badge tone="amber">Investor only</Badge> : null}
+            {campaign.closedAt ? <Badge tone="neutral">Closed {formatDay(campaign.closedAt)}</Badge> : null}
           </div>
         ) : null}
         {campaign.notes ? (
@@ -260,6 +262,7 @@ export default async function CampaignPage({
               codePrefixFixed,
             }}
           />
+          <CloseCampaign slug={campaign.slug} closed={Boolean(campaign.closedAt)} />
         </div>
       </div>
 

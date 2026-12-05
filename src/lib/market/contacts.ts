@@ -41,6 +41,8 @@ type ContactEntity = {
   updatedAt: string;
   lastActivityAt?: string;
   editedFields: string;
+  emailOptOut?: boolean;
+  emailOptOutAt?: string;
 };
 
 type AliasEntity = { partitionKey: string; rowKey: string; rowType: "alias"; contactId: string };
@@ -74,6 +76,8 @@ function fromEntity(e: ContactEntity): Contact {
     updatedAt: e.updatedAt,
     lastActivityAt: e.lastActivityAt,
     editedFields: parseList(e.editedFields),
+    emailOptOut: e.emailOptOut === true ? true : undefined,
+    emailOptOutAt: e.emailOptOut === true ? e.emailOptOutAt || undefined : undefined,
   };
 }
 
@@ -268,4 +272,28 @@ export async function touchLastActivity(contactId: string, occurredAt: string): 
 
 function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+}
+
+/**
+ * Set or clear a contact's email opt-out (investor raise FR-24). Returns the
+ * contact before and after, or null when there is none. The caller audits.
+ */
+export async function setEmailOptOut(
+  contactId: string,
+  optOut: boolean,
+  now = new Date(),
+): Promise<{ before: Contact; after: Contact } | null> {
+  const table = await getTable("contacts");
+  const before = await getContact(contactId);
+  if (!table || !before) return null;
+  const at = now.toISOString();
+  // Merge cannot remove a property: false and "" read back as no opt-out.
+  await table.updateEntity(
+    { ...contactKeys(contactId), emailOptOut: optOut, emailOptOutAt: optOut ? (before.emailOptOutAt ?? at) : "", updatedAt: at },
+    "Merge",
+  );
+  return {
+    before,
+    after: { ...before, emailOptOut: optOut || undefined, emailOptOutAt: optOut ? (before.emailOptOutAt ?? at) : undefined, updatedAt: at },
+  };
 }

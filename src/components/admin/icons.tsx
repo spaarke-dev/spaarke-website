@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowCounterclockwise16Regular,
   BookOpen16Regular,
   CalendarArrowRight16Regular,
   CalendarCancel16Regular,
@@ -9,14 +10,25 @@ import {
   Call16Regular,
   Chat16Regular,
   CheckmarkCircle16Regular,
+  DocumentPdf16Regular,
   DocumentText16Regular,
+  Eye16Regular,
+  Flag16Regular,
+  Info16Regular,
   MailArrowUp16Regular,
   MailInbox16Regular,
+  MailOff16Regular,
   MailWarning16Regular,
   Note16Regular,
+  Pause16Regular,
   People16Regular,
   PersonAdd16Regular,
+  PersonArrowLeft16Regular,
+  PersonFeedback16Regular,
+  PlugConnected16Regular,
+  Share16Regular,
   Sparkle16Regular,
+  Video16Regular,
 } from "@fluentui/react-icons";
 import type { FluentIcon } from "@fluentui/react-icons";
 
@@ -57,7 +69,25 @@ const ICONS: Record<string, [FluentIcon, keyof typeof TINT]> = {
   "followup.done": [CheckmarkCircle16Regular, "done"],
   "list.import": [PersonAdd16Regular, "touch"],
   "contact.added": [PersonAdd16Regular, "touch"],
+  // Investor raise (task 010).
+  "investor.visit": [Eye16Regular, "engagement"],
+  "investor.video": [Video16Regular, "engagement"],
+  "investor.overview": [DocumentText16Regular, "engagement"],
+  "investor.deck": [DocumentPdf16Regular, "engagement"],
+  "investor.chat": [Sparkle16Regular, "engagement"],
+  "investor.fit": [PersonFeedback16Regular, "done"],
+  "investor.more_info": [Info16Regular, "form"],
+  "investor.not_now": [Pause16Regular, "touch"],
+  "investor.resumed": [ArrowCounterclockwise16Regular, "engagement"],
+  "investor.shared": [Share16Regular, "linkedin"],
+  "investor.invited_by": [PersonArrowLeft16Regular, "touch"],
+  "investor.connector": [PlugConnected16Regular, "engagement"],
+  "stage.marked": [Flag16Regular, "done"],
+  "email.opted_out": [MailOff16Regular, "bounce"],
 };
+
+/** Every type with its own icon, for the checks. */
+export const ICON_TYPES: readonly string[] = Object.keys(ICONS);
 
 /** A small tinted circle for a timeline entry. Decorative: the entry's label says the same. */
 export function ActivityIcon({ type }: { type: string }) {

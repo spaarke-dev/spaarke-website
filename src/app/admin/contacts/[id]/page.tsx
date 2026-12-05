@@ -8,6 +8,7 @@ import { StopSteps } from "@/components/admin/StopSteps";
 import { Badge } from "@/components/admin/Badge";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ContactEditForm } from "@/components/admin/ContactEditForm";
+import { EmailOptOut } from "@/components/admin/EmailOptOut";
 import { LogActivityForm } from "@/components/admin/LogActivityForm";
 import { MergeContact } from "@/components/admin/MergeContact";
 import { DeleteContact } from "@/components/admin/DeleteContact";
@@ -117,6 +118,7 @@ export default async function ContactPage({
           <Badge>{label(contact.kind)}</Badge>
           <Badge tone="blue">{label(contact.stage)}</Badge>
           {contact.visibility === "investor" ? <Badge tone="amber">Investor only</Badge> : null}
+          {contact.emailOptOut ? <Badge tone="amber">No email</Badge> : null}
           {contact.tags.map((t) => (
             <Badge key={t}>{t}</Badge>
           ))}
@@ -212,6 +214,7 @@ export default async function ContactPage({
               }}
               canSetVisibility={canSeeInvestor(access.principal)}
             />
+            <EmailOptOut contactId={contact.id} optedOut={Boolean(contact.emailOptOut)} />
           </section>
 
           <section aria-labelledby="campaigns" className="space-y-3">
@@ -224,7 +227,10 @@ export default async function ContactPage({
                   <li key={m.campaignSlug} className="rounded-lg border border-line bg-surface p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">{m.campaignName}</span>
-                      <Badge tone="blue">{label(m.statusOverride ?? m.status)}</Badge>
+                      <span className="flex flex-wrap gap-2">
+                        {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
+                        <Badge tone="blue">{label(m.statusOverride ?? m.status)}</Badge>
+                      </span>
                     </div>
                     <div className="mt-1 text-xs text-fg-mid">
                       {[m.group, m.lastActivityAt ? `Last activity ${formatDay(m.lastActivityAt)}` : null]

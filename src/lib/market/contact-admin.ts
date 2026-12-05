@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { TableClient } from "@azure/data-tables";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { aliasKeys, contactKeys, emailHash, hashPartition, monthKey } from "@/lib/market/keys";
-import { getContact } from "@/lib/market/contacts";
+import { getContact, setEmailOptOut } from "@/lib/market/contacts";
 import { idempotencyKey, recordActivity, type RecordResult } from "@/lib/market/activity";
 import { audit } from "@/lib/market/audit";
 import { widen } from "@/lib/market/visibility";
@@ -190,6 +190,29 @@ export async function editContact(
   return { ...next, editedFields: [...edited], updatedAt: now.toISOString() };
 }
 
+/**
+ * Set or clear the email opt-out by hand (investor raise FR-24), audited.
+ * The opt-out link (task 031) calls setEmailOptOut itself and logs an activity.
+ */
+export async function setContactOptOut(contactId: string, optOut: boolean, who: string, now = new Date()): Promise<Contact | null> {
+  const r = await setEmailOptOut(contactId, optOut, now);
+  if (!r) return null;
+  if (Boolean(r.before.emailOptOut) !== optOut) {
+    await audit(
+      {
+        who,
+        action: "contact.email_opt_out",
+        entity: "contact",
+        entityId: contactId,
+        before: { emailOptOut: Boolean(r.before.emailOptOut) },
+        after: { emailOptOut: optOut },
+      },
+      now,
+    );
+  }
+  return r.after;
+}
+
 // ----- Notes and logged touches -----
 
 export const LOGGABLE_TYPES = ["note", "call", "email.sent", "email.received", "meeting.in_person", "linkedin.message"] as const satisfies readonly ActivityType[];
@@ -367,7 +390,20 @@ export async function mergeContacts(
       }
       if (existing) {
         const fill: Row = { partitionKey: campaign, rowKey: survivorId };
-        for (const f of ["code", "briefKeyHash", "briefLabel", "group", "templateLabel", "statusOverride", "stopSteps"]) {
+        for (const f of [
+          "code",
+          "briefKeyHash",
+          "briefLabel",
+          "group",
+          "templateLabel",
+          "statusOverride",
+          "stopSteps",
+          // Investor raise (task 010).
+          "notNow",
+          "notNowAt",
+          "notNowReason",
+          "referredBy",
+        ]) {
           if (!existing[f] && m[f]) fill[f] = m[f];
         }
         if (Object.keys(fill).length > 2) await members.table.updateEntity(fill, "Merge");
@@ -428,6 +464,11 @@ export async function mergeContacts(
     patch.lastActivityAt = other.lastActivityAt;
   }
   patch.editedFields = JSON.stringify([...new Set([...survivor.editedFields, ...other.editedFields])]);
+  // An opt-out on either record holds for the person (investor raise FR-24).
+  if (other.emailOptOut && !survivor.emailOptOut) {
+    patch.emailOptOut = true;
+    patch.emailOptOutAt = other.emailOptOutAt ?? now.toISOString();
+  }
   await contacts.updateEntity(patch, "Merge");
 
   await deleteRow(contacts, hashPartition(otherId), otherId);
