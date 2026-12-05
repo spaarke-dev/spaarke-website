@@ -1,6 +1,6 @@
 # Investor raise (market access phase 3): implementation plan
 
-> **Status**: Draft for the owner's approval (2026-12-05).
+> **Status**: Built 2026-12-05. Milestones M0 to M5 pass locally; the parts that need the live settings or Ralph are listed in [`notes/verification.md`](notes/verification.md) and checked at UAT.
 > **Spec**: [`spec.md`](spec.md) · **Design**: [`design.md`](design.md) · **Tasks**: [`tasks/TASK-INDEX.md`](tasks/TASK-INDEX.md)
 > **Builds on**: [`../market-access/plan.md`](../market-access/plan.md) and [`../market-access-phase-2/plan.md`](../market-access-phase-2/plan.md), the Ask the Library assistant ([`../article-insights-assistant/`](../article-insights-assistant/)) and `/mcp`.
 

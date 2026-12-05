@@ -1,6 +1,6 @@
 # Investor raise (market access phase 3)
 
-> **Status**: Spec and plan drafted (2026-12-05), awaiting the owner's approval. Building starts with task 001.
+> **Status**: Built (2026-12-05), in UAT on the pull request's preview. Not merged. The launch gates are in [`notes/launch-gates.md`](notes/launch-gates.md); the project closes after Ralph's checks.
 
 The seed raise runs through the site's outreach tool. Each invited investor gets a personal link to a private page with the overview, the deck, a welcome video, a chat that answers from the investor material, the round and a booking link, and a timeline of their own steps at the top. They can say whether the round fits, ask for more, say "not right now", or share the opportunity with a colleague, who gets their own invitation. Ralph sees each investor's stage, activity, fit answer and questions in `/admin`, with an email for the events that need a reply.
 

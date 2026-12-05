@@ -1,7 +1,7 @@
 # Task 090: Project wrap-up
 
 **Phase:** 5 (What Ralph sees)
-**Status:** not-started
+**Status:** in-progress
 **Estimated:** 3 hours
 **Dependencies:** all
 **Tags:** testing, accessibility, performance

@@ -6,10 +6,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 040 to 043, the investor chat and the personal connector |
-| **Step** | Investor mode, transcripts and the chat panel written; checks, eval set, connector and privacy section next |
-| **Status** | in progress (tasks 001 to 031 done and pushed) |
-| **Next action** | Checks for 040 and 041, then 043, then 042 as its own branch, then 050, 051, 090 and the UAT pull request |
+| **Task** | 090, wrap-up and UAT |
+| **Step** | All tasks built and checked; the UAT pull request is open |
+| **Status** | in UAT (not merged; privacy section held as draft PR 260) |
+| **Next action** | Ralph: UAT on the preview, then the launch gates in `notes/launch-gates.md` |
 
 ## Where the work is
 
@@ -33,6 +33,7 @@
 
 - 2026-12-05: running autonomously through the tasks at Ralph's request; adjustments come at UAT on the pull request's preview. Not merged to main.
 - 2026-12-05: tasks 010 to 031 built, checked and pushed (36 investor checks). The investor chat is behind `INVESTOR_CHAT_ENABLED`, so it goes live with its privacy section.
+- 2026-12-05: tasks 040 to 051 built (45 investor checks): investor chat and eval, personal connector, pipeline, alerts and the investor report. Privacy section as draft PR 260, held. Task 090: verification, lessons, launch gates, telemetry key redaction; UAT pull request opened, not merged.
 
 - 2026-12-05: design written in a cloud session (`f197d65`); decisions recorded; `spec.md`, `plan.md`, tasks written.
 - 2026-12-05: page prototype built as a private Design canvas: layouts A and B, phone, sign-in; sample data only.

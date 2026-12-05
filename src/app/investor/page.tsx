@@ -272,8 +272,7 @@ export default async function InvestorPage({
                       </div>
                     )}
                   </div>
-                  <aside
-                    aria-labelledby="deck-h"
+                  <div
                     className="border-line h-fit rounded-2xl border bg-white p-6"
                   >
                     <h3 id="deck-h" className="text-[17px] font-semibold">
@@ -291,7 +290,7 @@ export default async function InvestorPage({
                         The deck will be here shortly.
                       </p>
                     )}
-                  </aside>
+                  </div>
                 </div>
               </section>
             )}

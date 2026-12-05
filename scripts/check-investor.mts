@@ -505,6 +505,20 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("the investor report counts by investor for Ralph and only counts in the shared report (FR-18, FR-26)");
 }
 
+{
+  const red = await import("@/lib/telemetry-redact");
+  const key = "fAm3n0g4BzPqtzzKPUGyX-R9q2QqQjEl".replace(/./g, (c, i) => (i % 2 ? c : "x"));
+  assert.equal(red.redactKeys(`/i/${key}`), "/i/[key]");
+  assert.equal(red.redactKeys(`/mcp/i/${key}?a=1`), "/mcp/i/[key]?a=1");
+  assert.equal(red.redactKeys(`RowKey='${key}'`), "RowKey='[key]'");
+  assert.equal(red.redactKeys(`/admin/contacts/${"a".repeat(64)}`), `/admin/contacts/${"a".repeat(64)}`, "a 64-character contact ID is left alone");
+  const span = { name: `GET /brief/${key}`, attributes: { "url.full": `https://www.spaarke.com/brief/${key}`, "http.method": "GET" } as Record<string, unknown> };
+  new red.RedactKeysSpanProcessor().onEnd(span);
+  assert.equal(span.name, "GET /brief/[key]");
+  assert.equal(span.attributes["url.full"], "https://www.spaarke.com/brief/[key]");
+  ok("link keys are blanked in telemetry span names and URLs (NFR-01)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
