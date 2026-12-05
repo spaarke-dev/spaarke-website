@@ -18,7 +18,7 @@ export default function Privacy() {
         />
 
         <div className="text-fg-mid mt-12 max-w-2xl space-y-6 text-base leading-relaxed">
-          <p className="text-fg-low text-sm">Last updated: 2026-11-23</p>
+          <p className="text-fg-low text-sm">Last updated: 2026-12-05</p>
 
           <p>
             This policy covers two related but distinct contexts: (1) the
@@ -495,6 +495,86 @@ export default function Privacy() {
             anything covered by privilege into the assistant. It is a way to
             explore published articles, not a secure channel, and its answers
             are general information rather than legal advice.
+          </p>
+
+          <h3
+            id="investor-pages"
+            className="text-fg font-display scroll-mt-32 text-lg font-medium"
+          >
+            Investor pages
+          </h3>
+          <p>
+            We invite some people to consider an investment in Spaarke. Each
+            invited investor gets a personal link to a private page with our
+            investor material. The page is not public, and search engines are
+            asked not to index it.
+          </p>
+          <p>
+            The page is linked to your contact record, described above. When
+            you use it, we add entries to that record: that you visited (at
+            most once a day), whether you watched the video, read the overview
+            or opened the deck, the answers you choose on the page, such as
+            whether the round fits you, and any meeting you book. If you add the
+            personal connector address to your own AI assistant, we note once a
+            day that it was used; what you ask your own assistant stays with
+            that assistant. Ralph Schroeder, our founder, and Spaarke team
+            members with administrative access can see these entries. We use
+            them to follow up with you and to learn which material is useful,
+            not for advertising.
+          </p>
+          <p>
+            If you share the page with a colleague, we keep the name and email
+            you give us so we can send them their own invitation, and we note
+            that it came from you. Every invitation carries a link to stop
+            further email from us.
+          </p>
+          <p>
+            These entries are kept like the rest of your contact record: no
+            more than three years, or until you ask us to delete them.
+          </p>
+
+          <h3
+            id="investor-assistant"
+            className="text-fg font-display scroll-mt-32 text-lg font-medium"
+          >
+            Investor assistant
+          </h3>
+          <p>
+            The investor page offers an AI assistant that answers questions
+            from our investor material. It differs from the article assistant
+            above in one important way: it is linked to you, and the page says
+            so above the box where you type.
+          </p>
+          <p>
+            What you type is sent to Anthropic&rsquo;s Claude models running in
+            Microsoft Foundry on Azure infrastructure in a United States data
+            region, inside our own tenant. Your questions are not used to train
+            foundation models.
+          </p>
+          <p>
+            We keep each question you ask and the answer you were given, with
+            the sources it cited and whether the assistant passed the question
+            to Ralph, on your contact record. Ralph and Spaarke team members
+            with administrative access can see them. We use them to answer what
+            the assistant could not, and to improve the material. They are
+            stored in Azure Table Storage in our tenant, in a United States
+            region, apart from the article assistant&rsquo;s records.
+          </p>
+          <p>
+            We delete the questions and answers 12 months after the funding
+            round they belong to closes. To have them deleted sooner, email{" "}
+            <a
+              href="mailto:privacy@spaarke.com"
+              className="text-cta-blue underline"
+            >
+              privacy@spaarke.com
+            </a>
+            . Deleting your contact record deletes them too.
+          </p>
+          <p>
+            The assistant answers from our own material. Its answers are not
+            investment, legal, or tax advice, and questions about valuation,
+            returns, terms, or whether the investment suits you go to Ralph.
           </p>
 
           {/* ============================================================ */}
