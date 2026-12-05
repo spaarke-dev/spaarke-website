@@ -215,7 +215,7 @@ export function SlotPicker({
           {activeDay ? dayLabel(activeDay, { weekday: "long", month: "long", day: "numeric" }) : "Times"}
         </h2>
         <p className="text-fg-low mt-1 text-sm">{durationMinutes} minute meeting, Microsoft Teams</p>
-        <div className={`mt-5 grid gap-2 ${compact && !split ? "grid-cols-3" : split ? "grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]" : "grid-cols-2 sm:grid-cols-3"}`} role="group" aria-label="Open times">
+        <div className={`mt-5 grid gap-2 ${compact && !split ? "grid-cols-3" : split ? "grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))]" : "grid-cols-2 sm:grid-cols-3"}`} role="group" aria-label="Open times">
           {times.map((iso) => {
             const isSelected = iso === selected;
             return (
@@ -225,7 +225,7 @@ export function SlotPicker({
                 aria-pressed={isSelected}
                 onClick={() => onSelect(iso)}
                 className={[
-                  "whitespace-nowrap rounded-full border px-3 py-2.5 text-sm font-medium transition-colors",
+                  `whitespace-nowrap rounded-full border py-2.5 font-medium transition-colors ${split ? "px-2 text-[13px]" : "px-3 text-sm"}`,
                   "focus-visible:ring-cta-blue focus-visible:outline-none focus-visible:ring-2",
                   isSelected
                     ? "border-cta-blue bg-cta-blue text-white"
