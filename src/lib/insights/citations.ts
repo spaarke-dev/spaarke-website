@@ -467,7 +467,9 @@ export function parseAnswer(raw: string): ParsedAnswer {
   // well as in the streaming path.
   const { safe } = holdPartialMarker(raw);
   const demotion = demoteQuotations(safe);
-  raw = demotion.text;
+  // The model sometimes opens a paragraph with [general] in single brackets.
+  // Read it as the [[general]] marker rather than show it to the reader.
+  raw = demotion.text.replace(/(^|\n)([ \t]*)\[general\](?!\])/g, "$1$2[[general]]");
 
   const citations = extractCitations(raw);
 
