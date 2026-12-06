@@ -1,7 +1,17 @@
 import { recordActivitySafe } from "@/lib/market/activity";
 import { getMember, saveMemberAnswers, setNotNow } from "@/lib/market/campaigns";
 import { dayKey, type InvestorAccess } from "@/lib/market/investor-access";
-import { FIT_LABELS, isFitAnswer, type FitAnswer } from "@/lib/market/investor-page";
+import {
+  FIT_LABELS,
+  HELP_LABELS,
+  isFitAnswer,
+  isHelpItem,
+  isTimingAnswer,
+  TIMING_LABELS,
+  type FitAnswer,
+  type HelpItem,
+  type TimingAnswer,
+} from "@/lib/market/investor-page";
 import { sha256 } from "@/lib/market/keys";
 import type { ActivityType } from "@/lib/market/types";
 
@@ -101,10 +111,44 @@ export async function answerFit(access: InvestorAccess, input: FitInput, now = n
   return true;
 }
 
-export function parseMoreInfo(body: unknown): string {
-  const text = cleanText((body as Record<string, unknown> | null)?.text, MORE_INFO_MAX, "the request");
-  if (!text) throw new ActionError("Say what you would like to know");
-  return text;
+export function parseTiming(body: unknown): TimingAnswer {
+  const v = (body as Record<string, unknown> | null)?.timing;
+  if (!isTimingAnswer(v)) throw new ActionError("Pick one of the answers");
+  return v;
+}
+
+/**
+ * When they expect to decide (step 2 of the fit card). The latest counts; the
+ * same answer again changes nothing. Returns whether it changed.
+ */
+export async function answerTiming(access: InvestorAccess, timing: TimingAnswer, now = new Date()): Promise<boolean> {
+  const m = (await getMember(access.campaign.slug, access.member.contactId)) ?? access.member;
+  if (m.timing === timing) return false;
+  await saveMemberAnswers(access.campaign.slug, m.contactId, { timing, timingAt: now.toISOString() }, now);
+  await recordActivitySafe({
+    ...base(access),
+    type: "investor.timing",
+    sourceId: `timing:${access.campaign.slug}:${m.contactId}:${sha256(`${timing}|${m.timingAt ?? ""}`).slice(0, 24)}`,
+    occurredAt: now,
+    subject: timing,
+    summary: TIMING_LABELS[timing],
+  });
+  return true;
+}
+
+/**
+ * A "more information" request: the items chosen on step 3 of the fit card
+ * and an optional note, or the note alone. Either is enough; the text Ralph
+ * reads names the items first.
+ */
+export function parseMoreInfo(body: unknown): { text: string; wants: HelpItem[] } {
+  const b = (body as Record<string, unknown> | null) ?? {};
+  const note = cleanText(b.text, MORE_INFO_MAX, "the request");
+  if (b.wants !== undefined && !Array.isArray(b.wants)) throw new ActionError("wants must be a list");
+  const wants = [...new Set(((b.wants as unknown[] | undefined) ?? []).filter(isHelpItem))];
+  if (!note && wants.length === 0) throw new ActionError("Choose what would help, or say what you would like to know");
+  const lead = wants.length ? `Would help: ${wants.map((w) => HELP_LABELS[w]).join(", ")}.` : "";
+  return { text: [lead, note].filter(Boolean).join("\n\n"), wants };
 }
 
 /** Ask for more information (FR-12). The same text twice adds nothing. Returns whether it wrote. */

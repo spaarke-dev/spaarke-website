@@ -26,6 +26,8 @@ Ralph found the progress column took a lot of room for little use, wanted the AI
 
 Second round of feedback the same day: the pane starts at its resting gap (no jump on the first scroll), the tags are one width and "Learn more" is "Brief", and a tagline under the welcome (admin text "Tagline"; the home page's category and lead when empty).
 
+Third request, approved the same day: the Fit section becomes one card with three steps (fit, timing, what would help), each saved as the investor moves on. `FitCard` replaces `FitForm` and `MoreInfoForm`; the answer lists sit in `investor-answers.ts` so the browser does not load server code; `/api/investor/timing` and `investor.timing` are new; the more-information route takes the chosen items; the pipeline row shows "Decides: …".
+
 ## Acceptance Criteria
 
 - [x] No progress column; the strip shows the step and its button, and "All steps" opens the list.

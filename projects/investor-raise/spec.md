@@ -142,8 +142,9 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
     - Saving logs `investor.fit` with the answer and note, and completes stage 5. The investor can change the answer; the latest counts and each change is logged.
     - "Possibly" shows the booking link straight away.
     - Acceptance: the answer shows on the contact and in the pipeline; changing it updates both.
+    - Revised at UAT (2026-12-05): the fit question is step 1 of a three-step card in the Fit section. Step 2, "When would you expect to decide?" (within a month, this quarter, later than that, not sure yet), logs `investor.timing` and shows in the pipeline; no alert. Step 3 is the more-information request (FR-12). Each step saves when the investor moves on, and each can be skipped. Amount and eligibility are not asked.
 12. **FR-12 More information and not right now.**
-    - "Ask for more information": a short form (up to 2,000 characters) that logs `investor.more_info` and completes stage 6 when Ralph marks it answered.
+    - "Ask for more information": step 3 of the fit card, "What would help you decide?": any of a call with Ralph, financials, the data room, customer references and a product demo, with an optional note (up to 2,000 characters). One of the two is needed. It logs `investor.more_info` and completes stage 6 when Ralph marks it answered.
     - "Not right now": an optional reason (up to 1,000 characters), logs `investor.not_now` and sets the member's "not right now" flag. "Pick up again" clears it and logs `investor.resumed`. Ralph can set or clear it in the admin area.
     - Phase 2 follow-up steps skip members marked "not right now".
     - Acceptance: setting the flag changes the timeline and stops step follow-ups; clearing it restores both.
@@ -323,6 +324,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Material | How does it get onto the site? | Texts in admin; deck and video uploaded by a local script (2026-12-05) | FR-22, FR-23 |
 | Shared inboxes | How does someone at contact@firm.com get in? | Their own work email; the same organization gets a link by email, any other needs approval; no personal email services on that form; the link shows only the request form; this release (2026-12-05) | FR-27 |
 | Page layout | The progress column takes too much room; how should the page read? | Progress as one line with "All steps"; section tags; At a glance replaces the round section; the AI pane open on the right and foldable; a smaller calendar with month arrows and a 60-day window (UAT, 2026-12-05) | FR-06, FR-09, FR-10, FR-22 |
+| Fit questions | Ask more qualifying questions? | Yes, a short three-step card: fit, timing, what would help; no amount or eligibility (UAT, 2026-12-05) | FR-11, FR-12 |
 
 ## Assumptions
 

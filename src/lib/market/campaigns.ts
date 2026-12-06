@@ -84,6 +84,9 @@ export type Member = {
   /** The latest "more information" request in full (FR-12); the log keeps a short summary. */
   moreInfoText?: string;
   moreInfoAt?: string;
+  /** When they expect to decide (investor raise FR-11, step 2 of the fit card). */
+  timing?: string;
+  timingAt?: string;
   /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
   sharedInbox?: SharedSetting;
   lastActivityAt?: string;
@@ -193,6 +196,8 @@ function memberFromEntity(e: MemberEntity): Member {
     fitAt: e.fitAt || undefined,
     moreInfoText: e.moreInfoText || undefined,
     moreInfoAt: e.moreInfoAt || undefined,
+    timing: e.timing || undefined,
+    timingAt: e.timingAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
@@ -389,7 +394,7 @@ export async function setNotNow(
 export async function saveMemberAnswers(
   slug: string,
   contactId: string,
-  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt">>,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt">>,
   now = new Date(),
 ): Promise<void> {
   const table = await getTable("members");
@@ -550,6 +555,8 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     fitAt: existing?.fitAt,
     moreInfoText: existing?.moreInfoText,
     moreInfoAt: existing?.moreInfoAt,
+    timing: existing?.timing,
+    timingAt: existing?.timingAt,
     sharedInbox: existing?.sharedInbox,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,

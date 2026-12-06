@@ -1,6 +1,6 @@
 import { listContactActivities } from "@/lib/market/activity";
 import type { Campaign, Member } from "@/lib/market/campaigns";
-import { isFitAnswer, type FitAnswer } from "@/lib/market/investor-page";
+import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-page";
 import { isMarkable, stageProgress, type Stage, type StageAudience, type StageTrigger } from "@/lib/market/stages";
 import { isSharedInbox } from "@/lib/market/shared-inbox";
 
@@ -34,6 +34,8 @@ export type MemberPipeline = {
   current: string;
   currentName: string;
   fit?: FitAnswer;
+  /** When they expect to decide, from step 2 of the fit card. */
+  timing?: TimingAnswer;
   notNow: boolean;
   /** A "more information" request whose stage is not done. */
   moreInfoOpen: boolean;
@@ -71,7 +73,7 @@ async function mapLimited<T, R>(items: readonly T[], fn: (item: T) => Promise<R>
 
 /** Pure: one member's place in the pipeline from their progress. */
 export function memberPipeline(
-  member: Pick<Member, "notNow" | "fitAnswer" | "moreInfoAt" | "referredBy">,
+  member: Pick<Member, "notNow" | "fitAnswer" | "moreInfoAt" | "referredBy"> & Partial<Pick<Member, "timing">>,
   progress: ReturnType<typeof stageProgress>,
   sharedInbox = false,
 ): MemberPipeline {
@@ -81,6 +83,7 @@ export function memberPipeline(
     current: open?.stage.id ?? DONE,
     currentName: open?.stage.name ?? "Done",
     fit: isFitAnswer(member.fitAnswer) ? member.fitAnswer : undefined,
+    timing: isTimingAnswer(member.timing) ? member.timing : undefined,
     notNow: Boolean(member.notNow),
     // stageProgress reopens the stage when a request is newer than its answered mark.
     moreInfoOpen: Boolean(member.moreInfoAt) && Boolean(moreInfo) && !moreInfo!.done,

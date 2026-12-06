@@ -28,8 +28,7 @@ import { AiPane } from "@/components/investor/AiPane";
 import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
 import { ReadTracker } from "@/components/investor/ReadTracker";
-import { FitForm } from "@/components/investor/FitForm";
-import { MoreInfoForm } from "@/components/investor/MoreInfoForm";
+import { FitCard } from "@/components/investor/FitCard";
 import { Markdown } from "@/components/investor/Markdown";
 import { SignOut } from "@/components/investor/SignOut";
 import { PhoneBar } from "@/components/investor/PhoneBar";
@@ -465,10 +464,14 @@ export default async function InvestorPage({
                 Is it a fit?
               </h2>
               <p className="text-fg-mid mt-3 max-w-2xl text-[17px] leading-relaxed">
-                Tell Ralph where the round sits for you, or ask for more.
+                Three short questions for Ralph. Each answer is saved as you go,
+                and you can change it at any time.
               </p>
-              <FitForm initial={view.fit} />
-              <MoreInfoForm sentBefore={view.moreInfoSent} />
+              <FitCard
+                fit={view.fit}
+                timing={view.timing}
+                sentBefore={view.moreInfoSent}
+              />
             </section>
           )}
 

@@ -36,7 +36,7 @@ import { StageMarks } from "@/components/admin/StageMarks";
 import { AccessRequestActions, SharedInboxToggle } from "@/components/admin/SharedInbox";
 import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
-import { FIT_ANSWERS } from "@/lib/market/investor-page";
+import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
 
 export const dynamic = "force-dynamic";
 
@@ -126,6 +126,7 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
           <span className="flex flex-wrap gap-1">
             {m.sharedInbox ? <Badge tone="neutral">Shared inbox</Badge> : null}
             {m.fit ? <Badge tone={m.fit === "no" ? "neutral" : "blue"}>{FIT_SHORT[m.fit]}</Badge> : null}
+            {m.timing ? <Badge tone="neutral">Decides: {TIMING_LABELS[m.timing].toLowerCase()}</Badge> : null}
             {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
             {m.moreInfoOpen ? <Badge tone="amber">More info asked</Badge> : null}
           </span>

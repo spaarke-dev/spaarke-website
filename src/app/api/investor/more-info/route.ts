@@ -5,12 +5,15 @@ import { ActionError, parseMoreInfo, requestMoreInfo } from "@/lib/market/invest
 
 export const dynamic = "force-dynamic";
 
-/** Ask for more information (investor raise FR-12). Body: `{ text }`. */
+/**
+ * Ask for more information (investor raise FR-12), step 3 of the fit card.
+ * Body: `{ wants?: ["call" | "financials" | "data_room" | "references" | "demo"], text? }`; one of them is needed.
+ */
 export async function POST(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "more", perMinute: 5 });
   if (ctx instanceof NextResponse) return ctx;
   try {
-    const text = parseMoreInfo(ctx.body);
+    const { text } = parseMoreInfo(ctx.body);
     const sent = await requestMoreInfo(ctx.access, text);
     if (sent) {
       await sendInvestorAlert({ event: "more_info", campaignSlug: ctx.access.campaign.slug, contactId: ctx.access.member.contactId, detail: text });

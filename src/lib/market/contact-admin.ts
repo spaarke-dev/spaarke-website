@@ -413,6 +413,8 @@ export async function mergeContacts(
           "fitAt",
           "moreInfoText",
           "moreInfoAt",
+          "timing",
+          "timingAt",
         ]) {
           if (!existing[f] && m[f]) fill[f] = m[f];
         }

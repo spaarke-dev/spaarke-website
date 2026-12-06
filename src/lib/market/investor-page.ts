@@ -12,17 +12,21 @@ import type { Activity } from "@/lib/market/types";
  * derived from the log on each request; nothing here is stored.
  */
 
-export const FIT_ANSWERS = ["yes", "possibly", "no"] as const;
-export type FitAnswer = (typeof FIT_ANSWERS)[number];
-export const FIT_LABELS: Record<FitAnswer, string> = {
-  yes: "Yes, it fits",
-  possibly: "Possibly, I'd like to talk it through",
-  no: "Not at this level",
-};
-
-export function isFitAnswer(value: unknown): value is FitAnswer {
-  return typeof value === "string" && (FIT_ANSWERS as readonly string[]).includes(value);
-}
+export {
+  FIT_ANSWERS,
+  FIT_LABELS,
+  HELP_ITEMS,
+  HELP_LABELS,
+  isFitAnswer,
+  isHelpItem,
+  isTimingAnswer,
+  TIMING_ANSWERS,
+  TIMING_LABELS,
+  type FitAnswer,
+  type HelpItem,
+  type TimingAnswer,
+} from "@/lib/market/investor-answers";
+import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-answers";
 
 /** What the "Your next step" box offers for the current stage. */
 export const STAGE_ACTIONS: Partial<Record<StageTrigger, { cta: string; href: string }>> = {
@@ -61,6 +65,7 @@ export type InvestorView = {
   stepsDone: number;
   notNow?: { at?: string; reason?: string };
   fit?: { answer: FitAnswer; note?: string; at: string };
+  timing?: TimingAnswer;
   moreInfoSent: number;
   material: Record<MaterialName, MaterialText>;
   questions: string[];
@@ -118,6 +123,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
       member.fitAnswer && isFitAnswer(member.fitAnswer)
         ? { answer: member.fitAnswer, note: member.fitNote, at: member.fitAt ?? "" }
         : latestFit(activities, campaign.slug),
+    timing: isTimingAnswer(member.timing) ? member.timing : undefined,
     moreInfoSent: activities.filter((a) => a.type === "investor.more_info" && a.campaignSlug === campaign.slug).length,
     material,
     questions: suggestedQuestions(material),

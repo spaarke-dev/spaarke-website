@@ -75,6 +75,7 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "investor.deck": "Opened the deck",
   "investor.chat": "Asked the AI assistant",
   "investor.fit": "Answered the fit question",
+  "investor.timing": "Said when they would decide",
   "investor.more_info": "Asked for more information",
   "investor.not_now": "Said not right now",
   "investor.resumed": "Came back after not right now",

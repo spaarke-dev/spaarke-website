@@ -63,6 +63,7 @@ export const ACTIVITY_TYPES = [
   "investor.deck",
   "investor.chat",
   "investor.fit",
+  "investor.timing",
   "investor.more_info",
   "investor.not_now",
   "investor.resumed",

@@ -77,6 +77,7 @@ const STAGE_OF: Partial<Record<ActivityType, MemberStage>> = {
   "investor.resumed": "engaged",
   "investor.connector": "engaged",
   "investor.fit": "replied",
+  "investor.timing": "replied",
   "investor.more_info": "replied",
   "investor.not_now": "replied",
 };

@@ -404,7 +404,14 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   assert.throws(() => actions.parseFit({ answer: "no", note: 5 }), /must be text/);
   assert.throws(() => actions.parseFit({ answer: "no", note: "x".repeat(1001) }), /1,000/);
   assert.throws(() => actions.parseMoreInfo({ text: "   " }), /would like/);
-  assert.equal(actions.parseMoreInfo({ text: " data room " }), "data room");
+  assert.equal(actions.parseMoreInfo({ text: " data room " }).text, "data room");
+  const chosen = actions.parseMoreInfo({ wants: ["financials", "call", "bogus", "call"], text: "By Friday." });
+  assert.deepEqual(chosen.wants, ["financials", "call"], "unknown items drop out and repeats collapse");
+  assert.equal(chosen.text, "Would help: Financials, A call with Ralph.\n\nBy Friday.");
+  assert.equal(actions.parseMoreInfo({ wants: ["demo"] }).text, "Would help: A product demo.", "the items alone are enough");
+  assert.throws(() => actions.parseMoreInfo({ wants: "demo" }), /list/);
+  assert.equal(actions.parseTiming({ timing: "quarter" }), "quarter");
+  assert.throws(() => actions.parseTiming({ timing: "someday" }), /Pick/);
   assert.equal(actions.parseNotNow({}), "");
   assert.equal(actions.isPageEvent("deck"), true);
   assert.equal(actions.isPageEvent("toString"), false, "only own keys count as events");
@@ -970,6 +977,14 @@ async function newContact(local: string) {
   assert.equal(m.fitAnswer, "possibly");
   assert.equal(m.fitNote, "talk first");
 
+  assert.equal(await actions.answerTiming(a, "quarter", d1), true);
+  assert.equal(await actions.answerTiming(a, "quarter", d1), false, "the same timing again changes nothing");
+  assert.equal(await actions.answerTiming(a, "month", new Date("2026-04-06T10:00:00.000Z")), true);
+  const timings = await mine("investor.timing");
+  assert.equal(timings.length, 2);
+  assert.equal(timings.find((t) => t.subject === "month")?.summary, "Within a month");
+  assert.equal((await camp.getMember(slug, pat.id))!.timing, "month");
+
   const long = "Please send the data room. ".repeat(40).trim();
   assert.equal(await actions.requestMoreInfo(a, long, d1), true);
   assert.equal(await actions.requestMoreInfo(a, long, d1), false, "the same request twice adds nothing");
@@ -989,6 +1004,7 @@ async function newContact(local: string) {
   view = await page.loadInvestorView((await access.accessForKey(key))!);
   assert.equal(view.fit?.answer, "possibly");
   assert.equal(view.moreInfoSent, 1);
+  assert.equal(view.timing, "month", "the page shows the latest timing");
   assert.equal(view.notNow, undefined);
   assert.ok(view.steps.find((s) => s.trigger === "content_viewed")!.done, "viewing the deck completes the content step");
   assert.ok(view.steps.find((s) => s.trigger === "fit_answered")!.done);
