@@ -25,7 +25,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 |---|---|
 | 001 Calendar access spike and Exchange step | A note in `notes/calendar-spike.md` that answers, against Ralph's mailbox with the existing app: does `calendarView/delta` work app-only within a date window; how a rolling 30-back, 90-ahead window is kept when the delta window is fixed at its first call; what a canceled, moved and private event looks like in the delta; and which field matches a `/meet` booking's event ID. Plus the `Application Calendars.Read` command for contactus@ in `docs/market-access-mailboxes.md`, which Ralph runs. |
 
-**Milestone M0:** the calendar read design is settled, and Ralph has run the Exchange step for contactus@.
+**Milestone M0 (done):** the calendar read design is settled, and Ralph has run the Exchange step for contactus@.
 
 ### Phase 1: Target lists (tasks 010 to 011)
 
@@ -34,7 +34,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 | 010 Target list import | `src/lib/market/target-import.ts`: column mapping with the target fields, row checks, preview, and the run, through the phase 1 contact resolution and `addMember`. The import page gets a "Target list" choice next to "LinkedIn leads", with a new or existing campaign and visibility. Reuses `csv.ts`. |
 | 011 Add contact | An "Add contact" form on `/admin/contacts` and `POST /api/admin/contacts`: resolution, the "already a contact" answer with its link, and the "Added by hand" first activity. |
 
-**Milestone M1:** a made-up target list imports into a new campaign in the Check tables, a second import adds nothing, and one person added by hand shows in the list. Covers FR-01 and FR-02.
+**Milestone M1 (done):** a made-up target list imports into a new campaign in the Check tables, a second import adds nothing, and one person added by hand shows in the list. Covers FR-01 and FR-02.
 
 ### Phase 2: Codes, briefs and links (tasks 020 to 022)
 
@@ -44,7 +44,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 | 021 Campaign brief | Write, update and switch off `PrivateBriefs` rows in `src/lib/private-brief.ts`; one random key for each coded member; the brief editor and on/off switch on the campaign page. The text never leaves Table Storage. |
 | 022 Links and export | The links table on the campaign page (brief, Ask AI for each provider, tagged site link) and "Export links" as a CSV built in the browser. |
 
-**Milestone M2:** in the Check tables, a coded campaign's export opens with one row per member; a brief read and an Ask AI click from it count for the right member; turning the briefs off makes the link answer 404. Covers FR-03 to FR-05 and success criteria 1 and 2.
+**Milestone M2 (done):** in the Check tables, a coded campaign's export opens with one row per member; a brief read and an Ask AI click from it count for the right member; turning the briefs off makes the link answer 404. Covers FR-03 to FR-05 and success criteria 1 and 2.
 
 ### Phase 3: Calendar (tasks 030 to 032)
 
@@ -54,7 +54,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 | 031 Calendar entries in the sync | `src/lib/market/calendar-sync.ts`: booked, moved, canceled and held entries for events with a known contact; private events; the `/meet` skip; run inside the mail sync's time budget. |
 | 032 Meetings in results | `calendar.held` counts toward the `meeting` stage; booked and moved do not. Timeline icons and labels for the four new types. |
 
-**Milestone M3:** a test meeting from Ralph's calendar and one from contactus@ show booked, then held, on the contact, and the campaign funnel changes only once held. Covers FR-06 to FR-08 and success criterion 3.
+**Milestone M3 (done):** a test meeting from Ralph's calendar and one from contactus@ show booked, then held, on the contact, and the campaign funnel changes only once held. Covers FR-06 to FR-08 and success criterion 3.
 
 ### Phase 4: Follow-up steps (tasks 040 to 042)
 
@@ -64,7 +64,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 | 041 Daily follow-up job | `src/lib/market/step-run.ts`: which members each step applies to today, the 7-day catch-up, the stop rules, and one follow-up per member and step through `MaStepRuns`; `POST /api/market/followups/run` behind the sync token. |
 | 042 Job schedule and Write in Outlook | `.github/workflows/followup-steps.yml` at 11:00 UTC and on demand; the "Write in Outlook" link on every open follow-up, on the contact and the campaign. |
 
-**Milestone M4:** a "7 days after first email, no reply" step creates follow-ups for exactly the members still at `sent`, and a second run that day creates none; "Write in Outlook" opens a message with the subject filled in. Covers FR-09 to FR-12 and success criteria 4 and 5.
+**Milestone M4 (done):** a "7 days after first email, no reply" step creates follow-ups for exactly the members still at `sent`, and a second run that day creates none; "Write in Outlook" opens a message with the subject filled in. Covers FR-09 to FR-12 and success criteria 4 and 5.
 
 ### Phase 5: Health (tasks 050 to 051, then 090)
 
@@ -74,7 +74,7 @@ Every PR merges dark for visitors. New admin features sit behind the `admin` rol
 | 051 Secret expiry warning | `MEET_GRAPH_SECRET_EXPIRES` read by the morning report, with a warning 30 days ahead and "unknown" without it; the setting added to the rotation steps in the setup guide. |
 | 090 Wrap-up | Every success criterion verified, the privacy search rerun, the Lighthouse and axe pass, lessons in `notes/`. The README and milestones are marked complete only after Ralph's final checks. |
 
-**Milestone M5:** success criteria 6 and 7, and the project closes once Ralph has done his checks.
+**Milestone M5 (done):** success criteria 6 and 7, and the project closes once Ralph has done his checks.
 
 ## Dependencies between tasks
 
