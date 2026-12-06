@@ -13,11 +13,11 @@ On a fresh install of main (`5036fa4`):
 | `npm run sms:check` | 193 passed, 0 failed |
 | `npm run meet:check` | 30 passed |
 | ESLint on the SMS and /meet code (`src/lib/sms`, `src/app/api/sms`, `src/app/sms`, `src/app/api/meet`, `src/lib/meet`, `scripts/check-sms.mts`) | No problems |
-| `npm run typecheck` | One error, in `src/lib/corpus.ts` (the article index data lacks `indexSummary`); none in this project's code |
+| `npm run typecheck` | Clean. A first run on a fresh install fails in `src/lib/corpus.ts` until the generated article index is built (`npm run dev` and the build do that); that is not a fault on main |
 | `npm run lint` (whole repo) | 12 errors and 25 warnings, none in this project's files |
 | `npm run voice:lint` on this project's changed files | Clean |
 
-The two repo-wide failures belong to other work on main and are worth a
+The repo-wide lint errors belong to other work on main and are worth a
 look on their own.
 
 ## Lighthouse
@@ -36,7 +36,7 @@ What held the scores back:
 
 | Finding | Page | Whose it is |
 |---|---|---|
-| Link color contrast: the `text-cta-blue` links on the dark section (terms, privacy, the `sms:` link, the opt-in image, /meet, the email address) | /sms | This project; a small fix to the link color on /sms |
+| Link color contrast: the `text-cta-blue` links on the dark section (terms, privacy, the `sms:` link, the opt-in image, /meet, the email address) | /sms | This project. Fixed 2026-12-06: the links use `text-cta-blue-light` (#82A5EB), 8.0:1 on the page background |
 | Touch target size: the dismiss button and link in the site-wide announcement bar | Both | The announcement bar, not this project |
 | Layout shift 0.231 on mobile (good is under 0.1) | /meet | Most likely the booking calendar filling in after the page renders; the source was not traced |
 
