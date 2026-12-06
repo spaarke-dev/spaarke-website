@@ -36,7 +36,7 @@ script signs itself.
 | 003 | Create the secrets in Key Vault and the SWA settings, with `SMS_MODE` left unset | Claude, owner approves |
 | 004 | Counsel review of the Compliance section | Owner and counsel |
 
-Milestone: spec signed off; account and settings ready; counsel engaged.
+Milestone (met 2026-12-06): spec signed off; account and settings ready; counsel engaged.
 
 ### Phase 1: Core library (no network, no storage)
 
@@ -46,7 +46,7 @@ Milestone: spec signed off; account and settings ready; counsel engaged.
 | 011 | SMS link token in `src/lib/meet/tokens.ts`; `phone-hash.ts` |
 | 012 | `scripts/check-sms.mts` and `npm run sms:check`: signatures, keywords, tokens, reply length and GSM-7 |
 
-Milestone: `npm run sms:check` passes every offline case, including Twilio's
+Milestone (met): `npm run sms:check` passes every offline case, including Twilio's
 documented signature example.
 
 ### Phase 2: Storage and the webhook
@@ -57,7 +57,7 @@ documented signature example.
 | 021 | `POST /api/sms/inbound`: the FR-03 pipeline, keyword handling, TwiML replies, telemetry |
 | 022 | Rate limits, the site-wide caps and their email alert; route cases in the check script |
 
-Milestone: against a local server, one signed MEET gets one reply, a repeat
+Milestone (met): against a local server, one signed MEET gets one reply, a repeat
 `MessageSid` gets none, STOP silences the sender, and each limit holds at its
 edge.
 
@@ -69,7 +69,7 @@ edge.
 | 031 | Graph mode: the token travels with the booking; `smsConversationId` on the booking; the team email line |
 | 032 | `/meet` footer line, `docs/text-to-meet.md`, `.env.local.example` |
 
-Milestone: a link from a local MEET reply opens `/meet` with the welcome
+Milestone (met): a link from a local MEET reply opens `/meet` with the welcome
 line, and a local test booking through it shows `booked` on the conversation.
 
 ### Phase 4: Ship and go live
@@ -81,7 +81,7 @@ line, and a local test booking through it shows `booked` on the conversation.
 | 042 | `/go/more-info-2` and the card copy, when the next card goes to print | 041 and a print date |
 | 090 | Project wrap-up | 041 |
 
-Milestone: success criteria 1 to 8 in the spec are all ticked.
+Milestone (met 2026-12-06): success criteria 1 to 8 in the spec are all ticked.
 
 ## Dependencies
 
