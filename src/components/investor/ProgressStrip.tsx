@@ -98,7 +98,13 @@ export function ProgressStrip({
                 <span className="text-fg-mid">
                   Step {currentN} of {total}:
                 </span>{" "}
-                <span className="font-semibold">{current.name}</span>
+                {!notNow && next?.href ? (
+                  <a href={next.href} className="font-semibold underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
+                    {current.name}
+                  </a>
+                ) : (
+                  <span className="font-semibold">{current.name}</span>
+                )}
               </>
             ) : (
               <span className="text-fg-mid">You&rsquo;re all set. Ralph will follow up on next steps.</span>
@@ -106,11 +112,6 @@ export function ProgressStrip({
           </p>
         </div>
         <div className="flex items-center gap-4">
-          {!notNow && next?.cta && next.href && (
-            <a href={next.href} className="inline-flex min-h-10 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white hover:bg-[#3F5FD9]">
-              {next.cta} <span aria-hidden="true">&nbsp;→</span>
-            </a>
-          )}
           {notNow && (
             <button
               type="button"
@@ -137,27 +138,33 @@ export function ProgressStrip({
       </div>
 
       <div id={`${id}-steps`} hidden={!open} className="border-line mt-4 border-t pt-4">
-        <ol className="grid gap-x-4 gap-y-1 @xl:grid-cols-2 @4xl:grid-cols-4">
-          {steps.map((s) => (
-            <li key={s.id} className={`flex gap-3 rounded-xl px-3 py-2 ${s.current ? "bg-[#4060DC]/[0.07]" : ""}`} aria-current={s.current ? "step" : undefined}>
-              <Dot step={s} />
-              <div className="min-w-0 flex-1 pt-[2px]">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <p className={`text-[15px] ${s.current ? "font-semibold" : s.done ? "font-medium" : "text-fg-mid"}`}>
+        {/* One phase per row across the full width: name, what it involves, then its date or, for the current phase, its action. */}
+        <ol className="flex flex-col gap-1">
+          {steps.map((s) => {
+            const action = s.current && !notNow && next?.cta && next.href ? next : null;
+            return (
+              <li key={s.id} className={`flex gap-3 rounded-xl px-3 py-2.5 ${s.current ? "bg-[#4060DC]/[0.07]" : ""}`} aria-current={s.current ? "step" : undefined}>
+                <Dot step={s} />
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-[2px] @2xl:flex-row @2xl:items-baseline @2xl:gap-6">
+                  <p className={`text-[15px] @2xl:w-48 @2xl:shrink-0 ${s.current ? "font-semibold" : s.done ? "font-medium" : "text-fg-mid"}`}>
                     {s.name}
                     <span className="sr-only">{s.done ? ", done" : s.current ? ", your next step" : ", not yet"}</span>
                   </p>
-                  {s.done && s.at && (
+                  {s.text && <p className={`min-w-0 flex-1 text-sm leading-relaxed ${s.current ? "text-fg-mid" : "text-fg-low"}`}>{s.text}</p>}
+                  {action ? (
+                    <a href={action.href} className="text-cta-blue shrink-0 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline">
+                      {action.cta} <span aria-hidden="true">→</span>
+                    </a>
+                  ) : s.done && s.at ? (
                     // The server formats in UTC and the browser in its own zone; near midnight they differ.
-                    <p className="text-fg-low text-[13px]" suppressHydrationWarning>
+                    <p className="text-fg-low shrink-0 text-[13px]" suppressHydrationWarning>
                       {dateLabel(s.at)}
                     </p>
-                  )}
+                  ) : null}
                 </div>
-                {s.text && <p className={`mt-0.5 text-sm leading-relaxed ${s.current ? "text-fg-mid" : "text-fg-low"}`}>{s.text}</p>}
-              </div>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ol>
 
         {!notNow && (
