@@ -81,7 +81,7 @@ export function ProgressStrip({
   }
 
   return (
-    <section id="progress" aria-labelledby={`${id}-h`} className="border-line rounded-2xl border bg-white px-5 py-4 sm:px-6">
+    <section id="progress" aria-labelledby={`${id}-h`} className="border-line @container rounded-2xl border bg-white px-5 py-4 sm:px-6">
       <h2 id={`${id}-h`} className="sr-only">
         Your progress
       </h2>
@@ -137,7 +137,7 @@ export function ProgressStrip({
       </div>
 
       <div id={`${id}-steps`} hidden={!open} className="border-line mt-4 border-t pt-4">
-        <ol className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+        <ol className="grid gap-x-4 gap-y-1 @xl:grid-cols-2 @4xl:grid-cols-4">
           {steps.map((s) => (
             <li key={s.id} className={`flex gap-3 rounded-xl px-3 py-2 ${s.current ? "bg-[#4060DC]/[0.07]" : ""}`} aria-current={s.current ? "step" : undefined}>
               <Dot step={s} />
