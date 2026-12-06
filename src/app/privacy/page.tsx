@@ -28,7 +28,7 @@ export default function Privacy() {
             <strong className="text-fg font-medium">customer data</strong> when
             you use the Spaarke platform as a paying customer or early-access
             partner. Our{" "}
-            <a href="/terms" className="text-cta-blue underline">
+            <a href="/terms" className="text-cta-blue-light underline">
               Terms of Service
             </a>{" "}
             also apply to platform use.
@@ -50,7 +50,7 @@ export default function Privacy() {
             behavioral profiles, or sell visitor data. We set no analytics or
             advertising cookies, which is why the site has no cookie banner. The
             only cookies are the ones described under{" "}
-            <a href="#cookies" className="text-cta-blue underline">
+            <a href="#cookies" className="text-cta-blue-light underline">
               Cookies
             </a>
             , which the site needs to work.
@@ -88,7 +88,7 @@ export default function Privacy() {
                       href="https://plausible.io/data-policy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cta-blue underline"
+                      className="text-cta-blue-light underline"
                     >
                       Link
                     </a>
@@ -105,7 +105,7 @@ export default function Privacy() {
                       href="https://learn.microsoft.com/en-us/clarity/setup-and-installation/cookie-consent"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cta-blue underline"
+                      className="text-cta-blue-light underline"
                     >
                       Link
                     </a>
@@ -122,7 +122,7 @@ export default function Privacy() {
                       href="https://learn.microsoft.com/en-us/azure/azure-monitor/app/data-retention-privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cta-blue underline"
+                      className="text-cta-blue-light underline"
                     >
                       Link
                     </a>
@@ -139,7 +139,7 @@ export default function Privacy() {
                       href="https://policies.google.com/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cta-blue underline"
+                      className="text-cta-blue-light underline"
                     >
                       Link
                     </a>
@@ -157,7 +157,7 @@ export default function Privacy() {
                       href="https://www.twilio.com/en-us/legal/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-cta-blue underline"
+                      className="text-cta-blue-light underline"
                     >
                       Link
                     </a>
@@ -288,7 +288,7 @@ export default function Privacy() {
           </h3>
           <p>
             If you text MEET to our booking number (see{" "}
-            <a href="/sms" className="text-cta-blue underline">
+            <a href="/sms" className="text-cta-blue-light underline">
               Text MEET to book a meeting
             </a>
             ), our messaging provider, Twilio, receives your phone number and
@@ -304,7 +304,7 @@ export default function Privacy() {
               href="https://www.twilio.com/en-us/legal/privacy"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               Twilio Privacy Notice
             </a>
@@ -325,7 +325,7 @@ export default function Privacy() {
               href="https://www.linkedin.com/legal/privacy-policy"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               LinkedIn Privacy Policy
             </a>
@@ -355,7 +355,7 @@ export default function Privacy() {
             you can also opt out by writing to{" "}
             <a
               href="mailto:privacy@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               privacy@spaarke.com
             </a>
@@ -434,7 +434,7 @@ export default function Privacy() {
             To have your record deleted, email{" "}
             <a
               href="mailto:privacy@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               privacy@spaarke.com
             </a>
@@ -579,7 +579,7 @@ export default function Privacy() {
             regimes can request our standard Data Processing Addendum at{" "}
             <a
               href="mailto:privacy@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               privacy@spaarke.com
             </a>
@@ -655,16 +655,16 @@ export default function Privacy() {
               Email{" "}
               <a
                 href="mailto:privacy@spaarke.com"
-                className="text-cta-blue underline"
+                className="text-cta-blue-light underline"
               >
                 privacy@spaarke.com
               </a>{" "}
               for data deletion requests (see{" "}
-              <a href="#contact-records" className="text-cta-blue underline">
+              <a href="#contact-records" className="text-cta-blue-light underline">
                 Contact and activity records
               </a>
               ), DPA requests, or any privacy questions, or use our{" "}
-              <a href="/contact" className="text-cta-blue underline">
+              <a href="/contact" className="text-cta-blue-light underline">
                 contact form
               </a>
               .

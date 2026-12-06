@@ -164,14 +164,14 @@ export default function DesignPartners() {
                   How an engagement runs:{" "}
                   <Link
                     href="/why-spaarke/the-spaarke-method"
-                    className="text-cta-blue underline"
+                    className="text-cta-blue-light underline"
                   >
                     The Spaarke Method
                   </Link>
                 </p>
                 <p>
                   Have a question first?{" "}
-                  <Link href="/contact" className="text-cta-blue underline">
+                  <Link href="/contact" className="text-cta-blue-light underline">
                     Contact us
                   </Link>{" "}
                   instead.

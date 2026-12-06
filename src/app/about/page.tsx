@@ -160,11 +160,11 @@ export default function About() {
           <p>
             If you are exploring Legal Operations Intelligence for your team,
             we would like to talk.{" "}
-            <Link href="/access-request" className="text-cta-blue underline">
+            <Link href="/access-request" className="text-cta-blue-light underline">
               Request early access
             </Link>{" "}
             or{" "}
-            <Link href="/contact" className="text-cta-blue underline">
+            <Link href="/contact" className="text-cta-blue-light underline">
               get in touch
             </Link>
             .
@@ -191,7 +191,7 @@ export default function About() {
             ideas, or media requests, please email{" "}
             <a
               href="mailto:contactus@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               contactus@spaarke.com
             </a>
