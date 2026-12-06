@@ -531,9 +531,16 @@ export default function Privacy() {
           <p>
             If an invitation reached you through an inbox your firm shares, the
             page asks for your name and work email so we can send you your own
-            link. We keep that request, and whether we approved it, for 90
-            days. If we approve it, you get a contact record like any other
-            invitee.
+            link. If you ask for access on the investor sign-in page, we ask
+            for your name and email, and you may add your firm and a note. We
+            keep either request, and whether we approved it, for 90 days. If
+            we approve it, you get a contact record like any other invitee.
+          </p>
+          <p>
+            When you ask the sign-in page to email you a link, we send a
+            message to the address you give. If it has no access, we keep only
+            a scrambled form of the address (a hash) for two days, so we do not
+            email it more than once a day.
           </p>
           <p>
             These entries are kept like the rest of your contact record: no
