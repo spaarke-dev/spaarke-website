@@ -7,7 +7,7 @@
 
 | ID | Task | Phase | Depends on | Est. | Status |
 |---|---|---|---|---|---|
-| 001 | [Owner decisions and spec sign-off](001-owner-decisions.md) | 0 | none | 1h | not-started (owner) |
+| 001 | [Owner decisions and spec sign-off](001-owner-decisions.md) | 0 | none | 1h | completed |
 | 002 | [Twilio account and Messaging Service](002-twilio-account-setup.md) | 0 | none | 1h | completed |
 | 003 | [Secrets and app settings](003-secrets-and-settings.md) | 0 | none | 1h | completed |
 | 004 | [Counsel review](004-counsel-review.md) | 0 | none | external | completed (approved 2026-11-23) |
@@ -24,7 +24,7 @@
 | 041 | [Go live](041-go-live.md) | 4 | 040, 002, 003, 004 | 2h | completed |
 | 043 | [Retention cleanup](043-retention-cleanup.md) | 4 | 004 | 3h | completed |
 | 042 | [Next card placement](042-next-card-placement.md) | 4 | 041 | 0.5h | deferred (print date) |
-| 090 | [Project wrap-up](090-project-wrap-up.md) | 4 | 041 | 2h | not-started |
+| 090 | [Project wrap-up](090-project-wrap-up.md) | 4 | 041 | 2h | completed |
 
 **18 tasks: about 30 hours of build, plus owner and counsel time.**
 

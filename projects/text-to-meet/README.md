@@ -1,9 +1,9 @@
 # Text to Meet
 
-> **Status:** In progress. Planned 2026-11-20. The /sms terms page, the
-> privacy policy "Text messages" section, and the opt-in image are live
-> (PRs #145 and #166). Toll-Free Verification was resubmitted 2026-11-19 and
-> is in review. The webhook is not built.
+> **Status:** Complete, 2026-12-06. Live since 2026-12-03. Results are in
+> [notes/go-live.md](notes/go-live.md) and [notes/wrap-up.md](notes/wrap-up.md),
+> and lessons in [notes/lessons-learned.md](notes/lessons-learned.md). Task
+> 042 (the next postcard) waits for a print date.
 
 A person texts MEET to Spaarke's toll-free number and gets one reply: a
 signed link to `/meet` that ties a booking back to the text. The site never

@@ -1,6 +1,6 @@
 # Text to Meet: AI Implementation Specification
 
-> **Status**: Draft for owner sign-off. The Twilio toll-free number is bought and in Toll-Free Verification (owner, 2026-11-13).
+> **Status**: Signed off by the owner, 2026-12-06. Live since 2026-12-03 (see [notes/go-live.md](notes/go-live.md)).
 > **Created**: 2026-11-13
 > **Source**: Task brief from the /meet session (2026-11-13): inbound-first "Text MEET to <number>", building on the /meet Graph booking work in PR #142
 
@@ -44,7 +44,7 @@ every exchange; the site sends nothing a person did not ask for.
 - More than one number, short codes, MMS, and numbers outside the US and
   Canada.
 - Writing texts or senders to the CRM, Dataverse, or the BFF.
-- Showing the phone number to the team. See Unresolved Questions.
+- Showing the phone number to the team. The owner said no for now (2026-12-06).
 - Azure Communication Services. See Provider Choice.
 
 ### Affected Areas
@@ -543,7 +543,8 @@ it carries the same never-404 rule.
   `twilio` package.
 
 ## Success Criteria
-1. [ ] Spec signed off by the owner. Verify by: sign-off on this branch.
+1. [x] Spec signed off by the owner. Verify by: sign-off on this branch.
+   Signed off 2026-12-06, with the answers under Unresolved Questions.
 2. [x] Counsel has approved the Compliance section. Verify by: the counsel
        checklist ticked.
 3. [x] The toll-free number is Verified. Verify by: Twilio console status.
@@ -558,8 +559,11 @@ it carries the same never-404 rule.
        search after the live test.
    Results: [notes/go-live.md](notes/go-live.md). MEET while opted out was
    not sent live; it is covered by `sms:check` and Advanced Opt-Out.
-8. [ ] `npm run typecheck`, `npm run lint`, `npm run sms:check`, and
+8. [x] `npm run typecheck`, `npm run lint`, `npm run sms:check`, and
        `npm run voice:lint` on changed copy pass. Verify by: CI and local.
+   Checked 2026-12-06 on main: `sms:check` 193 and `meet:check` 30 pass;
+   lint and typecheck are clean on the SMS and /meet code. The repo-wide
+   runs fail on files outside this project (see notes/wrap-up.md).
 
 ## Dependencies
 
@@ -590,6 +594,8 @@ it carries the same never-404 rule.
 | Booking in SMS | Choose a slot by text? | A possible later phase, not this one | The text carries a link to /meet |
 | Phone storage | Keep the number? | Hashed or stored per the privacy policy | Keyed hash only (FR-13) |
 | Provider | ACS or Twilio? | Verify against current docs | Twilio, toll-free; ACS is closed to new SMS customers |
+| Phone number for the team | Show the number so the team can call or text back? | No for now (2026-12-06) | FR-13 unchanged: keyed hash only |
+| Placement codes | Which codes go on print? | None for now (2026-12-06) | `PLACEMENT_CODES` keeps its two placeholders (`CARD2`, `SIG`); nothing printed uses them until the next card (task 042) |
 
 ## Assumptions
 - **Volume:** tens to low hundreds of MEET texts a month; the caps in FR-12
@@ -602,10 +608,13 @@ it carries the same never-404 rule.
   rather than silence.
 
 ## Unresolved Questions
-- [ ] Does the team want the phone number itself, to call or text the person
-      back? Blocks: FR-13 and the privacy paragraph. The spec assumes no.
-- [ ] Is the keyword MEET final, and is a placement code as a second word
-      acceptable on print? Blocks: the card copy and FR-17.
+- [x] Does the team want the phone number itself, to call or text the person
+      back? Answered 2026-12-06: no for now. FR-13 and the privacy paragraph
+      stay as they are; a later yes needs counsel and a verification update.
+- [x] Is the keyword MEET final, and is a placement code as a second word
+      acceptable on print? Answered 2026-12-06: MEET stays, and no placement
+      codes for now. FR-17 keeps accepting a code; task 042 adds the first
+      one with the next card.
 - [x] What the verification submission says. Answered: FR-02 records the
       2026-11-19 resubmission, and the texts in FR-07 and FR-11 match it.
 - [x] Counsel review of the Compliance section. Answered: approved as

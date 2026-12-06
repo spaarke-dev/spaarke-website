@@ -7,12 +7,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | None active; 041 (go live) completed 2026-12-04 |
-| **Branch** | Code merged to `main` (PR #178, `da3dc77`); task 041 needs no code change |
-| **Status** | Live since 2026-12-03 21:31 UTC (`SMS_MODE=twilio`) |
-| **Next Action** | Task 090 (wrap-up) when the owner is ready; task 001 owner questions still open; 042 waits on the next card print |
+| **Task** | None. The project closed on 2026-12-06 (task 090) |
+| **Status** | Live since 2026-12-03 (`SMS_MODE=twilio`); all eight success criteria ticked |
+| **Open** | Task 042 (the next postcard's link and code) waits for a print date |
+| **Rollback** | Delete the `SMS_MODE` setting; the route answers 404 |
 
 ## Last completed
+
+2026-12-06: task 090 complete, and the project is closed. The owner signed
+off the spec (task 001: no phone number for the team, no placement codes for
+now). Lighthouse and page checks are in `notes/wrap-up.md`, lessons in
+`notes/lessons-learned.md`.
 
 2026-12-04: task 041 complete. HELP and the team email checked; spec
 criteria 5 and 7 ticked. The owner dropped the idea of booking and
