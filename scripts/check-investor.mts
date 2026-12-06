@@ -413,6 +413,25 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   assert.equal(actions.parseTiming({ timing: "quarter" }), "quarter");
   assert.throws(() => actions.parseTiming({ timing: "someday" }), /Pick/);
   assert.equal(actions.parseNotNow({}), "");
+  {
+    // The investor sees four phases (owner feedback at UAT); the stages roll up into them.
+    const step = (trigger: string, done: boolean, at?: string) => ({ id: trigger, n: 0, name: trigger, text: "", done, at, current: false, trigger }) as never;
+    const ph = page.investorPhases([
+      step("first_visit", true, "2026-04-01T00:00:00.000Z"),
+      step("content_viewed", true, "2026-04-02T00:00:00.000Z"),
+      step("call_booked", true, "2026-04-03T00:00:00.000Z"),
+      step("call_held", false),
+      step("fit_answered", false),
+      step("more_info_answered", false),
+      step("marked", false),
+    ]);
+    assert.deepEqual(ph.map((p) => p.name), ["Review the briefing", "Establish fit", "Schedule a meeting", "Next steps"]);
+    assert.deepEqual(ph.map((p) => p.done), [true, false, true, false], "a meeting booked before the fit question still counts");
+    assert.equal(ph[0].at, "2026-04-02T00:00:00.000Z", "a phase is dated by its last stage");
+    assert.equal(ph.find((p) => p.current)?.id, "fit", "the current phase is the first not done");
+    const noFit = page.investorPhases([step("first_visit", true), step("content_viewed", false), step("call_booked", false)]);
+    assert.deepEqual(noFit.map((p) => [p.n, p.id]), [[1, "briefing"], [2, "meeting"]], "a phase with no stages is left out and the rest renumber");
+  }
   assert.equal(actions.isPageEvent("deck"), true);
   assert.equal(actions.isPageEvent("toString"), false, "only own keys count as events");
   const fit = page.latestFit(

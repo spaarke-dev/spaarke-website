@@ -40,8 +40,9 @@ function Dot({ step }: { step: RailStep }) {
 
 /**
  * "Your progress" (investor raise FR-06, FR-10, FR-12), as one line under the
- * welcome: the current step and its button. "All steps" opens the full list
- * with "Not right now", so the progress no longer takes a column of its own.
+ * welcome: the current phase and its button. "Your path" opens the four
+ * phases (review the briefing, establish fit, schedule a meeting, next
+ * steps) with "Not right now".
  */
 export function ProgressStrip({
   steps,
@@ -100,7 +101,7 @@ export function ProgressStrip({
                 <span className="font-semibold">{current.name}</span>
               </>
             ) : (
-              <span className="text-fg-mid">You have been through every step. Thank you.</span>
+              <span className="text-fg-mid">You&rsquo;re all set. Ralph will follow up on next steps.</span>
             )}
           </p>
         </div>
@@ -127,7 +128,7 @@ export function ProgressStrip({
             onClick={() => setOpen((v) => !v)}
             className="text-cta-blue inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
           >
-            All steps
+            Your path
             <svg aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -136,7 +137,7 @@ export function ProgressStrip({
       </div>
 
       <div id={`${id}-steps`} hidden={!open} className="border-line mt-4 border-t pt-4">
-        <ol className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+        <ol className="grid gap-x-4 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
           {steps.map((s) => (
             <li key={s.id} className={`flex gap-3 rounded-xl px-3 py-2 ${s.current ? "bg-[#4060DC]/[0.07]" : ""}`} aria-current={s.current ? "step" : undefined}>
               <Dot step={s} />
@@ -153,7 +154,7 @@ export function ProgressStrip({
                     </p>
                   )}
                 </div>
-                {s.current && s.text && <p className="text-fg-mid mt-0.5 text-sm leading-relaxed">{s.text}</p>}
+                {s.text && <p className={`mt-0.5 text-sm leading-relaxed ${s.current ? "text-fg-mid" : "text-fg-low"}`}>{s.text}</p>}
               </div>
             </li>
           ))}

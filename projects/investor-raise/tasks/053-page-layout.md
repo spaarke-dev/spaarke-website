@@ -28,6 +28,8 @@ Second round of feedback the same day: the pane starts at its resting gap (no ju
 
 Third request, approved the same day: the Fit section becomes one card with three steps (fit, timing, what would help), each saved as the investor moves on. `FitCard` replaces `FitForm` and `MoreInfoForm`; the answer lists sit in `investor-answers.ts` so the browser does not load server code; `/api/investor/timing` and `investor.timing` are new; the more-information route takes the chosen items; the pipeline row shows "Decides: …".
 
+Fourth request: the investor sees four phases, Review the briefing, Establish fit, Schedule a meeting and Next steps (`INVESTOR_PHASES`, `investorPhases` in `investor-page.ts`), under "Your path"; the closing stages are not shown to them. `STAGE_ACTIONS` gave way to each phase's own button. The section tags follow the page order.
+
 ## Acceptance Criteria
 
 - [x] No progress column; the strip shows the step and its button, and "All steps" opens the list.

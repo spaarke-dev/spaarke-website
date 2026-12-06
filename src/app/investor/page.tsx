@@ -3,7 +3,6 @@ import { currentClaim, currentInvestor } from "@/lib/market/investor-session";
 import { emailDomain } from "@/lib/market/shared-inbox";
 import {
   loadInvestorView,
-  STAGE_ACTIONS,
   type InvestorView,
 } from "@/lib/market/investor-page";
 import { loadGraphFlow } from "@/lib/meet/graph-flow";
@@ -103,19 +102,17 @@ function sectionTags(shown: Shown): SectionTag[] {
   return tags.filter((t): t is SectionTag => Boolean(t));
 }
 
-/** The next step's button, pointed at a section that is on the page. */
+/** The current phase's button, pointed at a section that is on the page. */
 function nextStep(view: InvestorView, shown: Shown): NextStep | undefined {
-  const c = view.current;
+  const c = view.phases.find((p) => p.current);
   if (!c) return undefined;
-  const action = STAGE_ACTIONS[c.trigger];
-  let href = action?.href;
-  let cta = action?.cta;
-  if (href === "#video" && !shown.video) {
-    href = shown.overview ? "#overview" : shown.round ? "#round" : undefined;
-    cta = href ? "Read the overview" : undefined;
+  let href = c.href;
+  let cta = c.cta;
+  if (href === "#round" && !shown.round) {
+    href = shown.founder ? "#founder" : shown.overview ? "#overview" : undefined;
   }
-  if ((href === "#fit" || href === "#more") && !shown.round)
-    href = cta = undefined;
+  if (href === "#fit" && !shown.round) href = undefined;
+  if (!href) cta = undefined;
   return { name: c.name, text: c.text, cta, href };
 }
 
@@ -352,16 +349,16 @@ export default async function InvestorPage({
             </p>
             <div className="mt-8">
               <ProgressStrip
-                steps={view.steps.map((s) => ({
-                  id: s.id,
-                  n: s.n,
-                  name: s.name,
-                  text: s.text,
-                  done: s.done,
-                  at: s.at,
-                  current: s.current,
+                steps={view.phases.map((p) => ({
+                  id: p.id,
+                  n: p.n,
+                  name: p.name,
+                  text: p.text,
+                  done: p.done,
+                  at: p.at,
+                  current: p.current,
                 }))}
-                stepsDone={view.stepsDone}
+                stepsDone={view.phases.filter((p) => p.done).length}
                 next={nextStep(view, shown)}
                 notNow={view.notNow}
               />

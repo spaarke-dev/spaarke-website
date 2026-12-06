@@ -131,7 +131,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 **Stages and the timeline**
 
-10. **FR-10 Timeline.** One line under the welcome with the current stage and its button; "All steps" opens the full list of the investor-facing stages:
+10. **FR-10 Timeline.** One line under the welcome with the current phase and its button; "Your path" opens four phases about getting engaged (owner feedback at UAT, 2026-12-05): Review the briefing (first visit, content viewed), Establish fit (fit answered), Schedule a meeting (call booked), Next steps (call held). The closing stages stay Ralph's and are not shown. Each phase is done when its stages are; the stages below still drive the pipeline:
     - a check mark and the date on each completed stage;
     - the current stage highlighted, with its call to action (watch, read, book, answer, ask);
     - later stages lighter;
@@ -325,6 +325,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Shared inboxes | How does someone at contact@firm.com get in? | Their own work email; the same organization gets a link by email, any other needs approval; no personal email services on that form; the link shows only the request form; this release (2026-12-05) | FR-27 |
 | Page layout | The progress column takes too much room; how should the page read? | Progress as one line with "All steps"; section tags; At a glance replaces the round section; the AI pane open on the right and foldable; a smaller calendar with month arrows and a 60-day window (UAT, 2026-12-05) | FR-06, FR-09, FR-10, FR-22 |
 | Fit questions | Ask more qualifying questions? | Yes, a short three-step card: fit, timing, what would help; no amount or eligibility (UAT, 2026-12-05) | FR-11, FR-12 |
+| Investor steps | Do the nine stages tell the investor's story? | No: show four phases about getting engaged (review the briefing, establish fit, schedule a meeting, next steps), not the whole path to investing (UAT, 2026-12-05) | FR-10 |
 
 ## Assumptions
 

@@ -28,16 +28,6 @@ export {
 } from "@/lib/market/investor-answers";
 import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-answers";
 
-/** What the "Your next step" box offers for the current stage. */
-export const STAGE_ACTIONS: Partial<Record<StageTrigger, { cta: string; href: string }>> = {
-  first_visit: { cta: "Start with the video", href: "#video" },
-  content_viewed: { cta: "Watch, read or ask", href: "#video" },
-  call_booked: { cta: "Book a call", href: "#book" },
-  call_held: { cta: "See your booking", href: "#book" },
-  fit_answered: { cta: "Answer the fit question", href: "#fit" },
-  more_info_answered: { cta: "Ask for more", href: "#more" },
-};
-
 export type TimelineStep = {
   id: string;
   n: number;
@@ -49,6 +39,86 @@ export type TimelineStep = {
   current: boolean;
   trigger: StageTrigger;
 };
+
+/**
+ * What the investor sees of their progress (owner feedback at UAT,
+ * 2026-12-05): four phases about getting engaged, not the whole path to an
+ * investment. Each phase is done when every stage it covers is done; the
+ * closing stages (documents, signing, welcome) are Ralph's and are not shown.
+ * Ralph's nine stages, the pipeline and the marks are unchanged.
+ */
+export const INVESTOR_PHASES = [
+  {
+    id: "briefing",
+    name: "Review the briefing",
+    text: "Read At a glance, watch Ralph's video, skim the brief, and ask the AI anything.",
+    triggers: ["first_visit", "content_viewed"],
+    cta: "Review the briefing",
+    href: "#round",
+  },
+  {
+    id: "fit",
+    name: "Establish fit",
+    text: "Three short questions: does the round fit, when you would decide, and what would help.",
+    triggers: ["fit_answered"],
+    cta: "Answer three questions",
+    href: "#fit",
+  },
+  {
+    id: "meeting",
+    name: "Schedule a meeting",
+    text: "A 30-minute call with Ralph on Microsoft Teams, at a time that suits you.",
+    triggers: ["call_booked"],
+    cta: "Book a call",
+    href: "#book",
+  },
+  {
+    id: "next",
+    name: "Next steps",
+    text: "After your call, you and Ralph agree what comes next.",
+    triggers: ["call_held"],
+    cta: undefined,
+    href: undefined,
+  },
+] as const satisfies readonly {
+  id: string;
+  name: string;
+  text: string;
+  triggers: readonly StageTrigger[];
+  cta?: string;
+  href?: string;
+}[];
+
+export type InvestorPhase = {
+  id: string;
+  n: number;
+  name: string;
+  text: string;
+  done: boolean;
+  at?: string;
+  current: boolean;
+  cta?: string;
+  href?: string;
+};
+
+/**
+ * Pure: the phases from the member's stages. A phase whose stages are all
+ * switched off is left out; the current phase is the first one not done, so
+ * phases finish in any order, as stages do.
+ */
+export function investorPhases(steps: readonly TimelineStep[]): InvestorPhase[] {
+  const out: InvestorPhase[] = [];
+  for (const p of INVESTOR_PHASES) {
+    const covered = steps.filter((s) => (p.triggers as readonly StageTrigger[]).includes(s.trigger));
+    if (covered.length === 0) continue;
+    const done = covered.every((s) => s.done);
+    const at = done ? covered.map((s) => s.at ?? "").sort().at(-1) || undefined : undefined;
+    out.push({ id: p.id, n: out.length + 1, name: p.name, text: p.text, done, at, current: false, cta: p.cta, href: p.href });
+  }
+  const current = out.find((p) => !p.done);
+  if (current) current.current = true;
+  return out;
+}
 
 export type InvestorView = {
   slug: string;
@@ -63,6 +133,8 @@ export type InvestorView = {
   steps: TimelineStep[];
   current?: TimelineStep;
   stepsDone: number;
+  /** The four phases the investor sees (owner feedback at UAT). */
+  phases: InvestorPhase[];
   notNow?: { at?: string; reason?: string };
   fit?: { answer: FitAnswer; note?: string; at: string };
   timing?: TimingAnswer;
@@ -117,6 +189,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     key,
     steps,
     current: steps.find((s) => s.current),
+    phases: investorPhases(steps),
     stepsDone: progress.investorDone,
     notNow: member.notNow ? { at: member.notNowAt, reason: member.notNowReason } : undefined,
     fit:
