@@ -102,6 +102,10 @@
      read as "of the glow" rather than the harder pure-blue brand
      token. Utility: bg-cta-blue, text-cta-blue, ring-cta-blue. */
   --color-cta-blue: #4060DC;
+  /* Text links on dark sections. #4060DC is 3.7:1 on --v2-bg, under WCAG
+     AA; this lighter blue from the same glow palette is 8:1. Light
+     sections keep text-cta-blue. Utility: text-cta-blue-light. */
+  --color-cta-blue-light: #82A5EB;
 
   /* ===== v2 spacing tokens ===== */
   --spacing-shell-x: clamp(24px, 6vw, 120px);

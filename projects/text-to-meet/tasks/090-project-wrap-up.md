@@ -41,4 +41,4 @@ All eight success criteria are ticked, with the code checks, Lighthouse
 scores, and page checks in [notes/wrap-up.md](../notes/wrap-up.md) and
 lessons in [notes/lessons-learned.md](../notes/lessons-learned.md). Two
 findings go beyond this project's code: the /sms link color fails contrast
-on the dark section, and repo-wide typecheck and lint fail on other files.
+on the dark section (fixed 2026-12-06), and repo-wide lint fails on other files.

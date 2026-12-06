@@ -562,8 +562,8 @@ it carries the same never-404 rule.
 8. [x] `npm run typecheck`, `npm run lint`, `npm run sms:check`, and
        `npm run voice:lint` on changed copy pass. Verify by: CI and local.
    Checked 2026-12-06 on main: `sms:check` 193 and `meet:check` 30 pass;
-   lint and typecheck are clean on the SMS and /meet code. The repo-wide
-   runs fail on files outside this project (see notes/wrap-up.md).
+   typecheck is clean, and lint is clean on the SMS and /meet code. The
+   repo-wide lint fails on files outside this project (see notes/wrap-up.md).
 
 ## Dependencies
 

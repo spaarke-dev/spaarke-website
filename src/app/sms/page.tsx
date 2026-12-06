@@ -52,7 +52,8 @@ function getBookingNumber(): BookingNumber | null {
 }
 
 const h2 = "text-fg font-display text-2xl font-medium tracking-tight";
-const link = "text-cta-blue underline";
+// The page is a dark section: text-cta-blue fails AA contrast there.
+const link = "text-cta-blue-light underline";
 
 export default function Sms() {
   const number = getBookingNumber();
