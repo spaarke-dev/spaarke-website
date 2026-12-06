@@ -90,12 +90,12 @@ function shownSections(view: InvestorView): Shown {
   };
 }
 
-/** The section tags, for the sections this page shows. */
+/** The section tags, for the sections this page shows, in the order they appear on it. */
 function sectionTags(shown: Shown): SectionTag[] {
   const tags: (SectionTag | false)[] = [
+    shown.round && { id: "round", label: "Raise" },
     shown.founder && { id: "founder", label: "Founder" },
     shown.overview && { id: "overview", label: "Brief" },
-    shown.round && { id: "round", label: "Raise" },
     shown.round && { id: "fit", label: "Fit" },
     { id: "book", label: "Meet" },
     { id: "share", label: "Share" },

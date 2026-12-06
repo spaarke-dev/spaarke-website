@@ -107,7 +107,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 6. **FR-06 Page layout.** `/investor`, for a signed-in member, in this order (revised at UAT, 2026-12-05):
    1. the welcome, a tagline (admin text; the home page's line when empty) and a one-line progress strip (FR-10);
-   2. section tags that stay in view: Founder, Brief, Raise, Fit, Meet, Share, all one width;
+   2. section tags that stay in view, in the order of the sections: Raise, Founder, Brief, Fit, Meet, Share, all one width;
    3. At a glance (Raise): a short admin text on Spaarke and the round's key terms, with the raise memo under "Read the full terms";
    4. Founder: the welcome video (FR-07) and the bio;
    5. Brief: the overview, readable on the page, with the deck to view or download (FR-08);
