@@ -1,7 +1,7 @@
 # Task 090: Project wrap-up
 
 **Phase:** 5 (Health)
-**Status:** in-progress (written up; waits on Ralph's final checks)
+**Status:** done (2026-12-06)
 **Estimated:** 3 hours
 **Dependencies:** all
 **Tags:** testing, accessibility, performance
@@ -29,7 +29,7 @@ Every phase 2 success criterion is verified and written up, and the project is r
 
 - [x] Every success criterion has a status and a method.
 - [x] No contact data, codes, keys or brief text in the repo.
-- [ ] The project stays open until Ralph has done his final checks.
+- [x] The project stays open until Ralph has done his final checks.
 
 ## As built
 
@@ -38,4 +38,4 @@ Every phase 2 success criterion is verified and written up, and the project is r
 - `npm run market:check`: 84 pass with fresh tables on this branch.
 - Lighthouse on `/brief/<key>` needs a live brief, so it moves to after deploy.
 - `notes/lessons.md` written.
-- Step 7 (README Complete, milestones, deleting `current-task.md`) waits on Ralph's final checks.
+- Step 7 done on 2026-12-06, after Ralph confirmed his final checks: README marked Complete, the plan's milestones marked done, and `current-task.md` deleted (its log stays in git history).

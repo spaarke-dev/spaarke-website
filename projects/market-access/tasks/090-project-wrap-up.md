@@ -1,7 +1,7 @@
 # Task 090: Project wrap-up
 
 **Phase:** Wrap-up
-**Status:** in progress; the project stays open for Ralph's final checks
+**Status:** done (2026-12-06)
 **Estimated:** 2 hours
 **Dependencies:** all other tasks
 **Tags:** testing, accessibility, performance
@@ -26,7 +26,7 @@ Every spec success criterion is verified and recorded, and the project is marked
 
 ## Acceptance criteria
 
-- [ ] All eight success criteria checked.
+- [x] All eight success criteria checked.
 - [x] The privacy grep is clean.
 
 ## As done so far (2026-11-24)
@@ -37,3 +37,7 @@ Every spec success criterion is verified and recorded, and the project is marked
 - Lessons learned in `notes/lessons.md`.
 - Step 5 in part: README status updated, but not to Complete, and the plan milestones are not marked. Step 6 not done: `current-task.md` stays.
 - To close: Ralph's final checks, then README to Complete, the milestones, and delete `current-task.md`.
+
+## Closed (2026-12-06)
+
+Ralph confirmed his final checks are done. README marked Complete, the plan's milestones marked done, and `current-task.md` deleted (its log stays in git history).
