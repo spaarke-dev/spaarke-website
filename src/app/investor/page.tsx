@@ -39,6 +39,7 @@ import { ConnectorCard } from "@/components/investor/ConnectorCard";
 import { headers } from "next/headers";
 import { siteBase } from "@/lib/market/investor-api";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
+import { homeHero } from "@/content/home/r2";
 
 export const dynamic = "force-dynamic";
 
@@ -94,7 +95,7 @@ function shownSections(view: InvestorView): Shown {
 function sectionTags(shown: Shown): SectionTag[] {
   const tags: (SectionTag | false)[] = [
     shown.founder && { id: "founder", label: "Founder" },
-    shown.overview && { id: "overview", label: "Learn more" },
+    shown.overview && { id: "overview", label: "Brief" },
     shown.round && { id: "round", label: "Raise" },
     shown.round && { id: "fit", label: "Fit" },
     { id: "book", label: "Meet" },
@@ -293,6 +294,16 @@ export default async function InvestorPage({
   const disclaimer = m.disclaimer.text.trim();
   const shown = shownSections(view);
   const summary = m.summary.text.trim();
+  // The tagline's first line is the headline, the rest the line under it.
+  // Without one, the home page's category and lead say what Spaarke is.
+  const [taglineHead, ...taglineRest] = m.tagline.text.trim()
+    ? m.tagline.text
+        .trim()
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+    : [homeHero.category, homeHero.lead];
+  const taglineSub = taglineRest.join(" ");
   const memo = m.memo.text.trim();
   const paneHasAi = shown.chat || shown.ai;
 
@@ -309,6 +320,14 @@ export default async function InvestorPage({
             <h1 className="font-display mt-4 text-[40px] leading-[1.04] font-medium tracking-[-0.03em] sm:text-[56px]">
               Welcome, {view.firstName}.
             </h1>
+            <p className="font-display mt-5 max-w-[760px] text-[24px] leading-snug font-medium tracking-tight sm:text-[30px]">
+              {taglineHead}
+              {taglineSub && (
+                <span className="text-fg-mid mt-1 block text-[18px] leading-relaxed font-normal tracking-normal sm:text-[20px]">
+                  {taglineSub}
+                </span>
+              )}
+            </p>
             <div
               aria-hidden="true"
               className="mt-6 h-[2px] w-72 max-w-full"

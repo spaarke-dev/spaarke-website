@@ -74,7 +74,9 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
 
   const setFolded = writeFolded;
 
-  const desktopBox = "lg:sticky lg:top-[calc(var(--site-h,88px)+16px)] lg:h-[calc(100vh-var(--site-h,88px)-32px)]";
+  // The top margin matches the sticky offset, so the pane starts where it rests
+  // and does not jump 16px when the page begins to scroll.
+  const desktopBox = "lg:sticky lg:mt-4 lg:top-[calc(var(--site-h,88px)+16px)] lg:h-[calc(100vh-var(--site-h,88px)-32px)]";
 
   return (
     <>

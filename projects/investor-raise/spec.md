@@ -106,11 +106,11 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 **The investor page**
 
 6. **FR-06 Page layout.** `/investor`, for a signed-in member, in this order (revised at UAT, 2026-12-05):
-   1. the welcome and a one-line progress strip (FR-10);
-   2. section tags that stay in view: Founder, Learn more, Raise, Fit, Meet, Share;
+   1. the welcome, a tagline (admin text; the home page's line when empty) and a one-line progress strip (FR-10);
+   2. section tags that stay in view: Founder, Brief, Raise, Fit, Meet, Share, all one width;
    3. At a glance (Raise): a short admin text on Spaarke and the round's key terms, with the raise memo under "Read the full terms";
    4. Founder: the welcome video (FR-07) and the bio;
-   5. Learn more: the overview, readable on the page, with the deck to view or download (FR-08);
+   5. Brief: the overview, readable on the page, with the deck to view or download (FR-08);
    6. Fit: the fit question (FR-11) and the request for more information;
    7. Meet: book an intro call (FR-09);
    8. use your own AI (FR-20, FR-21), when the page's chat fills the AI pane;
@@ -209,7 +209,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 
 **Investor material**
 
-22. **FR-22 Material editor.** `/admin/investor-material`, for admins with the `investor` role: markdown editors for At a glance, the overview, bio, raise memo, deck text, prepared Q&A, disclaimer, suggested questions and the share invitation template, per campaign (owner clarification, material).
+22. **FR-22 Material editor.** `/admin/investor-material`, for admins with the `investor` role: markdown editors for the tagline, At a glance, the overview, bio, raise memo, deck text, prepared Q&A, disclaimer, suggested questions and the share invitation template, per campaign (owner clarification, material).
     - Stored in Table Storage like private briefs, never in git. Each save keeps the previous version for undo.
     - Shows whether the deck and the video exist in storage, with their size and upload date.
     - Acceptance: an edit appears on the page and in the chat on the next request; nothing is written to the repo.

@@ -19,10 +19,12 @@ Ralph found the progress column took a lot of room for little use, wanted the AI
 1. Material: a new short text, "At a glance" (`summary`), first in the editor.
 2. `ProgressStrip` replaces `ProgressRail`: one line with the current step and its button, "All steps" for the list and "Not right now".
 3. `SectionTags`: sticky under the site header (its height measured into `--site-h`), the section in view marked.
-4. The page in the new order: At a glance (`#round`, the memo in a closed "Read the full terms", opened by a link to `#round` or `#terms`), Founder (`#founder`, `#video`), Learn more (`#overview`), Fit (`#fit`, `#more`), Meet (`#book`), Use your own AI (`#ai`, only when the chat is on), Share. The fit stage's button points at `#fit`.
+4. The page in the new order: At a glance (`#round`, the memo in a closed "Read the full terms", opened by a link to `#round` or `#terms`), Founder (`#founder`, `#video`), Brief (`#overview`), Fit (`#fit`, `#more`), Meet (`#book`), Use your own AI (`#ai`, only when the chat is on), Share. The fit stage's button points at `#fit`.
 5. `AiPane`: sticky on the right, open by default, folds to a slim tab and remembers it in the browser; on a phone it opens over the page from the bottom bar or a link to `#ask`. `ChatPanel` has a pane variant whose list scrolls inside the pane.
 6. Calendar: `SlotPicker` shows one month with arrows (also on `/meet`), smaller day cells, and a side-by-side layout for the investor page. `INVESTOR_MEET_WINDOW_DAYS` (60) for a signed-in investor's picker, availability (`?for=investor`) and booking check; the busy-time cache refetches when a longer window asks.
 7. Checks: the window in `scripts/check-meet-slots.mts`; the investor, MCP and meet suites; a browser pass at desktop and phone widths.
+
+Second round of feedback the same day: the pane starts at its resting gap (no jump on the first scroll), the tags are one width and "Learn more" is "Brief", and a tagline under the welcome (admin text "Tagline"; the home page's category and lead when empty).
 
 ## Acceptance Criteria
 

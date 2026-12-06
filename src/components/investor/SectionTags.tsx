@@ -76,7 +76,7 @@ export function SectionTags({ tags }: { tags: SectionTag[] }) {
                 href={`#${t.id}`}
                 aria-current={on ? "location" : undefined}
                 className={[
-                  "inline-flex min-h-9 items-center rounded-full border px-4 text-sm font-medium transition-colors",
+                  "inline-flex min-h-9 w-[6.5rem] items-center justify-center rounded-full border px-3 text-sm font-medium transition-colors",
                   "focus-visible:ring-cta-blue focus-visible:outline-none focus-visible:ring-2",
                   on
                     ? "border-[#4060DC] bg-[#4060DC] text-white"

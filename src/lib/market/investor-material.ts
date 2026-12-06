@@ -13,6 +13,7 @@ import { getTable, statusOf } from "@/lib/market/tables";
  */
 
 export const MATERIAL_NAMES = [
+  "tagline",
   "summary",
   "overview",
   "bio",
@@ -27,6 +28,11 @@ export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
 /** What each text is, for the editor. */
 export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; max: number }> = {
+  tagline: {
+    label: "Tagline",
+    hint: "Under \"Welcome, name.\": a headline line, then an optional second line. Empty uses the home page's line.",
+    max: 300,
+  },
   summary: {
     label: "At a glance",
     hint: "The box at the top of the page: a few lines on what Spaarke is and the round's key terms. Markdown, short.",
