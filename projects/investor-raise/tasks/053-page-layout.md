@@ -30,6 +30,8 @@ Third request, approved the same day: the Fit section becomes one card with thre
 
 Fourth request: the investor sees four phases, Review the briefing, Establish fit, Schedule a meeting and Next steps (`INVESTOR_PHASES`, `investorPhases` in `investor-page.ts`), under "Your path"; the closing stages are not shown to them. `STAGE_ACTIONS` gave way to each phase's own button. The section tags follow the page order.
 
+Fifth request: "Your path" is one column at full width, and the current step carries its own link instead of a separate button. On a phone the AI opens full screen like the article assistant: the page behind does not scroll, the height follows the keyboard (`100dvh`), Tab stays inside, and closing returns to the same place. The AI icon is the Spaarke mark on a black rounded square (`SpaarkeMark`, shared with the article assistant's button).
+
 ## Acceptance Criteria
 
 - [x] No progress column; the strip shows the step and its button, and "All steps" opens the list.

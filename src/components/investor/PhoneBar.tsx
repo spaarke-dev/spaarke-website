@@ -1,6 +1,6 @@
 "use client";
 
-import { OPEN_AI_EVENT } from "./AiPane";
+import { AiIcon, OPEN_AI_EVENT } from "./AiPane";
 
 /**
  * The phone's bottom bar (layout B): the two actions people come back for.
@@ -19,8 +19,9 @@ export function PhoneBar({ showAsk, showBook }: { showAsk: boolean; showBook: bo
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_AI_EVENT))}
-          className="border-line-strong inline-flex min-h-12 flex-1 items-center justify-center rounded-full border text-sm font-medium"
+          className="border-line-strong inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full border text-sm font-medium"
         >
+          <AiIcon size="sm" />
           Ask about Spaarke
         </button>
       )}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Sparkle24Filled } from "@fluentui/react-icons";
 import { investorCall } from "./client";
+import { AiIcon } from "./AiPane";
 
 type Part = { type: "text"; text: string; general: boolean } | { type: "citation"; citation: { title: string; heading: string; href: string } };
 
@@ -91,9 +91,7 @@ export function ChatPanel({ questions, variant = "card" }: { questions: string[]
     <div className={pane ? "flex min-h-0 flex-1 flex-col" : "border-line mt-6 rounded-2xl border bg-white p-5 sm:p-7"}>
       {!pane && (
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4060DC]/10 text-[#4060DC]" aria-hidden="true">
-            <Sparkle24Filled />
-          </span>
+          <AiIcon />
           <div>
             <p className="text-[15px] font-semibold">Spaarke&rsquo;s AI assistant</p>
             <p className="text-fg-mid text-sm">{about}</p>

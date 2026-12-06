@@ -334,7 +334,7 @@ export default async function InvestorPage({
             />
             <p className="text-fg-mid mt-6 max-w-[640px] text-[18px] leading-relaxed">
               This page is yours: everything about Spaarke and the round, in
-              one place. Ask the AI beside you anything as you go, and tell us
+              one place. Ask the AI anything as you go, and tell us
               where you stand when you are ready.
             </p>
             <p className="text-fg-low mt-3 text-sm">
