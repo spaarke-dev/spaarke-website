@@ -146,7 +146,12 @@ export function ProgressStrip({
                     {s.name}
                     <span className="sr-only">{s.done ? ", done" : s.current ? ", your next step" : ", not yet"}</span>
                   </p>
-                  {s.done && s.at && <p className="text-fg-low text-[13px]">{dateLabel(s.at)}</p>}
+                  {s.done && s.at && (
+                    // The server formats in UTC and the browser in its own zone; near midnight they differ.
+                    <p className="text-fg-low text-[13px]" suppressHydrationWarning>
+                      {dateLabel(s.at)}
+                    </p>
+                  )}
                 </div>
                 {s.current && s.text && <p className="text-fg-mid mt-0.5 text-sm leading-relaxed">{s.text}</p>}
               </div>
