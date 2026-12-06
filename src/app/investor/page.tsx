@@ -150,7 +150,7 @@ function SignInPage({ unknownLink }: { unknownLink: boolean }) {
       </div>
 
       <details className="border-line group mt-12 max-w-md border-t pt-6">
-        <summary className="text-fg-mid cursor-pointer text-[15px] font-medium hover:text-black">
+        <summary className="text-fg-mid hover:text-fg cursor-pointer text-[15px] font-medium">
           Have a code from your invitation?
         </summary>
         <div className="mt-6">
