@@ -23,13 +23,16 @@ import { trackEvent } from "@/lib/logger";
  * cannot be written sends anyway: a second email is better than a lost one.
  */
 
-export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request"] as const;
+export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request", "joined"] as const;
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
 
 export type AlertInput = {
   event: AlertEvent;
   campaignSlug: string;
+  /** The contact the alert is about; empty for a request from the sign-in page, which names `person` instead. */
   contactId: string;
+  /** Someone who is not a contact yet: a request from the sign-in page (FR-30). */
+  person?: { name: string; email: string };
   /** What happened, in a line or a paragraph: the fit note, the request, the reason, who was invited, the meeting time. */
   detail?: string;
   /** The fit answer, for the subject line. */
@@ -69,13 +72,15 @@ export function alertSubject(input: Pick<AlertInput, "event" | "fit">, who: stri
       return `Investor: ${who} said not right now`;
     case "access_request":
       return `Investor: an access request to approve (${who})`;
+    case "joined":
+      return `Investor: ${who} joined from the sign-in page`;
   }
 }
 
 /** Pure: the body. Plain text, to read on a phone. */
 export function alertText(
   input: AlertInput,
-  facts: { name?: string; email: string; campaignName: string; contactUrl: string },
+  facts: { name?: string; email: string; campaignName: string; contactUrl: string; linkLabel?: string },
 ): string {
   const lines = [
     `${facts.name ? `${facts.name} <${facts.email}>` : facts.email}`,
@@ -83,7 +88,7 @@ export function alertText(
     "",
   ];
   if (input.detail?.trim()) lines.push(input.detail.trim(), "");
-  lines.push(`Contact: ${facts.contactUrl}`);
+  lines.push(`${facts.linkLabel ?? "Contact"}: ${facts.contactUrl}`);
   return lines.join("\n");
 }
 
@@ -144,7 +149,8 @@ export async function sendInvestorAlert(input: AlertInput, now = new Date(), sen
       trackEvent("investor.alert", { event: input.event, outcome: "duplicate" });
       return "duplicate";
     }
-    const [contact, campaign] = await Promise.all([getContact(input.contactId), getCampaign(input.campaignSlug)]);
+    const [found, campaign] = await Promise.all([input.contactId ? getContact(input.contactId) : null, getCampaign(input.campaignSlug)]);
+    const contact = found ?? (input.person ? { name: input.person.name, email: input.person.email } : null);
     if (!contact || !campaign) return "skipped";
     const who = contact.name || contact.email;
     const ok = await send({
@@ -154,7 +160,8 @@ export async function sendInvestorAlert(input: AlertInput, now = new Date(), sen
         name: contact.name,
         email: contact.email,
         campaignName: campaign.name,
-        contactUrl: `${siteUrl()}/admin/contacts/${input.contactId}`,
+        contactUrl: found ? `${siteUrl()}/admin/contacts/${input.contactId}` : `${siteUrl()}/admin/campaigns/${input.campaignSlug}#requests`,
+        linkLabel: found ? undefined : "Approve or decline",
       }),
     });
     trackEvent("investor.alert", { event: input.event, outcome: ok ? "sent" : "failed" });

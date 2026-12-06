@@ -11,6 +11,7 @@ import { getBookingsPageUrl } from "@/lib/bookings";
 import { ASK_PROVIDER_LABEL, ASK_PROVIDERS, askLink } from "@/lib/ask-ai";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
 import { InvestorSignIn } from "@/components/investor/InvestorSignIn";
+import { EmailLinkForm, RequestAccessForm, SignInFootnote } from "@/components/investor/SignInForms";
 import { ClaimForm } from "@/components/investor/ClaimForm";
 import { SessionRenew } from "@/components/investor/SessionRenew";
 import {
@@ -34,6 +35,8 @@ import { PhoneBar } from "@/components/investor/PhoneBar";
 import { ShareForm } from "@/components/investor/ShareForm";
 import { ChatPanel } from "@/components/investor/ChatPanel";
 import { ConnectorCard } from "@/components/investor/ConnectorCard";
+import { EmailMyLink } from "@/components/investor/EmailMyLink";
+import QRCode from "qrcode";
 import { headers } from "next/headers";
 import { siteBase } from "@/lib/market/investor-api";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
@@ -126,20 +129,52 @@ function captchaSiteKey(): string {
 }
 
 function SignInPage({ unknownLink }: { unknownLink: boolean }) {
+  const key = captchaSiteKey();
   return (
     <div className="mx-auto max-w-3xl px-6 py-16 sm:py-24">
       <h1 className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
         Your investor page
       </h1>
       <p className="text-fg-mid mt-3 max-w-xl text-base leading-relaxed">
-        Open the personal link in your invitation, or enter the email and code
-        it gives.
+        Enter your email and we&rsquo;ll send you a link that opens your page.
+        No password needed.
       </p>
+      {unknownLink && (
+        <p className="text-fg-mid mt-3 max-w-xl text-sm">
+          That link is not active. Enter your email and we&rsquo;ll send you a
+          new one.
+        </p>
+      )}
       <div className="mt-10">
-        <InvestorSignIn
-          recaptchaSiteKey={captchaSiteKey()}
-          unknownLink={unknownLink}
-        />
+        <EmailLinkForm recaptchaSiteKey={key} />
+      </div>
+
+      <details className="border-line group mt-12 max-w-md border-t pt-6">
+        <summary className="text-fg-mid cursor-pointer text-[15px] font-medium hover:text-black">
+          Have a code from your invitation?
+        </summary>
+        <div className="mt-6">
+          <InvestorSignIn recaptchaSiteKey={key} unknownLink={false} footnote={false} />
+        </div>
+      </details>
+
+      <section
+        id="request"
+        aria-labelledby="request-h"
+        className="border-line mt-12 scroll-mt-28 border-t pt-10"
+      >
+        <h2 id="request-h" className="text-xl font-semibold tracking-tight">
+          Don&rsquo;t have access yet?
+        </h2>
+        <p className="text-fg-mid mt-2 mb-6 max-w-xl text-[15px] leading-relaxed">
+          Tell us who you are and Ralph will be in touch. If someone shared
+          this page with you, let us know who.
+        </p>
+        <RequestAccessForm recaptchaSiteKey={key} />
+      </section>
+
+      <div className="mt-12 max-w-xl">
+        <SignInFootnote />
       </div>
     </div>
   );
@@ -227,6 +262,44 @@ async function BookSection({ view }: { view: InvestorView }) {
 async function connectorBase(): Promise<string> {
   return siteBase(
     new Request("http://localhost/", { headers: await headers() }),
+  );
+}
+
+/**
+ * "Open this page on another device" (investor raise FR-29). On a computer, a
+ * QR code of the personal link: the phone's camera opens the page there,
+ * signed in. Everywhere, "Email me my link". The QR code is drawn on the
+ * server, so the key goes nowhere else.
+ */
+async function OtherDevice({ view }: { view: InvestorView }) {
+  const link = `${await connectorBase()}/i/${view.key}`;
+  const svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
+  return (
+    <div className="border-line mt-10 flex items-center gap-6 rounded-2xl border bg-white p-5 sm:p-6">
+      <div
+        className="hidden h-32 w-32 shrink-0 sm:block [&>svg]:h-full [&>svg]:w-full"
+        role="img"
+        aria-label="QR code of your personal link"
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+      <div className="min-w-0">
+        <h3 className="text-[17px] font-semibold">
+          <span className="hidden sm:inline">Open this page on your phone</span>
+          <span className="sm:hidden">Open this page on your computer</span>
+        </h3>
+        <p className="text-fg-mid mt-1.5 mb-4 text-[15px] leading-relaxed">
+          <span className="hidden sm:inline">
+            Point your phone&rsquo;s camera at the code to open your page there,
+            already signed in. Or email yourself the link.
+          </span>
+          <span className="sm:hidden">
+            Email yourself the link, then open it on your computer. It signs
+            you in there too.
+          </span>
+        </p>
+        <EmailMyLink />
+      </div>
+    </div>
   );
 }
 
@@ -500,6 +573,7 @@ export default async function InvestorPage({
               recaptchaSiteKey={captchaSiteKey()}
               sharer={view.firstName}
             />
+            <OtherDevice view={view} />
           </section>
 
           <footer className="border-line text-fg-low mt-20 border-t pt-8 text-[13px] leading-relaxed">

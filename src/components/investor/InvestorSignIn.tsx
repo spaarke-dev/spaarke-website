@@ -16,10 +16,20 @@ const ERRORS: Record<string, string> = {
 };
 
 /**
- * Email and code (investor raise FR-03). A failure says only that the pair
- * did not match. On success the page reloads with the session.
+ * Email and code (investor raise FR-03), now the fallback under "Email me a
+ * link" (FR-28). A failure says only that the pair did not match. On success
+ * the page reloads with the session.
  */
-export function InvestorSignIn({ recaptchaSiteKey, unknownLink }: { recaptchaSiteKey: string; unknownLink: boolean }) {
+export function InvestorSignIn({
+  recaptchaSiteKey,
+  unknownLink,
+  footnote = true,
+}: {
+  recaptchaSiteKey: string;
+  unknownLink: boolean;
+  /** The privacy and reCAPTCHA note; off where the page shows it once for all its forms. */
+  footnote?: boolean;
+}) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [hp, setHp] = useState("");
@@ -120,21 +130,23 @@ export function InvestorSignIn({ recaptchaSiteKey, unknownLink }: { recaptchaSit
         <input id="inv-website" tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} />
       </div>
 
-      <p className="text-fg-low mt-5 text-xs leading-relaxed">
-        See our{" "}
-        <Link href="/privacy" className="underline underline-offset-2">
-          privacy policy
-        </Link>
-        . This site is protected by reCAPTCHA and the Google{" "}
-        <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">
-          Privacy Policy
-        </a>{" "}
-        and{" "}
-        <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline">
-          Terms of Service
-        </a>{" "}
-        apply.
-      </p>
+      {footnote && (
+        <p className="text-fg-low mt-5 text-xs leading-relaxed">
+          See our{" "}
+          <Link href="/privacy" className="underline underline-offset-2">
+            privacy policy
+          </Link>
+          . This site is protected by reCAPTCHA and the Google{" "}
+          <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline">
+            Privacy Policy
+          </a>{" "}
+          and{" "}
+          <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="underline">
+            Terms of Service
+          </a>{" "}
+          apply.
+        </p>
+      )}
       {recaptchaSiteKey ? <ReCAPTCHA ref={recaptchaRef} sitekey={recaptchaSiteKey} size="invisible" /> : null}
     </form>
   );

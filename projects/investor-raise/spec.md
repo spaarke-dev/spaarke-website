@@ -241,6 +241,18 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
     - Any other address, and every request after ten people have come in through one shared inbox, waits for approval: a request on the campaign page and an immediate alert. Approving sends the email; declining sends nothing, and the person is not told.
     - Five requests per shared inbox per day. Requests are deleted after 90 days. The shared inbox is left out of the pipeline counts.
     - Acceptance: in the checks, a same-organization address gets a member and a link at once; another organization's waits, is alerted once, and gets its link only on approval; a personal address is refused; the sixth request in a day is refused.
+28. **FR-28 Email me a link.** The sign-in page leads with one field, the email, and sends a message to it (owner decision, UAT 2026-12-06, task 054). The page answers "check your email" for every address, so it never says whether an address or a firm is in the round.
+    - A member of an open raise gets their personal link and code.
+    - An address at a firm already invited (the same organization as a member, not a personal email service or a shared address) becomes a Referred member, referred by that firm's first invited member, and gets their own link; Ralph gets a "joined" alert. Past ten referred people from one firm, the request waits for approval as in FR-30.
+    - Any other address gets a short note with the link to request access. Nothing is stored about it except, to limit repeats, a hash of the address, deleted after two days.
+    - One link per address per ten minutes, one note per address per day; per-connection limits and reCAPTCHA as on the code form. The email-and-code form (FR-03) stays, under "Have a code from your invitation?".
+    - Acceptance: in the checks, a member gets their link, a colleague at the firm joins, an unknown address gets the note and no contact, repeats inside the window send nothing, and the eleventh referred person from one firm waits for approval.
+29. **FR-29 Another device.** The investor's page has "Open this page on your phone": a QR code of the personal link on a computer, and "Email me my link" everywhere (task 054).
+    - Acceptance: scanning the code opens the page signed in on the phone; the button sends the link to the investor's own address, once per ten minutes.
+30. **FR-30 Request access.** The sign-in page has "Don't have access yet?": name, email, firm (optional) and a note (optional), for someone forwarded the page or told about the round (task 054).
+    - A member gets their link and someone at an invited firm joins, as in FR-28; anyone else waits for Ralph: a request on the campaign page with the firm and note, and an alert that names the person. Personal addresses may ask here; Ralph decides.
+    - The person sees the same thanks in every case and gets an email saying the request arrived. Approving sends their link with an approval note; declining sends nothing.
+    - Acceptance: in the checks, a request waits with its firm and note, Ralph is alerted once, nobody is created before approval, and approving sends the link.
 
 ### Non-Functional Requirements
 
@@ -326,6 +338,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Page layout | The progress column takes too much room; how should the page read? | Progress as one line with "All steps"; section tags; At a glance replaces the round section; the AI pane open on the right and foldable; a smaller calendar with month arrows and a 60-day window (UAT, 2026-12-05) | FR-06, FR-09, FR-10, FR-22 |
 | Fit questions | Ask more qualifying questions? | Yes, a short three-step card: fit, timing, what would help; no amount or eligibility (UAT, 2026-12-05) | FR-11, FR-12 |
 | Investor steps | Do the nine stages tell the investor's story? | No: show four phases about getting engaged (review the briefing, establish fit, schedule a meeting, next steps), not the whole path to investing (UAT, 2026-12-05) | FR-10 |
+| Coming back | Must a returning investor enter the code again, and how do they move between computer and phone? | Make it easy: "Email me a link" on the sign-in page, a QR code and "Email me my link" on the page; anyone else can request access from the sign-in page; someone at an invited firm gets their own link; the site's Sign in menu stays as it is for now (UAT, 2026-12-06) | FR-28 to FR-30 |
 
 ## Assumptions
 

@@ -186,17 +186,18 @@ export async function keyFor(slug: string, label: string | undefined): Promise<s
 /**
  * Add a contact to a raise campaign as a "Referred" member brought by another
  * member, with a code and a personal link, and log "invited by" on them.
- * Used by sharing (FR-16) and by a shared inbox's access request (FR-27).
+ * Used by sharing (FR-16), a shared inbox's access request (FR-27) and the
+ * sign-in page (FR-30), where a request Ralph approved may have no referrer.
  */
 export async function addReferredMember(
   campaign: Campaign,
   contactId: string,
-  referrerId: string,
+  referrerId: string | null,
   summary: string,
   now = new Date(),
 ): Promise<{ code: string | null; key: string | null }> {
   const slug = campaign.slug;
-  await addMember({ campaignSlug: slug, contactId, group: REFERRED_GROUP, referredBy: referrerId }, now);
+  await addMember({ campaignSlug: slug, contactId, group: REFERRED_GROUP, referredBy: referrerId ?? undefined }, now);
   const fresh = (await getCampaign(slug)) ?? campaign;
   const code = await assignMemberCode(fresh, contactId, now);
   await fillBriefRows(fresh, now);

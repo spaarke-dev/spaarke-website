@@ -583,6 +583,33 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("shared-inbox addresses, personal domains, same organization, and the request form's checks (FR-27)");
 }
 
+{
+  // Signing in without the code (FR-28 to FR-30): the messages and the form checks.
+  const ar = await import("@/lib/market/access-requests");
+  const sg = await import("@/lib/market/investor-signin");
+  const link = sg.linkText({ recipient: "Jane", link: "https://site.test/i/KEY", code: "X-001" });
+  assert.ok(link.startsWith("Hello Jane,") && link.includes("https://site.test/i/KEY") && link.includes("X-001") && link.includes("on your phone"));
+  const none = sg.noAccessText({ site: "https://site.test" });
+  assert.ok(none.includes("https://site.test/investor#request") && !none.includes("Hello Jane"));
+  const got = sg.requestReceivedText({ recipient: "Jane" });
+  assert.ok(got.includes("Ralph will review it"));
+  const approved = ar.grantText({ recipient: "Jane", link: "https://site.test/i/KEY", code: "X-001", site: "https://site.test", how: "approved" });
+  assert.ok(approved.includes("is approved") && approved.includes("X-001") && !approved.includes("undefined"));
+  const joined = ar.grantText({ recipient: "Jane", link: "https://site.test/i/KEY", code: "X-001", site: "https://site.test", how: "joined" });
+  assert.ok(joined.includes("You asked for a link") && !joined.includes("undefined"));
+  for (const t of [link, none, got, approved, joined]) assert.ok(!/\u2014/.test(t), "no em dash in the emails");
+  assert.equal(sg.parseLinkRequest({ email: "  Jane@Firm.com " }), "jane@firm.com");
+  assert.throws(() => sg.parseLinkRequest({ email: "nope" }), (e: Error) => e instanceof sg.SigninError && e.code === "INVALID");
+  const req = sg.parseOpenRequest({ name: " Jane   Doe ", email: "jane@gmail.com", firm: "  Doe   Capital ", note: "Sent by Bob.\nThanks." });
+  assert.deepEqual(req, { name: "Jane Doe", email: "jane@gmail.com", firm: "Doe Capital", note: "Sent by Bob.\nThanks." }, "a personal address may ask; Ralph decides");
+  assert.equal(sg.parseOpenRequest({ name: "Jane", email: "jane@firm.com" }).firm, undefined);
+  assert.throws(() => sg.parseOpenRequest({ name: "", email: "jane@firm.com" }), (e: Error) => e instanceof sg.SigninError && e.code === "NAME");
+  assert.throws(() => sg.parseOpenRequest({ name: "Jane", email: "x" }), (e: Error) => e instanceof sg.SigninError && e.code === "INVALID");
+  assert.equal(sg.parseOpenRequest({ name: "Jane", email: "jane@firm.com", note: "x".repeat(5000) }).note!.length, 1000);
+  assert.equal(sg.tenMinutes(new Date("2026-08-01T12:07:00.000Z")), "2026-08-01T12:0");
+  ok("the sign-in messages, the link request and the request form's checks (FR-28 to FR-30)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -1521,6 +1548,133 @@ async function newContact(local: string) {
   await camp.setSharedInbox(slug, inbox.id, "yes");
   assert.equal(await access.accessForSession(access.sealSession(ref)!), null, "marked shared again, the session ends");
   ok("the pipeline leaves shared inboxes out, and the hand setting decides (FR-24, FR-27)");
+}
+
+{
+  // The sign-in page (FR-28 to FR-30). Created last, so it is the newest open raise.
+  const slug = `sg-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check sign-in", kind: "raise" }, who);
+  await campAdmin.updateCampaign(slug, { codePrefix: `W${run.toUpperCase()}` }, who);
+  const firm = `signin${run}.test`;
+  const r0 = await contacts.resolveContact({ email: `ann@${firm}`, name: "Ann Signin" }, { source: "contact.added" });
+  const ann = (r0 as { contact: { id: string; email: string } }).contact;
+  await camp.addMember({ campaignSlug: slug, contactId: ann.id });
+  await (await import("@/lib/market/codes")).assignCodes((await camp.getCampaign(slug))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(slug))!);
+  const privateBrief = await import("@/lib/private-brief");
+  const keyOf = async (contactId: string) => {
+    const m = (await camp.getMember(slug, contactId))!;
+    return (await privateBrief.listCampaignBriefRows(slug)).find((x) => x.label === m.briefLabel)!.key;
+  };
+  const annKey = await keyOf(ann.id);
+  const annCode = (await camp.getMember(slug, ann.id))!.code!;
+  const sg = await import("@/lib/market/investor-signin");
+  const ar = await import("@/lib/market/access-requests");
+  const base = "https://site.test";
+  const mails: { to: string; subject: string; text: string }[] = [];
+  const fakeSend = async (to: string, subject: string, text: string) => {
+    mails.push({ to, subject, text });
+    return { sent: true, fallback: false };
+  };
+  const alerts: { event: string; contactId: string; person?: { email: string }; detail?: string }[] = [];
+  const fakeAlert = (async (input: { event: string; contactId: string; person?: { email: string }; detail?: string }) => {
+    alerts.push(input);
+    return "sent";
+  }) as never;
+  const t0 = new Date("2026-08-01T12:00:00.000Z");
+
+  // A member: their link and code.
+  assert.equal(await sg.emailMeALink(ann.email, base, t0, fakeSend, fakeAlert), "link");
+  assert.equal(mails.length, 1);
+  assert.ok(mails[0].to === ann.email && mails[0].text.includes(`${base}/i/${annKey}`) && mails[0].text.includes(annCode));
+  assert.equal(await sg.emailMeALink(ann.email, base, new Date("2026-08-01T12:05:00.000Z"), fakeSend, fakeAlert), "repeat");
+  assert.equal(mails.length, 1, "one link per ten minutes");
+  assert.equal(await sg.emailMeALink(ann.email, base, new Date("2026-08-01T12:15:00.000Z"), fakeSend, fakeAlert), "link");
+  assert.equal(mails.length, 2);
+  ok("a member who asks on the sign-in page gets their link and code, once per ten minutes (FR-28)");
+
+  // Someone else at the same firm: their own member and link, and an alert.
+  const ben = `ben@${firm}`;
+  assert.equal(await sg.emailMeALink(ben, base, t0, fakeSend, fakeAlert), "joined");
+  const benC = (await contacts.findContactByEmail(ben))!;
+  const bm = (await camp.getMember(slug, benC.id))!;
+  assert.equal(bm.group, "Referred");
+  assert.equal(bm.referredBy, ann.id, "the firm's member is recorded as who brought them");
+  assert.equal(benC.visibility, "investor");
+  assert.ok(mails.at(-1)!.to === ben && mails.at(-1)!.text.includes(`/i/${await keyOf(benC.id)}`));
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].event, "joined");
+  ok("an address at an invited firm joins and gets its own link; Ralph is alerted (FR-28)");
+
+  // Not recognized: a note with the request link; nothing stored.
+  const stranger = `someone${run}@gmail.com`;
+  const sent0 = mails.length;
+  assert.equal(await sg.emailMeALink(stranger, base, t0, fakeSend, fakeAlert), "unknown");
+  assert.ok(mails.at(-1)!.to === stranger && mails.at(-1)!.text.includes("/investor#request"));
+  assert.equal(await contacts.findContactByEmail(stranger), null, "no contact for an unknown address");
+  assert.equal(await sg.emailMeALink(stranger, base, new Date("2026-08-01T18:00:00.000Z"), fakeSend, fakeAlert), "repeat");
+  assert.equal(mails.length, sent0 + 1, "one note a day");
+  const personal = `ann${run}@gmail.com`;
+  assert.equal(await sg.emailMeALink(personal, base, t0, fakeSend, fakeAlert), "unknown", "a personal address is never a firm");
+  assert.ok((await sg.purgeSigninGuards(new Date("2026-08-04T12:00:00.000Z"))) >= 4, "guard rows go after two days");
+  assert.equal(await sg.emailMeALink(stranger, base, new Date("2026-08-04T12:00:00.000Z"), fakeSend, fakeAlert), "unknown", "and the note can go again");
+  ok("an address that is not recognized gets a note with the request link, once a day, and only a hash is kept, for two days (FR-28)");
+
+  // Request access: waits for Ralph, with the firm and note; approving sends the link.
+  const cara = { name: "Cara Fund", email: `cara@fund${run}.test`, firm: "Cara Fund", note: "Ann's colleague sent me the page." };
+  const alerts0 = alerts.length;
+  assert.equal(await sg.requestAccessOpen(cara, base, t0, fakeSend, fakeAlert), "requested");
+  assert.equal(await contacts.findContactByEmail(cara.email), null, "nobody is created before approval");
+  assert.ok(mails.at(-1)!.to === cara.email && mails.at(-1)!.text.includes("Ralph will review it"));
+  assert.equal(alerts.length, alerts0 + 1);
+  const ra = alerts.at(-1)!;
+  assert.ok(ra.event === "access_request" && ra.contactId === "" && ra.person?.email === cara.email && ra.detail!.includes(cara.note));
+  const waiting = await ar.listAccessRequests(slug);
+  assert.equal(waiting.length, 1);
+  assert.equal(waiting[0].via, "signin");
+  assert.equal(waiting[0].reason, "open");
+  assert.equal(waiting[0].sharedContactId, "");
+  assert.equal(waiting[0].firm, cara.firm);
+  assert.equal(await sg.requestAccessOpen(cara, base, t0, fakeSend, fakeAlert), "requested");
+  assert.equal(alerts.length, alerts0 + 1, "a repeat does not alert again");
+  const decided = (await ar.decideAccessRequest(slug, waiting[0].id, true, who, base, t0, fakeSend))!;
+  assert.equal(decided.outcome, "sent");
+  const caraC = (await contacts.findContactByEmail(cara.email))!;
+  const cm = (await camp.getMember(slug, caraC.id))!;
+  assert.equal(cm.referredBy, undefined, "an approved request has no referrer");
+  assert.ok(mails.at(-1)!.text.includes("is approved") && mails.at(-1)!.text.includes(`/i/${await keyOf(caraC.id)}`));
+  // A member using the request form just gets their link.
+  assert.equal(await sg.requestAccessOpen({ name: "Ann", email: ann.email }, base, new Date("2026-08-01T13:00:00.000Z"), fakeSend, fakeAlert), "link");
+  ok("a request from the sign-in page waits for approval with its firm and note; approving sends the link (FR-30)");
+
+  // The cap: past ten referred people from one firm, requests wait for Ralph.
+  for (let i = 0; i < 9; i++) {
+    assert.equal(await sg.emailMeALink(`p${i}@${firm}`, base, t0, fakeSend, fakeAlert), "joined");
+  }
+  assert.equal(await sg.emailMeALink(`over@${firm}`, base, t0, fakeSend, fakeAlert), "requested");
+  const capped = (await ar.listAccessRequests(slug)).find((r) => r.email === `over@${firm}`)!;
+  assert.equal(capped.reason, "limit");
+  assert.equal(capped.sharedContactId, ann.id);
+  ok("past ten referred people from one firm, a sign-in request waits for approval (FR-28)");
+
+  // The alert names a person who is not a contact yet, and links to the requests.
+  const alertsLib = await import("@/lib/market/alerts");
+  const saved = process.env.INVESTOR_ALERT_TO;
+  process.env.INVESTOR_ALERT_TO = "ralph@example.test";
+  const out: { subject: string; text: string }[] = [];
+  const outcome = await alertsLib.sendInvestorAlert(
+    { event: "access_request", campaignSlug: slug, contactId: "", person: { name: "Dee Person", email: "dee@example.test" }, guardKey: "dee" },
+    t0,
+    async (m) => {
+      out.push(m);
+      return true;
+    },
+  );
+  assert.equal(outcome, "sent");
+  assert.ok(out[0].subject.includes("Dee Person") && out[0].text.includes(`/admin/campaigns/${slug}#requests`) && out[0].text.includes("Approve or decline"));
+  if (saved === undefined) delete process.env.INVESTOR_ALERT_TO;
+  else process.env.INVESTOR_ALERT_TO = saved;
+  ok("a sign-in request's alert names the person and links to the campaign's requests (FR-26, FR-30)");
 }
 
 console.log(`\n${passed} checks passed.`);

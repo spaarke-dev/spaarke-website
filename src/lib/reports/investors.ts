@@ -6,6 +6,7 @@ import { alertRecipient, NO_CLICK_TRACKING } from "@/lib/market/alerts";
 import { getContact } from "@/lib/market/contacts";
 import { purgeClosedCampaignChats, unanswerableSince } from "@/lib/market/investor-chat-log";
 import { purgeAccessRequests } from "@/lib/market/access-requests";
+import { purgeSigninGuards } from "@/lib/market/investor-signin";
 import { monthKey } from "@/lib/market/keys";
 import type { ReportSection } from "@/lib/reports/daily";
 
@@ -184,6 +185,7 @@ export async function buildInvestorReport(days: number, now = new Date()): Promi
   // The daily job is also where closed campaigns' transcripts are swept.
   await purgeClosedCampaignChats(now).catch((err: Error) => console.warn("[investor] chat purge failed:", err.message));
   await purgeAccessRequests(now).catch((err: Error) => console.warn("[investor] request purge failed:", err.message));
+  await purgeSigninGuards(now).catch((err: Error) => console.warn("[investor] sign-in guard purge failed:", err.message));
   return { ...renderInvestorReport(digest, names, handedOff, { date, days, base: siteUrl() }), date };
 }
 

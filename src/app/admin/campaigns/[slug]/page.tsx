@@ -308,7 +308,7 @@ export default async function CampaignPage({
   const group = one(sp, "group");
   // The raise pipeline (investor raise FR-24), for an admin with the investor role.
   const pipeline = campaign.kind === "raise" && canSeeInvestor(principal) ? await campaignPipeline(campaign, rows, stages) : null;
-  // Access requests from shared inboxes waiting for approval (investor raise FR-27).
+  // Access requests waiting for approval: shared inboxes (investor raise FR-27) and the sign-in page (FR-30).
   const requests: AccessRequest[] = pipeline ? await listAccessRequests(campaign.slug) : [];
   const stageParam = one(sp, "stage");
   const pf = pipeline
@@ -425,8 +425,9 @@ export default async function CampaignPage({
             Access requests
           </h2>
           <p className="text-sm text-fg-mid">
-            People who asked for their own access from a shared inbox&apos;s link, with an address at another organization
-            or after ten people from that inbox. Approving emails them their own link; declining sends nothing.
+            People who asked for access on the investor sign-in page and are not at a firm already invited, and people who
+            asked from a shared inbox&apos;s link with an address at another organization. Past ten people from one firm or
+            inbox, every request waits here too. Approving emails them their own link; declining sends nothing.
           </p>
           <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
             {requests.map((r) => (
@@ -434,14 +435,34 @@ export default async function CampaignPage({
                 <div className="min-w-0 [overflow-wrap:anywhere]">
                   <div className="font-medium">{r.name}</div>
                   <div className="text-xs text-fg-mid">{r.email}</div>
-                  <div className="text-xs text-fg-mid">
-                    From the invitation to{" "}
-                    <Link href={`/admin/contacts/${r.sharedContactId}`} className="hover:underline">
-                      {names.get(r.sharedContactId) ?? "a shared inbox"}
-                    </Link>
-                    {" · "}
-                    {r.reason === "domain" ? "Another organization" : "Over ten from this inbox"} · {formatWhen(r.createdAt)}
-                  </div>
+                  {r.via === "signin" ? (
+                    <>
+                      {r.firm ? <div className="text-xs text-fg-mid">{r.firm}</div> : null}
+                      {r.note ? <div className="mt-1 whitespace-pre-line text-xs text-fg">{r.note}</div> : null}
+                      <div className="text-xs text-fg-mid">
+                        From the sign-in page
+                        {r.sharedContactId ? (
+                          <>
+                            {", same firm as "}
+                            <Link href={`/admin/contacts/${r.sharedContactId}`} className="hover:underline">
+                              {names.get(r.sharedContactId) ?? "a member"}
+                            </Link>
+                          </>
+                        ) : null}
+                        {" · "}
+                        {r.reason === "limit" ? "Over ten from this firm" : "Not at an invited firm"} · {formatWhen(r.createdAt)}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-xs text-fg-mid">
+                      From the invitation to{" "}
+                      <Link href={`/admin/contacts/${r.sharedContactId}`} className="hover:underline">
+                        {names.get(r.sharedContactId) ?? "a shared inbox"}
+                      </Link>
+                      {" · "}
+                      {r.reason === "domain" ? "Another organization" : "Over ten from this inbox"} · {formatWhen(r.createdAt)}
+                    </div>
+                  )}
                 </div>
                 <AccessRequestActions slug={campaign.slug} id={r.id} who={r.name} />
               </li>
