@@ -20,13 +20,24 @@ const slugs = fs
   .filter((d) => fs.statSync(path.join(ARTICLES_DIR, d)).isDirectory())
   .sort();
 
+// The hero a post actually shows is the one its frontmatter names (a replaced
+// hero gets a versioned filename such as hero-v2.svg), so prefer that.
+const frontmatterHero = new Map();
+for (const f of fs.readdirSync('content/blog')) {
+  if (!f.endsWith('.mdx')) continue;
+  const m = fs.readFileSync(path.join('content/blog', f), 'utf8').match(/^heroImage:\s*"\/articles\/([^/]+)\/([^"]+)"/m);
+  if (m) frontmatterHero.set(m[1], m[2]);
+}
+
 let processed = 0;
 let skipped = 0;
 
 for (const slug of slugs) {
   const dir = path.join(ARTICLES_DIR, slug);
-  const svgPath = path.join(dir, 'hero.svg');
-  const jpgPath = path.join(dir, 'hero.jpg');
+  const named = frontmatterHero.get(slug);
+  const namedPath = named ? path.join(dir, named) : null;
+  const svgPath = namedPath && named.endsWith('.svg') && fs.existsSync(namedPath) ? namedPath : path.join(dir, 'hero.svg');
+  const jpgPath = namedPath && !named.endsWith('.svg') && fs.existsSync(namedPath) ? namedPath : path.join(dir, 'hero.jpg');
 
   let source;
   let outputExt;
