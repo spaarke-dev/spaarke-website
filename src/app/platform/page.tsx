@@ -90,7 +90,11 @@ export default async function Platform({ searchParams }: Props) {
           <div
             className="absolute inset-0 hidden lg:block"
             style={{
-              background: `linear-gradient(90deg, rgb(${PAGE}) 0%, rgba(${PAGE},0.94) 30%, rgba(${PAGE},0.55) 42%, rgba(${PAGE},0.12) 56%, rgba(${PAGE},0) 66%)`,
+              // Solid behind the whole text column, then a quick fade (owner,
+              // 2026-12-07: the sub-line blended into the loop). The text ends
+              // about 680px in, or 40px short of center once the 1440px shell
+              // is centered on a wider screen; the stops follow that edge.
+              background: `linear-gradient(90deg, rgb(${PAGE}) 0%, rgba(${PAGE},0.97) max(680px, calc(50% - 40px)), rgba(${PAGE},0.7) max(780px, calc(50% + 60px)), rgba(${PAGE},0.25) max(900px, calc(50% + 180px)), rgba(${PAGE},0) max(1020px, calc(50% + 300px)))`,
             }}
           />
           {/* Top and bottom fades so the hero meets the header and the dark Pillars band softly. */}
