@@ -18,7 +18,7 @@ import {
   WhyPlatform,
   YourData,
 } from "@/components/platform/PlatformR2";
-import { AudienceProvider } from "@/components/services/audience";
+import { AudienceProvider, AudienceSwitch } from "@/components/services/audience";
 import { isAudience } from "@/components/services/audience-types";
 import { platformHero } from "@/content/platform/r2";
 
@@ -117,11 +117,14 @@ export default async function Platform({ searchParams }: Props) {
           <div>
             <Eyebrow>{platformHero.eyebrow}</Eyebrow>
             <PlatformHeroHeadline />
-            <div className="mt-14 flex flex-wrap items-center gap-x-8 gap-y-3">
-              <Button variant="primary" href={platformHero.primaryCta.href}>
+            {/* The Law Firm | Corporate switch, then two text links, as on
+                the Managed Operations hero (owner, 2026-12-07). */}
+            <AudienceSwitch className="mt-10" />
+            <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
+              <Button variant="text" href={platformHero.primaryCta.href} arrow>
                 {platformHero.primaryCta.label}
               </Button>
-              <Button variant="text" href={platformHero.secondaryCta.href} arrow>
+              <Button variant="text" href={platformHero.secondaryCta.href}>
                 {platformHero.secondaryCta.label}
               </Button>
             </div>
