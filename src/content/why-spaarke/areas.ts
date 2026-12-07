@@ -101,6 +101,7 @@ const ARTICLE_AREAS: Record<string, AreaId[]> = {
   "knowledge-management-legal-operations-intelligence": ["operations"],
   "the-spaarke-method": ["implementation"],
   "microsoft-is-now-the-platform-for-legal-ai": ["technology", "strategy"],
+  "features-are-not-a-product": ["technology", "operations"],
 };
 
 /** Fallback for an article with no entry above. */
