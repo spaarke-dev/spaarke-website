@@ -69,6 +69,12 @@ firm publish date yet.
 | spaarke-legal-ai-accelerator | blog-post | 2026-11-03 | published | ralph-schroeder | 2026-11-legal-ai-accelerator |  |  | Founder article "Microsoft Is Now the Platform for Legal AI" (/why-spaarke/microsoft-is-now-the-platform-for-legal-ai), announcing the Spaarke Legal AI Accelerator for Microsoft Copilot: why Microsoft's platform is the right place for legal AI, the build layer by layer (Exhibit 1), the accelerator's structure and components, two ways to start, and how it carries forward onto the Legal Operations Intelligence platform (Exhibit 2). Fallback date 2026-11-04. First named byline on the site. Issue [#128](https://github.com/spaarke-dev/spaarke-website/issues/128). Outline signed off 2026-11-02. | active: Thought Leader Ad on the founder post since 2026-11-04, to 2026-11-30; the brief and checklist Document ads in `2026-11-legal-ai-accelerator` to launch, to 2026-12-18 |
 | tltf-summit-2026-takeaways | linkedin-post | 2026-11-19 | published | ralph-schroeder | none |  |  | Founder post: personal takeaways from The LegalTech Fund Summit 2026 (Scottsdale, November 16 to 18), a balanced snapshot of seven observations (scale and law-firm tilt, Pathways, AI-native products and services, ABS and MSO, the frontier model companies, a maturing investment market, the billable hour). Posted 2026-11-19 with the TLTF attendee graphic. Issue [#165](https://github.com/spaarke-dev/spaarke-website/issues/165). Outline signed off 2026-11-19. |  |
 
+## 2026-12
+
+| Slug | Type | Publish | Status | Author | Campaign | LinkedIn (personal) | LinkedIn (company) | Notes | Paid |
+|---|---|---|---|---|---|---|---|---|---|
+| features-are-not-a-product | blog-post | 2026-12-07 | published | ralph-schroeder | none (standalone) |  |  | "Features Are Not a Product" (/why-spaarke/features-are-not-a-product): legal teams can now build their own tools with AI, and legal operations should bring those tools inside the enterprise platform, where they are managed as products. Governance tiers (Exhibit 1), the 17 components of an enterprise software product (Exhibit 2), enterprise and AI platforms compared (Exhibit 3), and the layered legal architecture (Exhibit 4). Research in `research/2026-12-features-not-product/`. LinkedIn posting after the writer checks the live page. Issue [#268](https://github.com/spaarke-dev/spaarke-website/issues/268). |  |
+
 ## 2026-Q3
 
 | Slug | Type | Publish | Status | Author | Campaign | LinkedIn (personal) | LinkedIn (company) | Notes | Paid |
