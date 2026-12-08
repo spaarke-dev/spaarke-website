@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { CloseIcon, PANEL_WIDTH, useSurfaceTop } from "./chrome";
 import { ConsoleBody } from "./ConsoleBody";
 import { useInsights } from "./InsightsProvider";
+import { AiIcon } from "@/components/AiIcon";
 
 /**
  * The desktop reading surface.
@@ -76,14 +77,20 @@ export function InsightsPanel() {
       }`}
       style={{ top: surfaceTop, bottom: 0, width: PANEL_WIDTH }}
     >
-      <header className="border-line flex shrink-0 items-start justify-between gap-3 border-b px-4 py-3">
-        <div className="min-w-0">
-          <p className="text-fg-low font-mono text-[10px] font-medium uppercase tracking-[0.16em]">
-            {eyebrow}
-          </p>
-          <p className="text-fg-mid mt-1 truncate text-[13px]" title={articleTitle}>
-            {articleTitle}
-          </p>
+      <header className="border-line flex shrink-0 items-center justify-between gap-3 border-b px-4 py-3">
+        {/* The Spaarke mark and "Ask Spaarke" (or "Ask Articles", or "Ask about
+            this piece"), as on the investor pane. The second line names what
+            it answers from, unless the title already says it. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <AiIcon size="sm" />
+          <div className="min-w-0">
+            <p className="text-fg text-[15px] font-semibold leading-tight">{eyebrow}</p>
+            {!eyebrow.endsWith(articleTitle) && (
+              <p className="text-fg-mid mt-0.5 truncate text-[12px]" title={articleTitle}>
+                {articleTitle}
+              </p>
+            )}
+          </div>
         </div>
         <button
           type="button"
