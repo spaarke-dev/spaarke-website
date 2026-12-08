@@ -1,7 +1,7 @@
 # Task 005: Sharing alert, key reset, UAT key rotated
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** done, except step 4 (Ralph runs New key on the UAT member after deploy)
 **Estimated:** 3 hours
 **Dependencies:** 003
 **Tags:** security, email
@@ -37,3 +37,5 @@ Owner decision 1: prevent sharing without adding friction.
 ## Notes
 
 Session invalidation: include a key generation number in the sealed cookie, checked on each request.
+
+Done differently (2026-12-08): the sealed cookie already carries the personal key, checked against the brief row and the member's key hash on every request, so a reset that replaces the key and deletes the old row ends every old session with no generation number. See contracts.md, Entry.

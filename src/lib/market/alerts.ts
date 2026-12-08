@@ -11,7 +11,9 @@ import { trackEvent } from "@/lib/logger";
  * email to Ralph for each event that needs a reply. A booked call, a fit
  * answer of "Yes" or "Possibly", a more-information request, a share,
  * "not right now", and an access request from a shared inbox that needs
- * approval (FR-27). Everything else waits for the morning report.
+ * approval (FR-27), and a personal link that looks shared (Engagement
+ * Method FR-08, once a week per key). Everything else waits for the morning
+ * report.
  *
  * The mail goes to INVESTOR_ALERT_TO (Ralph's own address, not the shared
  * contact inbox), from INVESTOR_FROM_EMAIL, falling back to the site's sender
@@ -23,7 +25,7 @@ import { trackEvent } from "@/lib/logger";
  * cannot be written sends anyway: a second email is better than a lost one.
  */
 
-export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request", "joined"] as const;
+export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request", "joined", "sharing"] as const;
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
 
 export type AlertInput = {
@@ -74,6 +76,8 @@ export function alertSubject(input: Pick<AlertInput, "event" | "fit">, who: stri
       return `Investor: an access request to approve (${who})`;
     case "joined":
       return `Investor: ${who} joined from the sign-in page`;
+    case "sharing":
+      return `Investor: ${who}'s personal link may be shared`;
   }
 }
 

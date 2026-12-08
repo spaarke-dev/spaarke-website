@@ -10,7 +10,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [002](002-engagement-records.md) | Engagement records and participants | 001 | done |
 | [003](003-access-check.md) | One access check | 002 | done |
 | [004](004-transfer-code-and-connector-key.md) | QR transfer code and connector key | 003 | done |
-| [005](005-sharing-alert-and-key-reset.md) | Sharing alert, key reset, UAT key rotated | 003 | not-started |
+| [005](005-sharing-alert-and-key-reset.md) | Sharing alert, key reset, UAT key rotated | 003 | done (UAT key rotation: Ralph clicks New key on the UAT member after deploy) |
 | [006](006-content-approval.md) | Content approval | 003 | done |
 | [007](007-scenario-engines.md) | Scenario engines and lab components (website-update-r3) | 001 | done in PR 283 (Track B), unmerged |
 | [008](008-assumption-sets-and-scenario-store.md) | Assumption sets and the scenario store | 003, 007 (stubbed until it lands) | not-started |

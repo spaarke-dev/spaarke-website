@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { accessForMember, isSharedAccess, logVisit, sealSession, sessionCookie } from "@/lib/market/investor-access";
 import { redeemTransferCode } from "@/lib/engagement/transfer";
+import { sha256 } from "@/lib/market/keys";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +22,8 @@ export async function GET(_request: Request, { params }: Ctx) {
   try {
     const ref = await redeemTransferCode(code);
     const access = ref ? await accessForMember(ref.slug, ref.contactId) : null;
-    if (access && !isSharedAccess(access)) {
+    // A code made under a key that has since been reset does nothing (FR-08).
+    if (access && ref && sha256(access.key) === ref.keyHash && !isSharedAccess(access)) {
       token = sealSession({ slug: access.campaign.slug, contactId: access.member.contactId, key: access.key });
       if (token) await logVisit(access);
     }

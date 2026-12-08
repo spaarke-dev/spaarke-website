@@ -1459,7 +1459,7 @@ async function newContact(local: string) {
     const res = await tRoute.GET(new Request(`https://www.spaarke.com/i/t/${code}`), { params: Promise.resolve({ code }) });
     return { location: res.headers.get("location"), cookie: res.headers.get("set-cookie") ?? "" };
   };
-  const tcode = (await transfer.createTransferCode({ slug, contactId: kim.id }))!;
+  const tcode = (await transfer.createTransferCode({ slug, contactId: kim.id, key: kkey }))!;
   assert.match(tcode, /^[A-Za-z0-9_-]{32}$/);
   const firstScan = await scan(tcode);
   assert.equal(firstScan.location, "/investor");
@@ -1469,10 +1469,10 @@ async function newContact(local: string) {
   const again = await scan(tcode);
   assert.equal(again.location, "/investor?link=unknown", "a second scan shows the sign-in page");
   assert.ok(!again.cookie.includes("inv_s=") || again.cookie.includes("inv_s=;"), "and sets no session");
-  const old = (await transfer.createTransferCode({ slug, contactId: kim.id }, new Date(Date.now() - 11 * 60_000)))!;
+  const old = (await transfer.createTransferCode({ slug, contactId: kim.id, key: kkey }, new Date(Date.now() - 11 * 60_000)))!;
   assert.equal((await scan(old)).location, "/investor?link=unknown", "an expired code shows the sign-in page");
   assert.equal((await scan("x".repeat(32))).location, "/investor?link=unknown");
-  const race = (await transfer.createTransferCode({ slug, contactId: kim.id }))!;
+  const race = (await transfer.createTransferCode({ slug, contactId: kim.id, key: kkey }))!;
   const both = await Promise.all([transfer.redeemTransferCode(race), transfer.redeemTransferCode(race)]);
   assert.equal(both.filter(Boolean).length, 1, "two scans at once open one session at most");
   assert.ok((await transfer.purgeTransferCodes(new Date(Date.now() + 2 * 86_400_000))) >= 3, "the daily purge removes old codes");
@@ -1480,11 +1480,90 @@ async function newContact(local: string) {
   const { readFileSync } = await import("node:fs");
   const pageSrc = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
   const qrBlock = pageSrc.slice(pageSrc.indexOf("async function OtherDevice"), pageSrc.indexOf("QRCode.toString"));
-  assert.ok(qrBlock.includes("/i/t/${code}") && !qrBlock.includes("view.key"), "the QR encodes the transfer code, never the personal key");
+  // The key goes to createTransferCode only, which stores its hash; the encoded URL is built from the code alone.
+  const linkLine = qrBlock.split("\n").find((l) => l.includes("const link ="))!;
+  assert.ok(linkLine.includes("/i/t/${code}") && !linkLine.includes("key"), "the QR encodes the transfer code, never the personal key");
+  assert.ok(!/\/i\/\$\{view\.key\}/.test(qrBlock));
   const QR = (await import("qrcode")).default;
   const svg = await QR.toString(`https://www.spaarke.com/i/t/${tcode}`, { type: "svg" });
   assert.ok(!svg.includes(kkey));
   ok("a transfer code works once, expires after ten minutes, and the QR never carries the personal key (EM FR-06)");
+
+  // The sharing alert (EM FR-08): more than three devices, or two countries, in seven days; once a week.
+  const sharing = await import("@/lib/engagement/sharing");
+  const alerts: Array<{ event: string; contactId: string; detail?: string }> = [];
+  const stubAlert = (async (input: { event: string; contactId: string; detail?: string }) => {
+    alerts.push(input);
+    return "sent";
+  }) as unknown as Parameters<typeof sharing.recordDevice>[4];
+  const shareRef = { campaign: { slug }, member: { contactId: kim.id }, key: `share-check-${run}-`.padEnd(32, "x") };
+  const devs = [1, 2, 3, 4, 5].map(() => sharing.newDeviceId());
+  for (const d of devs.slice(0, 3)) assert.equal(await sharing.recordDevice(shareRef, d, null, new Date(), stubAlert), "recorded");
+  assert.equal(alerts.length, 0, "three devices are fine");
+  assert.equal(await sharing.recordDevice(shareRef, devs[0], null, new Date(), stubAlert), "quiet", "a device seen within the hour is not written again");
+  assert.equal(await sharing.recordDevice(shareRef, devs[3], null, new Date(), stubAlert), "alerted", "the fourth device alerts");
+  assert.equal(await sharing.recordDevice(shareRef, devs[4], null, new Date(), stubAlert), "recorded", "a fifth device the same week does not alert again");
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].event, "sharing");
+  assert.equal(alerts[0].contactId, kim.id, "the alert names the person");
+  assert.ok(alerts[0].detail!.includes("4 devices") && !alerts[0].detail!.includes(shareRef.key), "it counts devices and never carries the key");
+  const twoRef = { ...shareRef, key: `share-two-${run}-`.padEnd(32, "y") };
+  await sharing.recordDevice(twoRef, devs[0], "US", new Date(), stubAlert);
+  assert.equal(await sharing.recordDevice(twoRef, devs[1], "GB", new Date(), stubAlert), "alerted", "two countries alert");
+  assert.ok(alerts[1].detail!.includes("2 countries (GB, US)"));
+  assert.equal(await sharing.recordDevice(twoRef, "short", null, new Date(), stubAlert), "skipped", "a malformed device ID is ignored");
+  assert.equal(sharing.countryOf(new Headers({ "cf-ipcountry": "de" })), "DE");
+  assert.equal(sharing.countryOf(new Headers({ "cf-ipcountry": "XX" })), null);
+  assert.equal(sharing.countryOf(new Headers()), null);
+  assert.equal(sharing.alertWeek(new Date("2026-12-08T12:00:00Z")), "2026-12-07", "the week starts on Monday");
+  assert.equal(sharing.alertWeek(new Date("2026-12-13T23:00:00Z")), "2026-12-07");
+  assert.ok((await sharing.purgeDevices(new Date(Date.now() + 8 * 86_400_000))) >= 7, "the daily purge removes devices not seen for seven days");
+  // The session renewal sets the device cookie once.
+  const sessionRoute = await import("../src/app/api/investor/session/route");
+  assert.ok(/recordDevice\(access, deviceId, countryOf\(request\.headers\)\)/.test(readFileSync(new URL("../src/app/api/investor/session/route.ts", import.meta.url), "utf8")));
+  assert.equal(typeof sessionRoute.POST, "function");
+  ok("a fourth device or a second country alerts once a week, naming the person and never the key (EM FR-08)");
+
+  // Key reset (EM FR-08): the old link, session, transfer code and connector stop; the new link is emailed.
+  const kimToken = access.sealSession({ slug, contactId: kim.id, key: kkey })!;
+  assert.ok(await access.accessForSession(kimToken));
+  const pendingCode = (await transfer.createTransferCode({ slug, contactId: kim.id, key: kkey }))!;
+  const mails: Array<{ to: string; subject: string; text: string }> = [];
+  const stubSend = async (to: string, subject: string, text: string) => {
+    mails.push({ to, subject, text });
+    return { sent: true, fallback: false };
+  };
+  const reset = await sharing.resetMemberKey((await camp.getCampaign(slug))!, kim.id, who, "https://x.test", new Date(), stubSend);
+  assert.deepEqual(reset, { ok: true, emailed: true });
+  const kmAfter = (await camp.getMember(slug, kim.id))!;
+  const rowsAfter = (await privateBrief.listCampaignBriefRows(slug)).filter((r) => r.label === kmAfter.briefLabel);
+  assert.equal(rowsAfter.length, 1, "the old row is gone, so turning briefs back on cannot revive it");
+  const newKey = rowsAfter[0].key;
+  assert.notEqual(newKey, kkey);
+  assert.equal(await access.accessForKey(kkey), null, "the old link fails");
+  assert.equal(await access.accessForSession(kimToken), null, "the old session fails");
+  assert.equal((await scan(pendingCode)).location, "/investor?link=unknown", "a transfer code made under the old key fails");
+  assert.equal(await hasMaterial(ckey3), false, "the old connector address fails");
+  const fresh = (await access.accessForKey(newKey))!;
+  assert.ok(fresh, "the new link works");
+  const ckey4 = (await connectorKeys.ensureConnectorKey(fresh))!;
+  assert.ok(ckey4 && ckey4 !== ckey3 && (await hasMaterial(ckey4)), "the page makes a new connector address");
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].subject, "Your new link to Spaarke's investor page");
+  assert.ok(mails[0].text.includes(`https://x.test/i/${newKey}`) && !mails[0].text.includes(kkey), "the email carries the new link, not the old");
+  assert.ok(!/—/.test(mails[0].text), "no em dash in the email");
+  const { listAudit } = await import("@/lib/market/audit");
+  const resetAudit = (await listAudit(new Date().toISOString().slice(0, 7), 1000)).find(
+    (a) => a.action === "member.key_reset" && a.entityId === `${slug}/${kim.id}`,
+  );
+  assert.ok(resetAudit && !JSON.stringify(resetAudit).includes(newKey) && !JSON.stringify(resetAudit).includes(kkey), "audited, without either key");
+  // A turned-off connector stays off through a reset.
+  await connectorKeys.turnOffConnector(fresh);
+  await sharing.resetMemberKey((await camp.getCampaign(slug))!, kim.id, who, "https://x.test", new Date(), stubSend);
+  const afterOff = (await camp.getMember(slug, kim.id))!;
+  assert.equal(afterOff.connectorKeyOff, true, "an off connector stays off");
+  assert.equal(await hasMaterial(ckey4), false);
+  ok("a new key stops the old link, sessions, transfer codes and connector, and emails the new link (EM FR-08)");
 
   await campAdmin.updateCampaign(slug, { closed: true }, who);
   const closed = await connect(ckey3);

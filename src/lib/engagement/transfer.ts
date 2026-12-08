@@ -23,6 +23,7 @@ type TransferEntity = {
   rowKey: string;
   slug: string;
   contactId: string;
+  keyHash: string;
   expiresAt: string;
   createdAt: string;
   usedAt?: string;
@@ -33,7 +34,7 @@ export function isTransferCode(value: unknown): value is string {
 }
 
 /** A fresh code for this member. Null without storage. */
-export async function createTransferCode(member: { slug: string; contactId: string }, now = new Date()): Promise<string | null> {
+export async function createTransferCode(member: { slug: string; contactId: string; key: string }, now = new Date()): Promise<string | null> {
   const t = await getTable("investorAlerts");
   if (!t) return null;
   const code = randomBytes(24).toString("base64url");
@@ -42,6 +43,8 @@ export async function createTransferCode(member: { slug: string; contactId: stri
     rowKey: sha256(code),
     slug: member.slug,
     contactId: member.contactId,
+    // The personal key it was made under: after a key reset, older codes stop (FR-08).
+    keyHash: sha256(member.key),
     expiresAt: new Date(now.getTime() + TRANSFER_MINUTES * 60_000).toISOString(),
     createdAt: now.toISOString(),
   });
@@ -52,7 +55,7 @@ export async function createTransferCode(member: { slug: string; contactId: stri
  * Use a code once: the member it names, or null when it is unknown, used,
  * expired or lost a race. The caller still checks the member's access.
  */
-export async function redeemTransferCode(code: string, now = new Date()): Promise<{ slug: string; contactId: string } | null> {
+export async function redeemTransferCode(code: string, now = new Date()): Promise<{ slug: string; contactId: string; keyHash: string } | null> {
   if (!isTransferCode(code)) return null;
   const t = await getTable("investorAlerts");
   if (!t) return null;
@@ -70,7 +73,7 @@ export async function redeemTransferCode(code: string, now = new Date()): Promis
     if (statusOf(err) === 412) return null;
     throw err;
   }
-  return { slug: row.slug, contactId: row.contactId };
+  return { slug: row.slug, contactId: row.contactId, keyHash: row.keyHash ?? "" };
 }
 
 /** Delete codes created more than a day ago. Returns how many. */

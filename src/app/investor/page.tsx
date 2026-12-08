@@ -281,7 +281,7 @@ async function connectorBase(): Promise<string> {
  */
 async function OtherDevice({ view }: { view: InvestorView }) {
   // A one-use, ten-minute transfer code, never the personal key (Engagement Method FR-06).
-  const code = await createTransferCode({ slug: view.slug, contactId: view.contactId }).catch(() => null);
+  const code = await createTransferCode({ slug: view.slug, contactId: view.contactId, key: view.key }).catch(() => null);
   const link = code ? `${await connectorBase()}/i/t/${code}` : null;
   if (!link) return null;
   const svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });

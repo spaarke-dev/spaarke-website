@@ -4,14 +4,15 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 005 - Sharing alert, key reset, UAT key rotated |
-| **Step** | 0: not started |
+| **Task** | 008 - Assumption sets and scenario store |
+| **Step** | 0: waiting on PR 283 (task 007) being merged into this branch, with Ralph's OK |
 | **Status** | not-started |
-| **Next action** | Task 010 runs in its own session (branch to merge here when pushed). Here: task 005, then 008 once PR 283 (task 007) is merged in, then 009. |
+| **Next action** | Task 010 runs in its own session (branch to merge here when pushed). Here: 008 once PR 283 is merged in, then 009. Ralph: click New key on the UAT member after deploy (task 005 step 4). |
 
 ## Done in this session (2026-12-08)
 
 - 001 contracts; 002 engagement records; 003 one access check; 006 content approval; 004 transfer code and connector key. `npm run engagement:check` (alias `investor:check`): 71 checks pass against Azurite with `MA_TABLE_SUFFIX=Em`; `tsc` clean.
+- 005 sharing alert and key reset (`src/lib/engagement/sharing.ts`, device cookie `inv_d` recorded by the session renewal, `sharing` alert, New key on the campaign member row). No session generation: the cookie carries the key, so replacing the key and deleting its row ends old sessions.
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made

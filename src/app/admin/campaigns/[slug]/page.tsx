@@ -33,7 +33,7 @@ import { WriteInOutlook } from "@/components/admin/WriteInOutlook";
 import { formatDay, formatWhen, label } from "@/components/admin/format";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
 import { StageMarks } from "@/components/admin/StageMarks";
-import { AccessRequestActions, SharedInboxToggle } from "@/components/admin/SharedInbox";
+import { AccessRequestActions, NewKeyButton, SharedInboxToggle } from "@/components/admin/SharedInbox";
 import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
@@ -142,6 +142,7 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
             <StageMarks slug={slug} contactId={r.contactId} who={r.contactName || r.contactEmail} marks={m.marks} />
           )}
           <SharedInboxToggle slug={slug} contactId={r.contactId} shared={m.sharedInbox} who={r.contactName || r.contactEmail} />
+          <NewKeyButton slug={slug} contactId={r.contactId} who={r.contactName || r.contactEmail} />
         </div>
       );
     },

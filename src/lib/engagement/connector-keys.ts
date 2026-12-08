@@ -103,6 +103,23 @@ export async function newConnectorKey(access: Pick<InvestorAccess, "campaign" | 
 }
 
 /**
+ * After a personal key reset (FR-08): the old connector address stops at
+ * once, the generation moves on, and the next page load makes the new key.
+ * A connector the member turned off stays off.
+ */
+export async function retireConnectorKey(slug: string, contactId: string): Promise<void> {
+  const m = await getMember(slug, contactId);
+  if (!m) return;
+  const gen = (m.connectorGen ?? 0) + 1;
+  await dropIndex(m.connectorKeyHash);
+  await setMemberConnector(slug, contactId, {
+    connectorKeyHash: sha256(`retired:${contactId}:${gen}`),
+    connectorGen: gen,
+    connectorKeyOff: m.connectorKeyOff ?? false,
+  });
+}
+
+/**
  * The member a connector key belongs to: an index row, a member whose current
  * key it is and who has not turned it off, and the same access checks as the
  * personal link. Null otherwise, with nothing said about which part failed.

@@ -141,6 +141,18 @@ export async function setBriefActive(key: string, active: boolean): Promise<void
   await updateBrief(key, { active });
 }
 
+/** Delete one link for good, as a key reset does: the key can never come back on. */
+export async function deleteBrief(key: string): Promise<void> {
+  if (!isBriefKey(key)) throw new Error("Invalid brief key");
+  const t = await writable();
+  if (!t) return;
+  try {
+    await t.deleteEntity(PARTITION, key);
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode !== 404) throw err;
+  }
+}
+
 /** Every row a campaign wrote. Rows from elsewhere (the TLTF script) are not listed. */
 export async function listCampaignBriefRows(campaign: string): Promise<CampaignBriefRow[]> {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(campaign)) return [];
