@@ -228,40 +228,33 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Footer top row — two-column grid (brand | nav) at md+, stacked
-   single column on mobile. Defined as plain CSS rather than
-   Tailwind's arbitrary grid-cols value because Turbopack was
-   inconsistent about generating that responsive arbitrary value in
-   this surface. */
+/* Footer top row: brand block | link columns at lg+, stacked below.
+   Defined as plain CSS rather than Tailwind's arbitrary grid-cols value
+   because Turbopack was inconsistent about generating that responsive
+   arbitrary value in this surface. */
 .footer-row {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 2.5rem;
-}
-@media (min-width: 768px) {
-  .footer-row {
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: start;
-    gap: 2.5rem;
-  }
+  gap: 3rem;
 }
 @media (min-width: 1024px) {
   .footer-row {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    align-items: start;
     gap: 4rem;
   }
 }
 
-/* Footer link list — evenly distributed across the middle 1fr column. */
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 2rem;
-  width: 100%;
+/* Footer link columns, from the main navigation (2026-12-07): two across
+   on phones, four from md up. */
+.footer-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.5rem 2rem;
 }
 @media (min-width: 768px) {
-  .footer-links {
-    justify-content: space-around;
+  .footer-cols {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

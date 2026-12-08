@@ -1,14 +1,10 @@
 /**
- * Site footer: brand block + minimal site links + Our Partners
- * panel + social icon row.
+ * Site footer: brand block, link columns built from the main navigation
+ * (footerNav in ./nav), and the social icon row.
  */
 
-import type { NavLink } from "./nav";
-
-export type FooterColumn = {
-  heading: string;
-  links: NavLink[];
-};
+import type { ByAudience } from "@/components/services/audience-types";
+import { homeHero } from "./home/r2";
 
 export type FooterPartnersPanel = {
   heading: string;
@@ -27,15 +23,18 @@ export type SocialLink = {
 export type FooterContent = {
   brand: {
     wordmark: { src: string; alt: string };
-    /** One short sentence under the wordmark. Anchors the footer. */
-    positioning: string;
+    /**
+     * Under the wordmark, the home hero's lines (owner, 2026-12-07): the
+     * category, the audience hook (it follows the Law Firm | Corporate
+     * switch), and who it is for.
+     */
+    tagline: { category: string; hook: ByAudience<string>; audiences: string };
     /**
      * What the name means, the short version (owner, 2026-12-07). The long
      * version is the "The name" section on /about.
      */
     nameMeaning: string;
   };
-  columns: FooterColumn[];
   partnersPanel: FooterPartnersPanel;
   socialLinks: SocialLink[];
   copyright: string;
@@ -47,21 +46,18 @@ export const footerContent: FooterContent = {
       src: "/brand/logos/spaarke-logo-white.svg",
       alt: "Spaarke",
     },
-    positioning:
-      "Legal Operations Intelligence and managed legal operations for law firms and legal departments.",
-    nameMeaning:
-      "Inspired by two ancient Greek concepts, speírō (to sow) and arkhē (the first principle from which understanding emerges), Spaarke embodies the belief that intelligence is cultivated through knowledge, experience and innovation.",
-  },
-  columns: [
-    {
-      heading: "Spaarke",
-      links: [
-        { label: "About", href: "/about" },
-        { label: "Privacy", href: "/privacy" },
-        { label: "Terms", href: "/terms" },
-      ],
+    tagline: {
+      category: "Legal Operations Intelligence",
+      // The hero's hook, without its closing period.
+      hook: {
+        firm: homeHero.hook.firm.replace(/\.$/, ""),
+        corporate: homeHero.hook.corporate.replace(/\.$/, ""),
+      },
+      audiences: "Solutions for law firms and corporate legal departments",
     },
-  ],
+    nameMeaning:
+      "Derived from the Greek words speírō (to sow) and arkhē (the first principle from which understanding emerges), Spaarke embodies the belief that intelligence is cultivated through knowledge, experience and innovation.",
+  },
   partnersPanel: {
     heading: "Our partners",
     body: "We work alongside technology partners who help build, deploy, and operate Spaarke for our customers.",
