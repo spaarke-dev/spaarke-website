@@ -182,7 +182,7 @@ export default function About() {
             Spaarke: innovation in the pursuit of intelligence.
           </p>
           <p>
-            The name draws from two ancient Greek concepts:{" "}
+            The name draws from two ancient Greek concepts: {" "}
             <em lang="grc-Latn">speírō</em>, to sow or cultivate, and{" "}
             <em lang="grc-Latn">arkhē</em>, the first principle from which
             understanding emerges. Together, they express a belief that
