@@ -43,19 +43,21 @@ const num = (n: number) => String(n).padStart(2, "0");
 // Keep "e-billing" on one line.
 const nb = (s: string) => esc(s).replace(/e-billing/g, "e&#8209;billing");
 
-// The campaign's palette: the hero and the exhibits are deep teal with a
-// coral accent, so the documents match the ads they sit beside.
+// The site's light style, matching the article exhibits
+// (features-are-not-a-product/exhibit-4.svg): white page, navy text, light
+// blue cards, and interface blue for the accent. Changed from the campaign's
+// deep teal and coral on 2026-12-08.
 const CSS = `
 *{box-sizing:border-box}html,body{margin:0;padding:0}
 @page{size:1080px 1350px;margin:0}
-:root{--bg0:#0F3B3A;--bg1:#0A2A2C;--bg2:#06181B;--fg:#E6FBF4;--mid:#B5F2DC;--low:#8FCFBB;
-  --line:#1E6F66;--line2:#2B8F7F;--coral:#FF7A59;--coral2:#FF9A7E;--card:rgba(30,111,102,.16);
+:root{--fg:#1A1E2A;--mid:#4B5468;--low:#737373;
+  --line:#E3E8F4;--line2:#C9D6F5;--blue:#5078DC;--blue2:#4060DC;--card:#EDF1FB;--card2:#DCE5F9;--panel:#F6F8FD;
   --display:'Inter Tight',system-ui,sans-serif;--body:Inter,system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
 .page{position:relative;width:1080px;height:1350px;overflow:hidden;break-after:page;color:var(--fg);font-family:var(--body);
-  background:radial-gradient(ellipse 90% 70% at 55% 35%,var(--bg0),var(--bg1) 55%,var(--bg2));
+  background:#FFFFFF;
   -webkit-print-color-adjust:exact;print-color-adjust:exact;display:flex;flex-direction:column}
 .main{flex:1;padding:84px 84px 0;display:flex;flex-direction:column;gap:34px;min-height:0}
-.eyebrow{font:500 19px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--coral2)}
+.eyebrow{font:500 19px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue2)}
 h1,h2{font-family:var(--display);font-weight:600;letter-spacing:-.02em;margin:0;text-wrap:balance}
 h1{font-size:78px;line-height:1.02}
 h2{font-size:54px;line-height:1.06;margin-top:-14px}
@@ -71,16 +73,16 @@ p{margin:0}
 .items.c1 .item span{font-size:24px}
 .steps{display:grid;gap:20px;margin:0;padding:0;list-style:none}
 .steps li{display:flex;gap:22px}
-.steps .n{font:500 22px var(--mono);color:var(--coral2);width:36px;flex:none;padding-top:3px}
+.steps .n{font:500 22px var(--mono);color:var(--blue2);width:36px;flex:none;padding-top:3px}
 .steps b{display:block;font:600 25px/1.3 var(--display)}
 .steps span{display:block;margin-top:4px;font-size:22px;line-height:1.42;color:var(--mid)}
 .list .lead{font:600 25px/1.3 var(--display)}
 .list ul{margin:12px 0 0;padding:0 0 0 26px;font-size:22px;line-height:1.42;color:var(--mid)}
 .list li+li{margin-top:6px}
-.list li::marker{color:var(--coral)}
+.list li::marker{color:var(--blue)}
 .checks{display:grid;gap:19px;margin:0;padding:0;list-style:none}
 .checks li{display:flex;gap:22px}
-.checks .box{width:30px;height:30px;flex:none;border:3px solid var(--coral);border-radius:5px;margin-top:2px}
+.checks .box{width:30px;height:30px;flex:none;border:3px solid var(--blue);border-radius:5px;margin-top:2px}
 .checks b{font:600 24px/1.3 var(--display)}
 .checks .owner{display:inline-block;margin-left:14px;font:500 14px var(--mono);letter-spacing:.12em;text-transform:uppercase;
   color:var(--low);border:1.5px solid var(--line2);border-radius:999px;padding:3px 10px;vertical-align:3px}
@@ -88,12 +90,12 @@ p{margin:0}
 .checks .why{display:block;margin-top:4px;font-size:18px;line-height:1.4;color:var(--low)}
 .contents{margin:0;padding:0;list-style:none;display:grid;gap:12px;border-top:2px solid var(--line);padding-top:24px}
 .contents li{display:flex;gap:22px;font-size:24px;color:var(--mid)}
-.contents .n{font:500 21px var(--mono);color:var(--coral2);width:36px;padding-top:2px}
-.book{border:2px solid var(--coral);border-radius:20px;padding:26px 34px;background:rgba(255,122,89,.07)}
+.contents .n{font:500 21px var(--mono);color:var(--blue2);width:36px;padding-top:2px}
+.book{border:2px solid var(--blue);border-radius:20px;padding:26px 34px;background:var(--card)}
 .book b{display:block;font:600 36px/1.15 var(--display)}
 .book p{margin-top:12px;font-size:23px;line-height:1.45;color:var(--mid)}
 .book .contact{margin-top:16px;display:flex;align-items:baseline;gap:28px}
-.book .url{font:600 30px var(--display);color:var(--coral2)}
+.book .url{font:600 30px var(--display);color:var(--blue2)}
 .book .mail{font-size:21px;color:var(--low)}
 .foot{height:96px;flex:none;margin:0 84px;border-top:1.5px solid var(--line);display:flex;align-items:center;justify-content:space-between;
   font:500 16px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--low)}
@@ -103,29 +105,30 @@ p{margin:0}
 .cover .main{padding-top:64px}
 /* Exhibit 1 */
 .ex1{display:flex;gap:16px}
-.ex1 .reach{width:66px;flex:none;border-radius:14px;background:rgba(43,143,127,.35);border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center}
+.ex1 .reach{width:66px;flex:none;border-radius:14px;background:var(--panel);border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center}
 .ex1 .reach div{transform:rotate(-90deg);white-space:nowrap;text-align:center;font:600 21px var(--display)}
 .ex1 .reach small{display:block;font:400 16px var(--body);color:var(--mid)}
 .ex1 .stack{flex:1;display:grid;gap:10px}
-.ex1 .layer{border-radius:14px;background:var(--card);border:1.5px solid var(--line);padding:15px 22px}
+.ex1 .layer{border-radius:14px;background:var(--card);border:1.5px solid var(--line2);padding:15px 22px}
 .ex1 .layer b{font:600 24px var(--display)}
 .ex1 .layer span{display:block;margin-top:4px;font-size:19px;color:var(--mid)}
-.ex1 .layer.acc{border:2.5px solid var(--coral);background:rgba(255,122,89,.08);display:flex;justify-content:space-between;align-items:center}
-.ex1 .tag{font:500 15px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--coral2)}
-.ex1 .onto{margin-top:12px;border-radius:10px;background:rgba(43,143,127,.28);padding:12px 16px}
+.ex1 .layer.acc{border:2.5px solid var(--blue);background:var(--blue);color:#FFFFFF;display:flex;justify-content:space-between;align-items:center}
+.ex1 .layer.acc span{color:#DCE5F9}
+.ex1 .tag{font:500 15px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--blue2);background:#FFFFFF;border-radius:999px;padding:8px 14px}
+.ex1 .onto{margin-top:12px;border-radius:10px;background:var(--card2);padding:12px 16px}
 .ex1 .onto b{font-size:20px}.ex1 .onto span{font-size:17px}
 .ex1 .sor{margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.ex1 .sor div{border-radius:10px;border:1.5px solid var(--line2);padding:10px 12px;font:600 18px/1.25 var(--display)}
+.ex1 .sor div{border-radius:10px;border:1.5px solid var(--line2);background:#FFFFFF;padding:10px 12px;font:600 18px/1.25 var(--display)}
 .ex1 .sornote{margin-top:8px;font:500 14px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--low)}
 .ex1 .sor small{display:block;font:500 12px var(--mono);letter-spacing:.1em;color:var(--low);margin-bottom:4px}
 /* Exhibit 2 */
 .ex2{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px;align-content:start}
 .ex2 .h{font:600 21px/1.2 var(--display);padding-bottom:12px}
 .ex2 .h small{display:block;font:400 16px var(--body);color:var(--mid);margin-top:3px}
-.ex2 .h.c3{color:var(--coral2)}
+.ex2 .h.c3{color:var(--blue2)}
 .ex2 .row{grid-column:1/-1;font:500 15px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--low);padding:11px 0 7px;border-top:1.5px solid var(--line)}
 .ex2 .cell{border-radius:10px;background:var(--card);padding:10px 14px;font-size:19px;line-height:1.35}
-.ex2 .cell.c3{background:rgba(43,143,127,.30)}
+.ex2 .cell.c3{background:var(--card2)}
 `;
 
 const FONTS = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=block">`;
@@ -193,13 +196,22 @@ function block(b: Block): string {
   }
 }
 
+// The cut-paper hero ends with a full-canvas paper-grain layer, which Chrome
+// rasterizes into the PDF (6.7 MB instead of about 0.5 MB). Embed the hero
+// without it, as generate-linkedin-headers.mjs does for the LinkedIn images.
+function coverHero(): string {
+  const svg = readFileSync(resolve(PUBLIC, "articles/microsoft-is-now-the-platform-for-legal-ai/hero-v2.svg"), "utf8")
+    .replace(/<rect[^>]*filter="url\(#grain\)"[^>]*\/>/g, "");
+  return "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
+}
+
 function pages(doc: AcceleratorDocument): string[] {
-  const logo = asset("/brand/logos/spaarke-logo-white.svg");
+  const logo = asset("/brand/logos/spaarke-logo-black.svg");
   return doc.pages.map((p, i) => {
     const cover = doc === BRIEF && i === 0;
     const heading = i === 0 ? `<h1>${esc(p.title)}</h1>` : `<h2>${esc(p.title)}</h2>`;
     return `<section class="page${cover ? " cover" : ""}" data-page="${p.id}">
-${cover ? `<div class="hero" style="background-image:url('${asset("/articles/microsoft-is-now-the-platform-for-legal-ai/hero.svg")}')"></div>` : ""}
+${cover ? `<div class="hero" style="background-image:url('${coverHero()}')"></div>` : ""}
 <div class="main"><div class="eyebrow">${esc(p.eyebrow)}</div>${heading}${p.blocks.map(block).join("")}</div>
 <div class="foot"><img src="${logo}" alt="Spaarke"><div class="r"><span>${esc(doc.shortTitle)}</span><span>${num(i + 1)} / ${num(doc.pages.length)}</span></div></div>
 </section>`;
