@@ -1,17 +1,17 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { NetworkCalculator } from "./NetworkCalculator";
-import { networkEconomics as copy } from "./content";
+import { ScenarioLab } from "./ScenarioLab";
+import { labCopy as copy } from "./scenarios";
 
 /**
- * The calculator as a modal, opened in place like the MSO value estimate:
+ * The scenario lab as a modal, opened in place like the MSO value estimate:
  * a native dialog (the page behind is inert, focus stays inside, Esc, the
  * close button or a click on the backdrop close it), full screen below
  * 900 px, with "Open as a page" linking to the page version. Nothing opens it
  * yet (owner, 2026-12-08: not surfaced on the investor page for now).
  */
-export function NetworkEconomicsModal({ onClose }: { onClose: () => void }) {
+export function ScenarioLabModal({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -29,7 +29,7 @@ export function NetworkEconomicsModal({ onClose }: { onClose: () => void }) {
     <dialog
       ref={ref}
       data-tone="light"
-      aria-labelledby="network-economics-modal-title"
+      aria-labelledby="scenario-lab-modal-title"
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -41,7 +41,7 @@ export function NetworkEconomicsModal({ onClose }: { onClose: () => void }) {
     >
       <div className="flex h-full flex-col">
         <div className="border-line flex items-center justify-between gap-4 border-b bg-white px-5 py-3 md:px-8">
-          <p id="network-economics-modal-title" className="font-display text-fg text-[17px] font-medium">
+          <p id="scenario-lab-modal-title" className="font-display text-fg text-[17px] font-medium">
             {copy.eyebrow}
           </p>
           <div className="flex items-center gap-2">
@@ -70,7 +70,7 @@ export function NetworkEconomicsModal({ onClose }: { onClose: () => void }) {
           </h2>
           <p className="text-fg-mid mt-3 max-w-3xl text-[16px] leading-relaxed">{copy.lede}</p>
           <div className="mt-8">
-            <NetworkCalculator />
+            <ScenarioLab />
           </div>
         </div>
       </div>

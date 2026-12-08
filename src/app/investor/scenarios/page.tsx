@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Eyebrow, Heading, Lede, Shell } from "@/components/primitives";
-import { NetworkCalculator } from "@/components/network-economics/NetworkCalculator";
-import { ModalPreview } from "@/components/network-economics/ModalPreview";
-import { networkEconomics as copy } from "@/components/network-economics/content";
+import { ScenarioLab } from "@/components/scenario-lab/ScenarioLab";
+import { ModalPreview } from "@/components/scenario-lab/ModalPreview";
+import { labCopy as copy } from "@/components/scenario-lab/scenarios";
 
 export const metadata: Metadata = {
-  title: "Illustrative network economics",
+  title: "Illustrative economics",
   description: copy.lede,
   // Investor material, not linked from anywhere yet (owner, 2026-12-08).
   robots: { index: false, follow: false },
@@ -14,12 +14,12 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * /investor/network-economics: the illustrative MSO network economics
- * calculator as a page of its own. The same calculator opens as a modal
- * (NetworkEconomicsModal); `?view=modal` shows it that way over this page.
+ * /investor/scenarios: the investor scenario lab, four illustrative models,
+ * as a page of its own. The same lab opens as a modal
+ * (ScenarioLabModal); `?view=modal` shows it that way over this page.
  * Not surfaced on the investor page yet.
  */
-export default async function NetworkEconomicsPage({ searchParams }: Props) {
+export default async function ScenarioLabPage({ searchParams }: Props) {
   const { view } = await searchParams;
   return (
     <>
@@ -48,7 +48,7 @@ export default async function NetworkEconomicsPage({ searchParams }: Props) {
       </section>
       <section data-tone="light" className="bg-bg text-fg pb-[clamp(56px,8vh,96px)] pt-10" style={{ backgroundColor: "#f6f6f4" }}>
         <Shell>
-          <NetworkCalculator />
+          <ScenarioLab />
         </Shell>
       </section>
       {view === "modal" && <ModalPreview />}
