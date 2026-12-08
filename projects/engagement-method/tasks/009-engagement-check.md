@@ -1,7 +1,7 @@
 # Task 009: The engagement acceptance suite
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** done (2026-12-08). Routes take no engagement or resource ID from the request, so isolation is checked by calling `investorRequest` as a participant of another engagement with each resource class, and the real scenario routes across engagements. `investorRequest` now reads the session cookie and client IP from the request (as Next's cookies() and headers() would), so routes can be called directly.
 **Estimated:** 3 hours
 **Dependencies:** 003
 **Tags:** testing

@@ -2276,6 +2276,121 @@ async function newContact(local: string) {
     assert.ok(!/console\.\w+\([^)]*(inputs|outputs|body)/.test(text), `${dir} logs no inputs`);
   }
   ok("a program gets its own engine only; drafts are private, shares are the engagement's, and every scenario route asks authorize (EM FR-04, FR-12)");
+
+  // ----- Isolation (task 009): real requests, as a participant of another engagement -----
+  // Two firms in one raise: Ann and Cat at firm A, Bob at firm B. Each gets a real session.
+  await campAdmin.updateCampaign(program, { codePrefix: `Q${run.toUpperCase()}` }, who);
+  const person = async (local: string, domain: string) => {
+    const r = await contacts.resolveContact({ email: addr(local, domain), name: `Iso ${local}` }, { source: "contact.added" });
+    assert.ok(r.status === "created" || r.status === "found");
+    await camp.addMember({ campaignSlug: program, contactId: r.contact.id });
+    return r.contact;
+  };
+  const firmA = `firma-${run}.example.test`;
+  const [isoAnn, isoCat, isoBob] = [await person("ann", firmA), await person("cat", firmA), await person("bob", `firmb-${run}.example.test`)];
+  await (await import("@/lib/market/codes")).assignCodes((await camp.getCampaign(program))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(program))!);
+  const briefRows = await (await import("@/lib/private-brief")).listCampaignBriefRows(program);
+  const isoKey = async (c: { id: string }) => {
+    const m = (await camp.getMember(program, c.id))!;
+    return briefRows.find((r) => r.label === m.briefLabel)!.key;
+  };
+  const tokenFor = async (c: { id: string }) => access.sealSession({ slug: program, contactId: c.id, key: await isoKey(c) })!;
+  const tok = { ann: await tokenFor(isoAnn), cat: await tokenFor(isoCat), bob: await tokenFor(isoBob) };
+  let ip = 0;
+  const call = (token: string, path: string, method = "GET", body?: unknown) =>
+    new Request(`https://www.spaarke.com${path}`, {
+      method,
+      headers: {
+        cookie: `inv_s=${encodeURIComponent(token)}`,
+        "sec-fetch-site": "same-origin",
+        "x-forwarded-for": `198.51.100.${(ip = (ip % 250) + 1)}`,
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  const api = await import("@/lib/market/investor-api");
+  const annActor = (await authz.actorFor((await access.accessForSession(tok.ann))!))!;
+  const bobActor = (await authz.actorFor((await access.accessForSession(tok.bob))!))!;
+  assert.equal(annActor.engagement.id, (await authz.actorFor((await access.accessForSession(tok.cat))!))!.engagement.id, "Ann and Cat share firm A's engagement");
+  assert.notEqual(annActor.engagement.id, bobActor.engagement.id, "Bob is in another engagement");
+
+  // Every resource class in the contract, through the full request path, as Bob.
+  const others: Array<[string, (a: typeof bobActor) => import("@/lib/engagement/authorize").Resource, "read" | "write"]> = [
+    ["another program's introductory material", () => ({ class: "introductory", programSlug: `other-${run}` }), "read"],
+    ["firm A's diligence", () => ({ class: "diligence", programSlug: program, engagementId: annActor.engagement.id }), "read"],
+    ["firm A's records", () => ({ class: "organization", programSlug: program, engagementId: annActor.engagement.id }), "read"],
+    ["Ann's private draft", () => ({ class: "private-draft", programSlug: program, engagementId: annActor.engagement.id, ownerContactId: isoAnn.id }), "read"],
+    ["internal records", () => ({ class: "internal", programSlug: program }), "read"],
+    ["public pages, written to", () => ({ class: "public" }), "write"],
+  ];
+  for (const [what, resource, action] of others) {
+    const res = await api.investorRequest(call(tok.bob, "/api/x"), { body: false, bucket: "iso", perMinute: 1000, action, resource });
+    assert.ok(res instanceof Response && res.status === 404, `Bob is refused ${what} with a 404`);
+  }
+  const own = await api.investorRequest(call(tok.bob, "/api/x"), { body: false, bucket: "iso", perMinute: 1000, action: "read", resource: (a) => authz.ownOrganization(a) });
+  assert.ok(!(own instanceof Response), "and reaches his own");
+  // A session naming Ann but sealed with Bob's key does not make Bob into Ann.
+  const forged = access.sealSession({ slug: program, contactId: isoAnn.id, key: await isoKey(isoBob) })!;
+  assert.equal(((await api.investorRequest(call(forged, "/api/x"), { body: false, bucket: "iso", perMinute: 1000, action: "read", resource: (a) => authz.ownOrganization(a) })) as Response).status, 401, "a session for Ann under Bob's key gets nothing");
+
+  // The real routes, by people in and out of the engagement: nothing crosses.
+  const workRoute = await import("../src/app/api/engagement/scenarios/work/route");
+  const shareRoute = await import("../src/app/api/engagement/scenarios/share/route");
+  const sharedRoute = await import("../src/app/api/engagement/scenarios/shared/route");
+  const jsonOf = async (r: Response) => ({ status: r.status, body: (await r.json()) as Record<string, unknown> });
+  assert.equal((await jsonOf(await workRoute.PUT(call(tok.ann, "/api/engagement/scenarios/work", "PUT", { engine: "investor", inputs: synthetic, etag: null })))).status, 200);
+  assert.equal((await jsonOf(await shareRoute.POST(call(tok.ann, "/api/engagement/scenarios/share", "POST", { engine: "investor", inputs: synthetic })))).status, 200);
+  const catWork = await jsonOf(await workRoute.GET(call(tok.cat, "/api/engagement/scenarios/work?engine=investor")));
+  assert.equal(catWork.body.work, null, "a colleague's request never returns Ann's working copy");
+  const catShared = await jsonOf(await sharedRoute.GET(call(tok.cat, "/api/engagement/scenarios/shared?engine=investor")));
+  assert.equal((catShared.body.scenarios as unknown[]).length, 1, "the colleague sees what Ann shared");
+  const bobShared = await jsonOf(await sharedRoute.GET(call(tok.bob, "/api/engagement/scenarios/shared?engine=investor")));
+  assert.deepEqual(bobShared.body.scenarios, [], "Bob's engagement sees nothing of firm A's");
+  assert.equal((await workRoute.GET(call(tok.bob, "/api/engagement/scenarios/work?engine=member"))).status, 404, "another program's engine is a 404");
+  assert.equal((await workRoute.GET(call("", "/api/engagement/scenarios/work?engine=investor"))).status, 401, "no session, nothing");
+  const crossSite = new Request("https://www.spaarke.com/api/engagement/scenarios/share", { method: "POST", headers: { cookie: `inv_s=${encodeURIComponent(tok.ann)}`, "sec-fetch-site": "cross-site", "content-type": "application/json" }, body: "{}" });
+  assert.equal((await shareRoute.POST(crossSite)).status, 403, "a cross-site write is refused");
+  ok("isolation: every resource class refuses another engagement's participant with a 404, and the real routes leak nothing across engagements (EM FR-04, task 009)");
+}
+
+{
+  // ----- The authorize search (task 009) -----
+  // Anything that reads private material, signs a file link, builds the page or
+  // reads figures must ask authorize, sit behind the admin area, or be on this
+  // list with the reason it is safe.
+  const { readdirSync: ls, readFileSync: rd } = await import("node:fs");
+  const root = new URL("../src/", import.meta.url);
+  const files = (ls(root, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => f.replace(/\\/g, "/"));
+  const SENSITIVE = /\b(signedFileUrl|deckSlides|fileInfo|loadInvestorView|approvedMaterial|getMaterial|currentSet|listShared|getWork|saveWork|shareScenario)\(/;
+  const GUARDED = /\b(investorRequest|authorizeAudited|authorize|raiseRequest|adminRequest|requireAdmin|requireInvestorAdmin|investorAdminRequest)\(/;
+  const DEFINERS = new Set(["lib/market/investor-files.ts", "lib/market/investor-material.ts", "lib/market/investor-page.ts", "lib/scenario/assumption-sets.ts", "lib/scenario/store.ts"]);
+  const SAFE: Record<string, string> = {
+    "lib/private-brief.ts": "the /brief/<key> link: the key is the member's personal key, checked against the member",
+    "lib/market/share.ts": "the invitation email, sent only from /api/investor/share, which goes through investorRequest",
+  };
+  const unguarded: string[] = [];
+  for (const f of files) {
+    const text = rd(new URL(f, root), "utf8");
+    if (!SENSITIVE.test(text) || DEFINERS.has(f) || SAFE[f]) continue;
+    if (/^app\/(admin|api\/admin)\//.test(f)) continue;
+    if (!GUARDED.test(text)) unguarded.push(f);
+  }
+  assert.deepEqual(unguarded, [], `these read private material or figures without asking authorize:\n${unguarded.join("\n")}`);
+  // The libraries on the safe list are only used from guarded routes.
+  for (const f of files) {
+    const text = rd(new URL(f, root), "utf8");
+    if (/from "@\/lib\/scenario\/store"/.test(text) && !/^lib\/scenario\//.test(f)) assert.ok(/investorRequest\(/.test(text), `${f} uses the scenario store without investorRequest`);
+    if (/\bsendShare\w*\(|\binviteColleague\w*\(/.test(text) && /^app\/api\//.test(f)) assert.ok(/investorRequest\(/.test(text), `${f} sends an invitation without investorRequest`);
+  }
+  // Every participant route under /api/investor and /api/engagement goes through investorRequest (the entry routes excepted).
+  const ENTRY = new Set(["access", "claim", "link", "request", "session"]);
+  for (const f of files.filter((x) => /^app\/api\/(investor|engagement)\/.+\/route\.ts$/.test(x))) {
+    const dir = f.split("/")[3];
+    if (f.startsWith("app/api/investor/") && ENTRY.has(dir)) continue;
+    assert.ok(/investorRequest\(request, \{[^}]*action: "(read|write|share)"[^}]*resource: /.test(rd(new URL(f, root), "utf8")), `${f} goes through investorRequest with an action and a resource`);
+  }
+  ok("every reader of private material, file links, the page or figures asks authorize or is admin-only (task 009)");
 }
 
 console.log(`\n${passed} checks passed.`);

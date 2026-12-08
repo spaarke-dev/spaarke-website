@@ -33,10 +33,22 @@ npm run dev
 Checks run against Azurite (`npx azurite --silent --location <scratch folder>`):
 
 ```
-STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true" MA_TABLE_SUFFIX=Inv npm run -s investor:check
+STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true" MA_TABLE_SUFFIX=Em npm run -s engagement:check
 ```
 
-`investor:check` becomes `engagement:check` in task 009.
+### The acceptance suite (task 009)
+
+`npm run engagement:check` (`scripts/check-engagement.mts`, then `npm run test:scenario`) is the one suite every track runs before a push. `investor:check` still runs the same script, without the scenario tests. Without storage it runs the pure checks only. It covers:
+
+- every investor raise check (sessions, sign-in, sharing, material, connector, reports);
+- engagements: grouping, the backfill, the access matrix for every resource class (`authorize`);
+- isolation: real requests as a participant of another engagement for each resource class (introductory of another program, diligence, organization, private draft, internal, public writes) get a 404, and the scenario routes return nothing across engagements;
+- entry: transfer codes (once, ten minutes, races), connector keys (off, new), key reset (old link, sessions, codes and connector stop), the sharing alert;
+- content approval, assumption sets and the scenario store;
+- a search that fails when a route or file reads private material, signs a file link, builds the page or reads figures without `authorize` (or the admin area), and when a participant route skips `investorRequest`;
+- the scenario engines (Track B's synthetic fixtures, import graph, and parity when `SCENARIO_PARITY_PACKAGE` points at the private package).
+
+Each check names the requirement it proves. All figures in it are synthetic.
 
 ## Deployment
 

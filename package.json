@@ -33,7 +33,7 @@
     "meet:check": "tsx scripts/check-meet-slots.mts",
     "meet:graph": "tsx scripts/check-meet-graph.mts",
     "market:check": "tsx scripts/check-market.mts",
-    "engagement:check": "tsx scripts/check-engagement.mts",
+    "engagement:check": "tsx scripts/check-engagement.mts && npm run test:scenario",
     "engagement:upload": "tsx scripts/engagement-upload.mts",
     "investor:check": "tsx scripts/check-engagement.mts",
     "investor:eval": "tsx scripts/eval-investor-chat.mts",

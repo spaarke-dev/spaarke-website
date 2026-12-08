@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 009 - The engagement acceptance suite |
+| **Task** | 011 - Investor navigation, Overview and Thesis |
 | **Step** | 0: not started |
-| **Status** | not-started |
-| **Next action** | Task 009 (calls `npm run test:scenario` from the engagement suite), then Phase 1 from 011. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (Phase 0 is done) |
+| **Next action** | Phase 1 from 011; 014 can run beside it. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
@@ -15,6 +15,7 @@
 - 005 sharing alert and key reset (`src/lib/engagement/sharing.ts`, device cookie `inv_d` recorded by the session renewal, `sharing` alert, New key on the campaign member row). No session generation: the cookie carries the key, so replacing the key and deleting its row ends old sessions.
 - Merged origin/main (PR 283, task 007) and feat/em-010-workspace-shell (task 010) into this branch; the connector card kept the connector key through the merge.
 - 008 assumption sets (`src/lib/scenario/assumption-sets.ts`, upload script `scripts/engagement-upload.mts`) and the scenario store (`src/lib/scenario/store.ts`, routes under `/api/engagement/scenarios`).
+- 009 acceptance suite: isolation by resource class through `investorRequest` and the real scenario routes, the authorize search over `src/`, `engagement:check` also runs `test:scenario`. 79 checks plus the scenario tests pass.
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made

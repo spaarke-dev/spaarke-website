@@ -14,7 +14,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [006](006-content-approval.md) | Content approval | 003 | done |
 | [007](007-scenario-engines.md) | Scenario engines and lab components (website-update-r3) | 001 | done (PR 283, merged to main and into this branch) |
 | [008](008-assumption-sets-and-scenario-store.md) | Assumption sets and the scenario store | 003, 007 | done |
-| [009](009-engagement-check.md) | The engagement acceptance suite | 003 | not-started |
+| [009](009-engagement-check.md) | The engagement acceptance suite | 003 | done |
 | [010](010-workspace-shell.md) | Workspace shell with participant avatars | 003 | done (feat/em-010-workspace-shell, merged in) |
 
 ## Phase 1: Investor workspace
