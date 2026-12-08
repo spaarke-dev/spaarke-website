@@ -28,10 +28,10 @@ Ralph, 2026-12-08: the updated deck should be "mounted into the investor page as
 - [x] The upload writes WebP slides, thumbnails and the manifest, and switches the version last.
 - [x] Links are signed and expire; unsigned access is refused.
 - [x] A campaign without slides keeps the old deck card.
-- [x] The core slides (17 in the 2026-12-08b export) uploaded to the UAT campaign, with the PDF.
+- [x] The core slides (22 in the 2026-12-08c export) uploaded to the UAT campaign, with the PDF.
 - [ ] Ralph reviews it on the preview, on a computer and a phone.
 
 ## Notes
 
-- The 2026-12-08b export still has the deck's placeholders; filling them and re-exporting is a launch gate (`notes/launch-gates.md`, gate 5).
+- The 2026-12-08c export still has the deck's placeholders; filling them and re-exporting is a launch gate (`notes/launch-gates.md`, gate 5).
 - Re-export contract: stable file names, a new `version`, the PDF replaced.
