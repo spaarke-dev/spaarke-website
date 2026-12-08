@@ -2,7 +2,7 @@
 
 Design notes from 2026-12-08. Ralph wants the private investor page (`projects/investor-raise/`, live on main since 2026-12-08) to grow into the **Spaarke Engagement Method**: one consistent way of working with investors, prospective member firms and corporate legal departments, on one shared technical and content architecture. This note sets out what exists, the shared foundations to build first, the three phases, how the work splits across sessions, and the owner's decisions, before `spec.md` is written.
 
-**This repository is public.** The source documents are marked confidential. They, the financial assumptions, qualification rules, round terms, firm names and any engagement content live in `C:\code_files\spaarke-research\2026-12-engagement-method\` or in private storage, never in git. This note and the spec describe mechanisms only.
+**Repository.** Private since 2026-12-08; everything pushed before then was public. The source documents are marked confidential. They, the financial assumptions, qualification rules, round terms, firm names and any engagement content live in `C:\code_files\spaarke-research\2026-12-engagement-method\` or in private storage, never in git. This note and the spec describe mechanisms only.
 
 ## Source documents
 
@@ -21,7 +21,7 @@ Three relationships run the same arc: someone learns about Spaarke, both sides t
 
 ## The three engagement types
 
-| Type | Who | Unit of engagement | Journey (guide) |
+| Type | Who | Unit of engagement | Stages (guide) |
 |---|---|---|---|
 | Investor | An individual investor or an investment organization | One person (several for a fund) | Explore, establish fit, evaluate and decide |
 | Member | A prospective member law firm | The organization, with its own participants | Explore and assess, design and agree, transition |
