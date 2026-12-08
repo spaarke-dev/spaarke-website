@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 600" role="img" aria-labelledby="ex-title ex-desc" font-family="'Inter Tight', Inter, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="ex-title">Each phase ends with something the organization can inspect, and the last phase begins the next cycle</title>
+  <desc id="ex-desc">A loop of five phases: envision ends with a chosen first decision, a named owner, and a baseline; design with a written model of the decision and signed definitions; build with a working model tested on real data by its users; deploy with the decision made in live work and recorded; and manage with a measured result and the next decision, which begins the next cycle at envision. A band beneath all five phases reads that practitioners and end users take part in every phase, with forward-deployed legal engineers working alongside them from the first day.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#93A6D6"/>
+    </marker>
+    <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#5078DC"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1238" height="598" rx="14" fill="#FFFFFF" stroke="#0A0A0A" stroke-width="2" stroke-opacity="0.08"/>
+  <text x="620" y="44" text-anchor="middle" font-size="21" fill="#1A1E2A" font-weight="600">Each phase ends with something the organization can inspect,</text>
+  <text x="620" y="70" text-anchor="middle" font-size="21" fill="#1A1E2A" font-weight="600">and the last phase begins the next cycle.</text>
+    <path d="M 1100 166 L 1100 124 L 140 124 L 140 160" fill="none" stroke="#5078DC" stroke-width="2.4" marker-end="url(#arrowHot)"/>
+    <text x="620" y="112" text-anchor="middle" font-size="16" fill="#4060DC" font-weight="600">The next decision begins the next cycle</text>
+    <rect x="40" y="170" width="200" height="90" rx="12" fill="#5078DC" stroke="#5078DC" stroke-width="2.6"/>
+    <text x="140" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#FFFFFF">Envision</text>
+    <text x="140" y="294" text-anchor="middle" font-size="14" fill="#4B5468">Ends with</text><text x="140" y="322" text-anchor="middle" font-size="17" fill="#1A1E2A">A chosen first decision,</text><text x="140" y="346" text-anchor="middle" font-size="17" fill="#1A1E2A">a named owner,</text><text x="140" y="370" text-anchor="middle" font-size="17" fill="#1A1E2A">and a baseline</text>
+    <line x1="244" y1="215" x2="274" y2="215" stroke="#93A6D6" stroke-width="2.2" marker-end="url(#arrow)"/>
+    <rect x="280" y="170" width="200" height="90" rx="12" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.8"/>
+    <text x="380" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#1A1E2A">Design</text>
+    <text x="380" y="294" text-anchor="middle" font-size="14" fill="#4B5468">Ends with</text><text x="380" y="322" text-anchor="middle" font-size="17" fill="#1A1E2A">A written model of the</text><text x="380" y="346" text-anchor="middle" font-size="17" fill="#1A1E2A">decision, with signed</text><text x="380" y="370" text-anchor="middle" font-size="17" fill="#1A1E2A">definitions</text>
+    <line x1="484" y1="215" x2="514" y2="215" stroke="#93A6D6" stroke-width="2.2" marker-end="url(#arrow)"/>
+    <rect x="520" y="170" width="200" height="90" rx="12" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.8"/>
+    <text x="620" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#1A1E2A">Build</text>
+    <text x="620" y="294" text-anchor="middle" font-size="14" fill="#4B5468">Ends with</text><text x="620" y="322" text-anchor="middle" font-size="17" fill="#1A1E2A">A working model,</text><text x="620" y="346" text-anchor="middle" font-size="17" fill="#1A1E2A">tested on real data</text><text x="620" y="370" text-anchor="middle" font-size="17" fill="#1A1E2A">by its users</text>
+    <line x1="724" y1="215" x2="754" y2="215" stroke="#93A6D6" stroke-width="2.2" marker-end="url(#arrow)"/>
+    <rect x="760" y="170" width="200" height="90" rx="12" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.8"/>
+    <text x="860" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#1A1E2A">Deploy</text>
+    <text x="860" y="294" text-anchor="middle" font-size="14" fill="#4B5468">Ends with</text><text x="860" y="322" text-anchor="middle" font-size="17" fill="#1A1E2A">The decision made in</text><text x="860" y="346" text-anchor="middle" font-size="17" fill="#1A1E2A">live work, and</text><text x="860" y="370" text-anchor="middle" font-size="17" fill="#1A1E2A">recorded</text>
+    <line x1="964" y1="215" x2="994" y2="215" stroke="#93A6D6" stroke-width="2.2" marker-end="url(#arrow)"/>
+    <rect x="1000" y="170" width="200" height="90" rx="12" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.8"/>
+    <text x="1100" y="224" text-anchor="middle" font-size="26" font-weight="700" fill="#1A1E2A">Manage</text>
+    <text x="1100" y="294" text-anchor="middle" font-size="14" fill="#4B5468">Ends with</text><text x="1100" y="322" text-anchor="middle" font-size="17" fill="#1A1E2A">A measured result,</text><text x="1100" y="346" text-anchor="middle" font-size="17" fill="#1A1E2A">and the next</text><text x="1100" y="370" text-anchor="middle" font-size="17" fill="#1A1E2A">decision</text>
+    
+  <rect x="40" y="440" width="1160" height="100" rx="12" fill="#F6F8FD" stroke="#DCE4F6" stroke-width="1.6"/>
+  <text x="620" y="484" text-anchor="middle" font-size="21" font-weight="600" fill="#1A1E2A">Practitioners and end users take part in every phase</text>
+  <text x="620" y="514" text-anchor="middle" font-size="17" fill="#4B5468">Forward-deployed legal engineers work alongside them from the first day</text>
+</svg>

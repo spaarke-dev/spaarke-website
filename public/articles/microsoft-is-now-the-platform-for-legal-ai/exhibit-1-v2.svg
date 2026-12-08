@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 700" role="img" aria-labelledby="ex-title ex-desc" font-family="'Inter Tight', Inter, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="ex-title">Legal AI on Microsoft is built in layers, from enterprise governance to legal skills</title>
+  <desc id="ex-desc">A stack of four layers. At the base, enterprise governance: Entra ID, conditional access, Purview, and the tenant boundary. Above it, Microsoft 365 and Power Platform: Outlook, Teams, Word, SharePoint, Power Apps, and Dataverse. Above that, the legal platform: systems of record for matter and case management, document management, and finance, budgeting, and e-billing, with the decision support ontology across them. At the top, legal AI: skills, playbooks, agents, and tools. A bar on the left shows Copilot and Cowork reaching across every layer, and the top layer is highlighted in blue and marked as where the accelerator starts.</desc>
+  <rect x="1" y="1" width="1238" height="698" rx="14" fill="#FFFFFF" stroke="#0A0A0A" stroke-width="2" stroke-opacity="0.08"/>
+  <text x="620" y="44" text-anchor="middle" font-size="21" fill="#1A1E2A" font-weight="600">Legal AI on Microsoft is built in layers,</text>
+  <text x="620" y="70" text-anchor="middle" font-size="21" fill="#1A1E2A" font-weight="600">from enterprise governance to legal skills.</text>
+
+  <!-- Copilot and Cowork bar -->
+  <rect x="40" y="100" width="92" height="560" rx="12" fill="#F6F8FD" stroke="#DCE4F6" stroke-width="1.6"/>
+  <text transform="translate(80 380) rotate(-90)" text-anchor="middle" font-size="19" font-weight="600" fill="#1A1E2A">Copilot and Cowork</text>
+  <text transform="translate(106 380) rotate(-90)" text-anchor="middle" font-size="15" fill="#4B5468">reach across every layer</text>
+
+  <!-- Legal AI -->
+  <rect x="152" y="100" width="1048" height="96" rx="12" fill="#5078DC" stroke="#5078DC" stroke-width="2.6"/>
+  <text x="180" y="140" font-size="24" font-weight="700" fill="#FFFFFF">Legal AI</text>
+  <text x="180" y="172" font-size="17" fill="#DCE5F9">Skills, playbooks, agents, and tools</text>
+  <rect x="900" y="124" width="276" height="48" rx="24" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.8"/>
+  <text x="1038" y="154" text-anchor="middle" font-size="16" font-weight="600" fill="#4060DC">The accelerator starts here</text>
+
+  <!-- Legal platform -->
+  <rect x="152" y="212" width="1048" height="238" rx="12" fill="#F6F8FD" stroke="#DCE4F6" stroke-width="1.8"/>
+  <text x="180" y="244" font-size="20" font-weight="700" fill="#1A1E2A">The legal platform</text>
+  <rect x="176" y="258" width="1000" height="62" rx="10" fill="#DCE5F9" stroke="#B3C4EC" stroke-width="1.6"/>
+  <text x="676" y="284" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">Decision support ontology</text>
+  <text x="676" y="308" text-anchor="middle" font-size="15" fill="#4B5468">Matters, documents, invoices, obligations, and policies, with the record of each decision</text>
+  <line x1="342" y1="320" x2="342" y2="336" stroke="#93A6D6" stroke-width="2"/>
+  <line x1="676" y1="320" x2="676" y2="336" stroke="#93A6D6" stroke-width="2"/>
+  <line x1="1010" y1="320" x2="1010" y2="336" stroke="#93A6D6" stroke-width="2"/>
+  <rect x="176" y="336" width="320" height="96" rx="10" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.6"/>
+  <text x="336" y="368" text-anchor="middle" font-size="13" fill="#4B5468">SYSTEM OF RECORD</text>
+  <text x="336" y="396" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">Matter and case</text>
+  <text x="336" y="420" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">management</text>
+  <rect x="516" y="336" width="320" height="96" rx="10" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.6"/>
+  <text x="676" y="368" text-anchor="middle" font-size="13" fill="#4B5468">SYSTEM OF RECORD</text>
+  <text x="676" y="396" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">Document</text>
+  <text x="676" y="420" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">management</text>
+  <rect x="856" y="336" width="320" height="96" rx="10" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.6"/>
+  <text x="1016" y="368" text-anchor="middle" font-size="13" fill="#4B5468">SYSTEM OF RECORD</text>
+  <text x="1016" y="396" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">Finance, budgeting,</text>
+  <text x="1016" y="420" text-anchor="middle" font-size="18" font-weight="600" fill="#1A1E2A">and e-billing</text>
+
+  <!-- Microsoft 365 and Power Platform -->
+  <rect x="152" y="466" width="1048" height="88" rx="12" fill="#EDF1FB" stroke="#C9D6F5" stroke-width="1.8"/>
+  <text x="180" y="502" font-size="20" font-weight="700" fill="#1A1E2A">Microsoft 365 and Power Platform</text>
+  <text x="180" y="532" font-size="17" fill="#4B5468">Outlook, Teams, Word, SharePoint, Power Apps, and Dataverse</text>
+
+  <!-- Enterprise governance -->
+  <rect x="152" y="570" width="1048" height="90" rx="12" fill="#DCE5F9" stroke="#B3C4EC" stroke-width="1.8"/>
+  <text x="180" y="606" font-size="20" font-weight="700" fill="#1A1E2A">Enterprise governance</text>
+  <text x="180" y="636" font-size="17" fill="#1A1E2A">Entra ID, conditional access, Purview, and the tenant boundary</text>
+</svg>

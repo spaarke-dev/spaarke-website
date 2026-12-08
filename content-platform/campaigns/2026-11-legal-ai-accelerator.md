@@ -247,7 +247,7 @@ email, company, and job title. Each links the privacy policy at
 | Checklist | Legal AI on Microsoft: readiness checklist | Three pages on what legal and IT settle before legal AI goes live on Microsoft: licenses, Cowork policy, plugin approvals, labels, and retention. | none | Link to the PDF |
 | Scoping | Book a 30-minute scoping session | to write | Which practice would you start with? (same options) | "We will reply within two working days to find a time." Button to the article |
 
-Each form carries a 1104 by 400 banner (LinkedIn asks for 552 by 200): the document's headline in teal and coral on a light background, centered because the form preview crops to the middle band. M&A and patents and trademarks were cut from the options to keep the list to six; those practices answer "not sure yet" and are caught in the scoping session. The practice question is the qualification signal, and it tells the legal
+Each form carries a 1104 by 400 banner (LinkedIn asks for 552 by 200): the document's headline on two lines, navy then interface blue, under a thin rule in the AI gradient, on a light background, set in the middle band because the form preview crops to it. The banners were redrawn on 2026-12-08 to match the light PDFs; the files and their renderer are in the private research folder for this campaign. M&A and patents and trademarks were cut from the options to keep the list to six; those practices answer "not sure yet" and are caught in the scoping session. The practice question is the qualification signal, and it tells the legal
 engineer what to prepare for the session.
 
 ### Copy rules for this campaign
