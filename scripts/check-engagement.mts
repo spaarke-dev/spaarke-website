@@ -1402,7 +1402,14 @@ async function newContact(local: string) {
   }
   const textOf = (r: unknown) => ((r as { content?: Array<{ text?: string }> }).content ?? []).map((c) => c.text ?? "").join("\n");
 
-  const good = await connect(kkey);
+  // The connector has its own key (EM FR-07); the personal link's key no longer opens it.
+  const connectorKeys = await import("@/lib/engagement/connector-keys");
+  const kimAccess = (await access.accessForKey(kkey))!;
+  const ckey = (await connectorKeys.ensureConnectorKey(kimAccess))!;
+  assert.match(ckey, /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(ckey, kkey);
+  assert.equal(await connectorKeys.ensureConnectorKey(kimAccess), ckey, "the same key on every page load");
+  const good = await connect(ckey);
   const names = (await good.listTools()).tools.map((t) => t.name).sort();
   assert.ok(names.includes("read_investor_material") && names.includes("read_article"), "the personal address has the public tools and the material");
   assert.ok((good.getInstructions() ?? "").includes("read_investor_material"));
@@ -1412,7 +1419,7 @@ async function newContact(local: string) {
   await good.callTool({ name: "read_investor_material", arguments: { part: "overview" } });
   await good.close();
 
-  for (const bad of ["not-a-key", "A".repeat(32)]) {
+  for (const bad of ["not-a-key", "A".repeat(32), kkey]) {
     const c = await connect(bad);
     const n = (await c.listTools()).tools.map((t) => t.name);
     assert.ok(!n.includes("read_investor_material") && n.includes("read_article"), "a bad key gets the public tools only");
@@ -1424,8 +1431,63 @@ async function newContact(local: string) {
   assert.equal(used.length, 1, "use is logged once a day");
   assert.equal(used[0].campaignSlug, slug);
 
+  // Turn off: the connector stops at once; the personal link keeps working (EM FR-07).
+  const hasMaterial = async (k: string) => {
+    const c = await connect(k);
+    const yes = (await c.listTools()).tools.some((t) => t.name === "read_investor_material");
+    await c.close();
+    return yes;
+  };
+  await connectorKeys.turnOffConnector(kimAccess);
+  assert.equal(await hasMaterial(ckey), false, "a turned-off key fails at once");
+  assert.ok(await access.accessForKey(kkey), "the personal link still works");
+  const offAccess = (await access.accessForKey(kkey))!;
+  assert.equal(await connectorKeys.ensureConnectorKey(offAccess), null, "the page shows no address while it is off");
+  const ckey2 = (await connectorKeys.newConnectorKey(offAccess))!;
+  assert.notEqual(ckey2, ckey);
+  assert.equal(await hasMaterial(ckey2), true, "a new key turns it back on");
+  assert.equal(await hasMaterial(ckey), false, "the old key stays dead");
+  const ckey3 = (await connectorKeys.newConnectorKey((await access.accessForKey(kkey))!))!;
+  assert.equal(await hasMaterial(ckey2), false, "a new key ends the previous one");
+  assert.equal(await hasMaterial(ckey3), true);
+  ok("the connector key is separate from the link; turn off stops it at once, a new key replaces it (EM FR-07)");
+
+  // The transfer code (EM FR-06): once, ten minutes, never the personal key.
+  const transfer = await import("@/lib/engagement/transfer");
+  const tRoute = await import("../src/app/i/t/[code]/route");
+  const scan = async (code: string) => {
+    const res = await tRoute.GET(new Request(`https://www.spaarke.com/i/t/${code}`), { params: Promise.resolve({ code }) });
+    return { location: res.headers.get("location"), cookie: res.headers.get("set-cookie") ?? "" };
+  };
+  const tcode = (await transfer.createTransferCode({ slug, contactId: kim.id }))!;
+  assert.match(tcode, /^[A-Za-z0-9_-]{32}$/);
+  const firstScan = await scan(tcode);
+  assert.equal(firstScan.location, "/investor");
+  assert.ok(firstScan.cookie.includes("inv_s="), "the first scan signs in");
+  const opened = access.openSession(decodeURIComponent(firstScan.cookie.split("inv_s=")[1].split(";")[0]));
+  assert.equal(opened!.contactId, kim.id);
+  const again = await scan(tcode);
+  assert.equal(again.location, "/investor?link=unknown", "a second scan shows the sign-in page");
+  assert.ok(!again.cookie.includes("inv_s=") || again.cookie.includes("inv_s=;"), "and sets no session");
+  const old = (await transfer.createTransferCode({ slug, contactId: kim.id }, new Date(Date.now() - 11 * 60_000)))!;
+  assert.equal((await scan(old)).location, "/investor?link=unknown", "an expired code shows the sign-in page");
+  assert.equal((await scan("x".repeat(32))).location, "/investor?link=unknown");
+  const race = (await transfer.createTransferCode({ slug, contactId: kim.id }))!;
+  const both = await Promise.all([transfer.redeemTransferCode(race), transfer.redeemTransferCode(race)]);
+  assert.equal(both.filter(Boolean).length, 1, "two scans at once open one session at most");
+  assert.ok((await transfer.purgeTransferCodes(new Date(Date.now() + 2 * 86_400_000))) >= 3, "the daily purge removes old codes");
+  // The page's QR code draws the transfer URL, not the personal key.
+  const { readFileSync } = await import("node:fs");
+  const pageSrc = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
+  const qrBlock = pageSrc.slice(pageSrc.indexOf("async function OtherDevice"), pageSrc.indexOf("QRCode.toString"));
+  assert.ok(qrBlock.includes("/i/t/${code}") && !qrBlock.includes("view.key"), "the QR encodes the transfer code, never the personal key");
+  const QR = (await import("qrcode")).default;
+  const svg = await QR.toString(`https://www.spaarke.com/i/t/${tcode}`, { type: "svg" });
+  assert.ok(!svg.includes(kkey));
+  ok("a transfer code works once, expires after ten minutes, and the QR never carries the personal key (EM FR-06)");
+
   await campAdmin.updateCampaign(slug, { closed: true }, who);
-  const closed = await connect(kkey);
+  const closed = await connect(ckey3);
   assert.ok(!(await closed.listTools()).tools.some((t) => t.name === "read_investor_material"), "a closed campaign's key gets the public tools only");
   await closed.close();
   ok("the personal connector adds the material for a good key, logs use once a day, and serves a bad or closed key the public tools only (FR-21)");

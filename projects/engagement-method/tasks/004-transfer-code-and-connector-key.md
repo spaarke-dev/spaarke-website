@@ -1,7 +1,7 @@
 # Task 004: QR transfer code and connector key
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 003
 **Tags:** security, api

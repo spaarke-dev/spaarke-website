@@ -180,6 +180,22 @@ export async function accessForClaim(token: string | undefined, now = new Date()
 }
 
 /**
+ * The access of a member named by campaign and contact, through their active
+ * personal key: for a transfer code or connector key, which carry no key of
+ * their own (Engagement Method FR-06, FR-07). Same checks as a personal link.
+ */
+export async function accessForMember(slug: string, contactId: string): Promise<InvestorAccess | null> {
+  const campaign = await getCampaign(slug);
+  if (!isOpenRaise(campaign)) return null;
+  const member = await getMember(campaign.slug, contactId);
+  if (!member?.briefLabel) return null;
+  const row = (await listCampaignBriefRows(campaign.slug)).find((r) => r.label === member.briefLabel && r.active);
+  if (!row) return null;
+  const access = await accessForKey(row.key);
+  return access && access.member.contactId === contactId ? access : null;
+}
+
+/**
  * The email-and-code check (FR-03): the code's member, in an open raise
  * campaign, whose contact has this email as its primary or an alternate.
  * Case does not matter. Null on any mismatch, without saying which part.

@@ -1,6 +1,7 @@
 import { listContactActivities } from "@/lib/market/activity";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
+import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
 import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
 import { suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
@@ -130,6 +131,8 @@ export type InvestorView = {
   organization?: string;
   code?: string;
   key: string;
+  /** The personal connector key (Engagement Method FR-07); null when turned off or unavailable. */
+  connectorKey: string | null;
   steps: TimelineStep[];
   current?: TimelineStep;
   stepsDone: number;
@@ -159,7 +162,7 @@ export function latestFit(activities: readonly Activity[], slug: string): Invest
 
 export async function loadInvestorView(access: InvestorAccess): Promise<InvestorView> {
   const { campaign, member, contact, key } = access;
-  const [activities, stages, material, video, deck, org, slides] = await Promise.all([
+  const [activities, stages, material, video, deck, org, slides, connectorKey] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
     approvedMaterial(campaign.slug),
@@ -167,6 +170,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     fileInfo(campaign.slug, "deck"),
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),
     deckSlides(campaign.slug),
+    ensureConnectorKey(access).catch(() => null),
   ]);
   const progress = stageProgress(campaign, member, activities, stages);
   const investor = progress.stages.filter((s) => s.stage.audience === "investor");
@@ -190,6 +194,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     organization: org?.name,
     code: member.code,
     key,
+    connectorKey,
     steps,
     current: steps.find((s) => s.current),
     phases: investorPhases(steps),

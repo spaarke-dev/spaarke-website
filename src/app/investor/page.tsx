@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { currentClaim, currentInvestor } from "@/lib/market/investor-session";
 import { actorFor, authorize, introductory } from "@/lib/engagement/authorize";
+import { createTransferCode } from "@/lib/engagement/transfer";
 import { emailDomain } from "@/lib/market/shared-inbox";
 import {
   loadInvestorView,
@@ -260,6 +261,11 @@ async function BookSection({ view }: { view: InvestorView }) {
 }
 
 
+/** The connector address with the member's own connector key (Engagement Method FR-07); null when turned off. */
+async function connectorUrl(view: InvestorView): Promise<string | null> {
+  return view.connectorKey ? `${await connectorBase()}/mcp/i/${view.connectorKey}` : null;
+}
+
 /** The host this page was asked for, so a preview environment's page gives its own connector address. */
 async function connectorBase(): Promise<string> {
   return siteBase(
@@ -274,7 +280,10 @@ async function connectorBase(): Promise<string> {
  * server, so the key goes nowhere else.
  */
 async function OtherDevice({ view }: { view: InvestorView }) {
-  const link = `${await connectorBase()}/i/${view.key}`;
+  // A one-use, ten-minute transfer code, never the personal key (Engagement Method FR-06).
+  const code = await createTransferCode({ slug: view.slug, contactId: view.contactId }).catch(() => null);
+  const link = code ? `${await connectorBase()}/i/t/${code}` : null;
+  if (!link) return null;
   const svg = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" } });
   return (
     <div className="border-line mt-10 flex items-center gap-6 rounded-2xl border bg-white p-5 sm:p-6">
@@ -337,7 +346,7 @@ async function OwnAi({ view, inPane }: { view: InvestorView; inPane: boolean }) 
           ))}
         </div>
       </div>
-      <ConnectorCard url={`${await connectorBase()}/mcp/i/${view.key}`} />
+      <ConnectorCard url={await connectorUrl(view)} />
     </div>
   );
 }

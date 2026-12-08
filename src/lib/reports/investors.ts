@@ -9,6 +9,7 @@ import { purgeAccessRequests } from "@/lib/market/access-requests";
 import { purgeSigninGuards } from "@/lib/market/investor-signin";
 import { monthKey } from "@/lib/market/keys";
 import { backfillEngagements } from "@/lib/engagement/records";
+import { purgeTransferCodes } from "@/lib/engagement/transfer";
 import type { ReportSection } from "@/lib/reports/daily";
 
 /**
@@ -187,6 +188,7 @@ export async function buildInvestorReport(days: number, now = new Date()): Promi
   await purgeClosedCampaignChats(now).catch((err: Error) => console.warn("[investor] chat purge failed:", err.message));
   await purgeAccessRequests(now).catch((err: Error) => console.warn("[investor] request purge failed:", err.message));
   await purgeSigninGuards(now).catch((err: Error) => console.warn("[investor] sign-in guard purge failed:", err.message));
+  await purgeTransferCodes(now).catch((err: Error) => console.warn("[engagement] transfer code purge failed:", err.message));
   // Members that predate engagements get one (Engagement Method task 002); a no-op once all have one.
   await backfillEngagements(now).catch((err: Error) => console.warn("[engagement] backfill failed:", err.message));
   return { ...renderInvestorReport(digest, names, handedOff, { date, days, base: siteUrl() }), date };

@@ -102,6 +102,10 @@ export type Member = {
   sharedInbox?: SharedSetting;
   /** The engagement this member belongs to, in a program campaign (Engagement Method C1). */
   engagementId?: string;
+  /** The personal connector key (Engagement Method FR-07): its hash, its generation, and whether it is off. */
+  connectorKeyHash?: string;
+  connectorGen?: number;
+  connectorKeyOff?: boolean;
   lastActivityAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -214,6 +218,9 @@ function memberFromEntity(e: MemberEntity): Member {
     timingAt: e.timingAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     engagementId: e.engagementId && ENGAGEMENT_ID_RE.test(e.engagementId) ? e.engagementId : undefined,
+    connectorKeyHash: e.connectorKeyHash && /^[0-9a-f]{64}$/.test(e.connectorKeyHash) ? e.connectorKeyHash : undefined,
+    connectorGen: typeof e.connectorGen === "number" && e.connectorGen >= 0 ? e.connectorGen : undefined,
+    connectorKeyOff: e.connectorKeyOff === true ? true : undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -576,6 +583,9 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     timingAt: existing?.timingAt,
     sharedInbox: existing?.sharedInbox,
     engagementId,
+    connectorKeyHash: existing?.connectorKeyHash,
+    connectorGen: existing?.connectorGen,
+    connectorKeyOff: existing?.connectorKeyOff,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
@@ -607,6 +617,20 @@ export async function setMemberEngagement(campaignSlug: string, contactId: strin
   const table = await getTable("members");
   if (!table) return;
   await table.updateEntity({ partitionKey: campaignSlug, rowKey: contactId, engagementId }, "Merge");
+}
+
+/** Record a member's connector key state (Engagement Method FR-07). Merges; touches nothing else. */
+export async function setMemberConnector(
+  campaignSlug: string,
+  contactId: string,
+  fields: { connectorKeyHash: string; connectorGen: number; connectorKeyOff: boolean },
+): Promise<void> {
+  if (!isCampaignSlug(campaignSlug) || !CONTACT_ID_RE.test(contactId) || !/^[0-9a-f]{64}$/.test(fields.connectorKeyHash)) {
+    throw new Error("Invalid member or connector key");
+  }
+  const table = await getTable("members");
+  if (!table) return;
+  await table.updateEntity({ partitionKey: campaignSlug, rowKey: contactId, ...fields }, "Merge");
 }
 
 export async function getMember(campaignSlug: string, contactId: string): Promise<Member | null> {

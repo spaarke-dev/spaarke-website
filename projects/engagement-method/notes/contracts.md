@@ -83,8 +83,8 @@ export async function actorFromRequest(request: Request): Promise<Actor | null>;
 
 ## Entry (tasks 004, 005)
 
-- **Transfer code:** `/i/t/<code>`; 32 random bytes base64url, stored as a SHA-256 hash with expiry (10 minutes) and `usedAt`; redeems once into `inv_s`.
-- **Connector key:** `/mcp/i/<connectorKey>`; per participant, random, stored hashed on the member (`connectorKeyHash`, `connectorKeyOff?`); replaces the personal key in the connector path.
+- **Transfer code:** `/i/t/<code>`; 24 random bytes base64url (32 characters, the length `telemetry-redact.ts` blanks), stored as a SHA-256 hash in `MaInvestorAlerts` partition `transfer` with expiry (10 minutes) and `usedAt` (ETag update, so a race opens one session); redeems once into `inv_s`. `src/lib/engagement/transfer.ts`; purged daily. (Task 004.)
+- **Connector key:** `/mcp/i/<connectorKey>`; per participant, derived rather than stored: HMAC-SHA256 under `INVESTOR_SESSION_SECRET` of campaign, contact and `connectorGen`, cut to 32 characters, so the page can show it on every load without keeping it. The member keeps `connectorKeyHash`, `connectorGen`, `connectorKeyOff`; index `MaInvestorAlerts` partition `connector`, row key = key hash -> member. New key: generation + 1, old index row removed. The personal key no longer opens the connector. `src/lib/engagement/connector-keys.ts`, route `POST /api/investor/connector {action: "off" | "new"}`. (Task 004.)
 - **Session generation:** the sealed `inv_s` payload gains `gen` (number). `Member.keyGen` starts at 0, and a key reset increments it. A session with an older `gen` fails.
 - **Sharing record:** `MaInvestorAlerts`, partition `seen:<keyHash>`, row key `<deviceHash>`; holds the country and last seen. Kept 7 days, purged by the daily report. Device cookie `inv_d` (random, 1 year, httpOnly).
 
@@ -199,6 +199,14 @@ export async function approvedMaterial(programSlug: string, cls: ResourceClass):
 
 - Pages, `materialBrief` (the chat) and the connector read only `approvedMaterial`.
 
+### C4 amendments agreed 2026-12-08 (task 007, PR 283)
+
+1. `extraViews` takes objects `{ id, title, description, content }`, not elements; staff pages pass `dilutionView({ value, baseline, onChange })` from `src/components/scenario/investor/InvestorDilution.tsx`. Dilution has its own inputs (`DilutionInputs`: investorOwnership, memberEquityPool), not in `InvestorInputs`. They live in a separate staff-only assumption set (engine id `investor-dilution`, resource class `internal`), never in the investor set.
+2. `InvestorLab` gains optional `presets?: { id; label; inputs: Partial<InvestorInputs> }[]` (applied over the baseline), `reference?: { roles; indirect }` (staffing tables in the central budget view), and `view` / `onViewChange` (assistant context, C5). `MemberLab` gains `view` / `onViewChange`. `AssumptionSet` gains optional `presets` and `reference` for the investor engine; both hidden when absent. They are figures, so they come from the private set only.
+3. Disclosure: the component treats `activationRamp > 1` as phased; it shows the set's `disclosure` when given, else a generic line, and shows a given disclosure even when not phased.
+
+Notes: `MemberInputs.kind` mirrors the engine; `MemberLab` forces it to `audience`, and `migrate` takes it from the baseline. Each lab root sets `data-tone="light"`. Track B's checks are `npm run test:scenario` (synthetic fixtures, import-graph test, parity with `SCENARIO_PARITY_PACKAGE`); task 009 calls it from the engagement suite.
+
 ## Acknowledgements
 
-- Track B (website-update-r3): pending.
+- Track B (website-update-r3): C4 acknowledged 2026-12-08 with the three amendments above; task 007 in PR 283 (feat/scenario-engines, b5adb24), open against main, merge is Ralph's call.

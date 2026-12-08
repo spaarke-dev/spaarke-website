@@ -4,14 +4,15 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 010 - Workspace shell with participant avatars |
+| **Task** | 005 - Sharing alert, key reset, UAT key rotated |
 | **Step** | 0: not started |
 | **Status** | not-started |
-| **Next action** | Begin task 010 (the 006 and 010 session cards were not started, so both run in this session). Then 004, 005, 008, 009. |
+| **Next action** | Task 010 runs in its own session (branch to merge here when pushed). Here: task 005, then 008 once PR 283 (task 007) is merged in, then 009. |
 
 ## Done in this session (2026-12-08)
 
-- 001 contracts; 002 engagement records; 003 one access check; 006 content approval. `npm run engagement:check` (alias `investor:check`): 69 checks pass against Azurite with `MA_TABLE_SUFFIX=Em`; `tsc` clean.
+- 001 contracts; 002 engagement records; 003 one access check; 006 content approval; 004 transfer code and connector key. `npm run engagement:check` (alias `investor:check`): 71 checks pass against Azurite with `MA_TABLE_SUFFIX=Em`; `tsc` clean.
+- Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made
 
@@ -28,5 +29,5 @@
 
 ## Waiting on
 
-- Track B (website-update-r3): contract acknowledgement and task 007 (branch feat/scenario-engines); its view on PR 281.
+- Ralph: merging PR 283 (task 007) and deciding PR 281 (standalone build; conflicts with main).
 - For Phase 1 UAT: Ralph's diligence materials, the fit score texts review, the financial reconciliation of the lab figures.
