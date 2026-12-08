@@ -67,6 +67,17 @@ export default function SiteFooter() {
                 );
               })()}
             </p>
+            {/* What the name means (owner, 2026-12-07); the long version is
+                on /about#the-name. */}
+            <p className="text-fg-low mt-3 max-w-xs text-xs leading-relaxed">
+              {brand.nameMeaning}{" "}
+              <Link
+                href="/about#the-name"
+                className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue whitespace-nowrap rounded-sm underline underline-offset-2 transition-colors focus-visible:outline-none focus-visible:ring-2"
+              >
+                About the name
+              </Link>
+            </p>
           </div>
 
           {/* Horizontal links — fill the middle 1fr column and spread

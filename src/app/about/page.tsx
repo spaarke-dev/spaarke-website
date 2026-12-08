@@ -170,6 +170,28 @@ export default function About() {
             .
           </p>
 
+          {/* What the name means (owner, 2026-12-07). The footer carries
+              the short version and links here. */}
+          <h2
+            id="the-name"
+            className="text-fg font-display scroll-mt-28 text-2xl font-medium tracking-tight"
+          >
+            The name
+          </h2>
+          <p className="text-fg font-medium">
+            Spaarke: innovation in the pursuit of intelligence.
+          </p>
+          <p>
+            The name draws from two ancient Greek concepts:{" "}
+            <em lang="grc-Latn">speírō</em>, to sow or cultivate, and{" "}
+            <em lang="grc-Latn">arkhē</em>, the first principle from which
+            understanding emerges. Together, they express a belief that
+            intelligence is cultivated, building upon the foundations of
+            knowledge, context and experience. This is the philosophy behind
+            Spaarke: innovation that enables organizations to build upon what
+            they know, deepen their understanding and make better decisions.
+          </p>
+
           <h2 className="text-fg font-display text-2xl font-medium tracking-tight">
             Founders &amp; team
           </h2>
