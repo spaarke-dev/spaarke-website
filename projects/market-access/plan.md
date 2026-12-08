@@ -27,7 +27,7 @@ Every PR merges dark: nothing a visitor sees changes, and every new writer call 
 | 003 Exchange and app setup instructions | `docs/market-access-mailboxes.md`: the app registration, Key Vault secret, the mail-enabled group, management scope and `Application Mail.Read` assignment, and the two-step "add a mailbox" runbook. Ralph runs these. |
 | 004 App Insights safety export | A private export of the `brief.read` and `ask_ai.click` events (with `--offset 90d`) into `C:\code_files\spaarke-research`, so the 2027-02-11 retention deadline stops being a risk while the backfill (052) is built. |
 
-**Milestone M0:** the admin shell is live in production behind the `admin` role, and Ralph can sign in. Acceptance: success criterion 1.
+**Milestone M0 (done):** the admin shell is live in production behind the `admin` role, and Ralph can sign in. Acceptance: success criterion 1.
 
 ### Phase 1: Store and activity log (tasks 010 to 013)
 
@@ -38,7 +38,7 @@ Every PR merges dark: nothing a visitor sees changes, and every new writer call 
 | 012 `recordActivity` | Idempotent append to `MaActivities` (partitioned by contact) and `MaActivityByMonth`, keyed by source plus source ID; `recordActivitySafe()` wraps it in a timeout and never throws. |
 | 013 Campaigns, members and audit | `MaCampaigns`, `MaMembers` (partitioned by campaign), code and brief-label lookup, and `MaAudit` writes. |
 
-**Milestone M1:** the store passes its check script (`npm run market:check`) against dev tables, including re-running the same writes with no duplicates.
+**Milestone M1 (done):** the store passes its check script (`npm run market:check`) against dev tables, including re-running the same writes with no duplicates.
 
 ### Phase 2: Site writers (tasks 020 to 022)
 
@@ -48,7 +48,7 @@ Every PR merges dark: nothing a visitor sees changes, and every new writer call 
 | 021 Meeting writers | `meeting.booked`, `meeting.rescheduled`, `meeting.cancelled` from `src/lib/meet/service.ts`. |
 | 022 Brief and Ask AI writers | `brief.read` and `ask_ai.click` resolved through the recipient code or brief label to a campaign member; skipped when neither resolves. |
 
-**Milestone M2:** a test form submission on the preview environment appears as a contact with its activity and UTM fields, and with the market tables unavailable every form still succeeds. Acceptance: success criterion 4.
+**Milestone M2 (done):** a test form submission on the preview environment appears as a contact with its activity and UTM fields, and with the market tables unavailable every form still succeeds. Acceptance: success criterion 4.
 
 ### Phase 3: Admin pages (tasks 030 to 034)
 
@@ -60,7 +60,7 @@ Every PR merges dark: nothing a visitor sees changes, and every new writer call 
 | 033 Campaigns and results | `/admin/campaigns` and `/admin/campaigns/[slug]`: member status derived from the log, manual override, the funnel and the per-member table. |
 | 034 Follow-ups | Per-contact and bulk follow-ups, and the due and overdue list on `/admin`. |
 
-**Milestone M3:** every page renders for `admin` and refuses all others, and an admin without `investor` sees no investor record or count.
+**Milestone M3 (done):** every page renders for `admin` and refuses all others, and an admin without `investor` sees no investor record or count.
 
 ### Phase 4: Mailbox sync (tasks 040 to 043)
 
@@ -73,7 +73,7 @@ Needs task 003 run in the tenant, and open question 1 answered.
 | 042 Sync engine and schedule | `/api/market/sync` behind a bearer token, one mailbox at a time, `MaSyncState` checkpoints, email activities, bounces, member status and follow-up auto-close; `.github/workflows/mail-sync.yml` every 30 minutes. |
 | 043 Triage | `MaTriage` and `/admin/triage`: accept, link or dismiss, sender and domain blocks, and the 30-day cleanup. |
 
-**Milestone M4:** success criteria 3 and 7.
+**Milestone M4 (done):** success criteria 3 and 7.
 
 ### Phase 5: Imports and backfill (tasks 050 to 053)
 
@@ -84,7 +84,7 @@ Needs task 003 run in the tenant, and open question 1 answered.
 | 052 Backfill CLI | Existing site tables and the App Insights events into contacts and activities, keeping timestamps and UTM fields. Must run before 2027-02-11. |
 | 053 LinkedIn CSV import | `/admin/import`: pick a campaign, map columns, preview, confirm; parsed in memory only. |
 
-**Milestone M5:** success criteria 2 and 5.
+**Milestone M5 (done):** success criteria 2 and 5.
 
 ### Phase 6: Reporting and privacy (tasks 060 to 061, then 090)
 
@@ -94,7 +94,7 @@ Needs task 003 run in the tenant, and open question 1 answered.
 | 061 Privacy page | The contact and activity records, sources, retention and how to ask for deletion. |
 | 090 Wrap-up | Every success criterion verified, the repo privacy grep, README and plan marked complete, lessons in `notes/`. |
 
-**Milestone M6:** success criteria 6 and 8, and the project closes.
+**Milestone M6 (done):** success criteria 6 and 8, and the project closes.
 
 ## Dependencies between phases
 

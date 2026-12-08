@@ -10,7 +10,7 @@ import Link from "next/link";
 import { Button, Eyebrow, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { HeroRotation } from "./HeroRotation";
-import { Flip, useAudience } from "@/components/services/audience";
+import { AudienceSwitch, Flip, useAudience } from "@/components/services/audience";
 import {
   aiPlatform,
   homeClosing,
@@ -173,11 +173,14 @@ export function HomeHero() {
                 <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
               </h1>
             </Flip>
-            <div className="mt-[clamp(20px,4vh,40px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-              <Button variant="primary" href={homeHero.primaryCta.href}>
+            {/* The Law Firm | Corporate switch under the title, then two text
+                links, as on the Managed Operations hero (owner, 2026-12-07). */}
+            <AudienceSwitch className="mt-[clamp(18px,3.5vh,36px)]" />
+            <div className="mt-[clamp(14px,2.8vh,28px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+              <Button variant="text" href={homeHero.primaryCta.href} arrow>
                 {homeHero.primaryCta.label}
               </Button>
-              <Button variant="text" href={homeHero.secondaryCta.href} arrow>
+              <Button variant="text" href={homeHero.secondaryCta.href}>
                 {homeHero.secondaryCta.label}
               </Button>
             </div>

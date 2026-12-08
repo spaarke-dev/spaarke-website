@@ -1,7 +1,7 @@
 # Task 090: Project wrap-up
 
 **Phase:** 4 (Ship and go live)
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 041
 **Tags:** testing, accessibility, performance
@@ -31,6 +31,14 @@ and lessons are written down.
 
 ## Acceptance Criteria
 
-- [ ] All eight success criteria ticked
-- [ ] Lighthouse results recorded
-- [ ] Project marked complete
+- [x] All eight success criteria ticked
+- [x] Lighthouse results recorded
+- [x] Project marked complete
+
+### Done (2026-12-06)
+
+All eight success criteria are ticked, with the code checks, Lighthouse
+scores, and page checks in [notes/wrap-up.md](../notes/wrap-up.md) and
+lessons in [notes/lessons-learned.md](../notes/lessons-learned.md). Two
+findings go beyond this project's code: the /sms link color fails contrast
+on the dark section (fixed 2026-12-06), and repo-wide lint fails on other files.

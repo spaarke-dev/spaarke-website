@@ -63,7 +63,7 @@ export default function Terms() {
             that occurs under your account. Notify us promptly at{" "}
             <a
               href="mailto:legal@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               legal@spaarke.com
             </a>{" "}
@@ -114,7 +114,7 @@ export default function Terms() {
             and to comply with law. We do not sell Customer Data, do not use
             Customer Data to advertise to you or anyone else, and do not use
             Customer Data to train foundation AI models. See the{" "}
-            <a href="/privacy" className="text-cta-blue underline">
+            <a href="/privacy" className="text-cta-blue-light underline">
               Privacy Policy
             </a>{" "}
             for additional detail on how we handle data.
@@ -271,14 +271,14 @@ export default function Terms() {
             the security posture is shared with you and Microsoft. Our
             handling of personal data, including with respect to GDPR and
             CCPA, is described in the{" "}
-            <a href="/privacy" className="text-cta-blue underline">
+            <a href="/privacy" className="text-cta-blue-light underline">
               Privacy Policy
             </a>
             . Customers subject to GDPR or similar regimes may request our
             standard Data Processing Addendum at{" "}
             <a
               href="mailto:legal@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               legal@spaarke.com
             </a>
@@ -419,7 +419,7 @@ export default function Terms() {
             competitor of Spaarke. Notices to us must be sent to{" "}
             <a
               href="mailto:legal@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               legal@spaarke.com
             </a>
@@ -470,12 +470,12 @@ export default function Terms() {
             Questions about these Terms? Email{" "}
             <a
               href="mailto:legal@spaarke.com"
-              className="text-cta-blue underline"
+              className="text-cta-blue-light underline"
             >
               legal@spaarke.com
             </a>{" "}
             or use our{" "}
-            <a href="/contact" className="text-cta-blue underline">
+            <a href="/contact" className="text-cta-blue-light underline">
               contact form
             </a>
             .

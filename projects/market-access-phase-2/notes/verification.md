@@ -119,4 +119,4 @@ Phase 2 went live on 2026-11-25: Ralph approved the merge, PRs 210 to 220 were m
 7. ~~The go-ahead to set `MEET_GRAPH_SECRET_EXPIRES=2027-11-13`.~~ Set 2026-11-25. Read one live morning report (criterion 6).
 8. The phase 1 final checks still open in `projects/market-access/notes/verification.md`.
 
-The project stays open until these are done: the README is not marked Complete, the plan's milestones are not ticked, and `current-task.md` stays.
+Ralph confirmed on 2026-12-06 that these checks, and phase 1's, are done. The README is marked Complete, the plan's milestones are marked done, and `current-task.md` is deleted.

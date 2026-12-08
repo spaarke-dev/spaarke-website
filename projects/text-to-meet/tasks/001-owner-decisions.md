@@ -1,7 +1,7 @@
 # Task 001: Owner decisions and spec sign-off
 
 **Phase:** 0 (Decisions and setup)
-**Status:** not-started
+**Status:** completed
 **Estimated:** 1 hour (owner)
 **Dependencies:** none
 **Tags:** content, config
@@ -40,11 +40,17 @@ and possibly the privacy wording.
 
 ## Acceptance Criteria
 
-- [ ] Both questions ticked with the owner's answers
-- [ ] Placement codes listed for FR-17, or "none for now"
-- [ ] Spec status reads signed off, with the date
+- [x] Both questions ticked with the owner's answers
+- [x] Placement codes listed for FR-17, or "none for now"
+- [x] Spec status reads signed off, with the date
 
 ## Notes
 
 Keeping the spec's assumptions (no readable number, MEET with optional
 codes) means no change to tasks 010 to 032.
+
+### Done (2026-12-06)
+
+The owner answered both questions: no phone number for the team for now,
+and no placement codes for now (MEET stays the keyword). Recorded in
+spec.md, which is signed off, and no requirement changed as a result.

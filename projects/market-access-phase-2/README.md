@@ -1,6 +1,6 @@
 # Market access phase 2
 
-> **Status**: Plan approved (2026-11-24). Building starts with task 001.
+> **Status**: Complete (2026-12-06). Live since 2026-11-25; the owner's final checks are done. How each criterion was checked: [`notes/verification.md`](notes/verification.md).
 
 Phase 2 lets the second outreach campaign run end to end from `/admin`. It adds a target list import and an "Add contact" form, personal codes with private brief links and a links export, calendar entries for meetings with known contacts, and follow-up steps that a daily job turns into follow-ups. Emails are still written and sent in Outlook. Three small checks keep it healthy: the daily job itself, a sync health line with an alert, and a secret expiry warning.
 
@@ -8,7 +8,7 @@ Phase 2 lets the second outreach campaign run end to end from `/admin`. It adds 
 - **Design notes**: [`design.md`](design.md)
 - **Plan**: [`plan.md`](plan.md)
 - **Tasks**: [`tasks/TASK-INDEX.md`](tasks/TASK-INDEX.md)
-- **Session state**: [`current-task.md`](current-task.md)
+- **Lessons**: [`notes/lessons.md`](notes/lessons.md)
 - **Phase 1**: [`../market-access/README.md`](../market-access/README.md)
 
 ## Tech stack

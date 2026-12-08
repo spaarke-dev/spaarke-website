@@ -1,6 +1,6 @@
 # Market access
 
-> **Status**: Built and live (2026-11-24). Open for the owner's final checks; see [`notes/verification.md`](notes/verification.md).
+> **Status**: Complete (2026-12-06). Built and live on 2026-11-24; the owner's final checks are done. How each criterion was checked: [`notes/verification.md`](notes/verification.md). Phase 2: [`../market-access-phase-2/README.md`](../market-access-phase-2/README.md).
 
 A signed-in admin area on the website that brings Spaarke's contacts, organizations, activity, outreach projects and follow-ups into one place. Every site form and engagement writer feeds one activity log, the synced mailboxes add email, and campaigns (outreach projects) report their results from that log. Phase 1 makes the TLTF Summit 2026 outreach pattern repeatable and measurable.
 
@@ -8,7 +8,7 @@ A signed-in admin area on the website that brings Spaarke's contacts, organizati
 - **Design notes**: [`design.md`](design.md)
 - **Plan**: [`plan.md`](plan.md)
 - **Tasks**: [`tasks/TASK-INDEX.md`](tasks/TASK-INDEX.md)
-- **Session state**: [`current-task.md`](current-task.md)
+- **Lessons**: [`notes/lessons.md`](notes/lessons.md)
 
 ## Tech stack
 

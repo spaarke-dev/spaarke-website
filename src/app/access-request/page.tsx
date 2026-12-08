@@ -75,7 +75,7 @@ export default function AccessRequest() {
 
             <p className="text-fg-low mt-12 text-sm">
               Have a question first?{" "}
-              <Link href="/contact" className="text-cta-blue underline">
+              <Link href="/contact" className="text-cta-blue-light underline">
                 Contact us
               </Link>{" "}
               instead.

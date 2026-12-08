@@ -191,6 +191,14 @@
     "What's the first recurring deliverable we should govern before rolling this out further?",
     "Doesn't retrieval over curated content still hallucinate, so why does curation matter?"
   ],
+  "the-spaarke-method": [
+    "Which recurring decision should we build around first, and how do we choose it?",
+    "What does a forward-deployed legal engineer actually do in each phase of the method?",
+    "What should exist at the end of each phase, and who on our side signs it off?",
+    "How does the method work in a law firm compared with a law department?",
+    "When does AI earn wider autonomy in the manage phase, and what evidence does that take?",
+    "If consulting, technology and managed services share one ontology, what does our team own?"
+  ],
   "microsoft-is-now-the-platform-for-legal-ai": [
     "We already run Harvey for drafting, does moving to Copilot mean giving that up?",
     "Isn't this just Spaarke favoring Microsoft because that's who you build on?",
@@ -199,12 +207,12 @@
     "Our IT team hasn't approved Cowork connectors yet, where do we start?",
     "Does this change what the Spaarke for Your IT Team article says about deployment and governance?"
   ],
-  "the-spaarke-method": [
-    "Which recurring decision should we build around first, and how do we choose it?",
-    "What does a forward-deployed legal engineer actually do in each phase of the method?",
-    "What should exist at the end of each phase, and who on our side signs it off?",
-    "How does the method work in a law firm compared with a law department?",
-    "When does AI earn wider autonomy in the manage phase, and what evidence does that take?",
-    "If consulting, technology and managed services share one ontology, what does our team own?"
+  "features-are-not-a-product": [
+    "Our legal team already built five tools in Lovable with no governance at all, where do we start?",
+    "Isn't this just a way to sell us a platform instead of letting lawyers build what they actually need?",
+    "How do we decide which of our DIY tools need to become managed products?",
+    "We run on Microsoft already, does that mean our lawyer-built tools are automatically governed properly?",
+    "Which parts of a lawyer-built tool need deterministic controls rather than AI?",
+    "Who should own a lawyer-built tool once the whole department relies on it?"
   ]
 }

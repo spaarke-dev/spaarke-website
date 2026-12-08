@@ -217,6 +217,45 @@ export const navLinks: { left: NavLink[]; right: NavLink[] } = {
   ],
 };
 
+/**
+ * Footer link columns (owner, 2026-12-07: the footer had only About, Privacy
+ * and Terms). Built from the menus above, so the footer stays in step with
+ * the header: each column is the menu's overview page plus its main group.
+ */
+function group(menu: NavMenu, title: string): NavMenuItem[] {
+  return menu.groups.find((g) => g.title === title)?.items ?? [];
+}
+
+export const footerNav: { heading: string; links: NavMenuItem[] }[] = [
+  {
+    heading: "Managed Operations",
+    links: [
+      servicesMenu.overview,
+      ...group(servicesMenu, "Managed Legal Operations"),
+      ...group(servicesMenu, "Who it's for").filter((i) => i.href === "/design-partners"),
+    ],
+  },
+  {
+    heading: "Platform",
+    links: [platformMenu.overview, ...group(platformMenu, "How it works")],
+  },
+  {
+    heading: "Why Spaarke",
+    links: [whySpaarkeMenu.overview, ...group(whySpaarkeMenu, "Series")],
+  },
+  {
+    heading: "Company",
+    links: [
+      { label: "About", href: "/about" },
+      { label: "Contact us", href: "/contact" },
+      { label: "Book a meeting", href: "/meet" },
+      { label: "Sign in", href: "/signin" },
+      { label: "Privacy", href: "/privacy" },
+      { label: "Terms", href: "/terms" },
+    ],
+  },
+];
+
 export const logo = {
   src: "/brand/logos/spaarke-logo-white.svg",
   alt: "Spaarke",

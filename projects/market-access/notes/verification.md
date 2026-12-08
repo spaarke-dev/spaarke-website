@@ -1,6 +1,6 @@
 # Verification (task 090)
 
-How each success criterion in `spec.md` was checked, on 2026-11-24, with what is left for Ralph's final checks. Counts only; no names, addresses or codes.
+How each success criterion in `spec.md` was checked, on 2026-11-24, with what was left for Ralph's final checks. Ralph confirmed on 2026-12-06 that those checks are done, and the project is closed. Counts only; no names, addresses or codes.
 
 "Local production build" below means `next build` and `next start` against the Azurite emulator (tables suffixed `Check`), signed in by sending the principal header the way SWA does. On the live site SWA strips that header from visitors (`auth-spike.md`, question 4).
 

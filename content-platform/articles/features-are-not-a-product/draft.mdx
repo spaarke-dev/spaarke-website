@@ -1,0 +1,215 @@
+---
+title: "Features Are Not a Product"
+description: "Legal teams can now build their own tools with AI. Brought inside the enterprise platform, those tools can be managed as products the organization relies on."
+summary: "Legal teams are now building their own tools with Claude, ChatGPT, Copilot, and app builders such as Lovable and Bolt. Those tools are useful, but business applications also need security, data protection, access controls, integration, training, support, and regular enhancements, and a collection of features is not a product. This article sets out the advantages and the traps of building legal tools with AI, how DIY tools can fit within the legal operations environment, and a framework for deciding which tools need to become products."
+date: "2026-12-07"
+posted: "2026-12-07"
+author: "Ralph Schroeder"
+tags:
+  organization: [corporate-legal, law-firm]
+  function: [operations, executive, it]
+  topic: [ai-copilot, workflow, compliance]
+  theme: [platform, ai-strategy, buyer-enablement]
+heroImage: "/articles/features-are-not-a-product/hero.svg"
+heroImagePosition: "center"
+draft: true
+keyTakeaways:
+  - "Coding agents and AI app builders now let legal teams build the tools they need themselves, often in an afternoon."
+  - "What a legal tool builder produces is usually a set of features. An organization that relies on it also needs the rest of a product: security and control, data and records, operations, user experience and support, and product lifecycle."
+  - "Left unmanaged, AI-directed building turns an in-house team into the feature factory John Cutler described, measuring progress by what it ships."
+  - "Users judge software built in-house by the same standard as software they buy, and most cannot tell which is which."
+  - "Enterprise platforms and frontier AI providers now supply most of the parts of a product and increasingly connect to each other, and a legal enterprise platform adds what legal work has in common."
+  - "Users should be empowered to build the tools they need, and legal operations should bring those tools inside the enterprise platform, a chosen system of record and AI platform standardized under enterprise agreements, where they are managed as products."
+---
+
+Legal teams are now building the software they need for themselves. With access to Claude, ChatGPT, and Copilot, and to app builders such as Lovable and Bolt, legal teams now feel they have the tools to build what they need. A lawyer who once waited months on a vendor's roadmap can describe a tool in plain language and use it the same afternoon.
+
+But with AI-directed coding, legal teams now face both a proliferation of new tools and the expectation that whatever users build will somehow be embraced and supported. The tools are useful and purpose-built: a clause checker, an intake form, a dashboard. The challenge is that business applications require a broad range of capabilities, such as security, data protection, access controls, and system integrations, not to mention training, support, and regular enhancements. The fundamental problem for DIY tools is that a collection of features is not a product.
+
+A team that builds without a framework becomes a "feature factory", one that mistakes creating tools for building software that can meet the long-term demands of a professional organization. While users should be empowered to build the tools they need, the key is for legal operations to bring those tools inside the enterprise platform, where they are managed as products. This article sets out the advantages and the traps of building legal tools with AI, how DIY tools can fit within the legal operations environment, and a framework for deciding which tools need to become products.
+
+## Legal teams build for fit and speed, and are now adding structure
+
+Legal teams build because they have an unmet need and can now build their solution quickly. Retool's 2026 survey of builders asked those who had built outside official channels why they did so. The leading answers were that building is faster than IT's process and that existing software did not fit. Also important drivers are creativity and control. A lawyer is able to translate their knowledge and expertise into a tool that captures their requirements directly and in a way that makes sense to them. Importantly, budget is not the driver. In-house product builds rarely cost less and often cost more, because running, supporting, and updating a tool costs more than building it.
+
+The availability of Claude, ChatGPT, Gemini, and other frontier models lets users build their own instructions, skills, memory, and tools, and connect them to other systems through the Model Context Protocol (MCP). Innovative legal users have used these to build what their work needs. The frontier providers are now turning these capabilities into legal platforms. Anthropic released a legal plugin for Claude Cowork in January 2026, and in May it added practice-area plugins and more than 20 connectors to legal systems such as iManage, NetDocuments, and Ironclad, so that a legal team's skills and agents work directly with its documents and contracts. OpenAI has taken a platform route as well, with Frontier, its enterprise agent platform, and Harvey among its first partners. Microsoft now provides both halves: the system of record, in Dataverse, SharePoint, and Microsoft 365, and the AI platform, with Copilot and Copilot Cowork. A legal team that builds today is choosing a platform as much as it is building a tool.
+
+The first wave of AI in legal departments ran as proofs of concept with few processes in place. Axiom's 2025 survey of 300 in-house counsel found 83% using AI tools their company had not provided. Nearly half, 47%, were working without an AI policy. A year later, Axiom's 2026 report found about two-thirds of in-house teams still in pilots. Legal teams have since learned what AI can do. Rapid adoption is forcing legal operations to move the department's AI strategy from DIY tools to enterprise solutions. That starts with governance, including approved platforms and rules on what data each tool can hold. The harder question is which applications and platforms legal will deploy and build on to deliver the advanced AI it now needs, and whether they can meet the expectations of the users who are building their own tools today.
+
+## Governance should scale to criticality and scope
+
+Most lawyer-built tools originate as personal productivity tools with limited consideration of the broader operational needs. As the scope or use of a tool goes beyond the personal, more formal governance is required. In this context, the software needs to be managed as part of the technical environment. The key factors are the breadth of organizational dependency, the expected operational lifespan, and the nature and sensitivity of the data involved.
+
+For example, Microsoft recognizes this distinction in its Power Platform governance framework: personal productivity, team collaboration, and enterprise development. Each category carries progressively greater governance requirements. Microsoft also recognizes that tools initially developed for personal use may gain broader adoption and recommends establishing limits on their distribution: "A common limit is between 5 and 50 users."
+
+This framework can be extended to tools developed using any AI coding platform, establishing three tiers of operational and governance requirements (Exhibit 1).
+
+<figure>
+
+| Tier | Organizational dependency | Operational lifespan | Data scope | Minimum requirements |
+|---|---|---|---|---|
+| Personal | Individual developer | Days to months; discretionary use | Data within the individual's existing access permissions | Approved AI development tools and sensitive data policies |
+| Team | Defined business or practice group | Months to years; often extending beyond the original initiative | Shared business data, including confidential information | Designated owner, access controls, backup and recovery, and periodic review |
+| Enterprise | Multiple business groups or a business-critical process | Sustained operational use, independent of the original developer | Data subject to organizational security, retention, and disclosure obligations, including privileged and client information | Enterprise capabilities identified in Exhibit 2 |
+
+<figcaption>Exhibit 1. Governance and operational requirements increase with organizational dependency, tool lifespan, and data sensitivity.</figcaption>
+</figure>
+
+Organizations should actively encourage personal productivity tools. Where a tool supports an individual, serves a limited purpose, and operates within existing data access permissions, governance requirements should remain minimal. Excessive oversight at this level risks undermining the productivity and innovation benefits that make AI-assisted development attractive in the first place. This distinction is also recognized within the legal technology community. At the June 2026 Vibeathon, where more than 100 legal professionals built over 50 working tools, the organizers emphasized that "The aim was not production-ready software on day one."
+
+Organizational risk increases when a tool transitions from individual productivity to sustained operational use. Consider a clause review tool developed for a specific negotiation that is subsequently incorporated into a team's standard review process. Over time, the tool may accumulate records subject to retention obligations, become dependent on individual user credentials, and lack a designated owner responsible for its maintenance and continued operation.
+
+As these tools proliferate, legal departments effectively assume the responsibilities of a software development and operations organization. These responsibilities extend beyond initial development to include security, data governance, maintenance, reliability, user support, and business continuity.
+
+The challenge is that although the code is developed in-house, the standards it must meet do not change. Tools supporting comparable business functions should be held to comparable standards of security, reliability, governance, and support, regardless of how they were developed or acquired.
+
+## Functional tools are not software products
+
+AI-directed coding enables legal professionals to build tools that address specific business needs with relatively little time or technical expertise. A lawyer can build a clause checker, a legal team can create a matter intake tool, and a legal department can automate elements of its reporting process. While these tools may provide valuable functionality, the ability to build a functional tool should not be confused with the ability to deliver a software product.
+
+The software industry has long recognized the limitations of equating functionality with product value. John Cutler's 2016 article, "12 Signs You're Working in a Feature Factory", describes organizations that define success by the features they deliver. Melissa Perri's 2018 book, *Escaping the Build Trap*, similarly examines the distinction between measuring outputs and achieving business outcomes.
+
+AI-directed coding introduces a variation of this problem into legal departments. In a legal department the gap that matters most lies between a functional tool and a complete software product. A tool may perform its intended function effectively while lacking many of the fundamental attributes of a product, including security, data governance, systems integration, administration, maintainability, and operational support.
+
+As legal teams expand their use of AI-directed coding, there is a risk that innovation is measured by the number of tools built, the number of legal professionals building them, or the range of business functions they address. These measures demonstrate the ability to create functionality but do not establish the suitability of those tools for sustained organizational use.
+
+Legal professionals should keep building tools. The objective is to recognize where a tool's intended use and organizational adoption require the attributes of a software product. As legal teams incorporate internally built tools into established business processes, they assume responsibilities that extend well beyond the functionality of the tool itself.
+
+Commercial legal technology raises the same question, since the ability to deliver sophisticated functionality is not necessarily a sign of product maturity. Commercial pressures to demonstrate growth and competitive differentiation can prioritize functional capabilities over the underlying architecture, infrastructure, and operational disciplines required of an enterprise software product.
+
+For legal departments, this distinction is equally relevant to internal innovation and commercial procurement. The attributes of a software product, as outlined in the following section, should inform the assessment of both internally built tools and commercially acquired solutions.
+
+## An enterprise software product is more than its functionality
+
+The functionality of a software product represents only one dimension of its value. Behind the user-facing features is a combination of technical infrastructure, operational capabilities, product management, and support services that enables the software to operate reliably within an enterprise environment.
+
+Many of these capabilities are not directly visible to users. Some are embedded in the underlying architecture, while others are delivered through ongoing product investment and the relationship between the software provider and its customers. Collectively, they account for a significant portion of the investment required to deliver and sustain an enterprise software product.
+
+These requirements apply equally to software built internally and software acquired from a commercial provider. They can be organized into 17 core components across five categories (Exhibit 2).
+
+<figure>
+
+| Category | Product components |
+|---|---|
+| Security and control | Identity and access management; audit trails; security patching and dependency management |
+| Data and records | Data architecture and integrity; retention and legal hold; integration and APIs; backup and recovery |
+| Operations | Reliability and availability; scalability and performance; cost management |
+| User experience and support | Usability and accessibility; user training and documentation; technical support; product ownership and accountability |
+| Product lifecycle | Upgrades and maintenance; product evolution and roadmap; AI evaluation and model lifecycle management |
+
+<figcaption>Exhibit 2. The 17 core components of an enterprise software product extend substantially beyond its user-facing functionality.</figcaption>
+</figure>
+
+**Security and control.** Enterprise software incorporates mechanisms for managing user identities, controlling access to information, maintaining audit trails, and addressing security vulnerabilities across the application and its underlying software dependencies. These requirements are particularly relevant to AI-generated code. Veracode's 2025 study of more than 100 language models identified vulnerabilities classified within the OWASP Top 10 in 45% of test cases. Security is therefore both an architectural requirement and an ongoing operational responsibility.
+
+**Data and records.** A software product requires an underlying data architecture that maintains the consistency, integrity, accessibility, and recoverability of information. It also provides mechanisms for exchanging information with other enterprise systems through established integration frameworks. For legal departments, records management is particularly important. Matter information, legal analyses, and potentially the prompts and outputs associated with AI-generated work may be subject to confidentiality, retention, preservation, and disclosure obligations.
+
+**Operations.** Enterprise software must operate reliably across varying levels of usage, data volumes, and business requirements. This requires infrastructure and operational practices that address availability, performance, scalability, monitoring, and cost management. For AI-enabled software, these responsibilities also extend to managing model consumption, infrastructure costs, and the economics of delivering functionality at scale.
+
+**User experience and support.** The value of a software product depends in part on the ability of its intended users to adopt and effectively use it. Usability, accessibility, documentation, training, and technical support are integral components of product delivery. Commercial software providers typically address these requirements through dedicated resources, established support processes, and defined responsibilities for product ownership and customer service. Internally built software requires equivalent capabilities appropriate to its intended use.
+
+**Product lifecycle.** A software product represents an ongoing commitment rather than a one-time investment. Maintenance, upgrades, compatibility with evolving technology, and continued functional enhancement are necessary to sustain its relevance and value. For AI-enabled products, this commitment also encompasses systematic evaluation of AI outputs, management of model transitions, and regression testing to ensure that changes to underlying models do not adversely affect established business processes.
+
+AI-directed coding expands the scope of what legal professionals can build, but it does not eliminate the underlying requirements of enterprise software. Advances in AI may substantially reduce the cost of creating, modifying, or replacing application code. They do not eliminate the need to protect and preserve data, maintain integrations, support users, ensure operational continuity, or manage the evolution of the product.
+
+When evaluating the economics of building versus buying software, legal departments should therefore consider the full scope of capabilities and services required throughout the product lifecycle, rather than comparing the cost of building functionality with the cost of licensing a product.
+
+## Building inside the enterprise platform provides the foundation for every tool
+
+Many of the enterprise product components identified in Exhibit 2 are already available through established technology platforms. By building inside the enterprise platform, legal teams can use existing architecture, infrastructure, and governance capabilities rather than replicate them for each individual tool.
+
+The latest trends indicate that the technology market is increasingly converging around two complementary platform architectures. In one category, enterprise platforms, such as those offered by Microsoft, Google, and Salesforce, provide the structured business data, business processes, and systems of record. In the second category, the frontier AI providers, such as Anthropic, OpenAI, and Google, are approaching platform solutions based on their advantages in core AI capabilities.
+
+Recent initiatives from both groups reflect this convergence. Enterprise platforms are making their data, services, and business processes accessible to AI agents through APIs, MCP servers, and other integration frameworks, while AI providers are expanding their capabilities to address enterprise context, agent identity, permissions, memory, evaluation, and operational oversight.
+
+Although their capabilities increasingly overlap, the two platform architectures provide complementary foundations for building enterprise-grade tools (Exhibit 3).
+
+<figure>
+
+| | Enterprise data and application platforms | AI and agent platforms |
+|---|---|---|
+| Primary orientation | Business data, applications, and processes | AI models, reasoning, and agent execution |
+| Core capabilities | Data architecture, identity and access, workflow, records management, and business activity audit | Model access, agent orchestration, context management, agent identity, and activity monitoring |
+| Integration | APIs, MCP servers, and services that expose enterprise data and functionality | Connectors and tools that access enterprise data and services |
+| Contribution to enterprise product requirements | Security and control; data and records; operational infrastructure; maintenance and upgrades | AI execution infrastructure; agent governance; AI evaluation; model lifecycle management |
+
+<figcaption>Exhibit 3. Enterprise application platforms and AI platforms provide complementary infrastructure for building and operating enterprise-grade tools.</figcaption>
+</figure>
+
+Microsoft exemplifies an integrated platform approach that spans both architectures. Dataverse and Power Platform provide structured business data and application services; SharePoint and Microsoft 365 provide content and collaboration infrastructure; and Entra ID and Purview provide identity, security, and information governance capabilities. Microsoft Foundry, Copilot, and its broader AI services extend this foundation to include access to multiple foundation models, agent orchestration, and AI governance. The platform also supports integration with third-party AI coding tools and services. Because Microsoft is not primarily a frontier model provider, a department can keep its system of record in Microsoft and still choose the AI platform and models that suit its work. As discussed in our earlier article, [Microsoft Is Now the Platform for Legal AI](/why-spaarke/microsoft-is-now-the-platform-for-legal-ai), this architecture provides a foundation upon which legal-specific tools and AI capabilities can be built.
+
+The result is a layered architecture. Together, the two platform architectures form the base, the enterprise technology and AI infrastructure. A legal enterprise platform adds what legal work has in common, including the legal data model, matter and document context, legal workflows, and domain knowledge, so that individual tools do not have to rebuild it. Legal-specific tools sit on top, each drawing on the layers beneath it (Exhibit 4).
+
+<figure>
+  <img src="/articles/features-are-not-a-product/exhibit-4.svg" alt="Three stacked layers with arrows pointing upward. At the base, enterprise technology and AI infrastructure: identity, security, data services, governance, integration, AI models, and agent infrastructure. In the middle, the legal enterprise platform: legal data model, matter and document context, legal workflows, domain knowledge, and shared legal services. At the top, legal-specific tools: clause review, matter intake, risk analysis, reporting, and practice-specific agents." />
+  <figcaption>Exhibit 4. Each layer builds on the capabilities of the platform beneath it.</figcaption>
+</figure>
+
+For legal departments, the significance of a platform-based approach is both operational and economic. Tools built inside an established enterprise platform can draw on existing capabilities for identity and access management, data integrity, security, auditability, integration, records management, and operational continuity. These capabilities still require appropriate configuration and governance, but the underlying infrastructure does not need to be independently established for each tool.
+
+With the platform layers in place, the legal team can concentrate its effort where its expertise matters most, in defining business requirements, incorporating legal knowledge and practice-specific workflows, evaluating the accuracy and effectiveness of each tool, and establishing appropriate ownership and user support.
+
+A platform-based approach still leaves the department responsible for the requirements of an enterprise software product, but it provides a shared foundation for meeting them and materially reduces the cost, complexity, and operational risk of building and sustaining individual tools.
+
+## Establish an enterprise platform strategy for legal data and AI
+
+Legal departments need a platform strategy that addresses both the management of the legal record and the integration of AI into legal operations. These capabilities may be delivered through a single enterprise platform or through a combination of complementary platforms. The objective is a cohesive architecture in which legal applications, internally built tools, and AI capabilities operate under a common governance framework. Three considerations should inform this strategy:
+
+- **Legal data and systems of record.** Determine where and how the department manages its legal records, including matters, documents, spend, activities, and decisions, together with the associated data architecture, security, and information governance requirements.
+- **AI architecture.** Set a common foundation for building, deploying, and governing AI, including access to foundation models, business context, enterprise data, shared tools, and agent infrastructure.
+- **Platform evolution.** Put in place a process for periodically assessing the capabilities, economics, openness, and strategic direction of the selected platforms against the department's evolving requirements.
+
+Standardization provides benefits beyond technology governance. Enterprise licensing and shared infrastructure can improve the economics of software and AI consumption. Training, support, technical expertise, and institutional knowledge can be concentrated within a common environment. Tools, integrations, and agents built for one legal function can be reused or extended for others.
+
+An enterprise platform that encompasses both systems of record and AI infrastructure can provide significant architectural advantages. Common data services, identity management, security controls, integration frameworks, and application services reduce the complexity of connecting independently acquired systems. A unified platform architecture can still support multiple foundation models, which lets legal departments benefit from advances across the AI market while keeping continuity in their underlying data and application architecture.
+
+Where multiple platforms or applications are involved, the depth of integration becomes an important selection criterion. APIs and MCP give AI standardized ways to interact with external systems, but the availability of these interfaces does not, in itself, establish the extent of interoperability. An MCP implementation that offers limited read access to records differs substantially from one that exposes comprehensive data services, business operations, workflows, and application functionality under the system's existing security and governance controls.
+
+Legal departments should therefore evaluate the scope, depth, and extensibility of a platform's integration, beyond whether it supports APIs or MCP. Retrieving information from a system is only one aspect of integration. More advanced tools and agents must be able to understand relationships between records, operate within business processes, create and update information, execute authorized actions, and maintain the integrity and auditability of those operations.
+
+Legal-specific platforms and applications have a distinct role in this architecture. They supply the legal layer in Exhibit 4, which holds the legal data models, domain knowledge, workflows, business logic, and specialized functionality that general-purpose enterprise platforms lack. Their long-term value will depend on the strength of their legal capabilities and on the extent to which those capabilities operate within, and contribute to, the department's broader enterprise architecture.
+
+The strategic objective is to avoid a fragmented collection of legal applications and AI tools, each with its own data, security model, integration requirements, and operational dependencies. A common platform foundation lets legal departments benefit from both commercial software innovation and internally built tools while keeping their technology environment coherent and governed.
+
+## Legal professionals should be empowered to build inside the enterprise platform
+
+AI-directed coding is expanding the role of legal professionals in shaping the technology they use. Lawyers and legal teams can now translate their knowledge of legal practice, business requirements, and operational processes directly into functional tools. For legal departments, that is a significant opportunity to accelerate innovation and to meet requirements that traditional software products may not adequately serve.
+
+The opportunity is greatest when these tools are built on an established enterprise platform. Legal professionals can concentrate on the functionality specific to their requirements while drawing on existing services for data management, security, governance, integration, and operations. Building on the platform also separates functionality that benefits from probabilistic AI reasoning from business processes that require deterministic execution and controls. As discussed in our earlier article, [Legal AI Is Not Deterministic](/why-spaarke/probabilistic-vs-deterministic), the distinction matters most in legal operations, where accuracy, consistency, and accountability are fundamental requirements.
+
+Users should be empowered to build the tools they need, and legal operations should bring those tools inside the enterprise platform, where they are managed as products. For legal operations leaders, the priority is an environment that encourages innovation while providing a structured path from personal productivity tools to enterprise-grade software. Five practical steps support it:
+
+- **Take stock of existing tools.** Identify the tools already built within the legal department and classify them by organizational dependency, operational lifespan, and data sensitivity (Exhibit 1).
+- **Set proportional governance.** Encourage personal productivity tools with minimal administrative overhead, and define the criteria and requirements for tools that move to broader organizational use.
+- **Define an enterprise platform strategy.** In collaboration with IT, design an architecture that encompasses legal data, applications, and AI, with appropriate enterprise governance, integration, and commercial arrangements.
+- **Promote reusable capabilities.** Encourage legal teams to build on shared data models, application services, AI skills, and integration frameworks rather than create isolated tools with independent architectures and operational dependencies.
+- **Assign product accountability.** Ensure that tools supporting sustained business operations have defined owners and the technical, operational, and lifecycle components appropriate to their use (Exhibit 2).
+
+The legal enterprise platform in Exhibit 4 extends general-purpose enterprise infrastructure with the data architecture, business processes, domain knowledge, and shared services specific to legal operations. It provides a common foundation for commercially delivered legal functionality, internally built tools, and AI-enabled capabilities.
+
+A legal enterprise platform is the architectural premise behind Spaarke. Built natively within the Microsoft enterprise ecosystem, Spaarke brings legal systems of record, operational applications, and AI capabilities together within a common platform. Legal teams can add tools specific to their requirements, using both the underlying enterprise infrastructure and the platform's legal-specific capabilities.
+
+AI-directed coding changes who can build software and the economics of creating functionality, but the requirements of enterprise software remain, and a collection of features becomes a product only when it meets them. The opportunity for legal departments is to combine the domain expertise of their professionals, the capabilities of AI, and the infrastructure of enterprise platforms to build a more responsive, extensible, and sustainable legal technology environment.
+
+**Sources**
+
+- [Lovable, Lovable + Microsoft: run the apps you build inside your company's Microsoft tenant](https://lovable.dev/blog/microsoft-partnership) (September 2026)
+- [Legal IT Insider, LTT Vibeathon: 50 apps built](https://legaltechnology.com/ltt-vibeathon-50-apps-built-and-here-are-the-winners/) (June 2026)
+- [Axios, Anthropic bolsters enterprise offerings with Cowork plugins](https://www.axios.com/2026/01/30/ai-anthropic-enterprise-claude) (January 2026)
+- [Corporate Compliance Insights, A shadow AI crisis is brewing in the GC's office](https://www.corporatecomplianceinsights.com/shadow-ai-crisis-brewing-gc-office/) (July 2025)
+- [The Global Legal Post, Majority of in-house legal teams still stuck in pilot phase of AI use](https://www.globallegalpost.com/news/majority-of-in-house-legal-teams-still-stuck-in-pilot-phase-of-ai-use-survey-775534807) (2026)
+- [Retool, The build vs. buy shift](https://retool.com/blog/ai-build-vs-buy-report-2026) (February 2026)
+- [Microsoft Learn, Develop a tenant environment strategy to adopt Power Platform at scale](https://learn.microsoft.com/en-us/power-platform/guidance/adoption/environment-strategy)
+- [John Cutler, 12 Signs You're Working in a Feature Factory](https://cutle.fish/blog/12-signs-youre-working-in-a-feature-factory) (November 2016)
+- [Veracode, 2025 GenAI Code Security Report](https://www.veracode.com/press-release/ai-generated-code-poses-major-security-risks-in-nearly-half-of-all-development-tasks-veracode-research-reveals/) (July 2025)
+- [OpenAI, Introducing OpenAI Frontier](https://openai.com/index/introducing-openai-frontier/) (February 2026)
+- [Anthropic, Claude for the legal industry](https://claude.com/blog/claude-for-the-legal-industry) (May 2026)
+
+**Related reading:**
+
+- [Microsoft Is Now the Platform for Legal AI](/why-spaarke/microsoft-is-now-the-platform-for-legal-ai)
+- [Legal AI Is Not Deterministic](/why-spaarke/probabilistic-vs-deterministic)
+
+---
+
+*For questions or comments about this article, contact Ralph Schroeder, Founder and CEO of Spaarke, at [ralph.schroeder@spaarke.com](mailto:ralph.schroeder@spaarke.com), or visit [spaarke.com](https://spaarke.com).*
