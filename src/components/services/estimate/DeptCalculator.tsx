@@ -125,6 +125,7 @@ export function DeptCalculator({
                     {...ADJUSTABLE[k]}
                     max={k === "feeDiscount" ? capped : ADJUSTABLE[k].max}
                     display={fmt(k, inputs[k])}
+                    hint={k === "efficiency" ? copy.efficiencyHint(pct(capped)) : undefined}
                     onChange={(v) => set({ [k]: v })}
                   />
                 ))}

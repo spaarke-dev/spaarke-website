@@ -25,16 +25,21 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
 
   // Annual saving for the whole department, from $0. The base case stands
   // alone; the upside is hatched and bracketed as an assumption.
+  // The upside bars only when the capacity upside is switched on.
   const steps: WaterfallStep[] = [
     { label: ["Lower", "MSO fee"], short: ["Lower", "fee"], value: m.feeSaving, kind: "step" },
     { label: ["Base", "case"], short: ["Base", "case"], value: m.feeSaving, kind: "total" },
-    { label: ["Work brought", "in-house"], short: ["In-", "house"], value: m.insourced, kind: "upside" },
-    { label: ["Routine work", "via the MSO"], short: ["Routine", "work"], value: m.routineSaving, kind: "upside" },
-    { label: ["With the", "upside"], short: ["With", "upside"], value: m.feeSaving + m.upsideSaving, kind: "grand" },
+    ...(on
+      ? ([
+          { label: ["Work brought", "in-house"], short: ["In-", "house"], value: m.insourced, kind: "upside" },
+          { label: ["Routine work", "via the MSO"], short: ["Routine", "work"], value: m.routineSaving, kind: "upside" },
+          { label: ["With the", "upside"], short: ["With", "upside"], value: m.feeSaving + m.upsideSaving, kind: "grand" },
+        ] as WaterfallStep[])
+      : []),
   ];
   const groups: WaterfallGroup[] = [
     { label: "Base case", from: 0, to: 1 },
-    { label: "Upside (assumption)", from: 2, to: 4 },
+    ...(on ? [{ label: "Upside (assumption)", from: 2, to: 4 }] : []),
   ];
 
   const rows: Row[] = [
@@ -100,7 +105,7 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
               groups={groups}
               legend={[
                 { kind: "step", label: "Cost saving (base case)" },
-                { kind: "upside", label: "Capacity upside (assumption)" },
+                ...(on ? [{ kind: "upside" as const, label: "Capacity upside (assumption)" }] : []),
               ]}
             />
           </div>

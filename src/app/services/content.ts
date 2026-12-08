@@ -741,6 +741,8 @@ export const estimate = {
     glide: "Fee reduction each year",
   },
   capNote: "The fee discount is capped at what the MSO’s efficiency gain pays for.",
+  /** Under the efficiency slider (2026-12-08): it sets the cap, and the saving follows the fee. */
+  efficiencyHint: (cap: string) => `Sets how far the fee can fall: up to ${cap} below today’s cost. The saving follows the fee.`,
   objectives: [
     { title: "Lower operating cost", question: "Run the firm for less" },
     { title: "Technology edge", question: "Compete with larger firms and AI-first rivals" },
@@ -841,6 +843,8 @@ export const deptEstimate = {
     glide: "Fee reduction each year",
   },
   capNote: "The fee discount is capped at what the MSO’s efficiency gain pays for.",
+  /** Under the efficiency slider (2026-12-08): it sets the cap, and the saving follows the fee. */
+  efficiencyHint: (cap: string) => `Sets how far the fee can fall: up to ${cap} below today’s cost. The saving follows the fee.`,
   objectives: [
     { title: "Lower cost of legal", question: "Run the department for less" },
     { title: "Technology edge", question: "Give a lean team the tools of a large firm" },

@@ -133,6 +133,8 @@ export function Slider(props: {
   max: number;
   step: number;
   display: string;
+  /** A line under the slider: what the setting changes. */
+  hint?: string;
   onChange: (v: number) => void;
 }) {
   return (
@@ -153,6 +155,7 @@ export function Slider(props: {
         onChange={(e) => props.onChange(Number(e.target.value))}
         className="mt-3 w-full cursor-pointer accent-[#5078DC]"
       />
+      {props.hint ? <p className={`${MUTED} mt-1.5 text-[12.5px] leading-snug`}>{props.hint}</p> : null}
     </div>
   );
 }

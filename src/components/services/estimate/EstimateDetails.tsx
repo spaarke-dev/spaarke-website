@@ -27,16 +27,22 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
 
   // Rows 1, 2 and 12: annual saving for the whole firm, from $0. The base case
   // stands alone; the upside is hatched and bracketed as an assumption.
+  // The upside bars only when the capacity upside is switched on (2026-12-08:
+  // they used to draw with the switch off).
   const steps: WaterfallStep[] = [
     { label: ["Lower", "MSO fee"], short: ["Lower", "fee"], value: m.feeSaving, kind: "step" },
     { label: ["Base", "case"], short: ["Base", "case"], value: m.feeSaving, kind: "total" },
-    { label: ["New matters", "(freed time)"], short: ["New", "matters"], value: m.growthProfit, kind: "upside" },
-    { label: ["New client", "services"], short: ["New", "svcs"], value: m.svcProfit, kind: "upside" },
-    { label: ["With the", "upside"], short: ["With", "upside"], value: m.feeSaving + m.upsideProfit, kind: "grand" },
+    ...(on
+      ? ([
+          { label: ["New matters", "(freed time)"], short: ["New", "matters"], value: m.growthProfit, kind: "upside" },
+          { label: ["New client", "services"], short: ["New", "svcs"], value: m.svcProfit, kind: "upside" },
+          { label: ["With the", "upside"], short: ["With", "upside"], value: m.feeSaving + m.upsideProfit, kind: "grand" },
+        ] as WaterfallStep[])
+      : []),
   ];
   const groups: WaterfallGroup[] = [
     { label: "Base case", from: 0, to: 1 },
-    { label: "Upside (assumption)", from: 2, to: 4 },
+    ...(on ? [{ label: "Upside (assumption)", from: 2, to: 4 }] : []),
   ];
 
   // Row 3: no MSO profit or equity rows; profit, margin and profit per partner follow the remaining rows.
@@ -101,7 +107,7 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
               groups={groups}
               legend={[
                 { kind: "step", label: "Cost saving (base case)" },
-                { kind: "upside", label: "Capacity upside (assumption)" },
+                ...(on ? [{ kind: "upside" as const, label: "Capacity upside (assumption)" }] : []),
               ]}
             />
           </div>
