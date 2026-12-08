@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ScenarioLab } from "./ScenarioLab";
-import { labCopy as copy } from "./scenarios";
+import { labCopy as copy } from "./views";
 
 /**
  * The scenario lab as a modal, opened in place like the MSO value estimate:

@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import { Eyebrow, Heading, Lede, Shell } from "@/components/primitives";
 import { ScenarioLab } from "@/components/scenario-lab/ScenarioLab";
 import { ModalPreview } from "@/components/scenario-lab/ModalPreview";
-import { labCopy as copy } from "@/components/scenario-lab/scenarios";
+import { labCopy as copy } from "@/components/scenario-lab/views";
 
 export const metadata: Metadata = {
-  title: "Illustrative economics",
+  title: "Investor scenario lab",
   description: copy.lede,
   // Investor material, not linked from anywhere yet (owner, 2026-12-08).
   robots: { index: false, follow: false },
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 /**
- * /investor/scenarios: the investor scenario lab, four illustrative models,
+ * /investor/scenarios: the investor scenario lab (v2), eight views over shared assumptions,
  * as a page of its own. The same lab opens as a modal
  * (ScenarioLabModal); `?view=modal` shows it that way over this page.
  * Not surfaced on the investor page yet.
