@@ -36,7 +36,8 @@ Grow the private investor page into one engagement platform for three relationsh
   - member (`/member`) and corporate (`/legal`) workspaces;
   - MLO Scenario Lab v3;
   - the transition planner;
-  - business case versions.
+  - business case versions;
+  - the MLO lab for investors, by separate permission.
 - Phase 3, intelligence:
   - assistant model tools;
   - reviewed scenario versions;
@@ -168,9 +169,10 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - CSV and JSON downloads;
     - the unreconciled flag (FR-11);
     - no member-specific information.
-    - **The dilution view is restricted.** It is a separate resource under FR-04, shown only to Spaarke staff and to engagements Ralph grants it to. It is off by default, and the server does not render or return it to anyone else.
+    - **The dilution view is internal.** It is a separate resource under FR-04, shown only to Spaarke staff (for example in the admin area's preview of an engagement). Investors never see it, and the server does not render or return it to them.
     - **Activation case disclosed.** When the approved set uses phased activation rather than the immediate activation of v06, the lab and the diligence area say so.
-    - Acceptance: matches the package's results for the same inputs; the dilution view and its data return 404 without the grant, also by direct URL; keyboard and 375 px.
+    - Every investor sees the same views; there are no per-person or per-engagement view settings (owner decision, 2026-12-08).
+    - Acceptance: matches the package's results for the same inputs; the dilution view and its data return 404 to investors, also by direct URL; keyboard and 375 px.
 28. **FR-28 Assistant knows the view.** The assistant receives the current view and slide or lab view, suggests questions for that view, and its citations link to the slide, section or lab view they come from.
 29. **FR-29 Invitations held.** No investor invitation is sent until Phase 1 is on the preview and Ralph has done UAT. This is a launch gate, not a code requirement.
 
@@ -191,8 +193,14 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - The selected full scope is hypothetical, not signed. Member-paid transition and overlap costs are not shown as Spaarke revenue.
     - Member data is confidential to its engagement. Separate route bundles: no investor module, investor-only inputs or internal unit economics on member routes or APIs.
     - v2 assumptions remain compatible.
+    - **Law firm or corporate is set by the engagement.** A member engagement sees the law firm version and a corporate engagement the corporate version, fixed when Spaarke sets up the engagement. Participants cannot switch it, and everyone in a program sees the same views.
 33. **FR-33 Transition planner.** Service-by-service start, ramp, retirement lag and implementation and overlap costs, using the playbooks; an approved plan becomes an implementation project.
 34. **FR-34 Business case versions.** Shared draft, then Spaarke reviewed, then proposed business case, then agreed baseline, which is immutable. Only designated people change review or approval status.
+
+35. **FR-35 MLO lab for investors, by separate permission.** Spaarke can give an investor engagement access to the MLO lab: the law firm version, the corporate version, or both. It is a separate permission with its own link from the investor workspace.
+    - It shows the approved illustrative assumption sets only, never another engagement's data or scenarios, and it is served from the member lab's own route bundle.
+    - The permission is recorded and can be withdrawn; withdrawing it stops the link at once.
+    - Acceptance: without the permission the link and its data return 404; with it, the investor sees the granted version only.
 
 ### Functional Requirements: Phase 3, intelligence (outline)
 
@@ -276,6 +284,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Diligence | How does it open? | A formal phase that Spaarke activates (2026-12-08) | FR-25 |
 | Sharing alert | Wanted? | Yes (2026-12-08) | FR-08 |
 | Scenario Labs version | Which package? | v07 (Investor Lab v4, MLO Lab v3) replaces the earlier package (2026-12-08) | FR-11, FR-27, FR-32 |
+| Lab views | Turn views on or off per person? | No: same views for everyone in a program; dilution is Spaarke-only; law firm or corporate is set by the engagement; investors may get the MLO lab by a separate permission and link (2026-12-08) | FR-27, FR-32, FR-35 |
 | Navigation and addresses | As proposed? | Yes: Thesis is deck, overview and founder; `/investor`, `/member`, `/legal`; small footer instead of the site header (2026-12-08) | FR-13, FR-20, FR-22, FR-31 |
 
 ## Assumptions
@@ -294,7 +303,6 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - [ ] The qualification fields and rules for prospects. Blocks: Phase 2 tasks.
 - [ ] Which diligence materials, and their approval. Blocks: Phase 1 UAT content, not code.
 - [ ] Which activation case (immediate, as in v06, or phased) the approved investor set uses. Blocks: the diligence disclosure text and the deck's figures, not code.
-- [ ] Which engagements, if any, see the dilution illustration. Blocks: nothing; it is off by default.
 
 ---
 
