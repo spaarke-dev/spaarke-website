@@ -36,6 +36,8 @@ export function WhySpaarkeHero({ posts }: Props) {
   if (posts.length === 0) return null;
 
   const slide = posts[active];
+  // The carousel sits on a dark slab: prefer the navy version of the hero.
+  const heroSrc = slide.heroImageDark ?? slide.heroImage;
 
   return (
     <Slab tone="dark" className="relative overflow-hidden pb-16 pt-[var(--spacing-hero-top)]! md:pb-20">
@@ -92,14 +94,14 @@ export function WhySpaarkeHero({ posts }: Props) {
             <div
               className="border-line relative aspect-[4/3] w-full overflow-hidden rounded-xl border md:aspect-[5/4]"
               style={{
-                background: slide.heroImage
+                background: heroSrc
                   ? undefined
                   : "linear-gradient(135deg, #1a1f3a 0%, #2d1f5e 50%, #4a1f4f 100%)",
               }}
             >
-              {slide.heroImage ? (
+              {heroSrc ? (
                 <Image
-                  src={slide.heroImage}
+                  src={heroSrc}
                   alt=""
                   fill
                   sizes="(max-width: 768px) 100vw, 600px"
