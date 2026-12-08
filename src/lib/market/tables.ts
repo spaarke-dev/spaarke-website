@@ -31,6 +31,8 @@ export const TABLES = {
   investorChat: "MaInvestorChat",
   investorAlerts: "MaInvestorAlerts",
   accessRequests: "MaAccessRequests",
+  // Engagement Method (projects/engagement-method).
+  engagements: "MaEngagements",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

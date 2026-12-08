@@ -1,7 +1,7 @@
 # Task 002: Engagement records and participants
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 001
 **Tags:** typescript, storage, api

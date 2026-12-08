@@ -2,7 +2,7 @@ import { listContactActivities } from "@/lib/market/activity";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
 import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
-import { getMaterial, suggestedQuestions, type MaterialName, type MaterialText } from "@/lib/market/investor-material";
+import { suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
 
@@ -162,7 +162,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
   const [activities, stages, material, video, deck, org, slides] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
-    getMaterial(campaign.slug),
+    approvedMaterial(campaign.slug),
     fileInfo(campaign.slug, "video"),
     fileInfo(campaign.slug, "deck"),
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),

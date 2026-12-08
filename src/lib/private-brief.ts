@@ -1,7 +1,7 @@
 import { TableClient } from "@azure/data-tables";
 import { isBriefKey } from "@/lib/ask-ai";
 import { getCampaign } from "@/lib/market/campaigns";
-import { getMaterial, materialBrief } from "@/lib/market/investor-material";
+import { materialBrief, approvedMaterial } from "@/lib/market/investor-material";
 
 /**
  * Private briefs: text shared through an unlisted link rather than published.
@@ -63,7 +63,7 @@ export async function getPrivateBrief(key: string): Promise<PrivateBrief | null>
       const campaign = await getCampaign(row.campaign);
       if (campaign?.kind === "raise") {
         if (campaign.closedAt) return null;
-        const text = materialBrief(await getMaterial(campaign.slug)) || MATERIAL_PENDING;
+        const text = materialBrief(await approvedMaterial(campaign.slug)) || MATERIAL_PENDING;
         return { label: row.label ?? "unlabeled", text, audience: "investor" };
       }
     }

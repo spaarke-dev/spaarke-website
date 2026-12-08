@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ownOrganization } from "@/lib/engagement/authorize";
 import { sendInvestorAlert } from "@/lib/market/alerts";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { ActionError, parseNotNow, pickUpAgain, sayNotNow } from "@/lib/market/investor-actions";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** "Not right now", with an optional reason (investor raise FR-12). Body: `{ reason? }`. */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "notnow", perMinute: 10 });
+  const ctx = await investorRequest(request, { body: true, bucket: "notnow", perMinute: 10, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const reason = parseNotNow(ctx.body);
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
 
 /** "Pick up again": clears "Not right now". */
 export async function DELETE(request: Request) {
-  const ctx = await investorRequest(request, { body: false, bucket: "notnow", perMinute: 10 });
+  const ctx = await investorRequest(request, { body: false, bucket: "notnow", perMinute: 10, action: "read", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const changed = await pickUpAgain(ctx.access);

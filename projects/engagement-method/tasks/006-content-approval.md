@@ -1,7 +1,7 @@
 # Task 006: Content approval
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 003
 **Tags:** content, admin

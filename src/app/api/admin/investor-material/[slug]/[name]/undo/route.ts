@@ -15,7 +15,7 @@ export async function POST(request: Request, { params }: Ctx) {
   try {
     const restored = await undoMaterial(ctx.campaign.slug, name, who(ctx.principal));
     changed();
-    return json({ ok: true, text: restored.text });
+    return json({ ok: true, text: restored.text, status: restored.status });
   } catch (err) {
     if (err instanceof MaterialError) return fail(err.status, err.message);
     console.error("[admin] material undo failed:", (err as Error).message);

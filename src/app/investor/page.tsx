@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { currentClaim, currentInvestor } from "@/lib/market/investor-session";
+import { actorFor, authorize, introductory } from "@/lib/engagement/authorize";
 import { emailDomain } from "@/lib/market/shared-inbox";
 import {
   loadInvestorView,
@@ -358,8 +359,13 @@ export default async function InvestorPage({
     if (claim) return <ClaimPage sharedEmail={claim.contact.email} />;
     return <SignInPage unknownLink={(await searchParams).link === "unknown"} />;
   }
+  // Every section on this page is introductory material of the member's program (Engagement Method FR-04).
+  const actor = await actorFor(access).catch(() => null);
+  if (!actor || !authorize(actor, "read", introductory(access))) {
+    return <SignInPage unknownLink={false} />;
+  }
 
-  const view = await loadInvestorView(access);
+  const view = await loadInvestorView(actor.access);
   const m = view.material;
   const disclaimer = m.disclaimer.text.trim();
   const shown = shownSections(view);

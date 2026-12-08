@@ -1,7 +1,7 @@
 # Task 003: One access check
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 002
 **Tags:** typescript, security, api

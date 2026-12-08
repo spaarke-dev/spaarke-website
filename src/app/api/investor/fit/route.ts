@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
+import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { ActionError, answerFit, parseFit } from "@/lib/market/investor-actions";
 
@@ -9,7 +10,7 @@ const who = (a: { campaign: { slug: string }; member: { contactId: string } }) =
 
 /** Save the fit answer (investor raise FR-11). Body: `{ answer: "yes" | "possibly" | "no", note? }`. */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 10 });
+  const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 10, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const input = parseFit(ctx.body);

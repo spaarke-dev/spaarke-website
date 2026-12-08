@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { introductory } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { signedFileUrl } from "@/lib/market/investor-files";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * deck as a download. 404 when the file is not uploaded.
  */
 export async function GET(request: Request) {
-  const ctx = await investorRequest(request, { body: false, bucket: "file", perMinute: 30 });
+  const ctx = await investorRequest(request, { body: false, bucket: "file", perMinute: 30, action: "read", resource: (a) => introductory(a.access) });
   if (ctx instanceof NextResponse) return ctx;
   const params = new URL(request.url).searchParams;
   const f = params.get("f");

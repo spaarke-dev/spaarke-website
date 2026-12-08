@@ -1,6 +1,7 @@
-// Checks for the investor raise (projects/investor-raise, tasks 010 onward).
+// Checks for the investor raise (projects/investor-raise, tasks 010 onward) and the
+// Engagement Method (projects/engagement-method), which builds on it.
 //
-//   npm run investor:check
+//   npm run engagement:check     (investor:check is the same suite)
 //
 // The pure checks always run. The storage checks run only when both
 // STORAGE_ACCOUNT_CONNECTION and MA_TABLE_SUFFIX are set, so they can never
@@ -79,6 +80,107 @@ const INVESTOR_TYPES = [
   assert.throws(() => campAdmin.parseCampaign({ closed: "yes" }), /closed must be true or false/);
   assert.throws(() => campAdmin.parseCampaign({ closedAt: "2026-01-01" }), /closedAt cannot be set/);
   ok("raise is a campaign kind, always investor-only, and closed parses as a boolean (campaign close)");
+}
+
+// ----- Engagement Method task 002 -----
+
+const records = await import("@/lib/engagement/records");
+
+{
+  for (const k of ["member", "corporate"]) assert.ok((camp.CAMPAIGN_KINDS as readonly string[]).includes(k), `${k} is a campaign kind`);
+  assert.equal(records.programType({ kind: "raise" }), "investor");
+  assert.equal(records.programType({ kind: "member" }), "member");
+  assert.equal(records.programType({ kind: "corporate" }), "corporate");
+  assert.equal(records.programType({ kind: "outreach" }), null);
+  assert.ok(camp.isProgramKind("raise") && camp.isProgramKind("member") && camp.isProgramKind("corporate"));
+  assert.ok(!camp.isProgramKind("event"));
+  assert.equal(camp.visibilityFor("member", "general"), "general", "member programs keep the visibility asked for");
+  assert.equal(camp.visibilityFor("corporate", "investor"), "investor");
+  ok("member and corporate are program kinds; raise is the investor program (EM FR-01)");
+}
+
+{
+  assert.equal(records.initialsFor({ name: "Ada Lovelace", email: "x@y.test" }), "AL");
+  assert.equal(records.initialsFor({ name: "Ada King Lovelace", email: "x@y.test" }), "AL");
+  assert.equal(records.initialsFor({ name: "ada", email: "x@y.test" }), "A");
+  assert.equal(records.initialsFor({ name: "  ", email: "zed@y.test" }), "Z");
+  assert.equal(records.initialsFor({ email: "zed@y.test" }), "Z");
+  assert.equal(records.initialsFor({ name: "Émile Zola", email: "x@y.test" }), "ÉZ");
+  assert.ok(records.isEngagementId("0123456789ab"));
+  assert.ok(!records.isEngagementId("0123456789AB") && !records.isEngagementId("firm.com"));
+  const m = (over: object) => ({ reached: [] as never[], status: "sent" as const, ...over });
+  assert.equal(records.isActiveMember(m({})), false, "invited but never opened");
+  assert.equal(records.isActiveMember(m({ reached: ["engaged"] })), true);
+  assert.equal(records.isActiveMember(m({ reached: ["engaged"], notNow: true })), false, "Not right now is inactive");
+  ok("initials, engagement IDs and the active rule (EM FR-03)");
+}
+
+// ----- Engagement Method task 003 -----
+
+const authz = await import("@/lib/engagement/authorize");
+
+{
+  const at = "2026-12-08T00:00:00.000Z";
+  const eng = (id: string, extra: object = {}) => ({ programSlug: "p", id, type: "investor" as const, name: "Firm", createdAt: at, updatedAt: at, ...extra });
+  const part = (contactId: string, e: ReturnType<typeof eng>) =>
+    ({
+      kind: "participant",
+      access: { campaign: { slug: "p", kind: "raise" }, member: { campaignSlug: "p", contactId, engagementId: e.id }, contact: { id: contactId }, key: "k" },
+      engagement: e,
+    }) as never as import("@/lib/engagement/authorize").ParticipantActor;
+  const A = eng("aaaaaaaaaaaa");
+  const B = eng("bbbbbbbbbbbb");
+  const ann = part("ann", A);
+  const can = authz.authorize;
+
+  assert.ok(can(ann, "read", { class: "introductory", programSlug: "p" }));
+  assert.ok(!can(ann, "write", { class: "introductory", programSlug: "p" }), "introductory is read-only");
+  assert.ok(!can(ann, "read", { class: "introductory", programSlug: "other" }), "another program's material");
+  assert.ok(can(ann, "write", { class: "organization", programSlug: "p", engagementId: A.id }));
+  assert.ok(!can(ann, "read", { class: "organization", programSlug: "p", engagementId: B.id }), "another engagement's records");
+  assert.ok(!can(ann, "read", { class: "diligence", programSlug: "p", engagementId: A.id }), "diligence before it opens");
+  const open = part("ann", eng(A.id, { stage: "diligence-stage", diligence: { openedAt: at, openedBy: "staff", reason: "r" } }));
+  assert.ok(can(open, "read", { class: "diligence", programSlug: "p", engagementId: A.id }), "diligence once Spaarke opens it");
+  assert.ok(!can(open, "write", { class: "diligence", programSlug: "p", engagementId: A.id }));
+  assert.ok(!can(open, "read", { class: "diligence", programSlug: "p", engagementId: B.id }), "never another engagement's diligence");
+  const closed = part("ann", eng(A.id, { diligence: { openedAt: at, openedBy: "s", reason: "r", closedAt: at, closedBy: "s" } }));
+  assert.ok(!can(closed, "read", { class: "diligence", programSlug: "p", engagementId: A.id }), "closed diligence");
+  const staged = part("ann", eng(A.id, { stage: "anything" }));
+  assert.ok(!can(staged, "read", { class: "diligence", programSlug: "p", engagementId: A.id }), "a stage never grants access");
+  assert.ok(can(ann, "write", { class: "private-draft", programSlug: "p", engagementId: A.id, ownerContactId: "ann" }));
+  assert.ok(!can(part("bob", A), "read", { class: "private-draft", programSlug: "p", engagementId: A.id, ownerContactId: "ann" }), "a colleague's draft");
+  assert.ok(!can(ann, "read", { class: "internal", programSlug: "p" }), "internal never");
+  // A member whose engagement is not the one in hand (moved, or a stale object) gets nothing.
+  const stale = { ...ann, access: { ...ann.access, member: { ...ann.access.member, engagementId: B.id } } } as typeof ann;
+  assert.ok(!can(stale, "read", { class: "introductory", programSlug: "p" }));
+
+  const staff = (roles: string[]) => ({ kind: "staff" as const, principal: { userId: "u", userDetails: "s@example.test", identityProvider: "aad", roles: ["authenticated", ...roles] } });
+  assert.ok(can(staff(["admin", "investor"]), "read", { class: "internal", programSlug: "p" }), "staff preview");
+  assert.ok(can(staff(["admin", "investor"]), "read", { class: "diligence", programSlug: "p", engagementId: B.id }));
+  assert.ok(!can(staff(["admin"]), "read", { class: "introductory", programSlug: "p" }), "staff without the investor role");
+  ok("authorize: own program, own engagement, diligence only when open, own drafts, never internal; staff with both roles (EM FR-04)");
+}
+
+{
+  // No investor route bypasses the check: each one goes through investorRequest, whose
+  // options require an action and a resource, or is an entry route that starts a session.
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const root = new URL("../src/app/api/investor/", import.meta.url);
+  const ENTRY = new Set(["access", "claim", "link", "request", "session"]);
+  for (const dir of readdirSync(root)) {
+    const text = readFileSync(new URL(`${dir}/route.ts`, root), "utf8");
+    if (ENTRY.has(dir)) {
+      assert.ok(!/investor-files|getMaterial|deckSlides/.test(text), `entry route ${dir} serves no material`);
+      continue;
+    }
+    const calls = text.match(/investorRequest\(request, \{[^}]*\}\)/g) ?? [];
+    assert.ok(calls.length > 0, `${dir} uses investorRequest`);
+    for (const c of calls) assert.ok(/action: "(read|write|share)"/.test(c) && /resource: /.test(c), `${dir} names its action and resource`);
+  }
+  const mcp = readFileSync(new URL("../src/lib/mcp/investor.ts", import.meta.url), "utf8");
+  const page = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
+  for (const [name, text] of [["connector", mcp], ["page", page]] as const) assert.ok(/authorize\(actor, "read", introductory\(/.test(text), `the ${name} asks authorize`);
+  ok("every investor API route, the page and the connector go through the access check (EM task 003)");
 }
 
 {
@@ -926,11 +1028,14 @@ async function newContact(local: string) {
   await briefLib.fillBriefRows(fresh);
   const key = (await privateBrief.listCampaignBriefRows(slug))[0].key;
   let brief = (await privateBrief.getPrivateBrief(key))!;
-  assert.equal(brief.audience, "investor");
-  assert.ok(brief.text.includes("Version one."), "the brief serves the material");
-  await material.saveMaterial(slug, "qa", "Prepared answers.", who);
+  assert.ok(!brief.text.includes("Version one."), "a draft never reaches the brief (EM FR-10)");
+  await material.approveMaterial(slug, "overview", who);
   brief = (await privateBrief.getPrivateBrief(key))!;
-  assert.ok(brief.text.includes("Prepared answers."), "an edit shows on the next request");
+  assert.equal(brief.audience, "investor");
+  assert.ok(brief.text.includes("Version one."), "the brief serves the approved material");
+  await material.saveMaterial(slug, "qa", "Prepared answers.", who, new Date(), { approve: true });
+  brief = (await privateBrief.getPrivateBrief(key))!;
+  assert.ok(brief.text.includes("Prepared answers."), "an approved edit shows on the next request");
   await campAdmin.updateCampaign(slug, { closed: true }, who);
   assert.equal(await privateBrief.getPrivateBrief(key), null, "a closed campaign's brief ends");
   await campAdmin.updateCampaign(slug, { closed: false }, who);
@@ -968,6 +1073,49 @@ async function newContact(local: string) {
   assert.equal((await put(["admin", "investor"])).status, 200);
   assert.equal((await material.getMaterial(slug)).bio.text, "Founder bio.");
   ok("the material routes need the investor role (FR-22, NFR-02)");
+
+  // Engagement Method task 006: drafts, approval and audience.
+  {
+    const s2 = `appr-${run}`;
+    await campAdmin.createCampaign({ slug: s2, name: "Check approval", kind: "raise" }, who);
+    const live = async (cls?: "introductory" | "diligence") => (await material.approvedMaterial(s2, cls)).overview.text;
+    await material.saveMaterial(s2, "overview", "Approved one.", who, new Date(), { approve: true });
+    assert.equal(await live(), "Approved one.");
+    const draft = await material.saveMaterial(s2, "overview", "Draft two.", who);
+    assert.equal(draft.status, "draft");
+    assert.equal(await live(), "Approved one.", "a draft never replaces what investors see");
+    assert.equal((await material.getMaterial(s2)).overview.text, "Draft two.", "the editor shows the draft");
+    await material.saveMaterial(s2, "overview", "Draft three.", who);
+    assert.equal(await live(), "Approved one.", "a second draft keeps the last approved text");
+    await material.approveMaterial(s2, "overview", who);
+    assert.equal(await live(), "Draft three.");
+    await material.undoMaterial(s2, "overview", who);
+    assert.equal((await material.getMaterial(s2)).overview.text, "Draft two.", "undo still toggles");
+    assert.equal(await live(), "Draft three.", "an undo is a draft until approved");
+    await material.saveMaterial(s2, "bio", "Never approved.", who);
+    assert.equal((await material.approvedMaterial(s2)).bio.text, "", "a text never approved shows nothing");
+    await material.setMaterialAudience(s2, "overview", "diligence", who);
+    assert.equal(await live(), "", "a diligence text is not introductory");
+    assert.equal(await live("diligence"), "Draft three.");
+    // A legacy row (no status) counts as approved, introductory, investor.
+    const tables = await import("@/lib/market/tables");
+    await (await tables.getTable("investorMaterial"))!.upsertEntity({ partitionKey: s2, rowKey: "memo", text: "Legacy memo." }, "Replace");
+    const legacy = (await material.getMaterial(s2)).memo;
+    assert.deepEqual([legacy.status, legacy.audience.program, legacy.audience.class], ["approved", "investor", "introductory"]);
+    assert.equal((await material.approvedMaterial(s2)).memo.text, "Legacy memo.");
+    const draftBrief = material.materialBrief(await material.approvedMaterial(s2));
+    assert.ok(!draftBrief.includes("Never approved") && !draftBrief.includes("Draft two"), "the chat and brief text hold no draft");
+    ok("only approved material reaches readers; drafts keep the last approved text; undo works; legacy rows are approved (EM FR-10)");
+  }
+  {
+    // Every reader of the material goes through approvedMaterial (EM task 006).
+    const { readFileSync } = await import("node:fs");
+    for (const f of ["src/lib/market/investor-page.ts", "src/app/api/investor/chat/route.ts", "src/lib/mcp/investor.ts", "src/lib/market/share.ts", "src/lib/private-brief.ts"]) {
+      const text = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+      assert.ok(!/\bgetMaterial\(/.test(text) && /approvedMaterial\(/.test(text), `${f} reads approved material only`);
+    }
+    ok("the page, chat, connector, share email and brief read approved material only (EM FR-10)");
+  }
 
   // Files: absent, then uploaded through the script, with a signed link.
   const files = await import("@/lib/market/investor-files");
@@ -1234,8 +1382,8 @@ async function newContact(local: string) {
   const privateBrief = await import("@/lib/private-brief");
   const km = (await camp.getMember(slug, kim.id))!;
   const kkey = (await privateBrief.listCampaignBriefRows(slug)).find((r) => r.label === km.briefLabel)!.key;
-  await material.saveMaterial(slug, "overview", "Connector overview text.", who);
-  await material.saveMaterial(slug, "memo", "Connector memo text.", who);
+  await material.saveMaterial(slug, "overview", "Connector overview text.", who, new Date(), { approve: true });
+  await material.saveMaterial(slug, "memo", "Connector memo text.", who, new Date(), { approve: true });
 
   const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
   const { StreamableHTTPClientTransport } = await import("@modelcontextprotocol/sdk/client/streamableHttp.js");
@@ -1733,6 +1881,106 @@ async function newContact(local: string) {
   assert.notEqual(unsigned.status, 200, "without the signature the slide is not served");
   assert.equal(await files.deckSlides(`none-${run}`), null, "a campaign without slides has none");
   ok("the upload script stores the slides as WebP under their version; the page gets signed links, and nothing without them (task 055)");
+}
+
+{
+  // Engagement Method task 002: one engagement per organization, one per personal address.
+  const slug = `em-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check program", kind: "raise", visibility: "general" }, who);
+  const ann = await newContact("em-ann");
+  const bob = await newContact("em-bob");
+  const r = await contacts.resolveContact({ email: `em-solo-${run}@gmail.com`, name: "Solo Person" }, { source: "contact.added" });
+  assert.ok(r.status === "created" || r.status === "found");
+  const solo = r.contact;
+  const o = await contacts.resolveContact({ email: addr("em-oz", `other-${run}.example.test`), name: "Oz Other" }, { source: "contact.added" });
+  assert.ok(o.status === "created" || o.status === "found");
+  const oz = o.contact;
+  for (const c of [ann, bob, solo, oz]) await camp.addMember({ campaignSlug: slug, contactId: c.id });
+
+  const idOf = async (id: string) => (await camp.getMember(slug, id))!.engagementId;
+  const [ea, eb, es, eo] = [await idOf(ann.id), await idOf(bob.id), await idOf(solo.id), await idOf(oz.id)];
+  assert.ok(ea && records.isEngagementId(ea), "a program member gets an engagement");
+  assert.equal(eb, ea, "two people at one firm share an engagement");
+  assert.ok(es && es !== ea, "a personal address gets its own engagement");
+  assert.ok(eo && eo !== ea && eo !== es, "a person at another domain never joins by grouping");
+
+  const firm = (await records.getEngagement(slug, ea!))!;
+  assert.equal(firm.type, "investor");
+  assert.equal(firm.organizationId, ann.organizationId, "grouped by the organization record");
+  assert.equal(firm.soloContactId, undefined);
+  assert.ok(!/^[0-9a-f]{12}$/.test(firm.name) && firm.name.length > 0, "named for the firm, not the ID");
+  const one = (await records.getEngagement(slug, es!))!;
+  assert.equal(one.soloContactId, solo.id);
+  assert.equal(one.organizationId, undefined);
+  assert.equal(one.domain, undefined);
+  assert.equal(one.name, "Solo Person");
+
+  const people = await records.participantsOf(firm);
+  assert.deepEqual(people.map((p) => p.contactId).sort(), [ann.id, bob.id].sort());
+  assert.ok(people.every((p) => p.initials === "CE" && p.active === false), "initials from the name; invited but not yet active");
+  assert.equal((await records.listEngagements(slug)).length, 3);
+
+  // Re-adding keeps the engagement; a plain campaign's members get none.
+  await camp.addMember({ campaignSlug: slug, contactId: ann.id, group: "A" });
+  assert.equal(await idOf(ann.id), ea);
+  await camp.addMember({ campaignSlug: `plain-${run}`, contactId: ann.id });
+  assert.equal((await camp.getMember(`plain-${run}`, ann.id))!.engagementId, undefined, "outreach members have no engagement");
+  ok("program members group into engagements by organization; a personal address and another domain stay apart (EM FR-02)");
+}
+
+{
+  // The backfill: a member from before engagements gets its firm's engagement, once.
+  const slug = `em-${run}`;
+  const tables = await import("@/lib/market/tables");
+  const old = await newContact("em-old");
+  await camp.addMember({ campaignSlug: slug, contactId: old.id });
+  const t = (await tables.getTable("members"))!;
+  const row = await t.getEntity<Record<string, unknown>>(slug, old.id);
+  delete row.engagementId;
+  delete row.etag;
+  delete row.timestamp;
+  await t.updateEntity(row as never, "Replace");
+  assert.equal((await camp.getMember(slug, old.id))!.engagementId, undefined, "set up a member from before engagements");
+
+  const first = await records.backfillEngagements(new Date(), slug);
+  assert.deepEqual([first.programs, first.assigned, first.skipped], [1, 1, 0]);
+  const ann = (await camp.getMember(slug, (await contacts.findContactByEmail(addr("em-ann")))!.id))!;
+  assert.equal((await camp.getMember(slug, old.id))!.engagementId, ann.engagementId, "joins the firm's engagement");
+  const again = await records.backfillEngagements(new Date(), slug);
+  assert.equal(again.assigned, 0, "the backfill is idempotent");
+  assert.equal((await records.listEngagements(slug)).length, 3, "no new engagement for a colleague");
+
+  // Two colleagues at a new firm arriving at once end up together.
+  const campaign = (await camp.getCampaign(slug))!;
+  const x = await contacts.resolveContact({ email: addr("em-x", `race-${run}.example.test`) }, { source: "contact.added" });
+  const y = await contacts.resolveContact({ email: addr("em-y", `race-${run}.example.test`) }, { source: "contact.added" });
+  assert.ok((x.status === "created" || x.status === "found") && (y.status === "created" || y.status === "found"));
+  const [ex, ey] = await Promise.all([records.engagementFor(campaign, x.contact), records.engagementFor(campaign, y.contact)]);
+  assert.equal(ex!.id, ey!.id, "a race still gives one engagement");
+  await assert.rejects(records.engagementFor((await camp.getCampaign(`plain-${run}`))!, x.contact), /not an engagement program/);
+  ok("the backfill assigns once and is idempotent; simultaneous colleagues share one engagement (EM task 002)");
+
+  // Task 003 on stored records: the actor carries the member's own engagement, and
+  // a member from before engagements gets one on first use.
+  const annC = (await contacts.findContactByEmail(addr("em-ann")))!;
+  const ozC = (await contacts.findContactByEmail(addr("em-oz", `other-${run}.example.test`)))!;
+  const annM = (await camp.getMember(slug, annC.id))!;
+  const ozM = (await camp.getMember(slug, ozC.id))!;
+  const actor = (await authz.actorFor({ campaign, member: annM, contact: annC, key: "unused" }))!;
+  assert.equal(actor.engagement.id, annM.engagementId);
+  assert.ok(authz.authorize(actor, "write", authz.ownOrganization(actor)));
+  assert.ok(!authz.authorize(actor, "read", { class: "organization", programSlug: slug, engagementId: ozM.engagementId! }), "engagement A cannot read B");
+  const late = await newContact("em-late");
+  await camp.addMember({ campaignSlug: slug, contactId: late.id });
+  const lateRow = await t.getEntity<Record<string, unknown>>(slug, late.id);
+  delete lateRow.engagementId;
+  delete lateRow.etag;
+  delete lateRow.timestamp;
+  await t.updateEntity(lateRow as never, "Replace");
+  const lateActor = (await authz.actorFor({ campaign, member: (await camp.getMember(slug, late.id))!, contact: late, key: "unused" }))!;
+  assert.equal(lateActor.engagement.id, annM.engagementId, "assigned on first use, to the firm's engagement");
+  assert.equal((await camp.getMember(slug, late.id))!.engagementId, annM.engagementId, "and stored");
+  ok("the actor carries the member's own engagement; engagement A is refused B's records (EM task 003)");
 }
 
 console.log(`\n${passed} checks passed.`);

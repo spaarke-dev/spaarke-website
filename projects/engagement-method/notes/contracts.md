@@ -76,7 +76,8 @@ export function authorize(actor: Actor, action: Action, resource: Resource): boo
 export async function actorFromRequest(request: Request): Promise<Actor | null>;
 ```
 
-- `investorRequest` (`src/lib/market/investor-api.ts`) builds the `Actor` and is the only way an investor API route gets one. Routes call `authorize` before reading or writing; a refusal is `investorFail(404, "NOT_FOUND")`.
+- `investorRequest` (`src/lib/market/investor-api.ts`) builds the `Actor` and is the only way an investor API route gets one. Its options require `action` and `resource: (actor) => Resource`, and it calls `authorizeAudited` before the handler runs; a refusal is `investorFail(404, "NOT_FOUND")`. A route that touches a finer resource (a diligence file, a draft) calls `authorize` again for it. The page and the connector call `actorFor(access)` and `authorize` themselves. Helpers: `introductory(access)`, `ownOrganization(actor)`, `isDiligenceOpen(e)`. (Task 003, 2026-12-08.)
+- A member from before engagements is given one by `actorFor` on first use, and by the daily backfill.
 - Rules: a participant reads introductory resources of their program; organization resources of their own engagement only; diligence only when `engagement.diligence` is open; private drafts only their own; never internal. Staff with the investor role read everything; write per admin route.
 - A stage never grants access. Audit: refusals and grants for `diligence` and `internal`.
 

@@ -1,6 +1,7 @@
 import { recordActivitySafe } from "@/lib/market/activity";
+import { actorFor, authorize, introductory } from "@/lib/engagement/authorize";
 import { accessForKey, dayKey, isSharedAccess, type InvestorAccess } from "@/lib/market/investor-access";
-import { getMaterial } from "@/lib/market/investor-material";
+import { approvedMaterial } from "@/lib/market/investor-material";
 import { sha256 } from "@/lib/market/keys";
 import type { InvestorConnector } from "./http";
 import { checkKeyToolCall } from "./limits";
@@ -45,6 +46,9 @@ export async function investorConnectorFor(key: string, base: string): Promise<I
   const access = await accessForKey(key);
   // A shared inbox's key (FR-27) gets the public tools only, as an unknown key does.
   if (!access || isSharedAccess(access)) return null;
+  // The same access check as the page and the API (Engagement Method FR-04); a refusal is the public tools.
+  const actor = await actorFor(access).catch(() => null);
+  if (!actor || !authorize(actor, "read", introductory(access))) return null;
   const keyHash = sha256(key);
   let material: InvestorMaterialTexts | null = null;
   let pending: Promise<unknown> | null = null;
@@ -52,7 +56,7 @@ export async function investorConnectorFor(key: string, base: string): Promise<I
     pageUrl: `${base}/investor`,
     material: async () => {
       if (!material) {
-        const m = await getMaterial(access.campaign.slug);
+        const m = await approvedMaterial(access.campaign.slug);
         material = {
           overview: m.overview.text,
           bio: m.bio.text,

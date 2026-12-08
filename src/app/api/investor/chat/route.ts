@@ -7,9 +7,10 @@ import { AnswerAssembler, ERROR_COPY } from "@/lib/insights/stream";
 import type { InvestorMaterialTexts } from "@/lib/insights/prompt";
 import type { InsightsTurn } from "@/lib/insights/types";
 import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
+import { introductory } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
-import { getMaterial } from "@/lib/market/investor-material";
+import { approvedMaterial } from "@/lib/market/investor-material";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ function parse(body: unknown): { question: string; history: InsightsTurn[] } | s
  */
 export async function POST(request: Request) {
   if (!investorChatEnabled()) return investorFail(503, "The assistant is not switched on yet.");
-  const ctx = await investorRequest(request, { body: true, bucket: "chat", perMinute: 6 });
+  const ctx = await investorRequest(request, { body: true, bucket: "chat", perMinute: 6, action: "read", resource: (a) => introductory(a.access) });
   if (ctx instanceof NextResponse) return ctx;
   const input = parse(ctx.body);
   if (typeof input === "string") return investorFail(400, input);
@@ -68,7 +69,7 @@ export async function POST(request: Request) {
     return investorFail(503, "The assistant is not available right now.");
   }
 
-  const m = await getMaterial(access.campaign.slug);
+  const m = await approvedMaterial(access.campaign.slug);
   const material: InvestorMaterialTexts = {
     overview: m.overview.text,
     bio: m.bio.text,

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
 import { verifyCaptcha } from "@/lib/meet/service";
+import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest, siteBase } from "@/lib/market/investor-api";
 import { parseShare, shareWith, ShareError } from "@/lib/market/share";
 
@@ -14,7 +15,7 @@ const DONE = "Thank you. Each person you added will receive their own invitation
  * `{ people: [{ name, email }], note?, captchaToken? }`.
  */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "share", perMinute: 5 });
+  const ctx = await investorRequest(request, { body: true, bucket: "share", perMinute: 5, action: "share", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   const b = (ctx.body ?? {}) as { captchaToken?: unknown };
   if (!(await verifyCaptcha(typeof b.captchaToken === "string" ? b.captchaToken.trim() : ""))) {
