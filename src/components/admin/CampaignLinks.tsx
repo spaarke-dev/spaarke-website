@@ -5,6 +5,7 @@ import { BUTTON, FIELD, QUIET } from "@/components/admin/useAdminRequest";
 import { linksCsv, type MemberLinks } from "@/lib/market/links-csv";
 
 const COPIES: { key: string; label: string; pick: (r: MemberLinks) => string | undefined }[] = [
+  { key: "investor", label: "Personal", pick: (r) => r.investorUrl },
   { key: "brief", label: "Brief", pick: (r) => r.briefUrl },
   { key: "claude", label: "Claude", pick: (r) => r.ask.claude },
   { key: "chatgpt", label: "ChatGPT", pick: (r) => r.ask.chatgpt },

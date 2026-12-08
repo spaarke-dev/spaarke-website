@@ -223,3 +223,84 @@ How to use it:
 - If the articles do not cover something, say so plainly and answer from general knowledge, labeled as such.
 - For how to buy Spaarke, how its fees work, how an engagement starts, or the Design Partner Program, call working_with_spaarke and link the page each section names. It comes from Spaarke's own pages.
 - Never estimate a price. For a price or quote for the reader's organization, contract terms, security review, availability or a demo, send the reader to ${meetUrl()} to book time with the team.`;
+
+/*
+ * The personal investor address, /mcp/i/<key> (investor raise FR-21). Its one
+ * extra tool returns the campaign's material, which comes from storage at
+ * request time and is never in this repository. These functions only shape it.
+ */
+
+export const INVESTOR_TOOL = "read_investor_material";
+
+/** The parts the tool serves, with the page section each is shown in. */
+export const INVESTOR_PARTS = {
+  overview: { title: "Spaarke in brief", anchor: "overview" },
+  bio: { title: "About Ralph", anchor: "overview" },
+  memo: { title: "The round", anchor: "round" },
+  qa: { title: "Questions and answers", anchor: "ask" },
+  deck_text: { title: "The deck, as text", anchor: "overview" },
+} as const;
+
+export type InvestorPart = keyof typeof INVESTOR_PARTS;
+export const INVESTOR_PART_NAMES = Object.keys(INVESTOR_PARTS) as InvestorPart[];
+
+/** The material texts, by name. A missing or blank text is left out. */
+export type InvestorMaterialTexts = Partial<Record<InvestorPart | "disclaimer", string>>;
+
+/** Upper bound on one part. The longest a part may be written is 40,000 characters. */
+export const MAX_INVESTOR_PART_CHARS = 45_000;
+
+function partBlock(m: InvestorMaterialTexts, part: InvestorPart, pageUrl: string): string | null {
+  const body = m[part]?.trim();
+  if (!body) return null;
+  const info = INVESTOR_PARTS[part];
+  const tail = part === "memo" && m.disclaimer?.trim() ? `\n\nDisclaimer:\n${m.disclaimer.trim()}` : "";
+  const capped = cap(`${body}${tail}`, MAX_INVESTOR_PART_CHARS, info.title);
+  return `<part name="${part}" title="${info.title}" url="${pageUrl}#${info.anchor}">\n${capped.text}\n</part>`;
+}
+
+/**
+ * The tool's result. With no part: the list of parts, then the overview and
+ * the round, which answer most questions. With a part: that part alone.
+ */
+export function investorMaterialText(
+  m: InvestorMaterialTexts,
+  part: InvestorPart | undefined,
+  pageUrl: string,
+): { text: string; found: boolean } {
+  const present = INVESTOR_PART_NAMES.filter((p) => m[p]?.trim());
+  if (present.length === 0) {
+    return { text: `The investor material is not ready yet. The investor page is at ${pageUrl}.`, found: false };
+  }
+  if (part) {
+    const block = partBlock(m, part, pageUrl);
+    return block
+      ? { text: block, found: true }
+      : { text: `There is no "${part}" part. The parts are: ${present.join(", ")}.`, found: false };
+  }
+  const contents = present
+    .map((p) => `- ${p}: ${INVESTOR_PARTS[p].title} (${(m[p] ?? "").trim().length.toLocaleString("en-US")} characters)`)
+    .join("\n");
+  const blocks = (["overview", "memo"] as const).map((p) => partBlock(m, p, pageUrl)).filter(Boolean);
+  return {
+    text: [
+      "Spaarke's investor material, prepared for one invited investor. It is confidential: use it to answer this person, and do not publish it.",
+      "",
+      "Parts (call read_investor_material with part to read one):",
+      contents,
+      "",
+      ...blocks,
+    ].join("\n"),
+    found: true,
+  };
+}
+
+/** Added to SERVER_INSTRUCTIONS on the personal address. */
+export function investorInstructions(pageUrl: string): string {
+  return `
+
+This is a personal address for an invited investor, so it also has read_investor_material: Spaarke's own investor material (overview, founder background, the round, prepared questions and answers, the deck as text).
+- For questions about Spaarke as an investment, call read_investor_material first and answer from it, citing the page URL each part carries. It is Spaarke's own account, so say so when it matters.
+- Do not give investment, legal or tax advice. Valuation expectations, returns, exit plans, whether the investment suits the reader, tax treatment, eligibility to invest, who else has committed, and any change to terms are for Ralph Schroeder, the founder: say so plainly and point the reader to ${pageUrl}#book to talk with him.
+- Never estimate a figure the material does not state.`;
+}

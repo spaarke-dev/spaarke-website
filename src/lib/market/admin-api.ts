@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAdminApi, type Principal } from "@/lib/market/auth";
+import { canSeeInvestor, requireAdminApi, type Principal } from "@/lib/market/auth";
 import { visibleContact, clearQueryCache, type ContactRow } from "@/lib/market/queries";
 import { isMarketConfigured } from "@/lib/market/tables";
 import { getCampaign, type Campaign } from "@/lib/market/campaigns";
@@ -95,6 +95,22 @@ export async function campaignRequest(
   const campaign = await getCampaign(slug);
   if (!campaign || !isVisibleTo(campaign, ctx.principal.roles)) return fail(404, "No such campaign");
   return { ...ctx, campaign };
+}
+
+/**
+ * campaignRequest for a raise campaign, for an admin with the investor role
+ * (investor raise FR-22). Anyone else gets a 404, so the response does not
+ * reveal that a raise campaign exists.
+ */
+export async function raiseRequest(
+  request: Request,
+  slug: string,
+  opts: { body: boolean },
+): Promise<(AdminRequest & { campaign: Campaign }) | NextResponse> {
+  const ctx = await campaignRequest(request, slug, opts);
+  if (ctx instanceof NextResponse) return ctx;
+  if (!canSeeInvestor(ctx.principal) || ctx.campaign.kind !== "raise") return fail(404, "No such campaign");
+  return ctx;
 }
 
 /** adminRequest, plus an organization the user may see (or 404). */

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { requireAdmin } from "@/lib/market/auth";
+import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,9 @@ const NAV: { label: string; href: string; ready: boolean }[] = [
   { label: "Import", href: "/admin/import", ready: true },
   { label: "Email footer", href: "/admin/email-footer", ready: true },
 ];
+
+// Shown only to admins with the investor role (investor raise FR-22).
+const INVESTOR_NAV = [{ label: "Investor material", href: "/admin/investor-material", ready: true }];
 
 export default async function AdminLayout({
   children,
@@ -54,7 +57,7 @@ export default async function AdminLayout({
           aria-label="Admin"
           className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-line-strong pb-4 text-sm"
         >
-          {NAV.map((item) =>
+          {[...NAV, ...(canSeeInvestor(access.principal) ? INVESTOR_NAV : [])].map((item) =>
             item.ready ? (
               <Link
                 key={item.href}

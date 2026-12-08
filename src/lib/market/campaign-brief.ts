@@ -96,8 +96,10 @@ async function fill(campaign: Campaign, text: string | undefined, now: Date): Pr
   const slug = campaign.slug;
   const rows = await listCampaignBriefRows(slug);
   const state = summarize(rows);
-  const body = text ?? state.text;
-  if (!body) return null;
+  // A raise campaign's brief serves the investor material, not its own text,
+  // so its members get keys before any text is saved (investor raise FR-01, FR-20).
+  const body = text ?? state.text ?? (campaign.kind === "raise" ? "" : undefined);
+  if (body === undefined || (!body && campaign.kind !== "raise")) return null;
   const audience = audienceOf(campaign);
   const byLabel = new Map(rows.map((r) => [r.label, r]));
   const coded = (await listMembers(slug)).filter((m) => m.code);

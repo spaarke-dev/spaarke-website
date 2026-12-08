@@ -8,6 +8,7 @@ import { StopSteps } from "@/components/admin/StopSteps";
 import { Badge } from "@/components/admin/Badge";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ContactEditForm } from "@/components/admin/ContactEditForm";
+import { EmailOptOut } from "@/components/admin/EmailOptOut";
 import { LogActivityForm } from "@/components/admin/LogActivityForm";
 import { MergeContact } from "@/components/admin/MergeContact";
 import { DeleteContact } from "@/components/admin/DeleteContact";
@@ -48,7 +49,14 @@ function TimelineItem({ a }: { a: Activity }) {
           <span className="text-xs text-fg-mid">{formatWhen(a.occurredAt)}</span>
         </div>
         {a.subject ? <div className="mt-1 text-sm [overflow-wrap:anywhere]">{a.subject}</div> : null}
-        {summary ? <div className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">{summary}</div> : null}
+        {summary && a.type === "investor.chat" ? (
+          <details className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">
+            <summary className="cursor-pointer select-none">Answer</summary>
+            <div className="mt-1">{summary}</div>
+          </details>
+        ) : summary ? (
+          <div className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">{summary}</div>
+        ) : null}
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-low">
           {a.source === "admin" && a.type !== "note" ? <span>Logged by hand</span> : null}
           {a.campaignSlug ? <span>Campaign: {a.campaignSlug}</span> : null}
@@ -117,6 +125,7 @@ export default async function ContactPage({
           <Badge>{label(contact.kind)}</Badge>
           <Badge tone="blue">{label(contact.stage)}</Badge>
           {contact.visibility === "investor" ? <Badge tone="amber">Investor only</Badge> : null}
+          {contact.emailOptOut ? <Badge tone="amber">No email</Badge> : null}
           {contact.tags.map((t) => (
             <Badge key={t}>{t}</Badge>
           ))}
@@ -212,6 +221,7 @@ export default async function ContactPage({
               }}
               canSetVisibility={canSeeInvestor(access.principal)}
             />
+            <EmailOptOut contactId={contact.id} optedOut={Boolean(contact.emailOptOut)} />
           </section>
 
           <section aria-labelledby="campaigns" className="space-y-3">
@@ -224,7 +234,10 @@ export default async function ContactPage({
                   <li key={m.campaignSlug} className="rounded-lg border border-line bg-surface p-3 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">{m.campaignName}</span>
-                      <Badge tone="blue">{label(m.statusOverride ?? m.status)}</Badge>
+                      <span className="flex flex-wrap gap-2">
+                        {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
+                        <Badge tone="blue">{label(m.statusOverride ?? m.status)}</Badge>
+                      </span>
                     </div>
                     <div className="mt-1 text-xs text-fg-mid">
                       {[m.group, m.lastActivityAt ? `Last activity ${formatDay(m.lastActivityAt)}` : null]

@@ -1,4 +1,5 @@
 import { setup, defaultClient } from "applicationinsights";
+import { RedactKeysSpanProcessor } from "@/lib/telemetry-redact";
 
 let initialized = false;
 
@@ -19,6 +20,8 @@ function ensureInitialized() {
   setup(connectionString)
     .setAutoCollectRequests(true)
     .setAutoCollectExceptions(true)
+    // Personal link keys never reach telemetry (investor raise NFR-01).
+    .setAzureMonitorOptions({ spanProcessors: [new RedactKeysSpanProcessor() as never] })
     .start();
 
   initialized = true;

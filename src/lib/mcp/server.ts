@@ -2,12 +2,18 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import {
   GUIDE_TOOL,
+  INVESTOR_PART_NAMES,
+  INVESTOR_TOOL,
+  investorInstructions,
+  investorMaterialText,
   listArticles,
   MAX_QUERY_CHARS,
   readArticle,
   searchArticles,
   SERVER_INSTRUCTIONS,
   workingWithSpaarke,
+  type InvestorMaterialTexts,
+  type InvestorPart,
 } from "./tools";
 
 /**
@@ -20,7 +26,7 @@ import {
 export const MCP_SERVER_NAME = "spaarke";
 export const MCP_SERVER_VERSION = "0.2.0";
 
-export type ToolName = "list_articles" | "read_article" | "search_articles" | typeof GUIDE_TOOL;
+export type ToolName = "list_articles" | "read_article" | "search_articles" | typeof GUIDE_TOOL | typeof INVESTOR_TOOL;
 
 /** What the route records about each call. No query text, nothing about the caller. */
 export type ToolCallRecord = {
@@ -30,6 +36,14 @@ export type ToolCallRecord = {
   resultChars: number;
   matches?: number;
   queryChars?: number;
+};
+
+/** The personal investor address's extra tool (investor raise FR-21). */
+export type InvestorTools = {
+  /** The investor page's absolute URL, which the material's citations point at. */
+  pageUrl: string;
+  /** The campaign's material, read when the tool is called. */
+  material: () => Promise<InvestorMaterialTexts>;
 };
 
 export type ToolGate = (tool: ToolName) => Promise<{ allowed: true } | { allowed: false; message: string }>;
@@ -44,10 +58,13 @@ export function buildMcpServer(opts: {
   /** Called before each tool runs; a refusal becomes an error result the assistant can relay. */
   gate: ToolGate;
   record: (r: ToolCallRecord) => void;
+  /** Present on the personal investor address once its key checks out. */
+  investor?: InvestorTools;
 }): McpServer {
+  const investor = opts.investor;
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: "Spaarke", version: MCP_SERVER_VERSION },
-    { instructions: SERVER_INSTRUCTIONS },
+    { instructions: investor ? SERVER_INSTRUCTIONS + investorInstructions(investor.pageUrl) : SERVER_INSTRUCTIONS },
   );
 
   async function gated(tool: ToolName): Promise<ReturnType<typeof text> | null> {
@@ -152,6 +169,33 @@ export function buildMcpServer(opts: {
       return text(t);
     },
   );
+
+  if (investor) {
+    server.registerTool(
+      INVESTOR_TOOL,
+      {
+        title: "Read Spaarke's investor material",
+        description:
+          "Spaarke's confidential investor material, prepared for the investor this connector belongs to: the overview, the founder's " +
+          "background, the round, prepared questions and answers, and the deck as text. With no part it lists the parts and returns the " +
+          "overview and the round. Call it for any question about Spaarke as an investment. Each part carries the investor page URL to cite.",
+        inputSchema: {
+          part: z
+            .enum(INVESTOR_PART_NAMES as [InvestorPart, ...InvestorPart[]])
+            .optional()
+            .describe("One part to read: overview, bio, memo (the round), qa or deck_text. Leave it out to start."),
+        },
+        annotations: READ_ONLY,
+      },
+      async ({ part }) => {
+        const refused = await gated(INVESTOR_TOOL);
+        if (refused) return refused;
+        const r = investorMaterialText(await investor.material(), part, investor.pageUrl);
+        opts.record({ tool: INVESTOR_TOOL, outcome: r.found ? "ok" : "not_found", resultChars: r.text.length });
+        return text(r.text, !r.found);
+      },
+    );
+  }
 
   return server;
 }

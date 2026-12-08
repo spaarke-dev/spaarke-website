@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { changed, contactRequest, fail, json, who } from "@/lib/market/admin-api";
-import { deleteContact, editContact, parsePatch, PatchError } from "@/lib/market/contact-admin";
+import { deleteContact, editContact, parsePatch, PatchError, setContactOptOut } from "@/lib/market/contact-admin";
 import { canSeeInvestor } from "@/lib/market/auth";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +12,16 @@ export async function PATCH(request: Request, { params }: Ctx) {
   const ctx = await contactRequest(request, (await params).id, { body: true });
   if (ctx instanceof NextResponse) return ctx;
   try {
+    // The email opt-out (investor raise FR-16) is set on its own: `{ emailOptOut: boolean }`.
+    const body = ctx.body as Record<string, unknown> | null;
+    if (body && typeof body === "object" && !Array.isArray(body) && "emailOptOut" in body) {
+      if (Object.keys(body).length !== 1 || typeof body.emailOptOut !== "boolean") {
+        return fail(400, "emailOptOut must be true or false, sent on its own");
+      }
+      const contact = await setContactOptOut(ctx.contact.id, body.emailOptOut, who(ctx.principal));
+      changed();
+      return json({ ok: true, contact });
+    }
     const patch = parsePatch(ctx.body);
     // Only a user who can see investor records may change who can see this one.
     if (patch.visibility && !canSeeInvestor(ctx.principal)) return fail(403, "Visibility needs the investor role");

@@ -1698,7 +1698,7 @@ const addr = (local: string, domain = `co-${run}.example.test`) => `${local}@${d
   await camp.addMember({ campaignSlug: `del-${run}`, contactId: id, code: `dl${run}`, briefLabel: `del-brief-${run}` });
 
   const summary = await admin.deleteContact(id, who);
-  assert.deepEqual(summary, { activities: 2, memberships: 1, followUps: 0, emails: 2 });
+  assert.deepEqual(summary, { activities: 2, memberships: 1, followUps: 0, emails: 2, chats: 0 });
   assert.equal(await contacts.getContact(id), null);
   assert.equal((await activity.listContactActivities(id)).length, 0);
   const month = await activity.listActivitiesInMonth(keys.monthKey(Date.now()), 5000);

@@ -34,6 +34,21 @@ export type GraphSettings = {
 
 export type MeetConfig = GraphSettings & { rules: SlotRules };
 
+/**
+ * How far ahead a signed-in investor can book (investor raise, owner
+ * feedback in UAT): longer than /meet's window, so a call can sit after a
+ * holiday. INVESTOR_MEET_WINDOW_DAYS, 60 by default.
+ */
+export function investorWindowDays(): number {
+  return intSetting("INVESTOR_MEET_WINDOW_DAYS", 60, 1, 90);
+}
+
+/** The same settings with a longer booking window; never a shorter one. */
+export function withWindowDays(config: MeetConfig, days: number): MeetConfig {
+  if (days <= config.rules.windowDays) return config;
+  return { ...config, rules: { ...config.rules, windowDays: days } };
+}
+
 function intSetting(name: string, fallback: number, min: number, max: number): number {
   const raw = process.env[name]?.trim();
   if (!raw) return fallback;
