@@ -413,36 +413,40 @@ const firmStats: WhyNowStat[] = [
     caption: "of attorneys at law firms use AI at least once a week, a sharp increase from the year before.",
     chart: "waffle",
     value: 7,
-    source: { name: "Law360 Pulse, 2026 AI Survey", url: "https://www.law360.com/legalindustry/articles/2454764", date: "March 2026" },
+    source: { name: "Law360 Pulse, 2026 AI Survey", url: "https://www.law360.com/pulse/articles/2454764/the-2026-ai-survey", date: "March 2026" },
   },
   {
     id: "fee-pressure",
     theme: "Pressure on effort-based fees",
-    title: { firm: "Nine in ten legal departments expect AI-related rate cuts from their firms.", corporate: "" },
+    title: { firm: "Nine in ten in-house teams expect or are negotiating AI-related rate cuts.", corporate: "" },
     figure: "92%",
-    caption: "of legal departments expect AI-related rate cuts from their firms.",
+    caption: "of in-house legal teams expect or are negotiating AI-related rate cuts from outside counsel.",
     chart: "donut",
     value: 92,
-    source: { name: "Axiom survey (vendor-sourced)", url: "https://www.llms-for-lawyers.com/practice-areas/ai-for-in-house-counsel/" },
+    source: {
+      name: "Axiom, 2026 In-House Legal AI Report (vendor survey)",
+      url: "https://www.axiomlaw.com/resources/press-releases/legal-ai-is-everywhere-but-only-7-of-legal-teams-have-made-it-work",
+      date: "July 2026",
+    },
   },
   {
     id: "insourcing",
     theme: "Work moving back in-house",
-    title: { firm: "Legal departments are keeping or cutting what they spend on outside counsel.", corporate: "" },
     /**
-     * Survey of 135 corporate law departments: 58% expected to increase
-     * outside counsel spend last year, 37% this year. The columns show the
-     * rest, who expect to keep it level or reduce it.
+     * 2026-12-08: checked at the primary source (Harbor, with CLOC; 135 law
+     * departments). The 63% shown before was 100 minus 37 and is not in the
+     * survey, so the columns now show the two figures the survey reports.
      */
-    caption: "63% of legal departments expect to keep level or reduce outside counsel spend.",
+    title: { firm: "Fewer legal departments plan to spend more on outside counsel.", corporate: "" },
+    caption: "Departments projecting higher outside counsel spend fell from 58% to 37% in a year.",
     chart: "columns",
     data: [
-      { label: "Last year", value: 42, display: "42%" },
-      { label: "This year", value: 63, display: "63%" },
+      { label: "Last year", value: 58, display: "58%" },
+      { label: "This year", value: 37, display: "37%" },
     ],
     source: {
-      name: "Above the Law",
-      url: "https://abovethelaw.com/2025/12/biglaws-worst-enemy-isnt-ai-its-clients-using-ai-to-stop-paying-them/",
+      name: "Harbor, 2025 Law Department Survey, with CLOC",
+      url: "https://www.prweb.com/releases/harbor-2025-law-department-survey-reveals-surge-in-ai-integration-falling-outside-counsel-spend-302635093.html",
       date: "December 2025",
     },
   },
@@ -450,13 +454,13 @@ const firmStats: WhyNowStat[] = [
     id: "ai-native-competition",
     theme: "Competition from AI-native firms",
     title: { firm: "Funded AI-native competitors are arriving.", corporate: "" },
-    caption: "Legal tech venture funding quadrupled, from $1B in 2023 to more than $4B in 2025.",
+    caption: "Venture funding for legal technology nearly doubled, from $2.2B in 2024 to more than $4B in 2025.",
     chart: "columns",
     data: [
-      { label: "2023", value: 1, display: "$1B" },
+      { label: "2024", value: 2.2, display: "$2.2B" },
       { label: "2025", value: 4, display: "$4B+" },
     ],
-    source: { name: "Gavel", url: "https://www.gavel.io/resources/ai-native-law-firms-how-to-respond" },
+    source: { name: "Crunchbase News", url: "https://news.crunchbase.com/?p=93100", date: "February 2026" },
   },
 ];
 

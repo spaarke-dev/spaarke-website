@@ -14,7 +14,6 @@ import {
   hero,
   network,
   orderedStats,
-  structure,
   whatIsMlo,
   whyNow,
 } from "@/app/services/content";
@@ -25,25 +24,29 @@ import {
   ESTIMATE_NOTE,
   mloModel,
   mloNetwork,
+  serviceModel,
   solves,
   solveSteps,
+  transition,
   valueCards,
   whatIsMlo as mloDefinition,
   whatSpaarkeDoes,
   whyMloNow,
 } from "@/content/mlo";
 import { whatIsSpaarke } from "@/content/home/r2";
-import { ModelBody, NetworkIntro, SolvesTable } from "@/components/mlo/sections";
+import { ModelBody, NetworkIntro } from "@/components/mlo/sections";
+import { ServiceModel } from "@/components/mlo/ServiceModel";
+import { TransitionTracks } from "@/components/mlo/TransitionTracks";
+import { DEPT_DEFAULT_INPUTS } from "./estimate/dept-model";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
 import { Objectives, type Objective } from "./estimate/parts";
 import { DEFAULT_INPUTS } from "./estimate/model";
 import { HeroMedia } from "./HeroMedia";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { StatTile } from "./StatTile";
-import { StructureDiagram } from "./StructureDiagram";
 import { OperatorNetwork } from "./OperatorNetwork";
 import { Phases } from "./Phases";
-import { estimateHref } from "./estimate/query";
+import { deptEstimateHref, estimateHref } from "./estimate/query";
 
 /**
  * The /services page body. Everything below the site header is client-side
@@ -296,7 +299,8 @@ function Solves() {
   return (
     <Band id={solves.id} tone="light" style={CREAM}>
       <Shell>
-        <SectionHead eyebrow={solves.eyebrow.services} title={solves.title} />
+        <SectionHead eyebrow={solves.eyebrow.services} title={serviceModel.title} />
+        <ServiceModel>
         <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
           {solveSteps[audience].map((st, i) => (
             <li key={st.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
@@ -323,7 +327,7 @@ function Solves() {
             </li>
           ))}
         </Flip>
-        <SolvesTable />
+        </ServiceModel>
       </Shell>
     </Band>
   );
@@ -347,7 +351,7 @@ function Model() {
           title={<Flip as="span">{mloModel.title[audience]}</Flip>}
           intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
         />
-        <ModelBody placement="services" diagram={<StructureDiagram title={audience === "firm" ? structure.diagramTitle : undefined} />} />
+        <ModelBody />
         {SHOW_BENEFITS ? <Benefits /> : null}
       </Shell>
     </Band>
@@ -430,9 +434,9 @@ function Financial() {
     <Band id={financial.id} tone="light" style={WHITE}>
       <Shell>
         <FinancialCard
-          estimate={(label) => (
+          estimate={(label, who) => (
             <Link
-              href={estimateHref(DEFAULT_INPUTS)}
+              href={who === "corporate" ? deptEstimateHref(DEPT_DEFAULT_INPUTS) : estimateHref(DEFAULT_INPUTS)}
               scroll={false}
               className="border-line-strong text-fg group inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition-all hover:border-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] motion-safe:hover:scale-[1.02]"
             >
@@ -525,14 +529,16 @@ function Approach() {
       <Shell>
         <SectionHead
           eyebrowClassName="text-[rgba(10,10,10,0.72)]!"
-          eyebrow={approach.eyebrow}
-          title={approach.title.split(". ").map((t, i, all) => (
-            <span key={t} className="block">
-              {i < all.length - 1 ? `${t}.` : t}
-            </span>
-          ))}
+          eyebrow={transition.eyebrow}
+          title={<Flip as="span">{transition.title[audience]}</Flip>}
+          intro={<Flip as="span">{transition.intro[audience]}</Flip>}
         />
-        <div className="mt-16">
+        <div className="mt-12">
+          <TransitionTracks />
+        </div>
+        {/* The earlier hook, now second (revision brief, page 11). */}
+        <h3 className="font-display text-fg mt-16 text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.01em]">{approach.title}</h3>
+        <div className="mt-8">
           <Phases />
         </div>
         <div className="mt-12 max-w-2xl">
