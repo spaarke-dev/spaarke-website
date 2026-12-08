@@ -33,6 +33,7 @@ export const TABLES = {
   accessRequests: "MaAccessRequests",
   // Engagement Method (projects/engagement-method).
   engagements: "MaEngagements",
+  scenarios: "MaScenarios",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

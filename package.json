@@ -34,6 +34,7 @@
     "meet:graph": "tsx scripts/check-meet-graph.mts",
     "market:check": "tsx scripts/check-market.mts",
     "engagement:check": "tsx scripts/check-engagement.mts",
+    "engagement:upload": "tsx scripts/engagement-upload.mts",
     "investor:check": "tsx scripts/check-engagement.mts",
     "investor:eval": "tsx scripts/eval-investor-chat.mts",
     "market:mail": "tsx scripts/check-market-mail.mts",

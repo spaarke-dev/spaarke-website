@@ -178,6 +178,10 @@ export async function currentSet<I>(programSlug: string, engine: EngineId, audie
 
 - Inputs and outputs never go to logs or telemetry.
 
+As built (task 008, 2026-12-08):
+- Sets: `src/lib/scenario/assumption-sets.ts`. The `<engine>` folder is `investor`, `investor-dilution` (staff only) or `member-law` / `member-corporate`. A set must carry the engine version the site runs; one for another version does not load (re-upload it) rather than being migrated, since a set has no baseline to migrate over. `parseAssumptionSet` checks every input with the engine, presets merged over the set, and the reference tables; its errors name fields, never figures. `scripts/engagement-upload.mts` (`npm run engagement:upload -- <program> assumptions <file> [--check]`) is TypeScript, not `.mjs`, so it can use the engines.
+- Store: `src/lib/scenario/store.ts`; routes `src/app/api/engagement/scenarios/{work,share,shared}`. The engine a request names must be the program's own (`engineForProgram`: raise to investor, member to MLO law, corporate to MLO corporate); anything else is 404. Working copy resource: `private-draft` owned by the participant (`ownDraft`); share and list: `organization` (`ownOrganization`). Inputs are merged over the current set with the engine's `migrate`, so unknown fields drop and a set must be published before saving (409 `NO_SET`). JSON over 30,000 characters goes in numbered properties. `listShared` returns each snapshot as stored plus `openInputs` (its inputs over today's set) and `olderEngine`.
+
 ## C5 Assistant (task 016; tools in Phase 3)
 
 ```ts

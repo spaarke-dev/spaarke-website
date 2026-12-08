@@ -2130,5 +2130,153 @@ async function newContact(local: string) {
   ok("the actor carries the member's own engagement; engagement A is refused B's records (EM task 003)");
 }
 
+{
+  // Task 008: assumption sets and the scenario store. All figures here are synthetic
+  // (Track B's test fixture), never the approved assumptions.
+  const sets = await import("@/lib/scenario/assumption-sets");
+  const store = await import("@/lib/scenario/store");
+  const { investorEngine } = await import("@/lib/scenario/investor");
+  const synthetic = {
+    firmRevenue: 12345, partnerProfit: 4000, partners: 8, transferable: 3000, discount: 12, baselineGrowth: 1, feeDecline: 2,
+    initialMargin: 18, costDecline: 6, directLaborShare: 50, techShare: 12, workflowVolume: 10000, beforeMinutes: 10, afterMinutes: 5,
+    hourly: 50, techPerUnit: 0.5, realization: 80, small: 10, mid: 12, large: 6, smallFee: 700, largeFee: 4000, portfolioMargin: 25,
+    targetFirms: 5000, scaleMembers: 12, scaleBudget: 3600, incrementalOverhead: 120, initialCapital: 250, direct1: 1500, direct2: 2200,
+    indirectShare: 35, centralGrowth: 15, launches1: 1, launches2: 3, launches3: 6, launches4: 9, launches5: 12, qualified: 25,
+    designRate: 50, signRate: 40, acquisitionSpend: 800, baseCapacity: 5, capacityIncrement: 6, capacityCost: 700, capacityMode: 0,
+    activationRamp: 1, launchDelay: 0, deliveryFloor: 0, launchExpense: 100, otherWorkingCapital: 0, collectionLag: 1, reserve: 10, openingCash: 0,
+  };
+  investorEngine.validate(synthetic as never);
+  const setFile = {
+    engine: "investor",
+    engineVersion: "investor-v4",
+    version: "2026-12-08",
+    status: "unreconciled",
+    activationCase: "phased",
+    disclosure: "Synthetic disclosure.",
+    presets: [{ id: "slow", label: "Slower launches", inputs: { launches5: 6 } }],
+    reference: { roles: [["Role A", "Team A", 1, 2]], indirect: [["Line A", 3, 4]] },
+    inputs: synthetic,
+  };
+  const parsed = await sets.parseAssumptionSet(setFile, "investor");
+  assert.equal(parsed.status, "unreconciled");
+  assert.equal(parsed.presets![0].id, "slow");
+  const refuse = async (raw: unknown, re: RegExp, engine: "investor" | "member" = "investor", audience?: "law" | "corporate") => {
+    const err = await sets.parseAssumptionSet(raw, engine, audience).then(() => null, (e: Error) => e);
+    assert.ok(err instanceof sets.SetError, `refused: ${re}`);
+    assert.match(err.message, re);
+    assert.ok(!err.message.includes("12345"), "an error never shows a figure");
+  };
+  await refuse({ ...setFile, engineVersion: "investor-v3" }, /engine version/);
+  await refuse({ ...setFile, inputs: { ...synthetic, extra: 1 } }, /unknown fields: extra/);
+  await refuse({ ...setFile, inputs: { ...synthetic, discount: 140 } }, /inputs:/);
+  await refuse({ ...setFile, presets: [{ id: "bad", label: "Bad", inputs: { discount: 140 } }] }, /preset bad/);
+  await refuse({ ...setFile, status: "approved" }, /status/);
+  await refuse({ ...setFile, audience: "law" }, /member sets only/);
+  await refuse({ ...setFile, engine: "member", engineVersion: "mlo-v3" }, /audience/, "member", "law");
+  await refuse({ ...setFile, engine: "member", engineVersion: "mlo-v3", audience: "law" }, /investor sets only/, "member", "law");
+
+  const program = `scn-${run}`;
+  await campAdmin.createCampaign({ slug: program, name: "Check scenarios", kind: "raise" }, who);
+  const campaign = (await camp.getCampaign(program))!;
+  assert.equal(await sets.currentSet(program, "investor"), null, "no set before an upload");
+  sets.clearSetCache();
+  await sets.putAssumptionSet(program, setFile, "investor");
+  const current = (await sets.currentSet<Record<string, number>>(program, "investor"))!;
+  assert.equal(current.version, "2026-12-08");
+  assert.equal(current.inputs.firmRevenue, 12345);
+  ok("an assumption set is checked with the engine, refused with a reason that shows no figure, and loads from private storage (EM FR-11)");
+
+  // The store, with console output watched: inputs and outputs must never be logged.
+  const logged: string[] = [];
+  const keep = { log: console.log, warn: console.warn, error: console.error };
+  for (const k of ["warn", "error"] as const) console[k] = (...a: unknown[]) => void logged.push(a.map(String).join(" "));
+  try {
+    const e1 = randomBytes(6).toString("hex");
+    const e2 = randomBytes(6).toString("hex");
+    const ann = { programSlug: program, engagementId: e1, contactId: `ann${run}`, authorName: "Ann Check" };
+    const bob = { programSlug: program, engagementId: e1, contactId: `bob${run}`, authorName: "Bob Check" };
+    const eve = { programSlug: program, engagementId: e2, contactId: `eve${run}`, authorName: "Eve Check" };
+    const inv = { engine: "investor" as const };
+    assert.equal(await store.getWork(ann, inv), null, "nothing before the first save");
+
+    // Laptop saves, phone reads the same copy and saves on top, the laptop's stale save is refused.
+    const laptop = await store.saveWork(ann, inv, { ...synthetic, discount: 20, junk: 9 }, null);
+    const phone = (await store.getWork(ann, inv))!;
+    assert.equal(phone.inputs.discount, 20, "the same working copy on another device");
+    assert.ok(!("junk" in phone.inputs), "unknown fields are dropped");
+    const phoneSave = await store.saveWork(ann, inv, { ...phone.inputs, discount: 22 }, phone.etag);
+    assert.notEqual(phoneSave.etag, laptop.etag);
+    await assert.rejects(store.saveWork(ann, inv, { ...synthetic, discount: 25 }, laptop.etag), (e: Error) => e instanceof store.StoreError && e.code === "CONFLICT");
+    await assert.rejects(store.saveWork(ann, inv, synthetic, null), (e: Error) => e instanceof store.StoreError && e.code === "CONFLICT", "a second first save conflicts");
+    assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "the newer save stands");
+    await assert.rejects(store.saveWork(ann, inv, { ...synthetic, discount: -5 }, phoneSave.etag), (e: Error) => e instanceof store.StoreError && e.code === "INVALID");
+    assert.equal(await store.getWork(bob, inv), null, "a colleague never sees another's working copy");
+    await assert.rejects(store.saveWork({ ...ann, programSlug: `none-${run}` }, inv, synthetic, null), (e: Error) => e instanceof store.StoreError && e.code === "NO_SET");
+    ok("the working copy is private, the same on every device, and a stale save is refused (EM FR-12)");
+
+    // Share: colleagues in the engagement see it, with outputs calculated on the server; another engagement sees nothing.
+    const shared = await store.shareScenario(ann, inv, { ...synthetic, discount: 30, outputs: { forged: true } });
+    const seen = await store.listShared(bob, inv);
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].id, shared.id);
+    assert.equal(seen[0].author.name, "Ann Check");
+    assert.equal(seen[0].visibility, "engagement");
+    const expected = JSON.parse(JSON.stringify(investorEngine.calculate({ ...synthetic, discount: 30 } as never)));
+    assert.deepEqual(seen[0].outputs, expected, "stored outputs equal a fresh server calculation");
+    assert.ok(!JSON.stringify(seen[0].inputs).includes("forged"), "outputs from the browser are ignored");
+    assert.deepEqual(await store.listShared(eve, inv), [], "another engagement sees none of them");
+    await new Promise((r) => setTimeout(r, 5));
+    await store.shareScenario(bob, inv, synthetic);
+    assert.deepEqual((await store.listShared(ann, inv)).map((s) => s.author.name), ["Bob Check", "Ann Check"], "newest first");
+
+    // A scenario from an older engine opens through migrate; the stored row is not touched.
+    const tables = await import("@/lib/market/tables");
+    const t = (await tables.getTable("scenarios"))!;
+    const oldInputs = JSON.stringify({ discount: 15, retired: 3 });
+    await t.createEntity({
+      partitionKey: `${program}:${e1}`, rowKey: "snap:0000000000001aaaaaaaa", engine: "investor", engineVersion: "investor-v3",
+      authorId: `ann${run}`, authorName: "Ann Check", visibility: "engagement", createdAt: "2026-01-01T00:00:00.000Z",
+      inputsParts: 1, inputs0: oldInputs, outputsParts: 1, outputs0: "{}",
+    });
+    const before = await t.getEntity<Record<string, unknown>>(`${program}:${e1}`, "snap:0000000000001aaaaaaaa");
+    const older = (await store.listShared(ann, inv)).find((s) => s.id === "0000000000001aaaaaaaa")!;
+    assert.ok(older.olderEngine && older.engineVersion === "investor-v3");
+    assert.equal(older.openInputs!.discount, 15, "its own values over today's assumptions");
+    assert.equal(older.openInputs!.firmRevenue, 12345);
+    assert.deepEqual(older.inputs, { discount: 15, retired: 3 }, "returned as stored");
+    const after = await t.getEntity<Record<string, unknown>>(`${program}:${e1}`, "snap:0000000000001aaaaaaaa");
+    assert.equal(after.etag, before.etag, "opening it leaves the stored snapshot unchanged");
+    ok("a shared scenario reaches the engagement only, with server-calculated outputs; an older one opens through migrate, unchanged (EM FR-12)");
+  } finally {
+    console.warn = keep.warn;
+    console.error = keep.error;
+  }
+  assert.ok(!logged.some((l) => /12345|discount|firmRevenue/.test(l)), `nothing about inputs logged:\n${logged.join("\n")}`);
+
+  // Who may use which engine, and the routes' access checks.
+  assert.deepEqual(store.engineForProgram(campaign), { engine: "investor" });
+  assert.deepEqual(store.engineForProgram({ kind: "member" }), { engine: "member", audience: "law" });
+  assert.deepEqual(store.engineForProgram({ kind: "corporate" }), { engine: "member", audience: "corporate" });
+  assert.equal(store.engineForProgram({ kind: "event" } as never), null);
+  assert.equal(store.requestedEngine(campaign, "member"), null, "an investor program has no MLO lab without its own permission");
+  assert.equal(store.requestedEngine(campaign, "investor-dilution"), null, "the dilution set is never a participant engine");
+  const ea = { kind: "participant" as const, access: { campaign, member: { contactId: "ann", engagementId: "aaaaaaaaaaaa" } }, engagement: { id: "aaaaaaaaaaaa", programSlug: program } } as unknown as Parameters<typeof authz.authorize>[0];
+  const eb = { ...(ea as object), access: { campaign, member: { contactId: "bob", engagementId: "aaaaaaaaaaaa" } } } as unknown as typeof ea;
+  const ec = { ...(ea as object), access: { campaign, member: { contactId: "eve", engagementId: "bbbbbbbbbbbb" } }, engagement: { id: "bbbbbbbbbbbb", programSlug: program } } as unknown as typeof ea;
+  const annDraft = authz.ownDraft(ea as never);
+  assert.ok(authz.authorize(ea, "write", annDraft));
+  assert.ok(!authz.authorize(eb, "read", annDraft), "a colleague cannot read another's working copy");
+  assert.ok(authz.authorize(eb, "read", authz.ownOrganization(eb as never)));
+  assert.ok(!authz.authorize(ec, "read", authz.ownOrganization(ea as never)), "another engagement is refused (the route answers 404)");
+  const { readdirSync, readFileSync: readSrc } = await import("node:fs");
+  for (const dir of readdirSync(new URL("../src/app/api/engagement/scenarios/", import.meta.url))) {
+    const text = readSrc(new URL(`../src/app/api/engagement/scenarios/${dir}/route.ts`, import.meta.url), "utf8");
+    const calls = text.match(/investorRequest\(request, \{[^}]*\}\)/g) ?? [];
+    assert.ok(calls.length > 0 && calls.every((c) => /action: "(read|write|share)"/.test(c) && /resource: /.test(c)), `${dir} goes through the access check`);
+    assert.ok(!/console\.\w+\([^)]*(inputs|outputs|body)/.test(text), `${dir} logs no inputs`);
+  }
+  ok("a program gets its own engine only; drafts are private, shares are the engagement's, and every scenario route asks authorize (EM FR-04, FR-12)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

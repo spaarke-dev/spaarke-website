@@ -127,6 +127,11 @@ export function introductory(access: Pick<InvestorAccess, "campaign">): Resource
   return { class: "introductory", programSlug: access.campaign.slug };
 }
 
+/** The participant's own private draft in their engagement: their working scenario (task 008). */
+export function ownDraft(actor: ParticipantActor): Resource {
+  return { class: "private-draft", programSlug: actor.access.campaign.slug, engagementId: actor.engagement.id, ownerContactId: actor.access.member.contactId };
+}
+
 /** The resource for a participant's own records in their engagement: answers, timing, shares, events. */
 export function ownOrganization(actor: ParticipantActor): Resource {
   return { class: "organization", programSlug: actor.access.campaign.slug, engagementId: actor.engagement.id };

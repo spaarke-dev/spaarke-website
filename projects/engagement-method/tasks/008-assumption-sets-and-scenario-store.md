@@ -1,7 +1,7 @@
 # Task 008: Assumption sets and the scenario store
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** done (2026-12-08; see contracts.md C4 "As built")
 **Estimated:** 4 hours
 **Dependencies:** 003, 007 (stubbed until it lands)
 **Tags:** storage, api, typescript

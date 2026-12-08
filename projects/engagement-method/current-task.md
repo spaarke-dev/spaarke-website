@@ -4,15 +4,17 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 008 - Assumption sets and scenario store |
-| **Step** | 0: waiting on PR 283 (task 007) being merged into this branch, with Ralph's OK |
+| **Task** | 009 - The engagement acceptance suite |
+| **Step** | 0: not started |
 | **Status** | not-started |
-| **Next action** | Task 010 runs in its own session (branch to merge here when pushed). Here: 008 once PR 283 is merged in, then 009. Ralph: click New key on the UAT member after deploy (task 005 step 4). |
+| **Next action** | Task 009 (calls `npm run test:scenario` from the engagement suite), then Phase 1 from 011. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
 - 001 contracts; 002 engagement records; 003 one access check; 006 content approval; 004 transfer code and connector key. `npm run engagement:check` (alias `investor:check`): 71 checks pass against Azurite with `MA_TABLE_SUFFIX=Em`; `tsc` clean.
 - 005 sharing alert and key reset (`src/lib/engagement/sharing.ts`, device cookie `inv_d` recorded by the session renewal, `sharing` alert, New key on the campaign member row). No session generation: the cookie carries the key, so replacing the key and deleting its row ends old sessions.
+- Merged origin/main (PR 283, task 007) and feat/em-010-workspace-shell (task 010) into this branch; the connector card kept the connector key through the merge.
+- 008 assumption sets (`src/lib/scenario/assumption-sets.ts`, upload script `scripts/engagement-upload.mts`) and the scenario store (`src/lib/scenario/store.ts`, routes under `/api/engagement/scenarios`).
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made
