@@ -1,7 +1,7 @@
 import { listContactActivities } from "@/lib/market/activity";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
-import { fileInfo } from "@/lib/market/investor-files";
+import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
 import { getMaterial, suggestedQuestions, type MaterialName, type MaterialText } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
@@ -143,6 +143,8 @@ export type InvestorView = {
   questions: string[];
   hasVideo: boolean;
   hasDeck: boolean;
+  /** The deck as slides for the viewer (task 055), with two-hour links; null until uploaded. */
+  slides: DeckSlides | null;
 };
 
 /** The latest fit answer from the log: the answer in `subject`, the note in `summary`. */
@@ -157,13 +159,14 @@ export function latestFit(activities: readonly Activity[], slug: string): Invest
 
 export async function loadInvestorView(access: InvestorAccess): Promise<InvestorView> {
   const { campaign, member, contact, key } = access;
-  const [activities, stages, material, video, deck, org] = await Promise.all([
+  const [activities, stages, material, video, deck, org, slides] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
     getMaterial(campaign.slug),
     fileInfo(campaign.slug, "video"),
     fileInfo(campaign.slug, "deck"),
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),
+    deckSlides(campaign.slug),
   ]);
   const progress = stageProgress(campaign, member, activities, stages);
   const investor = progress.stages.filter((s) => s.stage.audience === "investor");
@@ -202,5 +205,6 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     questions: suggestedQuestions(material),
     hasVideo: Boolean(video),
     hasDeck: Boolean(deck),
+    slides,
   };
 }

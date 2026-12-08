@@ -348,7 +348,7 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
 }
 
 {
-  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { mkdirSync, mkdtempSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const { spawnSync } = await import("node:child_process");
@@ -390,6 +390,32 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   assert.match(r.stderr, /short name/);
   r = run("seed-check", "deck", pdf);
   assert.match(r.stderr, /set STORAGE_ACCOUNT_CONNECTION/, "a good file gets as far as the connection");
+  // Slides (task 055): the folder's slides.json and PNGs.
+  assert.equal(up.looksLikePng(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])), true);
+  assert.equal(up.looksLikePng(Buffer.from("%PDF-1.4")), false);
+  const okSpec = up.parseSlidesJson({ version: "2026-12-08", slides: [{ file: "01-cover.png", alt: " Cover  line " }, { file: "02-next.png", alt: "Next" }] });
+  assert.deepEqual(okSpec.slides[0], { n: 1, file: "01-cover.png", alt: "Cover line" });
+  assert.deepEqual(up.slideNames(3), { full: "03.webp", thumb: "03-thumb.webp" });
+  for (const [bad, why] of [
+    [{ version: "Dec 8", slides: [{ file: "01-a.png", alt: "A" }] }, /version/],
+    [{ version: "2026-12-08", slides: [] }, /1 to 60/],
+    [{ version: "2026-12-08", slides: [{ file: "cover.png", alt: "A" }] }, /named like/],
+    [{ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "" }] }, /alt text/],
+    [{ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "A" }, { file: "01-a.png", alt: "B" }] }, /twice/],
+  ] as const) {
+    assert.throws(() => up.parseSlidesJson(bad), why as RegExp);
+  }
+  const slideDir = join(dir, "slides");
+  mkdirSync(slideDir);
+  writeFileSync(join(slideDir, "slides.json"), JSON.stringify({ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "A" }] }));
+  writeFileSync(join(slideDir, "01-a.png"), "not a png");
+  r = run("seed-check", "slides", slideDir);
+  assert.match(r.stderr, /not a PNG/);
+  const files = await import("@/lib/market/investor-files");
+  const manifest = files.parseSlideManifest({ version: "2026-12-08", slides: [{ n: 2, full: "02.webp", thumb: "02-thumb.webp", alt: "B" }, { n: 1, full: "01.webp", thumb: "01-thumb.webp" }] });
+  assert.deepEqual(manifest?.slides.map((x) => [x.n, x.alt]), [[1, "Slide 1"], [2, "B"]], "sorted, with a stand-in alt");
+  assert.equal(files.parseSlideManifest({ version: "2026-12-08", slides: [{ n: 1, full: "../x.webp", thumb: "01-thumb.webp" }] }), null, "no paths outside the version");
+  assert.equal(files.parseSlideManifest({ version: "x", slides: [] }), null);
   r = run("seed-check", "video", slow);
   assert.match(r.stderr, /index is at the end/);
   ok("the upload script refuses a non-PDF deck and a non-MP4 video, and warns on a slow-start video (FR-23)");
@@ -1675,6 +1701,38 @@ async function newContact(local: string) {
   if (saved === undefined) delete process.env.INVESTOR_ALERT_TO;
   else process.env.INVESTOR_ALERT_TO = saved;
   ok("a sign-in request's alert names the person and links to the campaign's requests (FR-26, FR-30)");
+}
+
+{
+  // Slides (task 055): the upload script into storage, and the links the page gets.
+  const slug = `deck-${run}`;
+  const sharp = (await import("sharp")).default;
+  const { mkdtempSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const dir = mkdtempSync(join(tmpdir(), "inv-slides-"));
+  for (const [file, color] of [["01-cover.png", "#123456"], ["02-next.png", "#654321"]] as const) {
+    writeFileSync(join(dir, file), await sharp({ create: { width: 1920, height: 1080, channels: 3, background: color } }).png().toBuffer());
+  }
+  writeFileSync(join(dir, "slides.json"), JSON.stringify({ version: "2026-12-08", slides: [{ file: "01-cover.png", alt: "Cover" }, { file: "02-next.png", alt: "Next" }] }));
+  const up = spawnSync(process.execPath, ["scripts/investor-upload.mjs", slug, "slides", dir], { encoding: "utf8", env: process.env });
+  assert.equal(up.status, 0, up.stderr);
+  assert.match(up.stdout, /Uploaded 2 slides, version 2026-12-08/);
+  const files = await import("@/lib/market/investor-files");
+  const deck = (await files.deckSlides(slug))!;
+  assert.equal(deck.version, "2026-12-08");
+  assert.deepEqual(deck.slides.map((x) => [x.n, x.alt]), [[1, "Cover"], [2, "Next"]]);
+  assert.ok(deck.slides[0].src.includes(`${slug}/slides/2026-12-08/01.webp`) && deck.slides[0].src.includes("sig="), "a signed link to the version's file");
+  const got = await fetch(deck.slides[1].thumb);
+  assert.equal(got.status, 200);
+  assert.equal(got.headers.get("content-type"), "image/webp");
+  const meta = await sharp(Buffer.from(await got.arrayBuffer())).metadata();
+  assert.equal(meta.width, 480, "the thumbnail is 480 wide");
+  const unsigned = await fetch(deck.slides[1].thumb.split("?")[0]);
+  assert.notEqual(unsigned.status, 200, "without the signature the slide is not served");
+  assert.equal(await files.deckSlides(`none-${run}`), null, "a campaign without slides has none");
+  ok("the upload script stores the slides as WebP under their version; the page gets signed links, and nothing without them (task 055)");
 }
 
 console.log(`\n${passed} checks passed.`);

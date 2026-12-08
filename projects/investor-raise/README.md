@@ -37,6 +37,7 @@ STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true" MA_TABLE_SUFFIX=Check np
 
 - The private container, the session secret and the SendGrid sender (task 002, commands in `docs/investor-raise-setup.md`).
 - Deck and video uploads: `node scripts/investor-upload.mjs <campaign> deck|video <file>` (task 013).
+- Deck slides for the page: `node scripts/investor-upload.mjs <campaign> slides <folder>`, the folder holding the deck session's PNGs and `slides.json` (task 055).
 
 ## Before invitations go out
 

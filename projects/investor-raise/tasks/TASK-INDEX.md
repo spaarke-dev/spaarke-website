@@ -51,4 +51,5 @@ Status values are `not-started`, `in-progress`, `blocked` and `done`, and each t
 | [052](052-shared-inboxes.md) | Shared inboxes | 030, 051 | done (live check at UAT) |
 | [053](053-page-layout.md) | Page layout from UAT | 020, 040 | done (Ralph to review on the preview) |
 | [054](054-sign-in-links.md) | Sign-in links and access requests | 030, 052 | done (Ralph to try on the preview) |
+| [055](055-deck-viewer.md) | The deck on the page | 013, 053 | done (Ralph to review on the preview) |
 | [090](090-project-wrap-up.md) | Project wrap-up | all | in-progress (in UAT; closes after Ralph's checks) |

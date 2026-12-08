@@ -72,7 +72,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
   - `admin/campaigns/[slug]/` (pipeline, stages), `admin/investor-material/`, `privacy/page.tsx` (new section).
 - `src/components/investor/`: timeline, sections, share form, fit question, chat panel.
 - `src/components/admin/`: stage editor, pipeline, material editor, "mark stage" control.
-- `scripts/`: `investor-upload.mjs` (deck and video to private storage).
+- `scripts/`: `investor-upload.mjs` (deck, video and slides to private storage).
 - `.github/workflows/`: the retention purge joins an existing daily job.
 
 ## Requirements
@@ -253,6 +253,10 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
     - A member gets their link and someone at an invited firm joins, as in FR-28; anyone else waits for Ralph: a request on the campaign page with the firm and note, and an alert that names the person. Personal addresses may ask here; Ralph decides.
     - The person sees the same thanks in every case and gets an email saying the request arrived. Approving sends their link with an approval note; declining sends nothing.
     - Acceptance: in the checks, a request waits with its firm and note, Ralph is alerted once, nobody is created before approval, and approving sends the link.
+31. **FR-31 The deck on the page.** The overview section shows the deck as slides: one slide at a time with arrows and thumbnails, a larger view in a window over the page, full screen, and the PDF download (owner request, 2026-12-08, task 055). Only the core slides are uploaded, never the appendix.
+    - Slides are WebP images in the private container (`<campaign>/slides/<version>/`), served only through the investor's session as two-hour links. Their alt text is the slide's headline and lives only in the blob manifest, never in git. No speaker notes.
+    - `scripts/investor-upload.mjs <campaign> slides <folder>` takes the deck session's export (PNGs plus `slides.json`), converts and uploads them, and switches the page to the new version last.
+    - Acceptance: in the checks, the upload writes the slides and manifest, the links serve WebP and refuse unsigned access, and a campaign without slides shows the old deck card.
 
 ### Non-Functional Requirements
 
@@ -339,6 +343,7 @@ Ralph sees each investor's stage, activity, fit answer and chat questions in the
 | Fit questions | Ask more qualifying questions? | Yes, a short three-step card: fit, timing, what would help; no amount or eligibility (UAT, 2026-12-05) | FR-11, FR-12 |
 | Investor steps | Do the nine stages tell the investor's story? | No: show four phases about getting engaged (review the briefing, establish fit, schedule a meeting, next steps), not the whole path to investing (UAT, 2026-12-05) | FR-10 |
 | Coming back | Must a returning investor enter the code again, and how do they move between computer and phone? | Make it easy: "Email me a link" on the sign-in page, a QR code and "Email me my link" on the page; anyone else can request access from the sign-in page; someone at an invited firm gets their own link; the site's Sign in menu stays as it is for now (UAT, 2026-12-06) | FR-28 to FR-30 |
+| Deck on the page | How should the deck appear on the investor page? | Embedded as a presentation with a larger view, full screen and the PDF download; slides 1 to 14 only, then the deck's core when it grew to 17 (2026-12-08) | FR-31 |
 
 ## Assumptions
 

@@ -17,6 +17,7 @@ Evidence for the spec's success criteria (task 090), 2026-12-05. No investor dat
 | 9 | No investor data in the repo, logs or telemetry | Privacy search of every added line on the branch (129 files): no real email address, no key-shaped token, no amount or term, no seed link. The only person name is a made-up one in a check. Telemetry: custom events carry no names, questions or keys; `src/lib/telemetry-redact.ts` blanks key-shaped tokens in every span's URL and name, checked on a real SDK span (`/i/[key]`, `/mcp/i/[key]`, the table row key). | Search a day of Application Insights on the preview for a test key. |
 | 10 | A shared inbox's link gives each person their own access (FR-27, task 052) | `investor:check`: the claim (two hours, never a session or connector tools), same-organization link by email, another organization waits for approval and alerts once, approve and decline, personal and shared addresses refused, five a day, pipeline counts. Preview: the `contact@demo.spaarke.com` test member's link sets only the claim and shows only the request form. | Submit the form from that link with a spaarke.com address (link by email), and from the `uat-other-firm.test` inbox's link (approval on the campaign page). |
 | 11 | Sign-in links, another device and access requests (FR-28 to FR-30, task 054) | `investor:check`: member link and repeat window, invited-firm join and alert, unknown note once a day with nothing stored, request with firm and note, approval, the ten-person cap, the person-only alert. | On the preview: ask for a link as the test investor and as an unknown address; request access from another address; approve it on the campaign page; scan the QR code with a phone. |
+| 12 | The deck on the page (FR-31, task 055) | `investor:check`: manifest and `slides.json` parsing, the upload against Azurite (WebP, 480 px thumbnails, the pointer written last), signed links, unsigned access refused, no slides for an unknown campaign. Preview: 17 core slides (export 2026-12-08b) uploaded to the UAT campaign. | On the preview: arrows, thumbnails, the larger view, full screen and the PDF on a computer; swipe and the larger view on a phone. |
 
 ## Page checks
 
@@ -28,4 +29,4 @@ Evidence for the spec's success criteria (task 090), 2026-12-05. No investor dat
 
 ## Suites
 
-`investor:check` 52, `market:check` 84, `meet:check` 30, `mcp:check` all, `sms:check` 193, typecheck and lint clean.
+`investor:check` 60, `market:check` 84, `meet:check` 30, `mcp:check` all, `sms:check` 193, typecheck and lint clean.

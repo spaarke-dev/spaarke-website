@@ -55,3 +55,19 @@ SendGrid sends the site's other mail from `contactus@spaarke.com` (`SENDGRID_FRO
 - Move the index to the front so it plays before it has loaded: in HandBrake tick "Web Optimized"; with ffmpeg add `-movflags +faststart`.
 
 Upload with `node scripts/investor-upload.mjs <campaign> video <file>` (task 013).
+
+## The deck
+
+The page shows the deck as slides, with a larger view, full screen and the PDF download (task 055). Both come from the deck session's export folder, which stays out of git:
+
+- `slides-1-14/`: one PNG per slide, 1920 x 1080, named `01-cover.png` and so on, plus `slides.json` with a `version` (a date, such as `2026-12-08`) and, per slide, its `file` and `alt` (the slide's headline, read by screen readers).
+- The PDF of the same slides.
+
+Upload both, with `STORAGE_ACCOUNT_CONNECTION` set in the shell:
+
+```
+node scripts/investor-upload.mjs <campaign> slides <folder>/slides-1-14
+node scripts/investor-upload.mjs <campaign> deck <folder>/spaarke-investor-deck-1-14.pdf
+```
+
+The slides command converts the PNGs to WebP, uploads them under a new version, and switches the page to it last, so a half-finished upload never shows. The page picks up a new version within five minutes. Give each re-export a new `version`; older versions stay in the container and can be deleted by hand.

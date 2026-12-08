@@ -27,6 +27,7 @@ import {
 import { AiPane } from "@/components/investor/AiPane";
 import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
+import { DeckViewer } from "@/components/investor/DeckViewer";
 import { ReadTracker } from "@/components/investor/ReadTracker";
 import { FitCard } from "@/components/investor/FitCard";
 import { Markdown } from "@/components/investor/Markdown";
@@ -74,7 +75,7 @@ function shownSections(view: InvestorView): Shown {
   return {
     founder: view.hasVideo || has(m.bio.text),
     video: view.hasVideo,
-    overview: has(m.overview.text) || view.hasDeck,
+    overview: has(m.overview.text) || view.hasDeck || Boolean(view.slides),
     // At a glance, the full terms and the fit question go together.
     round: has(m.summary.text) || has(m.memo.text),
     ai:
@@ -499,32 +500,50 @@ export default async function InvestorPage({
               <h2 id="overview-h" className={H2}>
                 Spaarke in brief
               </h2>
-              <div className="mt-6 grid gap-8 2xl:grid-cols-[minmax(0,1fr)_260px]">
-                <div className="min-w-0">
-                  {m.overview.text.trim() && (
-                    <ReadTracker>
-                      <Markdown text={m.overview.text} />
-                    </ReadTracker>
-                  )}
-                </div>
-                <div className="border-line h-fit rounded-2xl border bg-white p-6">
-                  <h3 id="deck-h" className="text-[17px] font-semibold">
+              {view.slides && (
+                <div className="mt-6">
+                  <h3 id="deck-h" className="sr-only">
                     The deck
                   </h3>
-                  {view.hasDeck ? (
-                    <>
-                      <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">
-                        The full investor presentation, as a PDF.
-                      </p>
-                      <DeckActions />
-                    </>
-                  ) : (
-                    <p className="text-fg-mid mt-2 text-[15px]">
-                      The deck will be here shortly.
-                    </p>
+                  <DeckViewer initial={view.slides} hasPdf={view.hasDeck} />
+                </div>
+              )}
+              {(m.overview.text.trim() || !view.slides) && (
+                <div
+                  className={
+                    view.slides
+                      ? "mt-8"
+                      : "mt-6 grid gap-8 2xl:grid-cols-[minmax(0,1fr)_260px]"
+                  }
+                >
+                  <div className="min-w-0">
+                    {m.overview.text.trim() && (
+                      <ReadTracker>
+                        <Markdown text={m.overview.text} />
+                      </ReadTracker>
+                    )}
+                  </div>
+                  {!view.slides && (
+                    <div className="border-line h-fit rounded-2xl border bg-white p-6">
+                      <h3 id="deck-h" className="text-[17px] font-semibold">
+                        The deck
+                      </h3>
+                      {view.hasDeck ? (
+                        <>
+                          <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">
+                            The full investor presentation, as a PDF.
+                          </p>
+                          <DeckActions />
+                        </>
+                      ) : (
+                        <p className="text-fg-mid mt-2 text-[15px]">
+                          The deck will be here shortly.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
-              </div>
+              )}
             </section>
           )}
 

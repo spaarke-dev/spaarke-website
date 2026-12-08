@@ -11,7 +11,7 @@ What has to be true before the first invitation goes out (task 090). The build i
 
 ## Before the first invitation
 
-5. **The material.** Overview and raise memo written in the admin area at minimum; bio, Q&A and deck text for the chat; the deck and video uploaded with `scripts/investor-upload.mjs`.
+5. **The material.** Overview and raise memo written in the admin area at minimum; bio, Q&A and deck text for the chat; the deck and video uploaded with `scripts/investor-upload.mjs`. The deck's placeholders filled and the core slides re-exported, then uploaded again with the `slides` and `deck` commands (the preview has the 2026-12-08b export, 17 slides, which still has placeholders).
 6. **Counsel.** The disclaimer written and reviewed, with the raise memo and the share invitation text. Counsel may want to read the privacy section too.
 7. **The privacy section.** Draft PR 260 (`feat/investor-privacy`) merged together with the investor raise PR. It describes the investor pages and the assistant, so it must not go live before them, nor after.
 8. **The chat in production.** Turn on `INVESTOR_CHAT_ENABLED` in production only after PR 260 is merged and the eval passes on the real material.
