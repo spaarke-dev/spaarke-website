@@ -10,8 +10,8 @@ In `spaarke-research\2026-12-engagement-method\source\` (private):
 
 - `Spaarke_Engagement_Strategy_Team.pdf` / `.pptx`: the team discussion deck (13 slides).
 - `Spaarke_Engagement_Strategy_Implementation_Guide.pdf`: the implementation guide with UI mockups (13 pages).
-- `Spaarke_Engagement_Scenario_Labs.zip` and `scenario-labs-README.md`: reference components for Investor Scenario Lab v3 and MLO Scenario Lab v2, with a shared snapshot helper and tests. Both test suites pass (checked 2026-12-08).
-- `investor-lab-v2-README.md`: the Investor Lab v2 methodology that v3 inherits.
+- `Spaarke_Scenario_Labs_v07.zip`: the current reference components, Investor Scenario Lab v4 (twelve views) and MLO Scenario Lab v3, with a shared snapshot helper, tests and `V07_UPGRADE.md`. All test suites pass (checked 2026-12-08). It supersedes `Spaarke_Engagement_Scenario_Labs.zip` (Lab v3 and MLO Lab v2; `scenario-labs-README.md`).
+- `investor-lab-v2-README.md`: the Investor Lab v2 methodology that later versions inherit.
 
 The reference components are not deployable: no storage, authorization, telemetry or network calls. They are ported, not copied: real Spaarke components and design tokens, the site's test conventions.
 
@@ -85,8 +85,8 @@ Plus one **shared acceptance suite**: `investor:check` grows into `engagement:ch
 | Phase | Scope | Exit gate |
 |---|---|---|
 | 0 Foundations | C1 to C6 interfaces and their first implementation, with the acceptance suite, under the existing investor page | The investor page runs on the new records and access check with no visible change |
-| 1 Investor | The shell and navigation (Overview, Thesis, Scenario Lab, Fit, Diligence, Meet; Share and Use your own AI as secondary actions), Fit with six questions and reviewed dispositions, Investor Lab v3 in the workspace, a diligence area with approved materials | A complete investor flow on the preview, owner UAT |
-| 2 Prospects | Qualification and activation from the existing public entry, organization workspaces and participants, member and corporate variants, MLO Lab v2, the transition planner | A qualified prospect reaches a reviewed business case |
+| 1 Investor | The shell and navigation (Overview, Thesis, Scenario Lab, Fit, Diligence, Meet; Share and Use your own AI as secondary actions), Fit with six questions and reviewed dispositions, Investor Lab v4 in the workspace, a diligence area with approved materials | A complete investor flow on the preview, owner UAT |
+| 2 Prospects | Qualification and activation from the existing public entry, organization workspaces and participants, member and corporate variants, MLO Lab v3, the transition planner | A qualified prospect reaches a reviewed business case |
 | 3 Intelligence | AI model tools, shared and reviewed scenario versions, the internal dashboard, agreement-to-project conversion | An auditable end-to-end workflow |
 
 ## How the work splits
@@ -96,7 +96,7 @@ Following the worktree convention, once the foundation interfaces are in the spe
 | Track | Session | Branch |
 |---|---|---|
 | Foundations C1, C2, C3, C5, C6; investor Phase 1 | This session (investor campaign manager) | `feat/engagement-method` |
-| Scenario engines and labs (C4 engines, Lab v3, MLO Lab v2) | website-update-r3, which built PR 277 | its own branch, built on the C4 interface |
+| Scenario engines and labs (C4 engines, Investor Lab v4, MLO Lab v3) | website-update-r3, which built PR 277 | its own branch, built on the C4 interface |
 | Approved figures, deck, content | The investor deck session | private storage, no git |
 
 PR 277 does not merge as it stands: its labs sit on unlisted public routes, and their figures would be public. Its components move onto the C4 interface and into the workspace.

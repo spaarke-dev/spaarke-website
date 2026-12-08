@@ -29,12 +29,12 @@ Grow the private investor page into one engagement platform for three relationsh
   - Fit with six questions and a score;
   - Spaarke-activated diligence;
   - reviewed dispositions;
-  - Investor Scenario Lab v3;
+  - Investor Scenario Lab v4;
   - the assistant aware of the current view.
 - Phase 2, prospects:
   - qualification and activation;
   - member (`/member`) and corporate (`/legal`) workspaces;
-  - MLO Scenario Lab v2;
+  - MLO Scenario Lab v3;
   - the transition planner;
   - business case versions.
 - Phase 3, intelligence:
@@ -64,7 +64,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - `src/components/investor/`: Fit, Diligence and the Lab mount.
 - `src/app/admin/`: dispositions, diligence activation, key reset, scoring rules, assistant and content status.
 - `scripts/check-investor.mts`, which becomes `scripts/check-engagement.mts`.
-- PR 277 (website-update-r3): its labs move onto `src/lib/scenario/` and into the workspace.
+- PR 277 (website-update-r3): its labs are replaced by the v07 package (Investor Lab v4, MLO Lab v3), ported onto `src/lib/scenario/` and into the workspace.
 
 ## Requirements
 
@@ -100,10 +100,11 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 9. **FR-09 Rotate the UAT test key.** The test investor's key, which appeared in screenshots, is replaced.
 10. **FR-10 Content approval.** Each piece of material has a status (draft, approved) and an audience (program type, resource class). Only approved material reaches pages, the assistant and the connector.
     - Acceptance: a draft overview never appears on the page or in an assistant answer.
-11. **FR-11 Scenario engines.** The investor (v3) and member (MLO v2) calculations live as pure modules in `src/lib/scenario/`, ported from the reference package with its tests. They are used by the browser for exploration and by the server for anything saved.
-    - Default assumption sets load from private storage, each with a version and a status.
+11. **FR-11 Scenario engines.** The investor (`investor-v4`) and member (`mlo-v3`) calculations live as pure modules in `src/lib/scenario/`, ported from the v07 reference package (`Spaarke_Scenario_Labs_v07.zip`). They are used by the browser for exploration and by the server for anything saved.
+    - Default assumption sets load from private storage, each with an engine version, a version, a status and, for the investor set, the activation case (immediate, as in v06, or phased).
     - Until a set is approved as reconciled with the financial model, the lab shows "Illustrative figures, not yet reconciled".
-    - Acceptance: the package's tests pass in the site's check suite; no default figure is in git; the flag shows while the set is unreconciled.
+    - The tests in git use synthetic fixtures. The package's acceptance figures stay private: an optional parity test runs them only where the private package is present.
+    - Acceptance: the package's tests pass against the ported engines; no default or acceptance figure is in git; the flag shows while the set is unreconciled.
 12. **FR-12 Scenario store.** Each participant's working scenario is saved automatically to the server, private to them, so it is there when they come back on any device.
     - "Share with my colleagues" makes a snapshot visible to the other participants of the same engagement, and only by that explicit action.
     - Snapshots are immutable, with:
@@ -111,7 +112,8 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
       - outputs recomputed on the server;
       - author, engagement and visibility;
       - time.
-    - Acceptance: a scenario saved on a computer opens on a phone; a colleague sees it only after sharing; outputs in the store match a server recompute.
+    - A snapshot from an older engine version (for example `investor-v3`) opens by merging its inputs with the current approved set, validating, and saving as a new version under the new engine. Stored snapshots, and approved ones above all, are never changed.
+    - Acceptance: a scenario saved on a computer opens on a phone; a colleague sees it only after sharing; outputs in the store match a server recompute; an older-version snapshot opens through the migration and the original is unchanged.
 13. **FR-13 Workspace shell.** `/investor` (and later `/member`, `/legal`) use a private layout:
     - without the public header, audience toggle or announcement banner;
     - the Spaarke mark, the engagement type, the participant avatars, account and privacy controls;
@@ -159,12 +161,16 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 26. **FR-26 Reviewed disposition.** Ralph can record a disposition for an engagement, with a rationale and next action: aligned, potentially aligned, deferred or not aligned.
     - Deferred and not aligned switch the page to an informational view without funding prompts. They never silently remove access.
     - The fit score suggests; the disposition is Ralph's.
-27. **FR-27 Investor Scenario Lab v3.** The eight views, in the workspace, on the FR-11 engine and FR-12 store:
+27. **FR-27 Investor Scenario Lab v4.** Twelve views, in the workspace, on the FR-11 engine and FR-12 store:
+    - the eight from v2 (member economics, workflow productivity, individual MSO, member portfolio, lean operator, central budget, five-year network, 24-month funding);
+    - four new in v4: acquisition economics, capacity-based scale, funding sensitivities, and the equity dilution illustration;
     - built with Spaarke components and tokens, with charts with data tables;
     - CSV and JSON downloads;
     - the unreconciled flag (FR-11);
     - no member-specific information.
-    - Acceptance: matches the package's results for the same inputs; keyboard and 375 px.
+    - **The dilution view is restricted.** It is a separate resource under FR-04, shown only to Spaarke staff and to engagements Ralph grants it to. It is off by default, and the server does not render or return it to anyone else.
+    - **Activation case disclosed.** When the approved set uses phased activation rather than the immediate activation of v06, the lab and the diligence area say so.
+    - Acceptance: matches the package's results for the same inputs; the dilution view and its data return 404 without the grant, also by direct URL; keyboard and 375 px.
 28. **FR-28 Assistant knows the view.** The assistant receives the current view and slide or lab view, suggests questions for that view, and its citations link to the slide, section or lab view they come from.
 29. **FR-29 Invitations held.** No investor invitation is sent until Phase 1 is on the preview and Ralph has done UAT. This is a launch gate, not a code requirement.
 
@@ -179,9 +185,12 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - `/member`: Overview, MLO proposition, Assessment, Scenario Lab, Service design, Transition, Business case, Meet.
     - `/legal`: the same skeleton with corporate content and no Firm-MSO.
     - Stages run Explore, Assess, Design, Agree, Transition.
-32. **FR-32 MLO Scenario Lab v2.**
-    - The member engine (law or corporate), with the five service categories and per-service schedules, and the self-directed alternative.
-    - Separate route bundles: no investor module or investor-only inputs on member routes or APIs.
+32. **FR-32 MLO Scenario Lab v3.**
+    - The member engine (law or corporate), with the five service categories, per-service transition and retirement schedules, and the self-directed alternative.
+    - New in v3: selected full-scope and activated annualized fees at exit, a year-one transition and overlap figure, and the monthly CSV.
+    - The selected full scope is hypothetical, not signed. Member-paid transition and overlap costs are not shown as Spaarke revenue.
+    - Member data is confidential to its engagement. Separate route bundles: no investor module, investor-only inputs or internal unit economics on member routes or APIs.
+    - v2 assumptions remain compatible.
 33. **FR-33 Transition planner.** Service-by-service start, ramp, retirement lag and implementation and overlap costs, using the playbooks; an approved plan becomes an implementation project.
 34. **FR-34 Business case versions.** Shared draft, then Spaarke reviewed, then proposed business case, then agreed baseline, which is immutable. Only designated people change review or approval status.
 
@@ -266,6 +275,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Fit | How does fit end? | A score at the end with fit name, description and next step, and a small edit button; never definitive or blocking (2026-12-08) | FR-24 |
 | Diligence | How does it open? | A formal phase that Spaarke activates (2026-12-08) | FR-25 |
 | Sharing alert | Wanted? | Yes (2026-12-08) | FR-08 |
+| Scenario Labs version | Which package? | v07 (Investor Lab v4, MLO Lab v3) replaces the earlier package (2026-12-08) | FR-11, FR-27, FR-32 |
 | Navigation and addresses | As proposed? | Yes: Thesis is deck, overview and founder; `/investor`, `/member`, `/legal`; small footer instead of the site header (2026-12-08) | FR-13, FR-20, FR-22, FR-31 |
 
 ## Assumptions
@@ -275,6 +285,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - **Transfer code lifetime:** 10 minutes, one use.
 - **Sharing alert threshold:** more than three devices, or two countries, within seven days.
 - **Avatars:** more than five participants show four circles and "+N".
+- **Deck figures:** the deck uses only figures from an approved assumption set (the v07 package's rule), so the financial reconciliation covers the deck and the labs together.
 - **Participants answer Fit individually;** the engagement shows each person's result, not a combined score.
 
 ## Unresolved Questions
@@ -282,6 +293,8 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - [ ] Who owns reconciling the lab figures with the financial model, and by when. Blocks: removing the unreconciled flag (not Phase 1 delivery).
 - [ ] The qualification fields and rules for prospects. Blocks: Phase 2 tasks.
 - [ ] Which diligence materials, and their approval. Blocks: Phase 1 UAT content, not code.
+- [ ] Which activation case (immediate, as in v06, or phased) the approved investor set uses. Blocks: the diligence disclosure text and the deck's figures, not code.
+- [ ] Which engagements, if any, see the dilution illustration. Blocks: nothing; it is off by default.
 
 ---
 
