@@ -83,6 +83,37 @@ export function recordPageView(): void {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(s));
 }
 
+/**
+ * The site path before the current one, kept per tab. document.referrer only
+ * describes the last full document load, so after client-side navigation it is
+ * missing or stale; this follows every route change instead (contact entry
+ * context, 2026-12-08).
+ */
+const ROUTE_KEY = "spaarke.route";
+
+type RouteTrail = { current?: string; previous?: string };
+
+export function recordRoute(path: string): void {
+  try {
+    const trail = JSON.parse(sessionStorage.getItem(ROUTE_KEY) ?? "{}") as RouteTrail;
+    // A reload of the same page keeps the page the visitor came from.
+    if (trail.current === path) return;
+    sessionStorage.setItem(ROUTE_KEY, JSON.stringify({ previous: trail.current, current: path }));
+  } catch {
+    // sessionStorage unavailable: no entry page is recorded.
+  }
+}
+
+/** The site path the visitor was on before this one, if any. */
+export function previousRoute(): string | undefined {
+  try {
+    const trail = JSON.parse(sessionStorage.getItem(ROUTE_KEY) ?? "{}") as RouteTrail;
+    return trail.previous || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function submissionProps(): Record<string, string | number> {
   const attr = readAttribution();
   const session = typeof window !== "undefined" ? getSession() : null;

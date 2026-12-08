@@ -5,7 +5,7 @@ import ReCAPTCHA from "react-google-recaptcha";
 import { Button } from "@/components/primitives";
 import { HoorayConfetti } from "@/components/HoorayConfetti";
 import InlineAlert from "@/components/InlineAlert";
-import { submissionProps } from "@/lib/attribution";
+import { previousRoute, submissionProps } from "@/lib/attribution";
 import { track } from "@/lib/analytics";
 import Link from "next/link";
 import {
@@ -27,16 +27,13 @@ function chosenAudience() {
   }
 }
 
-/** The site page the visitor came from, when they came from this site. */
+/**
+ * The site page the visitor came from. Read from the route trail that
+ * AttributionBootstrap keeps, not document.referrer, which only describes the
+ * last full page load and is missing or stale after client-side navigation.
+ */
 function referringPage() {
-  try {
-    if (!document.referrer) return undefined;
-    const ref = new URL(document.referrer);
-    if (ref.origin !== window.location.origin || ref.pathname === window.location.pathname) return undefined;
-    return cleanEntry(ref.pathname + ref.search);
-  } catch {
-    return undefined;
-  }
+  return cleanEntry(previousRoute());
 }
 
 // Single source of truth, shared with the server-side validator.
@@ -111,12 +108,15 @@ export default function ContactForm({
   recaptchaSiteKey,
   defaultReason = "",
   entryCta,
+  linkAudience,
   messagePlaceholder = "A few lines is plenty.",
   submitLabel = "Send message",
 }: {
   recaptchaSiteKey: string;
   defaultReason?: (typeof VALID_REASONS)[number] | "";
   entryCta?: string;
+  /** The `?audience=` on the link that opened the page; used when the visitor has not chosen one. */
+  linkAudience?: "firm" | "corporate";
   messagePlaceholder?: string;
   submitLabel?: string;
 }) {
@@ -194,7 +194,7 @@ export default function ContactForm({
           hp,
           captchaToken,
           attribution,
-          audience: chosenAudience(),
+          audience: chosenAudience() ?? linkAudience,
           entryCta: cleanEntry(entryCta),
           entryPage: referringPage(),
         }),
