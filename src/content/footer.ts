@@ -29,6 +29,11 @@ export type FooterContent = {
     wordmark: { src: string; alt: string };
     /** One short sentence under the wordmark. Anchors the footer. */
     positioning: string;
+    /**
+     * What the name means, the short version (owner, 2026-12-07). The long
+     * version is the "The name" section on /about.
+     */
+    nameMeaning: string;
   };
   columns: FooterColumn[];
   partnersPanel: FooterPartnersPanel;
@@ -44,6 +49,8 @@ export const footerContent: FooterContent = {
     },
     positioning:
       "Legal Operations Intelligence and managed legal operations for law firms and legal departments.",
+    nameMeaning:
+      "Inspired by two ancient Greek concepts, speírō (to sow) and arkhē (the first principle from which understanding emerges), Spaarke embodies the belief that intelligence is cultivated through knowledge, experience and innovation.",
   },
   columns: [
     {
