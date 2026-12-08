@@ -3,7 +3,7 @@ slug: features-are-not-a-product-syndication-company
 type: linkedin-post
 target: company
 byline: spaarke
-publish_date: TBD
+publish_date: 2026-12-07
 hashtags: [LegalOps, LegalTech, InHouseCounsel]
 format: article-syndication
 mode: standalone
