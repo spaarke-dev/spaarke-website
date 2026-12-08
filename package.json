@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "node scripts/check-copy-guard.mjs && node scripts/build-corpus-manifest.mjs --quiet && next dev",
-    "build": "node scripts/check-copy-guard.mjs && node scripts/build-corpus-manifest.mjs --quiet && next build",
-    "start": "next start",
+    "build": "node scripts/check-copy-guard.mjs && node scripts/build-corpus-manifest.mjs --quiet && next build && node scripts/copy-standalone-assets.mjs",
+    "start": "node .next/standalone/server.js",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:services": "node --import tsx --test src/components/services/calculator/model.test.ts src/components/services/estimate/model.test.ts src/components/services/estimate/dept-model.test.ts src/components/mlo/card-figures.test.ts",
