@@ -11,6 +11,7 @@ syndication_target:
   blog: features-are-not-a-product
   url: https://www.spaarke.com/why-spaarke/features-are-not-a-product
 hero_image: /articles/features-are-not-a-product/linkedin-1920x1080.png
+posted_url: https://www.linkedin.com/feed/update/urn:li:share:7535885125243305984/
 ---
 
 Legal teams are now building the software they need for themselves. A collection of features, however, is not a product.
