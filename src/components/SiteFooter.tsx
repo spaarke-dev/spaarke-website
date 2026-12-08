@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { footerContent } from "@/content/footer";
+import { footerNav, type NavText } from "@/content/nav";
+import { useAudienceMaybe } from "@/components/services/audience";
 import { SocialIcon } from "@/components/SocialIcons";
 import { track } from "@/lib/analytics";
 
@@ -11,37 +13,27 @@ function isLinkedIn(href: string): boolean {
 }
 
 export default function SiteFooter() {
-  // partnersPanel data is intentionally unused for now — the partners
-  // section was removed pending refreshed partner branding.
-  const { brand, columns, socialLinks, copyright } = footerContent;
+  const { brand, socialLinks, copyright } = footerContent;
   const fromPage = usePathname() ?? "/";
-
-  // Flatten the (currently single-column) Spaarke link list into a flat
-  // horizontal row for the footer-mid nav. If we add more sections
-  // later, this is the place to merge or split them.
-  const flatLinks = columns.flatMap((c) => c.links);
+  // The footer sits inside the site-wide provider, so the hook line follows
+  // the Law Firm | Corporate switch like the home hero does.
+  const audience = useAudienceMaybe() ?? "firm";
+  const text = (t: NavText) => (typeof t === "string" ? t : t[audience]);
 
   return (
     <footer className="bg-bg text-fg-mid">
-      <div className="px-[var(--spacing-shell-x)] py-12 md:py-14">
-        {/* Top row: brand block (left) | horizontal links (right).
-            Layout uses the .footer-row CSS class in globals.css
-            (auto / 1fr grid template at md+). The partners panel
-            previously sat in a third column; remove that comment if
-            it returns. */}
+      <div className="px-[var(--spacing-shell-x)] py-12 md:py-16">
+        {/* Brand block (left) and the link columns from the main navigation
+            (right); stacked on phones. */}
         <div className="footer-row">
-          {/* Brand block */}
           <div>
             <Link
               href="/"
               className="focus-visible:ring-spaarke-blue inline-block rounded-sm focus-visible:outline-none focus-visible:ring-2"
               aria-label={brand.wordmark.alt}
             >
-              {/* Plain <img> — Next/Image was rendering this SVG at its
-                  intrinsic 3832×1163 size on the footer, ignoring the
-                  className-based height cap. The header doesn't have
-                  this issue, but for a defensive fix in this surface we
-                  render the SVG via a vanilla img. */}
+              {/* Plain <img>: Next/Image rendered this SVG at its intrinsic
+                  3832×1163 size here, ignoring the height cap. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={brand.wordmark.src}
@@ -49,27 +41,15 @@ export default function SiteFooter() {
                 style={{ height: 32, width: "auto" }}
               />
             </Link>
-            {/* Render the positioning line with a break after the
-                em-dash for visual rhythm. The split tolerates any
-                positioning string that contains an em-dash; if the
-                copy ever changes to a single phrase, no change is
-                needed here. */}
-            <p className="text-fg-mid mt-3 max-w-xs text-sm leading-relaxed">
-              {(() => {
-                const idx = brand.positioning.indexOf("—");
-                if (idx === -1) return brand.positioning;
-                return (
-                  <>
-                    {brand.positioning.slice(0, idx + 1)}
-                    <br />
-                    {brand.positioning.slice(idx + 1).trim()}
-                  </>
-                );
-              })()}
+            {/* The home hero's lines (owner, 2026-12-07). */}
+            <p className="font-display text-fg mt-5 text-lg font-medium leading-snug tracking-[-0.01em]">
+              {brand.tagline.category}
+              <br />
+              <span className="text-fg-mid">{brand.tagline.hook[audience]}</span>
             </p>
-            {/* What the name means (owner, 2026-12-07); the long version is
-                on /about#the-name. */}
-            <p className="text-fg-low mt-3 max-w-xs text-xs leading-relaxed">
+            <p className="text-fg-mid mt-2 text-sm">{brand.tagline.audiences}</p>
+            {/* What the name means; the long version is on /about#the-name. */}
+            <p className="text-fg-low mt-5 text-xs leading-relaxed">
               {brand.nameMeaning}{" "}
               <Link
                 href="/about#the-name"
@@ -80,24 +60,27 @@ export default function SiteFooter() {
             </p>
           </div>
 
-          {/* Horizontal links — fill the middle 1fr column and spread
-              the links evenly. Layout via .footer-links in globals.css
-              (justify-content: space-around at md+). */}
-          <nav aria-label="Footer" className="md:pt-1">
-            <ul className="footer-links">
-              {flatLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue rounded-sm text-sm transition-colors focus-visible:outline-none focus-visible:ring-2"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <nav aria-label="Footer" className="footer-cols lg:pt-1">
+            {footerNav.map((col) => (
+              <div key={col.heading}>
+                <h2 className="font-mono-display text-fg-low text-[11px] uppercase tracking-[0.12em]">
+                  {col.heading}
+                </h2>
+                <ul className="mt-4 space-y-2.5">
+                  {col.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        href={link.href}
+                        className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue rounded-sm text-sm leading-snug transition-colors focus-visible:outline-none focus-visible:ring-2"
+                      >
+                        {text(link.label)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </nav>
-
         </div>
 
         {/* Bottom strip — copyright (left) + social icons (right). */}
