@@ -256,16 +256,12 @@ export function TrustPoints({ dark }: { dark?: boolean }) {
 /* Network intro (Part 8)                                              */
 /* ------------------------------------------------------------------ */
 
-/** The network body, plus the firm-only equity line. */
-export function NetworkIntro({ dark }: { dark?: boolean }) {
-  const { audience } = useAudience();
+/** The network body. The firm-only equity line came off on 2026-12-08. */
+export function NetworkIntro() {
   return (
     // A span: SectionHead renders the intro inside a <p>.
     <Flip as="span" className="block">
       <span className="block">{mloNetwork.body}</span>
-      {audience === "firm" ? (
-        <span className={cx("mt-4 block", dark ? "text-[rgba(255,255,255,0.86)]" : "text-fg")}>{mloNetwork.equity}</span>
-      ) : null}
     </Flip>
   );
 }

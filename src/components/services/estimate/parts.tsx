@@ -23,12 +23,12 @@ export type Fact = [value: string, text: string];
 export interface Objective {
   title: string;
   question: string;
-  /** Headline figure; left out for a card with no figures (the equity card). */
+  /** Headline figure; left out for a card with no figures (the terms card). */
   big?: string;
   cap?: string;
   facts?: Fact[];
   bullets?: string[];
-  /** A line pinned to the card's foot (the equity card's formula). */
+  /** A line pinned to the card's foot (the transition terms). */
   foot?: string;
 }
 
@@ -393,68 +393,6 @@ export function Assumptions({ items }: { items: [string, string][] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/**
- * How member equity value is calculated (round 2, row 7; "member" per the owner, 2026-11-22): the formula, the
- * two drivers, the footer and the source. A framework with no figures.
- */
-export function EquityCard({
-  id,
-  title,
-  caption,
-  formula,
-  drivers,
-  footer,
-  source,
-}: {
-  id: string;
-  title: string;
-  caption: string;
-  formula: string;
-  drivers: readonly { title: string; body: string }[];
-  footer: string;
-  source: { before: string; label: string; href: string; after: string };
-}) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="border-line scroll-mt-24 rounded-3xl border bg-white p-6 md:p-8">
-      <h3 id={`${id}-title`} className="font-display text-fg text-[21px] font-medium tracking-[-0.01em]">
-        {title}
-      </h3>
-      <p className={`${MUTED} mt-1.5 text-[14px] leading-relaxed`}>{caption}</p>
-      <p className="font-display mt-6 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#EBF2FF] px-5 py-5 text-center text-[clamp(18px,2.2vw,24px)] font-medium leading-snug tracking-[-0.01em] text-[#2B45A8] md:px-8">
-        {formula}
-      </p>
-      <ol className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-8">
-        {drivers.map((d, i) => (
-          <li key={d.title} className="grid grid-cols-[32px_1fr] gap-3">
-            <span
-              aria-hidden="true"
-              className="font-mono-display flex h-8 w-8 items-center justify-center rounded-full bg-[#5078DC] text-[13px] text-white"
-            >
-              {i + 1}
-            </span>
-            <p className={`${MUTED} text-[15px] leading-relaxed`}>
-              <b className="text-fg font-semibold">{d.title}</b> {d.body}
-            </p>
-          </li>
-        ))}
-      </ol>
-      <p className="text-fg border-line mt-6 border-t pt-5 text-[14px] leading-relaxed">{footer}</p>
-      <p className={`${MUTED} mt-3 text-[12.5px] leading-relaxed`}>
-        {source.before}{" "}
-        <a
-          href={source.href}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-[#3F5FD9] underline underline-offset-2 hover:no-underline"
-        >
-          {source.label}
-        </a>
-        {source.after}
-      </p>
-    </section>
   );
 }
 

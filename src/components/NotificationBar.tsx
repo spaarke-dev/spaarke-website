@@ -40,7 +40,7 @@ export default function NotificationBar() {
     <div className="bg-surface-2 border-line text-fg-mid relative border-b">
       <div className="px-[var(--spacing-shell-x)] py-2 text-center text-xs sm:text-sm">
         <Link
-          href={notificationBarContent.href}
+          href={notificationBarContent.href[audience]}
           className="text-fg underline-offset-4 hover:underline"
         >
           {notificationBarContent.text[audience]}

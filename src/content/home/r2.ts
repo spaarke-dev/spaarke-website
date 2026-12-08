@@ -129,7 +129,7 @@ export const whatIsSpaarke = {
     firm: [
       "Lower cost per unit of work, at a fixed or per-unit price.",
       "Larger-firm technology and AI, with no upfront technology implementation, under a long-term service agreement.",
-      "A lawyer-owned firm, with equity in Spaarke based on your contribution.",
+      "A firm that stays lawyer-owned, with partners back on the practice.",
     ],
     corporate: [
       "Routine legal work the business can handle itself, within rules legal sets.",
@@ -177,8 +177,8 @@ export const model = {
       title: "Let Spaarke run it",
       /** Corporate: no dedicated-entity statement (2026-12-03). */
       body: {
-        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
-        corporate: "Managed legal operations at a fixed or per-unit price, with no upfront investment.",
+        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, under a long-term service agreement.",
+        corporate: "Managed legal operations at a fixed or per-unit price, under a long-term service agreement.",
       },
       link: { label: "See Managed Legal Operations", href: "/services" },
       primary: true,

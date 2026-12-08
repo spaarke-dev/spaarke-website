@@ -40,23 +40,27 @@ export async function sendContactNotification(
 
   const reason = data.reason || "General";
   const timestamp = new Date().toISOString();
+  const audience = data.audience === "firm" ? "Law firm" : data.audience === "corporate" ? "Corporate" : "(not chosen)";
 
   const text = [
     `New website inquiry received at ${timestamp}`,
     "",
-    `Name:    ${data.name}`,
-    `Email:   ${data.email}`,
-    `Company: ${data.company || "(not provided)"}`,
-    `Reason:  ${reason}`,
+    `Name:     ${data.name}`,
+    `Email:    ${data.email}`,
+    `Company:  ${data.company || "(not provided)"}`,
+    `Reason:   ${reason}`,
+    `Audience: ${audience}`,
+    `From:     ${[data.entryCta, data.entryPage].filter(Boolean).join(" on ") || "(direct)"}`,
     "",
     "Message:",
-    data.message,
+    data.message || "(none; the reason above is the request)",
   ].join("\n");
 
   try {
     await sgMail.send({
       to,
       from,
+      replyTo: data.email,
       subject: `[Spaarke] New website inquiry - ${reason}`,
       text,
     });

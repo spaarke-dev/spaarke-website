@@ -7,14 +7,16 @@ import { money, num, pct } from "./format";
 import { Waterfall, type WaterfallGroup, type WaterfallStep } from "./Waterfall";
 import { FeeYears } from "./FeeYears";
 import { DETAILS_ANCHOR } from "./query";
-import { Assumptions, Card, CompareTable, DetailsHeading, EquityCard, Muted, Steps, type Row } from "./parts";
+import { TRANSITION_TERMS } from "@/content/mlo";
+import { Assumptions, Card, CompareTable, DetailsHeading, Muted, Steps, type Row } from "./parts";
 
 /**
  * Law firm "How the estimate works" (behind "See the details"), reworked to
  * the owner's value page change list (2026-11-22): where the savings come
  * from (the base case, then the capacity upside apart from it), the fee over
  * five years, today against with the MSO, the three steps and the
- * assumptions. No MSO profit share or equity figure. Every figure follows the
+ * assumptions. No MSO profit share and no member equity (off the public site
+ * since 2026-12-08); transition costs are left out and say so. Every figure follows the
  * inputs; the disclaimer sits with each numeric card (row 20).
  */
 export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
@@ -52,16 +54,7 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
   const howItWorks = [
     `About ${money(m.scope)} of back office, docketing, IT and finance moves to the MSO. Automation and a shared platform cut its running cost by about ${pct(inputs.efficiency)}, and the firm pays a fixed or per-unit fee, benchmarked to fair market value, about ${pct(m.feeDiscount)} below today’s cost.`,
     `Lawyers get back about ${pct(A.timeFreed)} of their time, or ${num(m.hoursPerLawyerFreed)} hours each a year. If the firm uses ${pct(inputs.redeploy)} of it for new matters and adds new client services, revenue could grow by about ${money(m.upsideRev)}. That is the optional capacity upside: an assumption, not a result.`,
-    <>
-      <p>{d.equityStep}</p>
-      {/* Round 2, row 6. */}
-      <a
-        href={`#${d.equityCard.id}`}
-        className="mt-1.5 inline-block font-medium text-[#3F5FD9] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
-      >
-        {d.equityStepLink} <span aria-hidden="true">↓</span>
-      </a>
-    </>,
+    d.transitionStep,
   ];
 
   // Rows 7, 8, 13, 14 and 21.
@@ -79,7 +72,7 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
       "MSO fee",
       `Fixed or per-unit, ${pct(m.feeDiscount)} below today’s cost in the first year and benchmarked to fair market value. It falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked every ${A.fmvReset} years. Never a share of legal fees.`,
     ],
-    ["Deployment", `Platform deployment and standard migration worth about ${pct(A.deployment)} of the MSO’s cost base, funded by Spaarke.`],
+    ["Transition costs", `Not included in these figures. Platform deployment and standard migration are planned at about ${pct(A.deployment)} of the MSO’s cost base. ${TRANSITION_TERMS}`],
     [
       "Freed lawyer time",
       `${pct(A.timeFreed)} of ${num(A.hoursPerLawyer)} working hours a year, or ${num(m.hoursPerLawyerFreed)} hours per lawyer. Basis: a planning figure for drafting, review and administrative work taken on by automation and AI, to be measured in the pilot.`,
@@ -97,7 +90,7 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
         <Card
           tight
           title={d.bridgeTitle}
-          caption={`Annual, for the whole firm. The base case is the lower fee alone: ${money(m.feeSaving)} a year, or ${money(m.feeSaving / P)} per partner. New matters and new client services are the optional capacity upside, an assumption about how freed time is used, not a result.`}
+          caption={`Annual and recurring once the work has moved, for the whole firm, before transition costs. The base case is the lower fee alone: ${money(m.feeSaving)} a year, or ${money(m.feeSaving / P)} per partner. New matters and new client services are the optional capacity upside, an assumption about how freed time is used, not a result.`}
           note={copy.note}
         >
           <div className="mt-8">
@@ -117,7 +110,7 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
         <Card
           tight
           title={d.feeTitle}
-          caption={`The fixed or per-unit fee against today’s cost of the work that moves, in today’s dollars. The fee falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked to fair market value every ${A.fmvReset} years. About ${money(m.fiveYearSaving)} saved over five years.`}
+          caption={`The fixed or per-unit fee against today’s cost of the work that moves, in today’s dollars. The fee falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked to fair market value every ${A.fmvReset} years. About ${money(m.fiveYearSaving)} saved over five years, before transition costs, which are agreed in the business case.`}
           note={copy.note}
         >
           <div className="px-3 sm:px-0">
@@ -139,9 +132,6 @@ export function EstimateDetails({ inputs }: { inputs: EstimateInputs }) {
             <Steps titles={d.steps} bodies={howItWorks} />
           </Card>
         </div>
-
-        {/* Round 2, row 8: after "How it works", before "Our assumptions". */}
-        <EquityCard {...d.equityCard} />
 
         <Card title={d.assumptionsTitle} caption={d.assumptionsCaption}>
           <Assumptions items={assumptions} />

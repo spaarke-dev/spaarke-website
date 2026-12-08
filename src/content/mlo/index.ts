@@ -11,7 +11,10 @@
  *  - The fee is fixed, per-unit or cost-plus, never a share of legal fees.
  *  - "No upfront technology implementation" always travels with "long-term
  *    service agreement"; the agreement length is never stated.
- *  - Equity is qualitative and firm only: no figures, formulas or valuations.
+ *  - No member equity on public pages (owner, 2026-12-08); it belongs in the
+ *    private engagement.
+ *  - Never "funded by Spaarke", "no upfront investment" or "upgrades at no
+ *    extra charge": use TRANSITION_TERMS.
  *  - Corporate copy has no dedicated-entity statement and no "lawyer-owned".
  * Run `npm run voice:lint -- src/content/mlo/index.ts` after editing.
  */
@@ -26,6 +29,13 @@ export const AI_TRAINING_LINE =
 
 /** Next to every estimate figure. */
 export const ESTIMATE_NOTE = "Illustrative estimate based on representative assumptions, not a forecast.";
+
+/**
+ * Who pays for the move (owner, 2026-12-08): never "funded by Spaarke", "no
+ * upfront investment" or "upgrades at no extra charge". The estimates leave
+ * transition costs out and say so.
+ */
+export const TRANSITION_TERMS = "Transition costs and funding arrangements are agreed in the business case.";
 
 export const CONTACT_MLO = "/contact?reason=mlo";
 
@@ -146,7 +156,7 @@ export const solves = {
       {
         pressure: "Running a business",
         how: "The operations team in your dedicated MSO runs finance and billing, IT and security, HR and vendors.",
-        get: "Partners practice law, and earn equity in Spaarke based on contribution.",
+        get: "Partners spend their time practicing law, not running the business.",
       },
     ],
     corporate: [
@@ -272,11 +282,12 @@ export const financialCard = {
   id: "financial-opportunity",
   eyebrow: "The financial opportunity",
   firm: {
-    title: "Lower cost to run the firm. More profit for your partners. A stake in the platform that runs it.",
+    title: "Lower cost to run the firm. More profit for your partners. Technology that keeps pace.",
     figure: (f: CardFigures) => `About ${f.perPartner} more profit per partner each year, from a lower fee alone.`,
-    support: (f: CardFigures) => `${f.annual} a year for the whole firm, and ${f.fiveYear} over five years.`,
+    support: (f: CardFigures) =>
+      `${f.annual} a year for the whole firm once the work has moved, and ${f.fiveYear} over five years, before transition costs.`,
     caption: (f: CardFigures) =>
-      `An illustrative firm with ${f.partners} partners, ${f.attorneys} other lawyers and ${f.revenue} in revenue. ${ESTIMATE_NOTE}`,
+      `An illustrative firm with ${f.partners} partners, ${f.attorneys} other lawyers and ${f.revenue} in revenue. ${ESTIMATE_NOTE} ${TRANSITION_TERMS}`,
     tableTitle: "Today versus with the MSO (annual, base case)",
     tableHead: { today: "Today", mso: "With the MSO" },
     tableRows: {
@@ -293,11 +304,11 @@ export const financialCard = {
       },
       {
         title: "More lawyer capacity.",
-        body: `About ${f.hoursPerLawyer} hours per lawyer a year are freed. Turning that time into new work is an optional upside, shown separately and off by default.`,
+        body: `About ${f.hoursPerLawyer} hours per lawyer a year are released. That is capacity, not a saving: turning it into new work is an optional upside, shown separately and off by default.`,
       },
       {
-        title: "Equity in Spaarke.",
-        body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement. You do not only cut cost: you own part of the platform your firm runs on.",
+        title: "Predictable cost.",
+        body: "A fixed or per-unit fee agreed in advance, benchmarked to fair market value and never a share of your legal fees.",
       },
     ],
     commitment:
@@ -339,9 +350,10 @@ export const financialCard = {
  * estimate's own objective text (title and question); card 3 is firm only.
  */
 export const valueCards = {
-  network: {
-    title: "Share in the network’s growth",
-    body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement. You do not only cut cost: you own part of the platform your firm runs on.",
+  /** 2026-12-08: in place of member equity, which is off the public site. */
+  terms: {
+    title: "Predictable cost",
+    body: "A fixed or per-unit fee agreed in advance, benchmarked to fair market value and never a share of your legal fees.",
   },
 };
 
@@ -444,8 +456,6 @@ export const trust = {
 export const mloNetwork = {
   title: "One operator. A network that gets stronger with every member.",
   body: "Methods that work across the network improve the platform for every member. Your own practices stay yours.",
-  /** Firm only. */
-  equity: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement.",
 };
 
 /** Added to the home page's AI platform block. */

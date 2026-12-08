@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Button, Shell, Slab } from "@/components/primitives";
 import ContactForm from "@/components/ContactForm";
 import { SocialIcon } from "@/components/SocialIcons";
-import { reasonFromKey } from "@/lib/contact";
+import { cleanEntry, reasonFromKey } from "@/lib/contact";
 
 export const dynamic = "force-dynamic";
 
@@ -47,9 +47,12 @@ const SPECTRAL_GRADIENT =
 export default async function Contact({
   searchParams,
 }: {
-  searchParams: Promise<{ reason?: string | string[] }>;
+  searchParams: Promise<{ reason?: string | string[]; from?: string | string[] }>;
 }) {
-  const defaultReason = reasonFromKey((await searchParams).reason);
+  const params = await searchParams;
+  const defaultReason = reasonFromKey(params.reason);
+  // The CTA that opened the page, e.g. `?from=notification-bar` (entry context).
+  const entryCta = cleanEntry(typeof params.from === "string" ? params.from : undefined);
   return (
     <Slab tone="light" className="relative overflow-hidden">
       {/* Back-glow — same radial-spotlight pattern as the platform
@@ -179,6 +182,7 @@ export default async function Contact({
             <ContactForm
               recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY ?? ""}
               defaultReason={defaultReason}
+              entryCta={entryCta}
             />
           </div>
         </div>

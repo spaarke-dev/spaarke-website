@@ -7,6 +7,7 @@ import { money, num, pct } from "./format";
 import { Waterfall, type WaterfallGroup, type WaterfallStep } from "./Waterfall";
 import { FeeYears } from "./FeeYears";
 import { DETAILS_ANCHOR } from "./query";
+import { TRANSITION_TERMS } from "@/content/mlo";
 import { Assumptions, Card, CompareTable, DetailsHeading, Muted, Steps, type Row } from "./parts";
 
 /**
@@ -44,8 +45,8 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
     { label: "Total cost of legal", today: money(m.budget), mso: money(m.total2), better: true, total: true },
     { label: "Saving", today: <Muted>-</Muted>, mso: `${money(m.saving)} (${pct(m.savingPct)})`, better: true },
     { label: "Outside counsel share", today: pct(m.outsideShare), mso: pct(m.outsideShare2), better: on },
-    { label: "Lawyer hours freed", today: <Muted>-</Muted>, mso: num(m.hoursFreed), better: true },
-    { label: "Capital invested", today: <Muted>-</Muted>, mso: "$0" },
+    // 2026-12-08: hours are capacity, not money; no capital promise.
+    { label: "Lawyer hours released (capacity)", today: <Muted>-</Muted>, mso: num(m.hoursFreed), better: true },
   ];
 
   const howItWorks = [
@@ -69,7 +70,7 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
       "MSO fee",
       `Fixed or per-unit, ${pct(m.feeDiscount)} below today’s cost of the services that move in the first year and benchmarked to fair market value. It falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked every ${A.fmvReset} years. Never a share of legal spend or savings.`,
     ],
-    ["Deployment", `Platform deployment and standard migration worth about ${pct(A.deployment)} of the MSO’s cost base, funded by Spaarke.`],
+    ["Transition costs", `Not included in these figures. Platform deployment and standard migration are planned at about ${pct(A.deployment)} of the MSO’s cost base. ${TRANSITION_TERMS}`],
     [
       "Freed lawyer time",
       `${pct(A.timeFreed)} of ${num(A.hoursPerLawyer)} working hours a year, or ${num(m.hoursPerLawyerFreed)} hours per lawyer. Basis: a planning figure for drafting, review and administrative work taken on by automation and AI, to be measured in the pilot.`,
@@ -88,7 +89,7 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
         <Card
           tight
           title={d.bridgeTitle}
-          caption={`Annual, for the whole department. The base case is the lower fee alone: ${money(m.feeSaving)} a year. Work brought in-house and routine matters sent to the MSO are the optional capacity upside, an assumption about how freed time and routine work are used, not a result.`}
+          caption={`Annual and recurring once the work has moved, for the whole department, before transition costs. The base case is the lower fee alone: ${money(m.feeSaving)} a year. Work brought in-house and routine matters sent to the MSO are the optional capacity upside, an assumption about how freed time and routine work are used, not a result.`}
           note={copy.note}
         >
           <div className="mt-8">
@@ -108,7 +109,7 @@ export function DeptDetails({ inputs }: { inputs: DeptInputs }) {
         <Card
           tight
           title={d.feeTitle}
-          caption={`The fixed or per-unit fee against today’s cost of the work that moves, in today’s dollars. The fee falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked to fair market value every ${A.fmvReset} years. About ${money(m.fiveYearSaving)} saved over five years.`}
+          caption={`The fixed or per-unit fee against today’s cost of the work that moves, in today’s dollars. The fee falls ${pct(inputs.glide, 1)} a year as productivity improves and is re-benchmarked to fair market value every ${A.fmvReset} years. About ${money(m.fiveYearSaving)} saved over five years, before transition costs, which are agreed in the business case.`}
           note={copy.note}
         >
           <div className="px-3 sm:px-0">
