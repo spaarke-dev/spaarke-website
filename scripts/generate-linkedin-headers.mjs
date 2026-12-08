@@ -20,13 +20,24 @@ const slugs = fs
   .filter((d) => fs.statSync(path.join(ARTICLES_DIR, d)).isDirectory())
   .sort();
 
+// The hero a post actually shows is the one its frontmatter names (a replaced
+// hero gets a versioned filename such as hero-v2.svg), so prefer that.
+const frontmatterHero = new Map();
+for (const f of fs.readdirSync('content/blog')) {
+  if (!f.endsWith('.mdx')) continue;
+  const m = fs.readFileSync(path.join('content/blog', f), 'utf8').match(/^heroImage:\s*"\/articles\/([^/]+)\/([^"]+)"/m);
+  if (m) frontmatterHero.set(m[1], m[2]);
+}
+
 let processed = 0;
 let skipped = 0;
 
 for (const slug of slugs) {
   const dir = path.join(ARTICLES_DIR, slug);
-  const svgPath = path.join(dir, 'hero.svg');
-  const jpgPath = path.join(dir, 'hero.jpg');
+  const named = frontmatterHero.get(slug);
+  const namedPath = named ? path.join(dir, named) : null;
+  const svgPath = namedPath && named.endsWith('.svg') && fs.existsSync(namedPath) ? namedPath : path.join(dir, 'hero.svg');
+  const jpgPath = namedPath && !named.endsWith('.svg') && fs.existsSync(namedPath) ? namedPath : path.join(dir, 'hero.jpg');
 
   let source;
   let outputExt;
@@ -49,7 +60,16 @@ for (const slug of slugs) {
   const outputPath = path.join(dir, `${OUTPUT_BASENAME}.${outputExt}`);
   const meta = await sharp(source).metadata();
 
-  let pipeline = sharp(source).resize(W, H, {
+  // Cut-paper heroes end with a full-canvas paper-grain layer. Noise defeats
+  // PNG compression (about 2 MB a file with it, 60 KB without), and the grain
+  // does not survive LinkedIn's recompression anyway, so leave it out here.
+  let input = source;
+  if (source.endsWith('.svg')) {
+    const svg = fs.readFileSync(source, 'utf8');
+    input = Buffer.from(svg.replace(/<rect[^>]*filter="url\(#grain\)"[^>]*\/>/g, ''));
+  }
+
+  let pipeline = sharp(input).resize(W, H, {
     fit: 'cover',
     position: 'center',
     background: NAVY_FALLBACK,

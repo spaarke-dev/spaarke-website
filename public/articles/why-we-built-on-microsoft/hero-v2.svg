@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">Why We Built on Microsoft (and Why It Matters for Legal)</title><desc id="hero-desc">Paper blocks in white, pale cyan, light violet, cyan and violet stack into a stepped pyramid on a wide navy base, topped by one block in the AI gradient.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.30"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.10"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1A1E2A" flood-opacity="0.16"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#1A1E2A" flood-opacity="0.18"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#1A1E2A" flood-opacity="0.20"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><rect x="340.0" y="640.0" width="920.0" height="84.0" rx="22" fill="#1A1E2A" filter="url(#l)"/><rect x="382.0" y="528.0" width="200.0" height="110.0" rx="16" fill="#FFFFFF" filter="url(#p)"/><rect x="594.0" y="528.0" width="200.0" height="110.0" rx="16" fill="#BFE8FD" filter="url(#p)"/><rect x="806.0" y="528.0" width="200.0" height="110.0" rx="16" fill="#FFFFFF" filter="url(#p)"/><rect x="1018.0" y="528.0" width="200.0" height="110.0" rx="16" fill="#BFE8FD" filter="url(#p)"/><rect x="488.0" y="406.0" width="200.0" height="110.0" rx="16" fill="#C4B8FF" filter="url(#p)"/><rect x="700.0" y="406.0" width="200.0" height="110.0" rx="16" fill="#FFFFFF" filter="url(#p)"/><rect x="912.0" y="406.0" width="200.0" height="110.0" rx="16" fill="#C4B8FF" filter="url(#p)"/><rect x="594.0" y="284.0" width="200.0" height="110.0" rx="16" fill="#36BDF7" filter="url(#p)"/><rect x="806.0" y="284.0" width="200.0" height="110.0" rx="16" fill="#7B5BFF" filter="url(#p)"/><circle cx="800.0" cy="217.0" r="190.0" fill="url(#glow)"/><rect x="700.0" y="162.0" width="200.0" height="110.0" rx="16" fill="url(#ai)" filter="url(#p)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

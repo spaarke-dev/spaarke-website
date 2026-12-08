@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">Institutional Knowledge Is Walking Out the Door</title><desc id="hero-desc">A tall stack of thin paper sheets in white, pale cyan and violet sits between two violet covers; one sheet in the AI gradient sticks out like a bookmark.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.30"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.10"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1A1E2A" flood-opacity="0.16"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#1A1E2A" flood-opacity="0.18"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#1A1E2A" flood-opacity="0.20"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><rect x="470.0" y="730.0" width="660.0" height="26.0" rx="10" fill="#7B5BFF" filter="url(#s)"/><rect x="469.0" y="708.0" width="659.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="488.0" y="686.0" width="653.0" height="18.0" rx="9" fill="#EAF7FE" filter="url(#s)"/><rect x="473.0" y="664.0" width="637.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="489.0" y="642.0" width="636.0" height="18.0" rx="9" fill="#BFE8FD" filter="url(#s)"/><rect x="475.0" y="620.0" width="624.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="487.0" y="598.0" width="648.0" height="18.0" rx="9" fill="#EEEAFF" filter="url(#s)"/><rect x="475.0" y="576.0" width="649.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="487.0" y="554.0" width="645.0" height="18.0" rx="9" fill="#EAF7FE" filter="url(#s)"/><circle cx="1180.0" cy="541.0" r="120.0" fill="url(#glow)"/><rect x="478.0" y="532.0" width="780.0" height="18.0" rx="9" fill="url(#ai)" filter="url(#s)"/><rect x="490.0" y="510.0" width="627.0" height="18.0" rx="9" fill="#BFE8FD" filter="url(#s)"/><rect x="474.0" y="488.0" width="634.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="493.0" y="466.0" width="640.0" height="18.0" rx="9" fill="#EEEAFF" filter="url(#s)"/><rect x="477.0" y="444.0" width="636.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="477.0" y="422.0" width="660.0" height="18.0" rx="9" fill="#EAF7FE" filter="url(#s)"/><rect x="486.0" y="400.0" width="653.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="470.0" y="378.0" width="630.0" height="18.0" rx="9" fill="#BFE8FD" filter="url(#s)"/><rect x="483.0" y="356.0" width="637.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="471.0" y="334.0" width="620.0" height="18.0" rx="9" fill="#EEEAFF" filter="url(#s)"/><rect x="486.0" y="312.0" width="624.0" height="18.0" rx="9" fill="#FFFFFF" filter="url(#s)"/><rect x="469.0" y="290.0" width="658.0" height="18.0" rx="9" fill="#EAF7FE" filter="url(#s)"/><rect x="470.0" y="260.0" width="660.0" height="26.0" rx="10" fill="#7B5BFF" filter="url(#s)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>
