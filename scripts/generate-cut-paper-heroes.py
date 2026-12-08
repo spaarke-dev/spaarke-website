@@ -537,6 +537,35 @@ def _():
     return scale("".join(out), 1.22, 800, 500)
 
 
+@hero("features-are-not-a-product",
+      "Loose paper pieces in white, cyan and light violet drift at odd angles on the left; on the right, pieces like "
+      "them sit fitted into a violet paper tray layered over a navy sheet, and one of the fitted pieces is in the AI "
+      "gradient.")
+def _():
+    loose = [(300, 230, 120, 84, -16, W), (470, 170, 92, 92, 12, CYL), (330, 420, 150, 70, 9, VIL),
+             (520, 330, 84, 120, -8, CY), (290, 600, 104, 104, 22, VIP), (480, 560, 130, 80, -20, W),
+             (600, 220, 70, 70, 28, VIL)]
+    out = []
+    for x, y, w, h, a, fl in loose:
+        out.append(rot(rr(x, y, w, h, 16, fl, "s"), a, x + w / 2, y + h / 2))
+    # the product: every piece seated in one tray, layered over a navy sheet
+    tx, ty, tw, th = 720, 210, 560, 480
+    out.append(rot(rr(tx + 40, ty + 30, tw, th, 34, NV, "l"), 4, tx + tw / 2, ty + th / 2))
+    out.append(rr(tx, ty, tw, th, 34, VI, "l"))
+    out.append(rr(tx + 26, ty + 26, tw - 52, th - 52, 22, "#6A4BEE", None))
+    cells = [(0, 0, 1, 1, W), (1, 0, 1, 1, CYL), (2, 0, 1, 2, VIP),
+             (0, 1, 2, 1, AI), (0, 2, 1, 1, CY), (1, 2, 2, 1, W)]
+    gx, gy, cw, ch, gap = tx + 46, ty + 46, 140, 117, 18
+    for c, r, sw, sh, fl in cells:
+        x, y = gx + c * (cw + gap), gy + r * (ch + gap)
+        w, h = sw * cw + (sw - 1) * gap, sh * ch + (sh - 1) * gap
+        if fl == AI:
+            out.append(glow(x + w / 2, y + h / 2, 170))
+        out.append(rr(x, y, w, h, 14, fl, "s"))
+    # shifted left so the square index crop (x 350..1250) keeps the whole tray
+    return f'<g transform="translate(-95 0)">{"".join(out)}</g>'
+
+
 # ------------------------------------------------------------------ output
 def titles():
     t = {}

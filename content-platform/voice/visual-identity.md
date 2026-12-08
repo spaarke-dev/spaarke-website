@@ -55,6 +55,14 @@ workflow.
   `hero-v2.svg`), because browsers and the CDN cache by URL. Then rerun
   `scripts/generate-linkedin-headers.mjs`, which leaves the grain out of
   the LinkedIn image to keep the PNG small.
+- **Exhibits inside an article** are light diagrams, not cut paper, and
+  follow `features-are-not-a-product/exhibit-4.svg`: a white card with a
+  faint border (`#0A0A0A` at 8%), nodes in `#EDF1FB` with a `#C9D6F5`
+  edge, interface blue `#5078DC` for the one element the exhibit is
+  about and for its arrows, navy `#1A1E2A` for a base or a heavy layer,
+  navy text on light fills and white text on blue or navy, and the
+  site's Inter Tight. Lines are solid. The dark navy and teal exhibits
+  were redrawn this way on 2026-12-08 as `exhibit-N-v2.svg`.
 
 ## 1. The visual we're building
 
