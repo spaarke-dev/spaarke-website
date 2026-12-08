@@ -22,6 +22,7 @@ import {
   readingTimeMinutes,
 } from "@/lib/blog";
 import { generateBlogPostMetadata, generateBlogJsonLd } from "@/lib/seo";
+import { articleNextStep } from "@/content/why-spaarke/interests";
 
 const siteUrl = process.env.SITE_URL ?? "https://www.spaarke.com";
 
@@ -91,6 +92,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
     .map((r) => r.post);
 
   const articleUrl = `${siteUrl}/why-spaarke/${slug}`;
+  const next = articleNextStep(slug, post.tags);
   const allTags = flattenTags(post.tags);
 
   // The entry card questions are read here rather than in the console, because
@@ -134,7 +136,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
                 {mdxContent}
               </div>
 
-              {/* Tags — small subtle row at the bottom */}
+              {/* Tags: small subtle row at the bottom */}
               {allTags.length > 0 && (
                 <div className="border-line mt-12 flex flex-wrap gap-2 border-t pt-8">
                   {allTags.map((tag) => (
@@ -148,7 +150,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
                 </div>
               )}
 
-              {/* Mobile/tablet share — only shown on screens < lg.
+              {/* Mobile/tablet share: only shown on screens < lg.
                   On lg+ the share lives in the sticky aside. */}
               <div className="mt-10 lg:hidden">
                 <ArticleShare url={articleUrl} title={post.title} />
@@ -157,18 +159,17 @@ export default async function WhySpaarkeArticle({ params }: Props) {
               {/* Related */}
               <ArticleRelated posts={related} />
 
-              {/* Footer CTA — single line, subtle */}
+              {/* Footer: one related next step for this article (2026-12-08),
+                  in place of the universal "Get access". */}
               <div className="border-line mt-16 flex flex-col items-start gap-3 border-t pt-10 md:flex-row md:items-center md:justify-between">
-                <p className="text-fg-mid text-sm">
-                  Want to see how it works?
-                </p>
-                <Button variant="primary" href="/access-request" arrow>
-                  Get access
+                <p className="text-fg-mid text-sm">{next.lead}</p>
+                <Button variant="primary" href={next.href} arrow>
+                  {next.label}
                 </Button>
               </div>
             </article>
 
-            {/* Right: TOC + Share — sticky together so both follow the scroll.
+            {/* Right: TOC + Share: sticky together so both follow the scroll.
                 Hidden < lg; on smaller screens the share row appears at the
                 bottom of the article instead. */}
             <aside className="hidden lg:block">

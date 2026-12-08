@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { Capabilities } from "@/components/sections/Capabilities";
+import { ProblemGroups, TaskProof } from "./TaskProof";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   capabilitiesHead,
@@ -458,7 +459,11 @@ export function PlatformModules() {
       title={capabilitiesHead.title}
       subtitle={capabilitiesHead.intro}
       capabilities={platformCapabilities[audience]}
-    />
+    >
+      {/* 2026-12-08: one task end to end, then the modules by problem, then the modules. */}
+      <TaskProof />
+      <ProblemGroups />
+    </Capabilities>
   );
 }
 
