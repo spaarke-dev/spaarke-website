@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 import { currentClaim, currentInvestor } from "@/lib/market/investor-session";
-import { actorFor, authorize, introductory } from "@/lib/engagement/authorize";
 import { createTransferCode } from "@/lib/engagement/transfer";
 import { emailDomain } from "@/lib/market/shared-inbox";
-import {
-  loadInvestorView,
-  type InvestorView,
-} from "@/lib/market/investor-page";
+import type { InvestorView } from "@/lib/market/investor-page";
 import { loadGraphFlow } from "@/lib/meet/graph-flow";
 import { investorWindowDays } from "@/lib/meet/config";
 import { getBookingsPageUrl } from "@/lib/bookings";
-import { ASK_PROVIDER_LABEL, ASK_PROVIDERS, askLink } from "@/lib/ask-ai";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
 import { InvestorSignIn } from "@/components/investor/InvestorSignIn";
 import { EmailLinkForm, RequestAccessForm, SignInFootnote } from "@/components/investor/SignInForms";
@@ -26,7 +21,6 @@ import {
   SectionTags,
   type SectionTag,
 } from "@/components/investor/SectionTags";
-import { AiPane } from "@/components/investor/AiPane";
 import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
 import { DeckViewer } from "@/components/investor/DeckViewer";
@@ -36,14 +30,11 @@ import { Markdown } from "@/components/investor/Markdown";
 import { SignOut } from "@/components/investor/SignOut";
 import { PhoneBar } from "@/components/investor/PhoneBar";
 import { ShareForm } from "@/components/investor/ShareForm";
-import { ChatPanel } from "@/components/investor/ChatPanel";
-import { ConnectorCard } from "@/components/investor/ConnectorCard";
 import { EmailMyLink } from "@/components/investor/EmailMyLink";
 import QRCode from "qrcode";
-import { headers } from "next/headers";
-import { siteBase } from "@/lib/market/investor-api";
-import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 import { homeHero } from "@/content/home/r2";
+import { investorWorkspace, type Shown } from "@/components/engagement/investor-workspace";
+import { connectorBase, hasAssistant, OwnAi } from "@/components/engagement/InvestorAssistant";
 
 export const dynamic = "force-dynamic";
 
@@ -60,40 +51,6 @@ const H2 = "font-display text-[28px] font-medium tracking-tight sm:text-[36px]";
 const SECTION = "scroll-mt-[calc(var(--site-h,88px)+72px)] pt-16";
 const NOT_YET =
   "text-fg-mid mt-6 rounded-2xl border border-dashed border-black/20 bg-white/60 p-6 text-[15px]";
-
-/** Which sections the page shows: each appears once its material exists (task 020). */
-type Shown = {
-  founder: boolean;
-  video: boolean;
-  overview: boolean;
-  round: boolean;
-  ai: boolean;
-  chat: boolean;
-};
-
-function shownSections(view: InvestorView): Shown {
-  const m = view.material;
-  const has = (t: string) => Boolean(t.trim());
-  return {
-    founder: view.hasVideo || has(m.bio.text),
-    video: view.hasVideo,
-    overview: has(m.overview.text) || view.hasDeck || Boolean(view.slides),
-    // At a glance, the full terms and the fit question go together.
-    round: has(m.summary.text) || has(m.memo.text),
-    ai:
-      has(m.overview.text) ||
-      has(m.bio.text) ||
-      has(m.memo.text) ||
-      has(m.qa.text),
-    // The chat needs material to answer from, and goes live with its privacy section (FR-19).
-    chat:
-      investorChatEnabled() &&
-      (has(m.overview.text) ||
-        has(m.memo.text) ||
-        has(m.qa.text) ||
-        has(m.deck_text.text)),
-  };
-}
 
 /** The section tags, for the sections this page shows, in the order they appear on it. */
 function sectionTags(shown: Shown): SectionTag[] {
@@ -260,19 +217,6 @@ async function BookSection({ view }: { view: InvestorView }) {
   );
 }
 
-
-/** The connector address with the member's own connector key (Engagement Method FR-07); null when turned off. */
-async function connectorUrl(view: InvestorView): Promise<string | null> {
-  return view.connectorKey ? `${await connectorBase()}/mcp/i/${view.connectorKey}` : null;
-}
-
-/** The host this page was asked for, so a preview environment's page gives its own connector address. */
-async function connectorBase(): Promise<string> {
-  return siteBase(
-    new Request("http://localhost/", { headers: await headers() }),
-  );
-}
-
 /**
  * "Open this page on another device" (investor raise FR-29). On a computer, a
  * QR code of the personal link: the phone's camera opens the page there,
@@ -315,47 +259,11 @@ async function OtherDevice({ view }: { view: InvestorView }) {
 }
 
 /**
- * The links that open the visitor's own assistant with the material, and the
- * personal connector. In the AI pane when the page's own chat is off; a
- * section of the page when the chat fills the pane.
- */
-async function OwnAi({ view, inPane }: { view: InvestorView; inPane: boolean }) {
-  return (
-    <div className={inPane ? "min-h-0 flex-1 overflow-y-auto overscroll-contain p-5" : "mt-6"}>
-      {inPane && (
-        <p className="text-fg-mid text-[15px] leading-relaxed">
-          Ask your own assistant about Spaarke. Each link opens it with a
-          prompt that reads the investor material, prepared for you.
-        </p>
-      )}
-      <div className={inPane ? "mt-4 flex flex-col gap-2.5" : "border-line rounded-2xl border bg-white p-6"}>
-        {!inPane && (
-          <h3 className="text-[17px] font-semibold">Ask your assistant</h3>
-        )}
-        <div className={inPane ? "flex flex-col gap-2.5" : "mt-4 flex flex-wrap gap-3"}>
-          {ASK_PROVIDERS.map((p) => (
-            <a
-              key={p}
-              href={askLink(p, "investor-page", view.key)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="border-line-strong inline-flex min-h-12 items-center justify-center rounded-full border px-6 text-sm font-medium hover:border-black"
-            >
-              Ask {ASK_PROVIDER_LABEL[p]}
-            </a>
-          ))}
-        </div>
-      </div>
-      <ConnectorCard url={await connectorUrl(view)} />
-    </div>
-  );
-}
-
-/**
  * The investor page (investor raise FR-01 to FR-12). Without a session it
  * shows the email-and-code form; with one, the member's own page: a progress
  * line, the section tags, At a glance, the founder, the overview, the fit
- * question, booking and sharing, with the AI pane open beside them.
+ * question, booking and sharing. The layout puts it in the workspace shell,
+ * with the AI pane beside it (Engagement Method FR-13).
  */
 export default async function InvestorPage({
   searchParams,
@@ -368,16 +276,15 @@ export default async function InvestorPage({
     if (claim) return <ClaimPage sharedEmail={claim.contact.email} />;
     return <SignInPage unknownLink={(await searchParams).link === "unknown"} />;
   }
-  // Every section on this page is introductory material of the member's program (Engagement Method FR-04).
-  const actor = await actorFor(access).catch(() => null);
-  if (!actor || !authorize(actor, "read", introductory(access))) {
-    return <SignInPage unknownLink={false} />;
-  }
+  // Every section on this page is introductory material of the member's
+  // program (Engagement Method FR-04); the check is in investorWorkspace,
+  // shared with the layout.
+  const ws = await investorWorkspace();
+  if (!ws) return <SignInPage unknownLink={false} />;
 
-  const view = await loadInvestorView(actor.access);
+  const { view, shown } = ws;
   const m = view.material;
   const disclaimer = m.disclaimer.text.trim();
-  const shown = shownSections(view);
   const summary = m.summary.text.trim();
   // The tagline's first line is the headline, the rest the line under it.
   // Without one, the home page's category and lead say what Spaarke is.
@@ -390,14 +297,14 @@ export default async function InvestorPage({
     : [homeHero.category, homeHero.lead];
   const taglineSub = taglineRest.join(" ");
   const memo = m.memo.text.trim();
-  const paneHasAi = shown.chat || shown.ai;
+  const paneHasAi = hasAssistant(shown);
 
   return (
-    <div data-tone="light" className="bg-[#f6f6f4] text-fg">
+    <>
       <HeaderOffset />
       <SessionRenew />
-      <div className="mx-auto flex max-w-[1480px] items-start gap-8 px-5 pb-32 sm:px-8 lg:pb-24 xl:gap-10 xl:px-12">
-        <div className="w-full min-w-0 flex-1">
+      <div className="pb-32 lg:pb-24">
+        <div className="w-full min-w-0">
           <div className="pt-12 pb-8 sm:pt-16">
             <p className="text-fg-mid text-[13px] font-semibold tracking-[0.08em] uppercase">
               {view.campaignName} · Your private page
@@ -621,20 +528,8 @@ export default async function InvestorPage({
             </p>
           </footer>
         </div>
-
-        {paneHasAi && (
-          <div className="contents" id="ask">
-            <AiPane title={shown.chat ? "Ask Spaarke AI" : "Ask your own AI"}>
-              {shown.chat ? (
-                <ChatPanel questions={view.questions} variant="pane" />
-              ) : (
-                <OwnAi view={view} inPane />
-              )}
-            </AiPane>
-          </div>
-        )}
       </div>
       <PhoneBar showAsk={paneHasAi} showBook />
-    </div>
+    </>
   );
 }

@@ -178,8 +178,14 @@ const authz = await import("@/lib/engagement/authorize");
     for (const c of calls) assert.ok(/action: "(read|write|share)"/.test(c) && /resource: /.test(c), `${dir} names its action and resource`);
   }
   const mcp = readFileSync(new URL("../src/lib/mcp/investor.ts", import.meta.url), "utf8");
+  // The page and the layout share one check, in investorWorkspace (task 010).
+  const ws = readFileSync(new URL("../src/components/engagement/investor-workspace.ts", import.meta.url), "utf8");
   const page = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
-  for (const [name, text] of [["connector", mcp], ["page", page]] as const) assert.ok(/authorize\(actor, "read", introductory\(/.test(text), `the ${name} asks authorize`);
+  assert.ok(/investorWorkspace\(\)/.test(page), "the page loads through investorWorkspace");
+  for (const [name, text] of [["connector", mcp], ["workspace", ws]] as const) assert.ok(/authorize\(actor, "read", introductory\(/.test(text), `the ${name} asks authorize`);
+  // The connector card shows the connector key, never the personal link's key (EM FR-07).
+  const assistant = readFileSync(new URL("../src/components/engagement/InvestorAssistant.tsx", import.meta.url), "utf8");
+  assert.ok(assistant.includes("view.connectorKey") && !/mcp\/i\/\$\{view\.key\}/.test(assistant), "the connector address uses the connector key");
   ok("every investor API route, the page and the connector go through the access check (EM task 003)");
 }
 

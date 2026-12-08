@@ -1,6 +1,16 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { SpaarkeMark } from "@/components/SpaarkeMark";
 
 const STORE = "inv-ai-pane";
@@ -9,6 +19,58 @@ export const OPEN_AI_EVENT = "investor:open-ai";
 const FOLD_EVENT = "investor:ai-fold";
 /** Where the pane sits beside the page instead of over it (Tailwind `lg`). */
 const WIDE = "(min-width: 1024px)";
+/** Where the default width grows (Tailwind `xl`). */
+const XL = "(min-width: 1280px)";
+
+const WIDTH_STORE = "inv-ai-pane-w";
+const WIDTH_EVENT = "investor:ai-width";
+const MIN_W = 320;
+const MAX_W = 720;
+/** One arrow key press. */
+const STEP = 24;
+
+/** The widest the pane may be in this window: it leaves the page at least half. */
+function maxWidth(): number {
+  return Math.max(MIN_W, Math.min(MAX_W, Math.round(window.innerWidth * 0.5)));
+}
+
+function clampWidth(w: number): number {
+  return Math.round(Math.min(maxWidth(), Math.max(MIN_W, w)));
+}
+
+/** The width the visitor chose, kept in this browser; null for the default. */
+function readWidth(): number | null {
+  try {
+    const v = Number(window.localStorage.getItem(WIDTH_STORE));
+    return Number.isFinite(v) && v >= MIN_W && v <= MAX_W ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeWidth(w: number) {
+  try {
+    window.localStorage.setItem(WIDTH_STORE, String(w));
+  } catch {
+    // Storage blocked: the event below still updates this visit.
+  }
+  window.dispatchEvent(new Event(WIDTH_EVENT));
+}
+
+function subscribeWidth(onChange: () => void) {
+  window.addEventListener(WIDTH_EVENT, onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    window.removeEventListener(WIDTH_EVENT, onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+function subscribeXl(onChange: () => void) {
+  const mq = window.matchMedia(XL);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
 
 /** Whether the visitor folded the pane, kept in this browser. */
 function readFolded(): boolean {
@@ -38,9 +100,10 @@ function subscribeFolded(onChange: () => void) {
 }
 
 /**
- * The AI pane on the investor page: Spaarke's AI assistant beside the content,
- * open from the start on a wide screen so a visitor uses it as they read. It
- * folds to a slim "Ask Spaarke AI" tab and remembers that. On a phone it
+ * The AI pane, the workspace's companion (Engagement Method FR-13): Spaarke's
+ * AI assistant beside the content, open from the start on a wide screen so a
+ * visitor uses it as they read. It folds to a slim "Ask Spaarke AI" tab and
+ * resizes from its left edge, and remembers both. On a phone it
  * opens full screen from the bottom bar or any link to #ask, and the close
  * button (or Escape) returns to the page where the reader left it.
  */
@@ -118,6 +181,55 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
 
   const setFolded = writeFolded;
 
+  // The width on a wide screen: the visitor's choice, kept in this browser, or
+  // the default for the screen. While dragging, the live width.
+  const stored = useSyncExternalStore(subscribeWidth, readWidth, () => null);
+  const xl = useSyncExternalStore(subscribeXl, () => window.matchMedia(XL).matches, () => false);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const width = dragging ?? stored;
+  const shownWidth = width ?? (xl ? 420 : 380);
+
+  function resizeBy(delta: number) {
+    writeWidth(clampWidth((pane.current?.offsetWidth ?? shownWidth) + delta));
+  }
+
+  function onResizeKey(e: ReactKeyboardEvent<HTMLDivElement>) {
+    // The pane is on the right, so Left widens it.
+    if (e.key === "ArrowLeft") resizeBy(STEP);
+    else if (e.key === "ArrowRight") resizeBy(-STEP);
+    else if (e.key === "Home") writeWidth(MIN_W);
+    else if (e.key === "End") writeWidth(maxWidth());
+    else return;
+    e.preventDefault();
+  }
+
+  function onResizeStart(e: ReactPointerEvent<HTMLDivElement>) {
+    if (e.button !== 0 || !pane.current) return;
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const startX = e.clientX;
+    const startW = pane.current.offsetWidth;
+    let last = startW;
+    handle.setPointerCapture(e.pointerId);
+    const previousSelect = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+    const move = (ev: PointerEvent) => {
+      last = clampWidth(startW + (startX - ev.clientX));
+      setDragging(last);
+    };
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+      document.body.style.userSelect = previousSelect;
+      if (last !== startW) writeWidth(last);
+      setDragging(null);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+
   // The top margin matches the sticky offset, so the pane starts where it rests
   // and does not jump 16px when the page begins to scroll.
   const desktopBox = "lg:sticky lg:mt-4 lg:top-[calc(var(--site-h,88px)+16px)] lg:h-[calc(100vh-var(--site-h,88px)-32px)]";
@@ -140,16 +252,46 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
         ref={pane}
         id={id}
         aria-label={title}
+        style={width ? ({ "--ai-w": `${width}px` } as CSSProperties) : undefined}
         className={[
           // dvh, not inset-0: the dynamic height shrinks when the phone's
           // keyboard opens, so the question box stays above it.
           phoneOpen ? "fixed inset-x-0 top-0 z-[60] flex h-[100dvh] pb-[env(safe-area-inset-bottom)] lg:pb-0" : "hidden",
           collapsed ? "lg:hidden" : "lg:flex",
           "flex-col overflow-hidden bg-white",
-          "lg:border-line lg:inset-auto lg:z-auto lg:w-[380px] lg:shrink-0 lg:rounded-2xl lg:border xl:w-[420px]",
+          "lg:border-line lg:inset-auto lg:z-auto lg:w-[min(var(--ai-w,380px),50vw)] lg:shrink-0 lg:rounded-2xl lg:border xl:w-[min(var(--ai-w,420px),50vw)]",
           desktopBox,
         ].join(" ")}
       >
+        {/* The left edge resizes the pane on a wide screen: drag it, or focus
+            it and use the arrow keys. The width is kept in this browser. */}
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize the AI pane"
+          aria-controls={id}
+          aria-valuemin={MIN_W}
+          aria-valuemax={MAX_W}
+          aria-valuenow={shownWidth}
+          tabIndex={0}
+          onPointerDown={onResizeStart}
+          onKeyDown={onResizeKey}
+          onDoubleClick={() => {
+            try {
+              window.localStorage.removeItem(WIDTH_STORE);
+            } catch {
+              // Storage blocked: nothing kept to clear.
+            }
+            window.dispatchEvent(new Event(WIDTH_EVENT));
+          }}
+          title="Drag to resize; double-click for the default width"
+          className="group absolute inset-y-0 left-0 z-10 hidden w-3 cursor-col-resize touch-none focus-visible:outline-none lg:block"
+        >
+          <span
+            aria-hidden="true"
+            className={`absolute inset-y-3 left-0.5 w-1 rounded-full transition-colors group-hover:bg-[#4060DC]/40 group-focus-visible:bg-[#4060DC] ${dragging ? "bg-[#4060DC]" : ""}`}
+          />
+        </div>
         <div className="border-line flex items-center gap-3 border-b px-5 py-3.5">
           <AiIcon />
           <p className="min-w-0 flex-1 text-[15px] font-semibold">{title}</p>
