@@ -1,0 +1,57 @@
+# Task index
+
+Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belongs to website-update-r3 (track B).
+
+## Phase 0: Foundations
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [001](001-contracts.md) | Contracts between tracks | none | not-started |
+| [002](002-engagement-records.md) | Engagement records and participants | 001 | not-started |
+| [003](003-access-check.md) | One access check | 002 | not-started |
+| [004](004-transfer-code-and-connector-key.md) | QR transfer code and connector key | 003 | not-started |
+| [005](005-sharing-alert-and-key-reset.md) | Sharing alert, key reset, UAT key rotated | 003 | not-started |
+| [006](006-content-approval.md) | Content approval | 003 | not-started |
+| [007](007-scenario-engines.md) | Scenario engines and lab components (website-update-r3) | 001 | not-started |
+| [008](008-assumption-sets-and-scenario-store.md) | Assumption sets and the scenario store | 003, 007 (stubbed until it lands) | not-started |
+| [009](009-engagement-check.md) | The engagement acceptance suite | 003 | not-started |
+| [010](010-workspace-shell.md) | Workspace shell with participant avatars | 003 | not-started |
+
+## Phase 1: Investor workspace
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [011](011-investor-navigation.md) | Investor navigation, Overview and Thesis | 010, 006 | not-started |
+| [012](012-fit-questionnaire.md) | Fit questionnaire, six questions | 011 | not-started |
+| [013](013-fit-score.md) | Fit score and its rules | 012 | not-started |
+| [014](014-diligence-and-dispositions.md) | Diligence activation and dispositions | 003, 006 | not-started |
+| [015](015-investor-lab.md) | Investor Lab v4 in the workspace | 007, 008, 011 | not-started |
+| [016](016-assistant-view-context.md) | Assistant aware of the view | 011 | not-started |
+| [017](017-phase-1-verification.md) | Privacy text, verification and UAT | 011, 012, 013, 014, 015, 016 | not-started |
+
+## Phase 2: Prospects (outline)
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [020](020-phase-2-spec.md) | Spec revision for Phase 2 | 017 | not-started |
+| [021](021-qualification.md) | Qualification and activation | 020 | not-started |
+| [022](022-member-corporate-workspaces.md) | Member and corporate workspaces | 020, 010 | not-started |
+| [023](023-mlo-lab.md) | MLO Lab v3 and the investor permission | 007, 008, 022 | not-started |
+| [024](024-transition-planner.md) | Transition planner | 023 | not-started |
+| [025](025-business-case-versions.md) | Business case versions | 023 | not-started |
+
+## Phase 3: Intelligence (outline)
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [030](030-phase-3-spec.md) | Spec revision for Phase 3 | Phase 2 exit gate | not-started |
+| [031](031-assistant-model-tools.md) | Assistant model tools | 030 | not-started |
+| [032](032-reviewed-scenarios.md) | Reviewed investor scenarios | 030 | not-started |
+| [033](033-internal-dashboard.md) | Internal dashboard | 030 | not-started |
+| [034](034-agreement-to-project.md) | Agreement to project | 030 | not-started |
+
+## Wrap-up
+
+| Task | Title | Depends on | Status |
+|---|---|---|---|
+| [090](090-project-wrap-up.md) | Project wrap-up | all | not-started |

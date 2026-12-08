@@ -1,6 +1,6 @@
 # Spaarke Engagement Method: AI Implementation Specification
 
-> **Status**: Draft for owner review
+> **Status**: Approved by Ralph, 2026-12-08
 > **Created**: 2026-12-08
 > **Source**: `design.md` (this folder); private source documents in `C:\code_files\spaarke-research\2026-12-engagement-method\source\`
 
