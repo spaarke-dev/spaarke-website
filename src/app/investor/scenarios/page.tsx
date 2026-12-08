@@ -51,7 +51,11 @@ export default async function ScenarioLabPage({ searchParams }: Props) {
           <ScenarioLab />
         </Shell>
       </section>
-      {view === "modal" && <ModalPreview />}
+      {view === "modal" && (
+        <ModalPreview copy={copy}>
+          <ScenarioLab />
+        </ModalPreview>
+      )}
     </>
   );
 }

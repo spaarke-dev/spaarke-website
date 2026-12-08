@@ -56,6 +56,7 @@ export function DataTable({
   rows,
   raw,
   file,
+  footer,
 }: {
   title: string;
   headers: string[];
@@ -63,6 +64,8 @@ export function DataTable({
   /** Unformatted values for the CSV; defaults to the displayed rows. */
   raw?: Cell[][];
   file?: string;
+  /** Shown under the table, e.g. a show-more toggle. */
+  footer?: ReactNode;
 }) {
   return (
     <Block
@@ -114,6 +117,7 @@ export function DataTable({
           </tbody>
         </table>
       </div>
+      {footer}
     </Block>
   );
 }
@@ -135,11 +139,14 @@ export function LineChart({
   labels,
   series,
   format = money,
+  axis = axisMoney,
 }: {
   title: string;
   labels: string[];
   series: { name: string; values: number[] }[];
   format?: (n: number) => string;
+  /** Axis tick labels; $K as "$2.5M" by default. */
+  axis?: (n: number) => string;
 }) {
   const id = useId();
   const svgRef = useRef<SVGSVGElement>(null);
@@ -194,7 +201,7 @@ export function LineChart({
                 strokeWidth={1}
               />
               <text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#6b6b6b">
-                {axisMoney(v)}
+                {axis(v)}
               </text>
             </g>
           ))}
@@ -284,4 +291,96 @@ export function BarList({ title, items }: { title: string; items: { label: strin
 
 export function Note({ children }: { children: ReactNode }) {
   return <p className="text-fg-low text-[13px] leading-relaxed">{children}</p>;
+}
+
+/** A numeric assumption: what the field controls take from a lab's views. */
+export type FieldSpec = { label: string; min: number; max: number; step: number; unit: string };
+
+function snap(field: FieldSpec, integer: boolean, raw: number): number {
+  const clamped = Math.min(field.max, Math.max(field.min, raw));
+  if (integer) return Math.round(clamped);
+  return Number(clamped.toFixed(4));
+}
+
+/** Typed text that is a number inside the field's range. */
+const inRange = (field: FieldSpec, text: string) => {
+  const n = Number(text);
+  return text.trim() !== "" && Number.isFinite(n) && n >= field.min && n <= field.max;
+};
+
+const unitLabel = (field: FieldSpec, n: number) =>
+  field.unit === "$K"
+    ? `$${n.toLocaleString("en-US")}K`
+    : field.unit === "$"
+      ? `$${n}`
+      : field.unit === "%"
+        ? `${n}%`
+        : field.unit
+          ? `${n} ${field.unit}`
+          : n.toLocaleString("en-US");
+
+/** A number box and a slider over one value, with the range shown underneath. */
+export function FieldControl({
+  field,
+  value,
+  integer = false,
+  onChange,
+}: {
+  field: FieldSpec;
+  value: number;
+  integer?: boolean;
+  onChange: (n: number) => void;
+}) {
+  const id = useId();
+  // While typing, keep the text as entered; commit when it parses inside the range, clamp on blur.
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = (text: string) => {
+    const n = Number(text);
+    if (text.trim() !== "" && Number.isFinite(n)) onChange(snap(field, integer, n));
+    setDraft(null);
+  };
+  return (
+    <div>
+      <label htmlFor={`${id}-n`} className="text-fg block text-[14px] font-medium leading-snug">
+        {field.label}
+      </label>
+      <div className="mt-1.5 flex items-center gap-2">
+        <input
+          id={`${id}-n`}
+          type="number"
+          inputMode="decimal"
+          min={field.min}
+          max={field.max}
+          step="any"
+          value={draft !== null && (Number(draft) === value || !inRange(field, draft)) ? draft : String(value)}
+          onChange={(e) => {
+            const text = e.currentTarget.value;
+            setDraft(text);
+            if (inRange(field, text)) onChange(snap(field, integer, Number(text)));
+          }}
+          onBlur={(e) => commit(e.currentTarget.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit(e.currentTarget.value);
+          }}
+          className="border-line-strong text-fg w-[112px] rounded-lg border bg-white px-2.5 py-1.5 text-[14px] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
+        />
+        {field.unit && <span className="text-fg-low text-[13px]">{field.unit}</span>}
+      </div>
+      <input
+        type="range"
+        aria-label={`${field.label} slider`}
+        aria-valuetext={unitLabel(field, value)}
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        value={value}
+        onChange={(e) => onChange(snap(field, integer, Number(e.currentTarget.value)))}
+        className="mt-2 w-full cursor-pointer accent-[#5078DC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2"
+      />
+      <div className="text-fg-low mt-0.5 flex justify-between text-[12px] tabular-nums" aria-hidden="true">
+        <span>{unitLabel(field, field.min)}</span>
+        <span>{unitLabel(field, field.max)}</span>
+      </div>
+    </div>
+  );
 }

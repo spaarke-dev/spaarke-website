@@ -16,7 +16,7 @@ import { InsightsProvider, usePageInsightsCount } from "./InsightsProvider";
  */
 
 /** Internal, sign-in and investor pages, where the public assistant has no place. */
-const HIDDEN = ["/admin", "/signin", "/access-request", "/v2-tokens-check", "/investor"];
+const HIDDEN = ["/admin", "/signin", "/access-request", "/v2-tokens-check", "/investor", "/member"];
 
 const noSubscribe = () => () => {};
 

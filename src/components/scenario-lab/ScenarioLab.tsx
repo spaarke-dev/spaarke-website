@@ -1,10 +1,11 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { FieldControl } from "./parts";
 import { applyPreset, defaults, INTEGER_KEYS, validate, type Inputs, type Preset } from "./model";
 import { downloadCsv } from "./format";
 import { Results } from "./Results";
-import { labCopy, views, type Field, type ViewId } from "./views";
+import { labCopy, views, type ViewId } from "./views";
 
 /**
  * The investor scenario lab v2: eight views over one set of shared
@@ -17,76 +18,6 @@ const pill =
   "min-h-10 rounded-full border px-4 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2";
 const pillOff = "border-line-strong text-fg bg-white hover:border-black";
 const pillOn = "border-[#0a0a0a] bg-[#0a0a0a] text-white";
-
-function snap(field: Field, raw: number): number {
-  const clamped = Math.min(field.max, Math.max(field.min, raw));
-  if (INTEGER_KEYS.includes(field.key)) return Math.round(clamped);
-  return Number(clamped.toFixed(4));
-}
-
-/** Typed text that is a number inside the field's range. */
-const inRange = (field: Field, text: string) => {
-  const n = Number(text);
-  return text.trim() !== "" && Number.isFinite(n) && n >= field.min && n <= field.max;
-};
-
-const unitLabel =(field: Field, n: number) =>
-  field.unit === "$K" ? `$${n.toLocaleString("en-US")}K` : field.unit === "$" ? `$${n}` : field.unit === "%" ? `${n}%` : field.unit ? `${n} ${field.unit}` : n.toLocaleString("en-US");
-
-function FieldControl({ field, value, onChange }: { field: Field; value: number; onChange: (n: number) => void }) {
-  const id = useId();
-  // While typing, keep the text as entered; commit when it parses inside the range, clamp on blur.
-  const [draft, setDraft] = useState<string | null>(null);
-  const commit = (text: string) => {
-    const n = Number(text);
-    if (text.trim() !== "" && Number.isFinite(n)) onChange(snap(field, n));
-    setDraft(null);
-  };
-  return (
-    <div>
-      <label htmlFor={`${id}-n`} className="text-fg block text-[14px] font-medium leading-snug">
-        {field.label}
-      </label>
-      <div className="mt-1.5 flex items-center gap-2">
-        <input
-          id={`${id}-n`}
-          type="number"
-          inputMode="decimal"
-          min={field.min}
-          max={field.max}
-          step="any"
-          value={draft !== null && (Number(draft) === value || !inRange(field, draft)) ? draft : String(value)}
-          onChange={(e) => {
-            const text = e.currentTarget.value;
-            setDraft(text);
-            if (inRange(field, text)) onChange(snap(field, Number(text)));
-          }}
-          onBlur={(e) => commit(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") commit(e.currentTarget.value);
-          }}
-          className="border-line-strong text-fg w-[112px] rounded-lg border bg-white px-2.5 py-1.5 text-[14px] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
-        />
-        {field.unit && <span className="text-fg-low text-[13px]">{field.unit}</span>}
-      </div>
-      <input
-        type="range"
-        aria-label={`${field.label} slider`}
-        aria-valuetext={unitLabel(field, value)}
-        min={field.min}
-        max={field.max}
-        step={field.step}
-        value={value}
-        onChange={(e) => onChange(snap(field, Number(e.currentTarget.value)))}
-        className="mt-2 w-full cursor-pointer accent-[#5078DC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2"
-      />
-      <div className="text-fg-low mt-0.5 flex justify-between text-[12px] tabular-nums" aria-hidden="true">
-        <span>{unitLabel(field, field.min)}</span>
-        <span>{unitLabel(field, field.max)}</span>
-      </div>
-    </div>
-  );
-}
 
 export function ScenarioLab() {
   const [active, setActive] = useState<ViewId>("member");
@@ -190,7 +121,13 @@ export function ScenarioLab() {
           <div id={fieldsId} className={`${showFields ? "" : "hidden"} lg:block`}>
             <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
               {view.fields.map((field) => (
-                <FieldControl key={field.key} field={field} value={a[field.key]} onChange={(n) => set({ [field.key]: n })} />
+                <FieldControl
+                  key={field.key}
+                  field={field}
+                  integer={INTEGER_KEYS.includes(field.key)}
+                  value={a[field.key]}
+                  onChange={(n) => set({ [field.key]: n })}
+                />
               ))}
             </div>
             <button

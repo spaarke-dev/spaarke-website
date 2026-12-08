@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { ScenarioLab } from "./ScenarioLab";
-import { labCopy as copy } from "./views";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+
+/** The page copy a lab modal needs. */
+export type LabCopy = { path: string; eyebrow: string; title: string; lede: string };
 
 /**
- * The scenario lab as a modal, opened in place like the MSO value estimate:
- * a native dialog (the page behind is inert, focus stays inside, Esc, the
- * close button or a click on the backdrop close it), full screen below
- * 900 px, with "Open as a page" linking to the page version. Nothing opens it
- * yet (owner, 2026-12-08: not surfaced on the investor page for now).
+ * A scenario lab (investor or member) as a modal, opened in place like the
+ * MSO value estimate: a native dialog (the page behind is inert, focus stays
+ * inside, Esc, the close button or a click on the backdrop close it), full
+ * screen below 900 px, with "Open as a page" linking to the page version.
+ * Nothing opens either lab's modal yet (owner, 2026-12-08: not surfaced).
  */
-export function ScenarioLabModal({ onClose }: { onClose: () => void }) {
+export function ScenarioLabModal({ copy, onClose, children }: { copy: LabCopy; onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function ScenarioLabModal({ onClose }: { onClose: () => void }) {
     <dialog
       ref={ref}
       data-tone="light"
-      aria-labelledby="scenario-lab-modal-title"
+      aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault();
         onClose();
@@ -41,7 +43,7 @@ export function ScenarioLabModal({ onClose }: { onClose: () => void }) {
     >
       <div className="flex h-full flex-col">
         <div className="border-line flex items-center justify-between gap-4 border-b bg-white px-5 py-3 md:px-8">
-          <p id="scenario-lab-modal-title" className="font-display text-fg text-[17px] font-medium">
+          <p id={titleId} className="font-display text-fg text-[17px] font-medium">
             {copy.eyebrow}
           </p>
           <div className="flex items-center gap-2">
@@ -70,7 +72,7 @@ export function ScenarioLabModal({ onClose }: { onClose: () => void }) {
           </h2>
           <p className="text-fg-mid mt-3 max-w-3xl text-[16px] leading-relaxed">{copy.lede}</p>
           <div className="mt-8">
-            <ScenarioLab />
+            {children}
           </div>
         </div>
       </div>
