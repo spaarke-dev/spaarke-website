@@ -6,7 +6,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [001](001-contracts.md) | Contracts between tracks | none | not-started |
+| [001](001-contracts.md) | Contracts between tracks | none | done (Track B ack pending) |
 | [002](002-engagement-records.md) | Engagement records and participants | 001 | not-started |
 | [003](003-access-check.md) | One access check | 002 | not-started |
 | [004](004-transfer-code-and-connector-key.md) | QR transfer code and connector key | 003 | not-started |

@@ -1,7 +1,7 @@
 # Task 001: Contracts between tracks
 
 **Phase:** 0 - Foundations
-**Status:** not-started
+**Status:** done (Track B acknowledgement pending)
 **Estimated:** 3 hours
 **Dependencies:** none
 **Tags:** typescript, architecture
