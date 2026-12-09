@@ -51,6 +51,7 @@ export async function sendContactNotification(
     `Reason:   ${reason}`,
     `Audience: ${audience}`,
     `From:     ${[data.entryCta, data.entryPage].filter(Boolean).join(" on ") || "(direct)"}`,
+    ...(data.entryNode ? [`Section:  ${data.entryNode}`] : []),
     "",
     "Message:",
     data.message || "(none; the reason above is the request)",

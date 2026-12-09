@@ -1,6 +1,6 @@
 import { TableClient } from "@azure/data-tables";
 import { randomBytes } from "crypto";
-import type { ContactFormData } from "@/lib/contact";
+import { qualificationOf, type ContactFormData } from "@/lib/contact";
 import type { Attribution } from "@/lib/attribution";
 import type { DesignPartnerApplication } from "@/lib/design-partners";
 
@@ -123,6 +123,9 @@ export async function saveContactSubmission(
       audience: data.audience ?? "",
       entry_cta: data.entryCta ?? "",
       entry_page: data.entryPage ?? "",
+      entry_node: data.entryNode ?? "",
+      // Qualification (revision brief, page 15): "requested" for a qualifying reason; review records the disposition.
+      qualification: qualificationOf(data.reason),
       ipHash,
       createdAt: now.toISOString(),
       entry_referrer: attribution?.entry_referrer ?? "",
