@@ -8,6 +8,7 @@ import { StageCard, type Stage } from "./StageCard";
 import { Footer } from "./Footer";
 import { AccountMenu, SecondaryActions, type SecondaryItem } from "./AccountMenu";
 import { Nav } from "./Nav";
+import { StickyBar } from "./StickyBar";
 
 export type ShellProps = {
   type: ProgramType;
@@ -49,8 +50,14 @@ const HIDE_PUBLIC_CHROME = [
   "body:has([data-private-frame]) #main-content ~ footer",
 ].join(",") + "{display:none!important}";
 
-/** The frame's sticky parts sit at the top of the window: there is no site header above them. */
+/** Without a top bar held at the top, the frame's sticky parts sit at the top of the window. */
 const NO_SITE_HEADER = { "--site-h": "0px" } as CSSProperties;
+
+/**
+ * The workspace's sticky top bar is 65px tall; StickyBar measures it once the
+ * page runs, so the page's sticky parts rest under it from the first paint.
+ */
+const BAR_HEIGHT = { "--site-h": "65px" } as CSSProperties;
 
 function Mark({ home }: { home: string }) {
   return (
@@ -107,11 +114,11 @@ export function PrivateFrame({ home, children }: { home: string; children: React
 export function Shell({ type, engagementName, participants, stage, stageCard, nav, secondary, assistant, children }: ShellProps) {
   const home = HOME[type];
   return (
-    <div data-private-frame data-tone="light" style={NO_SITE_HEADER} className="text-fg flex flex-1 flex-col bg-[#f6f6f4]">
+    <div data-private-frame data-tone="light" style={BAR_HEIGHT} className="text-fg flex flex-1 flex-col bg-[#f6f6f4]">
       <style href="engagement-private-chrome" precedence="default">
         {HIDE_PUBLIC_CHROME}
       </style>
-      <div className="border-line border-b bg-white/70">
+      <StickyBar className="border-line sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-[1480px] items-center gap-3 px-5 py-3 sm:gap-4 sm:px-8 xl:px-12">
           <Mark home={home} />
           <span aria-hidden="true" className="bg-line hidden h-6 w-px sm:block" />
@@ -126,7 +133,7 @@ export function Shell({ type, engagementName, participants, stage, stageCard, na
           </div>
         </div>
         <Nav items={nav} home={home} />
-      </div>
+      </StickyBar>
       <div className="mx-auto flex w-full max-w-[1480px] flex-1 items-start gap-8 px-5 sm:px-8 xl:gap-10 xl:px-12">
         <div className="min-w-0 flex-1">
           {(stageCard || stage) && <div className="pt-6">{stageCard ?? (stage && <StageCard stage={stage} />)}</div>}
