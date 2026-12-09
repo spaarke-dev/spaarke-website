@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NavMenu as NavMenuData, NavMenuItem, NavText } from "@/content/nav";
-import { useAudienceMaybe, useAudienceSetter } from "@/components/services/audience";
+import { AudienceSwitch, useAudienceMaybe, useAudienceSetter } from "@/components/services/audience";
 
 /** Text in the visitor's terms (Law Firm | Corporate switch; law firm by default). */
 function useText(): (t: NavText | undefined) => string {
@@ -81,29 +81,26 @@ export function NavMenuPanel({
           gridTemplateColumns: `minmax(0,240px) repeat(${cols}, minmax(0,1fr))`,
         }}
       >
-        <ItemLink
-          item={menu.overview}
-          onNavigate={onNavigate}
-          className="group flex cursor-pointer flex-col justify-between gap-6 rounded-xl border border-transparent bg-[rgba(80,120,220,0.14)] p-5 transition-colors hover:border-[rgba(138,166,238,0.55)] hover:bg-[rgba(80,120,220,0.26)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-spaarke-blue"
-        >
-          <span>
-            <span className="font-display text-fg block text-lg font-medium group-hover:text-white">
+        {/* The overview card: the whole card opens the page (a link stretched
+            over it), and the Law Firm | Corporate switch sits on top of it at
+            the foot, in place of "View the page" (owner, 2026-12-08). */}
+        <div className="group relative flex flex-col justify-between gap-6 rounded-xl border border-transparent bg-[rgba(80,120,220,0.14)] p-5 transition-colors has-[a:hover]:border-[rgba(138,166,238,0.55)] has-[a:hover]:bg-[rgba(80,120,220,0.26)]">
+          <ItemLink
+            item={menu.overview}
+            onNavigate={onNavigate}
+            className="block rounded-xl after:absolute after:inset-0 after:rounded-xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-spaarke-blue"
+          >
+            <span className="font-display text-fg block text-lg font-medium group-has-[a:hover]:text-white">
               {text(menu.overview.label)}
             </span>
             <span className="text-fg-mid mt-2 block text-sm leading-relaxed">
               {text(menu.overview.description)}
             </span>
-          </span>
-          <span className="inline-flex items-center gap-2 text-sm font-medium text-[#a9bff3] group-hover:underline">
-            View the page
-            <span
-              aria-hidden="true"
-              className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1"
-            >
-              →
-            </span>
-          </span>
-        </ItemLink>
+          </ItemLink>
+          <div className="relative z-10 flex justify-center">
+            <AudienceSwitch label="View the site as" />
+          </div>
+        </div>
 
         {menu.groups.map((g) => (
           <div key={g.title} className="px-2 py-3">

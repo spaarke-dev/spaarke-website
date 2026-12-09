@@ -153,6 +153,80 @@ export const whatIsSpaarke = {
 };
 
 /**
+ * Threat and response (owner, 2026-12-08). Law firm view of the "What is
+ * Spaarke" section: three threats on the left, Spaarke's response to each on
+ * the right. Figures checked 2026-12-08: KPMG General Counsel Outlook (nearly
+ * 500 GCs, reported by Non-Billable); ACC and Everlaw, 2025 (also in
+ * src/content/mlo whyCare); Crosby $60M Series B (March 2026) plus Manifest
+ * OS $60M Series A (April 2026).
+ */
+export type Threat = {
+  label: string;
+  title: string;
+  stat: string;
+  detail: string;
+  effect: string;
+  sources: { label: string; url?: string }[];
+};
+export type Response = { label: string; title: string; body: string; link: { label: string; href: string } };
+
+export const threatResponse = {
+  title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
+  intro: "Three converging forces are redefining the traditional economics of legal services.",
+  threats: [
+    {
+      label: "Threat 1",
+      title: "Clients challenge the billable hour",
+      stat: "87%",
+      detail: "of general counsel favor value- or outcome-based pricing over hourly billing",
+      effect: "Margin compression",
+      sources: [
+        { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
+      ],
+    },
+    {
+      label: "Threat 2",
+      title: "Clients bring legal work in-house",
+      stat: "64%",
+      detail: "of in-house teams expect to rely less on outside counsel because of generative AI",
+      effect: "Revenue displacement",
+      sources: [{ label: "ACC and Everlaw, 2025" }],
+    },
+    {
+      label: "Threat 3",
+      title: "AI-native firms reset the economics",
+      stat: "$120M",
+      detail: "raised in two 2026 rounds by Crosby and Manifest, which deliver AI-enabled legal services",
+      effect: "Competitive disruption",
+      sources: [
+        { label: "Crosby, March 2026", url: "https://www.law360.com/pulse/articles/2460033" },
+        { label: "Manifest, April 2026", url: "https://www.businesswire.com/news/home/20260427884891/en/" },
+      ],
+    },
+  ] satisfies Threat[],
+  responses: [
+    {
+      label: "Response 1",
+      title: "Change your cost of delivery.",
+      body: "Lower unit costs. Greater pricing flexibility. Stronger profitability.",
+      link: { label: "Explore your firm’s economics", href: "#financial-opportunity" },
+    },
+    {
+      label: "Response 2",
+      title: "Compete for the work that remains.",
+      body: "Faster delivery. Greater value. More competitive service economics.",
+      link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
+    },
+    {
+      label: "Response 3",
+      title: "Operate like an AI-native firm.",
+      body: "Proprietary technology. Legal engineering. Dedicated operating resources.",
+      link: { label: "Explore Managed Legal Operations", href: "/services" },
+    },
+  ] satisfies Response[],
+};
+
+/**
  * The model block (2026-12-03): copy from src/content/mlo (mloModel). Kept
  * here: the pillars, shown under "How Spaarke solves it" and renamed
  * Technology, People and process, Structure, and the two ways to work with
