@@ -40,29 +40,50 @@ MG, OR = "#FF4DCB", "#FF8A1F"                    # magenta, orange (in the gradi
 NV = "#1A1E2A"                                   # navy
 AI = "url(#ai)"                                  # the focal piece
 
-DEFS = f"""<defs>
+# Dark versions: the pale papers become deep tints of the same hues, white
+# becomes a slate sheet and navy lifts so it still reads on the navy ground.
+# Cyan, violet and the AI gradient stay as they are.
+DARK_MAP = {W: "#2B3145", CYP: "#1C3346", VIP: "#282346", CYL: "#24587A", VIL: "#4B3FA0", NV: "#343B52"}
+# The featured slides on /why-spaarke sit on a dark slab and use these.
+DARK_SLUGS = {"welcome-to-spaarke", "why-we-built-on-microsoft", "what-is-legal-operations-intelligence",
+              "the-spaarke-method", "managing-legal-operations"}
+
+def make_defs(dark=False):
+    """Shared defs. The dark set puts the paper on a navy ground for the dark
+    featured carousel on /why-spaarke: deeper shadows, a light grain and a
+    slightly brighter glow."""
+    c0, c1 = ("#1A1E2A", "#12141B") if dark else ("#FAFAF8", "#EEEEE9")
+    sh, so = ("#000000", 2.6) if dark else (NV, 1.0)
+    g0, g1 = (0.42, 0.16) if dark else (0.30, 0.10)
+    grain = ("0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0" if dark
+             else "0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0")
+    return f"""<defs>
 <linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
-  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+  <stop offset="0%" stop-color="{c0}"/><stop offset="100%" stop-color="{c1}"/>
 </linearGradient>
 <linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
   <stop offset="0%" stop-color="{CY}"/><stop offset="35%" stop-color="{VI}"/>
   <stop offset="70%" stop-color="{MG}"/><stop offset="100%" stop-color="{OR}"/>
 </linearGradient>
-<radialGradient id="glow"><stop offset="0%" stop-color="{MG}" stop-opacity="0.30"/><stop offset="55%" stop-color="{VI}" stop-opacity="0.10"/><stop offset="100%" stop-color="{VI}" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="{MG}" stop-opacity="{g0:.2f}"/><stop offset="55%" stop-color="{VI}" stop-opacity="{g1:.2f}"/><stop offset="100%" stop-color="{VI}" stop-opacity="0"/></radialGradient>
 <filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
-  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="{NV}" flood-opacity="0.16"/>
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="{sh}" flood-opacity="{0.16 * so:.2f}"/>
 </filter>
 <filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
-  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="{NV}" flood-opacity="0.18"/>
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="{sh}" flood-opacity="{0.18 * so:.2f}"/>
 </filter>
 <filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
-  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="{NV}" flood-opacity="0.20"/>
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="{sh}" flood-opacity="{0.20 * so:.2f}"/>
 </filter>
 <filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
   <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
-  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+  <feColorMatrix in="n" type="matrix" values="{grain}"/>
 </filter>
 </defs>"""
+
+
+DEFS = make_defs()
+DEFS_DARK = make_defs(dark=True)
 
 
 # ------------------------------------------------------------------ helpers
@@ -127,9 +148,11 @@ def sector(cx, cy, r0, r1, a0, a1):
 HEROES = {}
 
 
-def hero(slug, desc):
+def hero(slug, desc, name=OUT_NAME):
+    """name: the output file. A hero redrawn after hero-v2 takes the next
+    version (hero-v3.svg) so caches do not serve the old drawing."""
     def deco(fn):
-        HEROES[slug] = (fn, desc)
+        HEROES[slug] = (fn, desc, name)
         return fn
     return deco
 
@@ -381,15 +404,44 @@ def _():
     return "".join(out)
 
 
+def field_curve(y0, amp, freq, phase, tilt, off=0.0):
+    """Points along a rolling field's top edge, lowered by off."""
+    pts = []
+    for x in range(-40, 1681, 40):
+        y = y0 + off + tilt * (x - 800) / 800 + amp * math.sin(x / 1600 * 2 * math.pi * freq + phase)
+        pts.append((x, y))
+    return pts
+
+
+def field(y0, amp, freq, phase, tilt):
+    pts = field_curve(y0, amp, freq, phase, tilt)
+    return "M -40 960 " + " ".join(f"L {x} {y:.1f}" for x, y in pts) + " L 1680 960 Z"
+
+
+def furrow(y0, amp, freq, phase, tilt, off, t):
+    """A thin band that follows the field's curve, off below its edge."""
+    top = field_curve(y0, amp, freq, phase, tilt, off)
+    bot = field_curve(y0, amp, freq, phase, tilt, off + t)[::-1]
+    return "M " + " L ".join(f"{x} {y:.1f}" for x, y in top + bot) + " Z"
+
+
 @hero("welcome-to-spaarke",
-      "Two large paper panels, violet on the left and pale cyan on the right, part like opening doors, revealing a "
-      "disc in the AI gradient in the gap between them.")
+      "A sun in the AI gradient rises over rolling fields of cut paper, light violet, cyan, violet and navy, each "
+      "striped with furrows, with rings of pale paper spreading behind it like the first light of morning.",
+      name="hero-v3.svg")
 def _():
-    out = [glow(800, 450, 300), circ(800, 450, 112, AI, "s"),
-           pth("M -60 -40 L 690 -40 C 716 200, 664 700, 700 940 L -60 940 Z", VIL, "p"),
-           pth("M 1660 -40 L 910 -40 C 884 200, 936 700, 900 940 L 1660 940 Z", CYP, "p"),
-           pth("M -60 -40 L 600 -40 C 626 220, 574 680, 610 940 L -60 940 Z", VI, "l"),
-           pth("M 1660 -40 L 1000 -40 C 974 220, 1026 680, 990 940 L 1660 940 Z", CY, "l")]
+    out = [circ(800, 520, 360, VIP, "p"), circ(800, 520, 270, CYP, "p"), circ(800, 520, 200, W, "s"),
+           glow(800, 500, 260), circ(800, 520, 150, AI, "s")]
+    layers = [  # y0, amp, freq, phase, tilt, field, furrows, shadow
+        (540, 20, 1.3, 0.4, -24, VIL, VIP, "p"),
+        (630, 30, 1.1, 2.1, 34, CY, CYL, "p"),
+        (720, 26, 0.9, 3.7, -38, VI, VIL, "l"),
+        (815, 22, 1.2, 5.1, 22, NV, VI, "l"),
+    ]
+    for y0, amp, fq, ph, tl, fill, fur, sh in layers:
+        out.append(pth(field(y0, amp, fq, ph, tl), fill, sh))
+        for off in (24, 46, 68):
+            out.append(pth(furrow(y0, amp, fq, ph, tl, off, 7), fur, None))
     return "".join(out)
 
 
@@ -585,26 +637,41 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
+def to_dark(body):
+    for light, dark in DARK_MAP.items():
+        body = body.replace(f'fill="{light}"', f'fill="{dark}"')
+    return body
+
+
+def write(slug, name, ttl, desc, body, defs):
+    svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
+           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" '
+           'role="img" aria-labelledby="hero-title hero-desc">'
+           f'<title id="hero-title">{esc(ttl)}</title><desc id="hero-desc">{esc(desc)}</desc>{defs}'
+           '<rect width="1600" height="900" fill="url(#canvas)"/>'
+           f'{body}<rect width="1600" height="900" filter="url(#grain)"/></svg>\n')
+    out = os.path.join(ROOT, "public", "articles", slug, name)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    open(out, "w", encoding="utf-8", newline="\n").write(svg)
+
+
 def main():
     filt = sys.argv[1] if len(sys.argv) > 1 else ""
     names = titles()
     n = 0
-    for slug, (fn, desc) in HEROES.items():
+    for slug, (fn, desc, name) in HEROES.items():
         if filt and filt not in slug:
             continue
         ttl = names.get(slug, slug)
         assert chr(0x2014) not in desc, slug  # no em dashes in the description we write
         body = fn()
-        svg = ('<?xml version="1.0" encoding="UTF-8"?>\n'
-               '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" '
-               'role="img" aria-labelledby="hero-title hero-desc">'
-               f'<title id="hero-title">{esc(ttl)}</title><desc id="hero-desc">{esc(desc)}</desc>{DEFS}'
-               '<rect width="1600" height="900" fill="url(#canvas)"/>'
-               f'{body}<rect width="1600" height="900" filter="url(#grain)"/></svg>\n')
-        out = os.path.join(ROOT, "public", "articles", slug, OUT_NAME)
-        os.makedirs(os.path.dirname(out), exist_ok=True)
-        open(out, "w", encoding="utf-8", newline="\n").write(svg)
+        write(slug, name, ttl, desc, body, DEFS)
         n += 1
+        if slug in DARK_SLUGS:
+            # hero-v2.svg -> hero-v2-dark.svg; same drawing on a navy ground
+            write(slug, name.replace(".svg", "-dark.svg"), ttl, desc + " Shown on a dark navy ground.",
+                  to_dark(body), DEFS_DARK)
+            n += 1
     print(f"wrote {n} heroes")
 
 

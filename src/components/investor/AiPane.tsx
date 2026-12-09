@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { SpaarkeMark } from "@/components/SpaarkeMark";
+import { AiIcon } from "@/components/AiIcon";
+
+export { AiIcon };
 
 const STORE = "inv-ai-pane";
 /** Other parts of the page (the phone bar, a link to #ask) open the pane with this event. */
@@ -40,7 +42,7 @@ function subscribeFolded(onChange: () => void) {
 /**
  * The AI pane on the investor page: Spaarke's AI assistant beside the content,
  * open from the start on a wide screen so a visitor uses it as they read. It
- * folds to a slim "Ask Spaarke AI" tab and remembers that. On a phone it
+ * folds to a slim "Ask Spaarke" tab and remembers that. On a phone it
  * opens full screen from the bottom bar or any link to #ask, and the close
  * button (or Escape) returns to the page where the reader left it.
  */
@@ -180,15 +182,5 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </aside>
     </>
-  );
-}
-
-/** The site's AI icon: the Spaarke mark on a black rounded square, as on the article assistant. */
-export function AiIcon({ size = "md" }: { size?: "sm" | "md" }) {
-  const box = size === "sm" ? "h-7 w-7 rounded-lg" : "h-9 w-9 rounded-xl";
-  return (
-    <span className={`flex shrink-0 items-center justify-center bg-black ring-1 ring-white/15 ${box}`} aria-hidden="true">
-      <SpaarkeMark className={size === "sm" ? "h-auto w-[18px]" : "h-auto w-[22px]"} />
-    </span>
   );
 }

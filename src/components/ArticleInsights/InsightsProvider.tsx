@@ -493,7 +493,7 @@ export function InsightsProvider({
     () => ({
       slug,
       articleTitle,
-      eyebrow: slug !== null ? "Ask about this piece" : surface === "library" ? "Ask the library" : "Ask Spaarke",
+      eyebrow: slug !== null ? "Ask about this piece" : surface === "library" ? "Ask Articles" : "Ask Spaarke",
       options: shown,
       turns,
       busy,
