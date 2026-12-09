@@ -39,11 +39,11 @@ const HERO_MEDIA = "https://stspaarkewebsite.blob.core.windows.net/videos/servic
 export const hero = {
   /** Managed Operations page instructions, 2026-12-03. */
   eyebrow: "Legal Operations Intelligence · Managed Legal Operations",
-  /** Two lines; the second is set in the lighter color. */
+  /** Three lines (owner, 2026-12-08); the first is dark, the rest in the lighter color. */
   headline: {
-    firm: ["Practice law.", "We’ll run the operations."],
-    corporate: ["Legal that moves", "at the speed of business."],
-  } satisfies ByAudience<[string, string]>,
+    firm: ["Practice law.", "We’ll run the", "operations."],
+    corporate: ["Legal that moves", "at the speed of", "business."],
+  } satisfies ByAudience<[string, string, string]>,
   subhead: {
     firm: "Spaarke is the technology-led managed legal operations partner for law firms: the platform, the people and the process behind your practice, through a dedicated MSO.",
     corporate:

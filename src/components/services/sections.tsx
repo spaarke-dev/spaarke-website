@@ -187,15 +187,15 @@ function Hero({ clip }: { clip: number | null }) {
         {/* Top-aligned at --spacing-hero-top, like the Platform and Why Spaarke heroes. */}
         <div className="max-w-3xl pb-[clamp(56px,9vh,110px)] pt-[var(--spacing-hero-top)]">
           <Eyebrow>{hero.eyebrow}</Eyebrow>
-          {/* Title type matches the Platform hero; the subhead uses the home hero's Lede. */}
+          {/* Title size matches the Platform hero (owner, 2026-12-08); three set lines. */}
           <h1
             className="font-display text-fg mt-6"
-            style={{ fontSize: "clamp(56px, 7vw, 112px)", lineHeight: 0.98, letterSpacing: "-0.025em", fontWeight: 600 }}
+            style={{ fontSize: "clamp(42px, 4.6vw, 76px)", lineHeight: 1.02, letterSpacing: "-0.025em", fontWeight: 600 }}
           >
             <Flip as="span" className="block">
-              {hero.headline[audience][0]}
-              <br />
-              <span className="text-fg-mid">{hero.headline[audience][1]}</span>
+              <span className="block">{hero.headline[audience][0]}</span>
+              <span className="text-fg-mid block">{hero.headline[audience][1]}</span>
+              <span className="text-fg-mid block">{hero.headline[audience][2]}</span>
             </Flip>
           </h1>
           <Flip className="mt-8 max-w-xl">

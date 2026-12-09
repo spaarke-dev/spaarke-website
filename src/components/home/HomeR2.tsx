@@ -190,23 +190,19 @@ export function HomeHero() {
                 <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
               </h1>
             </Flip>
-            {/* Three ways in (revision brief, 2026-12-08), then the conversation. */}
-            <nav aria-label="Explore the page" className="mt-[clamp(18px,3.5vh,36px)] flex flex-wrap items-center justify-center gap-2.5">
+            {/* Three ways in (revision brief, 2026-12-08). */}
+            {/* Equal widths: each column is as wide as the longest choice (owner, 2026-12-08). */}
+            <nav aria-label="Explore the page" className="mt-[clamp(28px,5vh,56px)] inline-grid grid-cols-1 gap-2.5 sm:auto-cols-fr sm:grid-flow-col">
               {homeHero.choices[audience].map((c) => (
                 <a
                   key={c.href}
                   href={c.href}
-                  className="inline-flex min-h-11 items-center rounded-full border border-[rgba(255,255,255,0.32)] bg-[rgba(10,10,10,0.35)] px-4 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:border-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-[rgba(255,255,255,0.32)] bg-[rgba(10,10,10,0.35)] px-4 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:border-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
                 >
                   {c.label}
                 </a>
               ))}
             </nav>
-            <div className="mt-[clamp(10px,2vh,20px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-              <Button variant="text" href={homeHero.primaryCta.href} arrow>
-                {homeHero.primaryCta.label}
-              </Button>
-            </div>
           </div>
         </div>
       </section>
@@ -363,7 +359,7 @@ export function Financial() {
 }
 
 /* ------------------------------------------------------------------ */
-/* How we're different and Why trust (2026-12-03)                      */
+/* How we're different (2026-12-03)                                    */
 /* ------------------------------------------------------------------ */
 
 export function Different() {
@@ -372,17 +368,6 @@ export function Different() {
       <Shell>
         <SectionHead eyebrow={different.eyebrow} title={different.title} />
         <DifferentPoints />
-      </Shell>
-    </Band>
-  );
-}
-
-export function Trust() {
-  return (
-    <Band id={trust.id} tone="light" className="scroll-mt-20 !bg-white">
-      <Shell>
-        <SectionHead eyebrow={trust.eyebrow} title={trust.title} />
-        <TrustPoints />
       </Shell>
     </Band>
   );

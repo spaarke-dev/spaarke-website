@@ -16,7 +16,6 @@ import {
   TwoWays,
   WhatSpaarkeDoes,
   WhyPlatform,
-  YourData,
 } from "@/components/platform/PlatformR2";
 import { AudienceProvider, AudienceSwitch } from "@/components/services/audience";
 import { isAudience } from "@/components/services/audience-types";
@@ -143,7 +142,6 @@ export default async function Platform({ searchParams }: Props) {
       <HowItWorks />
       <PlatformModules />
       <SpaarkeAi />
-      <YourData />
       <DeploymentModels />
       <TwoWays />
       <PlatformNetwork />

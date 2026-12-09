@@ -17,8 +17,6 @@ import aiMonitoring from "../../../resources/screenshots/decision-intelligence/a
 import policyRules from "../../../resources/screenshots/decision-intelligence/policy-rules-light.png";
 import decisionHistory from "../../../resources/screenshots/decision-intelligence/decision-history-light.png";
 import decideLine from "../../../resources/screenshots/platform/decide-line.png";
-import outlookSave from "../../../resources/screenshots/documents/outlook-save-to-spaarke-light.png";
-import type { StaticImageData } from "next/image";
 
 const BLOB = "https://stspaarkewebsite.blob.core.windows.net/videos/platform/hero";
 
@@ -188,56 +186,7 @@ export const capabilitiesHead = {
   eyebrow: "Capabilities",
   title: "One record. Governed AI. Accountable execution.",
   intro:
-    "Every module works from the same model, so a matter carries its documents, emails, tasks, workspace, budget, counsel performance and decisions with it. Here is one piece of work, start to finish.",
-};
-
-export type TaskStep = { n: string; title: string; body: string; image: StaticImageData; alt: string };
-
-export const taskWalkthrough = {
-  title: "One task, start to finish",
-  /** Every screen is the product with fictional demonstration data. */
-  label: "Product screens with demonstration data",
-  steps: [
-    {
-      n: "01",
-      title: "Classify the correspondence",
-      body: "An email arrives in Outlook. Spaarke files it to the right matter, with its attachments, and records what it is.",
-      image: outlookSave,
-      alt: "Saving an email from Outlook to a Spaarke matter",
-    },
-    {
-      n: "02",
-      title: "Validate it against your rules",
-      body: "Rules your team wrote in plain language check what came in: billing guidelines, deadlines, approvals.",
-      image: policyRules,
-      alt: "A Spaarke policy rule: its condition, wording, decision plan and action rate",
-    },
-    {
-      n: "03",
-      title: "Review the exceptions",
-      body: "Anything a rule flags lands in one worklist for the right person, with a summary of what needs a decision.",
-      image: aiMonitoring,
-      alt: "The Spaarke Worklist: items to decide and to do, with a summary written by the assistant",
-    },
-    {
-      n: "04",
-      title: "Update the matter",
-      body: "The person decides. The decision, its evidence and who approved it are recorded on the matter for the next reviewer.",
-      image: decisionHistory,
-      alt: "A Spaarke decision record: the decision, the amounts and the line decisions, before it is recorded",
-    },
-  ] satisfies TaskStep[],
-};
-
-/** The modules by the problem a visitor brings; each links to its module below. */
-export const problemGroups = {
-  title: "Start from the problem",
-  groups: [
-    { problem: "Manage work", modules: ["matter-management", "collaboration"] },
-    { problem: "Understand information", modules: ["documents-email"] },
-    { problem: "Execute processes", modules: ["decision-intelligence", "ai-automation"] },
-    { problem: "Measure performance", modules: ["spend-performance"] },
-  ],
+    "Every module works from the same model, so a matter carries its documents, emails, tasks, workspace, budget, counsel performance and decisions with it.",
 };
 
 /**
@@ -390,26 +339,6 @@ export const spaarkeAi = {
     { label: "What Attorneys Need to Know About AI Architecture", href: "/why-spaarke/what-attorneys-need-to-know-about-ai" },
     { label: "Microsoft Is Now the Platform for Legal AI", href: "/why-spaarke/microsoft-is-now-the-platform-for-legal-ai" },
   ],
-};
-
-/** Block 8. */
-export const yourData = {
-  id: "your-data",
-  title: "Your data, your knowledge.",
-  points: {
-    firm: [
-      "Client data stays segregated in your environment.",
-      "Your firm’s practices, standards and proprietary processes stay yours.",
-      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
-      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
-    ],
-    corporate: [
-      "Company data stays segregated in your environment.",
-      "Your department’s playbooks, standards and processes stay yours.",
-      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
-      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
-    ],
-  } satisfies ByAudience<string[]>,
 };
 
 /** Block 11, text only. */
