@@ -19,11 +19,12 @@ import { getTable } from "@/lib/market/tables";
 export const CHAT_PER_DAY = 40;
 
 /**
- * Whether the chat is on. It goes live with its privacy section (FR-19), so
- * it stays off until INVESTOR_CHAT_ENABLED is "true".
+ * Whether the chat is on. Its privacy section (FR-19) is live, so it is on
+ * by default (owner decision, 2026-12-08); INVESTOR_CHAT_ENABLED="false"
+ * switches it off. It still needs the assistant's model settings to answer.
  */
 export function investorChatEnabled(): boolean {
-  return process.env.INVESTOR_CHAT_ENABLED === "true";
+  return process.env.INVESTOR_CHAT_ENABLED?.trim().toLowerCase() !== "false";
 }
 
 /** What the page renders for one answer: prose runs and citation chips, in order. */
