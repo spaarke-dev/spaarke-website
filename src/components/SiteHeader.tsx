@@ -113,9 +113,9 @@ export default function SiteHeader() {
           </ul>
         </div>
 
-        {/* Right group: page links + the site-wide Law Firm | Corporate
-            switch (2026-11-23: replaces the Get access pill). From lg up: below
-            1024px the links and switch do not fit, so they move to the menu. */}
+        {/* Right group: the page links. The Law Firm | Corporate switch moved
+            into the sub-menu panels on 2026-12-08 (owner). From lg up: below
+            1024px the links do not fit, so they move to the menu. */}
         <div className="hidden items-center gap-6 lg:flex">
           <ul className="flex items-center gap-6">
             {navLinks.right.map((link) => {
@@ -167,7 +167,6 @@ export default function SiteHeader() {
               );
             })}
           </ul>
-          <AudienceSwitch label="View the site as" />
         </div>
 
         {/* Mobile hamburger */}

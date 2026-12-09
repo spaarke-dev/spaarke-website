@@ -31,10 +31,10 @@ import {
   serviceModel,
   solves,
   transition,
-  trust,
   whyCare,
 } from "@/content/mlo";
-import { DifferentPoints, ModelBody, NetworkIntro, TrustPoints } from "@/components/mlo/sections";
+import { DifferentPoints, ModelBody, NetworkIntro } from "@/components/mlo/sections";
+import { ThreatResponse } from "./ThreatResponse";
 import { CapacityGap, EvidenceBand } from "@/components/mlo/Evidence";
 import { ServiceModel } from "@/components/mlo/ServiceModel";
 import { TransitionTracks } from "@/components/mlo/TransitionTracks";
@@ -219,19 +219,28 @@ export function WhatIsSpaarke() {
   return (
     <Band id={whatIsSpaarke.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        <SectionHead
-          eyebrow={whatIsSpaarke.eyebrow}
-          title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
-          intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
-        />
-        <Flip as="ul" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {whatIsSpaarke.values[audience].map((v) => (
-            <li key={v} className="flex gap-3 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-6">
-              <Check color={BLUE} />
-              <span className="text-fg text-[16px] font-medium leading-relaxed">{v}</span>
-            </li>
-          ))}
-        </Flip>
+        {/* Law firm view: threat and response (owner, 2026-12-08). Corporate keeps the summary. */}
+        {audience === "firm" ? (
+          <Flip>
+            <ThreatResponse />
+          </Flip>
+        ) : (
+          <>
+            <SectionHead
+              eyebrow={whatIsSpaarke.eyebrow}
+              title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
+              intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
+            />
+            <Flip as="ul" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
+              {whatIsSpaarke.values[audience].map((v) => (
+                <li key={v} className="flex gap-3 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-6">
+                  <Check color={BLUE} />
+                  <span className="text-fg text-[16px] font-medium leading-relaxed">{v}</span>
+                </li>
+              ))}
+            </Flip>
+          </>
+        )}
       </Shell>
     </Band>
   );
