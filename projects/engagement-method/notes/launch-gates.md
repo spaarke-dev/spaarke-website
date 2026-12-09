@@ -30,6 +30,16 @@ Ralph's step or decision; none is a code change.
 8. **UAT passed.** Ralph walks the UAT script (`notes/uat-script.md`) on the
    preview.
 9. **Merge.** PR 296 merges to main on Ralph's say-so only.
+10. **Material reviewed.** On 2026-12-09, at Ralph's request, Claude wrote and
+    approved every material section on `inv-1` (tagline, At a glance, overview,
+    bio, raise memo, deck text, Q&A, disclaimer, suggested questions, share
+    email) from the v7 deck (2026-12-09b) and the approved November investor
+    overview, so the complete workspace could be reviewed. The terms read "to be
+    confirmed". Ralph reviews and rewrites them in `/admin/investor-material`;
+    the disclaimer goes to counsel. Fit uses the standard question wording. The
+    Fit card's "What would help you decide?" offers customer references and a
+    product demo: check those options suit the raise. No welcome video yet: the
+    page hides the video until one is uploaded.
 
 Deleting a person's records on request is manual for scenarios: their working
 copy and shared snapshots sit in the `scenarios` table and are not removed
