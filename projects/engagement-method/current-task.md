@@ -6,10 +6,13 @@
 |-------|-------|
 | **Task** | none active |
 | **Step** | 031, 032, 033 and 035 built |
-| **Status** | 032 named and published scenarios built and verified locally (2026-12-09); 94 checks and 43 scenario tests pass |
-| **Next action** | Ralph: review the Walkthrough text (035), the assistant's redirect wording (031), the dashboard (033) and the scenarios shelf (032, UAT step 6b); enter the Conservative and Aggressive presets. Next build task: 034 agreement to project. Phase 1 launch gates still Ralph's. |
+| **Status** | Ralph's investor-site feedback (2026-12-09) built and verified locally; 94 checks and 43 scenario tests pass |
+| **Next action** | Ralph: enter and approve the new material (Thesis TL;DR, Career highlights, The Investment Opportunity) and upload the photo; decide the open feedback points below; review the Walkthrough text (035), the assistant's redirect wording (031), the dashboard (033) and the scenarios shelf (032). Next build task: 034 agreement to project. |
 
 ## Done 2026-12-09
+
+- Ralph's investor-site feedback: navigation Our Pitch, Investment Fit, Let's Meet; the progress card "Your engagement with Spaarke" (phases Explore, Establish fit, Discuss, Next steps); four Overview cards; Our Pitch rebuilt (Thesis TL;DR, Our Pitch Deck, A Word from Ralph with photo and highlights, The Investment Opportunity with a use-of-funds donut), from new material `thesis_brief`, `founder_highlights`, `opportunity` and the private file kind `photo` (`investor-upload.mjs <campaign> photo <file.jpg>`); the chat privacy line; lab models renamed and grouped (ids unchanged; Central budget kept as "Central budget detail" under Enterprise scale); Investment Fit's interests question replaces thesis (the fit answer is derived: any aspect yes, still exploring possibly, not a focus no), the outcome in words from `fit-outcome.ts`, the score kept on the server and in admin only; stored rules without interests load with its default weights.
+- Open from the feedback: "Enterprise value and investor returns" and expanded operating sensitivities need Ralph's approved valuation, returns and sensitivity assumptions (Risk and sensitivities is the funding sensitivities, renamed); "Stay connected" goes to Let's Meet (an assumption); Central budget kept as a detail view rather than merged.
 
 - 032 named and published scenarios: five named per investor in the scenario store (`named:` rows), `/api/engagement/scenarios/named`, `ScenarioShelf.tsx` under the lab (save, open, save changes, rename, duplicate, share with the name, delete; Published by Spaarke; compare on headline figures). See the task's Outcome.
 - 033 staff dashboard at `/admin/engagements` (pipeline, activity counts and topics, to-dos, fit and interest, AI summary from counts only); chat exchanges now carry topic ids; the lab's model menu restyled as a listbox. See the task's Outcome.

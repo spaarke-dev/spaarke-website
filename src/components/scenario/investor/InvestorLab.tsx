@@ -30,7 +30,7 @@ import {
 } from "../chrome";
 import { InvestorResults, type InvestorReference } from "./Results";
 import { Walkthrough } from "./Walkthrough";
-import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, type InvestorViewId } from "./views";
+import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
 
 /**
  * The investor scenario lab (investor-v4), a controlled component (contract
@@ -107,7 +107,10 @@ export function InvestorLab({
     const ids = allowed ?? [...INVESTOR_VIEW_IDS];
     return ids.map((id) => investorViews.find((v) => v.id === id)).filter((v) => v !== undefined);
   }, [allowed]);
-  const nav = [...shown, ...extraViews].map((v) => ({ id: v.id, title: v.title, description: v.description }));
+  const nav = [
+    ...shown.map((v) => ({ id: v.id, title: v.title, description: v.description, group: LAB_GROUPS[v.group] })),
+    ...extraViews.map((v) => ({ id: v.id, title: v.title, description: v.description, group: { title: "Staff only" } })),
+  ];
   const [localView, setLocalView] = useState<string>(nav[0]?.id ?? "");
   const requested = controlledView ?? localView;
   const active = nav.some((v) => v.id === requested) ? requested : (nav[0]?.id ?? "");

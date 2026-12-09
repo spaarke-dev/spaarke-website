@@ -8,7 +8,7 @@ export const metadata = investorMetadata("Scenario Lab");
 
 const TITLE = "Scenario Lab";
 const LEAD_TEXT =
-  "The model behind the plan. Change any assumption and the results follow, view by view, on any device; share a scenario with colleagues in your workspace when you choose.";
+  "Explore the economics from the individual member firm to the Spaarke enterprise. Change any assumption and the results follow; share a scenario with colleagues in your workspace when you choose.";
 
 /**
  * The Scenario Lab (Engagement Method FR-27): the investor lab on the

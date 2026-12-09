@@ -2,10 +2,10 @@ import { investorGate, investorMetadata, PageNote } from "@/components/engagemen
 import { FitSection, MoreInfoSection, NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 
 export const dynamic = "force-dynamic";
-export const metadata = investorMetadata("Fit");
+export const metadata = investorMetadata("Investment Fit");
 
 /**
- * Fit (Engagement Method FR-20, FR-23): six short questions for Ralph,
+ * Investment Fit (Engagement Method FR-20, FR-23): six short questions,
  * answered by each person for themselves and never a gate. Before the round's information is approved there is nothing
  * to answer against, so the view says so.
  */
@@ -17,11 +17,11 @@ export default async function InvestorFit() {
     <>
       <ViewHeader
         id="fit-h"
-        title="Is it a fit?"
+        title="Investment Fit"
         lead={
           shown.informational
             ? "Your answers stay here for reference, and you can change them at any time."
-            : "Six short questions for Ralph. Each answer is saved as you give it, so you can stop and come back on any device. Nothing else in your workspace waits on them."
+            : "The best investment relationships start with a shared understanding of the opportunity. A few short questions will help us identify where your investment interests and Spaarke's plans align, and where a conversation might be valuable. Entirely optional. Your responses are saved, and you can explore the workspace at any time."
         }
       />
       {/* The informational view (FR-26) keeps Fit reachable, without the prompts that push the round. */}

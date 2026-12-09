@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { FieldControl, type FieldSpec } from "./parts";
 
@@ -144,7 +144,8 @@ export function humanize(message: string, fields: { key: string; label: string }
   return out;
 }
 
-export type NavItem = { id: string; title: string; description?: string };
+/** A model in the menu; consecutive items with the same group sit under its heading and question. */
+export type NavItem = { id: string; title: string; description?: string; group?: { title: string; question?: string } };
 
 /**
  * The view's title, which is also the model menu: "Select model:" above a
@@ -281,9 +282,19 @@ export function ViewTitleMenu({
             >
               {items.map((v, i) => {
                 const selected = i === current;
+                const heading = v.group && v.group.title !== items[i - 1]?.group?.title ? v.group : null;
+                const groupN = heading ? new Set(items.slice(0, i + 1).map((x) => x.group?.title).filter(Boolean)).size : 0;
                 return (
+                  <Fragment key={v.id}>
+                  {heading && (
+                    <li role="presentation" className={`px-3 pb-1.5 ${i === 0 ? "pt-1.5" : "border-line mt-1.5 border-t pt-3"}`}>
+                      <span className="block text-[11px] font-semibold tracking-[0.1em] text-[#2f4bc0] uppercase">
+                        {String(groupN).padStart(2, "0")} {heading.title}
+                      </span>
+                      {heading.question && <span className="text-fg-mid block text-[13px] italic">{heading.question}</span>}
+                    </li>
+                  )}
                   <li
-                    key={v.id}
                     id={`${id}-o${i}`}
                     data-i={i}
                     role="option"
@@ -310,6 +321,7 @@ export function ViewTitleMenu({
                       )}
                     </span>
                   </li>
+                  </Fragment>
                 );
               })}
             </ul>

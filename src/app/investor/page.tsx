@@ -11,16 +11,30 @@ export const metadata = investorMetadata("Your investor page");
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const ACTION =
-  "border-line group flex min-h-[120px] flex-col rounded-2xl border bg-white p-5 hover:border-black focus-visible:ring-cta-blue focus-visible:ring-2 focus-visible:outline-none sm:p-6";
+/** The cards' icons, drawn in the site's line style (Ralph's layout, 2026-12-09). */
+const ICONS = {
+  pitch: "M4 4h16M5 4v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4M12 15v3m-4 3 4-3 4 3",
+  model: "M4 20h16M7 17v-4m4 4V9m4 8v-6m4 6V6M4 11l5-5 4 3 7-6",
+  fit: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-4a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+  talk: "M4 5h11v8H8l-4 3V5Zm11 4h5v9l-3-2h-6v-3",
+} as const;
 
-function PrimaryAction({ href, title, text }: { href: string; title: string; text: string }) {
+function StartCard({ href, icon, title, text, link }: { href: string; icon: keyof typeof ICONS; title: string; text: string; link: string }) {
   return (
-    <Link href={href} className={ACTION}>
-      <span className="text-[17px] font-semibold">
-        {title} <span aria-hidden="true" className="text-cta-blue inline-block transition-transform group-hover:translate-x-0.5">→</span>
+    <Link
+      href={href}
+      className="border-line group focus-visible:ring-cta-blue flex flex-col rounded-2xl border bg-white p-6 transition-shadow hover:border-black/30 hover:shadow-[0_12px_32px_-16px_rgba(31,53,147,0.35)] focus-visible:ring-2 focus-visible:outline-none sm:p-7"
+    >
+      <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-xl bg-[#eef2fd] text-[#2f4bc0]">
+        <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <path d={ICONS[icon]} />
+        </svg>
       </span>
-      <span className="text-fg-mid mt-1.5 text-[15px] leading-relaxed">{text}</span>
+      <span className="font-display mt-5 text-[21px] leading-snug font-medium tracking-tight">{title}</span>
+      <span className="text-fg-mid mt-2 flex-1 text-[15px] leading-relaxed">{text}</span>
+      <span className="text-cta-blue mt-4 text-[15px] font-medium">
+        {link} <span aria-hidden="true" className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
+      </span>
     </Link>
   );
 }
@@ -74,25 +88,44 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
         </p>
       </header>
 
-      <section aria-label="Start here" className="mt-8 grid gap-3 sm:grid-cols-2">
+      <section aria-label="Start here" className="mt-8 grid gap-4 sm:grid-cols-2">
         {hasThesis(shown) && (
-          <PrimaryAction
+          <StartCard
             href={INVESTOR_ROUTES.thesis}
-            title="Read the thesis"
-            text={view.slides || view.hasDeck ? "The deck, Spaarke in brief, and a word from Ralph." : "Spaarke in brief, and a word from Ralph."}
+            icon="pitch"
+            title="Explore our pitch"
+            text="Why the economics of legal services are changing, and how Spaarke intends to capitalize on that change."
+            link="Our Pitch"
           />
         )}
         {shown.lab && (
-          <PrimaryAction
+          <StartCard
             // Overview opens the lab in the guided walkthrough (FR-44); the nav's Scenario Lab opens it directly.
             href={`${INVESTOR_ROUTES.lab}?guide=1`}
-            title="Try the Scenario Lab"
-            text="Build a scenario step by step, then explore the model behind the plan."
+            icon="model"
+            title="Test the business model"
+            text="Explore the economics yourself. Change assumptions, test our financial model and see what drives returns."
+            link="Scenario Lab"
           />
         )}
         {/* The informational view (FR-26) leaves out the actions that push the round. */}
+        {shown.round && !shown.informational && (
+          <StartCard
+            href={INVESTOR_ROUTES.fit}
+            icon="fit"
+            title="Explore our investment fit"
+            text="See where our opportunity and your investment interests align."
+            link="Investment Fit"
+          />
+        )}
         {!shown.informational && (
-          <PrimaryAction href={INVESTOR_ROUTES.meet} title="Meet Ralph" text="A 30-minute call on Microsoft Teams, at a time that suits you." />
+          <StartCard
+            href={INVESTOR_ROUTES.meet}
+            icon="talk"
+            title="Let's have a conversation"
+            text="Discuss the opportunity, challenge our assumptions and explore what's possible."
+            link="Meet Ralph"
+          />
         )}
       </section>
 

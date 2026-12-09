@@ -2,7 +2,7 @@ import { investorGate, investorMetadata, PageNote } from "@/components/engagemen
 import { BookSection, ViewHeader } from "@/components/engagement/investor-sections";
 
 export const dynamic = "force-dynamic";
-export const metadata = investorMetadata("Meet");
+export const metadata = investorMetadata("Let's Meet");
 
 /** Meet (Engagement Method FR-20): the existing booking with Ralph. */
 export default async function InvestorMeet() {

@@ -95,7 +95,7 @@ whichever starts first). Ranges are the lab's own ranges unless noted.
 |---|---|---|
 | Approach | "Show me the conservative case." "What does the aggressive case look like?" | Runs the approved Conservative, Base or Aggressive preset (new Firm-MSOs, deal size and margin; see the Walkthrough design) and shows the same headline figures. |
 | Current figures | "What is Year 5 revenue in my scenario?" | Reads the investor's current results; nothing changes. |
-| Biggest risks | "What drives the funding need most?" "What is the biggest risk?" | Reads the lab's Funding sensitivities, ranked, and links to that view. |
+| Biggest risks | "What drives the funding need most?" "What is the biggest risk?" | Reads the lab's Risk and sensitivities, ranked, and links to that view. |
 | Explain | "What does activation ramp mean?" | Explains from approved text (the field's help and the materials), links to the lab view. |
 
 ## Combining and clarifying

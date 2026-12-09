@@ -24,6 +24,9 @@ export const MATERIAL_NAMES = [
   "questions",
   "share_template",
   "fit_questions",
+  "thesis_brief",
+  "founder_highlights",
+  "opportunity",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -57,8 +60,23 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
   },
   fit_questions: {
     label: "Fit questions",
-    hint: "Optional wording for the fit questions, one per line as key: text, for example \"thesis: How close is Spaarke to your thesis?\" or \"comfort.questions: Open to it\". Keys: thesis, stage, range, comfort, timing, objectives, comments, each with .hint and .<option>. The range bands cannot be changed. A key left out keeps the standard text.",
+    hint: "Optional wording for the Investment Fit questions, one per line as key: text, for example \"interests.ai: AI and enterprise software\" or \"comfort.questions: Open to it\". Keys: interests, stage, range, comfort, timing, objectives, comments, each with .hint and .<option>. The range bands cannot be changed. A key left out keeps the standard text.",
     max: 5_000,
+  },
+  thesis_brief: {
+    label: "Thesis TL;DR",
+    hint: "The list at the top of Our Pitch. One point per paragraph, separated by a blank line: the first line is the headline, the next the sentence under it. Icons follow the order (market, firms, model, technology, economics, scale, plan); start a headline with [market], [firms], [model], [technology], [economics], [scale] or [plan] to choose one.",
+    max: 5_000,
+  },
+  founder_highlights: {
+    label: "Career highlights",
+    hint: "Under A Word from Ralph, beside the founder bio and photo: one highlight per line, a few short lines.",
+    max: 2_000,
+  },
+  opportunity: {
+    label: "The Investment Opportunity",
+    hint: "The four boxes on Our Pitch, one line each as key: value. raise: the amount; round: for example Seed round; term: one line per key term (repeat it); use: a category | its percentage (repeat it, for the pie chart); goal: when | what (repeat it, for the two-year goals). A box shows only when it has lines. Approved figures only.",
+    max: 3_000,
   },
 };
 

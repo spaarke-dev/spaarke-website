@@ -560,7 +560,7 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
       step("more_info_answered", false),
       step("marked", false),
     ]);
-    assert.deepEqual(ph.map((p) => p.name), ["Review the briefing", "Establish fit", "Schedule a meeting", "Next steps"]);
+    assert.deepEqual(ph.map((p) => p.name), ["Explore", "Establish fit", "Discuss", "Next steps"]);
     assert.deepEqual(ph.map((p) => p.done), [true, false, true, false], "a meeting booked before the fit question still counts");
     assert.equal(ph[0].at, "2026-04-02T00:00:00.000Z", "a phase is dated by its last stage");
     assert.equal(ph.find((p) => p.current)?.id, "fit", "the current phase is the first not done");
@@ -2489,8 +2489,10 @@ async function newContact(local: string) {
     ["", "the primary actions", /INVESTOR_ROUTES\.thesis[\s\S]*INVESTOR_ROUTES\.meet/],
     ["", "Not you? Get your own access", /share-self/],
     ["", "old links to a section", /<LegacyHash map=\{LEGACY_HASHES\}/],
-    ["thesis", "the deck and Spaarke in brief", /<BriefSection /],
+    ["thesis", "the Thesis TL;DR", /<ThesisBriefSection /],
+    ["thesis", "Our Pitch Deck", /<PitchDeckSection /],
     ["thesis", "the video and the bio", /<FounderSection /],
+    ["thesis", "The Investment Opportunity", /<OpportunitySection /],
     ["fit", "the fit questions", /<FitSection /],
     ["meet", "booking", /<BookSection /],
     ["share", "sharing", /<ShareSection /],
@@ -2500,9 +2502,10 @@ async function newContact(local: string) {
   for (const [v, what, re] of uses) assert.ok(re.test(view(v)), `${what} is on /investor/${v}`);
   for (const [name, re] of [
     ["RoundSection", /<Markdown text=\{summary\}[\s\S]*id="terms"[\s\S]*<OpenOnHash/],
-    ["BriefSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
-    ["FounderSection", /<VideoPlayer [\s\S]*About Ralph/],
-    ["FitSection", /<FitQuestions initial=\{view\.answers\} initialResult=\{view\.fitResult\} texts=\{fitTexts\(view\.material\.fit_questions\.text\)\}/],
+    ["PitchDeckSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
+    ["FounderSection", /<Markdown text=\{bio\}[\s\S]*Career highlights[\s\S]*<VideoPlayer /],
+    // The participant gets the outcome in words; the score stays on the server (Ralph, 2026-12-09).
+    ["FitSection", /fitOutcome\(view\.answers, view\.fitResult\.band\)[\s\S]*<FitQuestions initial=\{view\.answers\} initialOutcome=\{outcome\} texts=\{fitTexts\(view\.material\.fit_questions\.text\)\}/],
     ["MoreInfoSection", /<MoreInfoCard sentBefore=\{view\.moreInfoSent\}/],
     ["BookSection", /<MeetBookingFlow[\s\S]*bookingsUrl/],
     ["ShareSection", /<ShareForm /],
@@ -2566,20 +2569,31 @@ async function newContact(local: string) {
   assert.throws(() => actions.parseFitSave({ question: "objectives", value: ["board", "yacht"] }), /Pick from/);
   assert.deepEqual(actions.parseFitSave({ question: "objectives", value: ["network", "board"] }), { question: "objectives", value: ["board", "network"] });
   assert.throws(() => actions.parseFitSave({ comments: "x".repeat(ans.COMMENTS_MAX + 1) }), /1,000 characters/);
-  assert.deepEqual(ans.FIT_QUESTIONS, ["thesis", "stage", "range", "comfort", "timing", "objectives"]);
+  assert.deepEqual(ans.FIT_QUESTIONS, ["interests", "stage", "range", "comfort", "timing", "objectives"]);
+  // The interests (Ralph, 2026-12-09): the standalone answers give way to the aspects, and set the fit answer.
+  assert.deepEqual(actions.parseFitSave({ question: "interests", value: ["exploring", "mso", "ai"] }), { question: "interests", value: ["ai", "mso"] });
+  assert.deepEqual(actions.parseFitSave({ question: "interests", value: ["not_focus", "exploring"] }), { question: "interests", value: ["exploring"] });
+  assert.throws(() => actions.parseFitSave({ question: "interests", value: ["crypto"] }), /Pick from/);
+  assert.throws(() => actions.parseFitSave({ question: "thesis", value: "yes" }), /Unknown question/, "the old thesis question is gone");
+  assert.equal(ans.thesisFromInterests(["legal_market"]), "yes");
+  assert.equal(ans.thesisFromInterests(["exploring"]), "possibly");
+  assert.equal(ans.thesisFromInterests(["not_focus"]), "no");
+  assert.equal(ans.thesisFromInterests([]), undefined);
   assert.deepEqual(ans.RANGE_ANSWERS.map((r) => ans.RANGE_LABELS[r]), ["Under $50K", "$50K to $100K", "$100K to $250K", "Over $250K", "Prefer not to say"]);
-  const texts = ans.fitTexts("thesis: Our thesis?\nrange.under_50k: Tiny\nrange.hint: Information only.\nnonsense: x\ncomfort.questions: Open to it");
-  assert.equal(texts.thesis, "Our thesis?");
+  const texts = ans.fitTexts("interests: Our interests?\nrange.under_50k: Tiny\nrange.hint: Information only.\nnonsense: x\ncomfort.questions: Open to it");
+  assert.equal(texts.interests, "Our interests?");
   assert.equal(texts["comfort.questions"], "Open to it");
   assert.equal(ans.optionLabel(texts, "range", "under_50k"), "Under $50K", "the range bands cannot be edited");
   assert.equal(texts["range.hint"], "Information only.");
   assert.ok(!("nonsense" in texts));
   assert.match(ans.DEFAULT_FIT_TEXT["range.hint"], /not an offer of securities/, "the range question says it is informational");
-  assert.deepEqual(ans.parseFitDetail('{"stage":"seed","range":"bogus","objectives":["board","x"],"extra":1}'), { stage: "seed", range: undefined, comfort: undefined, objectives: ["board"] });
+  assert.deepEqual(ans.parseFitDetail('{"stage":"seed","range":"bogus","objectives":["board","x"],"extra":1}'), { interests: undefined, stage: "seed", range: undefined, comfort: undefined, objectives: ["board"] });
+  assert.deepEqual(ans.parseFitDetail('{"interests":["exploring","ai","x"]}').interests, ["ai"]);
   assert.deepEqual(ans.parseFitDetail("not json"), {});
-  assert.equal(ans.firstUnanswered({ thesis: "yes", stage: "seed" }), "range");
-  assert.equal(ans.firstUnanswered({ thesis: "yes", stage: "seed", range: "prefer_not", comfort: "questions", timing: "month", objectives: [] }), "objectives");
-  assert.ok(ans.fitComplete({ thesis: "no", stage: "any", range: "prefer_not", comfort: "not_for_us", timing: "unsure", objectives: ["financial"] }));
+  assert.equal(ans.firstUnanswered({ interests: ["ai"], stage: "seed" }), "range");
+  assert.equal(ans.firstUnanswered({ thesis: "yes", stage: "seed" }), "interests", "a fit answer alone does not answer the interests");
+  assert.equal(ans.firstUnanswered({ interests: ["ai"], stage: "seed", range: "prefer_not", comfort: "questions", timing: "month", objectives: [] }), "objectives");
+  assert.ok(ans.fitComplete({ interests: ["not_focus"], stage: "any", range: "prefer_not", comfort: "not_for_us", timing: "unsure", objectives: ["financial"] }));
   assert.ok(material.MATERIAL_NAMES.includes("fit_questions"), "the question texts are material Ralph edits and approves");
 
   // Real requests: Ann and Cat at one firm, each answering for themselves.
@@ -2624,19 +2638,20 @@ async function newContact(local: string) {
     const phone = await seal(fAnn);
     const onPhone = await viewOf(phone);
     assert.deepEqual(onPhone.answers, { stage: "seed", range: "100k_250k" }, "partial answers persist across devices");
-    assert.equal(ans.firstUnanswered(onPhone.answers), "thesis");
+    assert.equal(ans.firstUnanswered(onPhone.answers), "interests");
     assert.deepEqual((await viewOf(await seal(fCat))).answers, {}, "a colleague's answers are their own");
-    for (const [q, v] of [["thesis", "possibly"], ["comfort", "questions"], ["timing", "quarter"], ["objectives", ["advice", "network"]]] as const) {
+    for (const [q, v] of [["interests", ["exploring"]], ["comfort", "questions"], ["timing", "quarter"], ["objectives", ["advice", "network"]]] as const) {
       assert.equal((await fitRoute.POST(post(phone, { question: q, value: v }))).status, 200);
     }
     assert.equal((await fitRoute.POST(post(phone, { comments: "Keen to hear more." }))).status, 200);
     assert.equal((await fitRoute.POST(post(phone, { question: "range", value: "1m" }))).status, 400, "a value outside the options is refused");
     const done = (await viewOf(laptop)).answers;
     assert.ok(ans.fitComplete(done), "complete");
-    assert.deepEqual(done, { thesis: "possibly", stage: "seed", range: "100k_250k", comfort: "questions", timing: "quarter", objectives: ["advice", "network"], comments: "Keen to hear more." });
+    assert.deepEqual(done, { thesis: "possibly", interests: ["exploring"], stage: "seed", range: "100k_250k", comfort: "questions", timing: "quarter", objectives: ["advice", "network"], comments: "Keen to hear more." });
     assert.deepEqual((await viewOf(await seal(fCat))).answers, {}, "still nothing for the colleague");
     // Cat answers differently; Ann's stand.
-    await fitRoute.POST(post(await seal(fCat), { question: "thesis", value: "no" }));
+    await fitRoute.POST(post(await seal(fCat), { question: "interests", value: ["not_focus"] }));
+    assert.equal((await camp.getMember(program, fCat.id))!.fitAnswer, "no", "the interests set the fit answer");
     assert.equal((await viewOf(laptop)).answers.thesis, "possibly");
 
     // The pipeline and stages read thesis and timing as before; the private answers are not in the log.
@@ -2648,24 +2663,32 @@ async function newContact(local: string) {
     assert.equal(pipe.fit, "possibly");
     assert.equal(pipe.timing, "quarter");
     const acts = (await (await import("@/lib/market/activity")).listContactActivities(fAnn.id, 200)).filter((a) => a.campaignSlug === program);
-    assert.ok(acts.some((a) => a.type === "investor.fit" && a.subject === "possibly"), "thesis alignment writes the fit entry");
+    assert.ok(acts.some((a) => a.type === "investor.fit" && a.subject === "possibly"), "the interests write the fit entry");
     assert.ok(acts.some((a) => a.type === "investor.fit" && a.summary?.includes("Keen to hear more.")), "comments go with the fit answer");
     assert.ok(acts.some((a) => a.type === "investor.timing" && a.subject === "quarter"), "timing writes the timing entry");
-    assert.ok(!JSON.stringify(acts).match(/100k_250k|\$100K|advice|questions"|seed"/), "stage, range, comfort and objectives stay off the log");
+    assert.ok(!JSON.stringify(acts).match(/100k_250k|\$100K|advice|questions"|seed"|exploring/), "interests, stage, range, comfort and objectives stay off the log");
     // The three-step card's body still saves.
     assert.equal((await fitRoute.POST(post(await seal(fCat), { answer: "yes", note: "" }))).status, 200);
     assert.equal((await camp.getMember(program, fCat.id))!.fitAnswer, "yes");
 
     // Task 013: the score, computed on the server, recomputed on each edit, and never an access change.
     const fs = await import("@/lib/engagement/fit-score");
-    const resultOf = async (r: Response) => ((await r.json()) as { result: { score: number; band: string } | null }).result;
+    // The participant gets the outcome in words; the score never leaves the server (Ralph, 2026-12-09).
+    const outcomeOf = async (r: Response) => {
+      const text = await r.text();
+      assert.ok(!/"score"|"band"/.test(text), "the fit response carries no score");
+      return (JSON.parse(text) as { outcome: { tier: string; headline: string } | null }).outcome;
+    };
     const before = await access.accessForSession(laptop);
-    const later1 = await resultOf(await fitRoute.POST(post(phone, { question: "timing", value: "later" })));
-    const later2 = await resultOf(await fitRoute.POST(post(laptop, { question: "timing", value: "later" })));
-    assert.deepEqual(later1, later2, "the same answers score the same");
-    assert.equal(later1!.band, "timing", "deciding later is a timing mismatch");
-    const back = (await resultOf(await fitRoute.POST(post(laptop, { question: "timing", value: "quarter" }))))!;
-    assert.deepEqual([back.score, back.band], [78, "potential"], "an edit recomputes the score");
+    const later1 = await outcomeOf(await fitRoute.POST(post(phone, { question: "timing", value: "later" })));
+    const later2 = await outcomeOf(await fitRoute.POST(post(laptop, { question: "timing", value: "later" })));
+    assert.deepEqual(later1, later2, "the same answers give the same outcome");
+    assert.equal((await viewOf(phone)).fitResult?.band, "timing", "deciding later is a timing mismatch");
+    assert.equal(later1!.tier, "exploring");
+    const back = (await outcomeOf(await fitRoute.POST(post(laptop, { question: "timing", value: "quarter" }))))!;
+    assert.equal(back.tier, "exploring");
+    const scored = (await viewOf(laptop)).fitResult!;
+    assert.deepEqual([scored.score, scored.band], [78, "potential"], "an edit recomputes the score");
     const shownNow = (await viewOf(phone)).fitResult;
     assert.deepEqual([shownNow?.score, shownNow?.band], [78, "potential"], "the view carries the server's score");
     assert.equal((await viewOf(await seal(fCat))).fitResult, null, "no score until the questions are complete");
@@ -2692,25 +2715,25 @@ async function newContact(local: string) {
     console.error = keep.error;
   }
   assert.ok(!logged.some((l) => /100k_250k|Keen to hear|quarter|advice/.test(l)), `no answer is logged:\n${logged.join("\n")}`);
-  ok("fit questionnaire: six questions saved one at a time, per participant, across devices; fit and timing still feed the pipeline; the rest stays private (task 012, EM FR-23)");
-  ok("fit score: served from the server, recomputed on each edit, Ralph's saved rules apply, shown on the pipeline with the answers, and no access change (task 013, EM FR-24)");
+  ok("fit questionnaire: six questions saved one at a time, per participant, across devices; the interests set the fit answer and timing the timing, both feeding the pipeline; the rest stays private (task 012, EM FR-23)");
+  ok("fit score: kept on the server for Spaarke, recomputed on each edit, Ralph's saved rules apply, shown on the pipeline; the participant gets the outcome only; no access change (task 013, EM FR-24)");
 }
 
 // --- Task 013: the fit score's rules, with no storage ------------------------------
 {
   const fs = await import("@/lib/engagement/fit-score");
   const R = fs.DEFAULT_FIT_RULES;
-  const best = { thesis: "yes", stage: "seed", range: "prefer_not", comfort: "comfortable", timing: "month", objectives: ["advice"] } as const;
+  const best = { interests: ["ai"], stage: "seed", range: "prefer_not", comfort: "comfortable", timing: "month", objectives: ["advice"] } as const;
   const score = (a: object, rules = R) => fs.scoreFit(a as never, rules);
   assert.equal(score({ ...best, objectives: [] }), null, "no score before the questions are complete");
   assert.deepEqual(score(best), score({ ...best }), "deterministic");
   assert.deepEqual([score(best)!.score, score(best)!.band, score(best)!.name], [100, "aligned", "Aligned"]);
   assert.equal(score({ ...best, objectives: ["network", "advice"] })!.score, score({ ...best, objectives: ["advice", "network"] })!.score, "the order of goals does not matter");
   assert.deepEqual([score({ ...best, timing: "later" })!.band, score({ ...best, timing: "later" })!.name], ["timing", "Timing mismatch"]);
-  assert.deepEqual([score({ ...best, thesis: "no" })!.score, score({ ...best, thesis: "no" })!.band], [40, "not"], "a stated mismatch caps the score");
-  assert.equal(score({ ...best, thesis: "no", timing: "later" })!.band, "not", "not aligned, whatever the timing");
+  assert.deepEqual([score({ ...best, interests: ["not_focus"] })!.score, score({ ...best, interests: ["not_focus"] })!.band], [40, "not"], "a stated mismatch caps the score");
+  assert.equal(score({ ...best, interests: ["not_focus"], timing: "later" })!.band, "not", "not aligned, whatever the timing");
   assert.equal(score({ ...best, comfort: "not_for_us" })!.band, "not");
-  assert.equal(score({ ...best, thesis: "possibly", stage: "series_a", comfort: "questions", timing: "quarter", objectives: ["financial"] })!.band, "potential");
+  assert.equal(score({ ...best, interests: ["exploring"], stage: "series_a", comfort: "questions", timing: "quarter", objectives: ["financial"] })!.band, "potential");
   assert.deepEqual(R.bands.map((b) => b.name), ["Aligned", "Potentially aligned", "Timing mismatch", "Not aligned"]);
   for (const range of ["under_50k", "over_250k", "prefer_not"]) assert.equal(score({ ...best, range })!.score, 100, "the range is informational and does not score by default");
   // Rules from the editor are checked; the error names the field.
@@ -2721,8 +2744,28 @@ async function newContact(local: string) {
     return () => fs.parseFitRules(r);
   };
   assert.throws(bad((r) => delete (r.weights.stage as Record<string, number>).seed), /weights\.stage\.seed/);
-  assert.throws(bad((r) => (r.weights.thesis.yes = 11)), /weights\.thesis\.yes/);
-  assert.throws(bad((r) => ((r.weights.thesis as Record<string, number>).maybe = 3)), /unknown options/);
+  assert.throws(bad((r) => (r.weights.interests.ai = 11)), /weights\.interests\.ai/);
+  assert.throws(bad((r) => ((r.weights.interests as Record<string, number>).maybe = 3)), /unknown options/);
+  // Rules stored before the interests question still load: the interests take their defaults, the thesis cap becomes theirs.
+  const old = JSON.parse(JSON.stringify(R)) as Record<string, unknown> & typeof R;
+  delete (old.weights as Record<string, unknown>).interests;
+  (old.weights as Record<string, unknown>).thesis = { yes: 10, possibly: 5, no: 0 };
+  old.caps = [{ question: "thesis" as never, option: "no", max: 40 }, R.caps[1]];
+  const upgraded = fs.parseFitRules(old);
+  assert.deepEqual(upgraded.weights.interests, R.weights.interests);
+  assert.deepEqual(upgraded.caps.map((c) => `${c.question}.${c.option}`).sort(), ["comfort.not_for_us", "interests.not_focus"]);
+  // The outcome the participant sees: three tiers in words, from the band (Ralph, 2026-12-09).
+  const fo = await import("@/lib/engagement/fit-outcome");
+  assert.deepEqual(
+    (["aligned", "potential", "timing", "not"] as const).map((b) => fo.fitOutcome(best as never, b).headline),
+    ["A promising fit.", "Worth exploring further.", "Worth exploring further.", "Perhaps a different opportunity or time."],
+  );
+  assert.ok(fo.fitOutcome(best as never, "aligned").align.includes("Interest in technology-enabled business models"));
+  assert.ok(fo.fitOutcome({ ...best, comfort: "questions", timing: "later" } as never, "timing").explore.includes("Investment stage and timing"));
+  for (const b of ["aligned", "potential", "not"] as const) {
+    const text = JSON.stringify(fo.fitOutcome(best as never, b));
+    assert.ok(!/\u2014|score|\d+ ?\/ ?100/.test(text), `the ${b} outcome has no score and no em dash`);
+  }
   assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
   assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
   assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);
@@ -2732,7 +2775,7 @@ async function newContact(local: string) {
   // Editing the rules recomputes from the same answers.
   const easier = JSON.parse(JSON.stringify(R)) as typeof R;
   easier.caps = [];
-  assert.equal(score({ ...best, thesis: "no" }, easier)!.score, 80);
+  assert.equal(score({ ...best, interests: ["not_focus"] }, easier)!.score, 80);
   // A score never grants or limits access: nothing that decides access reads it.
   const { readFileSync, readdirSync, statSync } = await import("node:fs");
   const { join, relative } = await import("node:path");
@@ -2750,12 +2793,11 @@ async function newContact(local: string) {
     "app/api/admin/campaigns/[slug]/fit-rules/route.ts",
     "app/api/investor/fit/route.ts",
     "components/engagement/investor-sections.tsx",
-    "components/investor/FitQuestions.tsx",
-    "components/investor/FitResult.tsx",
     "lib/engagement/dashboard.ts",
+    "lib/engagement/fit-outcome.ts",
     "lib/market/investor-page.ts",
     "lib/market/pipeline.ts",
-  ], "the score is shown, never read by authorize, the gate, stages or the workspace's access");
+  ], "the score stays on the server and in admin (the browser gets the outcome only), never read by authorize, the gate, stages or the workspace's access");
   assert.ok(/raiseRequest\(/.test(readFileSync(join(root, "app/api/admin/campaigns/[slug]/fit-rules/route.ts"), "utf8")), "the rules editor needs the investor role");
   ok("fit score: four bands, caps, timing mismatch, deterministic, rules checked by field, informational range, read by nothing that decides access (task 013, EM FR-24)");
 }
@@ -2808,7 +2850,8 @@ async function newContact(local: string) {
   assert.equal(wsLib.investorNextStep(phase("/investor/thesis"), info)!.href, "/investor/thesis", "reading the thesis stays a step");
   assert.ok(/informational = isInformational\(actor\.engagement\)/.test(src("components/engagement/investor-workspace.ts")), "the workspace takes the flag from the engagement's disposition");
   const overview = src("app/investor/page.tsx");
-  assert.ok(/!shown\.informational && \(\s*<PrimaryAction href=\{INVESTOR_ROUTES\.meet\}/.test(overview), "the overview drops Meet Ralph from its actions");
+  assert.ok(/!shown\.informational && \(\s*<StartCard\s+href=\{INVESTOR_ROUTES\.meet\}/.test(overview), "the overview drops the conversation card");
+  assert.ok(/shown\.round && !shown\.informational && \(\s*<StartCard\s+href=\{INVESTOR_ROUTES\.fit\}/.test(overview), "and the investment fit card");
   assert.ok(/<RoundSection view=\{view\} informational=\{shown\.informational\} \/>/.test(overview), "At a glance stays, for reference");
   assert.ok(/showBook=\{!shown\.informational\}/.test(src("app/investor/layout.tsx")), "the phone bar drops Book");
   assert.ok(!/informational[\s\S]{0,80}(investorGate|notFound|redirect)/.test(overview), "the informational view never removes access");
@@ -2973,7 +3016,7 @@ async function newContact(local: string) {
   const questions = src("components/investor/FitQuestions.tsx");
   assert.ok(/!informational && \(answers\.thesis === "yes"/.test(questions), "no Talk it through with Ralph");
   assert.ok(/informational=\{informational\}/.test(questions));
-  assert.ok(/\{!informational && \(\s*<Link href=\{result\.next\.href\}/.test(src("components/investor/FitResult.tsx")), "no suggested next step on the score");
+  assert.ok(/outcome\.primary && !informational && \(/.test(src("components/investor/FitResult.tsx")), "no prompt to meet on the outcome");
   ok("the Fit view stays reachable in the informational view, with answers and score but no prompt to meet (EM FR-26)");
 }
 
@@ -2991,7 +3034,7 @@ async function newContact(local: string) {
   assert.ok(!ids(base).includes("lab"), "no lab before a set is published");
   assert.deepEqual(ids({ ...base, lab: true }), ["overview", "thesis", "lab", "fit", "diligence", "meet"], "the lab follows the thesis");
   assert.ok(ids({ ...base, lab: true, informational: true }).includes("lab"), "the informational view keeps the lab");
-  assert.equal(wsLib.shownSections({ material: { overview: { text: "" }, bio: { text: "" }, summary: { text: "" }, memo: { text: "" }, qa: { text: "" }, deck_text: { text: "" } }, hasVideo: false, hasDeck: false, slides: null } as never, false, true).lab, true);
+  assert.equal(wsLib.shownSections({ material: { overview: { text: "" }, bio: { text: "" }, summary: { text: "" }, memo: { text: "" }, qa: { text: "" }, deck_text: { text: "" }, thesis_brief: { text: "" }, founder_highlights: { text: "" }, opportunity: { text: "" } }, hasVideo: false, hasDeck: false, slides: null } as never, false, true).lab, true);
   const ws = src("components/engagement/investor-workspace.ts");
   assert.ok(/currentSet<InvestorInputs>\(access\.campaign\.slug, "investor"\)/.test(ws), "the workspace reads the investor set only");
   assert.ok(ws.indexOf('authorize(actor, "read", introductory(access))') < ws.indexOf("currentSet<InvestorInputs>"), "after authorize for the program's introductory material");
@@ -3007,7 +3050,7 @@ async function newContact(local: string) {
   assert.ok(/role="dialog"/.test(host) && /Share with colleagues/.test(host), "sharing is a confirmed step");
   assert.ok(!/\bviews=|extraViews/.test(host), "no per-person view settings, no extra views for investors");
   assert.ok(!/console\.|localStorage|sessionStorage/.test(host), "assumptions are never logged or kept in the browser");
-  assert.ok(/shown\.lab && \(\s*<PrimaryAction[\s\S]{0,200}href=\{`\$\{INVESTOR_ROUTES\.lab\}\?guide=1`\}/.test(src("app/investor/page.tsx")), "the overview offers the lab, through the guided walkthrough");
+  assert.ok(/shown\.lab && \(\s*<StartCard[\s\S]{0,200}href=\{`\$\{INVESTOR_ROUTES\.lab\}\?guide=1`\}/.test(src("app/investor/page.tsx")), "the overview offers the lab, through the guided walkthrough");
   // FR-44: the walkthrough reads figures from the engine and sets assumptions through the levers; it saves only through the lab's onChange.
   const guide = src("components/scenario/investor/Walkthrough.tsx");
   assert.ok(/from "@\/lib\/scenario\/headlines"/.test(guide) && /from "@\/lib\/scenario\/levers"/.test(guide), "the walkthrough uses the engine's headline figures and the levers");
@@ -3062,7 +3105,7 @@ async function newContact(local: string) {
   assert.equal(vc.viewOfPath("/investor/overview"), null);
   assert.equal(vc.viewOfPath("/admin/campaigns"), null);
   assert.ok(/Scenario Lab, on the ".+" view\. You do not see their assumptions or results\./.test(vc.describeViewContext({ view: "lab", labView: INVESTOR_VIEW_IDS[0] })));
-  assert.equal(vc.describeViewContext({ view: "thesis", slide: 3 }, "The market"), "The reader is on the Thesis view, looking at slide 3 of the deck (The market).");
+  assert.equal(vc.describeViewContext({ view: "thesis", slide: 3 }, "The market"), "The reader is on the Our Pitch view, looking at slide 3 of the deck (The market).");
   assert.deepEqual(Object.keys(vc.labViewList()[0]).sort(), ["description", "id", "title"], "the model gets view names, never figures");
 
   // Citations open the slide or the lab view, inside the workspace.

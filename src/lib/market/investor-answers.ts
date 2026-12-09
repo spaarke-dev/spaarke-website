@@ -33,13 +33,14 @@ export function isTimingAnswer(value: unknown): value is TimingAnswer {
 
 /*
  * The fit questionnaire (Engagement Method FR-23): six questions and optional
- * comments, answered by each participant for themselves. Thesis alignment
- * keeps the fit answer above and timing the timing answer, so the activity
- * log, the stages and the pipeline read them as before. The other four are
- * kept privately on the participant's member row (`fitDetail`).
+ * comments, answered by each participant for themselves. The first asks which
+ * aspects of the opportunity interest them (Ralph, 2026-12-09); from it the
+ * save derives the fit answer above (yes, possibly, no), so the activity log,
+ * the stages and the pipeline read it as before. Timing keeps the timing
+ * answer. The rest are kept privately on the member row (`fitDetail`).
  */
 
-export const FIT_QUESTIONS = ["thesis", "stage", "range", "comfort", "timing", "objectives"] as const;
+export const FIT_QUESTIONS = ["interests", "stage", "range", "comfort", "timing", "objectives"] as const;
 export type FitQuestion = (typeof FIT_QUESTIONS)[number];
 
 export function isFitQuestion(value: unknown): value is FitQuestion {
@@ -66,9 +67,31 @@ export type ComfortAnswer = (typeof COMFORT_ANSWERS)[number];
 export const OBJECTIVE_ITEMS = ["financial", "advice", "board", "network", "customers"] as const;
 export type ObjectiveItem = (typeof OBJECTIVE_ITEMS)[number];
 
-/** The options of each question, in order. Objectives take several. */
+/** The aspects of the opportunity. The last two stand alone: choosing one clears the others. */
+export const INTEREST_ITEMS = ["ai", "tech_services", "services_transformation", "mso", "legal_market", "exploring", "not_focus"] as const;
+export type InterestItem = (typeof INTEREST_ITEMS)[number];
+export const EXCLUSIVE_INTERESTS: readonly InterestItem[] = ["exploring", "not_focus"];
+
+/** Several aspects in one save: the standalone ones give way to the aspects, else the first standalone stays. */
+export function cleanInterests(value: readonly string[]): InterestItem[] {
+  const picked = INTEREST_ITEMS.filter((o) => value.includes(o));
+  const aspects = picked.filter((o) => !EXCLUSIVE_INTERESTS.includes(o));
+  return aspects.length ? aspects : picked.slice(0, 1);
+}
+
+/** The fit answer the pipeline reads, from the interests: any aspect is yes, still exploring possibly, not a focus no. */
+export function thesisFromInterests(interests: readonly InterestItem[] | undefined): FitAnswer | undefined {
+  if (!interests?.length) return undefined;
+  if (interests.some((o) => !EXCLUSIVE_INTERESTS.includes(o))) return "yes";
+  return interests.includes("exploring") ? "possibly" : "no";
+}
+
+/** Questions that take several answers. */
+export const MULTI_QUESTIONS: readonly FitQuestion[] = ["interests", "objectives"];
+
+/** The options of each question, in order. Interests and objectives take several. */
 export const FIT_OPTIONS: Record<FitQuestion, readonly string[]> = {
-  thesis: FIT_ANSWERS,
+  interests: INTEREST_ITEMS,
   stage: STAGE_ANSWERS,
   range: RANGE_ANSWERS,
   comfort: COMFORT_ANSWERS,
@@ -80,7 +103,9 @@ export const COMMENTS_MAX = 1000;
 
 /** One participant's answers. Any may be missing: partial answers are kept. */
 export type FitAnswers = {
+  /** Derived from the interests on save, kept as the member's fit answer. */
   thesis?: FitAnswer;
+  interests?: InterestItem[];
   stage?: StageAnswer;
   range?: RangeAnswer;
   comfort?: ComfortAnswer;
@@ -89,8 +114,8 @@ export type FitAnswers = {
   comments?: string;
 };
 
-/** The four answers kept in `fitDetail`, read back with anything unknown dropped. */
-export type FitDetail = Pick<FitAnswers, "stage" | "range" | "comfort" | "objectives">;
+/** The answers kept in `fitDetail`, read back with anything unknown dropped. */
+export type FitDetail = Pick<FitAnswers, "interests" | "stage" | "range" | "comfort" | "objectives">;
 
 const oneOf = <T extends string>(list: readonly T[], v: unknown): T | undefined =>
   typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : undefined;
@@ -107,7 +132,9 @@ export function parseFitDetail(json: string | undefined): FitDetail {
   const objectives = Array.isArray(raw.objectives)
     ? OBJECTIVE_ITEMS.filter((o) => (raw.objectives as unknown[]).includes(o))
     : undefined;
+  const interests = Array.isArray(raw.interests) ? cleanInterests(raw.interests.filter((x): x is string => typeof x === "string")) : undefined;
   return {
+    interests: interests?.length ? interests : undefined,
     stage: oneOf(STAGE_ANSWERS, raw.stage),
     range: oneOf(RANGE_ANSWERS, raw.range),
     comfort: oneOf(COMFORT_ANSWERS, raw.comfort),
@@ -129,7 +156,7 @@ export function fitAnswersOf(m: Pick<Member, "fitAnswer" | "fitNote" | "timing" 
 
 /** Whether every question has an answer (comments are optional). */
 export function fitComplete(a: FitAnswers): boolean {
-  return Boolean(a.thesis && a.stage && a.range && a.comfort && a.timing && a.objectives?.length);
+  return Boolean(a.interests?.length && a.stage && a.range && a.comfort && a.timing && a.objectives?.length);
 }
 
 /** The first question without an answer, where the questionnaire resumes; null when complete. */
@@ -148,10 +175,15 @@ export function firstUnanswered(a: FitAnswers): FitQuestion | null {
  * it, `<question>.<option>` for an option. The range bands are not editable.
  */
 export const DEFAULT_FIT_TEXT: Record<string, string> = {
-  thesis: "How closely does Spaarke match your investment thesis?",
-  "thesis.yes": "Closely aligned",
-  "thesis.possibly": "Partly aligned, worth a conversation",
-  "thesis.no": "Outside what we invest in",
+  interests: "Which aspects of the Spaarke opportunity are most relevant to your investment interests?",
+  "interests.hint": "Choose any that apply.",
+  "interests.ai": "AI and enterprise technology",
+  "interests.tech_services": "Technology-enabled services",
+  "interests.services_transformation": "Professional services transformation",
+  "interests.mso": "MSOs and recurring revenue platforms",
+  "interests.legal_market": "The broader legal market opportunity",
+  "interests.exploring": "Still exploring the opportunity",
+  "interests.not_focus": "Not a current area of focus",
   stage: "Which stage do you usually invest at?",
   "stage.pre_seed": "Pre-seed",
   "stage.seed": "Seed",

@@ -1,7 +1,7 @@
 import { BlobSASPermissions, BlobServiceClient } from "@azure/storage-blob";
 
 /**
- * The deck and the welcome video (investor raise FR-07, FR-08, FR-23, owner
+ * The deck, the welcome video and Ralph's photo (investor raise FR-07, FR-08, FR-23, owner
  * decision 6). They are blobs in the private container `private-investor`,
  * at fixed names per campaign, uploaded by scripts/investor-upload.mjs and
  * never in this repository.
@@ -12,11 +12,11 @@ import { BlobSASPermissions, BlobServiceClient } from "@azure/storage-blob";
  */
 
 export const INVESTOR_CONTAINER = "private-investor";
-export const FILE_KINDS = ["deck", "video"] as const;
+export const FILE_KINDS = ["deck", "video", "photo"] as const;
 export type FileKind = (typeof FILE_KINDS)[number];
 
-const FILE_NAMES: Record<FileKind, string> = { deck: "deck.pdf", video: "video.mp4" };
-export const CONTENT_TYPES: Record<FileKind, string> = { deck: "application/pdf", video: "video/mp4" };
+const FILE_NAMES: Record<FileKind, string> = { deck: "deck.pdf", video: "video.mp4", photo: "photo.jpg" };
+export const CONTENT_TYPES: Record<FileKind, string> = { deck: "application/pdf", video: "video/mp4", photo: "image/jpeg" };
 /** How long a signed link lasts (spec assumption: 2 hours). */
 export const LINK_TTL_MS = 2 * 3_600_000;
 

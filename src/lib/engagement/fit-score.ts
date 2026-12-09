@@ -8,6 +8,9 @@ import { FIT_OPTIONS, FIT_QUESTIONS, fitComplete, type FitAnswers, type FitQuest
  * score from 0 to 100, one of four bands with a name, a short description and
  * a suggested next step. It is a guide, never a decision: nothing reads it to
  * grant, limit or remove access, and the disposition stays Ralph's (FR-26).
+ * Since Ralph's review (2026-12-09) the score and band names are Spaarke's
+ * own, for campaign tracking: the participant sees only the outcome that
+ * `fit-outcome.ts` draws from the band, never the number.
  *
  * The rules (a weight per answer, caps, the band thresholds and texts) are
  * kept in private storage per program and edited in the admin area. The
@@ -41,7 +44,7 @@ export type FitResult = { score: number; band: BandId; name: string; description
 /** Draft defaults. The range is informational (owner decision, 2026-12-08), so it weighs nothing until Ralph decides otherwise. */
 export const DEFAULT_FIT_RULES: FitRules = {
   weights: {
-    thesis: { yes: 10, possibly: 5, no: 0 },
+    interests: { ai: 10, tech_services: 10, services_transformation: 10, mso: 10, legal_market: 10, exploring: 5, not_focus: 0 },
     stage: { pre_seed: 8, seed: 10, series_a: 5, growth: 2, any: 8 },
     range: { under_50k: 0, "50k_100k": 0, "100k_250k": 0, over_250k: 0, prefer_not: 0 },
     comfort: { comfortable: 10, questions: 5, not_for_us: 0 },
@@ -49,7 +52,7 @@ export const DEFAULT_FIT_RULES: FitRules = {
     objectives: { financial: 6, advice: 10, board: 8, network: 10, customers: 10 },
   },
   caps: [
-    { question: "thesis", option: "no", max: 40 },
+    { question: "interests", option: "not_focus", max: 40 },
     { question: "comfort", option: "not_for_us", max: 40 },
   ],
   timingMismatch: { timing: ["later"], minScore: 50 },
@@ -108,7 +111,8 @@ export function parseFitRules(raw: unknown): FitRules {
   if (!w || typeof w !== "object") throw new FitRulesError("weights: missing");
   const weights = {} as FitRules["weights"];
   for (const q of FIT_QUESTIONS) {
-    const row = w[q];
+    // Rules stored before the interests question (2026-12-09) take its default weights; their thesis row is ignored.
+    const row = q === "interests" && w[q] === undefined ? DEFAULT_FIT_RULES.weights.interests : w[q];
     if (!row || typeof row !== "object") throw new FitRulesError(`weights.${q}: missing`);
     weights[q] = {};
     for (const o of FIT_OPTIONS[q]) {
@@ -121,7 +125,13 @@ export function parseFitRules(raw: unknown): FitRules {
   if (!FIT_QUESTIONS.some((q) => Math.max(...Object.values(weights[q])) > 0)) throw new FitRulesError("weights: at least one question must count");
 
   if (!Array.isArray(r.caps)) throw new FitRulesError("caps: a list");
-  const caps = r.caps.map((c, i) => {
+  const legacy = (c: unknown) => (c as Record<string, unknown> | null)?.question === "thesis";
+  const storedCaps = r.caps.filter((c) => !legacy(c));
+  // A legacy thesis cap stands for the interests' "not a current focus" cap.
+  if (storedCaps.length < r.caps.length && !storedCaps.some((c) => (c as Record<string, unknown>)?.question === "interests")) {
+    storedCaps.push(...DEFAULT_FIT_RULES.caps.filter((c) => c.question === "interests"));
+  }
+  const caps = storedCaps.map((c, i) => {
     const x = c as Record<string, unknown>;
     if (!FIT_QUESTIONS.includes(x.question as FitQuestion)) throw new FitRulesError(`caps[${i}].question: unknown`);
     const q = x.question as FitQuestion;

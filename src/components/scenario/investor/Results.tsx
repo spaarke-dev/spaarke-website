@@ -163,7 +163,7 @@ export function InvestorResults({ view, a, reference }: { view: InvestorViewId; 
           ]}
         />
         <DataTable
-          title="Individual MSO five-year P&L ($K)"
+          title="Firm-MSO five-year P&L ($K)"
           headers={["Year", "Fee", "Delivery cost", "Gross profit", "Gross margin", "Operating contribution"]}
           rows={ms.map((r) => [r.year, money(r.revenue), money(r.cost), money(r.gross), pct(r.margin), money(r.contribution)])}
           raw={ms.map((r) => [r.year, round2(r.revenue), round2(r.cost), round2(r.gross), round2(r.margin ?? 0), round2(r.contribution)])}

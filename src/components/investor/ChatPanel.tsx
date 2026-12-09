@@ -67,8 +67,8 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
 
 /**
  * "Ask about Spaarke" (investor raise FR-17, FR-18): the investor assistant
- * on the page, with the material's suggested questions. The line saying
- * Ralph sees the questions is above the input from the start.
+ * on the page, with the material's suggested questions. The line saying the
+ * conversation is shared with Spaarke is above the input from the start.
  *
  * It knows the view (Engagement Method FR-28): each question carries the
  * view, and the slide or lab view, as `context`; the server keeps it only if
@@ -173,7 +173,7 @@ export function ChatPanel({
         }}
       >
         <p id={`${id}-note`} className={pane ? "text-fg-low mb-2 text-[13px]" : "text-fg-mid mb-2 text-sm"}>
-          Ralph sees your questions, so he can follow up.
+          Your conversation is shared with Spaarke so we can respond to your questions and improve your investor experience.
         </p>
         <label htmlFor={`${id}-q`} className="sr-only">
           Your question

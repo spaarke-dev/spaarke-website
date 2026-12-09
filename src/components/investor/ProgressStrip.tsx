@@ -15,10 +15,41 @@ function dateLabel(iso?: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+const PHASE_ICONS: Record<string, string> = {
+  // Explore: a compass.
+  briefing: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm3.5-12.5-2 5-5 2 2-5 5-2Z",
+  // Establish fit: a target.
+  fit: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-4a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
+  // Discuss: a calendar.
+  meeting: "M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm-1 4h16M8 3v4m8-4v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01",
+  // Next steps: a flag.
+  next: "M5 21V4m0 0h11l-2 4 2 4H5",
+};
+
+/** A phase's mark: a green check when done, its icon in blue when it is the next step, a grey dot after. */
+function PhaseMark({ step }: { step: RailStep }) {
+  if (step.done) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-7 w-7 shrink-0 text-[#1f9d55]" fill="none" stroke="currentColor" strokeWidth="1.8">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M8 12.5l2.7 2.7L16 9.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+  if (step.current) {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="text-cta-blue h-7 w-7 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+        <path d={PHASE_ICONS[step.id] ?? PHASE_ICONS.next} />
+      </svg>
+    );
+  }
+  return <span aria-hidden="true" className="m-[3px] block h-[22px] w-[22px] shrink-0 rounded-full bg-black/15" />;
+}
+
 function Dot({ step }: { step: RailStep }) {
   if (step.done) {
     return (
-      <span className="bg-fg flex h-6 w-6 shrink-0 items-center justify-center rounded-full" aria-hidden="true">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1f9d55]" aria-hidden="true">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
           <path d="M3.5 8.5l3 3 6-7" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -40,9 +71,9 @@ function Dot({ step }: { step: RailStep }) {
 }
 
 /**
- * "Your progress" (investor raise FR-06, FR-10, FR-12), as one line under the
- * welcome: the step count and "Our next step is", linked to where that step
- * happens. "Our process" opens the four phases (review the briefing,
+ * "Your engagement with Spaarke" (investor raise FR-06, FR-10, FR-12; Ralph's
+ * wording, 2026-12-09): the suggested next step, linked to where it happens,
+ * and the four phases in a row. "View progress" opens the four phases (review the briefing,
  * establish fit, schedule a meeting, next steps), each a link to its view
  * when that view has something to show, and the pause: the person tells
  * Ralph it is not the right time, reminders stop, and everything stays open.
@@ -85,32 +116,27 @@ export function ProgressStrip({
 
   return (
     <section id="progress" aria-labelledby={`${id}-h`} className="border-line @container rounded-2xl border bg-white px-5 py-4 sm:px-6">
-      <h2 id={`${id}-h`} className="sr-only">
-        Your progress
-      </h2>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-        <div className="flex w-full min-w-0 items-center gap-4 sm:w-auto sm:flex-1">
-          <div className="hidden h-1.5 w-24 shrink-0 overflow-hidden rounded-full bg-black/10 sm:block" aria-hidden="true">
-            <div className="bg-cta-blue h-full rounded-full" style={{ width: `${total ? (stepsDone / total) * 100 : 0}%` }} />
-          </div>
-          <p className="min-w-0 text-[15px] leading-snug">
+      <div className="flex flex-wrap items-start justify-between gap-x-5 gap-y-1">
+        <div className="min-w-0">
+          <h2 id={`${id}-h`} className="text-[17px] font-semibold tracking-tight">
+            Your engagement with Spaarke
+          </h2>
+          <p className="text-fg-mid mt-0.5 text-[15px] leading-snug">
             {notNow ? (
-              <span className="text-fg-mid">You paused for now, and Ralph knows. Everything here stays open to you.</span>
+              "You paused for now, and Ralph knows. Everything here stays open to you."
             ) : current ? (
               <>
-                <span className="text-fg-mid">
-                  Step {currentN} of {total}. Our next step is
-                </span>{" "}
+                Suggested next step:{" "}
                 {next?.href ? (
-                  <Link href={next.href} className="font-semibold underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
-                    {current.name} <span aria-hidden="true">→</span>
+                  <Link href={next.href} className="text-fg font-medium underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
+                    {next.cta ?? current.name}
                   </Link>
                 ) : (
-                  <span className="font-semibold">{current.name}</span>
+                  <span className="text-fg font-medium">{current.name}</span>
                 )}
               </>
             ) : (
-              <span className="text-fg-mid">You&rsquo;re all set. Ralph will follow up on next steps.</span>
+              "You’re all set. Ralph will follow up on next steps."
             )}
           </p>
         </div>
@@ -130,15 +156,34 @@ export function ProgressStrip({
             aria-expanded={open}
             aria-controls={`${id}-steps`}
             onClick={() => setOpen((v) => !v)}
-            className="text-cta-blue inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
+            className="text-cta-blue inline-flex min-h-10 items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
           >
-            Our process
+            View progress
             <svg aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </button>
         </div>
       </div>
+
+      {/* The four phases in a row: done, the current one with its icon, and those to come. */}
+      <ol className="mt-3 flex items-start" aria-label={`Step ${currentN} of ${total}`}>
+        {steps.map((s, i) => (
+          <li key={s.id} className="flex min-w-0 flex-1 items-start" aria-current={s.current ? "step" : undefined}>
+            <div className="flex w-full min-w-0 flex-col items-center gap-1 text-center">
+              <PhaseMark step={s} />
+              <span className={`text-[13px] leading-tight sm:text-sm ${s.current ? "text-cta-blue font-medium" : s.done ? "text-fg" : "text-fg-mid"}`}>
+                {s.name}
+                <span className="sr-only">{s.done ? ", done" : s.current ? ", the suggested next step" : ", to come"}</span>
+              </span>
+            </div>
+            {i < steps.length - 1 && <span aria-hidden="true" className={`mt-[13px] h-px min-w-3 flex-[2] ${s.done ? "bg-[#1f9d55]/50" : "bg-black/15"}`} />}
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only">
+        {stepsDone} of {total} done
+      </p>
 
       <div id={`${id}-steps`} hidden={!open} className="border-line mt-4 border-t pt-4">
         {/* One phase per row across the full width: name, what it involves, then its date or, for the current phase, its action. */}

@@ -3,6 +3,7 @@ import { sendInvestorAlert } from "@/lib/market/alerts";
 import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { getFitRules, scoreFit } from "@/lib/engagement/fit-score";
+import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer } from "@/lib/market/investor-actions";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +28,9 @@ export async function POST(request: Request) {
         await sendInvestorAlert({ ...who(ctx.access), event: "fit", fit: answers.thesis, detail: answers.comments || undefined });
       }
       // Scored here, never in the browser; read by nothing that grants or limits access (FR-24).
+      // The participant gets the outcome in words; the score stays with Spaarke (Ralph, 2026-12-09).
       const result = scoreFit(answers, (await getFitRules(ctx.access.campaign.slug)).rules);
-      return investorJson({ ok: true, answers, result });
+      return investorJson({ ok: true, answers, outcome: result ? fitOutcome(answers, result.band) : null });
     }
     const input = parseFit(body);
     const changed = await answerFit(ctx.access, input);

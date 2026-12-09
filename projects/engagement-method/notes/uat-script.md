@@ -22,13 +22,24 @@ Mark each step pass or fail, with a note for anything that reads wrong.
 
 ## B. The views (computer)
 
-4. Overview: the greeting, the stage card, the actions (Read the thesis, Try
-   the Scenario Lab, Meet Ralph), At a glance and the full terms. Nothing
-   reads as settled that is still a placeholder.
-5. Thesis: the deck pages with the arrows and in the larger view; the
-   overview text and the founder section read right.
+4. Overview: the greeting; "Your engagement with Spaarke" with the
+   suggested next step and the four phases in a row (View progress opens
+   the details and the pause); four cards with icons (Explore our pitch,
+   Test the business model, Explore our investment fit, Let's have a
+   conversation); At a glance and the full terms. Nothing reads as settled
+   that is still a placeholder. The navigation reads Overview, Our Pitch,
+   Scenario Lab, Investment Fit, Diligence, Let's Meet.
+5. Our Pitch: Thesis TL;DR (material "Thesis TL;DR"), with Explore the
+   economics and Ask Spaarke about our thesis; Our Pitch Deck (the pages
+   with the arrows and in the larger view); A Word from Ralph (photo,
+   bio, Career highlights, the video); The Investment Opportunity (the
+   raise, key terms, the use of funds chart, two-year goals, from material
+   "The Investment Opportunity"). A section with no approved material does
+   not show.
 6. Scenario Lab (tasks 018 and 019): "Saved" or "Unsaved" at the right of
-   the title. The blue view title, under "Select model:", picks the model.
+   the title. The blue view title, under "Select model:", picks the model:
+   the list falls into Member value, Firm-MSO economics, Enterprise scale,
+   and Capital and returns, each with its question.
    The (i) right of Reset all opens "Not yet reconciled". Assumptions start
    folded: click "Assumptions" to open the side pane; change two, reload:
    they are kept. Reset (in the pane) puts this model's assumptions back;
@@ -56,8 +67,12 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    Conservative, compare it with the lab, and Save a copy. Share "Our base":
    it shows under Shared in your workspace with its name. On your phone (step
    14), the named scenarios are there.
-7. Fit: answer three questions, leave, come back: it resumes. Finish: a
-   score, a fit name, a description and a next step. Edit answers changes it.
+7. Investment Fit: the first question asks which aspects interest you
+   ("Still exploring" and "Not a current area of focus" clear the others).
+   Answer three questions, leave, come back: it resumes. Finish: "Our
+   potential alignment" with one of A promising fit, Worth exploring
+   further, or Perhaps a different opportunity or time, and no score. Edit
+   answers changes it. The score shows only on the campaign page (step 15).
 8. Diligence: it says diligence is not open yet.
 9. Meet: the booking shows times.
 

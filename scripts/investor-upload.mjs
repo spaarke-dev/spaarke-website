@@ -5,6 +5,10 @@
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> deck <file.pdf>
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> video <file.mp4>
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> slides <folder>
+//   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> photo <file.jpg>
+//
+// photo: Ralph's photo for A Word from Ralph on Our Pitch, a JPEG of at most 5 MB
+// (square, about 600 pixels, looks best).
 //
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> diligence <file>
 //
@@ -41,9 +45,10 @@ const CONTAINER = "private-investor";
 const KINDS = {
   deck: { blob: "deck.pdf", contentType: "application/pdf", label: "PDF" },
   video: { blob: "video.mp4", contentType: "video/mp4", label: "MP4" },
+  photo: { blob: "photo.jpg", contentType: "image/jpeg", label: "the photo" },
 };
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const MAX_BYTES = { deck: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 };
+const MAX_BYTES = { deck: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024, photo: 5 * 1024 * 1024 };
 
 function fail(message, code = 2) {
   console.error(`investor-upload: ${message}`);
@@ -245,12 +250,12 @@ async function uploadDiligence(slug, file) {
 
 async function main() {
   const [slug, kind, file] = process.argv.slice(2);
-  if (!slug || !kind || !file) fail("usage: node scripts/investor-upload.mjs <campaign> deck|video|diligence <file>, or slides <folder>");
+  if (!slug || !kind || !file) fail("usage: node scripts/investor-upload.mjs <campaign> deck|video|photo|diligence <file>, or slides <folder>");
   if (!SLUG_RE.test(slug)) fail("the campaign must be its short name, such as seed-2027");
   if (kind === "slides") return uploadSlides(slug, file);
   if (kind === "diligence") return uploadDiligence(slug, file);
   const spec = KINDS[kind];
-  if (!spec) fail("the second argument must be deck, video, diligence or slides");
+  if (!spec) fail("the second argument must be deck, video, photo, diligence or slides");
 
   let info;
   try {
@@ -264,6 +269,7 @@ async function main() {
   const head = await readHead(file, 16);
   if (kind === "deck" && !looksLikePdf(head)) fail(`${basename(file)} is not a PDF`);
   if (kind === "video" && !looksLikeMp4(head)) fail(`${basename(file)} is not an MP4`);
+  if (kind === "photo" && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) fail(`${basename(file)} is not a JPEG`);
   if (kind === "video" && !(await moovFirst(file, info.size))) {
     console.warn(
       "investor-upload: warning: the video's index is at the end, so it plays only after it has loaded. " +

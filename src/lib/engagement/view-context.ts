@@ -22,11 +22,11 @@ export type ViewAllowance = { lab: boolean; diligence: boolean; slides: number }
 
 export const VIEW_LABELS: Record<WorkspaceView, string> = {
   overview: "Overview",
-  thesis: "Thesis",
+  thesis: "Our Pitch",
   lab: "Scenario Lab",
-  fit: "Fit",
+  fit: "Investment Fit",
   diligence: "Diligence",
-  meet: "Meet",
+  meet: "Let's Meet",
 };
 
 /** The workspace view a path shows, or null for a path outside the views (share, own AI). */
@@ -62,7 +62,7 @@ export function labViewList(): { id: InvestorViewId; title: string; description:
 
 /** One line for the reader's turn: where they are. */
 export function describeViewContext(c: ViewContext, slideAlt?: string): string {
-  if (c.view === "thesis" && c.slide) return `The reader is on the Thesis view, looking at slide ${c.slide} of the deck${slideAlt ? ` (${slideAlt})` : ""}.`;
+  if (c.view === "thesis" && c.slide) return `The reader is on the Our Pitch view, looking at slide ${c.slide} of the deck${slideAlt ? ` (${slideAlt})` : ""}.`;
   if (c.view === "lab" && c.labView) {
     const v = investorViews.find((x) => x.id === c.labView);
     return `The reader is in the Scenario Lab, on the "${v?.title ?? c.labView}" view. You do not see their assumptions or results.`;

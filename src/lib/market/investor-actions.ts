@@ -6,6 +6,8 @@ import {
   isFitQuestion,
   fitAnswersOf,
   OBJECTIVE_ITEMS,
+  cleanInterests,
+  thesisFromInterests,
   type FitAnswers,
   type FitDetail,
   type FitQuestion,
@@ -154,9 +156,12 @@ export function parseFitSave(body: unknown): FitSave {
   if ("comments" in b && !("question" in b)) return { comments: cleanText(b.comments, COMMENTS_MAX, "the comments") };
   if (!isFitQuestion(b.question)) throw new ActionError("Unknown question");
   const options = FIT_OPTIONS[b.question];
-  if (b.question === "objectives") {
+  if (b.question === "objectives" || b.question === "interests") {
     if (!Array.isArray(b.value) || b.value.some((v) => typeof v !== "string" || !options.includes(v))) throw new ActionError("Pick from the options");
-    return { question: "objectives", value: OBJECTIVE_ITEMS.filter((o) => (b.value as string[]).includes(o)) };
+    const value = b.value as string[];
+    return b.question === "interests"
+      ? { question: "interests", value: cleanInterests(value) }
+      : { question: "objectives", value: OBJECTIVE_ITEMS.filter((o) => value.includes(o)) };
   }
   if (typeof b.value !== "string" || !options.includes(b.value)) throw new ActionError("Pick one of the answers");
   return { question: b.question, value: b.value };
@@ -164,11 +169,12 @@ export function parseFitSave(body: unknown): FitSave {
 
 /**
  * Save one answer as it is given (Engagement Method FR-23), so a partial
- * questionnaire is kept and the person can return on any device. Thesis
- * alignment and timing write the fit and timing entries the pipeline and
- * stages read; comments go with the fit answer as its note. Stage, range,
- * comfort and objectives stay on the member row and are never logged.
- * Returns the answers after the save and whether the thesis answer changed.
+ * questionnaire is kept and the person can return on any device. The
+ * interests stay on the member row and set the fit answer the pipeline and
+ * stages read (any aspect yes, still exploring possibly, not a focus no);
+ * timing writes the timing entry; comments go with the fit answer as its
+ * note. The detail is never logged. Returns the answers after the save and
+ * whether the derived fit answer changed.
  */
 export async function saveFitAnswer(
   access: InvestorAccess,
@@ -181,15 +187,24 @@ export async function saveFitAnswer(
   if ("comments" in save) {
     if (before.thesis) await answerFit(access, { answer: before.thesis, note: save.comments }, now);
     else if ((m.fitNote ?? "") !== save.comments) await saveMemberAnswers(access.campaign.slug, m.contactId, { fitNote: save.comments || undefined }, now);
-  } else if (save.question === "thesis") {
-    thesisChanged = before.thesis !== save.value && (await answerFit(access, { answer: save.value as FitAnswer, note: before.comments ?? "" }, now));
   } else if (save.question === "timing") {
     await answerTiming(access, save.value as TimingAnswer, now);
   } else {
-    const detail: FitDetail = { stage: before.stage, range: before.range, comfort: before.comfort, objectives: before.objectives, [save.question]: save.value };
+    const detail: FitDetail = {
+      interests: before.interests,
+      stage: before.stage,
+      range: before.range,
+      comfort: before.comfort,
+      objectives: before.objectives,
+      [save.question]: Array.isArray(save.value) && save.value.length === 0 ? undefined : save.value,
+    };
     const json = JSON.stringify(detail);
     if (json !== (m.fitDetail ?? "{}")) {
       await saveMemberAnswers(access.campaign.slug, m.contactId, { fitDetail: json, fitDetailAt: now.toISOString() }, now);
+    }
+    if (save.question === "interests") {
+      const thesis = thesisFromInterests(detail.interests);
+      if (thesis && thesis !== before.thesis) thesisChanged = await answerFit(access, { answer: thesis, note: before.comments ?? "" }, now);
     }
   }
   const after = (await getMember(access.campaign.slug, access.member.contactId)) ?? m;

@@ -3,7 +3,7 @@ import { getFitRules, scoreFit, type FitResult } from "@/lib/engagement/fit-scor
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
 import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
-import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
+import { deckSlides, fileInfo, signedFileUrl, type DeckSlides } from "@/lib/market/investor-files";
 import { questionsByView, suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
@@ -52,32 +52,32 @@ export type TimelineStep = {
 export const INVESTOR_PHASES = [
   {
     id: "briefing",
-    name: "Review the briefing",
-    text: "Read the thesis and the deck, explore the Scenario Lab, and ask questions as you go.",
+    name: "Explore",
+    text: "Read our pitch, try the Scenario Lab, and ask questions as you go.",
     triggers: ["first_visit", "content_viewed"],
-    cta: "Review the briefing",
+    cta: "Explore our pitch",
     href: "/investor/thesis",
   },
   {
     id: "fit",
     name: "Establish fit",
-    text: "Six short questions on your thesis, stage, range, timing and goals. Answer at your own pace.",
+    text: "A few short questions on where our interests align. Optional, at your own pace.",
     triggers: ["fit_answered"],
-    cta: "Answer six questions",
+    cta: "Explore our investment fit",
     href: "/investor/fit",
   },
   {
     id: "meeting",
-    name: "Schedule a meeting",
-    text: "A 30-minute call with Ralph on Microsoft Teams, at a time that suits you.",
+    name: "Discuss",
+    text: "A 30-minute conversation with Ralph on Microsoft Teams, at a time that suits you.",
     triggers: ["call_booked"],
-    cta: "Book a call",
+    cta: "Let's have a conversation",
     href: "/investor/meet",
   },
   {
     id: "next",
     name: "Next steps",
-    text: "After your call, you and Ralph agree what comes next.",
+    text: "After your conversation, we agree together what comes next.",
     triggers: ["call_held"],
     cta: undefined,
     href: undefined,
@@ -153,6 +153,8 @@ export type InvestorView = {
   questionsByView: Record<string, string[]>;
   hasVideo: boolean;
   hasDeck: boolean;
+  /** Ralph's photo for A Word from Ralph, a two-hour link; null until uploaded. */
+  photoUrl: string | null;
   /** The deck as slides for the viewer (task 055), with two-hour links; null until uploaded. */
   slides: DeckSlides | null;
 };
@@ -169,7 +171,7 @@ export function latestFit(activities: readonly Activity[], slug: string): Invest
 
 export async function loadInvestorView(access: InvestorAccess): Promise<InvestorView> {
   const { campaign, member, contact, key } = access;
-  const [activities, stages, material, video, deck, org, slides, connectorKey, fitRules] = await Promise.all([
+  const [activities, stages, material, video, deck, org, slides, connectorKey, fitRules, photoUrl] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
     approvedMaterial(campaign.slug),
@@ -179,6 +181,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     deckSlides(campaign.slug),
     ensureConnectorKey(access).catch(() => null),
     getFitRules(campaign.slug),
+    signedFileUrl(campaign.slug, "photo"),
   ]);
   const answers = fitAnswersOf(member);
   const progress = stageProgress(campaign, member, activities, stages);
@@ -222,6 +225,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     questionsByView: questionsByView(material),
     hasVideo: Boolean(video),
     hasDeck: Boolean(deck),
+    photoUrl,
     slides,
   };
 }

@@ -5,10 +5,12 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { investorCall } from "./client";
 import { FitResult } from "./FitResult";
-import type { FitResult as Result } from "@/lib/engagement/fit-score";
+import type { FitOutcome } from "@/lib/engagement/fit-outcome";
 import {
   COMMENTS_MAX,
+  EXCLUSIVE_INTERESTS,
   FIT_OPTIONS,
+  MULTI_QUESTIONS,
   FIT_QUESTIONS,
   firstUnanswered,
   optionLabel,
@@ -20,12 +22,12 @@ type Screen = FitQuestion | "comments" | "review";
 const SCREENS: Screen[] = [...FIT_QUESTIONS, "comments", "review"];
 
 const NAMES: Record<FitQuestion, string> = {
-  thesis: "Thesis",
+  interests: "Thesis",
   stage: "Stage",
-  range: "Range",
+  range: "Investment",
   comfort: "Model",
   timing: "Timing",
-  objectives: "Goals",
+  objectives: "Relationship",
 };
 
 const OPTION = "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-[15px]";
@@ -48,12 +50,12 @@ const answered = (a: FitAnswers, q: FitQuestion) => {
  */
 export function FitQuestions({
   initial,
-  initialResult,
+  initialOutcome,
   texts,
   informational = false,
 }: {
   initial: FitAnswers;
-  initialResult: Result | null;
+  initialOutcome: FitOutcome | null;
   texts: Record<string, string>;
   /** The informational view (FR-26): answers stay, with no prompt to meet about the round. */
   informational?: boolean;
@@ -61,8 +63,8 @@ export function FitQuestions({
   const router = useRouter();
   const id = useId();
   const [answers, setAnswers] = useState<FitAnswers>(initial);
-  // Scored on the server after each save, so an edit recomputes it (FR-24).
-  const [result, setResult] = useState<Result | null>(initialResult);
+  // Worked out on the server after each save, so an edit recomputes it (FR-24); the score never reaches the browser.
+  const [result, setResult] = useState<FitOutcome | null>(initialOutcome);
   const [screen, setScreen] = useState<Screen>(() => firstUnanswered(initial) ?? "review");
   const [comments, setComments] = useState(initial.comments ?? "");
   const [busy, setBusy] = useState(false);
@@ -84,7 +86,7 @@ export function FitQuestions({
     setBusy(true);
     setError("");
     setSaved(false);
-    const r = await investorCall<{ answers: FitAnswers; result: Result | null }>("/api/investor/fit", { body });
+    const r = await investorCall<{ answers: FitAnswers; outcome: FitOutcome | null }>("/api/investor/fit", { body });
     setBusy(false);
     if (!r.ok) {
       setAnswers(previous);
@@ -92,18 +94,23 @@ export function FitQuestions({
       return false;
     }
     setAnswers(r.answers);
-    setResult(r.result ?? null);
+    setResult(r.outcome ?? null);
     setSaved(true);
-    // Thesis alignment moves the stage card; the rest is private to this view.
-    if ("question" in body && body.question === "thesis") router.refresh();
+    // The interests set the fit answer, which moves the progress card; the rest is private to this view.
+    if ("question" in body && body.question === "interests") router.refresh();
     return true;
   }
 
   function choose(q: FitQuestion, option: string) {
-    if (q === "objectives") {
-      const now = answers.objectives ?? [];
-      const value = now.includes(option as never) ? now.filter((o) => o !== option) : [...now, option];
-      void save({ question: q, value }, { ...answers, objectives: value as FitAnswers["objectives"] });
+    if (q === "objectives" || q === "interests") {
+      const now: string[] = answers[q] ?? [];
+      let value = now.includes(option) ? now.filter((o) => o !== option) : [...now, option];
+      // "Still exploring" and "Not a current focus" stand alone: choosing one clears the rest, and an aspect clears them.
+      if (q === "interests" && !now.includes(option)) {
+        const alone = (EXCLUSIVE_INTERESTS as readonly string[]).includes(option);
+        value = alone ? [option] : value.filter((o) => !(EXCLUSIVE_INTERESTS as readonly string[]).includes(o));
+      }
+      void save({ question: q, value }, { ...answers, [q]: value });
       return;
     }
     if (answers[q] === option) return;
@@ -120,7 +127,9 @@ export function FitQuestions({
 
   return (
     <div id="questions" className="border-line mt-6 scroll-mt-6 rounded-2xl border bg-white p-6 sm:p-8">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      <h2 className="font-display text-[26px] font-medium tracking-tight sm:text-[30px]">Let&rsquo;s explore our fit.</h2>
+      <p className="text-fg-mid mt-1 text-[16px]">A few short questions to help us understand where our interests align.</p>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-fg-mid text-sm">
           {doneCount} of {FIT_QUESTIONS.length} answered
         </p>
@@ -162,7 +171,7 @@ export function FitQuestions({
       {(FIT_QUESTIONS as readonly string[]).includes(screen) &&
         (() => {
           const q = screen as FitQuestion;
-          const many = q === "objectives";
+          const many = MULTI_QUESTIONS.includes(q);
           const hint = texts[`${q}.hint`];
           return (
             <fieldset className="mt-6" aria-describedby={hint ? `${id}-${q}-hint` : undefined}>
@@ -177,7 +186,8 @@ export function FitQuestions({
               )}
               <div className={`mt-4 grid gap-2.5 ${FIT_OPTIONS[q].length > 3 ? "sm:grid-cols-2" : ""}`}>
                 {FIT_OPTIONS[q].map((o) => {
-                  const on = many ? (answers.objectives ?? []).includes(o as never) : answers[q] === o;
+                  const v = answers[q];
+                  const on = Array.isArray(v) ? (v as string[]).includes(o) : v === o;
                   return (
                     <label key={o} className={`${OPTION} ${optionTone(on)}`}>
                       <input
@@ -239,12 +249,12 @@ export function FitQuestions({
         <div className="mt-6">
           {result ? (
             <>
-              <FitResult result={result} onEdit={() => go("thesis")} informational={informational} />
+              <FitResult outcome={result} onEdit={() => go("interests")} informational={informational} />
               <h3 className="font-display mt-8 text-lg font-medium tracking-tight">Your answers</h3>
             </>
           ) : (
             <p className="font-display text-xl font-medium tracking-tight">
-              {doneCount === FIT_QUESTIONS.length ? "Thank you. Your answers are with Ralph." : "Your answers so far"}
+              {doneCount === FIT_QUESTIONS.length ? "Thank you. Your answers are with Spaarke." : "Your answers so far"}
             </p>
           )}
           <dl className="mt-4 grid gap-2 text-[15px]">
@@ -276,10 +286,10 @@ export function FitQuestions({
           <div className="mt-5 flex flex-wrap items-center gap-4">
             {!informational && (answers.thesis === "yes" || answers.thesis === "possibly") && (
               <Link href="/investor/meet" className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
-                Talk it through with Ralph
+                Let&rsquo;s have a conversation
               </Link>
             )}
-            <button type="button" onClick={() => go(firstUnanswered(answers) ?? "thesis")} className={SECONDARY}>
+            <button type="button" onClick={() => go(firstUnanswered(answers) ?? "interests")} className={SECONDARY}>
               Edit answers
             </button>
           </div>

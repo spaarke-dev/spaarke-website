@@ -6,10 +6,15 @@ import { loadInvestorView, type InvestorView } from "@/lib/market/investor-page"
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 import { currentSet, type AssumptionSet } from "@/lib/scenario/assumption-sets";
 import type { InvestorInputs } from "@/lib/scenario/investor";
+import { hasOpportunity, parseOpportunity, parseThesisBrief } from "@/lib/engagement/pitch";
 
 /** Which sections the investor page shows: each appears once its material exists (task 020). */
 export type Shown = {
   founder: boolean;
+  /** Our Pitch's Thesis TL;DR, the deck and The Investment Opportunity (Ralph, 2026-12-09). */
+  brief: boolean;
+  deck: boolean;
+  opportunity: boolean;
   video: boolean;
   overview: boolean;
   round: boolean;
@@ -29,7 +34,10 @@ export function shownSections(view: InvestorView, informational = false, lab = f
   const m = view.material;
   const has = (t: string) => Boolean(t.trim());
   return {
-    founder: view.hasVideo || has(m.bio.text),
+    founder: view.hasVideo || has(m.bio.text) || has(m.founder_highlights.text) || Boolean(view.photoUrl),
+    brief: parseThesisBrief(m.thesis_brief.text).length > 0,
+    deck: view.hasDeck || Boolean(view.slides),
+    opportunity: hasOpportunity(parseOpportunity(m.opportunity.text)),
     video: view.hasVideo,
     overview: has(m.overview.text) || view.hasDeck || Boolean(view.slides),
     // At a glance, the full terms and the fit question go together.
@@ -92,9 +100,9 @@ export const INVESTOR_ROUTES = {
   ai: "/investor/ai",
 } as const;
 
-/** Whether the Thesis view has anything to show: the deck, the overview, the founder. */
+/** Whether Our Pitch has anything to show: the TL;DR, the deck, the founder or the opportunity. */
 export function hasThesis(shown: Shown): boolean {
-  return shown.overview || shown.founder;
+  return shown.brief || shown.deck || shown.founder || shown.opportunity;
 }
 
 /**
@@ -107,11 +115,11 @@ export function hasThesis(shown: Shown): boolean {
 export function investorNav(shown: Shown): { id: string; label: string; href: string }[] {
   const items: ({ id: string; label: string; href: string } | false)[] = [
     { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
-    hasThesis(shown) && { id: "thesis", label: "Thesis", href: INVESTOR_ROUTES.thesis },
+    hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis },
     shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
-    shown.round && !shown.informational && { id: "fit", label: "Fit", href: INVESTOR_ROUTES.fit },
+    shown.round && !shown.informational && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
-    { id: "meet", label: "Meet", href: INVESTOR_ROUTES.meet },
+    { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet },
   ];
   return items.filter((i): i is { id: string; label: string; href: string } => Boolean(i));
 }

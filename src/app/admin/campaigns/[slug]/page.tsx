@@ -116,12 +116,12 @@ function PipelineTiles({ pipeline, base, current }: { pipeline: Pipeline; base: 
 }
 
 const FIT_NAMES: Record<(typeof FIT_QUESTIONS)[number], string> = {
-  thesis: "Thesis",
+  interests: "Interests",
   stage: "Stage",
   range: "Range",
   comfort: "Model",
   timing: "Timing",
-  objectives: "Goals",
+  objectives: "Relationship",
 };
 const FIT_TEXTS = fitTexts("");
 
