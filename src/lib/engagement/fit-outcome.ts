@@ -104,7 +104,7 @@ export function fitOutcome(answers: FitAnswers, band: BandId): FitOutcome {
       title: "Other ways to engage",
       text: "We would welcome your perspectives on the market, potential strategic relationships or the opportunity to reconnect as Spaarke develops.",
     },
-    // Assumption for Ralph to confirm: staying connected starts with a note or a call on Let's Meet.
+    // Staying connected starts on Let's Meet (Ralph, 2026-12-09).
     primary: { label: "Stay connected", href: "/investor/meet" },
     secondary: more,
     footnote: "Your investor workspace remains open to you.",
