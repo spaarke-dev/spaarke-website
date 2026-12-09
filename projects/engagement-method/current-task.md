@@ -6,8 +6,8 @@
 |-------|-------|
 | **Task** | 015 - lab (or 016) |
 | **Step** | 0: not started |
-| **Status** | not-started (013 is done; 014 is done on `claude/em-014-diligence-bf9aca` at d85fd16, not merged; 010's layout fix is on `feat/em-010-workspace-shell` at 13a58c2, not merged) |
-| **Next action** | On Ralph's say-so, merge both branches. 014 conflicts only in `scripts/check-engagement.mts` (keep both end blocks); after merging, apply its `informational` flag to the Fit view (no funding push, no score next step, still reachable) and add `informational` to any hand-built `Shown`. Then 015, 016. Ralph: review the drafted fit score rules at `/admin/campaigns/<slug>/fit-rules`. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (011 to 014 done; 014 and 010's sticky top bar fix merged in 2026-12-08 on Ralph's say-so; the Fit view honours the informational flag; 89 checks pass) |
+| **Next action** | A preview for review: open a draft PR from feat/engagement-method (never merge without Ralph), then set the preview environment's settings. Then 015, 016. Ralph decisions 2026-12-08: nothing in diligence for now; the drafted fit rules are used as they are for testing; the investor chat is on by default; reCAPTCHA stays off on previews; PR 281 left open. | Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
