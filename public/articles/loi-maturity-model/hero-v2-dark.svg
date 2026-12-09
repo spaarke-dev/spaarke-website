@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">From Reactive to Predictive: How LOI Aligns with Legal Operations Maturity</title><desc id="hero-desc">Five paper steps climb from left to right, from pale cyan to violet, joined by a fine violet line, with a disc in the AI gradient on the highest step. Shown on a dark navy ground.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#1A1E2A"/><stop offset="100%" stop-color="#12141B"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.42"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.16"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.42"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.47"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.52"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><rect x="290.0" y="660.0" width="212.0" height="170.0" rx="18" fill="#1C3346" filter="url(#p)"/><rect x="478.0" y="580.0" width="212.0" height="250.0" rx="18" fill="#24587A" filter="url(#p)"/><rect x="666.0" y="500.0" width="212.0" height="330.0" rx="18" fill="#36BDF7" filter="url(#p)"/><rect x="854.0" y="420.0" width="212.0" height="410.0" rx="18" fill="#4B3FA0" filter="url(#p)"/><rect x="1042.0" y="340.0" width="212.0" height="490.0" rx="18" fill="#7B5BFF" filter="url(#p)"/><path d="M 384 624 L 572 544 L 760 464 L 948 384 L 1136 314" fill="none" stroke="#7B5BFF" stroke-width="2" stroke-opacity="0.45" stroke-linecap="round"/><circle cx="384.0" cy="624.0" r="6.0" fill="#7B5BFF"/><circle cx="572.0" cy="544.0" r="6.0" fill="#7B5BFF"/><circle cx="760.0" cy="464.0" r="6.0" fill="#7B5BFF"/><circle cx="948.0" cy="384.0" r="6.0" fill="#7B5BFF"/><circle cx="1136.0" cy="290.0" r="160.0" fill="url(#glow)"/><circle cx="1136.0" cy="290.0" r="50.0" fill="url(#ai)" filter="url(#s)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

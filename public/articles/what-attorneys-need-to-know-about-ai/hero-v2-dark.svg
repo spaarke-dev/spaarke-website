@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">What Attorneys Need to Know About AI Architecture</title><desc id="hero-desc">Rows of pale cyan paper strips run like lines of text; a violet paper lens enlarges them, and one enlarged line inside it is in the AI gradient. Shown on a dark navy ground.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#1A1E2A"/><stop offset="100%" stop-color="#12141B"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.42"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.16"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.42"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.47"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.52"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><g filter="url(#s)"><rect x="280.0" y="250.0" width="752.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="300.0" width="899.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="350.0" width="904.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="400.0" width="649.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="450.0" width="717.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="500.0" width="564.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="550.0" width="607.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="600.0" width="660.0" height="16.0" rx="8" fill="#24587A"/><rect x="280.0" y="650.0" width="773.0" height="16.0" rx="8" fill="#24587A"/></g><clipPath id="lens"><circle cx="880" cy="450" r="168"/></clipPath><circle cx="880.0" cy="450.0" r="200.0" fill="#7B5BFF" filter="url(#l)"/><circle cx="880.0" cy="450.0" r="168.0" fill="#2B3145"/><g clip-path="url(#lens)"><rect x="-80.0" y="129.8" width="1203.2" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="209.8" width="1438.4" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="289.8" width="1446.4" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="369.8" width="1038.4" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="449.8" width="1147.2" height="26.0" rx="13" fill="url(#ai)"/><rect x="-80.0" y="529.8" width="902.4" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="609.8" width="971.2" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="689.8" width="1056.0" height="26.0" rx="13" fill="#4B3FA0"/><rect x="-80.0" y="769.8" width="1236.8" height="26.0" rx="13" fill="#4B3FA0"/></g><rect width="1600" height="900" filter="url(#grain)"/></svg>

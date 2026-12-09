@@ -44,9 +44,8 @@ AI = "url(#ai)"                                  # the focal piece
 # becomes a slate sheet and navy lifts so it still reads on the navy ground.
 # Cyan, violet and the AI gradient stay as they are.
 DARK_MAP = {W: "#2B3145", CYP: "#1C3346", VIP: "#282346", CYL: "#24587A", VIL: "#4B3FA0", NV: "#343B52"}
-# The featured slides on /why-spaarke sit on a dark slab and use these.
-DARK_SLUGS = {"welcome-to-spaarke", "why-we-built-on-microsoft", "what-is-legal-operations-intelligence",
-              "the-spaarke-method", "managing-legal-operations"}
+# Every hero is also written on a navy ground (hero-v2-dark.svg), so any
+# article can be featured on the dark /why-spaarke carousel.
 
 def make_defs(dark=False):
     """Shared defs. The dark set puts the paper on a navy ground for the dark
@@ -667,11 +666,10 @@ def main():
         body = fn()
         write(slug, name, ttl, desc, body, DEFS)
         n += 1
-        if slug in DARK_SLUGS:
-            # hero-v2.svg -> hero-v2-dark.svg; same drawing on a navy ground
-            write(slug, name.replace(".svg", "-dark.svg"), ttl, desc + " Shown on a dark navy ground.",
-                  to_dark(body), DEFS_DARK)
-            n += 1
+        # hero-v2.svg -> hero-v2-dark.svg; same drawing on a navy ground
+        write(slug, name.replace(".svg", "-dark.svg"), ttl, desc + " Shown on a dark navy ground.",
+              to_dark(body), DEFS_DARK)
+        n += 1
     print(f"wrote {n} heroes")
 
 
