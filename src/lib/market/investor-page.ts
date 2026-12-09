@@ -1,4 +1,5 @@
 import { listContactActivities } from "@/lib/market/activity";
+import { getFitRules, scoreFit, type FitResult } from "@/lib/engagement/fit-score";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
 import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
@@ -143,6 +144,8 @@ export type InvestorView = {
   timing?: TimingAnswer;
   /** This participant's own questionnaire answers (Engagement Method FR-23); partial answers included. */
   answers: FitAnswers;
+  /** The fit score for complete answers (FR-24), computed here on the server; a guide only, never read for access. */
+  fitResult: FitResult | null;
   moreInfoSent: number;
   material: Record<MaterialName, MaterialText>;
   questions: string[];
@@ -164,7 +167,7 @@ export function latestFit(activities: readonly Activity[], slug: string): Invest
 
 export async function loadInvestorView(access: InvestorAccess): Promise<InvestorView> {
   const { campaign, member, contact, key } = access;
-  const [activities, stages, material, video, deck, org, slides, connectorKey] = await Promise.all([
+  const [activities, stages, material, video, deck, org, slides, connectorKey, fitRules] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
     approvedMaterial(campaign.slug),
@@ -173,7 +176,9 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),
     deckSlides(campaign.slug),
     ensureConnectorKey(access).catch(() => null),
+    getFitRules(campaign.slug),
   ]);
+  const answers = fitAnswersOf(member);
   const progress = stageProgress(campaign, member, activities, stages);
   const investor = progress.stages.filter((s) => s.stage.audience === "investor");
   const steps: TimelineStep[] = investor.map((s, i) => ({
@@ -207,7 +212,8 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
         ? { answer: member.fitAnswer, note: member.fitNote, at: member.fitAt ?? "" }
         : latestFit(activities, campaign.slug),
     timing: isTimingAnswer(member.timing) ? member.timing : undefined,
-    answers: fitAnswersOf(member),
+    answers,
+    fitResult: scoreFit(answers, fitRules.rules),
     moreInfoSent: activities.filter((a) => a.type === "investor.more_info" && a.campaignSlug === campaign.slug).length,
     material,
     questions: suggestedQuestions(material),

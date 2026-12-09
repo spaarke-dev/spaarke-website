@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { investorCall } from "./client";
+import { FitResult } from "./FitResult";
+import type { FitResult as Result } from "@/lib/engagement/fit-score";
 import {
   COMMENTS_MAX,
   FIT_OPTIONS,
@@ -44,10 +46,12 @@ const answered = (a: FitAnswers, q: FitQuestion) => {
  * off. Never required: every question can be skipped and nothing else waits
  * on it. The range question says it is informational and not an offer.
  */
-export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: Record<string, string> }) {
+export function FitQuestions({ initial, initialResult, texts }: { initial: FitAnswers; initialResult: Result | null; texts: Record<string, string> }) {
   const router = useRouter();
   const id = useId();
   const [answers, setAnswers] = useState<FitAnswers>(initial);
+  // Scored on the server after each save, so an edit recomputes it (FR-24).
+  const [result, setResult] = useState<Result | null>(initialResult);
   const [screen, setScreen] = useState<Screen>(() => firstUnanswered(initial) ?? "review");
   const [comments, setComments] = useState(initial.comments ?? "");
   const [busy, setBusy] = useState(false);
@@ -69,7 +73,7 @@ export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: R
     setBusy(true);
     setError("");
     setSaved(false);
-    const r = await investorCall<{ answers: FitAnswers }>("/api/investor/fit", { body });
+    const r = await investorCall<{ answers: FitAnswers; result: Result | null }>("/api/investor/fit", { body });
     setBusy(false);
     if (!r.ok) {
       setAnswers(previous);
@@ -77,6 +81,7 @@ export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: R
       return false;
     }
     setAnswers(r.answers);
+    setResult(r.result ?? null);
     setSaved(true);
     // Thesis alignment moves the stage card; the rest is private to this view.
     if ("question" in body && body.question === "thesis") router.refresh();
@@ -221,9 +226,16 @@ export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: R
 
       {screen === "review" && (
         <div className="mt-6">
-          <p className="font-display text-xl font-medium tracking-tight">
-            {doneCount === FIT_QUESTIONS.length ? "Thank you. Your answers are with Ralph." : "Your answers so far"}
-          </p>
+          {result ? (
+            <>
+              <FitResult result={result} onEdit={() => go("thesis")} />
+              <h3 className="font-display mt-8 text-lg font-medium tracking-tight">Your answers</h3>
+            </>
+          ) : (
+            <p className="font-display text-xl font-medium tracking-tight">
+              {doneCount === FIT_QUESTIONS.length ? "Thank you. Your answers are with Ralph." : "Your answers so far"}
+            </p>
+          )}
           <dl className="mt-4 grid gap-2 text-[15px]">
             {FIT_QUESTIONS.map((q) => {
               const v = answers[q];
@@ -249,6 +261,7 @@ export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: R
             )}
           </dl>
           <p className="text-fg-low mt-4 text-[13px]">Only you and Spaarke see these answers. Others with access to your workspace answer for themselves.</p>
+          {!result && (
           <div className="mt-5 flex flex-wrap items-center gap-4">
             {(answers.thesis === "yes" || answers.thesis === "possibly") && (
               <Link href="/investor/meet" className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
@@ -259,6 +272,7 @@ export function FitQuestions({ initial, texts }: { initial: FitAnswers; texts: R
               Edit answers
             </button>
           </div>
+          )}
         </div>
       )}
 

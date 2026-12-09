@@ -3,6 +3,8 @@ import type { Campaign, Member } from "@/lib/market/campaigns";
 import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-page";
 import { isMarkable, stageProgress, type Stage, type StageAudience, type StageTrigger } from "@/lib/market/stages";
 import { isSharedInbox } from "@/lib/market/shared-inbox";
+import { fitAnswersOf, type FitAnswers } from "@/lib/market/investor-answers";
+import { getFitRules, scoreFit, type BandId } from "@/lib/engagement/fit-score";
 
 /**
  * The raise pipeline on a campaign's admin page (investor raise FR-24): how
@@ -44,6 +46,10 @@ export type MemberPipeline = {
   sharedInbox: boolean;
   /** The stages Ralph can mark from the list, with their state. */
   marks: MemberMark[];
+  /** The member's own questionnaire answers (Engagement Method FR-23), for Ralph only. */
+  answers?: FitAnswers;
+  /** The fit score of complete answers (FR-24): a guide shown to Ralph, never read for access. */
+  fitScore?: { score: number; band: BandId; name: string };
 };
 
 export type Pipeline = {
@@ -154,10 +160,17 @@ export async function campaignPipeline(
   const progress = new Map<string, ReturnType<typeof stageProgress>>();
   const byContact = new Map<string, MemberPipeline>();
   const all = await mapLimited(rows, async (m) => [m, await listContactActivities(m.contactId, 2000)] as const);
+  const { rules } = await getFitRules(campaign.slug);
   for (const [m, activities] of all) {
     const p = stageProgress(campaign, m, activities, stages);
     progress.set(m.contactId, p);
-    byContact.set(m.contactId, memberPipeline(m, p, m.contactEmail ? isSharedInbox(m, m.contactEmail) : m.sharedInbox === "yes"));
+    const answers = fitAnswersOf(m);
+    const scored = scoreFit(answers, rules);
+    byContact.set(m.contactId, {
+      ...memberPipeline(m, p, m.contactEmail ? isSharedInbox(m, m.contactEmail) : m.sharedInbox === "yes"),
+      answers,
+      fitScore: scored ? { score: scored.score, band: scored.band, name: scored.name } : undefined,
+    });
   }
   return { ...pipelineCounts(stages, byContact, progress), byContact };
 }

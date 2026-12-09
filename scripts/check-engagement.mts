@@ -2432,7 +2432,7 @@ async function newContact(local: string) {
     ["RoundSection", /<Markdown text=\{summary\}[\s\S]*id="terms"[\s\S]*<OpenOnHash/],
     ["BriefSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
     ["FounderSection", /<VideoPlayer [\s\S]*About Ralph/],
-    ["FitSection", /<FitQuestions initial=\{view\.answers\} texts=\{fitTexts\(view\.material\.fit_questions\.text\)\}/],
+    ["FitSection", /<FitQuestions initial=\{view\.answers\} initialResult=\{view\.fitResult\} texts=\{fitTexts\(view\.material\.fit_questions\.text\)\}/],
     ["MoreInfoSection", /<MoreInfoCard sentBefore=\{view\.moreInfoSent\}/],
     ["BookSection", /<MeetBookingFlow[\s\S]*bookingsUrl/],
     ["ShareSection", /<ShareForm /],
@@ -2585,6 +2585,37 @@ async function newContact(local: string) {
     // The three-step card's body still saves.
     assert.equal((await fitRoute.POST(post(await seal(fCat), { answer: "yes", note: "" }))).status, 200);
     assert.equal((await camp.getMember(program, fCat.id))!.fitAnswer, "yes");
+
+    // Task 013: the score, computed on the server, recomputed on each edit, and never an access change.
+    const fs = await import("@/lib/engagement/fit-score");
+    const resultOf = async (r: Response) => ((await r.json()) as { result: { score: number; band: string } | null }).result;
+    const before = await access.accessForSession(laptop);
+    const later1 = await resultOf(await fitRoute.POST(post(phone, { question: "timing", value: "later" })));
+    const later2 = await resultOf(await fitRoute.POST(post(laptop, { question: "timing", value: "later" })));
+    assert.deepEqual(later1, later2, "the same answers score the same");
+    assert.equal(later1!.band, "timing", "deciding later is a timing mismatch");
+    const back = (await resultOf(await fitRoute.POST(post(laptop, { question: "timing", value: "quarter" }))))!;
+    assert.deepEqual([back.score, back.band], [78, "potential"], "an edit recomputes the score");
+    const shownNow = (await viewOf(phone)).fitResult;
+    assert.deepEqual([shownNow?.score, shownNow?.band], [78, "potential"], "the view carries the server's score");
+    assert.equal((await viewOf(await seal(fCat))).fitResult, null, "no score until the questions are complete");
+    // Ralph's rules: a stricter set moves the band.
+    const stricter = JSON.parse(JSON.stringify(fs.DEFAULT_FIT_RULES)) as typeof fs.DEFAULT_FIT_RULES;
+    stricter.bands.find((b) => b.id === "aligned")!.min = 90;
+    stricter.bands.find((b) => b.id === "potential")!.min = 80;
+    await fs.putFitRules(program, stricter, who);
+    assert.equal((await fs.getFitRules(program)).stored, true);
+    assert.equal((await viewOf(phone)).fitResult?.band, "not", "the saved rules apply");
+    const annNow = (await camp.getMember(program, fAnn.id))!;
+    const piped = (await (await import("@/lib/market/pipeline")).campaignPipeline((await camp.getCampaign(program))!, [annNow], STAGES as never)).byContact.get(fAnn.id)!;
+    assert.deepEqual(piped.fitScore, { score: 78, band: "not", name: "Not aligned" }, "the pipeline shows the score");
+    assert.equal(piped.answers?.range, "100k_250k", "with the answers, for Ralph");
+    await assert.rejects(fs.putFitRules(program, { ...stricter, bands: stricter.bands.slice(1) }, who), /bands/, "an invalid set is never stored");
+    assert.equal((await fs.getFitRules(program)).rules.bands.find((b) => b.id === "aligned")!.min, 90);
+    // Nothing follows from a score: the same session, member and status.
+    const after = await access.accessForSession(laptop);
+    assert.ok(before && after, "still signed in");
+    assert.deepEqual([after.campaign.slug, after.member.contactId, after.member.status], [before.campaign.slug, before.member.contactId, before.member.status]);
   } finally {
     console.log = keep.log;
     console.warn = keep.warn;
@@ -2592,6 +2623,70 @@ async function newContact(local: string) {
   }
   assert.ok(!logged.some((l) => /100k_250k|Keen to hear|quarter|advice/.test(l)), `no answer is logged:\n${logged.join("\n")}`);
   ok("fit questionnaire: six questions saved one at a time, per participant, across devices; fit and timing still feed the pipeline; the rest stays private (task 012, EM FR-23)");
+  ok("fit score: served from the server, recomputed on each edit, Ralph's saved rules apply, shown on the pipeline with the answers, and no access change (task 013, EM FR-24)");
+}
+
+// --- Task 013: the fit score's rules, with no storage ------------------------------
+{
+  const fs = await import("@/lib/engagement/fit-score");
+  const R = fs.DEFAULT_FIT_RULES;
+  const best = { thesis: "yes", stage: "seed", range: "prefer_not", comfort: "comfortable", timing: "month", objectives: ["advice"] } as const;
+  const score = (a: object, rules = R) => fs.scoreFit(a as never, rules);
+  assert.equal(score({ ...best, objectives: [] }), null, "no score before the questions are complete");
+  assert.deepEqual(score(best), score({ ...best }), "deterministic");
+  assert.deepEqual([score(best)!.score, score(best)!.band, score(best)!.name], [100, "aligned", "Aligned"]);
+  assert.equal(score({ ...best, objectives: ["network", "advice"] })!.score, score({ ...best, objectives: ["advice", "network"] })!.score, "the order of goals does not matter");
+  assert.deepEqual([score({ ...best, timing: "later" })!.band, score({ ...best, timing: "later" })!.name], ["timing", "Timing mismatch"]);
+  assert.deepEqual([score({ ...best, thesis: "no" })!.score, score({ ...best, thesis: "no" })!.band], [40, "not"], "a stated mismatch caps the score");
+  assert.equal(score({ ...best, thesis: "no", timing: "later" })!.band, "not", "not aligned, whatever the timing");
+  assert.equal(score({ ...best, comfort: "not_for_us" })!.band, "not");
+  assert.equal(score({ ...best, thesis: "possibly", stage: "series_a", comfort: "questions", timing: "quarter", objectives: ["financial"] })!.band, "potential");
+  assert.deepEqual(R.bands.map((b) => b.name), ["Aligned", "Potentially aligned", "Timing mismatch", "Not aligned"]);
+  for (const range of ["under_50k", "over_250k", "prefer_not"]) assert.equal(score({ ...best, range })!.score, 100, "the range is informational and does not score by default");
+  // Rules from the editor are checked; the error names the field.
+  assert.deepEqual(fs.parseFitRules(JSON.parse(JSON.stringify(R))), R);
+  const bad = (f: (r: typeof R) => void) => {
+    const r = JSON.parse(JSON.stringify(R)) as typeof R;
+    f(r);
+    return () => fs.parseFitRules(r);
+  };
+  assert.throws(bad((r) => delete (r.weights.stage as Record<string, number>).seed), /weights\.stage\.seed/);
+  assert.throws(bad((r) => (r.weights.thesis.yes = 11)), /weights\.thesis\.yes/);
+  assert.throws(bad((r) => ((r.weights.thesis as Record<string, number>).maybe = 3)), /unknown options/);
+  assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
+  assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
+  assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);
+  assert.throws(bad((r) => (r.bands[0].min = 10)), /aligned must start above/);
+  assert.throws(bad((r) => (r.bands = r.bands.slice(1))), /bands/);
+  assert.throws(() => fs.parseFitRules(null), /object/);
+  // Editing the rules recomputes from the same answers.
+  const easier = JSON.parse(JSON.stringify(R)) as typeof R;
+  easier.caps = [];
+  assert.equal(score({ ...best, thesis: "no" }, easier)!.score, 80);
+  // A score never grants or limits access: nothing that decides access reads it.
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { join, relative } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = fileURLToPath(new URL("../src/", import.meta.url));
+  const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : [join(d, f)]));
+  const users = walk(root)
+    .filter((f) => /\.(ts|tsx)$/.test(f) && /fit-score|fitResult|fitScore/.test(readFileSync(f, "utf8")))
+    .map((f) => relative(root, f).replace(/\\/g, "/"))
+    .filter((f) => f !== "lib/engagement/fit-score.ts")
+    .sort();
+  assert.deepEqual(users, [
+    "app/admin/campaigns/[slug]/fit-rules/page.tsx",
+    "app/admin/campaigns/[slug]/page.tsx",
+    "app/api/admin/campaigns/[slug]/fit-rules/route.ts",
+    "app/api/investor/fit/route.ts",
+    "components/engagement/investor-sections.tsx",
+    "components/investor/FitQuestions.tsx",
+    "components/investor/FitResult.tsx",
+    "lib/market/investor-page.ts",
+    "lib/market/pipeline.ts",
+  ], "the score is shown, never read by authorize, the gate, stages or the workspace's access");
+  assert.ok(/raiseRequest\(/.test(readFileSync(join(root, "app/api/admin/campaigns/[slug]/fit-rules/route.ts"), "utf8")), "the rules editor needs the investor role");
+  ok("fit score: four bands, caps, timing mismatch, deterministic, rules checked by field, informational range, read by nothing that decides access (task 013, EM FR-24)");
 }
 
 console.log(`\n${passed} checks passed.`);

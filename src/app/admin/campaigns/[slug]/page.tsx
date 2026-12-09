@@ -37,6 +37,7 @@ import { AccessRequestActions, NewKeyButton, SharedInboxToggle } from "@/compone
 import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
+import { FIT_QUESTIONS, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,45 @@ function PipelineTiles({ pipeline, base, current }: { pipeline: Pipeline; base: 
   );
 }
 
+const FIT_NAMES: Record<(typeof FIT_QUESTIONS)[number], string> = {
+  thesis: "Thesis",
+  stage: "Stage",
+  range: "Range",
+  comfort: "Model",
+  timing: "Timing",
+  objectives: "Goals",
+};
+const FIT_TEXTS = fitTexts("");
+
+/** A member's questionnaire answers, folded, for Ralph (Engagement Method FR-23, FR-24). */
+function FitAnswerList({ answers }: { answers: FitAnswers }) {
+  const rows = FIT_QUESTIONS.flatMap((q) => {
+    const v = answers[q];
+    const shown = Array.isArray(v) ? v.map((o) => optionLabel(FIT_TEXTS, q, o)).join(", ") : v ? optionLabel(FIT_TEXTS, q, v) : "";
+    return shown ? [[FIT_NAMES[q], shown] as const] : [];
+  });
+  if (!rows.length && !answers.comments) return null;
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-fg-mid hover:underline">Fit answers ({rows.length} of {FIT_QUESTIONS.length})</summary>
+      <dl className="mt-1 space-y-0.5">
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt className="inline font-medium">{k}: </dt>
+            <dd className="inline text-fg-mid">{v}</dd>
+          </div>
+        ))}
+        {answers.comments ? (
+          <div>
+            <dt className="inline font-medium">Comments: </dt>
+            <dd className="inline whitespace-pre-line text-fg-mid [overflow-wrap:anywhere]">{answers.comments}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </details>
+  );
+}
+
 function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string>): Column<ResultRow> {
   return {
     key: "stage",
@@ -127,9 +167,15 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
             {m.sharedInbox ? <Badge tone="neutral">Shared inbox</Badge> : null}
             {m.fit ? <Badge tone={m.fit === "no" ? "neutral" : "blue"}>{FIT_SHORT[m.fit]}</Badge> : null}
             {m.timing ? <Badge tone="neutral">Decides: {TIMING_LABELS[m.timing].toLowerCase()}</Badge> : null}
+            {m.fitScore ? (
+              <Badge tone={m.fitScore.band === "aligned" || m.fitScore.band === "potential" ? "blue" : "neutral"}>
+                Fit score {m.fitScore.score}: {m.fitScore.name}
+              </Badge>
+            ) : null}
             {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
             {m.moreInfoOpen ? <Badge tone="amber">More info asked</Badge> : null}
           </span>
+          {m.answers ? <FitAnswerList answers={m.answers} /> : null}
           {m.referredBy ? (
             <span className="text-xs text-fg-mid">
               Referred by{" "}
@@ -481,6 +527,14 @@ export default async function CampaignPage({
             The investor stages show on each investor&apos;s page, in this order. Rename or reword them here; a stage switched
             off leaves the page and the pipeline.
           </p>
+          {pipeline ? (
+            <p className="text-sm">
+              <Link href={`${base}/fit-rules`} className="underline">
+                Fit score rules
+              </Link>
+              <span className="text-fg-mid">: how the six fit answers become a score and a suggested next step.</span>
+            </p>
+          ) : null}
           <CampaignStages
             slug={campaign.slug}
             stages={stages.map((s) => ({

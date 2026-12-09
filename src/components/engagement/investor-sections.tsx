@@ -158,7 +158,7 @@ export function BriefSection({ view }: { view: InvestorView }) {
  * the approved `fit_questions` material over the standard ones (FR-23).
  */
 export function FitSection({ view }: { view: InvestorView }) {
-  return <FitQuestions initial={view.answers} texts={fitTexts(view.material.fit_questions.text)} />;
+  return <FitQuestions initial={view.answers} initialResult={view.fitResult} texts={fitTexts(view.material.fit_questions.text)} />;
 }
 
 /** Asking Ralph for what would help decide (investor raise FR-12). */

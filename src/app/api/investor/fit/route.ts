@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
 import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
+import { getFitRules, scoreFit } from "@/lib/engagement/fit-score";
 import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer } from "@/lib/market/investor-actions";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +26,9 @@ export async function POST(request: Request) {
       if (thesisChanged && (answers.thesis === "yes" || answers.thesis === "possibly")) {
         await sendInvestorAlert({ ...who(ctx.access), event: "fit", fit: answers.thesis, detail: answers.comments || undefined });
       }
-      return investorJson({ ok: true, answers });
+      // Scored here, never in the browser; read by nothing that grants or limits access (FR-24).
+      const result = scoreFit(answers, (await getFitRules(ctx.access.campaign.slug)).rules);
+      return investorJson({ ok: true, answers, result });
     }
     const input = parseFit(body);
     const changed = await answerFit(ctx.access, input);

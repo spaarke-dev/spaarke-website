@@ -1,7 +1,7 @@
 # Task 013: Fit score and its rules
 
 **Phase:** 1 - Investor workspace
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 012
 **Tags:** typescript, admin
@@ -30,7 +30,7 @@ Ralph, 2026-12-08: a more formal measure of whether to move forward, never defin
 
 ## Acceptance Criteria
 
-- [ ] FR-24 acceptance.
+- [x] FR-24 acceptance.
 
 ## Notes
 

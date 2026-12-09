@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 013 - Fit score and its rules (or 015, 016) |
+| **Task** | 015 - lab (or 016) |
 | **Step** | 0: not started |
-| **Status** | not-started (012 is done; 014 runs in its own session on `claude/em-014-diligence-bf9aca`) |
-| **Next action** | Merge 014's branch when it reports done (on Ralph's say-so), applying its `informational` flag to the Fit view. Then 013, 015, 016. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (013 is done; 014 is done on `claude/em-014-diligence-bf9aca` at d85fd16, not merged; 010's layout fix is on `feat/em-010-workspace-shell` at 13a58c2, not merged) |
+| **Next action** | On Ralph's say-so, merge both branches. 014 conflicts only in `scripts/check-engagement.mts` (keep both end blocks); after merging, apply its `informational` flag to the Fit view (no funding push, no score next step, still reachable) and add `informational` to any hand-built `Shown`. Then 015, 016. Ralph: review the drafted fit score rules at `/admin/campaigns/<slug>/fit-rules`. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
@@ -18,6 +18,7 @@
 - 009 acceptance suite: isolation by resource class through `investorRequest` and the real scenario routes, the authorize search over `src/`, `engagement:check` also runs `test:scenario`. 79 checks plus the scenario tests pass.
 - 011 investor views: `/investor` (Overview), `/thesis`, `/fit`, `/diligence` (explanation until 014), `/meet`, and the secondary `/share` and `/ai`. Sections in `src/components/engagement/investor-sections.tsx`, sign-in gate and page note in `investor-gate.tsx`, navigation in `Nav.tsx`. The progress strip is the investor's stage card (Shell `stageCard`), in the layout, so Not right now and the next step are on every view. Old `/investor#fit` style links redirect (`LEGACY_HASHES`); `#round`, `#terms` and `#ask` stay on the overview. The Scenario Lab joins the nav and the overview actions in task 015 (`investorNav(shown, { lab: true })`).
 - 012 fit questionnaire: `FitQuestions.tsx` (one question at a time, saved on each answer, resumes at the first unanswered), `MoreInfoCard.tsx` (the old card's "what would help"), the old `FitCard.tsx` removed. `POST /api/investor/fit` takes `{ question, value }` or `{ comments }` and still takes `{ answer, note }`. Thesis alignment is the old fit answer (yes, possibly, no) and timing the old timing answer, so the log, stages and pipeline read them unchanged; comments are the fit note. Stage, range, comfort and objectives are JSON in the member row's `fitDetail`, never logged. Question and option texts: material `fit_questions` (`key: text` lines over `DEFAULT_FIT_TEXT`); the range bands are fixed. 81 checks pass.
+- 013 fit score: `src/lib/engagement/fit-score.ts` (`scoreFit`, pure; `parseFitRules`, errors name the field; rules at `<program>/fit/rules.json` in the private container, a dated copy per save, audited by part changed). Score 0 to 100: each scored question's weight against its best, goals take the best chosen; caps (thesis "no", comfort "not for us" cap at 40); a timing of "later" at 50 or more is Timing mismatch; bands Aligned (80+), Potentially aligned (50+), Not aligned. The range weighs 0 by default (informational). Computed on the server in `loadInvestorView` and the fit route, shown by `FitResult.tsx` with Edit answers; on the admin pipeline as a badge plus folded answers; rules editor at `/admin/campaigns/[slug]/fit-rules` (investor role). Read by nothing that decides access (a check lists every file that mentions it). Defaults are a draft for Ralph's review at UAT. 83 checks pass.
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made
