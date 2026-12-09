@@ -45,7 +45,8 @@ AI = "url(#ai)"                                  # the focal piece
 # Cyan, violet and the AI gradient stay as they are.
 DARK_MAP = {W: "#2B3145", CYP: "#1C3346", VIP: "#282346", CYL: "#24587A", VIL: "#4B3FA0", NV: "#343B52"}
 # The featured slides on /why-spaarke sit on a dark slab and use these.
-DARK_SLUGS = {"welcome-to-spaarke", "why-we-built-on-microsoft", "what-is-legal-operations-intelligence"}
+DARK_SLUGS = {"welcome-to-spaarke", "why-we-built-on-microsoft", "what-is-legal-operations-intelligence",
+              "the-spaarke-method", "managing-legal-operations"}
 
 def make_defs(dark=False):
     """Shared defs. The dark set puts the paper on a navy ground for the dark

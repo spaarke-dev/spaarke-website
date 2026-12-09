@@ -20,6 +20,8 @@ type CapabilitiesProps = {
   subtitle?: ReactNode;
   /** The modules to show; defaults to every module with every feature. */
   capabilities?: Capability[];
+  /** Shown under the header, before the modules (platform page, 2026-12-08). */
+  children?: ReactNode;
 };
 
 export function Foundation() {
@@ -38,6 +40,7 @@ export function Capabilities({
   subtitle,
   eyebrow = "Capabilities",
   capabilities = capabilitiesContent.capabilities,
+  children,
 }: CapabilitiesProps = {}) {
   const hasHeader = Boolean(title || subtitle);
 
@@ -59,6 +62,7 @@ export function Capabilities({
           </div>
         </Shell>
       )}
+      {children}
       {capabilities.map((cap) => (
         <CapabilityModule key={cap.id} capability={cap} />
       ))}

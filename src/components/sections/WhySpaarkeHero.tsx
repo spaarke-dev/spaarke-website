@@ -24,7 +24,7 @@ export function WhySpaarkeHero({ posts }: Props) {
     return () => clearInterval(id);
   }, [paused, posts.length, active]);
 
-  // Honor reduced-motion preference — no auto-rotation if the user opts out.
+  // Honor reduced-motion preference: no auto-rotation if the user opts out.
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (mq.matches) setPaused(true);
@@ -41,7 +41,7 @@ export function WhySpaarkeHero({ posts }: Props) {
 
   return (
     <Slab tone="dark" className="relative overflow-hidden pb-16 pt-[var(--spacing-hero-top)]! md:pb-20">
-      {/* Subtle ambient glow at top center — same brand language as home hero */}
+      {/* Subtle ambient glow at top center: same brand language as home hero */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-[60%]"
@@ -67,23 +67,31 @@ export function WhySpaarkeHero({ posts }: Props) {
           {/* Left: copy */}
           <div className="order-2 md:order-1">
             <Eyebrow>Spaarke Legal Operations Insights</Eyebrow>
+            {/* 2026-12-08 (revision brief): the library leads with the
+                question; the featured article is second. */}
             <h1
               className="font-display text-fg mt-6 font-medium leading-[1.05] tracking-[-0.025em]"
               style={{ fontSize: "clamp(36px, 4.5vw, 64px)" }}
             >
-              {slide.title}
+              The business of law is changing.{" "}
+              <span className="text-fg-mid">Here is how to respond.</span>
             </h1>
-            <p className="text-fg-mid mt-6 max-w-prose text-base leading-relaxed md:text-[17px]">
-              {slide.summary ?? slide.description}
-            </p>
-            <div className="mt-8">
-              <Button
-                variant="primary"
-                href={`/why-spaarke/${slide.slug}`}
-                arrow
-              >
-                Read article
-              </Button>
+            <div className="border-line mt-8 border-t pt-6" aria-live="polite">
+              <p className="font-mono-display text-fg-low text-[11px] uppercase tracking-[0.16em]">Featured</p>
+              <h2 className="font-display text-fg mt-2 text-[clamp(20px,1.8vw,26px)] font-medium leading-snug tracking-[-0.01em]">
+                {slide.title}
+              </h2>
+              <p className="text-fg-mid mt-3 line-clamp-3 max-w-prose text-[15px] leading-relaxed">
+                {slide.summary ?? slide.description}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3">
+                <Button variant="text" href={`/why-spaarke/${slide.slug}`} arrow>
+                  Read article
+                </Button>
+                <Button variant="text" href="#library">
+                  Browse the library
+                </Button>
+              </div>
             </div>
           </div>
 
