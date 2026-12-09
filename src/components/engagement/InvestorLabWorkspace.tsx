@@ -32,6 +32,8 @@ type Shared = {
 type SaveState = "idle" | "loading" | "saving" | "saved" | "conflict" | "error";
 
 const API = "/api/engagement/scenarios";
+/** The view title, as investor-sections' H1 (not imported: that module is server-only). */
+const H1 = "font-display text-[32px] leading-tight font-medium tracking-[-0.02em] sm:text-[40px]";
 const SAVE_DELAY_MS = 800;
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {
@@ -55,6 +57,9 @@ export function InvestorLabWorkspace({
   reference,
   engagementName,
   ownContactId,
+  title,
+  lead,
+  headingId,
 }: {
   baseline: InvestorInputs;
   status: LabStatus;
@@ -63,6 +68,10 @@ export function InvestorLabWorkspace({
   reference?: InvestorReference;
   engagementName: string;
   ownContactId: string;
+  /** The page's title and lead: the title row also carries the save line. */
+  title: string;
+  lead: string;
+  headingId: string;
 }) {
   const [value, setValue] = useState<InvestorInputs>(baseline);
   const [save, setSave] = useState<SaveState>("loading");
@@ -213,8 +222,13 @@ export function InvestorLabWorkspace({
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-center gap-3" aria-live="polite">
-        <p className={`text-[14px] ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
+      <header className="pt-8">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <h1 id={headingId} className={H1}>
+            {title}
+          </h1>
+          <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
+            <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
         {save === "conflict" && (
           <button
             type="button"
@@ -224,7 +238,10 @@ export function InvestorLabWorkspace({
             Reload
           </button>
         )}
-      </div>
+          </div>
+        </div>
+        <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
+      </header>
 
       <InvestorLab
         value={value}
@@ -299,7 +316,7 @@ export function InvestorLabWorkspace({
           <p className="text-fg-mid mt-2 text-[15px]">Loading…</p>
         ) : shared.length === 0 ? (
           <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Nothing shared yet. Use Review sharing above to share a scenario with your colleagues.
+            Nothing shared yet. Use Share above to share a scenario with your colleagues.
           </p>
         ) : (
           <ul className="mt-3 grid gap-2">

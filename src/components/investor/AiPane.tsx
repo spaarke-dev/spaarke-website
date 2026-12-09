@@ -11,7 +11,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { AiIcon } from "@/components/AiIcon";
+import { SpaarkeMark } from "@/components/SpaarkeMark";
+import { AI_DOCK_ID } from "@/components/engagement/ai-dock";
 
 export { AiIcon };
 
@@ -104,8 +107,10 @@ function subscribeFolded(onChange: () => void) {
 /**
  * The AI pane, the workspace's companion (Engagement Method FR-13): Spaarke's
  * AI assistant beside the content, open from the start on a wide screen so a
- * visitor uses it as they read. It folds to a slim "Ask Spaarke" tab and
- * resizes from its left edge, and remembers both. On a phone it
+ * visitor uses it as they read. Folded, it is a labelled "Ask Spaarke" button
+ * beside the progress strip at the top of the page, and once that scrolls
+ * away, a larger round icon at the lower right. It resizes from its left
+ * edge, and remembers both. On a phone it
  * opens full screen from the bottom bar or any link to #ask, and the close
  * button (or Escape) returns to the page where the reader left it.
  */
@@ -238,18 +243,7 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
 
   return (
     <>
-      {collapsed && (
-        <button
-          type="button"
-          onClick={() => setFolded(false)}
-          aria-controls={id}
-          aria-expanded={false}
-          className={`border-line hidden w-12 shrink-0 flex-col items-center gap-3 rounded-2xl border bg-white py-4 text-[#2f4bc0] hover:border-[#4060DC] lg:flex ${desktopBox} lg:h-auto`}
-        >
-          <AiIcon />
-          <span className="text-sm font-medium [writing-mode:vertical-rl]">{title}</span>
-        </button>
-      )}
+      {collapsed && <FoldedAsk title={title} controls={id} onOpen={() => setFolded(false)} />}
       <aside
         ref={pane}
         id={id}
@@ -324,5 +318,56 @@ export function AiPane({ title, children }: { title: string; children: ReactNode
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </aside>
     </>
+  );
+}
+
+/**
+ * The folded assistant on a wide screen. At the top of the page it is a
+ * labelled button in the dock beside the progress strip; once the dock
+ * scrolls out of view (or on a page without one), it is a larger round icon
+ * fixed at the lower right. Phones use the bottom bar instead.
+ */
+function FoldedAsk({ title, controls, onOpen }: { title: string; controls: string; onOpen: () => void }) {
+  // Only ever rendered in the browser (the folded state is read from this device), so the dock can be found at once.
+  const [dock] = useState<HTMLElement | null>(() => document.getElementById(AI_DOCK_ID));
+  const [docked, setDocked] = useState(dock !== null);
+
+  useEffect(() => {
+    const el = dock;
+    if (!el) return;
+    // The dock itself is empty until the button is in it, so watch its row (the progress strip's).
+    const row = el.parentElement ?? el;
+    const io = new IntersectionObserver(([e]) => setDocked(e.isIntersecting), { rootMargin: "-90px 0px 0px 0px" });
+    io.observe(row);
+    return () => io.disconnect();
+  }, [dock]);
+
+  if (dock && docked) {
+    return createPortal(
+      <button
+        type="button"
+        onClick={onOpen}
+        aria-controls={controls}
+        aria-expanded={false}
+        className="border-line flex items-center gap-2.5 rounded-2xl border bg-white px-4 text-[15px] font-medium text-[#2f4bc0] hover:border-[#4060DC] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+      >
+        <AiIcon size="sm" />
+        {title}
+      </button>,
+      dock,
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-controls={controls}
+      aria-expanded={false}
+      aria-label={title}
+      title={title}
+      className="fixed right-6 bottom-6 z-50 hidden h-14 w-14 items-center justify-center rounded-full bg-black shadow-[0_8px_24px_rgba(0,0,0,0.25)] ring-1 ring-white/15 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none lg:flex print:hidden"
+    >
+      <SpaarkeMark className="h-auto w-[30px]" />
+    </button>
   );
 }

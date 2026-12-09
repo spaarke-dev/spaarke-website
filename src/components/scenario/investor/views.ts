@@ -198,16 +198,16 @@ export const investorViews: InvestorView[] = [
   },
 ];
 
-/** Every field once, in view order, for the assumptions export and readable error messages. */
+/** Every field once, in view order, for readable error messages. */
 export const allInvestorFields: Field[] = investorViews
   .flatMap((v) => v.fields)
   .filter((fl, i, list) => list.findIndex((x) => x.key === fl.key) === i);
 
 export const investorCopy = {
   assumptions: "Assumptions",
+  model: "Model",
   resetAll: "Reset all",
   resetVisible: "Reset these assumptions",
-  exportAssumptions: "Export assumptions",
   presets: "Scenario presets",
   shared:
     "Assumptions are shared across views. Member economics, the individual MSO, the network and funding use the same fee and maturity inputs, so resetting them here resets them there too. Workflow, portfolio, lean operator, acquisition and capacity are side models.",

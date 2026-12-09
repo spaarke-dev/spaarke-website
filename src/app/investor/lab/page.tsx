@@ -5,6 +5,10 @@ import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspa
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
 
+const TITLE = "Scenario Lab";
+const LEAD_TEXT =
+  "The model behind the plan. Change any assumption and the results follow, view by view, on any device; share a scenario with colleagues in your workspace when you choose.";
+
 /**
  * The Scenario Lab (Engagement Method FR-27): the investor lab on the
  * program's published assumption set, the same views for every investor.
@@ -19,14 +23,12 @@ export default async function InvestorScenarioLab() {
   const { view, actor, lab } = gate.ws;
   return (
     <>
-      <ViewHeader
-        id="lab-h"
-        title="Scenario Lab"
-        lead="The model behind the plan. Change any assumption and the results follow, view by view. Your changes are yours: they save as you go, on any device, and no one else sees them unless you share."
-      />
       {lab ? (
-        <div className="mt-8">
+        <div>
           <InvestorLabWorkspace
+            headingId="lab-h"
+            title={TITLE}
+            lead={LEAD_TEXT}
             baseline={lab.inputs}
             status={lab.status}
             // The set's own words; without them the lab shows a generic line when activation is phased.
@@ -38,7 +40,10 @@ export default async function InvestorScenarioLab() {
           />
         </div>
       ) : (
-        <p className={NOT_YET}>The Scenario Lab opens once Spaarke publishes the model&rsquo;s assumptions.</p>
+        <>
+          <ViewHeader id="lab-h" title={TITLE} lead={LEAD_TEXT} />
+          <p className={NOT_YET}>The Scenario Lab opens once Spaarke publishes the model&rsquo;s assumptions.</p>
+        </>
       )}
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>

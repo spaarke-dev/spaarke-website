@@ -27,10 +27,19 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    reads as settled that is still a placeholder.
 5. Thesis: the deck pages with the arrows and in the larger view; the
    overview text and the founder section read right.
-6. Scenario Lab: the Not yet reconciled banner. Change two assumptions,
-   reload: they are kept. Reset all. Download the scenario and the
-   assumptions. Review sharing, then Share with colleagues: it appears under
-   Shared in your workspace.
+6. Scenario Lab (task 018 layout): the save line sits at the right of the
+   title. The (i) beside the view's title opens "Not yet reconciled"; the
+   (i) in the Assumptions header opens the notes and the disclaimer. Pick
+   views from the Model menu. Change two assumptions, reload: they are kept.
+   Reset (in the Assumptions header) puts this view's assumptions back;
+   Reset all puts every one back. Fold the Assumptions: the report takes the
+   full width, and stays folded after a reload. Larger view, Full screen and
+   PDF on the report (the PDF opens the browser's print window, set to Save
+   as PDF, with the view alone, the date and the notes). Download, then
+   Share, then Share with colleagues: it appears under Shared in your
+   workspace. With the AI pane folded: "Ask Spaarke" sits beside the
+   progress strip; scroll down and it becomes a round icon at the lower
+   right.
 7. Fit: answer three questions, leave, come back: it resumes. Finish: a
    score, a fit name, a description and a next step. Edit answers changes it.
 8. Diligence: it says diligence is not open yet.

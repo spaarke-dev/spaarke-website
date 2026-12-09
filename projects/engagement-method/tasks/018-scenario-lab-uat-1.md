@@ -1,7 +1,7 @@
 # Task 018: Scenario Lab, UAT round 1
 
 **Phase:** 1 - Investor workspace
-**Status:** not-started
+**Status:** completed (2026-12-09), awaiting Ralph's UAT on the preview
 **Estimated:** 4 hours
 **Dependencies:** 015, 017
 **Tags:** react, tailwind, responsive, accessibility
@@ -94,3 +94,11 @@ page. It lands before the Phase 1 merge, so investors see the revised lab.
 
 - Source: Ralph's UAT message, 2026-12-09.
 - The dilution view stays Spaarke-only; the dropdown never lists it for investors.
+
+## Outcome (2026-12-09)
+
+- Every step above is in place, in the shared lab pieces (`chrome.tsx`), so the member lab and the staff preview follow.
+- "Export assumptions" is gone. "Download" keeps the scenario file (JSON) for now: it cannot be loaded back yet, so Ralph decides whether to keep it or drop it.
+- The PDF is the browser's own print window (Save as PDF) showing the report alone, landscape, named "Spaarke Scenario Lab - <view> - <date>". No image library was added.
+- The tables inside a report keep their own "Export CSV" buttons; they were not part of the feedback.
+- Verified locally on the synthetic seed at 1480 and 375 px: the first figure at 565 px, no page overflow, the (i) notes open and close with Escape, fold kept across reloads, larger view focus and Escape, the PDF prints the report alone, no console errors. 91 checks pass.

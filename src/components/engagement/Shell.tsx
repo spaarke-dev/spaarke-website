@@ -9,6 +9,7 @@ import { Footer } from "./Footer";
 import { AccountMenu, SecondaryActions, type SecondaryItem } from "./AccountMenu";
 import { Nav } from "./Nav";
 import { StickyBar } from "./StickyBar";
+import { AI_DOCK_ID } from "./ai-dock";
 
 export type ShellProps = {
   type: ProgramType;
@@ -133,7 +134,13 @@ export function Shell({ type, engagementName, participants, stage, stageCard, na
       </StickyBar>
       <div className="mx-auto flex w-full max-w-[1480px] flex-1 items-start gap-8 px-5 sm:px-8 xl:gap-10 xl:px-12">
         <div className="min-w-0 flex-1">
-          {(stageCard || stage) && <div className="pt-6">{stageCard ?? (stage && <StageCard stage={stage} />)}</div>}
+          {(stageCard || stage) && (
+            <div className="flex items-stretch gap-3 pt-6">
+              <div className="min-w-0 flex-1">{stageCard ?? (stage && <StageCard stage={stage} />)}</div>
+              {/* Where the folded assistant sits, labelled, at the top of the page (AiPane). */}
+              <div id={AI_DOCK_ID} className="hidden shrink-0 empty:hidden lg:flex" />
+            </div>
+          )}
           {children}
         </div>
         {assistant}

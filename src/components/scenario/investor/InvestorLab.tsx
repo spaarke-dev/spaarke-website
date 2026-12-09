@@ -14,15 +14,19 @@ import {
   Disclosure,
   ErrorAlert,
   humanize,
+  labGrid,
   pill,
   pillAccent,
   pillOff,
-  StatusBanner,
+  RECONCILE_NOTE,
+  ReportFrame,
+  StatusInfo,
+  usePanelState,
   ViewIntro,
-  ViewNav,
+  ViewMenu,
   type LabStatus,
 } from "../chrome";
-import { downloadCsv, downloadJson } from "../format";
+import { downloadJson } from "../format";
 import { InvestorResults, type InvestorReference } from "./Results";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, type InvestorViewId } from "./views";
 
@@ -45,7 +49,7 @@ export type InvestorLabProps = {
   value: InvestorInputs;
   baseline: InvestorInputs;
   onChange: (next: InvestorInputs) => void;
-  /** A banner shows while the approved set is "unreconciled". */
+  /** An (i) note beside each view's title while the approved set is "unreconciled". */
   status: LabStatus;
   /** Shown when the activation case is phased; a generic line shows if the case is phased and this is absent. */
   disclosure?: string;
@@ -95,6 +99,7 @@ export function InvestorLab({
     onViewChange?.(id);
   };
   const [preset, setPreset] = useState<string | null>(null);
+  const [panel] = usePanelState();
 
   const error = useMemo(() => {
     try {
@@ -120,17 +125,17 @@ export function InvestorLab({
   const builtIn = shown.find((v) => v.id === active);
   const extra = extraViews.find((v) => v.id === active);
 
+  // The same width for each action, so the row reads as one set.
+  const action = `${pill} ${pillOff} inline-flex w-[6.75rem] items-center justify-center px-3`;
+  const notes = [...(status === "unreconciled" ? [`Not yet reconciled. ${RECONCILE_NOTE}`] : []), investorCopy.footer];
+
   return (
     <div data-tone="light" className="bg-bg text-fg rounded-3xl p-4 md:p-6">
-      <div className="grid gap-3">
-        <StatusBanner status={status} />
-        {disclosureText && <Disclosure>{disclosureText}</Disclosure>}
-      </div>
-
-      {/* Presets, exports and sharing */}
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      {/* The model menu, presets and the actions */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <ViewMenu items={nav} active={active} onSelect={select} label={investorCopy.model} />
         {!readOnly && presets && presets.length > 0 && (
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-fg-mid mr-1 text-[13px] font-medium">{investorCopy.presets}</span>
             {presets.map((p) => (
               <button
@@ -146,65 +151,59 @@ export function InvestorLab({
                 {p.label}
               </button>
             ))}
-            <span className="mx-1 hidden h-6 w-px bg-[rgba(10,10,10,0.12)] sm:inline-block" aria-hidden="true" />
-          </>
+          </div>
         )}
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={() => {
-              onChange({ ...baseline });
-              setPreset(null);
-            }}
-            className={`${pill} ${pillOff}`}
-          >
-            {investorCopy.resetAll}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() =>
-            downloadCsv(
-              "investor-assumptions.csv",
-              ["Assumption", "Value", "Unit"],
-              allInvestorFields.map((fl) => [fl.label, a[fl.key], fl.unit]),
-            )
-          }
-          className={`${pill} ${pillOff}`}
-        >
-          {investorCopy.exportAssumptions}
-        </button>
-        <button
-          type="button"
-          disabled={error !== ""}
-          onClick={() => downloadJson("investor-scenario.json", snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
-          className={`${pill} ${pillOff}`}
-        >
-          Download scenario
-        </button>
-        {onShareRequest && !readOnly && (
+        <div className="flex flex-wrap gap-2 sm:ml-auto">
           <button
             type="button"
             disabled={error !== ""}
-            onClick={() => onShareRequest(snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
-            className={`${pill} ${pillOff}`}
+            title="Download this scenario as a file"
+            onClick={() => downloadJson("investor-scenario.json", snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
+            className={action}
           >
-            Review sharing
+            Download
           </button>
-        )}
+          {onShareRequest && !readOnly && (
+            <button
+              type="button"
+              disabled={error !== ""}
+              title="Share this scenario with colleagues in your workspace"
+              onClick={() => onShareRequest(snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
+              className={action}
+            >
+              Share
+            </button>
+          )}
+          {!readOnly && (
+            <button
+              type="button"
+              title="Put every assumption back to its starting value"
+              onClick={() => {
+                onChange({ ...baseline });
+                setPreset(null);
+              }}
+              className={action}
+            >
+              {investorCopy.resetAll}
+            </button>
+          )}
+        </div>
       </div>
-
-      <ViewNav items={nav} active={active} onSelect={select} />
+      {disclosureText && (
+        <div className="mt-4">
+          <Disclosure>{disclosureText}</Disclosure>
+        </div>
+      )}
 
       {extra ? (
         <>
-          <ViewIntro title={extra.title} description={extra.description} />
+          <ViewIntro title={extra.title} description={extra.description} info={<StatusInfo status={status} />} />
           <div className="mt-6">{extra.content}</div>
         </>
       ) : builtIn ? (
         <>
-          <ViewIntro title={builtIn.title} description={builtIn.description} />
-          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+          <ViewIntro title={builtIn.title} description={builtIn.description} info={<StatusInfo status={status} />} />
+          <div className={labGrid(panel)}>
             <AssumptionsPanel
               key={builtIn.id}
               title={investorCopy.assumptions}
@@ -215,20 +214,21 @@ export function InvestorLab({
               onChange={(key, n) => set({ [key]: n })}
               onReset={() => set(Object.fromEntries(builtIn.fields.map((fl) => [fl.key, baseline[fl.key]])))}
               resetLabel={investorCopy.resetVisible}
-              note={investorCopy.shared}
+              info={
+                <>
+                  <span className="block">{investorCopy.shared}</span>
+                  <span className="text-fg-mid mt-2 block">{investorCopy.footer}</span>
+                </>
+              }
             />
-            <div className="grid min-w-0 gap-4">
-              {error ? (
-                <ErrorAlert message={error} hint={investorCopy.invalid} />
-              ) : (
-                <InvestorResults view={builtIn.id} a={a} reference={reference} />
-              )}
+            <div className="grid min-w-0 gap-2">
+              <ReportFrame title={builtIn.title} version={INVESTOR_ENGINE_VERSION} notes={notes}>
+                {error ? <ErrorAlert message={error} hint={investorCopy.invalid} /> : <InvestorResults view={builtIn.id} a={a} reference={reference} />}
+              </ReportFrame>
             </div>
           </div>
         </>
       ) : null}
-
-      <p className="text-fg-low border-line mt-8 border-t pt-4 text-[13px] leading-relaxed">{investorCopy.footer}</p>
     </div>
   );
 }
