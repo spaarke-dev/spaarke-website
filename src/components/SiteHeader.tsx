@@ -167,7 +167,7 @@ export default function SiteHeader() {
               );
             })}
           </ul>
-          <AudienceSwitch size="sm" label="View the site as" />
+          <AudienceSwitch label="View the site as" />
         </div>
 
         {/* Mobile hamburger */}

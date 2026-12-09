@@ -179,6 +179,8 @@ export function HomeHero() {
 
         <div className="relative z-10 mx-auto mt-auto w-full max-w-[1440px] px-[var(--spacing-shell-x)] pb-[clamp(28px,6vh,72px)]">
           <div className="flex flex-col items-center text-center">
+            {/* The Law Firm | Corporate switch above the title (owner, 2026-12-08). */}
+            <AudienceSwitch className="mb-[clamp(14px,2.8vh,28px)] bg-[rgba(10,10,10,0.35)] backdrop-blur-sm" />
             <Flip className="flex flex-col items-center">
               <h1
                 className="font-display text-fg"
@@ -187,15 +189,9 @@ export function HomeHero() {
                 <span className="mb-[10px] block text-balance md:whitespace-nowrap">{homeHero.category}</span>
                 <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
               </h1>
-              <p className="mt-[clamp(10px,2vh,20px)] max-w-2xl text-balance text-[clamp(15px,1.25vw,18px)] leading-relaxed text-[rgba(255,255,255,0.84)]">
-                {homeHero.support[audience]}
-              </p>
             </Flip>
-            {/* The Law Firm | Corporate switch under the title, then two text
-                links, as on the Managed Operations hero (owner, 2026-12-07). */}
-            <AudienceSwitch className="mt-[clamp(18px,3.5vh,36px)]" />
             {/* Three ways in (revision brief, 2026-12-08), then the conversation. */}
-            <nav aria-label="Explore the page" className="mt-[clamp(14px,2.8vh,28px)] flex flex-wrap items-center justify-center gap-2.5">
+            <nav aria-label="Explore the page" className="mt-[clamp(18px,3.5vh,36px)] flex flex-wrap items-center justify-center gap-2.5">
               {homeHero.choices[audience].map((c) => (
                 <a
                   key={c.href}

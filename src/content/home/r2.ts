@@ -100,11 +100,6 @@ export const homeHero = {
   /** The lead and detail are not shown on the home page since 2026-11-30;
    *  kept to reuse elsewhere. */
   lead: "A unified platform that delivers managed legal operations and AI-native technology.",
-  /** Under the hook (revision brief, 2026-12-08). */
-  support: {
-    firm: "Managed Legal Operations combines technology, people and process to improve the business of law. Scope is agreed with each firm.",
-    corporate: "Meet rising demand without growing your team at the same rate.",
-  } satisfies ByAudience<string>,
   /** Three ways in, each to a section of the page; no set journey (brief, page 3). */
   choices: {
     firm: [
