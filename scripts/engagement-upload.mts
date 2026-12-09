@@ -25,8 +25,11 @@
 //   az storage account show-connection-string -n stspaarkewebsite -g rg-spaarke-website --query connectionString -o tsv
 
 import { readFile } from "node:fs/promises";
-import { parseAssumptionSet, putAssumptionSet, SetError, type SetEngine } from "../src/lib/scenario/assumption-sets";
+import type { SetEngine } from "../src/lib/scenario/assumption-sets";
 import type { Audience } from "../src/lib/scenario/types";
+
+// A dynamic import: tsx does not link named exports of the site's modules statically.
+const { parseAssumptionSet, putAssumptionSet, SetError } = await import("../src/lib/scenario/assumption-sets");
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 const ENGINES: readonly SetEngine[] = ["investor", "investor-dilution", "member"];

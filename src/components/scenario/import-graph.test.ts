@@ -56,3 +56,15 @@ test("the investor lab does not import the dilution illustration", () => {
   assert.ok(files.includes("lib/scenario/investor.ts"), files.join("\n"));
   assert.deepEqual(files.filter((f) => /dilution/i.test(f)), []);
 });
+
+test("the investor workspace's lab view does not import the dilution illustration (task 015)", () => {
+  // The browser bundle: no dilution code at all.
+  const client = graph(join(src, "components", "engagement", "InvestorLabWorkspace.tsx"));
+  assert.ok(client.includes("components/scenario/investor/InvestorLab.tsx"), client.join("\n"));
+  assert.deepEqual(client.filter((f) => /dilution/i.test(f)), [], "dilution modules in the lab's browser bundle");
+  // The server page never reaches the dilution view. (The set loader validates a staff
+  // dilution set on the server only, by a dynamic import, and never renders or returns it.)
+  const page = graph(join(src, "app", "investor", "lab", "page.tsx"));
+  assert.ok(page.includes("components/engagement/InvestorLabWorkspace.tsx"), page.join("\n"));
+  assert.deepEqual(page.filter((f) => /InvestorDilution|AdminLabPreview/.test(f)), [], "the dilution view in the lab page's graph");
+});

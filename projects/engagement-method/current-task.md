@@ -4,10 +4,15 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 015 - lab (or 016) |
+| **Task** | 016 - assistant aware of the view |
 | **Step** | 0: not started |
-| **Status** | not-started (011 to 014 done; 014 and 010's sticky top bar fix merged in 2026-12-08 on Ralph's say-so; the Fit view honours the informational flag; 89 checks pass) |
-| **Next action** | A preview for review: open a draft PR from feat/engagement-method (never merge without Ralph), then set the preview environment's settings. Then 015, 016. Ralph decisions 2026-12-08: nothing in diligence for now; the drafted fit rules are used as they are for testing; the investor chat is on by default; reCAPTCHA stays off on previews; PR 281 left open. | Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (011 to 015 done; 90 checks and 32 scenario tests pass, parity included with `SCENARIO_PARITY_PACKAGE`) |
+| **Next action** | Task 016, then 017. Draft PR 296 is the preview (ambitious-bay-0fb5bb10f-296); reCAPTCHA is set to empty on that environment only, because deleting it fell back to production's values. Ralph decisions 2026-12-08: nothing in diligence for now; the drafted fit rules are used as they are for testing; the investor chat is on by default; reCAPTCHA stays off on previews; PR 281 left open. | Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the investor set (and the staff dilution set) with `npm run engagement:upload` to the preview's storage; the lab shows Not yet reconciled until a reconciled one replaces it. |
+
+## Done 2026-12-09
+
+- Preview: draft PR 296, main merged in (ad52919), reCAPTCHA empty on environment 296 only.
+- 015 Scenario Lab: `/investor/lab` (`InvestorLabWorkspace.tsx`, autosave with the etag, confirmed sharing, the shared list); the set is read in the workspace load after authorize (`shown.lab`, nav and overview action); phased disclosure in the diligence area; staff preview `/admin/campaigns/[slug]/lab` with the dilution view; the dilution engine is a 404 on every scenario route. `engagement-upload.mts` fixed (dynamic import). The v07 package for parity is at `spaarke-research/2026-12-engagement-method/source/v07-extracted`.
 
 ## Done in this session (2026-12-08)
 

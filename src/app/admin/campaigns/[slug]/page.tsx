@@ -536,6 +536,11 @@ export default async function CampaignPage({
                 Fit score rules
               </Link>
               <span className="text-fg-mid">: how the six fit answers become a score and a suggested next step.</span>
+              <br />
+              <Link href={`${base}/lab`} className="underline">
+                Scenario Lab preview
+              </Link>
+              <span className="text-fg-mid">: the lab as investors see it, plus the staff-only dilution illustration.</span>
             </p>
           ) : null}
           <CampaignStages

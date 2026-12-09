@@ -27,7 +27,7 @@ const LINK = "text-cta-blue font-medium underline-offset-4 hover:underline";
 export default async function InvestorDiligence() {
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
-  const { actor, view } = gate.ws;
+  const { actor, view, lab } = gate.ws;
 
   const open = isDiligenceOpen(actor.engagement) && (await authorizeAudited(actor, "read", ownDiligence(actor)));
   if (!open) {
@@ -67,6 +67,17 @@ export default async function InvestorDiligence() {
         title="Diligence"
         lead="Spaarke has opened diligence for your firm. The materials and files below are for the people in your engagement only."
       />
+
+      {/* FR-27: the activation case is disclosed in the diligence area as well as the lab. */}
+      {lab?.activationCase === "phased" && (
+        <p role="note" className="border-line mt-8 max-w-3xl rounded-xl border bg-[#f6f6f4] px-4 py-3 text-[14px] leading-relaxed">
+          {lab.disclosure ??
+            "The Scenario Lab's figures phase services in over the months after each launch, rather than activating them in full at launch. Figures will differ from materials that assumed immediate activation."}{" "}
+          <Link href={INVESTOR_ROUTES.lab} className={LINK}>
+            Open the Scenario Lab
+          </Link>
+        </p>
+      )}
 
       <section id="files" aria-labelledby="files-h" className={SECTION}>
         <h2 id="files-h" className={H2}>

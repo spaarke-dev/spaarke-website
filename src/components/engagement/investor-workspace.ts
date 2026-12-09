@@ -4,6 +4,8 @@ import { actorFor, authorize, introductory, type ParticipantActor } from "@/lib/
 import { initialsFor, isInformational, participantsOf, type Participant } from "@/lib/engagement/records";
 import { loadInvestorView, type InvestorView } from "@/lib/market/investor-page";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
+import { currentSet, type AssumptionSet } from "@/lib/scenario/assumption-sets";
+import type { InvestorInputs } from "@/lib/scenario/investor";
 
 /** Which sections the investor page shows: each appears once its material exists (task 020). */
 export type Shown = {
@@ -19,9 +21,11 @@ export type Shown = {
    * actions that push the round); every view stays open.
    */
   informational: boolean;
+  /** The Scenario Lab (FR-27): an investor assumption set is published for the program. */
+  lab: boolean;
 };
 
-export function shownSections(view: InvestorView, informational = false): Shown {
+export function shownSections(view: InvestorView, informational = false, lab = false): Shown {
   const m = view.material;
   const has = (t: string) => Boolean(t.trim());
   return {
@@ -36,6 +40,7 @@ export function shownSections(view: InvestorView, informational = false): Shown 
       investorChatEnabled() &&
       (has(m.overview.text) || has(m.memo.text) || has(m.qa.text) || has(m.deck_text.text)),
     informational,
+    lab,
   };
 }
 
@@ -43,7 +48,18 @@ export function shownSections(view: InvestorView, informational = false): Shown 
  * `informational` is the same flag as `shown.informational`, on the workspace
  * for views that do not take `shown` (the Fit view applies it, task 012).
  */
-export type InvestorWorkspace = { actor: ParticipantActor; view: InvestorView; shown: Shown; informational: boolean };
+export type InvestorWorkspace = {
+  actor: ParticipantActor;
+  view: InvestorView;
+  shown: Shown;
+  informational: boolean;
+  /**
+   * The program's published investor assumption set, the same for every
+   * participant (FR-27), or null before one is uploaded. Introductory: read
+   * under the same authorize as the page. Never the staff-only dilution set.
+   */
+  lab: AssumptionSet<InvestorInputs> | null;
+};
 
 /**
  * The signed-in participant and their page's material, or null when there is
@@ -56,9 +72,12 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   if (!access) return null;
   const actor = await actorFor(access).catch(() => null);
   if (!actor || !authorize(actor, "read", introductory(access))) return null;
-  const view = await loadInvestorView(actor.access);
+  const [view, lab] = await Promise.all([
+    loadInvestorView(actor.access),
+    currentSet<InvestorInputs>(access.campaign.slug, "investor").catch(() => null),
+  ]);
   const informational = isInformational(actor.engagement);
-  return { actor, view, shown: shownSections(view, informational), informational };
+  return { actor, view, shown: shownSections(view, informational, Boolean(lab)), informational, lab };
 });
 
 /** The investor workspace's views (FR-20, contract C3). */
@@ -80,16 +99,16 @@ export function hasThesis(shown: Shown): boolean {
 
 /**
  * The navigation. A view appears once it has something real to show: Thesis
- * with the material, Fit with the round, the Scenario Lab when its view is
- * built (task 015) and a set is published. Diligence and Meet are always there.
+ * with the material, Fit with the round, the Scenario Lab once an investor
+ * assumption set is published (task 015). Diligence and Meet are always there.
  * The informational view (FR-26) has no Fit: the fit questions are a funding
  * prompt. The view itself stays open by its address.
  */
-export function investorNav(shown: Shown, opts: { lab: boolean } = { lab: false }): { id: string; label: string; href: string }[] {
+export function investorNav(shown: Shown): { id: string; label: string; href: string }[] {
   const items: ({ id: string; label: string; href: string } | false)[] = [
     { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
     hasThesis(shown) && { id: "thesis", label: "Thesis", href: INVESTOR_ROUTES.thesis },
-    opts.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
+    shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
     shown.round && !shown.informational && { id: "fit", label: "Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Meet", href: INVESTOR_ROUTES.meet },

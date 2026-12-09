@@ -40,7 +40,6 @@ export default async function InvestorLayout({ children }: { children: ReactNode
           notNow={view.notNow}
         />
       }
-      // The Scenario Lab joins the navigation with its view (task 015).
       nav={investorNav(shown)}
       secondary={investorSecondary(shown)}
       assistant={<InvestorAssistant view={view} shown={shown} />}

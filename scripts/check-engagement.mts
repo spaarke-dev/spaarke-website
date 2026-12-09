@@ -2349,6 +2349,11 @@ async function newContact(local: string) {
   const bobShared = await jsonOf(await sharedRoute.GET(call(tok.bob, "/api/engagement/scenarios/shared?engine=investor")));
   assert.deepEqual(bobShared.body.scenarios, [], "Bob's engagement sees nothing of firm A's");
   assert.equal((await workRoute.GET(call(tok.bob, "/api/engagement/scenarios/work?engine=member"))).status, 404, "another program's engine is a 404");
+  // Task 015: the staff-only dilution illustration is never a participant's, by any route (FR-27).
+  assert.equal((await workRoute.GET(call(tok.ann, "/api/engagement/scenarios/work?engine=investor-dilution"))).status, 404, "the dilution working copy is a 404");
+  assert.equal((await workRoute.PUT(call(tok.ann, "/api/engagement/scenarios/work", "PUT", { engine: "investor-dilution", inputs: {}, etag: null }))).status, 404, "saving a dilution scenario is a 404");
+  assert.equal((await sharedRoute.GET(call(tok.ann, "/api/engagement/scenarios/shared?engine=investor-dilution"))).status, 404, "the dilution shared list is a 404");
+  assert.equal((await shareRoute.POST(call(tok.ann, "/api/engagement/scenarios/share", "POST", { engine: "investor-dilution", inputs: {} }))).status, 404, "sharing a dilution scenario is a 404");
   assert.equal((await workRoute.GET(call("", "/api/engagement/scenarios/work?engine=investor"))).status, 401, "no session, nothing");
   const crossSite = new Request("https://www.spaarke.com/api/engagement/scenarios/share", { method: "POST", headers: { cookie: `inv_s=${encodeURIComponent(tok.ann)}`, "sec-fetch-site": "cross-site", "content-type": "application/json" }, body: "{}" });
   assert.equal((await shareRoute.POST(crossSite)).status, 403, "a cross-site write is refused");
@@ -2398,7 +2403,7 @@ async function newContact(local: string) {
 {
   const { readFileSync: rd, existsSync } = await import("node:fs");
   const src = (f: string) => rd(new URL(`../src/${f}`, import.meta.url), "utf8");
-  const VIEWS = ["", "thesis", "fit", "diligence", "meet", "share", "ai"];
+  const VIEWS = ["", "thesis", "lab", "fit", "diligence", "meet", "share", "ai"];
   const view = (v: string) => src(`app/investor/${v ? `${v}/` : ""}page.tsx`);
   for (const v of VIEWS) {
     const text = view(v);
@@ -2723,7 +2728,7 @@ async function newContact(local: string) {
   ok("diligence reasons, dispositions and file names parse strictly; deferred and not aligned are informational (EM FR-25, FR-26)");
 
   // The informational view: no Fit, no fit or booking step, no round-pushing action; every view stays.
-  const shown = { founder: true, video: true, overview: true, round: true, ai: true, chat: false, informational: false };
+  const shown = { founder: true, video: true, overview: true, round: true, ai: true, chat: false, informational: false, lab: false };
   const info = { ...shown, informational: true };
   const ids = (s: typeof shown) => wsLib.investorNav(s).map((i) => i.id);
   assert.ok(ids(shown).includes("fit"));
@@ -2904,6 +2909,55 @@ async function newContact(local: string) {
   assert.ok(/informational=\{informational\}/.test(questions));
   assert.ok(/\{!informational && \(\s*<Link href=\{result\.next\.href\}/.test(src("components/investor/FitResult.tsx")), "no suggested next step on the score");
   ok("the Fit view stays reachable in the informational view, with answers and score but no prompt to meet (EM FR-26)");
+}
+
+// --- Task 015: the Scenario Lab in the investor workspace (EM FR-27) -----------
+{
+  const { readFileSync: rd, readdirSync: ls, existsSync } = await import("node:fs");
+  const src = (f: string) => rd(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const all = (ls(new URL("../src/", import.meta.url), { recursive: true }) as string[]).filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => f.replace(/\\/g, "/"));
+  const wsLib = await import("@/components/engagement/investor-workspace");
+  const store = await import("@/lib/scenario/store");
+
+  // The navigation: the lab once a set is published, the same for everyone, the informational view included.
+  const base = { founder: true, video: false, overview: true, round: true, ai: true, chat: false, informational: false, lab: false };
+  const ids = (s: typeof base) => wsLib.investorNav(s).map((i) => i.id);
+  assert.ok(!ids(base).includes("lab"), "no lab before a set is published");
+  assert.deepEqual(ids({ ...base, lab: true }), ["overview", "thesis", "lab", "fit", "diligence", "meet"], "the lab follows the thesis");
+  assert.ok(ids({ ...base, lab: true, informational: true }).includes("lab"), "the informational view keeps the lab");
+  assert.equal(wsLib.shownSections({ material: { overview: { text: "" }, bio: { text: "" }, summary: { text: "" }, memo: { text: "" }, qa: { text: "" }, deck_text: { text: "" } }, hasVideo: false, hasDeck: false, slides: null } as never, false, true).lab, true);
+  const ws = src("components/engagement/investor-workspace.ts");
+  assert.ok(/currentSet<InvestorInputs>\(access\.campaign\.slug, "investor"\)/.test(ws), "the workspace reads the investor set only");
+  assert.ok(ws.indexOf('authorize(actor, "read", introductory(access))') < ws.indexOf("currentSet<InvestorInputs>"), "after authorize for the program's introductory material");
+  assert.ok(!/investor-dilution/.test(ws));
+
+  // The view: the set's status and disclosure, the participant's own copy and sharing through the guarded routes.
+  const page = src("app/investor/lab/page.tsx");
+  assert.ok(/status=\{lab\.status\}/.test(page) && /disclosure=\{lab\.disclosure\}/.test(page), "the unreconciled banner and the disclosure come from the set");
+  assert.ok(/NOT_YET/.test(page), "before a set, the view says the lab is not open yet");
+  const host = src("components/engagement/InvestorLabWorkspace.tsx");
+  for (const r of ["/work?engine=investor", "/shared?engine=investor", "`${API}/share`", "`${API}/work`"]) assert.ok(host.includes(r), `the lab uses ${r}`);
+  assert.ok(/etag: etag\.current/.test(host) && /res\.status === 409/.test(host), "autosave sends the etag and handles another device's change");
+  assert.ok(/role="dialog"/.test(host) && /Share with colleagues/.test(host), "sharing is a confirmed step");
+  assert.ok(!/\bviews=|extraViews/.test(host), "no per-person view settings, no extra views for investors");
+  assert.ok(!/console\.|localStorage|sessionStorage/.test(host), "assumptions are never logged or kept in the browser");
+  assert.ok(/shown\.lab && \(\s*<PrimaryAction\s+href=\{INVESTOR_ROUTES\.lab\}/.test(src("app/investor/page.tsx")), "the overview offers the lab");
+  assert.ok(/lab\?\.activationCase === "phased"/.test(src("app/investor/diligence/page.tsx")), "the diligence area discloses a phased activation case");
+
+  // The dilution illustration: staff only, by import and by address.
+  const importers = all.filter((f) => /from "@\/(lib\/scenario\/investor-dilution|components\/scenario\/investor\/InvestorDilution)"|from "\.\/InvestorDilution"/.test(src(f))).sort();
+  assert.deepEqual(importers, ["app/admin/campaigns/[slug]/lab/page.tsx", "components/admin/AdminLabPreview.tsx", "components/scenario/investor/InvestorDilution.tsx"], "only the admin preview (and the illustration itself) imports the dilution illustration");
+  assert.ok(!all.some((f) => /^app\/(investor|api\/investor|api\/engagement)\/.*dilution/i.test(f)), "no investor address for the dilution view");
+  assert.ok(!existsSync(new URL("../src/app/investor/lab/dilution", import.meta.url)));
+  for (const f of all.filter((x) => /^(app\/investor|app\/api\/(investor|engagement)|components\/(engagement|investor))\//.test(x))) {
+    const specs = [...src(f).matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+    assert.ok(!specs.some((x) => /dilution/i.test(x)), `${f} imports no dilution code`);
+  }
+  assert.equal(store.requestedEngine({ kind: "raise" }, "investor-dilution"), null, "the store never takes the dilution engine from a participant");
+  const admin = src("app/admin/campaigns/[slug]/lab/page.tsx");
+  assert.ok(/requireAdmin\(/.test(admin) && /canSeeInvestor\(access\.principal\)/.test(admin) && /campaign\.kind !== "raise"/.test(admin), "the preview is the investor role's, for a raise");
+  assert.ok(!/scenario\/store/.test(admin + src("components/admin/AdminLabPreview.tsx")), "the preview saves nothing");
+  ok("the Scenario Lab: one set of views for every investor, own copy autosaved, sharing confirmed, dilution in the staff preview only (EM FR-27, task 015)");
 }
 
 console.log(`\n${passed} checks passed.`);

@@ -80,7 +80,13 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
             text={view.slides || view.hasDeck ? "The deck, Spaarke in brief, and a word from Ralph." : "Spaarke in brief, and a word from Ralph."}
           />
         )}
-        {/* The Scenario Lab joins these actions with its view (task 015). */}
+        {shown.lab && (
+          <PrimaryAction
+            href={INVESTOR_ROUTES.lab}
+            title="Try the Scenario Lab"
+            text="The model behind the plan. Change the assumptions and see what follows."
+          />
+        )}
         {/* The informational view (FR-26) leaves out the actions that push the round. */}
         {!shown.informational && (
           <PrimaryAction href={INVESTOR_ROUTES.meet} title="Meet Ralph" text="A 30-minute call on Microsoft Teams, at a time that suits you." />
