@@ -104,19 +104,20 @@ direction. Often empty.>
 
 # Hero graphic
 
-**Prompt** (paste-ready for Midjourney, DALL-E, or Firefly; see
+**Concept** (cut paper in the AI-gradient palette; see
 `voice/visual-identity.md`):
 
-<Full prompt assembled per visual-identity.md §7. Style prefix,
-abstract subject, composition, negative list. Roughly 80 to 140 words.>
+<Two or three sentences: the paper shapes, which one is the focal piece
+in the AI gradient, and where it sits in the safe area. Abstract, with
+no words, logos, people or devices.>
 
-**Style preset**: <e.g., "minimalist geometric, deep-navy + electric-blue accent, 2.5D">
+**Style preset**: cut paper, AI-gradient palette, one focal piece.
 
 **Aspect ratio**: 16:9 (the default, which matches `ArticleHeader.tsx`).
 Override only when the brief specifies a different surface.
 
 **Alt text**: <One sentence that describes the image for screen readers. Write a real description; the words "hero image" are not alt text.>
 
-**Generator notes**: <Which tool (Midjourney v6.1+ by default), any
-flags (e.g., `--style raw --ar 16:9 --stylize 50`), any iteration
-notes for the team.>
+**Generator notes**: drawn as a new `@hero` function in
+`scripts/generate-cut-paper-heroes.py`. <Any notes for the drawing,
+such as a dark version if the piece will be featured.>

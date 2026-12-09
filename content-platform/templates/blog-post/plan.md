@@ -108,10 +108,10 @@ cannot ship with TBDs.
 ## Hero direction
 
 How the hero should work visually. Per `voice/visual-identity.md`,
-SVG is the default for Spaarke heroes.
+every Spaarke hero is cut paper in the AI-gradient palette.
 
 - **Concept:** <one-line visual concept tied to the piece's argument>
-- **Format:** SVG (default) | photographic prompt (rare)
+- **Focal piece:** <the one shape that carries the AI gradient>
 - **Alt text draft:** <a real description of the image; the words "hero image" are not alt text>
 
 ## Open questions before drafting

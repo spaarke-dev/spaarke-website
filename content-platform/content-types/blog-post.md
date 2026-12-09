@@ -78,7 +78,7 @@ When the brief sets `byline: <person>` and the piece is written in the first per
 
 - **One or two supporting images per short post.** A long-form article carries as many exhibits as its findings need. A supporting image is required for any piece whose argument is visual (architecture, flow, dashboard, or comparison).
 - **Acceptable**: product screenshots, original diagrams (from the existing asset library), and licensed photography. Stock photographs of handshakes are not acceptable, and neither are AI-generated illustrations that read as AI-generated.
-- **Hero image**: every piece sets `heroImage` in frontmatter. Heroes are custom-generated for each piece and are no longer picked from a vector library. Hero treatment follows `voice/visual-identity.md`, and the brief's `# Hero graphic` section records the prompt and the generator settings that the team used. A diagram may be reused; stock imagery may not.
+- **Hero image**: every piece sets `heroImage` in frontmatter. Each piece gets its own cut-paper hero, drawn by `scripts/generate-cut-paper-heroes.py`. Hero treatment follows `voice/visual-identity.md`, and the brief's `# Hero graphic` section records the concept. A diagram may be reused; stock imagery may not.
 - **Alt text** is a real sentence, such as "Diagram of the Legal IQ stack with Data, Memory, and Inference layers." The single word "diagram" is not alt text. The Polish gate enforces this, and alt text never contains an em dash.
 - **Exhibit titles** state the finding as a full sentence (section 2.1).
 - **Pull quotes** are optional, with a maximum of one per piece.
