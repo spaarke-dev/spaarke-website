@@ -48,7 +48,6 @@ export function InvestorDilution({
         onChange={(key, n) => onChange({ ...value, [key]: n })}
         onReset={() => onChange(Object.fromEntries(DILUTION_KEYS.map((k) => [k, baseline[k]])) as DilutionInputs)}
         resetLabel="Reset these assumptions"
-        info="Staff only. These inputs are separate from the investor assumptions and are never shown to investors."
       />
       <div className="grid min-w-0 gap-4">
         {error || !result ? (
@@ -65,7 +64,7 @@ export function InvestorDilution({
             <Note>
               A single incremental issuance, as a share of fully diluted equity after issuance, with nothing else changing.
               It leaves out securities terms, option pools, valuation, vesting and later rounds. An internal planning
-              illustration, not an approved member pool.
+              illustration, not an approved member pool. Staff only: these inputs are separate from the investor assumptions and are never shown to investors.
             </Note>
           </>
         )}

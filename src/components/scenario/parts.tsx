@@ -40,7 +40,7 @@ export function Block({ title, action, children }: { title: string; action?: Rea
     <section className={`${card} min-w-0 p-4 md:p-5`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h4 className="text-fg text-[15px] font-medium">{title}</h4>
-        {action}
+        {action && <span className="print:hidden">{action}</span>}
       </div>
       {children}
     </section>

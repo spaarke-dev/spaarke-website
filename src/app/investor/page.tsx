@@ -4,6 +4,7 @@ import { hasThesis, INVESTOR_ROUTES, LEGACY_HASHES } from "@/components/engageme
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { RoundSection } from "@/components/engagement/investor-sections";
 import { LegacyHash } from "@/components/engagement/LegacyHash";
+import { OpenAiOnLoad } from "@/components/investor/AiPane";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Your investor page");
@@ -50,6 +51,7 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
 
   return (
     <>
+      {shown.chat && <OpenAiOnLoad />}
       <LegacyHash map={LEGACY_HASHES} />
       <header className="pt-8">
         <p className="text-fg-mid text-[13px] font-semibold tracking-[0.08em] uppercase">

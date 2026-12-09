@@ -28,7 +28,8 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [015](015-investor-lab.md) | Investor Lab v4 in the workspace | 007, 008, 011 | done |
 | [016](016-assistant-view-context.md) | Assistant aware of the view | 011 | done |
 | [017](017-phase-1-verification.md) | Privacy text, verification and UAT | 011, 012, 013, 014, 015, 016 | done except Ralph's UAT (launch gates in notes/launch-gates.md) |
-| [018](018-scenario-lab-uat-1.md) | Scenario Lab, UAT round 1 | 015, 017 | done (awaiting Ralph's UAT) |
+| [018](018-scenario-lab-uat-1.md) | Scenario Lab, UAT round 1 | 015, 017 | done |
+| [019](019-scenario-lab-uat-2.md) | Scenario Lab, UAT round 2 | 018 | done (awaiting Ralph's UAT) |
 
 ## Phase 2: Prospects (outline)
 

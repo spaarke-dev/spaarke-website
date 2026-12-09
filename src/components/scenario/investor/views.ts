@@ -205,7 +205,6 @@ export const allInvestorFields: Field[] = investorViews
 
 export const investorCopy = {
   assumptions: "Assumptions",
-  model: "Model",
   resetAll: "Reset all",
   resetVisible: "Reset these assumptions",
   presets: "Scenario presets",

@@ -365,9 +365,22 @@ function FoldedAsk({ title, controls, onOpen }: { title: string; controls: strin
       aria-expanded={false}
       aria-label={title}
       title={title}
-      className="fixed right-6 bottom-6 z-50 hidden h-14 w-14 items-center justify-center rounded-full bg-black shadow-[0_8px_24px_rgba(0,0,0,0.25)] ring-1 ring-white/15 transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none lg:flex print:hidden"
+      // The site's floating Ask Spaarke button: the mark on a black rounded square.
+      className="fixed right-8 bottom-8 z-50 hidden h-14 w-14 items-center justify-center rounded-2xl bg-black shadow-[0_10px_30px_rgba(0,0,0,0.35)] ring-1 ring-white/15 transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none lg:flex print:hidden"
     >
-      <SpaarkeMark className="h-auto w-[30px]" />
+      <SpaarkeMark className="h-auto w-8" />
     </button>
   );
+}
+
+/**
+ * Opens the AI pane when the page loads on a wide screen (Ralph, 2026-12-09:
+ * the Overview starts with Ask Spaarke open). Other views keep the visitor's
+ * choice; phones keep the bottom bar.
+ */
+export function OpenAiOnLoad() {
+  useEffect(() => {
+    if (window.matchMedia(WIDE).matches && readFolded()) writeFolded(false);
+  }, []);
+  return null;
 }

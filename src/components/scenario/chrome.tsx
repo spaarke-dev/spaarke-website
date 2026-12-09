@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { FieldControl, type FieldSpec } from "./parts";
 
 /**
- * Pieces both labs share: the (i) notes, the disclosure, the error alert, the
- * model menu, the assumptions panel and the report frame. Nothing here imports
+ * Pieces both labs share: the (i) note, the disclosure, the error alert, the
+ * view title that is also the model menu, the assumptions panel, the report
+ * frame and the PDF pages. Nothing here imports
  * an engine, so the member lab's bundle stays free of investor code.
  */
 
@@ -29,35 +30,15 @@ const INFO_ICON = (
   </svg>
 );
 
-/**
- * An (i) button that opens a short note beside it. A real button with a
- * popover, so keyboard and screen reader users reach the note too; Escape or a
- * click elsewhere closes it.
- */
-export function InfoTip({
-  label,
-  title,
-  children,
-  align = "left",
-  tone = "plain",
-}: {
-  /** The button's accessible name, e.g. "About these figures". */
-  label: string;
-  title?: string;
-  children: ReactNode;
-  align?: "left" | "right";
-  tone?: "plain" | "warn";
-}) {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  const box = useRef<HTMLSpanElement | null>(null);
+/** Close a popover on Escape or a press outside it. */
+function useDismiss(open: boolean, box: RefObject<HTMLElement | null>, close: () => void) {
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") close();
     };
     const onDown = (e: PointerEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+      if (box.current && !box.current.contains(e.target as Node)) close();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
@@ -65,8 +46,39 @@ export function InfoTip({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onDown);
     };
-  }, [open]);
-  const color = tone === "warn" ? "text-[#a0671a] hover:bg-[#fdf6e7]" : "text-fg-mid hover:bg-black/5 hover:text-black";
+  }, [open, box, close]);
+}
+
+/**
+ * An (i) button that opens a short note: a real button with a popover, so
+ * keyboard and screen reader users reach the note too. "pill" is a circle the
+ * size of the lab's buttons, to sit in a row with them.
+ */
+export function InfoTip({
+  label,
+  title,
+  children,
+  align = "left",
+  tone = "plain",
+  variant = "icon",
+}: {
+  label: string;
+  title?: string;
+  children: ReactNode;
+  align?: "left" | "right";
+  tone?: "plain" | "warn";
+  variant?: "icon" | "pill";
+}) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const box = useRef<HTMLSpanElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, box, close);
+  const color = tone === "warn" ? "text-[#a0671a]" : "text-fg-mid hover:text-black";
+  const shape =
+    variant === "pill"
+      ? `h-10 w-10 border bg-white ${tone === "warn" ? "border-[#e8c98f] hover:border-[#a0671a]" : "border-line-strong hover:border-black"}`
+      : `h-8 w-8 ${tone === "warn" ? "hover:bg-[#fdf6e7]" : "hover:bg-black/5"}`;
   return (
     <span ref={box} className="relative inline-flex align-middle">
       <button
@@ -76,7 +88,7 @@ export function InfoTip({
         aria-label={label}
         title={label}
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none ${color}`}
+        className={`inline-flex items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none ${shape} ${color}`}
       >
         {INFO_ICON}
       </button>
@@ -95,11 +107,11 @@ export function InfoTip({
   );
 }
 
-/** The (i) beside a view's title while the approved set is not reconciled with the financial plan. */
+/** The (i) for the whole lab while the approved set is not reconciled with the financial plan; it sits with the lab's buttons. */
 export function StatusInfo({ status }: { status: LabStatus }) {
   if (status !== "unreconciled") return null;
   return (
-    <InfoTip label="Not yet reconciled: about these figures" title="Not yet reconciled." tone="warn">
+    <InfoTip label="Not yet reconciled: about these figures" title="Not yet reconciled." tone="warn" variant="pill" align="right">
       {" "}
       {RECONCILE_NOTE}
     </InfoTip>
@@ -134,47 +146,60 @@ export function humanize(message: string, fields: { key: string; label: string }
 
 export type NavItem = { id: string; title: string };
 
-/** The model menu: one dropdown in place of a row of view buttons. A native select, so it works by keyboard and on phones. */
-export function ViewMenu({ items, active, onSelect, label = "Model" }: { items: NavItem[]; active: string; onSelect: (id: string) => void; label?: string }) {
+/**
+ * The view's title, which is also the model menu: "Select model:" above a
+ * large blue title that opens the list of models. A native select, so it works
+ * by keyboard and on phones. The lab's buttons sit at the right of the row and
+ * the view's description under it.
+ */
+export function ViewTitleMenu({
+  items,
+  active,
+  onSelect,
+  description,
+  actions,
+  label = "Select model:",
+}: {
+  items: NavItem[];
+  active: string;
+  onSelect: (id: string) => void;
+  description: string;
+  actions?: ReactNode;
+  label?: string;
+}) {
   const id = useId();
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <label htmlFor={id} className="text-fg-mid text-[13px] font-medium">
-        {label}
-      </label>
-      <span className="relative inline-flex min-w-0">
-        <select
-          id={id}
-          value={active}
-          onChange={(e) => onSelect(e.target.value)}
-          className={`${pill} border-[#0a0a0a] bg-[#0a0a0a] text-white max-w-[min(20rem,70vw)] cursor-pointer appearance-none truncate pr-10 hover:bg-[#222]`}
-        >
-          {items.map((v) => (
-            <option key={v.id} value={v.id} className="bg-white text-black">
-              {v.title}
-            </option>
-          ))}
-        </select>
-        <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-white" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </span>
-    </div>
-  );
-}
-
-export function ViewIntro({ title, description, info, tools }: { title: string; description: string; info?: ReactNode; tools?: ReactNode }) {
-  return (
-    <div className="mt-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-      <div className="min-w-0 max-w-3xl">
-        {/* The (i) sits beside the heading, not in it, so the heading reads as the title alone. */}
-        <div className="flex items-center gap-1.5">
-          <h3 className="font-display text-fg text-[clamp(22px,2.2vw,28px)] font-medium tracking-[-0.01em]">{title}</h3>
-          {info}
+    <div>
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <label htmlFor={id} className="text-fg-mid block text-[13px] font-medium">
+            {label}
+          </label>
+          {/* The visible title and chevron size the control; the native select lies over them, transparent, so it stays the real (keyboard and phone) control. */}
+          <span className="font-display group relative mt-1 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] focus-within:ring-2 focus-within:ring-[#5078DC] hover:text-[#1f3593]">
+            <span aria-hidden="true" className="truncate">
+              {items.find((v) => v.id === active)?.title ?? ""}
+            </span>
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-6 w-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <select
+              id={id}
+              value={active}
+              onChange={(e) => onSelect(e.target.value)}
+              className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 focus:outline-none"
+            >
+              {items.map((v) => (
+                <option key={v.id} value={v.id} className="text-fg bg-white text-[15px]">
+                  {v.title}
+                </option>
+              ))}
+            </select>
+          </span>
         </div>
-        <p className="text-fg-mid mt-1 text-[16px] leading-relaxed">{description}</p>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      {tools}
+      <p className="text-fg-mid mt-1 max-w-3xl text-[16px] leading-relaxed">{description}</p>
     </div>
   );
 }
@@ -184,13 +209,12 @@ export type PanelField = FieldSpec & { key: string };
 const PANEL_STORE = "lab-assumptions";
 const PANEL_EVENT = "lab:assumptions";
 
-/** Whether the visitor folded the assumptions, kept on this device: "open", "closed" or null for the default (open on a wide screen). */
-function readPanel(): "open" | "closed" | null {
+/** Whether the visitor opened the assumptions, kept on this device. They start folded. */
+function readPanel(): boolean {
   try {
-    const v = window.localStorage.getItem(PANEL_STORE);
-    return v === "open" || v === "closed" ? v : null;
+    return window.localStorage.getItem(PANEL_STORE) === "open";
   } catch {
-    return null;
+    return false;
   }
 }
 
@@ -203,40 +227,30 @@ function subscribePanel(onChange: () => void) {
   };
 }
 
-const WIDE = "(min-width: 1024px)";
-function subscribeWide(onChange: () => void) {
-  const mq = window.matchMedia(WIDE);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-
-/** The assumptions panel's folded state, shared by the panel and the lab's grid. */
-export function usePanelState(): ["open" | "closed" | null, (v: "open" | "closed") => void] {
-  const state = useSyncExternalStore(subscribePanel, readPanel, () => null);
-  const set = (v: "open" | "closed") => {
+/** Whether the assumptions panel is open, shared by the panel and the lab's grid. */
+export function usePanelState(): [boolean, (open: boolean) => void] {
+  const open = useSyncExternalStore(subscribePanel, readPanel, () => false);
+  const set = (v: boolean) => {
     try {
-      window.localStorage.setItem(PANEL_STORE, v);
+      window.localStorage.setItem(PANEL_STORE, v ? "open" : "closed");
     } catch {
       // Storage blocked: the event still updates this visit.
     }
     window.dispatchEvent(new Event(PANEL_EVENT));
   };
-  return [state, set];
+  return [open, set];
 }
 
-/** The lab's grid: the assumptions beside the report on a wide screen, or the report alone when they are folded. */
-export function labGrid(state: "open" | "closed" | null): string {
-  return state === "closed" ? "mt-6 grid items-start gap-4" : "mt-6 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]";
+/** The lab's grid: the assumptions as a side pane beside the report when open, the report alone under a bar when folded. */
+export function labGrid(open: boolean): string {
+  return open ? "mt-6 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]" : "mt-6 grid items-start gap-4";
 }
-
-const smallPill =
-  "min-h-8 rounded-full border border-line-strong bg-white px-3 text-[13px] font-medium text-fg hover:border-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2";
 
 /**
- * The assumptions panel: a header with the title, an (i) note, Reset and a
- * fold control, then one control per field. It grows with its fields (no
- * inner scroll bar). Folded, it is a single bar and the report takes the full
- * width; the choice is kept on this device. On a phone it starts folded.
+ * The assumptions: folded by default to one bar, "Assumptions" with a caret.
+ * Clicking it opens the side pane, with a small Reset at the right of its
+ * header; the choice is kept on this device. The pane grows with its fields,
+ * with no inner scroll bar.
  */
 export function AssumptionsPanel({
   title,
@@ -247,7 +261,6 @@ export function AssumptionsPanel({
   onChange,
   onReset,
   resetLabel,
-  info,
   header,
 }: {
   title: string;
@@ -259,54 +272,41 @@ export function AssumptionsPanel({
   onReset: () => void;
   /** The Reset button's accessible name, e.g. "Reset these assumptions". */
   resetLabel: string;
-  /** In the (i) at the right of the header. */
-  info: ReactNode;
   /** Above the fields, e.g. a service picker. */
   header?: ReactNode;
 }) {
-  const [state, setState] = usePanelState();
+  const [open, setOpen] = usePanelState();
   const id = useId();
-  // Default: open on a wide screen, folded on a phone (CSS decides, so the first paint is right).
-  const body = state === "open" ? "block" : state === "closed" ? "hidden" : "hidden lg:block";
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE).matches, () => true);
-  const isOpen = state ? state === "open" : wide;
-  const fold = (
-    <button
-      type="button"
-      aria-expanded={isOpen}
-      aria-controls={id}
-      onClick={() => setState(isOpen ? "closed" : "open")}
-      className="text-fg-mid inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/5 hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
-      title={isOpen ? "Fold the assumptions" : `Show the ${fields.length} assumptions`}
-    >
-      <span className="sr-only">{isOpen ? "Fold the assumptions" : `Show the ${fields.length} assumptions`}</span>
-      <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-4 w-4 transition-transform ${state === "closed" ? "" : state === "open" ? "rotate-180" : "lg:rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </button>
-  );
   return (
-    <aside aria-label={title} className="border-line rounded-2xl border bg-white px-5 py-4">
+    <aside aria-label={title} className={`border-line rounded-2xl border bg-white ${open ? "px-5 pt-3 pb-5" : "px-3 py-1.5"}`}>
       <div className="flex items-center gap-2">
-        <h4 className="font-mono-display mr-auto text-xs tracking-[0.08em] text-[#3d63c4] uppercase">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="font-mono-display -mx-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs tracking-[0.08em] text-[#3d63c4] uppercase hover:bg-[#3d63c4]/5 focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+        >
+          <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-90" : ""}`} fill="currentColor">
+            <path d="M7 4.5v11l8-5.5z" />
+          </svg>
           {title}
-          <span className={`text-fg-low ml-2 tracking-normal normal-case ${state === "closed" ? "" : state === "open" ? "hidden" : "lg:hidden"}`}>
-            {fields.length}
-          </span>
-        </h4>
-        {!readOnly && (
-          <button type="button" onClick={onReset} aria-label={resetLabel} title={resetLabel} className={smallPill}>
+        </button>
+        {open && !readOnly && (
+          <button
+            type="button"
+            onClick={onReset}
+            aria-label={resetLabel}
+            title={resetLabel}
+            className="border-line-strong text-fg ml-auto min-h-7 rounded-full border bg-white px-2.5 text-[12px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+          >
             Reset
           </button>
         )}
-        <InfoTip label={`About the ${title.toLowerCase()}`} align="right">
-          {info}
-        </InfoTip>
-        {fold}
       </div>
-      <div id={id} className={body}>
+      <div id={id} hidden={!open}>
         {header}
-        <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
+        <div className="mt-3 grid gap-5 sm:grid-cols-2 lg:grid-cols-1">
           {fields.map((field) => (
             <FieldControl
               key={field.key}
@@ -320,6 +320,155 @@ export function AssumptionsPanel({
         </div>
       </div>
     </aside>
+  );
+}
+
+/** A model's assumptions as a table, for its page in the PDF. */
+export function AssumptionsTable({ fields, value }: { fields: PanelField[]; value: (key: string) => number }) {
+  return (
+    <table className="w-full border-collapse text-[14px] tabular-nums">
+      <thead>
+        <tr className="border-b border-black/20 text-left">
+          <th className="py-2 pr-4 font-semibold">Assumption</th>
+          <th className="py-2 pr-4 text-right font-semibold">Value</th>
+          <th className="py-2 font-semibold">Unit</th>
+        </tr>
+      </thead>
+      <tbody>
+        {fields.map((f) => (
+          <tr key={f.key} className="border-b border-black/10">
+            <td className="py-1.5 pr-4">{f.label}</td>
+            <td className="py-1.5 pr-4 text-right">{value(f.key).toLocaleString("en-US")}</td>
+            <td className="text-fg-mid py-1.5">{f.unit ?? ""}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// ----- The PDF -----
+
+export type PrintPage = { key: string; title: string; body: ReactNode };
+export type PdfChoice = { all: boolean; assumptions: boolean };
+
+/** Letter, portrait, 12 mm margins: the printable area in CSS pixels, with a little room to spare. */
+const PAGE_W = 725;
+const PAGE_H = 960;
+/** The width the pages are laid out at before they are scaled to the page. */
+const LAYOUT_W = 1000;
+
+/**
+ * The pages of the PDF, laid out off screen at a fixed width, each scaled
+ * down to fit one portrait page. Printed alone: everything else on the page
+ * is left out of the print.
+ */
+function PrintPack({ pages, version, notes, stamp }: { pages: PrintPage[]; version: string; notes: string[]; stamp: string }) {
+  return createPortal(
+    <div data-print-pack data-tone="light" className="bg-bg text-fg" style={{ position: "fixed", left: -20000, top: 0, width: LAYOUT_W }}>
+      {pages.map((p) => (
+        // A fixed width, so scaling a page down never lets it reflow wider (and its charts taller).
+        <section key={p.key} data-print-page className="box-border bg-white p-6" style={{ width: LAYOUT_W }}>
+          <div className="mb-4 border-b border-black/15 pb-3">
+            <p className="text-[12px] tracking-[0.08em] text-[#3d63c4] uppercase">Spaarke · Scenario Lab</p>
+            <p className="text-[22px] font-semibold">{p.title}</p>
+            <p className="text-[12px] text-black/60">
+              {stamp} · model {version}
+            </p>
+          </div>
+          <div className="grid gap-4">{p.body}</div>
+          <div className="mt-4 border-t border-black/15 pt-3 text-[11px] leading-relaxed text-black/70">
+            {notes.map((n) => (
+              <p key={n} className="mt-1">
+                {n}
+              </p>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+/** Scale each page to fit one portrait page, print the pack alone under its file name, and put the page back afterwards. */
+function printPack(pack: HTMLElement, fileTitle: string, done: () => void) {
+  for (const page of pack.querySelectorAll<HTMLElement>("[data-print-page]")) {
+    page.style.zoom = "";
+    let zoom = Math.min(PAGE_W / LAYOUT_W, PAGE_H / Math.max(1, page.scrollHeight));
+    page.style.zoom = String(zoom);
+    // Measure again as scaled (rounding and text can differ a little) and shrink once more if it still runs over.
+    const h = page.getBoundingClientRect().height;
+    if (h > PAGE_H) zoom *= PAGE_H / h;
+    page.style.zoom = String(Math.floor(zoom * 0.99 * 1000) / 1000);
+  }
+  const style = document.createElement("style");
+  style.textContent = `@page{size:letter portrait;margin:12mm}
+@media print{body>*:not([data-print-pack]){display:none!important}
+[data-print-pack]{position:static!important;width:${LAYOUT_W}px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-print-pack] .print\\:hidden{display:none!important}
+[data-print-page]{break-after:page}[data-print-page]:last-child{break-after:auto}}`;
+  document.head.appendChild(style);
+  const previous = document.title;
+  document.title = fileTitle;
+  const finish = () => {
+    style.remove();
+    document.title = previous;
+    window.removeEventListener("afterprint", finish);
+    done();
+  };
+  window.addEventListener("afterprint", finish);
+  window.print();
+}
+
+/** The PDF's choices: this model or all of them, and whether to add each model's assumptions on a page of its own. */
+function PdfMenu({ allModels, onSave, tool, labelHidden }: { allModels: boolean; onSave: (c: PdfChoice) => void; tool: string; labelHidden?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const [assumptions, setAssumptions] = useState(false);
+  const box = useRef<HTMLSpanElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, box, close);
+  const id = useId();
+  return (
+    <span ref={box} className="relative inline-flex">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className={tool}>
+        <ToolIcon d={DOWNLOAD} />
+        <span className={labelHidden ? "hidden sm:inline" : ""}>PDF</span>
+      </button>
+      <div id={id} hidden={!open} className="border-line text-fg absolute top-full right-0 z-40 mt-2 w-64 rounded-xl border bg-white p-4 text-left shadow-lg">
+        <fieldset>
+          <legend className="text-[13px] font-semibold">Save as PDF</legend>
+          {allModels && (
+            <div className="mt-2 grid gap-1.5 text-[14px]">
+              <label className="flex items-center gap-2">
+                <input type="radio" name={`${id}-scope`} checked={!all} onChange={() => setAll(false)} />
+                This model
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="radio" name={`${id}-scope`} checked={all} onChange={() => setAll(true)} />
+                All models
+              </label>
+            </div>
+          )}
+          <label className="mt-3 flex items-center gap-2 text-[14px]">
+            <input type="checkbox" checked={assumptions} onChange={(e) => setAssumptions(e.target.checked)} />
+            Include assumptions
+          </label>
+        </fieldset>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            onSave({ all: allModels && all, assumptions });
+          }}
+          className="mt-4 min-h-9 w-full rounded-full bg-black px-4 text-[14px] font-medium text-white hover:bg-[#333] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+        >
+          Save PDF
+        </button>
+        <p className="text-fg-low mt-2 text-[12px] leading-snug">Opens your browser&rsquo;s print window; choose Save as PDF.</p>
+      </div>
+    </span>
   );
 }
 
@@ -340,56 +489,36 @@ const CLOSE = "M6 6l12 12M18 6L6 18";
 
 const noSubscribe = () => () => undefined;
 
-/** Print only the report, landscape, with its own file name; the page is put back afterwards. */
-function printReport(el: HTMLElement, fileTitle: string) {
-  const mark = "data-print-report";
-  el.setAttribute(mark, "");
-  const style = document.createElement("style");
-  style.textContent = `@page{size:landscape;margin:12mm}
-@media print{body *{visibility:hidden!important}
-[${mark}],[${mark}] *{visibility:visible!important}
-[${mark}]{position:absolute!important;inset:0 auto auto 0!important;width:100%!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}`;
-  document.head.appendChild(style);
-  const previous = document.title;
-  document.title = fileTitle;
-  const done = () => {
-    el.removeAttribute(mark);
-    style.remove();
-    document.title = previous;
-    window.removeEventListener("afterprint", done);
-  };
-  window.addEventListener("afterprint", done);
-  window.print();
-}
-
 /**
  * The report for one view, with the deck's controls: a larger view, full
- * screen and a PDF of the view as it stands. The PDF is the browser's own
- * "Save as PDF" of the report alone, with the view's title, the date, the
- * engine version and the notes; nothing about the scenario leaves the browser.
+ * screen and a PDF. The PDF is the browser's own "Save as PDF" of pages built
+ * for it, each scaled to one portrait page, with the date, the engine version
+ * and the notes; nothing about the scenario leaves the browser. `pages`
+ * builds them for a choice; without it, the PDF is this report alone.
  */
 export function ReportFrame({
   title,
   version,
   notes,
+  pages,
   children,
 }: {
   title: string;
   /** The engine version, printed on the PDF. */
   version: string;
-  /** Printed under the report: the reconciliation note and the disclaimer. */
+  /** Printed under each PDF page. */
   notes: string[];
+  /** The PDF's pages for a choice; when given, the PDF offers this model or all models, and the assumptions. */
+  pages?: (c: PdfChoice) => PrintPage[];
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
+  const [job, setJob] = useState<{ pages: PrintPage[]; stamp: string } | null>(null);
   const modal = useRef<HTMLDivElement | null>(null);
-  const inline = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   // The server cannot know; the browser answers after hydration, so both first render without it.
   const canFull = useSyncExternalStore(noSubscribe, () => document.fullscreenEnabled === true, () => false);
-  // Set when the PDF is asked for, so the server and the browser never disagree on today's date.
-  const [stamp, setStamp] = useState("");
 
   useEffect(() => {
     const onFull = () => setFull(Boolean(document.fullscreenElement));
@@ -424,32 +553,16 @@ export function ReportFrame({
     flushSync(() => setOpen(true));
     if (fullScreen) modal.current?.requestFullscreen?.().catch(() => undefined);
   }
-  function pdf() {
-    const el = open ? modal.current?.querySelector<HTMLElement>("[data-report]") : inline.current;
-    if (!el) return;
-    const now = new Date();
-    flushSync(() => setStamp(now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })));
-    printReport(el, `Spaarke Scenario Lab - ${title} - ${now.toISOString().slice(0, 10)}`);
-  }
 
-  const printHead = (
-    <div className="mb-4 hidden border-b border-black/15 pb-3 print:block">
-      <p className="text-[12px] tracking-[0.08em] text-[#3d63c4] uppercase">Spaarke · Scenario Lab</p>
-      <p className="text-[20px] font-semibold">{title}</p>
-      <p className="text-[12px] text-black/60">
-        {stamp} · model {version}
-      </p>
-    </div>
-  );
-  const printFoot = (
-    <div className="mt-4 hidden border-t border-black/15 pt-3 text-[11px] leading-relaxed text-black/70 print:block">
-      {notes.map((n) => (
-        <p key={n} className="mt-1">
-          {n}
-        </p>
-      ))}
-    </div>
-  );
+  function pdf(c: PdfChoice) {
+    const now = new Date();
+    const list = pages ? pages(c) : [{ key: "this", title, body: children }];
+    flushSync(() => setJob({ pages: list, stamp: now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }) }));
+    const pack = document.querySelector<HTMLElement>("[data-print-pack]");
+    if (!pack) return setJob(null);
+    const name = c.all ? "All models" : title;
+    printPack(pack, `Spaarke Scenario Lab - ${name} - ${now.toISOString().slice(0, 10)}`, () => setJob(null));
+  }
 
   return (
     <>
@@ -464,16 +577,10 @@ export function ReportFrame({
             Full screen
           </button>
         )}
-        <button type="button" onClick={pdf} className={tool} title="Save this view as a PDF">
-          <ToolIcon d={DOWNLOAD} />
-          PDF
-        </button>
+        <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} />
       </div>
-      <div ref={inline} className="grid min-w-0 gap-4">
-        {printHead}
-        {children}
-        {printFoot}
-      </div>
+      <div className="grid min-w-0 gap-4">{children}</div>
+      {job && <PrintPack pages={job.pages} version={version} notes={notes} stamp={job.stamp} />}
       <div
         ref={modal}
         role="dialog"
@@ -493,20 +600,13 @@ export function ReportFrame({
                   <span className="hidden sm:inline">{full ? "Exit full screen" : "Full screen"}</span>
                 </button>
               )}
-              <button type="button" onClick={pdf} className={tool}>
-                <ToolIcon d={DOWNLOAD} />
-                <span className="hidden sm:inline">PDF</span>
-              </button>
+              <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} labelHidden />
               <button type="button" data-close onClick={close} aria-label="Close the larger view" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5">
                 <ToolIcon d={CLOSE} />
               </button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-              <div data-report className="mx-auto grid max-w-[1400px] gap-4 p-4 sm:p-8">
-                {printHead}
-                {children}
-                {printFoot}
-              </div>
+              <div className="mx-auto grid max-w-[1400px] gap-4 p-4 sm:p-8">{children}</div>
             </div>
           </>
         )}

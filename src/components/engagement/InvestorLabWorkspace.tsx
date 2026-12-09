@@ -76,6 +76,8 @@ export function InvestorLabWorkspace({
   const [value, setValue] = useState<InvestorInputs>(baseline);
   const [save, setSave] = useState<SaveState>("loading");
   const [message, setMessage] = useState("");
+  // A change waits a moment before it is saved; until then it is unsaved.
+  const [dirty, setDirty] = useState(false);
   const [shared, setShared] = useState<Shared[] | null>(null);
   const [pending, setPending] = useState<Snapshot<InvestorInputs> | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -167,8 +169,12 @@ export function InvestorLabWorkspace({
   const change = (next: InvestorInputs) => {
     setValue(next);
     if (!loaded.current || save === "conflict") return;
+    setDirty(true);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void persist(next), SAVE_DELAY_MS);
+    timer.current = setTimeout(() => {
+      setDirty(false);
+      void persist(next);
+    }, SAVE_DELAY_MS);
   };
 
   useEffect(() => () => {
@@ -209,16 +215,8 @@ export function InvestorLabWorkspace({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const saveLine =
-    save === "loading"
-      ? "Opening your saved scenario…"
-      : save === "saving"
-        ? "Saving…"
-        : save === "saved"
-          ? "Saved. Only you see your working scenario."
-          : save === "idle"
-            ? "Your changes save as you go. Only you see your working scenario."
-            : message;
+  // Just Saved or Unsaved (Ralph, 2026-12-09); a failure still says what went wrong.
+  const saveLine = save === "loading" ? "" : save === "saving" || dirty ? "Unsaved" : save === "saved" || save === "idle" ? "Saved" : message;
 
   return (
     <div className="grid gap-6">

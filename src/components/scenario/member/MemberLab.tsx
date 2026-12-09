@@ -22,8 +22,7 @@ import {
   ReportFrame,
   StatusInfo,
   usePanelState,
-  ViewIntro,
-  ViewMenu,
+  ViewTitleMenu,
   type LabStatus,
 } from "../chrome";
 import { downloadCsv, downloadJson } from "../format";
@@ -138,53 +137,57 @@ export function MemberLab({
 
   return (
     <div data-tone="light" className="bg-bg text-fg rounded-3xl p-4 md:p-6">
-      {/* The model menu, reset, downloads and sharing */}
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-2">
-          <ViewMenu items={memberViews} active={active.id} onSelect={select} />
-        </span>
-        {!readOnly && (
-          <button type="button" onClick={() => change({ ...baseline })} className={`${pill} ${pillOff}`}>
-            {memberCopy.resetAll}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => downloadJson(`${prefix}-scenario.json`, snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
-          className={`${pill} ${pillOff}`}
-        >
-          Download scenario
-        </button>
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => result && downloadJson(`${prefix}-results.json`, { engineVersion: MEMBER_ENGINE_VERSION, inputs: a, ...result })}
-          className={`${pill} ${pillOff}`}
-        >
-          Download detailed results
-        </button>
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => result && downloadCsv(`${prefix}-monthly-usd-k.csv`, monthlyHeaders, monthlyRaw(result.rows))}
-          className={`${pill} ${pillOff}`}
-        >
-          Export monthly CSV
-        </button>
-        {onShareRequest && !readOnly && (
-          <button
-            type="button"
-            disabled={!result}
-            onClick={() => onShareRequest(snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
-            className={`${pill} ${pillOff}`}
-          >
-            Review sharing
-          </button>
-        )}
-      </div>
-
-      <ViewIntro title={active.title} description={active.description} info={<StatusInfo status={status} />} />
+      {/* The view title is the model menu; reset, downloads and sharing beside it (Phase 2 revisits the downloads). */}
+      <ViewTitleMenu
+        items={memberViews}
+        active={active.id}
+        onSelect={select}
+        description={active.description}
+        actions={
+          <>
+            {!readOnly && (
+              <button type="button" onClick={() => change({ ...baseline })} className={`${pill} ${pillOff}`}>
+                {memberCopy.resetAll}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => downloadJson(`${prefix}-scenario.json`, snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
+              className={`${pill} ${pillOff}`}
+            >
+              Download scenario
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && downloadJson(`${prefix}-results.json`, { engineVersion: MEMBER_ENGINE_VERSION, inputs: a, ...result })}
+              className={`${pill} ${pillOff}`}
+            >
+              Download detailed results
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && downloadCsv(`${prefix}-monthly-usd-k.csv`, monthlyHeaders, monthlyRaw(result.rows))}
+              className={`${pill} ${pillOff}`}
+            >
+              Export monthly CSV
+            </button>
+            {onShareRequest && !readOnly && (
+              <button
+                type="button"
+                disabled={!result}
+                onClick={() => onShareRequest(snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
+                className={`${pill} ${pillOff}`}
+              >
+                Review sharing
+              </button>
+            )}
+            <StatusInfo status={status} />
+          </>
+        }
+      />
 
       <div className={labGrid(panel)}>
         <AssumptionsPanel
@@ -199,12 +202,6 @@ export function MemberLab({
           onChange={active.id === "services" ? setService_ : setTop}
           onReset={reset}
           resetLabel={memberCopy.resetVisible}
-          info={
-            <>
-              <span className="block">{memberCopy.shared}</span>
-              <span className="text-fg-mid mt-2 block">{memberCopy.footer}</span>
-            </>
-          }
           header={servicePicker}
         />
         <div className="grid min-w-0 gap-2">

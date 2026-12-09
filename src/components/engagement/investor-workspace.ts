@@ -117,10 +117,13 @@ export function investorNav(shown: Shown): { id: string; label: string; href: st
 }
 
 /** The secondary actions: Share always; the visitor's own AI as a view when Spaarke's chat fills the pane. */
+const OWN_AI_LINK = false;
+
 export function investorSecondary(shown: Shown): { id: string; label: string; href: string }[] {
   return [
     { id: "share", label: "Share", href: INVESTOR_ROUTES.share },
-    ...(shown.chat && shown.ai ? [{ id: "own-ai", label: "Use your own AI", href: INVESTOR_ROUTES.ai }] : []),
+    // "Use your own AI" is hidden for the first release (Ralph, 2026-12-09); its page stays for later.
+    ...(OWN_AI_LINK && shown.chat && shown.ai ? [{ id: "own-ai", label: "Use your own AI", href: INVESTOR_ROUTES.ai }] : []),
   ];
 }
 
