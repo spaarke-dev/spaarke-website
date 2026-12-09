@@ -1,7 +1,7 @@
 # Task 017: Privacy text, verification and UAT
 
 **Phase:** 1 - Investor workspace
-**Status:** not-started
+**Status:** completed except Ralph's UAT (2026-12-09)
 **Estimated:** 3 hours
 **Dependencies:** 011, 012, 013, 014, 015, 016
 **Tags:** testing, content, deploy
@@ -29,4 +29,11 @@ Phase 1 exit gate: invitations stay held until this passes.
 
 ## Acceptance Criteria
 
-- [ ] Phase 1 exit gate met except Ralph's UAT.
+- [x] Phase 1 exit gate met except Ralph's UAT and the launch gates.
+
+## Done
+
+- Privacy page (`src/app/privacy/page.tsx`, updated 2026-12-09): the investor cookies (inv_s, inv_c, inv_d); the shared workspace; fit answers and score; the Scenario Lab's working copy and shared copies; the device record and the QR code; diligence records; the assistant's view context. In this branch rather than its own PR, since it ships with the Phase 1 merge either way.
+- `notes/verification.md`: per requirement, what the checks prove and what UAT checks.
+- `notes/launch-gates.md` and `notes/uat-script.md`.
+- Not done: the flow on the preview (no raise campaign in production storage yet, launch gate 1) and an axe scan (axe is not installed; adding it changes the shared node_modules). Both are in the UAT script and verification notes.

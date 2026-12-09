@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 017 - privacy text, verification and UAT |
-| **Step** | 0: not started |
-| **Status** | not-started (011 to 016 done; 91 checks and 32 scenario tests pass) |
-| **Next action** | Task 016, then 017. Draft PR 296 is the preview (ambitious-bay-0fb5bb10f-296); reCAPTCHA is set to empty on that environment only, because deleting it fell back to production's values. Ralph decisions 2026-12-08: nothing in diligence for now; the drafted fit rules are used as they are for testing; the investor chat is on by default; reCAPTCHA stays off on previews; PR 281 left open. | Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the investor set (and the staff dilution set) with `npm run engagement:upload` to the preview's storage; the lab shows Not yet reconciled until a reconciled one replaces it. |
+| **Task** | Phase 1 UAT (Ralph), then Phase 2 |
+| **Step** | waiting on Ralph |
+| **Status** | Phase 1 built (001 to 017); 91 checks and 32 scenario tests pass. |
+| **Next action** | Ralph closes the launch gates in notes/launch-gates.md: first a raise campaign in production (admin, New campaign, type Investor raise), then the sets uploaded under its short name, then the UAT script on the PR 296 preview. Merge only on Ralph's say-so. | Ralph: launch gates 1 to 9. |
 
 ## Done 2026-12-09
 
