@@ -161,12 +161,23 @@ export const whatIsSpaarke = {
  * OS $60M Series A (April 2026).
  */
 /** Card titles are two lines (owner, 2026-12-09): the kicker, then the title. */
+/** The chart in a threat card (owner, 2026-12-09), drawn from the cited research. */
+export type ThreatChart =
+  | { kind: "share"; value: number; label: string }
+  | { kind: "bars"; title: string; bars: { label: string; value: number }[] }
+  | { kind: "rounds"; title: string; rounds: { name: string; amount: number; round: string; date: string }[] };
 export type Threat = {
   label: string;
   kicker: string;
   title: string;
+  body: string;
   stat: string;
   detail: string;
+  chart: ThreatChart;
+  /** Two supporting figures from the same research, under the chart. */
+  figures: { value: string; text: string }[];
+  /** What the research is, under the figures. */
+  note: string;
   sources: { label: string; url?: string }[];
 };
 /** Each response carries a small visual (owner, 2026-12-08): the estimate's margin, the hours given back, the structure. */
@@ -189,8 +200,15 @@ export const threatResponse = {
       label: "Threat 1",
       kicker: "Margin Compression",
       title: "Clients challenge the billable hour",
+      body: "Clients want to pay for value, not time.",
       stat: "87%",
-      detail: "of general counsel favor value- or outcome-based pricing over hourly billing",
+      detail: "of general counsel prefer value-based pricing over hourly billing",
+      chart: { kind: "share", value: 87, label: "87 of every 100 general counsel" },
+      figures: [
+        { value: "82%", text: "expect firms to clearly explain how they use AI" },
+        { value: "2 in 3", text: "want more tech-enabled services from their external providers" },
+      ],
+      note: "KPMG General Counsel Outlook: nearly 500 general counsel and senior legal leaders in 28 jurisdictions, reported May 2026.",
       sources: [
         { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
       ],
@@ -199,19 +217,49 @@ export const threatResponse = {
       label: "Threat 2",
       kicker: "Revenue Displacement",
       title: "Clients bring legal work in-house",
+      body: "In-house teams are using AI to do more of the work themselves.",
       stat: "64%",
-      detail: "of in-house teams expect to rely less on outside counsel because of generative AI",
-      sources: [{ label: "ACC and Everlaw, 2025" }],
+      detail: "of in-house teams expect to rely less on outside counsel, up from 58% in 2024",
+      chart: {
+        kind: "bars",
+        title: "Work in-house teams see an opportunity to insource",
+        bars: [
+          { label: "Drafting", value: 78 },
+          { label: "Contract management", value: 71 },
+          { label: "Research", value: 62 },
+        ],
+      },
+      figures: [
+        { value: "50%", text: "expect reduced outside counsel costs" },
+        { value: "61%", text: "plan to push for change in how legal services are delivered and priced" },
+      ],
+      note: "ACC and Everlaw generative AI survey: 657 in-house legal professionals in 30 countries, October 2025.",
+      sources: [{ label: "ACC and Everlaw, October 2025", url: "https://www.everlaw.com/press/release/acc-report-2025/" }],
     },
     {
       label: "Threat 3",
       kicker: "Competitive Disruption",
       title: "AI-native firms reset the economics",
+      body: "New firms built on AI price by the deliverable, not the hour.",
       stat: "$120M",
       detail: "raised in two 2026 rounds by Crosby and Manifest, which deliver AI-enabled legal services",
+      chart: {
+        kind: "rounds",
+        title: "Two rounds, two months apart",
+        rounds: [
+          { name: "Crosby", amount: 60, round: "Series B", date: "March 2026" },
+          { name: "Manifest", amount: 60, round: "Series A", date: "April 2026" },
+        ],
+      },
+      figures: [
+        { value: "$900", text: "per document for Covenant’s limited partnership agreement review, approximately 90% less than traditional pricing" },
+        { value: "58 min", text: "median turnaround for Crosby’s AI-powered contract review" },
+      ],
+      note: "AI-native firms offer fixed fees, per-transaction pricing or subscriptions (International Bar Association, December 2025).",
       sources: [
         { label: "Crosby, March 2026", url: "https://www.law360.com/pulse/articles/2460033" },
         { label: "Manifest, April 2026", url: "https://www.businesswire.com/news/home/20260427884891/en/" },
+        { label: "IBA, December 2025", url: "https://www.ibanet.org/AI-native-law-firm-regulatory-innovation-and-fundamental-restructuring-of-legal-service-delivery" },
       ],
     },
   ] satisfies Threat[],

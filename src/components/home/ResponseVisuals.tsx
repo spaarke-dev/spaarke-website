@@ -29,14 +29,14 @@ function Margin() {
       </p>
       <div className="mt-4 flex items-center justify-between gap-4">
         <div>
-          <p className="font-display text-fg-mid text-[34px] font-semibold leading-none tabular-nums">{money(m.ppp)}</p>
+          <p className="font-display text-fg-mid text-[28px] font-semibold @sm:text-[34px] leading-none tabular-nums">{money(m.ppp)}</p>
           <p className="text-fg-mid mt-2 text-[15px]">Today</p>
         </div>
         <span aria-hidden="true" className="text-[32px] leading-none" style={{ color: BLUE }}>
           →
         </span>
         <div className="text-right">
-          <p className="font-display text-[34px] font-semibold leading-none tabular-nums" style={{ color: DEEP }}>
+          <p className="font-display text-[28px] font-semibold leading-none tabular-nums @sm:text-[34px]" style={{ color: DEEP }}>
             {money(m.ppp2)}
           </p>
           <p className="text-fg-mid mt-2 text-[15px]">With Spaarke</p>
@@ -44,7 +44,7 @@ function Margin() {
       </div>
       <hr className="border-line-strong my-5" />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <p className="font-display text-[56px] font-medium leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
+        <p className="font-display text-[48px] font-medium @sm:text-[56px] leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
           +{pct(gain, 1)}
         </p>
         <div>
@@ -95,13 +95,13 @@ function Hours() {
     <figure className="m-0">
       <div className="grid grid-cols-[1fr_auto] items-center gap-5">
         <div>
-          <p className="font-display text-[64px] font-semibold leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
+          <p className="font-display text-[56px] font-semibold leading-none tracking-[-0.03em] @sm:text-[64px]" style={{ color: DEEP }}>
             {num(hours)}
           </p>
           <p className="text-fg mt-3 text-[20px] font-semibold">hours reclaimed.</p>
           <p className="text-fg-mid mt-1 text-[15px]">Per lawyer, per year</p>
         </div>
-        <div className="w-[140px] sm:w-[220px]">
+        <div className="w-[118px] @md:w-[220px]">
           <Calendar days={hours / 8} />
         </div>
       </div>
@@ -125,25 +125,25 @@ const SPOKES = [
 
 function Spoke({ title, sub }: { title: string; sub: string }) {
   return (
-    <div className="relative z-10 flex flex-col justify-center rounded-xl border-2 border-[#c9d3ec] bg-[#f1f4fc] px-3 py-4 text-center sm:py-6">
-      <p className="font-display text-[16px] font-semibold leading-snug sm:text-[18px]" style={{ color: DEEP }}>
+    <div className="relative z-10 flex flex-col justify-center rounded-xl border-2 border-[#c9d3ec] bg-[#f1f4fc] px-3 py-4 text-center @md:py-6">
+      <p className="font-display text-[16px] font-semibold leading-snug @md:text-[18px]" style={{ color: DEEP }}>
         {title}
       </p>
-      <p className="text-fg-mid mt-1 text-[13px] sm:text-[15px]">{sub}</p>
+      <p className="text-fg-mid mt-1 text-[13px] @md:text-[15px]">{sub}</p>
     </div>
   );
 }
 
 function Hub() {
   return (
-    <div className="relative z-20 flex size-[150px] items-center justify-center rounded-full sm:size-[166px]">
+    <div className="relative z-20 flex size-[150px] items-center justify-center rounded-full @md:size-[166px]">
       <span aria-hidden="true" className="absolute -inset-2.5 rounded-full border-2 border-dashed border-[#9fb1e0]" />
       <span
         className="flex size-full flex-col items-center justify-center rounded-full px-4 text-center"
         style={{ background: "#3a5bb8" }}
       >
-        <span className="font-display text-[22px] font-semibold leading-tight text-white sm:text-[26px]">Your firm</span>
-        <span className="mt-1.5 text-[13px] leading-snug text-[rgba(255,255,255,0.9)] sm:text-[14px]">
+        <span className="font-display text-[22px] font-semibold leading-tight text-white @md:text-[26px]">Your firm</span>
+        <span className="mt-1.5 text-[13px] leading-snug text-[rgba(255,255,255,0.9)] @md:text-[14px]">
           Independent.
           <br />
           Lawyer-owned.
@@ -160,8 +160,8 @@ function Structure() {
       className="m-0"
       aria-label="Your firm, independent and lawyer-owned, at the center of technology and AI, investment capital, legal engineering and managed operations"
     >
-      {/* Phones: the firm, then the four around it in a grid. */}
-      <div className="flex flex-col items-center gap-6 sm:hidden">
+      {/* Narrow panels: the firm, then the four around it in a grid. */}
+      <div className="flex flex-col items-center gap-6 @md:hidden">
         <Hub />
         <div className="grid w-full grid-cols-2 gap-3">
           {SPOKES.map((s) => (
@@ -169,8 +169,8 @@ function Structure() {
           ))}
         </div>
       </div>
-      {/* Wider: the four at the corners, the firm in the middle, joined by lines. */}
-      <div className="relative hidden grid-cols-[1fr_0.3fr_1fr] grid-rows-[auto_190px_auto] sm:grid">
+      {/* Wide panels: the four at the corners, the firm in the middle, joined by lines. */}
+      <div className="relative hidden grid-cols-[1fr_0.3fr_1fr] grid-rows-[auto_190px_auto] @md:grid">
         <svg
           aria-hidden="true"
           className="absolute inset-0 h-full w-full"
