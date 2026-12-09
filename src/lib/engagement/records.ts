@@ -319,6 +319,216 @@ export async function participantsOf(e: Engagement): Promise<Participant[]> {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+// ----- Diligence and dispositions (Engagement Method FR-25, FR-26; task 014) -----
+
+export const DISPOSITION_LABELS: Record<Disposition, string> = {
+  aligned: "Aligned",
+  "potentially-aligned": "Potentially aligned",
+  deferred: "Deferred",
+  "not-aligned": "Not aligned",
+};
+export const REASON_MAX = 500;
+export const RATIONALE_MAX = 2_000;
+export const NEXT_ACTION_MAX = 300;
+
+export class EngagementError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+    this.name = "EngagementError";
+  }
+}
+
+export function isDisposition(value: unknown): value is Disposition {
+  return typeof value === "string" && (DISPOSITIONS as readonly string[]).includes(value);
+}
+
+/**
+ * Deferred and not aligned switch the workspace to its informational view:
+ * no funding prompts, and every view stays open (FR-26).
+ */
+export function isInformational(e: Pick<Engagement, "disposition">): boolean {
+  const s = e.disposition?.state;
+  return s === "deferred" || s === "not-aligned";
+}
+
+function cleanLine(value: unknown, max: number, what: string, required: boolean): string {
+  if (value === undefined || value === null) value = "";
+  if (typeof value !== "string") throw new EngagementError(`${what} must be text`);
+  const v = value.replace(/\r\n?/g, "\n").trim();
+  if (required && !v) throw new EngagementError(`Give ${what}`);
+  if (v.length > max) throw new EngagementError(`${what} is longer than ${max} characters`);
+  return v;
+}
+
+/** The body of an Open diligence request: `{ reason }`. */
+export function parseDiligenceReason(body: unknown): string {
+  return cleanLine((body as Record<string, unknown> | null)?.reason, REASON_MAX, "the reason", true);
+}
+
+export type DispositionInput = { state: Disposition; rationale: string; nextAction?: string };
+
+/** The body of a Record disposition request: `{ state, rationale, nextAction? }`. */
+export function parseDisposition(body: unknown): DispositionInput {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if (!isDisposition(b.state)) throw new EngagementError("Choose aligned, potentially aligned, deferred or not aligned");
+  const rationale = cleanLine(b.rationale, RATIONALE_MAX, "the rationale", true);
+  const nextAction = cleanLine(b.nextAction, NEXT_ACTION_MAX, "the next action", false);
+  return { state: b.state, rationale, nextAction: nextAction || undefined };
+}
+
+/**
+ * Change one engagement under its ETag, so two admins at once cannot lose a
+ * change: the loser reads again and its change is checked against the new
+ * state. Returns the engagement before and after.
+ */
+async function changeEngagement(
+  programSlug: string,
+  id: string,
+  change: (e: Engagement) => Engagement,
+  now: Date,
+): Promise<{ before: Engagement; after: Engagement }> {
+  if (!isSafeKey(programSlug) || !isEngagementId(id)) throw new EngagementError("No such engagement", 404);
+  const table = await getTable("engagements");
+  if (!table) throw new EngagementError("Storage is not available", 503);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let row: EngagementEntity & { etag?: string };
+    try {
+      row = await table.getEntity<EngagementEntity>(programSlug, id);
+    } catch (err) {
+      if (statusOf(err) === 404) throw new EngagementError("No such engagement", 404);
+      throw err;
+    }
+    const before = fromEntity(row);
+    const after = { ...change(before), updatedAt: now.toISOString() };
+    try {
+      await table.updateEntity(toEntity(after), "Replace", { etag: row.etag });
+      return { before, after };
+    } catch (err) {
+      if (statusOf(err) !== 412) throw err;
+    }
+  }
+  throw new EngagementError("The engagement changed at the same time. Try again.", 409);
+}
+
+/**
+ * One activity per person in the engagement, so each timeline shows the
+ * change. A failed write is logged by recordActivitySafe and does not undo
+ * the change, which the audit already holds.
+ */
+async function logToParticipants(e: Engagement, kind: { type: "diligence.opened" | "diligence.closed" | "disposition.recorded"; key: string; summary: string }, now: Date): Promise<number> {
+  const { listMembers } = await import("@/lib/market/campaigns");
+  const { recordActivitySafe } = await import("@/lib/market/activity");
+  let n = 0;
+  for (const m of (await listMembers(e.programSlug)).filter((x) => x.engagementId === e.id)) {
+    const r = await recordActivitySafe({
+      type: kind.type,
+      source: "engagement",
+      sourceId: `${kind.key}:${e.programSlug}:${e.id}:${m.contactId}`,
+      occurredAt: now,
+      contactId: m.contactId,
+      campaignSlug: e.programSlug,
+      memberId: m.contactId,
+      visibility: "investor",
+      summary: kind.summary,
+    });
+    if (r.status === "recorded" || r.status === "duplicate") n++;
+  }
+  return n;
+}
+
+function clip(text: string, max = 280): string {
+  const one = text.replace(/\s+/g, " ").trim();
+  return one.length > max ? `${one.slice(0, max - 3)}...` : one;
+}
+
+/**
+ * Open diligence for an engagement (FR-25): Spaarke's decision, never a
+ * stage's or a fit score's. Its participants then read the program's
+ * diligence material and files. Opening again after a close starts a new
+ * period; the audit keeps the earlier one.
+ */
+export async function openDiligence(programSlug: string, id: string, reason: string, who: string, now = new Date()): Promise<Engagement> {
+  const at = now.toISOString();
+  const { before, after } = await changeEngagement(
+    programSlug,
+    id,
+    (e) => {
+      if (e.diligence?.openedAt && !e.diligence.closedAt) throw new EngagementError("Diligence is already open", 409);
+      return { ...e, diligence: { openedAt: at, openedBy: who, reason } };
+    },
+    now,
+  );
+  await audit(
+    {
+      who,
+      action: "engagement.diligence_open",
+      entity: "engagement",
+      entityId: `${programSlug}/${id}`,
+      before: { diligence: before.diligence ? (before.diligence.closedAt ? "closed" : "open") : "never" },
+      after: { diligence: "open", reasonCharacters: reason.length },
+    },
+    now,
+  );
+  await logToParticipants(after, { type: "diligence.opened", key: `diligence-open:${at}`, summary: clip(`Diligence opened: ${reason}`) }, now);
+  return after;
+}
+
+/** Close diligence (FR-25): the diligence material and files are refused again at once. */
+export async function closeDiligence(programSlug: string, id: string, who: string, now = new Date()): Promise<Engagement> {
+  const at = now.toISOString();
+  const { after } = await changeEngagement(
+    programSlug,
+    id,
+    (e) => {
+      if (!e.diligence?.openedAt || e.diligence.closedAt) throw new EngagementError("Diligence is not open", 409);
+      return { ...e, diligence: { ...e.diligence, closedAt: at, closedBy: who } };
+    },
+    now,
+  );
+  await audit(
+    { who, action: "engagement.diligence_close", entity: "engagement", entityId: `${programSlug}/${id}`, before: { diligence: "open" }, after: { diligence: "closed" } },
+    now,
+  );
+  await logToParticipants(after, { type: "diligence.closed", key: `diligence-close:${at}`, summary: "Diligence closed" }, now);
+  return after;
+}
+
+/**
+ * Record Ralph's disposition (FR-26). The fit score suggests; this decides.
+ * Deferred and not aligned switch the workspace to its informational view;
+ * no disposition removes access.
+ */
+export async function recordDisposition(programSlug: string, id: string, input: DispositionInput, who: string, now = new Date()): Promise<Engagement> {
+  const at = now.toISOString();
+  const { before, after } = await changeEngagement(
+    programSlug,
+    id,
+    (e) => ({ ...e, disposition: stripUndefined({ state: input.state, rationale: input.rationale, nextAction: input.nextAction, by: who, at }) }),
+    now,
+  );
+  await audit(
+    {
+      who,
+      action: "engagement.disposition",
+      entity: "engagement",
+      entityId: `${programSlug}/${id}`,
+      before: { state: before.disposition?.state },
+      after: { state: input.state, rationaleCharacters: input.rationale.length, nextAction: input.nextAction ? "set" : undefined },
+    },
+    now,
+  );
+  const label = DISPOSITION_LABELS[input.state];
+  await logToParticipants(
+    after,
+    { type: "disposition.recorded", key: `disposition:${at}`, summary: clip(input.nextAction ? `${label}. Next: ${input.nextAction}` : label) },
+    now,
+  );
+  return after;
+}
+
 export type BackfillCounts = { programs: number; members: number; assigned: number; skipped: number };
 
 /**

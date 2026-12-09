@@ -15,7 +15,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [007](007-scenario-engines.md) | Scenario engines and lab components (website-update-r3) | 001 | done (PR 283, merged to main and into this branch) |
 | [008](008-assumption-sets-and-scenario-store.md) | Assumption sets and the scenario store | 003, 007 | done |
 | [009](009-engagement-check.md) | The engagement acceptance suite | 003 | done |
-| [010](010-workspace-shell.md) | Workspace shell with participant avatars | 003 | done (feat/em-010-workspace-shell, merged in; a later AI pane layout fix, 13a58c2, is not merged yet) |
+| [010](010-workspace-shell.md) | Workspace shell with participant avatars | 003 | done (feat/em-010-workspace-shell, merged in, with the later sticky top bar fix 13a58c2) |
 
 ## Phase 1: Investor workspace
 
@@ -24,7 +24,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [011](011-investor-navigation.md) | Investor navigation, Overview and Thesis | 010, 006 | done |
 | [012](012-fit-questionnaire.md) | Fit questionnaire, six questions | 011 | done |
 | [013](013-fit-score.md) | Fit score and its rules | 012 | done |
-| [014](014-diligence-and-dispositions.md) | Diligence activation and dispositions | 003, 006 | done on claude/em-014-diligence-bf9aca (d85fd16), not merged yet |
+| [014](014-diligence-and-dispositions.md) | Diligence activation and dispositions | 003, 006 | done (claude/em-014-diligence-bf9aca, merged in) |
 | [015](015-investor-lab.md) | Investor Lab v4 in the workspace | 007, 008, 011 | not-started |
 | [016](016-assistant-view-context.md) | Assistant aware of the view | 011 | not-started |
 | [017](017-phase-1-verification.md) | Privacy text, verification and UAT | 011, 012, 013, 014, 015, 016 | not-started |

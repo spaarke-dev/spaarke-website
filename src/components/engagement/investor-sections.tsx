@@ -52,8 +52,12 @@ export function ViewHeader({ title, lead, id }: { title: string; lead?: string; 
   );
 }
 
-/** At a glance and the full terms: approved raise information only. */
-export function RoundSection({ view }: { view: InvestorView }) {
+/**
+ * At a glance and the full terms: approved raise information only. In the
+ * informational view (FR-26) the box is for reference: it does not present
+ * the round as an ask, and the terms stay folded.
+ */
+export function RoundSection({ view, informational = false }: { view: InvestorView; informational?: boolean }) {
   const m = view.material;
   const summary = m.summary.text.trim();
   const memo = m.memo.text.trim();
@@ -61,13 +65,13 @@ export function RoundSection({ view }: { view: InvestorView }) {
   return (
     <section id="round" aria-labelledby="round-h" className="scroll-mt-6 pt-8">
       <div className="border-line rounded-2xl border bg-white p-6 sm:p-8">
-        <p className="text-[13px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">The raise</p>
+        <p className="text-[13px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">{informational ? "For reference" : "The raise"}</p>
         <h2 id="round-h" className="font-display mt-2 text-[26px] font-medium tracking-tight sm:text-[30px]">
           At a glance
         </h2>
         {summary && <Markdown text={summary} className="mt-4" />}
         {memo && (
-          <details id="terms" open={!summary} className="border-line group mt-6 border-t pt-5">
+          <details id="terms" open={!summary && !informational} className="border-line group mt-6 border-t pt-5">
             <summary className="text-cta-blue cursor-pointer list-none text-[15px] font-medium [&::-webkit-details-marker]:hidden">
               <span className="group-open:hidden">Read the full terms</span>
               <span className="hidden group-open:inline">Hide the full terms</span>
@@ -157,8 +161,8 @@ export function BriefSection({ view }: { view: InvestorView }) {
  * The fit questionnaire, this participant's own answers, with its texts from
  * the approved `fit_questions` material over the standard ones (FR-23).
  */
-export function FitSection({ view }: { view: InvestorView }) {
-  return <FitQuestions initial={view.answers} initialResult={view.fitResult} texts={fitTexts(view.material.fit_questions.text)} />;
+export function FitSection({ view, informational = false }: { view: InvestorView; informational?: boolean }) {
+  return <FitQuestions initial={view.answers} initialResult={view.fitResult} texts={fitTexts(view.material.fit_questions.text)} informational={informational} />;
 }
 
 /** Asking Ralph for what would help decide (investor raise FR-12). */

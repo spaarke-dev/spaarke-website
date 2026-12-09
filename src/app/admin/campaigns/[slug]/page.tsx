@@ -38,6 +38,7 @@ import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requ
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
 import { FIT_QUESTIONS, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
+import { EngagementsSection } from "./EngagementsSection";
 
 export const dynamic = "force-dynamic";
 
@@ -440,6 +441,8 @@ export default async function CampaignPage({
           <PipelineTiles pipeline={pipeline} base={base} current={pf.stage} />
         </section>
       ) : null}
+
+      {pipeline ? <EngagementsSection slug={campaign.slug} names={names} /> : null}
 
       <section aria-labelledby="brief" className="space-y-3">
         <h2 id="brief" className="text-lg font-semibold">

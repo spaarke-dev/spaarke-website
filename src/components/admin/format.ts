@@ -85,6 +85,9 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "investor.connector": "Used the personal connector",
   "stage.marked": "Step marked done",
   "email.opted_out": "Opted out of email",
+  "diligence.opened": "Diligence opened",
+  "diligence.closed": "Diligence closed",
+  "disposition.recorded": "Disposition recorded",
 };
 
 export function activityLabel(type: string): string {

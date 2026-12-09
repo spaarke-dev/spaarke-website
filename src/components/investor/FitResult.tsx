@@ -4,9 +4,10 @@ import type { FitResult as Result } from "@/lib/engagement/fit-score";
 /**
  * The fit score card (Engagement Method FR-24): the score, the fit's name, a
  * short description and a suggested next step. A guide for both sides, never
- * a decision: nothing in the workspace opens or closes because of it.
+ * a decision: nothing in the workspace opens or closes because of it. In the
+ * informational view (FR-26) the round is not pushed, so no next step shows.
  */
-export function FitResult({ result, onEdit }: { result: Result; onEdit: () => void }) {
+export function FitResult({ result, onEdit, informational = false }: { result: Result; onEdit: () => void; informational?: boolean }) {
   return (
     <section aria-labelledby="fit-result-h" className="mt-6">
       <p className="text-fg-mid text-sm">Your fit, from your answers</p>
@@ -27,9 +28,11 @@ export function FitResult({ result, onEdit }: { result: Result; onEdit: () => vo
         A guide for you and Ralph, not a decision. Nothing in your workspace changes because of it, and you can change your answers at any time.
       </p>
       <div className="mt-5 flex flex-wrap items-center gap-4">
-        <Link href={result.next.href} className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
-          {result.next.label}
-        </Link>
+        {!informational && (
+          <Link href={result.next.href} className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
+            {result.next.label}
+          </Link>
+        )}
         <button
           type="button"
           onClick={onEdit}

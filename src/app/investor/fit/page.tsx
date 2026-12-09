@@ -18,9 +18,18 @@ export default async function InvestorFit() {
       <ViewHeader
         id="fit-h"
         title="Is it a fit?"
-        lead="Six short questions for Ralph. Each answer is saved as you give it, so you can stop and come back on any device. Nothing else in your workspace waits on them."
+        lead={
+          shown.informational
+            ? "Your answers stay here for reference, and you can change them at any time."
+            : "Six short questions for Ralph. Each answer is saved as you give it, so you can stop and come back on any device. Nothing else in your workspace waits on them."
+        }
       />
-      {shown.round ? <FitSection view={view} /> : <p className={NOT_YET}>The questions open once the round&rsquo;s details are here.</p>}
+      {/* The informational view (FR-26) keeps Fit reachable, without the prompts that push the round. */}
+      {shown.round ? (
+        <FitSection view={view} informational={shown.informational} />
+      ) : (
+        <p className={NOT_YET}>The questions open once the round&rsquo;s details are here.</p>
+      )}
       <MoreInfoSection view={view} />
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>

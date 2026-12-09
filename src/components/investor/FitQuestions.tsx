@@ -46,7 +46,18 @@ const answered = (a: FitAnswers, q: FitQuestion) => {
  * off. Never required: every question can be skipped and nothing else waits
  * on it. The range question says it is informational and not an offer.
  */
-export function FitQuestions({ initial, initialResult, texts }: { initial: FitAnswers; initialResult: Result | null; texts: Record<string, string> }) {
+export function FitQuestions({
+  initial,
+  initialResult,
+  texts,
+  informational = false,
+}: {
+  initial: FitAnswers;
+  initialResult: Result | null;
+  texts: Record<string, string>;
+  /** The informational view (FR-26): answers stay, with no prompt to meet about the round. */
+  informational?: boolean;
+}) {
   const router = useRouter();
   const id = useId();
   const [answers, setAnswers] = useState<FitAnswers>(initial);
@@ -228,7 +239,7 @@ export function FitQuestions({ initial, initialResult, texts }: { initial: FitAn
         <div className="mt-6">
           {result ? (
             <>
-              <FitResult result={result} onEdit={() => go("thesis")} />
+              <FitResult result={result} onEdit={() => go("thesis")} informational={informational} />
               <h3 className="font-display mt-8 text-lg font-medium tracking-tight">Your answers</h3>
             </>
           ) : (
@@ -263,7 +274,7 @@ export function FitQuestions({ initial, initialResult, texts }: { initial: FitAn
           <p className="text-fg-low mt-4 text-[13px]">Only you and Spaarke see these answers. Others with access to your workspace answer for themselves.</p>
           {!result && (
           <div className="mt-5 flex flex-wrap items-center gap-4">
-            {(answers.thesis === "yes" || answers.thesis === "possibly") && (
+            {!informational && (answers.thesis === "yes" || answers.thesis === "possibly") && (
               <Link href="/investor/meet" className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
                 Talk it through with Ralph
               </Link>

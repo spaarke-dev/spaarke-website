@@ -132,6 +132,11 @@ export function ownDraft(actor: ParticipantActor): Resource {
   return { class: "private-draft", programSlug: actor.access.campaign.slug, engagementId: actor.engagement.id, ownerContactId: actor.access.member.contactId };
 }
 
+/** The diligence material and files of the participant's own engagement (FR-25): readable only while Spaarke has diligence open. */
+export function ownDiligence(actor: ParticipantActor): Resource {
+  return { class: "diligence", programSlug: actor.access.campaign.slug, engagementId: actor.engagement.id };
+}
+
 /** The resource for a participant's own records in their engagement: answers, timing, shares, events. */
 export function ownOrganization(actor: ParticipantActor): Resource {
   return { class: "organization", programSlug: actor.access.campaign.slug, engagementId: actor.engagement.id };
