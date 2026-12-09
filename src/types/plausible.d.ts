@@ -50,7 +50,20 @@ export type PlausibleEventName =
   | "Assistant Answer"
   | "Assistant Error"
   | "Assistant Citation"
-  | "Article Engagement";
+  | "Article Engagement"
+  // Node telemetry (website v4, 2026-12-08; src/lib/nodes.ts). Props: node,
+  // path, audience; Expand adds kind, Action adds intent. No personal data.
+  | "Node View"
+  | "Node Expand"
+  | "Node Action"
+  // The estimates: which control moved (never its value), and completion
+  // (a change plus "How the estimate works" seen).
+  | "Estimate Changed"
+  | "Estimate Completed"
+  // A contact request with a reason that starts qualification (MLO,
+  // platform evaluation, design partner, accelerator). Props: reason, node,
+  // audience. The disposition is recorded in review, not on the site.
+  | "Qualification Requested";
 
 export type PlausibleProps = Record<string, string | number | boolean>;
 

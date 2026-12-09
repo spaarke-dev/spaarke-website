@@ -16,6 +16,7 @@ import {
 } from "./dept-model";
 import { money, num, pct } from "./format";
 import { Disclaimer, InputsCard, MUTED, Objectives, Slider, SummaryBar, Toggle, type Objective } from "./parts";
+import { estimateChanged } from "@/lib/nodes";
 
 /**
  * The legal department MSO value estimate's main section (task 071): the
@@ -44,7 +45,11 @@ export function DeptCalculator({
 
   // normalizeDept keeps the budget inside the team's bounds and the fee
   // discount inside what the efficiency pays for.
-  const set = (next: Partial<DeptInputs>) => onChange(normalizeDept({ ...inputs, ...next }));
+  const set = (next: Partial<DeptInputs>) => {
+    // Telemetry: which control moved, never its value (src/lib/nodes.ts).
+    estimateChanged("department", Object.keys(next).length > 3 ? ["preset-or-reset"] : Object.keys(next));
+    onChange(normalizeDept({ ...inputs, ...next }));
+  };
   const custom = (Object.keys(ADJUSTABLE) as AdjustableKey[]).some((k) => inputs[k] !== ADJUSTABLE_DEFAULTS[k]);
 
   const [o1, o2, o3] = copy.objectives;

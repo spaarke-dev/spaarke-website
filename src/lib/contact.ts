@@ -10,6 +10,8 @@ export interface ContactFormData {
   /** Where the visitor came from inside the site: the CTA key (`?from=`) and the page path. */
   entryCta?: string;
   entryPage?: string;
+  /** The page section the visitor last acted in, as "path#node" (src/lib/nodes.ts). */
+  entryNode?: string;
 }
 
 export type ContactAudience = "firm" | "corporate";
@@ -79,6 +81,21 @@ export function reasonFromKey(key: string | string[] | undefined): ContactReason
 const ENTRY_RE = /^[A-Za-z0-9/_.#?=&-]{1,200}$/;
 
 /** Keeps a `?from=` key or a page path only when it looks like one; else undefined. */
+/** The reason keys that start qualification (revision brief, page 15). */
+export const QUALIFYING_KEYS = new Set(["mlo", "platform", "design-partner", "accelerator"]);
+
+/** A reason's short key (mlo, platform, ...), if it has one. */
+export function reasonKey(reason: string | undefined): string | undefined {
+  if (!reason) return undefined;
+  return Object.entries(REASON_KEYS).find(([, r]) => r === reason)?.[0];
+}
+
+/** "requested" for a reason that starts qualification; review sets the disposition later. */
+export function qualificationOf(reason: string | undefined): "requested" | "" {
+  const key = reasonKey(reason);
+  return key && QUALIFYING_KEYS.has(key) ? "requested" : "";
+}
+
 export function cleanEntry(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
   const v = value.trim();

@@ -13,10 +13,14 @@ import {
   INVESTOR_REASON,
   INVESTOR_REQUEST_HREF,
   MESSAGE_RULE,
+  QUALIFYING_KEYS,
   VALID_REASONS,
   cleanAudience,
   cleanEntry,
+  reasonKey,
 } from "@/lib/contact";
+import { lastNodeAction } from "@/lib/nodes";
+
 
 /** The visitor's own Law Firm | Corporate choice, if they made one (see SiteAudienceProvider). */
 function chosenAudience() {
@@ -197,6 +201,7 @@ export default function ContactForm({
           audience: chosenAudience() ?? linkAudience,
           entryCta: cleanEntry(entryCta),
           entryPage: referringPage(),
+          entryNode: cleanEntry(lastNodeAction()),
         }),
       });
 
@@ -247,6 +252,14 @@ export default function ContactForm({
       }
 
       track("Contact Submit", attribution);
+      const key = reasonKey(reason || undefined);
+      if (key && QUALIFYING_KEYS.has(key)) {
+        track("Qualification Requested", {
+          reason: key,
+          node: cleanEntry(lastNodeAction()) ?? "",
+          audience: chosenAudience() ?? linkAudience ?? "",
+        });
+      }
       setStatus("success");
     } catch (err) {
       const timedOut =

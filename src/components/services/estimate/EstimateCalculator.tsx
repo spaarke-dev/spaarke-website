@@ -19,6 +19,7 @@ import {
 } from "./model";
 import { money, num, pct } from "./format";
 import { Disclaimer, InputsCard, MUTED, Objectives, Slider, SummaryBar, Toggle, type Objective } from "./parts";
+import { estimateChanged } from "@/lib/nodes";
 
 /**
  * The law firm MSO value estimate's main section (handoff section 3, reworked
@@ -48,7 +49,11 @@ export function EstimateCalculator({
 
   // normalize keeps the revenue inside the headcount's bounds and the fee
   // discount inside what the efficiency pays for.
-  const set = (next: Partial<EstimateInputs>) => onChange(normalize({ ...inputs, ...next }));
+  const set = (next: Partial<EstimateInputs>) => {
+    // Telemetry: which control moved, never its value (src/lib/nodes.ts).
+    estimateChanged("firm", Object.keys(next).length > 3 ? ["preset-or-reset"] : Object.keys(next));
+    onChange(normalize({ ...inputs, ...next }));
+  };
   const custom = (Object.keys(ADJUSTABLE) as AdjustableKey[]).some((k) => inputs[k] !== ADJUSTABLE_DEFAULTS[k]);
 
   // Value page rows 9 to 11: card 1 drops the MSO's own cost reduction, card

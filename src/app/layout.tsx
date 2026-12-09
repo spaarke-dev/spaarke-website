@@ -12,6 +12,7 @@ import { siteOptions } from "@/lib/insights/questions";
 import { PlausibleScript } from "@/components/analytics/PlausibleScript";
 import { ClarityScript } from "@/components/analytics/ClarityScript";
 import { AttributionBootstrap } from "@/components/analytics/AttributionBootstrap";
+import { NodeTelemetry } from "@/components/analytics/NodeTelemetry";
 import {
   generateOrganizationJsonLd,
   generateWebSiteJsonLd,
@@ -117,6 +118,7 @@ export default function RootLayout({
         <PlausibleScript />
         <ClarityScript />
         <AttributionBootstrap />
+        <NodeTelemetry />
         <ThemeProvider>
           <SiteAudienceProvider>
           {/* Skip link — first focusable element, hidden until focused */}
