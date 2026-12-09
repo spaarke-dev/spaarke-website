@@ -24,7 +24,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [011](011-investor-navigation.md) | Investor navigation, Overview and Thesis | 010, 006 | done |
 | [012](012-fit-questionnaire.md) | Fit questionnaire, six questions | 011 | not-started |
 | [013](013-fit-score.md) | Fit score and its rules | 012 | not-started |
-| [014](014-diligence-and-dispositions.md) | Diligence activation and dispositions | 003, 006 | not-started |
+| [014](014-diligence-and-dispositions.md) | Diligence activation and dispositions | 003, 006 | done |
 | [015](015-investor-lab.md) | Investor Lab v4 in the workspace | 007, 008, 011 | not-started |
 | [016](016-assistant-view-context.md) | Assistant aware of the view | 011 | not-started |
 | [017](017-phase-1-verification.md) | Privacy text, verification and UAT | 011, 012, 013, 014, 015, 016 | not-started |

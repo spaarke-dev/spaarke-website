@@ -73,6 +73,79 @@ export async function signedFileUrl(slug: string, kind: FileKind, opts: { downlo
   }
 }
 
+// ----- Diligence files (Engagement Method FR-25, task 014) -----
+
+/**
+ * The program's diligence files: blobs under `<campaign>/diligence/` in the
+ * private container, uploaded with `scripts/investor-upload.mjs <campaign>
+ * diligence <file>` and never in this repository. A participant reaches them
+ * only through `/api/investor/diligence`, which asks `authorize` for the
+ * diligence class on every request, so a link is refused before diligence
+ * opens and again once it closes. The signed links are short (10 minutes):
+ * each click asks again.
+ */
+export const DILIGENCE_LINK_TTL_MS = 10 * 60_000;
+export const DILIGENCE_TYPES = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+} as const;
+/** The upload script names files to this rule; anything else is never signed. */
+const DILIGENCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,99}\.(pdf|docx|xlsx|pptx)$/;
+
+export type DiligenceFile = { name: string; size: number; uploadedAt?: string };
+
+export function isDiligenceFileName(value: unknown): value is string {
+  return typeof value === "string" && DILIGENCE_NAME_RE.test(value) && !value.includes("..");
+}
+
+export function diligenceBlobName(slug: string, name: string): string {
+  return `${slug}/diligence/${name}`;
+}
+
+/** The program's diligence files by name, or none without storage. Call only after `authorize`. */
+export async function listDiligenceFiles(slug: string): Promise<DiligenceFile[]> {
+  const svc = client();
+  if (!svc) return [];
+  const prefix = `${slug}/diligence/`;
+  const out: DiligenceFile[] = [];
+  try {
+    for await (const b of svc.getContainerClient(INVESTOR_CONTAINER).listBlobsFlat({ prefix })) {
+      const name = b.name.slice(prefix.length);
+      if (!isDiligenceFileName(name)) continue;
+      out.push({ name, size: b.properties.contentLength ?? 0, uploadedAt: b.properties.lastModified?.toISOString() });
+      if (out.length >= 200) break;
+    }
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode !== 404) console.error("[investor] diligence list failed:", (err as Error).message);
+    return [];
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** A short read link to one diligence file, or null when there is no such file. Call only after `authorize`. */
+export async function signedDiligenceUrl(slug: string, name: string, now = new Date()): Promise<string | null> {
+  if (!isDiligenceFileName(name)) return null;
+  const svc = client();
+  if (!svc) return null;
+  const blob = svc.getContainerClient(INVESTOR_CONTAINER).getBlobClient(diligenceBlobName(slug, name));
+  try {
+    if (!(await blob.exists())) return null;
+    const ext = name.slice(name.lastIndexOf(".") + 1) as keyof typeof DILIGENCE_TYPES;
+    return await blob.generateSasUrl({
+      permissions: BlobSASPermissions.parse("r"),
+      startsOn: new Date(now.getTime() - 5 * 60_000),
+      expiresOn: new Date(now.getTime() + DILIGENCE_LINK_TTL_MS),
+      contentType: DILIGENCE_TYPES[ext],
+      contentDisposition: `attachment; filename="${name.replace(/"/g, "")}"`,
+    });
+  } catch (err) {
+    console.error("[investor] diligence link failed:", (err as Error).message);
+    return null;
+  }
+}
+
 /** "4.2 MB" */
 export function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

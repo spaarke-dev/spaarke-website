@@ -2485,5 +2485,207 @@ async function newContact(local: string) {
   ok("investor views: Overview, Thesis, Fit, Diligence, Meet, Share and own AI; every function reachable, approved material only (task 011)");
 }
 
+// --- Task 014: diligence activation and dispositions (EM FR-25, FR-26) -----------
+{
+  const { readFileSync: rd, readdirSync: ls } = await import("node:fs");
+  const src = (f: string) => rd(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const files = await import("@/lib/market/investor-files");
+  const wsLib = await import("@/components/engagement/investor-workspace");
+  const up = await import("./investor-upload.mjs");
+
+  // Parsing and names (pure).
+  assert.equal(records.parseDiligenceReason({ reason: "  Agreed on the call.  " }), "Agreed on the call.");
+  assert.throws(() => records.parseDiligenceReason({ reason: " " }), /Give the reason/);
+  assert.throws(() => records.parseDiligenceReason({ reason: "x".repeat(501) }), /longer than 500/);
+  assert.deepEqual(records.parseDisposition({ state: "deferred", rationale: "Timing.", nextAction: "" }), { state: "deferred", rationale: "Timing.", nextAction: undefined });
+  assert.throws(() => records.parseDisposition({ state: "maybe", rationale: "x" }), /Choose aligned/);
+  assert.throws(() => records.parseDisposition({ state: "aligned" }), /Give the rationale/);
+  for (const [state, info] of [["aligned", false], ["potentially-aligned", false], ["deferred", true], ["not-aligned", true]] as const) {
+    assert.equal(records.isInformational({ disposition: { state, rationale: "r", by: "x", at: "t" } }), info, `${state} informational: ${info}`);
+  }
+  assert.equal(records.isInformational({}), false);
+  assert.equal(up.diligenceName("C:/tmp/Data Room: Index (v2).PDF"), "Data Room- Index (v2).pdf");
+  assert.equal(up.diligenceName("../../etc/passwd"), null);
+  assert.equal(up.diligenceName("model.xlsm"), null, "macro files are refused");
+  assert.equal(up.diligenceName(".hidden.pdf"), "hidden.pdf", "a leading dot is tidied away");
+  assert.equal(up.diligenceName("....pdf"), null, "a name of dots only is refused");
+  for (const n of ["a.pdf", "Model v3.xlsx", "Index (v2).docx"]) {
+    assert.ok(files.isDiligenceFileName(n), `${n} is a diligence name`);
+    assert.equal(up.diligenceName(n), n, `the script keeps ${n}`);
+  }
+  for (const n of ["../x.pdf", "a/b.pdf", "a..pdf", "x.exe", "", ".pdf", "a%2f.pdf"]) assert.ok(!files.isDiligenceFileName(n), `${n} is refused`);
+  assert.ok(up.looksLikeDiligence("a.pdf", Buffer.from("%PDF-1.7")) && up.looksLikeDiligence("a.xlsx", Buffer.from([0x50, 0x4b, 3, 4])));
+  assert.ok(!up.looksLikeDiligence("a.docx", Buffer.from("%PDF-1.7")));
+  ok("diligence reasons, dispositions and file names parse strictly; deferred and not aligned are informational (EM FR-25, FR-26)");
+
+  // The informational view: no Fit, no fit or booking step, no round-pushing action; every view stays.
+  const shown = { founder: true, video: true, overview: true, round: true, ai: true, chat: false, informational: false };
+  const info = { ...shown, informational: true };
+  const ids = (s: typeof shown) => wsLib.investorNav(s).map((i) => i.id);
+  assert.ok(ids(shown).includes("fit"));
+  assert.deepEqual(ids(info), ["overview", "thesis", "diligence", "meet"], "the informational navigation drops Fit only");
+  const phase = (href: string) => ({ phases: [{ current: true, href, name: "Phase", text: "Text.", cta: "Go" }] }) as unknown as Parameters<typeof wsLib.investorNextStep>[0];
+  for (const href of ["/investor/fit", "/investor/meet", "/investor#round"]) {
+    assert.ok(wsLib.investorNextStep(phase(href), shown)!.cta, `${href} is a step normally`);
+    const step = wsLib.investorNextStep(phase(href), info)!;
+    assert.ok(step.name && !step.cta && !step.href, `${href} has no button in the informational view`);
+  }
+  assert.equal(wsLib.investorNextStep(phase("/investor/thesis"), info)!.href, "/investor/thesis", "reading the thesis stays a step");
+  assert.ok(/informational = isInformational\(actor\.engagement\)/.test(src("components/engagement/investor-workspace.ts")), "the workspace takes the flag from the engagement's disposition");
+  const overview = src("app/investor/page.tsx");
+  assert.ok(/!shown\.informational && \(\s*<PrimaryAction href=\{INVESTOR_ROUTES\.meet\}/.test(overview), "the overview drops Meet Ralph from its actions");
+  assert.ok(/<RoundSection view=\{view\} informational=\{shown\.informational\} \/>/.test(overview), "At a glance stays, for reference");
+  assert.ok(/showBook=\{!shown\.informational\}/.test(src("app/investor/layout.tsx")), "the phone bar drops Book");
+  assert.ok(!/informational[\s\S]{0,80}(investorGate|notFound|redirect)/.test(overview), "the informational view never removes access");
+  ok("the informational view drops Fit, the fit and booking steps and the round's push, and keeps every view (EM FR-26)");
+
+  // Only Spaarke opens diligence: no stage, fit answer or other code path calls it.
+  const all = (ls(new URL("../src/", import.meta.url), { recursive: true }) as string[]).filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => f.replace(/\\/g, "/"));
+  const openers = all.filter((f) => /\bopenDiligence\(/.test(src(f)));
+  assert.deepEqual(openers.sort(), ["app/api/admin/campaigns/[slug]/engagements/[id]/diligence/route.ts", "lib/engagement/records.ts"], "diligence opens from the admin route only");
+  // Every reader of the diligence files or material asks authorize for the diligence class first.
+  for (const f of all.filter((x) => /\b(listDiligenceFiles|signedDiligenceUrl)\(/.test(src(x)) && x !== "lib/market/investor-files.ts")) {
+    const text = src(f);
+    assert.ok(/ownDiligence\(/.test(text) && /\b(authorizeAudited|investorRequest)\(/.test(text), `${f} asks authorize for diligence before reading`);
+  }
+  const page = src("app/investor/diligence/page.tsx");
+  assert.ok(page.indexOf("authorizeAudited(actor, \"read\", ownDiligence(actor))") < page.indexOf("approvedMaterial(slug, \"diligence\")"), "the view asks before it reads");
+  assert.ok(!/getMaterial\(|liveText\(/.test(page), "approved diligence material only");
+  ok("only the admin route opens diligence, and every diligence reader asks authorize first (EM FR-25)");
+
+  // Storage: a raise with two firms, real sessions, a synthetic file.
+  const program = `dil-${run}`;
+  // Its codes take the default prefix, the slug, which no other run shares.
+  await campAdmin.createCampaign({ slug: program, name: "Check diligence", kind: "raise" }, who);
+  const person = async (local: string, domain: string) => {
+    const r = await contacts.resolveContact({ email: addr(local, domain), name: `Dil ${local}` }, { source: "contact.added" });
+    assert.ok(r.status === "created" || r.status === "found");
+    await camp.addMember({ campaignSlug: program, contactId: r.contact.id });
+    return r.contact;
+  };
+  const firmA = `dila-${run}.example.test`;
+  const [dAnn, dCat, dBob] = [await person("ann", firmA), await person("cat", firmA), await person("bob", `dilb-${run}.example.test`)];
+  await (await import("@/lib/market/codes")).assignCodes((await camp.getCampaign(program))!, ["admin", "investor"], who);
+  await (await import("@/lib/market/campaign-brief")).fillBriefRows((await camp.getCampaign(program))!);
+  const rows = await (await import("@/lib/private-brief")).listCampaignBriefRows(program);
+  const tokenFor = async (c: { id: string }) => {
+    const m = (await camp.getMember(program, c.id))!;
+    return access.sealSession({ slug: program, contactId: c.id, key: rows.find((r) => r.label === m.briefLabel)!.key })!;
+  };
+  const tok = { ann: await tokenFor(dAnn), bob: await tokenFor(dBob) };
+  const annActor = (await authz.actorFor((await access.accessForSession(tok.ann))!))!;
+  const engagementId = annActor.engagement.id;
+  assert.equal((await authz.actorFor((await access.accessForSession(await tokenFor(dCat)))!))!.engagement.id, engagementId, "Ann and Cat share firm A's engagement");
+
+  const { BlobServiceClient } = await import("@azure/storage-blob");
+  const container = BlobServiceClient.fromConnectionString(cs!).getContainerClient(files.INVESTOR_CONTAINER);
+  await container.createIfNotExists();
+  const fname = `check ${run}.pdf`;
+  await container.getBlockBlobClient(files.diligenceBlobName(program, fname)).uploadData(Buffer.from("%PDF-1.7\n% synthetic\n"));
+
+  let ip = 0;
+  const call = (token: string, f: string) =>
+    new Request(`https://www.spaarke.com/api/investor/diligence?f=${encodeURIComponent(f)}`, {
+      headers: { cookie: `inv_s=${encodeURIComponent(token)}`, "sec-fetch-site": "same-origin", "x-forwarded-for": `203.0.113.${(ip = (ip % 250) + 1)}` },
+    });
+  const fileRoute = await import("@/app/api/investor/diligence/route");
+  const get = (token: string, f = fname) => fileRoute.GET(call(token, f));
+
+  // Before activation: a 404 by direct URL, the same as a file that does not exist.
+  const before = await get(tok.ann);
+  assert.equal(before.status, 404, "a diligence file is a 404 before activation, by direct URL");
+  assert.equal(JSON.stringify(await before.json()), JSON.stringify(await (await get(tok.ann, "nothing.pdf")).json()), "and says no more than for a missing file");
+  assert.ok(!authz.authorize(annActor, "read", authz.ownDiligence(annActor)));
+  assert.deepEqual(await files.listDiligenceFiles(program), [{ name: fname, size: 21, uploadedAt: (await files.listDiligenceFiles(program))[0].uploadedAt }]);
+
+  // The admin routes: the investor role only; open needs a reason.
+  const principalFor = (roles: string[]) =>
+    Buffer.from(JSON.stringify({ identityProvider: "aad", userId: "u1", userDetails: who, userRoles: ["anonymous", "authenticated", ...roles] })).toString("base64");
+  const dilRoute = await import("@/app/api/admin/campaigns/[slug]/engagements/[id]/diligence/route");
+  const dispRoute = await import("@/app/api/admin/campaigns/[slug]/engagements/[id]/disposition/route");
+  const admin = (mod: { POST: (r: Request, c: { params: Promise<{ slug: string; id: string }> }) => Promise<Response> }, body: unknown, roles = ["admin", "investor"], id = engagementId) =>
+    mod.POST(
+      new Request(`http://localhost/api/admin/campaigns/${program}/engagements/${id}/x`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-ms-client-principal": principalFor(roles) },
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ slug: program, id }) },
+    );
+  assert.equal((await admin(dilRoute, { action: "open", reason: "Synthetic." }, ["admin"])).status, 404, "an admin without the investor role gets nothing");
+  assert.equal((await admin(dilRoute, { action: "open", reason: "" })).status, 400, "opening needs a reason");
+  assert.equal((await admin(dilRoute, { action: "open", reason: "Synthetic." }, undefined, "000000000000")).status, 404, "an unknown engagement is a 404");
+  assert.equal((await admin(dilRoute, { action: "close" })).status, 409, "nothing to close yet");
+  assert.equal((await admin(dilRoute, { action: "open", reason: "Synthetic reason for the check." })).status, 200);
+  assert.equal((await admin(dilRoute, { action: "open", reason: "Again." })).status, 409, "opening twice is refused");
+  const opened = (await records.getEngagement(program, engagementId))!;
+  assert.ok(opened.diligence?.openedAt && opened.diligence.openedBy === who && opened.diligence.reason === "Synthetic reason for the check." && !opened.diligence.closedAt);
+
+  // After activation: Ann reaches the file through a short signed link; Bob, at another firm, does not.
+  const granted = await get(tok.ann);
+  assert.equal(granted.status, 303, "the file opens once diligence is open");
+  const loc = granted.headers.get("location")!;
+  assert.ok(loc.includes(`/${files.INVESTOR_CONTAINER}/${program}/diligence/`) && loc.includes("sp=r"), "a read-only signed link");
+  const se = new Date(decodeURIComponent(/[?&]se=([^&]+)/.exec(loc)![1])).getTime();
+  assert.ok(se - Date.now() <= files.DILIGENCE_LINK_TTL_MS + 60_000, "the link is short-lived");
+  assert.equal(granted.headers.get("cache-control"), "no-store");
+  assert.equal((await fetch(loc)).status, 200);
+  assert.equal((await get(tok.ann, "nothing.pdf")).status, 404, "a missing file is still a 404");
+  assert.equal((await get(tok.ann, "../deck.pdf")).status, 404, "no way out of the diligence folder");
+  assert.equal((await get(tok.bob)).status, 404, "another engagement is refused");
+  const annNow = (await authz.actorFor((await access.accessForSession(tok.ann))!))!;
+  assert.ok(authz.authorize(annNow, "read", authz.ownDiligence(annNow)));
+
+  // Audit and activity.
+  const { listAudit } = await import("@/lib/market/audit");
+  const month = new Date().toISOString().slice(0, 7);
+  const audits = (await listAudit(month, 2000)).filter((a) => a.entityId === `${program}/${engagementId}`);
+  const openAudit = audits.find((a) => a.action === "engagement.diligence_open");
+  assert.ok(openAudit && openAudit.who === who, "activation is audited, with who");
+  assert.ok(!JSON.stringify(openAudit).includes("Synthetic reason"), "the audit keeps the reason's length, not a copy");
+  assert.ok(audits.some((a) => a.action === "access.refuse" && a.entity === "diligence"), "the refusal before activation is audited");
+  assert.ok(audits.some((a) => a.action === "access.grant" && a.entity === "diligence"), "the grant after activation is audited");
+  const { listContactActivities } = await import("@/lib/market/activity");
+  for (const c of [dAnn, dCat]) assert.ok((await listContactActivities(c.id)).some((a) => a.type === "diligence.opened" && a.campaignSlug === program), "each participant's timeline shows it");
+  assert.ok(!(await listContactActivities(dBob.id)).some((a) => a.type === "diligence.opened"), "another firm's timeline does not");
+
+  // Closing removes access again, at once, for a link kept from before too.
+  assert.equal((await admin(dilRoute, { action: "close" })).status, 200);
+  assert.equal((await get(tok.ann)).status, 404, "closing removes access");
+  const closedE = (await records.getEngagement(program, engagementId))!;
+  assert.ok(closedE.diligence?.closedAt && closedE.diligence.closedBy === who && closedE.diligence.openedAt === opened.diligence.openedAt);
+  assert.ok((await listAudit(month, 2000)).some((a) => a.action === "engagement.diligence_close" && a.entityId === `${program}/${engagementId}`), "closing is audited");
+  assert.ok((await listContactActivities(dCat.id)).some((a) => a.type === "diligence.closed"));
+  // Reopening is a new period.
+  const reopened = await records.openDiligence(program, engagementId, "A second look.", who);
+  assert.ok(!reopened.diligence?.closedAt && reopened.diligence!.openedAt !== opened.diligence.openedAt);
+  assert.equal((await get(tok.ann)).status, 303);
+  await records.closeDiligence(program, engagementId, who);
+  ok("diligence files are a 404 before activation by direct URL, open for the engagement only, and close again; each change is audited and logged (EM FR-25)");
+
+  // Dispositions: Ralph's, audited, informational for deferred and not aligned, access kept.
+  assert.equal((await admin(dispRoute, { state: "maybe", rationale: "x" })).status, 400);
+  assert.equal((await admin(dispRoute, { state: "deferred", rationale: "Synthetic: timing.", nextAction: "Check in next quarter." }, ["admin"])).status, 404);
+  assert.equal((await admin(dispRoute, { state: "deferred", rationale: "Synthetic: timing.", nextAction: "Check in next quarter." })).status, 200);
+  const deferred = (await records.getEngagement(program, engagementId))!;
+  assert.deepEqual(
+    { ...deferred.disposition, at: undefined },
+    { state: "deferred", rationale: "Synthetic: timing.", nextAction: "Check in next quarter.", by: who, at: undefined },
+  );
+  const deferredActor = (await authz.actorFor((await access.accessForSession(tok.ann))!))!;
+  assert.ok(records.isInformational(deferredActor.engagement), "the workspace switches to the informational view");
+  assert.ok(authz.authorize(deferredActor, "read", authz.introductory(deferredActor.access)), "and keeps its access");
+  const { investorRequest } = await import("@/lib/market/investor-api");
+  const kept = await investorRequest(call(tok.ann, "x"), { body: false, bucket: "dil-kept", perMinute: 1000, action: "read", resource: (a) => authz.introductory(a.access) });
+  assert.ok(!(kept instanceof Response), "a deferred engagement's requests still pass");
+  const dispAudit = (await listAudit(month, 2000)).find((a) => a.action === "engagement.disposition" && a.entityId === `${program}/${engagementId}`);
+  assert.ok(dispAudit && !JSON.stringify(dispAudit).includes("Synthetic: timing"), "the disposition is audited, the rationale by length");
+  assert.ok((await listContactActivities(dAnn.id)).some((a) => a.type === "disposition.recorded" && /Deferred/.test(a.summary ?? "")));
+  await records.recordDisposition(program, engagementId, { state: "aligned", rationale: "Synthetic." }, who);
+  assert.equal(records.isInformational((await records.getEngagement(program, engagementId))!), false, "aligned returns the full view");
+  assert.equal((await records.getEngagement(program, engagementId))!.disposition!.nextAction, undefined, "a new disposition replaces the old one whole");
+  ok("a disposition is Ralph's, audited and logged; deferred and not aligned switch to the informational view and never remove access (EM FR-26)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

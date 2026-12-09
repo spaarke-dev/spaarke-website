@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { currentInvestor } from "@/lib/market/investor-session";
 import { actorFor, authorize, introductory, type ParticipantActor } from "@/lib/engagement/authorize";
-import { initialsFor, participantsOf, type Participant } from "@/lib/engagement/records";
+import { initialsFor, isInformational, participantsOf, type Participant } from "@/lib/engagement/records";
 import { loadInvestorView, type InvestorView } from "@/lib/market/investor-page";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 
@@ -13,9 +13,15 @@ export type Shown = {
   round: boolean;
   ai: boolean;
   chat: boolean;
+  /**
+   * The informational view (Engagement Method FR-26): Ralph recorded deferred
+   * or not aligned. No funding prompts (Fit, the fit and booking steps, the
+   * actions that push the round); every view stays open.
+   */
+  informational: boolean;
 };
 
-export function shownSections(view: InvestorView): Shown {
+export function shownSections(view: InvestorView, informational = false): Shown {
   const m = view.material;
   const has = (t: string) => Boolean(t.trim());
   return {
@@ -29,10 +35,15 @@ export function shownSections(view: InvestorView): Shown {
     chat:
       investorChatEnabled() &&
       (has(m.overview.text) || has(m.memo.text) || has(m.qa.text) || has(m.deck_text.text)),
+    informational,
   };
 }
 
-export type InvestorWorkspace = { actor: ParticipantActor; view: InvestorView; shown: Shown };
+/**
+ * `informational` is the same flag as `shown.informational`, on the workspace
+ * for views that do not take `shown` (the Fit view applies it, task 012).
+ */
+export type InvestorWorkspace = { actor: ParticipantActor; view: InvestorView; shown: Shown; informational: boolean };
 
 /**
  * The signed-in participant and their page's material, or null when there is
@@ -46,7 +57,8 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   const actor = await actorFor(access).catch(() => null);
   if (!actor || !authorize(actor, "read", introductory(access))) return null;
   const view = await loadInvestorView(actor.access);
-  return { actor, view, shown: shownSections(view) };
+  const informational = isInformational(actor.engagement);
+  return { actor, view, shown: shownSections(view, informational), informational };
 });
 
 /** The investor workspace's views (FR-20, contract C3). */
@@ -70,13 +82,15 @@ export function hasThesis(shown: Shown): boolean {
  * The navigation. A view appears once it has something real to show: Thesis
  * with the material, Fit with the round, the Scenario Lab when its view is
  * built (task 015) and a set is published. Diligence and Meet are always there.
+ * The informational view (FR-26) has no Fit: the fit questions are a funding
+ * prompt. The view itself stays open by its address.
  */
 export function investorNav(shown: Shown, opts: { lab: boolean } = { lab: false }): { id: string; label: string; href: string }[] {
   const items: ({ id: string; label: string; href: string } | false)[] = [
     { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
     hasThesis(shown) && { id: "thesis", label: "Thesis", href: INVESTOR_ROUTES.thesis },
     opts.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
-    shown.round && { id: "fit", label: "Fit", href: INVESTOR_ROUTES.fit },
+    shown.round && !shown.informational && { id: "fit", label: "Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Meet", href: INVESTOR_ROUTES.meet },
   ];
@@ -94,7 +108,9 @@ export function investorSecondary(shown: Shown): { id: string; label: string; hr
 /**
  * The stage card's next step: the current phase and its button, pointed at a
  * view that has something to show. Nothing pushes the fit questions: the step
- * is an invitation, and every view stays open.
+ * is an invitation, and every view stays open. In the informational view
+ * (FR-26) the step names the phase without a button toward the fit questions
+ * or a booking.
  */
 export function investorNextStep(view: InvestorView, shown: Shown): { name: string; text: string; cta?: string; href?: string } | undefined {
   const c = view.phases.find((p) => p.current);
@@ -102,6 +118,7 @@ export function investorNextStep(view: InvestorView, shown: Shown): { name: stri
   let href: string | undefined = c.href;
   if (href === INVESTOR_ROUTES.thesis && !hasThesis(shown)) href = shown.round ? `${INVESTOR_ROUTES.overview}#round` : undefined;
   if (href === INVESTOR_ROUTES.fit && !shown.round) href = undefined;
+  if (shown.informational && (href === INVESTOR_ROUTES.fit || href === INVESTOR_ROUTES.meet || href?.startsWith(`${INVESTOR_ROUTES.overview}#round`))) href = undefined;
   return { name: c.name, text: c.text, cta: href ? c.cta : undefined, href };
 }
 

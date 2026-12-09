@@ -47,7 +47,8 @@ export default async function InvestorLayout({ children }: { children: ReactNode
     >
       <SessionRenew />
       <div className="pb-32 lg:pb-24">{children}</div>
-      <PhoneBar showAsk={hasAssistant(shown)} showBook />
+      {/* The informational view (FR-26) drops the booking prompt; Meet stays in the navigation. */}
+      <PhoneBar showAsk={hasAssistant(shown)} showBook={!shown.informational} />
     </Shell>
   );
 }

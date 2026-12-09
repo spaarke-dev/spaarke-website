@@ -73,6 +73,10 @@ export const ACTIVITY_TYPES = [
   "investor.connector",
   "stage.marked",
   "email.opted_out",
+  // Engagement Method task 014: Spaarke's decisions on an engagement.
+  "diligence.opened",
+  "diligence.closed",
+  "disposition.recorded",
 ] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 

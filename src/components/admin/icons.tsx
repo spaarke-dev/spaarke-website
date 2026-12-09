@@ -16,6 +16,8 @@ import {
   Eye16Regular,
   Flag16Regular,
   Info16Regular,
+  LockClosed16Regular,
+  LockOpen16Regular,
   MailArrowUp16Regular,
   MailInbox16Regular,
   MailOff16Regular,
@@ -87,6 +89,10 @@ const ICONS: Record<string, [FluentIcon, keyof typeof TINT]> = {
   "investor.connector": [PlugConnected16Regular, "engagement"],
   "stage.marked": [Flag16Regular, "done"],
   "email.opted_out": [MailOff16Regular, "bounce"],
+  // Engagement Method task 014.
+  "diligence.opened": [LockOpen16Regular, "done"],
+  "diligence.closed": [LockClosed16Regular, "touch"],
+  "disposition.recorded": [PersonFeedback16Regular, "touch"],
 };
 
 /** Every type with its own icon, for the checks. */

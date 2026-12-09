@@ -81,10 +81,20 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
           />
         )}
         {/* The Scenario Lab joins these actions with its view (task 015). */}
-        <PrimaryAction href={INVESTOR_ROUTES.meet} title="Meet Ralph" text="A 30-minute call on Microsoft Teams, at a time that suits you." />
+        {/* The informational view (FR-26) leaves out the actions that push the round. */}
+        {!shown.informational && (
+          <PrimaryAction href={INVESTOR_ROUTES.meet} title="Meet Ralph" text="A 30-minute call on Microsoft Teams, at a time that suits you." />
+        )}
       </section>
 
-      {shown.round && <RoundSection view={view} />}
+      {shown.informational && (
+        <p className="text-fg-mid mt-6 max-w-2xl text-[15px] leading-relaxed">
+          Ralph will keep you posted as Spaarke progresses. Everything in your workspace stays open to you, and you are welcome to get
+          in touch at any time.
+        </p>
+      )}
+
+      {shown.round && <RoundSection view={view} informational={shown.informational} />}
 
       <PageNote disclaimer={m.disclaimer.text} />
     </>

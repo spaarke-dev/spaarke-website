@@ -1,36 +1,104 @@
 import Link from "next/link";
 import { INVESTOR_ROUTES } from "@/components/engagement/investor-workspace";
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
-import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
+import { H2, NOT_YET, SECTION, ViewHeader } from "@/components/engagement/investor-sections";
+import { authorizeAudited, isDiligenceOpen, ownDiligence } from "@/lib/engagement/authorize";
+import { approvedMaterial, MATERIAL_INFO, type MaterialName } from "@/lib/market/investor-material";
+import { formatSize, listDiligenceFiles } from "@/lib/market/investor-files";
+import { Markdown } from "@/components/investor/Markdown";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Diligence");
 
+/** The texts the diligence view shows when Ralph marks them for diligence, in this order. */
+const DILIGENCE_TEXTS: MaterialName[] = ["summary", "overview", "memo", "qa", "bio"];
+
+const LINK = "text-cta-blue font-medium underline-offset-4 hover:underline";
+
 /**
  * Diligence (Engagement Method FR-20, FR-25). Spaarke opens diligence for an
- * engagement when both sides agree to take that step; until then this view
- * explains it. The materials and files arrive with task 014, each read
- * through `authorize` with the diligence class.
+ * engagement when both sides agree to take that step; until then, and after
+ * it closes, this view explains it and reads nothing. Once open, it lists the
+ * approved diligence material and files, after `authorize` for the diligence
+ * class of the participant's own engagement. Each file link goes through
+ * /api/investor/diligence, which asks again, so a link kept from before is
+ * refused once diligence closes.
  */
 export default async function InvestorDiligence() {
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
+  const { actor, view } = gate.ws;
+
+  const open = isDiligenceOpen(actor.engagement) && (await authorizeAudited(actor, "read", ownDiligence(actor)));
+  if (!open) {
+    const closed = Boolean(actor.engagement.diligence?.closedAt);
+    return (
+      <>
+        <ViewHeader
+          id="diligence-h"
+          title="Diligence"
+          lead="When you and Ralph agree to go further, Spaarke opens diligence for your firm. The detailed materials and files then appear here."
+        />
+        <div className={NOT_YET}>
+          <p>
+            {closed ? "Diligence is closed for now." : "Diligence is not open yet."} Everything else in your workspace stays available in
+            the meantime.
+          </p>
+          <p className="mt-3">
+            <Link href={INVESTOR_ROUTES.meet} className={LINK}>
+              Talk with Ralph about next steps
+            </Link>
+          </p>
+        </div>
+        <PageNote disclaimer={view.material.disclaimer.text} />
+      </>
+    );
+  }
+
+  const slug = actor.access.campaign.slug;
+  const [material, files] = await Promise.all([approvedMaterial(slug, "diligence"), listDiligenceFiles(slug)]);
+  const texts = DILIGENCE_TEXTS.filter((n) => material[n].text.trim());
+  const disclaimer = material.disclaimer.text.trim() || view.material.disclaimer.text;
+
   return (
     <>
       <ViewHeader
         id="diligence-h"
         title="Diligence"
-        lead="When you and Ralph agree to go further, Spaarke opens diligence for your firm. The detailed materials and files then appear here."
+        lead="Spaarke has opened diligence for your firm. The materials and files below are for the people in your engagement only."
       />
-      <div className={NOT_YET}>
-        <p>Diligence is not open yet. Everything else in your workspace stays available in the meantime.</p>
-        <p className="mt-3">
-          <Link href={INVESTOR_ROUTES.meet} className="text-cta-blue font-medium underline-offset-4 hover:underline">
-            Talk with Ralph about next steps
-          </Link>
-        </p>
-      </div>
-      <PageNote />
+
+      <section id="files" aria-labelledby="files-h" className={SECTION}>
+        <h2 id="files-h" className={H2}>
+          Files
+        </h2>
+        {files.length ? (
+          <ul className="border-line mt-6 divide-y divide-black/10 rounded-2xl border bg-white">
+            {files.map((f) => (
+              <li key={f.name} className="flex flex-wrap items-baseline justify-between gap-2 p-4 sm:px-6">
+                <a href={`/api/investor/diligence?f=${encodeURIComponent(f.name)}`} className={`${LINK} [overflow-wrap:anywhere]`} rel="noreferrer">
+                  {f.name}
+                </a>
+                <span className="text-fg-low text-[13px] tabular-nums">{formatSize(f.size)}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={NOT_YET}>The files will be here shortly.</p>
+        )}
+        <p className="text-fg-low mt-3 text-[13px]">Each link opens for a few minutes; select it again if it has run out.</p>
+      </section>
+
+      {texts.map((n) => (
+        <section key={n} id={`d-${n}`} aria-labelledby={`d-${n}-h`} className={SECTION}>
+          <h2 id={`d-${n}-h`} className={H2}>
+            {MATERIAL_INFO[n].label}
+          </h2>
+          <Markdown text={material[n].text} className="mt-6" />
+        </section>
+      ))}
+
+      <PageNote disclaimer={disclaimer} />
     </>
   );
 }
