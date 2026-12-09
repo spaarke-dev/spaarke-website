@@ -2212,6 +2212,15 @@ async function newContact(local: string) {
     assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "the newer save stands");
     await assert.rejects(store.saveWork(ann, inv, { ...synthetic, discount: -5 }, phoneSave.etag), (e: Error) => e instanceof store.StoreError && e.code === "INVALID");
     assert.equal(await store.getWork(bob, inv), null, "a colleague never sees another's working copy");
+
+    // A held change (FR-40, task 031): the participant's own, for 24 hours, the patch only.
+    const heldId = await store.holdChange(ann, inv, { discount: 23 });
+    assert.match(heldId, /^[0-9a-f]{16}$/);
+    assert.deepEqual(await store.heldChange(ann, inv, heldId), { discount: 23 }, "the participant opens their own held change");
+    assert.equal(await store.heldChange(bob, inv, heldId), null, "a colleague's id opens nothing");
+    assert.equal(await store.heldChange(ann, inv, heldId, new Date(Date.now() + 25 * 3_600_000)), null, "gone after 24 hours");
+    assert.equal(await store.heldChange(ann, inv, "../work"), null, "only an id opens a held change");
+    assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "holding a change never touches the working copy");
     await assert.rejects(store.saveWork({ ...ann, programSlug: `none-${run}` }, inv, synthetic, null), (e: Error) => e instanceof store.StoreError && e.code === "NO_SET");
     ok("the working copy is private, the same on every device, and a stale save is refused (EM FR-12)");
 
@@ -2947,7 +2956,7 @@ async function newContact(local: string) {
   assert.ok(/from "@\/lib\/scenario\/headlines"/.test(guide) && /from "@\/lib\/scenario\/levers"/.test(guide), "the walkthrough uses the engine's headline figures and the levers");
   assert.ok(!/fetch\(|console\.|localStorage|sessionStorage/.test(guide), "the walkthrough sends, logs and keeps nothing itself");
   assert.ok(/onUse\(draft\)/.test(guide) && /replaces your current scenario/.test(guide), "the walkthrough hands its draft to the lab, warning before it replaces changes");
-  assert.ok(/startGuided=\{guide\}/.test(src("app/investor/lab/page.tsx")), "the lab opens the walkthrough from ?guide=1");
+  assert.ok(/startGuided=\{guide && !held\}/.test(src("app/investor/lab/page.tsx")), "the lab opens the walkthrough from ?guide=1");
   assert.ok(/lab\?\.activationCase === "phased"/.test(src("app/investor/diligence/page.tsx")), "the diligence area discloses a phased activation case");
 
   // The dilution illustration: staff only, by import and by address.
@@ -3031,13 +3040,77 @@ async function newContact(local: string) {
   // Wiring: the route checks the context with the participant's own records; the browser sends names only.
   const route = src("app/api/investor/chat/route.ts");
   assert.ok(/lab: Boolean\(labSet\)/.test(route) && /diligence: isDiligenceOpen\(ctx\.actor\.engagement\) && authorize\(ctx\.actor, "read", ownDiligence\(ctx\.actor\)\)/.test(route), "the route decides what the participant may see");
-  assert.ok(/investor: \{ material, workspace, context \}/.test(route));
-  assert.ok(!/inputs|getWork|listShared/.test(route), "no scenario reaches the chat route");
+  assert.ok(/investor: \{ material, workspace, context, scenario: scenario \?\? undefined \}/.test(route));
+  // FR-40 (task 031): the scenario reaches the model only through the server-side runner, never as inputs in the route.
+  assert.ok(!/getWork|listShared|saveWork|\binputs\b/.test(route), "the chat route reads no working copy itself");
   const panel = src("components/investor/ChatPanel.tsx");
   assert.ok(/body: \{ question: q, history, context \}/.test(panel) && /<Link\s+key=\{i\}\s+href=\{p\.citation\.href\}/.test(panel), "the panel sends the view and opens workspace citations in place");
   assert.ok(/export type ViewDetail = \{ slide\?: number; labView\?: string \};/.test(src("components/engagement/view-detail.ts")), "the shared view detail holds a slide number or a view id only");
   assert.ok(/setViewDetail\(\{ labView \}\)/.test(src("components/engagement/InvestorLabWorkspace.tsx")) && /setViewDetail\(\{ slide: slide\.n \}\)/.test(src("components/investor/DeckViewer.tsx")));
   ok("the assistant knows the view, slide and lab view the participant may see, suggests that view's questions, and cites places in the workspace (EM FR-28, task 016)");
+}
+
+// --- Task 031: the assistant's what-ifs (EM FR-40) ------------------------------
+{
+  const { readFileSync } = await import("node:fs");
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const wi = await import("@/lib/scenario/what-if");
+  const tools = await import("@/lib/insights/scenario-tools");
+  const prompt = await import("@/lib/insights/prompt");
+
+  // A fixed catalog, two changes at most, and nothing outside it.
+  const defs = tools.scenarioToolDefinitions();
+  assert.deepEqual(defs.map((d) => d.name), ["what_if", "current_figures", "funding_risks", "approach_case"]);
+  const wiDef = defs[0].input_schema as { properties: { changes: { maxItems: number; items: { properties: { lever: { enum: string[] } } } } } };
+  assert.equal(wiDef.properties.changes.maxItems, 2, "two changes at most");
+  assert.deepEqual(wiDef.properties.changes.items.properties.lever.enum, wi.LEVER_IDS, "levers from the catalog only");
+  assert.equal(tools.MAX_WHAT_IFS_PER_QUESTION, 2);
+  assert.equal(tools.WHAT_IFS_PER_HOUR, 30);
+
+  // The instructions: figures only from the tools, the defaults, the redirects; scenario tools only with a lab.
+  const rules = tools.SCENARIO_INSTRUCTIONS;
+  for (const r of [/Every figure about the model comes from these tools/, /one member firm is one Firm-MSO/i, /Guided walkthrough/, /conversation for Ralph/, /not a forecast/, /Never say you changed their scenario/]) assert.ok(r.test(rules), `the rules say ${r}`);
+  assert.ok(!/—/.test(rules) && !/\bmoat\b/i.test(rules) && !/Palantir/.test(rules), "house voice");
+  const req = { question: "q", articleSlug: null, history: [] };
+  const run = async () => ({ content: "", isError: false });
+  const withLab = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." }, scenario: run } });
+  const noLab = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." } } });
+  assert.ok(withLab.tools.some((t) => t.name === "what_if") && !noLab.tools.some((t) => t.name === "what_if"), "the tools only where there is a lab");
+  assert.ok(withLab.system[2].text.includes(rules) && !noLab.system[2].text.includes(rules));
+  assert.ok(withLab.system[2].cache_control, "the rules sit inside the cached prefix");
+
+  // The server runs the engine on a copy: the card's figures come from it, telemetry gets counts and lever ids.
+  const server = src("lib/scenario/what-if-server.ts");
+  assert.ok(/engine\?\.engine !== "investor"/.test(server) && /authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "investor programs only, under the lab's own authorize");
+  assert.ok(!/saveWork|shareScenario/.test(server + src("lib/scenario/what-if.ts") + src("lib/insights/scenario-tools.ts")), "a what-if never saves the scenario");
+  const route = src("app/api/investor/chat/route.ts");
+  assert.ok(/const \{ patch, \.\.\.shown \} = card;/.test(route), "the page gets the card's rows and a hold id, never the raw patch");
+  assert.ok(/scenarioCards: String\(cards\.length\), scenarioRefused: String\(refused\), levers:/.test(route), "telemetry: counts and lever ids only");
+  assert.ok(!/console\.(log|info)/.test(server + route), "nothing about a scenario is printed");
+
+  // Open in the lab: an id in the link; the participant's own held change, 24 hours, unsaved until kept.
+  const card = src("components/investor/ScenarioCard.tsx");
+  assert.ok(/\?open=\$\{card\.open\}&\$\{viewParam\}/.test(card) && /not a forecast/.test(card), "the link carries the id only, and the card says the figures are illustrative");
+  assert.ok(card.includes(`const LAB = "${(await import("@/components/engagement/investor-workspace")).INVESTOR_ROUTES.lab}"`), "the card's lab path is the workspace's");
+  const store = src("lib/scenario/store.ts");
+  assert.ok(/HELD_HOURS = 24/.test(store) && /held:\$\{contactId\}:\$\{id\}/.test(store), "held under the participant's own row, for 24 hours");
+  const page = src("app/investor/lab/page.tsx");
+  assert.ok(/heldChangeFor\(actor, params\.open\)/.test(page) && /export async function heldChangeFor[\s\S]{0,300}authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "the lab reads the held change under the participant's own authorize");
+  const host = src("components/engagement/InvestorLabWorkspace.tsx");
+  assert.ok(/Keep this change/.test(host) && /Discard/.test(host) && /searchParams\.delete\("open"\)/.test(host), "keep or discard, and the id leaves the address");
+  assert.ok(/save === "conflict" \|\| review\) return;/.test(host), "nothing is saved while the change is under review");
+
+  // The personal connector offers the same tools under the same runner.
+  const mcp = src("lib/mcp/investor.ts");
+  assert.ok(/participantScenarioRunner\(actor, ownerOf\(\{ access, actor, body: null \}\), lab\)/.test(mcp), "the connector uses the same runner");
+  assert.ok(/registerTool\(\s*WHAT_IF_TOOL/.test(src("lib/mcp/server.ts")), "the connector registers what_if");
+
+  // The question bank exists and covers the catalog.
+  const bank = readFileSync(new URL("../projects/engagement-method/notes/what-if-questions.md", import.meta.url), "utf8");
+  const rows = bank.split("\n").filter((l) => /^\| \d+ \|/.test(l));
+  assert.ok(rows.length >= 80, `the question bank has ${rows.length} questions`);
+  for (const id of wi.LEVER_IDS) assert.ok(bank.includes(`\`${id}\``), `the bank asks about ${id}`);
+  ok("the assistant's what-ifs: a fixed catalog on a copy of the participant's scenario, cards from the engine, guardrails, the lab handoff and the connector (EM FR-40, task 031)");
 }
 
 console.log(`\n${passed} checks passed.`);

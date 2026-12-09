@@ -14,6 +14,11 @@ import { currentSet } from "@/lib/scenario/assumption-sets";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
 import { approvedMaterial } from "@/lib/market/investor-material";
+import type { AssumptionSet } from "@/lib/scenario/assumption-sets";
+import type { InvestorInputs } from "@/lib/scenario/investor";
+import { ownerOf } from "@/lib/scenario/route-context";
+import type { WhatIfCard } from "@/lib/scenario/what-if";
+import { participantScenarioRunner } from "@/lib/scenario/what-if-server";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +103,18 @@ export async function POST(request: Request) {
   const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList() : [] };
   const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined) : undefined;
 
+  // The scenario tools (FR-40, task 031): on a copy of the participant's own scenario, never their saved one.
+  const scenario = labSet
+    ? await participantScenarioRunner(ctx.actor, ownerOf(ctx), labSet as AssumptionSet<InvestorInputs>).catch((err) => {
+        console.error("[investor] scenario tools unavailable:", (err as Error).name);
+        return null;
+      })
+    : null;
+  /** Cards for the page: the rows the engine produced and the hold id, never the raw patch. */
+  const cards: (Omit<WhatIfCard, "patch"> & { open?: string })[] = [];
+  const levers: string[] = [];
+  let refused = 0;
+
   const assembler = new AnswerAssembler();
   const parts: ChatPart[] = [];
   const next: string[] = [];
@@ -125,11 +142,21 @@ export async function POST(request: Request) {
       client: foundryClient(config),
       model: config.deployment,
       request: { question: input.question, articleSlug: null, history: input.history },
-      investor: { material, workspace, context },
+      investor: { material, workspace, context, scenario: scenario ?? undefined },
       signal: abort.signal,
       callbacks: {
         onText: (d) => take(assembler.push(d)),
         onReading: () => assembler.assumeIfUnlabeled("mixed"),
+        onCard: (card, lever, holdId) => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { patch, ...shown } = card;
+          cards.push(holdId ? { ...shown, open: holdId } : shown);
+          if (lever) levers.push(lever);
+        },
+        onRefused: (_tool, lever) => {
+          refused += 1;
+          if (lever) levers.push(lever);
+        },
         onRoundUsage: (u) => {
           usage.input += u.input;
           usage.output += u.output;
@@ -160,6 +187,8 @@ export async function POST(request: Request) {
   trackEvent(failed ? "investor.chat_error" : "investor.chat", {
     ...(failed ? { code: failed } : { provenance: answer.provenance }),
     rounds: String(rounds),
+    // Counts and lever ids only (FR-40); never values or figures.
+    ...(cards.length || refused ? { scenarioCards: String(cards.length), scenarioRefused: String(refused), levers: levers.join(",").slice(0, 200) } : {}),
     costUsd: turnCostUsd(usage).toFixed(4),
     cacheMiss: String(usage.cacheWrite > 0),
     totalMs: String(Date.now() - started),
@@ -183,5 +212,5 @@ export async function POST(request: Request) {
     trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.chat.save" });
   }
 
-  return investorJson({ ok: true, provenance: answer.provenance, parts, next: next.slice(0, 3), ask: asked, raw: answer.text });
+  return investorJson({ ok: true, provenance: answer.provenance, parts, cards, next: next.slice(0, 3), ask: asked, raw: answer.text });
 }

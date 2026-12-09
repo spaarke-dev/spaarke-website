@@ -1,6 +1,7 @@
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspace";
+import { heldChangeFor } from "@/lib/scenario/what-if-server";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
@@ -17,11 +18,15 @@ const LEAD_TEXT =
  * same authorize as the page; the staff-only dilution view is not here and
  * has no investor address.
  */
-export default async function InvestorScenarioLab({ searchParams }: { searchParams: Promise<{ guide?: string }> }) {
-  const guide = (await searchParams).guide === "1";
+export default async function InvestorScenarioLab({ searchParams }: { searchParams: Promise<{ guide?: string; open?: string }> }) {
+  const params = await searchParams;
+  const guide = params.guide === "1";
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
   const { view, actor, lab } = gate.ws;
+  // A change the assistant modeled (FR-40, task 031): the link carries an id only; the
+  // participant's own held change, under 24 hours old, opens as unsaved changes.
+  const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open) : null;
   return (
     <>
       {lab ? (
@@ -36,7 +41,9 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             disclosure={lab.disclosure}
             presets={lab.presets}
             reference={lab.reference}
-            startGuided={guide}
+            startGuided={guide && !held}
+            held={held ?? undefined}
+            heldMissing={Boolean(lab && params.open && !held)}
             engagementName={actor.engagement.name}
             ownContactId={actor.access.member.contactId}
           />

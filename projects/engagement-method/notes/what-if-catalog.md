@@ -113,6 +113,18 @@ whichever starts first). Ranges are the lab's own ranges unless noted.
   assumption. The closest I can show is Y." with that answer, never a silent
   clamp.
 
+As built (task 031, 2026-12-09), for Ralph's review:
+
+- The defaults above are applied and stated in the answer ("Taking 100
+  member firms as by the end of Year 5") rather than asked first; a
+  clarifying question is kept for questions the defaults do not settle
+  ("What if pricing were higher?"). One click fewer for the common case.
+- Out of range: the answer gives the model's range and points to the lab;
+  it does not run the closest value. Running it would show figures for a
+  question the investor did not ask.
+- With a fee and a discount together, the fee is set last, so it comes out
+  at the fee asked under the new discount.
+
 ## Questions the assistant does not answer, and where it points
 
 | Kind of question | Answer points to |

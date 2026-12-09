@@ -6,6 +6,10 @@ import { approvedMaterial } from "@/lib/market/investor-material";
 import { sha256 } from "@/lib/market/keys";
 import type { InvestorConnector } from "./http";
 import { checkKeyToolCall } from "./limits";
+import { currentSet } from "@/lib/scenario/assumption-sets";
+import type { InvestorInputs } from "@/lib/scenario/investor";
+import { ownerOf } from "@/lib/scenario/route-context";
+import { participantScenarioRunner } from "@/lib/scenario/what-if-server";
 import type { InvestorMaterialTexts } from "./tools";
 
 /**
@@ -55,6 +59,9 @@ export async function investorConnectorFor(key: string, base: string): Promise<I
   const keyHash = sha256(key);
   let material: InvestorMaterialTexts | null = null;
   let pending: Promise<unknown> | null = null;
+  // The scenario tools only when the program has a published investor set; the runner loads on first use.
+  const lab = await currentSet<InvestorInputs>(access.campaign.slug, "investor").catch(() => null);
+  let runner: Awaited<ReturnType<typeof participantScenarioRunner>> | undefined;
   return {
     pageUrl: `${base}/investor`,
     material: async () => {
@@ -71,6 +78,16 @@ export async function investorConnectorFor(key: string, base: string): Promise<I
       }
       return material;
     },
+    scenario: lab
+      ? {
+          labUrl: `${base}/investor/lab`,
+          run: async (tool, input) => {
+            if (runner === undefined) runner = await participantScenarioRunner(actor, ownerOf({ access, actor, body: null }), lab).catch(() => null);
+            if (!runner) return { content: "The Scenario Lab is not available for this investor right now.", isError: true };
+            return runner(tool, input);
+          },
+        }
+      : undefined,
     gate: () => checkKeyToolCall(keyHash),
     onToolCall: () => {
       const now = new Date();

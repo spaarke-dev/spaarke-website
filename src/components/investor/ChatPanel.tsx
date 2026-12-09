@@ -7,10 +7,11 @@ import { viewOfPath } from "@/lib/engagement/view-context";
 import { useViewDetail } from "@/components/engagement/view-detail";
 import { investorCall } from "./client";
 import { AiIcon } from "./AiPane";
+import { ScenarioCard, type ScenarioCardData } from "./ScenarioCard";
 
 type Part = { type: "text"; text: string; general: boolean } | { type: "citation"; citation: { title: string; heading: string; href: string } };
 
-type Answer = { provenance: string; parts: Part[]; next: string[]; ask: string | null; raw: string };
+type Answer = { provenance: string; parts: Part[]; cards?: ScenarioCardData[]; next: string[]; ask: string | null; raw: string };
 type Turn = { question: string; answer?: Answer; error?: string };
 
 function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
@@ -44,6 +45,7 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
           ),
         )}
       </div>
+      {a.cards?.map((c, i) => <ScenarioCard key={i} card={c} />)}
       {a.provenance === "contact" && (
         <Link href="/investor/meet" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
           Book a call with Ralph

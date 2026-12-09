@@ -300,3 +300,55 @@ export function requestedEngine(campaign: Pick<Campaign, "kind">, value: unknown
   const own = engineForProgram(campaign);
   return own && value === own.engine ? own : null;
 }
+
+// ----- Held changes (FR-40, task 031) -----
+
+/**
+ * A change the assistant modeled, held for 24 hours so "Open this in the
+ * Scenario Lab" can bring it in as unsaved changes. The link carries only the
+ * id; the values stay here, under the participant's own row prefix, and
+ * another participant's id opens nothing.
+ *
+ *     row held:<contactId>:<id>   the changed assumptions only (a patch)
+ */
+export const HELD_HOURS = 24;
+const HELD_ID_RE = /^[0-9a-f]{16}$/;
+
+function heldRow(contactId: string, id: string): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(contactId) || !HELD_ID_RE.test(id)) throw new StoreError("INVALID", "Invalid change", 400);
+  return `held:${contactId}:${id}`;
+}
+
+/** Hold a patch for the participant; returns the id for the link. */
+export async function holdChange(owner: ScenarioOwner, e: ScenarioEngine, patch: Record<string, number>, now = new Date()): Promise<string> {
+  const t = await table();
+  const id = randomBytes(8).toString("hex");
+  await t.createEntity({
+    partitionKey: partition(owner),
+    rowKey: heldRow(owner.contactId, id),
+    engine: e.engine,
+    engineVersion: engineModule(e.engine).ENGINE_VERSION,
+    createdAt: now.toISOString(),
+    ...packJson("patch", patch),
+  });
+  return id;
+}
+
+/** The participant's held patch, or null when it is unknown, theirs no longer, another engine's or over 24 hours old. */
+export async function heldChange(owner: ScenarioOwner, e: ScenarioEngine, id: string, now = new Date()): Promise<Record<string, number> | null> {
+  if (!HELD_ID_RE.test(id)) return null;
+  const t = await table();
+  let row: Record<string, unknown>;
+  try {
+    row = await t.getEntity<Record<string, unknown>>(partition(owner), heldRow(owner.contactId, id));
+  } catch (err) {
+    if (statusOf(err) === 404) return null;
+    throw err;
+  }
+  const created = Date.parse(String(row.createdAt ?? ""));
+  if (row.engine !== e.engine || row.engineVersion !== engineModule(e.engine).ENGINE_VERSION) return null;
+  if (!Number.isFinite(created) || now.getTime() - created > HELD_HOURS * 3_600_000) return null;
+  const patch = unpackJson("patch", row);
+  if (!patch || typeof patch !== "object") return null;
+  return Object.fromEntries(Object.entries(patch as Record<string, unknown>).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) as Record<string, number>;
+}

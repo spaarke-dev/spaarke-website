@@ -4,12 +4,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 035 - Scenario Walkthrough |
-| **Step** | built; waiting on Ralph |
-| **Status** | built and verified locally (2026-12-09); 91 checks and 34 scenario tests pass |
-| **Next action** | Ralph reviews the Walkthrough text on the preview and enters the Conservative and Aggressive presets (yearly launches, transferable spend, initial margin) in the assumption set. Next build task in the proposed order: 033 dashboard or 031 assistant answers (031 reuses levers.ts and headlines.ts). Phase 1 launch gates still Ralph's. |
+| **Task** | 031 - Assistant scenario answers (after 035) |
+| **Step** | built; step 8 (Ralph's review) open |
+| **Status** | 031 and 035 built and verified locally (2026-12-09); 92 checks and 43 scenario tests pass |
+| **Next action** | Ralph: review the Walkthrough text (035) and the assistant's redirect wording (031, `SCENARIO_INSTRUCTIONS` rules 5 to 11); enter the Conservative and Aggressive presets. Next build task: 033 staff dashboard (or 032 saved scenarios). Phase 1 launch gates still Ralph's. |
 
 ## Done 2026-12-09
+
+- 031 assistant what-ifs: `what-if.ts` (21 levers, cards from the engine), `scenario-tools.ts` (four tools, limits, rules), `what-if-server.ts`, held changes in the store and Keep / Discard in the lab, the connector's tools, `notes/what-if-questions.md` (86). See the task's Outcome.
 
 - 016 assistant aware of the view: `view-context.ts`, the chat route's allowance, slide and lab citations, per-view questions ("lab: ..." lines in the approved Suggested questions).
 - Production storage has no raise campaign yet (only tltf-2026, outreach), so nothing could be uploaded for the lab and no investor can sign in on the preview. Ralph creates the raise campaign in the admin area first.

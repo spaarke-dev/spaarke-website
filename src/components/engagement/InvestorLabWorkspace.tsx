@@ -56,6 +56,8 @@ export function InvestorLabWorkspace({
   presets,
   reference,
   startGuided,
+  held,
+  heldMissing,
   engagementName,
   ownContactId,
   title,
@@ -69,6 +71,10 @@ export function InvestorLabWorkspace({
   reference?: InvestorReference;
   /** Open the guided walkthrough on load (from Overview's link). */
   startGuided?: boolean;
+  /** A change the assistant modeled (FR-40): applied over the working copy, unsaved until kept. */
+  held?: Partial<InvestorInputs>;
+  /** The link named a change that has expired or is not theirs. */
+  heldMissing?: boolean;
   engagementName: string;
   ownContactId: string;
   /** The page's title and lead: the title row also carries the save line. */
@@ -85,6 +91,9 @@ export function InvestorLabWorkspace({
   const [pending, setPending] = useState<Snapshot<InvestorInputs> | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState("");
+  // The assistant's change, applied but not saved: what to go back to on Discard.
+  const [review, setReview] = useState<InvestorInputs | null>(null);
+  const [heldNote, setHeldNote] = useState(heldMissing ? "That change from the assistant has expired. Ask again to model it." : "");
   const etag = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loaded = useRef(false);
@@ -121,9 +130,20 @@ export function InvestorLabWorkspace({
         const body = await readJson(res);
         const work = body.work as { inputs: InvestorInputs; etag: string } | null | undefined;
         if (!live) return;
+        const saved = res.ok && work ? work.inputs : baseline;
         if (res.ok && work) {
           setValue(work.inputs);
           etag.current = work.etag || null;
+        }
+        if (res.ok && held && Object.keys(held).length) {
+          setValue({ ...saved, ...held });
+          setReview(saved);
+        }
+        if (held || heldMissing) {
+          // The id has done its work; a reload shows the saved scenario.
+          const url = new URL(window.location.href);
+          url.searchParams.delete("open");
+          window.history.replaceState(null, "", url.toString());
         }
         setSave(res.ok ? "idle" : "error");
         if (!res.ok) setMessage(typeof body.error === "string" ? body.error : "Your saved scenario could not be loaded.");
@@ -140,6 +160,8 @@ export function InvestorLabWorkspace({
     return () => {
       live = false;
     };
+    // Once, on arrival: the held change belongs to this page load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadShared]);
 
   const persist = useCallback(async (inputs: InvestorInputs) => {
@@ -171,7 +193,8 @@ export function InvestorLabWorkspace({
 
   const change = (next: InvestorInputs) => {
     setValue(next);
-    if (!loaded.current || save === "conflict") return;
+    // Under review, edits stay unsaved too until the participant keeps them.
+    if (!loaded.current || save === "conflict" || review) return;
     setDirty(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
@@ -219,7 +242,18 @@ export function InvestorLabWorkspace({
   };
 
   // Just Saved or Unsaved (Ralph, 2026-12-09); a failure still says what went wrong.
-  const saveLine = save === "loading" ? "" : save === "saving" || dirty ? "Unsaved" : save === "saved" || save === "idle" ? "Saved" : message;
+  const saveLine = save === "loading" ? "" : review || save === "saving" || dirty ? "Unsaved" : save === "saved" || save === "idle" ? "Saved" : message;
+
+  const keepHeld = () => {
+    setReview(null);
+    setHeldNote("");
+    void persist(value);
+  };
+  const discardHeld = () => {
+    if (review) setValue(review);
+    setReview(null);
+    setHeldNote("");
+  };
 
   return (
     <div className="grid gap-6">
@@ -243,6 +277,28 @@ export function InvestorLabWorkspace({
         </div>
         <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
       </header>
+
+      {(review || heldNote) && (
+        <div role="status" className="border-line flex flex-wrap items-center gap-3 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
+          <p className="min-w-0 flex-1 text-[15px]">
+            {review ? "The change from Spaarke’s AI assistant is applied below and not saved. Keep it to save it as your scenario, or discard it." : heldNote}
+          </p>
+          {review ? (
+            <div className="flex gap-2">
+              <button type="button" onClick={keepHeld} className="min-h-10 rounded-full bg-[#4060DC] px-4 text-[14px] font-medium text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none">
+                Keep this change
+              </button>
+              <button type="button" onClick={discardHeld} className="min-h-10 rounded-full border border-black px-4 text-[14px] font-medium hover:bg-black hover:text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none">
+                Discard
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setHeldNote("")} className="text-fg-mid min-h-10 px-2 text-[14px] underline">
+              Dismiss
+            </button>
+          )}
+        </div>
+      )}
 
       <InvestorLab
         value={value}
