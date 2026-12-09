@@ -10,9 +10,20 @@ pointing at the private v07 package
 Status on 2026-12-09: 91 checks pass; 32 scenario tests pass with parity
 (29 without the package, 3 skipped). Local browser runs as the synthetic
 investor on a production build (`next start`, Azurite) covered the views
-named below. The preview (PR 296) builds and serves; it cannot be signed
-into as an investor until a raise campaign exists in production storage
-(see launch gates).
+named below.
+
+Preview (PR 296), 2026-12-09, on the raise campaign `inv-1` with Ralph as
+its only member and no material written yet:
+- signed in as an investor; Overview, Scenario Lab, Diligence (not open)
+  and Meet (booking times) render; Thesis, Fit and the assistant are absent
+  as designed while the material is blank;
+- the lab shows eleven views and the unreconciled banner; a changed
+  assumption survives a reload (server autosave) and Reset all restores the
+  published value; both dilution scenario addresses return 404;
+- the staff preview shows all twelve views, the dilution view last;
+- 375 px: no page overflow on the lab (the data tables scroll in place);
+- no new console errors. Six 500s and a `//admin` replaceState error were
+  logged by page loads before the check and could not be traced.
 
 ## Phase 0: shared platform
 
