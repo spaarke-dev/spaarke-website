@@ -28,6 +28,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [015](015-investor-lab.md) | Investor Lab v4 in the workspace | 007, 008, 011 | done |
 | [016](016-assistant-view-context.md) | Assistant aware of the view | 011 | done |
 | [017](017-phase-1-verification.md) | Privacy text, verification and UAT | 011, 012, 013, 014, 015, 016 | done except Ralph's UAT (launch gates in notes/launch-gates.md) |
+| [018](018-scenario-lab-uat-1.md) | Scenario Lab, UAT round 1 | 015, 017 | not-started |
 
 ## Phase 2: Prospects (outline)
 
@@ -44,11 +45,12 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [030](030-phase-3-spec.md) | Spec revision for Phase 3 | Phase 2 exit gate | not-started |
-| [031](031-assistant-model-tools.md) | Assistant model tools | 030 | not-started |
+| [030](030-phase-3-spec.md) | Spec revision for Phase 3 | 017 for the investor parts; Phase 2 exit gate for 034 | not-started |
+| [031](031-assistant-model-tools.md) | Assistant scenario answers | 030 | not-started |
 | [032](032-reviewed-scenarios.md) | Reviewed investor scenarios | 030 | not-started |
 | [033](033-internal-dashboard.md) | Internal dashboard | 030 | not-started |
 | [034](034-agreement-to-project.md) | Agreement to project | 030 | not-started |
+| [035](035-scenario-walkthrough.md) | Scenario Walkthrough | 030, 018 | not-started |
 
 ## Wrap-up
 

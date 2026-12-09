@@ -204,15 +204,19 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 
 ### Functional Requirements: Phase 3, intelligence (outline)
 
-40. **FR-40 Assistant model tools.**
-    - Tools: get context, preview a change, run the model, go to a view.
-    - Every call goes through FR-04, with field and range checks and a before-and-after diff.
-    - Applied only after the user confirms. The model does no arithmetic.
+40. **FR-40 Assistant scenario answers.**
+    - The assistant can answer a what-if question by running the model, for example "What if there were 150 members?" or "What if the average service fee were $1.2M?".
+    - It changes one or a few named assumptions on a copy of the investor's scenario, runs the engine, and answers with the result, the assumptions it changed, and a note that the figures are illustrative.
+    - It does not move the lab's controls, change the investor's working copy, or navigate the page. The investor can choose to open the result in the lab.
+    - Every call goes through FR-04, with field and range checks. Out-of-range or unsupported questions get a plain refusal and a pointer to the lab. The model does no arithmetic.
+    - Scope stays modest: single questions against the existing engine, not multi-step scenario building (that is FR-44).
+    - Outside AI (ChatGPT, Claude) gets the same calculation only through the Spaarke connector (MCP), under the same checks and limits. Nothing is built into those products otherwise (Ralph, 2026-12-09).
 41. **FR-41 Reviewed investor scenarios.** Personal, shared and Spaarke-reviewed versions. A reviewed scenario is not a forecast or commitment.
 42. **FR-42 Internal dashboard.**
     - Pipeline by stage and type, a review queue, next actions, missing approvals, meetings and open questions.
     - The assistant summarizes approved activity only.
 43. **FR-43 Agreement to project.** An approved transition plan becomes an implementation project record.
+44. **FR-44 Scenario Walkthrough.** A guided builder in the investor Scenario Lab that explains each element of the model, asks for one input at a time with its starting value and range, and shows its effect. It builds one law firm's example first, then the full business growth, and writes the same working copy as the lab (FR-12). Detail in task 030 (Ralph, 2026-12-09).
 
 ### Non-Functional Requirements
 

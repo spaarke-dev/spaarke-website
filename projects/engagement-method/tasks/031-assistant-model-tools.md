@@ -1,4 +1,4 @@
-# Task 031: Assistant model tools
+# Task 031: Assistant scenario answers
 
 **Phase:** 3 - Intelligence
 **Status:** not-started
@@ -8,7 +8,7 @@
 
 ## Goal
 
-Get context, preview a change, run the model, go to a view, each authorized and confirmed (FR-40).
+The assistant answers what-if questions by running the model on a copy of the investor's scenario; it never moves the lab's controls (FR-40, revised 2026-12-09). The same calculation is offered to outside AI only through the Spaarke connector.
 
 ## Steps
 
