@@ -116,3 +116,23 @@ When site work grows enough to warrant its own routing doc (a
   fine.
 - **Don't** push directly to `main`. Don't `--force` push. Don't
   skip hooks. Don't auto-publish content.
+- **Branch protection on `main`** (since 2026-12-08): every change
+  goes through a PR, the "Build and Deploy Job" check must pass
+  before a merge, and force-pushes and deletion are blocked. The
+  rules apply to admins too. No approval is required on GitHub:
+  the owner approves each merge in chat ("Yes, merge"), and a
+  session merges only after that. If `gh pr merge` refuses because
+  the build is still running, wait for it to finish; don't enable
+  auto-merge unless the owner asks.
+- **Resolving merge conflicts:** other sessions merge to `main`
+  in parallel, so a conflict usually means someone else's work is
+  on the other side. Merge `origin/main` into the branch (don't
+  rebase a pushed branch), keep both sides' changes, and before
+  pushing check `git diff origin/main...HEAD` shows only this
+  branch's own changes. Never resolve by taking "ours" or "theirs"
+  for a whole file.
+- **Stale PRs:** a PR that conflicts with `main` or was built
+  against a much older `main` is converted to draft
+  (`gh pr ready <n> --undo`) with a comment saying why. Drafts
+  can't be merged; mark it ready only after it's updated and its
+  build passes again.
