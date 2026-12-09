@@ -100,8 +100,26 @@ export const homeHero = {
   /** The lead and detail are not shown on the home page since 2026-11-30;
    *  kept to reuse elsewhere. */
   lead: "A unified platform that delivers managed legal operations and AI-native technology.",
+  /** Under the hook (revision brief, 2026-12-08). */
+  support: {
+    firm: "Managed Legal Operations combines technology, people and process to improve the business of law. Scope is agreed with each firm.",
+    corporate: "Meet rising demand without growing your team at the same rate.",
+  } satisfies ByAudience<string>,
+  /** Three ways in, each to a section of the page; no set journey (brief, page 3). */
+  choices: {
+    firm: [
+      { label: "Explore your economics", href: "#financial-opportunity" },
+      { label: "See how MLO works", href: "#model" },
+      { label: "What changes for my firm?", href: "#how-it-works" },
+    ],
+    corporate: [
+      { label: "Explore capacity and budget", href: "#financial-opportunity" },
+      { label: "See how MLO works", href: "#model" },
+      { label: "What changes for my team?", href: "#how-it-works" },
+    ],
+  } satisfies ByAudience<{ label: string; href: string }[]>,
   detail: {
-    firm: "Spaarke runs everything other than the lawyering, from intake and matters to billing, documents and AI, so your lawyers spend their time on clients and the law.",
+    firm: "Spaarke manages the business operations your firm agrees to move, from intake and matters to billing, documents and AI, so your lawyers spend their time on clients and the law.",
     corporate:
       "Spaarke runs the operations behind your legal team, from intake and matters to spend, contracts and reporting, with the measures the business expects from every other function.",
   } satisfies ByAudience<string>,
@@ -117,7 +135,7 @@ export const whatIsSpaarke = {
   id: "what-is-spaarke",
   eyebrow: "What is Spaarke",
   title: {
-    firm: "Spaarke runs everything in your firm except the lawyering.",
+    firm: "Spaarke manages the business operations your firm agrees to move.",
     corporate: "Spaarke runs the operations around your legal team.",
   } satisfies ByAudience<string>,
   body: {

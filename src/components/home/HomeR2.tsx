@@ -22,14 +22,29 @@ import {
   writing,
   type Source,
 } from "@/content/home/r2";
-import { aiPlatformNote, different, financialCard, mloModel, mloNetwork, solves, trust, whyCare } from "@/content/mlo";
-import { DifferentPoints, ModelBody, NetworkIntro, PressureCards, SolvesTable, TrustPoints } from "@/components/mlo/sections";
-import { StructureDiagram } from "@/components/services/StructureDiagram";
+import {
+  aiPlatformNote,
+  different,
+  financialCard,
+  mloModel,
+  mloNetwork,
+  serviceModel,
+  solves,
+  transition,
+  trust,
+  whyCare,
+} from "@/content/mlo";
+import { DifferentPoints, ModelBody, NetworkIntro, TrustPoints } from "@/components/mlo/sections";
+import { CapacityGap, EvidenceBand } from "@/components/mlo/Evidence";
+import { ServiceModel } from "@/components/mlo/ServiceModel";
+import { TransitionTracks } from "@/components/mlo/TransitionTracks";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
 import { DEFAULT_INPUTS } from "@/components/services/estimate/model";
+import { DEPT_DEFAULT_INPUTS } from "@/components/services/estimate/dept-model";
 import { EstimateModal } from "@/components/services/estimate/EstimateModal";
 import { EstimateProvider } from "@/components/services/estimate/state";
-import { approach, structure } from "@/app/services/content";
+import type { EstimateAudience } from "@/components/services/estimate/query";
+import { approach } from "@/app/services/content";
 import { Phases } from "@/components/services/Phases";
 
 
@@ -172,16 +187,28 @@ export function HomeHero() {
                 <span className="mb-[10px] block text-balance md:whitespace-nowrap">{homeHero.category}</span>
                 <span className="text-fg-mid block text-balance md:whitespace-nowrap">{homeHero.hook[audience]}</span>
               </h1>
+              <p className="mt-[clamp(10px,2vh,20px)] max-w-2xl text-balance text-[clamp(15px,1.25vw,18px)] leading-relaxed text-[rgba(255,255,255,0.84)]">
+                {homeHero.support[audience]}
+              </p>
             </Flip>
             {/* The Law Firm | Corporate switch under the title, then two text
                 links, as on the Managed Operations hero (owner, 2026-12-07). */}
             <AudienceSwitch className="mt-[clamp(18px,3.5vh,36px)]" />
-            <div className="mt-[clamp(14px,2.8vh,28px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+            {/* Three ways in (revision brief, 2026-12-08), then the conversation. */}
+            <nav aria-label="Explore the page" className="mt-[clamp(14px,2.8vh,28px)] flex flex-wrap items-center justify-center gap-2.5">
+              {homeHero.choices[audience].map((c) => (
+                <a
+                  key={c.href}
+                  href={c.href}
+                  className="inline-flex min-h-11 items-center rounded-full border border-[rgba(255,255,255,0.32)] bg-[rgba(10,10,10,0.35)] px-4 text-[14px] font-medium text-white backdrop-blur-sm transition-colors hover:border-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
+                >
+                  {c.label}
+                </a>
+              ))}
+            </nav>
+            <div className="mt-[clamp(10px,2vh,20px)] flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
               <Button variant="text" href={homeHero.primaryCta.href} arrow>
                 {homeHero.primaryCta.label}
-              </Button>
-              <Button variant="text" href={homeHero.secondaryCta.href}>
-                {homeHero.secondaryCta.label}
               </Button>
             </div>
           </div>
@@ -223,8 +250,8 @@ export function WhyCare() {
   return (
     <Band id={whyCare.id} tone="light" style={STONE} className="scroll-mt-20">
       <Shell>
-        <SectionHead eyebrow={whyCare.eyebrow} title={<Flip as="span">{whyCare.title[audience]}</Flip>} />
-        <PressureCards />
+        {/* 2026-12-08: an evidence band (law firm) or the capacity gap (corporate) in place of the four cards. */}
+        <Flip>{audience === "firm" ? <EvidenceBand /> : <CapacityGap />}</Flip>
       </Shell>
     </Band>
   );
@@ -241,8 +268,8 @@ export function Solves() {
   return (
     <Band id={solves.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        <SectionHead eyebrow={solves.eyebrow.home} title={solves.title} />
-        <SolvesTable />
+        <SectionHead eyebrow={solves.eyebrow.home} title={serviceModel.title} />
+        <ServiceModel />
         <Flip className={`mt-10 grid grid-cols-1 gap-5 ${pillars.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
           {pillars.map((p) => (
             <div key={p.n} className="border-line-strong flex flex-col gap-2.5 rounded-2xl border bg-[#f7f8fb] p-6">
@@ -274,7 +301,7 @@ export function Model() {
           title={<Flip as="span">{mloModel.title[audience]}</Flip>}
           intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
         />
-        <ModelBody diagram={<StructureDiagram title={structure.diagramTitle} />} />
+        <ModelBody />
 
         <div className="mt-14">
           <Eyebrow>{model.waysTitle}</Eyebrow>
@@ -312,13 +339,14 @@ export function Model() {
  * home page, prefilled with the typical firm (the same inputs as the card).
  */
 export function Financial() {
-  const [open, setOpen] = useState(false);
+  // 2026-12-08: the corporate card opens the department estimate.
+  const [open, setOpen] = useState<EstimateAudience | null>(null);
   return (
     <Band id={financialCard.id} tone="light" className="scroll-mt-20" style={{ backgroundColor: "#f6f6f4" }}>
       <Shell>
         <FinancialCard
-          estimate={(label) => (
-            <Button variant="outline" onClick={() => setOpen(true)} arrow>
+          estimate={(label, who) => (
+            <Button variant="outline" onClick={() => setOpen(who)} arrow>
               {label}
             </Button>
           )}
@@ -327,10 +355,10 @@ export function Financial() {
       {open ? (
         <EstimateProvider>
           <EstimateModal
-            audience="firm"
-            firm={DEFAULT_INPUTS}
-            dept={null}
-            onClose={() => setOpen(false)}
+            audience={open}
+            firm={open === "firm" ? DEFAULT_INPUTS : null}
+            dept={open === "corporate" ? DEPT_DEFAULT_INPUTS : null}
+            onClose={() => setOpen(null)}
           />
         </EstimateProvider>
       ) : null}
@@ -381,14 +409,16 @@ export function HowItWorks() {
       <Shell>
         <SectionHead
           eyebrowClassName="text-[rgba(10,10,10,0.72)]!"
-          eyebrow={approach.eyebrow}
-          title={approach.title.split(". ").map((t, i, all) => (
-            <span key={t} className="block">
-              {i < all.length - 1 ? `${t}.` : t}
-            </span>
-          ))}
+          eyebrow={transition.eyebrow}
+          title={<Flip as="span">{transition.title[audience]}</Flip>}
+          intro={<Flip as="span">{transition.intro[audience]}</Flip>}
         />
-        <div className="mt-14">
+        <div className="mt-12">
+          <TransitionTracks />
+        </div>
+        {/* The earlier hook, now second (revision brief, page 11). */}
+        <h3 className="font-display text-fg mt-16 text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.01em]">{approach.title}</h3>
+        <div className="mt-8">
           <Phases />
         </div>
         <div className="mt-10 max-w-2xl">

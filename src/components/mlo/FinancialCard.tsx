@@ -5,13 +5,14 @@
  * /services. Law firm view: every figure comes from the estimate model for
  * the typical firm (cardFigures), beside the illustrative-estimate note; the
  * first button opens the MSO value estimate. Corporate view: the department
- * card, with no figures and no estimate.
+ * card, with no figures; its first button opens the department estimate.
  */
 
 import type { ReactNode } from "react";
 import { Button, Eyebrow, Heading } from "@/components/primitives";
 import { Flip, useAudience } from "@/components/services/audience";
 import { ESTIMATE_NOTE, financialCard } from "@/content/mlo";
+import type { EstimateAudience } from "@/components/services/estimate/query";
 import { cardFigures } from "./card-figures";
 import { Cite } from "./sections";
 
@@ -19,14 +20,17 @@ const FIGURES = cardFigures();
 
 /**
  * `estimate` renders the first button: a link to the estimate (a modal on
- * /services, by route) or a button that opens it in place (home page).
+ * /services, by route) or a button that opens it in place (home page). It is
+ * told which estimate: the firm's or, since 2026-12-08, the department's.
  */
-export function FinancialCard({ estimate }: { estimate: (label: string) => ReactNode }) {
+export type EstimateButton = (label: string, audience: EstimateAudience) => ReactNode;
+
+export function FinancialCard({ estimate }: { estimate: EstimateButton }) {
   const { audience } = useAudience();
   return (
     <div>
       <Eyebrow>{financialCard.eyebrow}</Eyebrow>
-      <Flip>{audience === "firm" ? <FirmCard estimate={estimate} /> : <CorporateCard />}</Flip>
+      <Flip>{audience === "firm" ? <FirmCard estimate={estimate} /> : <CorporateCard estimate={estimate} />}</Flip>
     </div>
   );
 }
@@ -52,7 +56,7 @@ function Commitment({ children }: { children: ReactNode }) {
   );
 }
 
-function FirmCard({ estimate }: { estimate: (label: string) => ReactNode }) {
+function FirmCard({ estimate }: { estimate: EstimateButton }) {
   const c = financialCard.firm;
   const f = FIGURES;
   return (
@@ -111,7 +115,7 @@ function FirmCard({ estimate }: { estimate: (label: string) => ReactNode }) {
       <Commitment>{c.commitment}</Commitment>
 
       <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
-        {estimate(c.primary.label)}
+        {estimate(c.primary.label, "firm")}
         <Button variant="text" href={c.secondary.href} arrow>
           {c.secondary.label}
         </Button>
@@ -120,7 +124,7 @@ function FirmCard({ estimate }: { estimate: (label: string) => ReactNode }) {
   );
 }
 
-function CorporateCard() {
+function CorporateCard({ estimate }: { estimate: EstimateButton }) {
   const c = financialCard.corporate;
   return (
     <>
@@ -140,9 +144,10 @@ function CorporateCard() {
         ))}
       </ul>
       <Commitment>{c.commitment}</Commitment>
-      <div className="mt-8">
-        {/* Primary (filled) buttons are kept for "Start a conversation". */}
-        <Button variant="outline" href={c.secondary.href} arrow>
+      {/* 2026-12-08: the department estimate was reachable only by URL; it opens from here now. */}
+      <div className="mt-8 flex flex-wrap items-center gap-x-8 gap-y-3">
+        {estimate(c.primary.label, "corporate")}
+        <Button variant="text" href={c.secondary.href} arrow>
           {c.secondary.label}
         </Button>
       </div>
