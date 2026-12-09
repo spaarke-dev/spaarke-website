@@ -7,6 +7,7 @@ import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
 import { clearViewDetail, setViewDetail } from "./view-detail";
+import { ScenarioShelf } from "./ScenarioShelf";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { Snapshot } from "@/lib/scenario/types";
 
@@ -26,6 +27,7 @@ type Shared = {
   openInputs: InvestorInputs | null;
   olderEngine: boolean;
   author: { contactId: string; name: string };
+  title?: string;
   createdAt: string;
 };
 
@@ -89,6 +91,8 @@ export function InvestorLabWorkspace({
   const [dirty, setDirty] = useState(false);
   const [shared, setShared] = useState<Shared[] | null>(null);
   const [pending, setPending] = useState<Snapshot<InvestorInputs> | null>(null);
+  // Sharing one of the investor's named scenarios carries its name (FR-41).
+  const [pendingName, setPendingName] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState("");
   // The assistant's change, applied but not saved: what to go back to on Discard.
@@ -218,7 +222,7 @@ export function InvestorLabWorkspace({
       const res = await fetch(`${API}/share`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ engine: "investor", inputs: pending.inputs }),
+        body: JSON.stringify({ engine: "investor", inputs: pending.inputs, ...(pendingName ? { name: pendingName } : {}) }),
       });
       const body = await readJson(res);
       if (res.ok) {
@@ -313,7 +317,22 @@ export function InvestorLabWorkspace({
         onViewChange={setLabView}
         onShareRequest={(s) => {
           setShareNote("");
+          setPendingName(null);
           setPending(s);
+        }}
+      />
+
+      <ScenarioShelf
+        value={value}
+        baseline={baseline}
+        presets={presets}
+        locked={review !== null}
+        onOpen={change}
+        onShare={(name, inputs) => {
+          setShareNote("");
+          setPendingName(name);
+          setPending({ schemaVersion: 1, engineVersion: "", engine: "investor", inputs, createdAt: new Date().toISOString() });
+          setTimeout(() => dialog.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
         }}
       />
 
@@ -330,7 +349,7 @@ export function InvestorLabWorkspace({
           className="border-line rounded-2xl border bg-white p-5 focus-visible:outline-none"
         >
           <h2 id="share-lab-h" className="text-lg font-semibold tracking-tight">
-            Share this scenario with your colleagues?
+            {pendingName ? <>Share &ldquo;{pendingName}&rdquo; with your colleagues?</> : "Share this scenario with your colleagues?"}
           </h2>
           <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
             Everyone in {engagementName}&rsquo;s workspace will see these assumptions and their results, with your name and the
@@ -382,6 +401,7 @@ export function InvestorLabWorkspace({
               <li key={s.id} className="border-line flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white px-4 py-3">
                 <div className="min-w-0">
                   <p className="text-[15px] font-medium">
+                    {s.title ? <span className="[overflow-wrap:anywhere]">{s.title} · </span> : null}
                     {s.author.contactId === ownContactId ? "You" : s.author.name}
                     <span className="text-fg-low font-normal"> · {when(s.createdAt)}</span>
                   </p>

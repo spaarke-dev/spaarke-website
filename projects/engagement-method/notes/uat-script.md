@@ -49,6 +49,13 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    your scenario; the lab then shows the same figures. Leave part way: Stay,
    Discard and leave, or Keep what I've set. Read every question's text: it is
    for your approval.
+6b. Scenarios, under the lab (task 032): Save as new scenario, named "Our
+   base". Change an assumption: "Save changes to Our base" appears; save.
+   Duplicate it, rename the copy, delete it (it asks first). Save five and
+   try a sixth: it says to delete one first. Under Published by Spaarke, open
+   Conservative, compare it with the lab, and Save a copy. Share "Our base":
+   it shows under Shared in your workspace with its name. On your phone (step
+   14), the named scenarios are there.
 7. Fit: answer three questions, leave, come back: it resumes. Finish: a
    score, a fit name, a description and a next step. Edit answers changes it.
 8. Diligence: it says diligence is not open yet.

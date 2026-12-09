@@ -2262,6 +2262,37 @@ async function newContact(local: string) {
     const after = await t.getEntity<Record<string, unknown>>(`${program}:${e1}`, "snap:0000000000001aaaaaaaa");
     assert.equal(after.etag, before.etag, "opening it leaves the stored snapshot unchanged");
     ok("a shared scenario reaches the engagement only, with server-calculated outputs; an older one opens through migrate, unchanged (EM FR-12)");
+
+    // Named scenarios (FR-41, task 032): five per participant, theirs alone.
+    const made = [];
+    for (let i = 1; i <= 5; i++) made.push(await store.createNamed(ann, inv, `  Case	${i}  `, { ...synthetic, discount: 10 + i }));
+    assert.equal(made[0].name, "Case 1", "names are one trimmed line");
+    await assert.rejects(store.createNamed(ann, inv, "Sixth", synthetic), (e: Error) => e instanceof store.StoreError && e.code === "LIMIT" && e.status === 409, "a sixth is refused");
+    await assert.rejects(store.createNamed(bob, inv, "   ", synthetic), (e: Error) => e instanceof store.StoreError && e.code === "INVALID", "a blank name is refused");
+    await assert.rejects(store.createNamed(bob, inv, "x".repeat(61), synthetic), (e: Error) => e instanceof store.StoreError && e.code === "INVALID");
+    const annList = await store.listNamed(ann, inv);
+    assert.deepEqual(annList.map((n) => n.name), ["Case 1", "Case 2", "Case 3", "Case 4", "Case 5"], "oldest first");
+    assert.equal(annList[2].inputs!.discount, 13);
+    assert.equal(annList[2].inputs!.firmRevenue, 12345, "opened over the approved assumptions");
+    assert.deepEqual(await store.listNamed(bob, inv), [], "a colleague in the same engagement sees none of Ann's");
+    assert.deepEqual(await store.listNamed(eve, inv), [], "another engagement sees none");
+    // Bob cannot rename, overwrite or delete Ann's, even knowing the id.
+    await assert.rejects(store.updateNamed(bob, inv, made[0].id, { name: "Mine now" }), (e: Error) => e instanceof store.StoreError && e.code === "NOT_FOUND");
+    await store.deleteNamed(bob, inv, made[0].id);
+    await assert.rejects(store.updateNamed(ann, inv, "not-an-id", { name: "x" }), (e: Error) => e instanceof store.StoreError && e.code === "NOT_FOUND");
+    assert.equal((await store.listNamed(ann, inv)).length, 5, "still Ann's five");
+    await store.updateNamed(ann, inv, made[0].id, { name: "Our base", inputs: { ...synthetic, discount: 25 } });
+    const renamed = (await store.listNamed(ann, inv)).find((n) => n.id === made[0].id)!;
+    assert.equal(renamed.name, "Our base");
+    assert.equal(renamed.inputs!.discount, 25, "saving writes the lab's inputs");
+    await store.deleteNamed(ann, inv, made[4].id);
+    assert.equal((await store.listNamed(ann, inv)).length, 4);
+    await store.createNamed(ann, inv, "Fast growth", synthetic);
+    assert.equal((await store.listNamed(ann, inv)).length, 5, "deleting one makes room");
+    const titled = await store.shareScenario(ann, inv, synthetic, new Date(), "Our base");
+    assert.equal((await store.listShared(bob, inv)).find((x) => x.id === titled.id)!.title, "Our base", "sharing a named scenario carries its name");
+    assert.equal((await store.scenarioUse(ann, "2000-01-01")).workingCopies, 1, "named scenarios are not working copies");
+    ok("named scenarios: five per participant, private to them, renamed, saved and deleted only by them (EM FR-41, task 032)");
   } finally {
     console.warn = keep.warn;
     console.error = keep.error;
@@ -2369,6 +2400,23 @@ async function newContact(local: string) {
   assert.equal((await sharedRoute.GET(call(tok.ann, "/api/engagement/scenarios/shared?engine=investor-dilution"))).status, 404, "the dilution shared list is a 404");
   assert.equal((await shareRoute.POST(call(tok.ann, "/api/engagement/scenarios/share", "POST", { engine: "investor-dilution", inputs: {} }))).status, 404, "sharing a dilution scenario is a 404");
   assert.equal((await workRoute.GET(call("", "/api/engagement/scenarios/work?engine=investor"))).status, 401, "no session, nothing");
+  // Named scenarios through the real route (task 032): Cat, in Ann's engagement, cannot list, change or delete hers.
+  const namedRoute = await import("../src/app/api/engagement/scenarios/named/route");
+  const annNamed = await jsonOf(await namedRoute.POST(call(tok.ann, "/api/engagement/scenarios/named", "POST", { engine: "investor", name: "Ann's case", inputs: synthetic })));
+  assert.equal(annNamed.status, 200);
+  const annNamedId = (annNamed.body.scenario as { id: string }).id;
+  assert.deepEqual((await jsonOf(await namedRoute.GET(call(tok.cat, "/api/engagement/scenarios/named?engine=investor")))).body.scenarios, [], "a colleague lists none of Ann's");
+  assert.equal((await namedRoute.PATCH(call(tok.cat, "/api/engagement/scenarios/named", "PATCH", { engine: "investor", id: annNamedId, name: "Cat's now" }))).status, 404, "a colleague cannot rename Ann's");
+  assert.equal((await namedRoute.DELETE(call(tok.bob, "/api/engagement/scenarios/named", "DELETE", { engine: "investor", id: annNamedId }))).status, 200, "a delete of someone else's id touches nothing");
+  const annStill = await jsonOf(await namedRoute.GET(call(tok.ann, "/api/engagement/scenarios/named?engine=investor")));
+  assert.deepEqual((annStill.body.scenarios as { name: string }[]).map((n) => n.name), ["Ann's case"], "Ann's is still there, as she named it");
+  assert.equal((await namedRoute.GET(call(tok.ann, "/api/engagement/scenarios/named?engine=investor-dilution"))).status, 404, "no named dilution scenarios");
+  assert.equal((await namedRoute.GET(call("", "/api/engagement/scenarios/named?engine=investor"))).status, 401);
+  // Published cases are the approved set's Base and presets: no participant route writes an assumption set.
+  for (const f of ["named", "work", "share", "shared"]) {
+    const text = (await import("node:fs")).readFileSync(new URL(`../src/app/api/engagement/scenarios/${f}/route.ts`, import.meta.url), "utf8");
+    assert.ok(!/putAssumptionSet|assumption-sets/.test(text), `${f} cannot change a published case`);
+  }
   const crossSite = new Request("https://www.spaarke.com/api/engagement/scenarios/share", { method: "POST", headers: { cookie: `inv_s=${encodeURIComponent(tok.ann)}`, "sec-fetch-site": "cross-site", "content-type": "application/json" }, body: "{}" });
   assert.equal((await shareRoute.POST(crossSite)).status, 403, "a cross-site write is refused");
   ok("isolation: every resource class refuses another engagement's participant with a 404, and the real routes leak nothing across engagements (EM FR-04, task 009)");
@@ -2382,7 +2430,7 @@ async function newContact(local: string) {
   const { readdirSync: ls, readFileSync: rd } = await import("node:fs");
   const root = new URL("../src/", import.meta.url);
   const files = (ls(root, { recursive: true }) as string[]).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.tsx?$/.test(f)).map((f) => f.replace(/\\/g, "/"));
-  const SENSITIVE = /\b(signedFileUrl|deckSlides|fileInfo|loadInvestorView|approvedMaterial|getMaterial|currentSet|listShared|getWork|saveWork|shareScenario)\(/;
+  const SENSITIVE = /\b(signedFileUrl|deckSlides|fileInfo|loadInvestorView|approvedMaterial|getMaterial|currentSet|listShared|getWork|saveWork|shareScenario|listNamed|createNamed|updateNamed|deleteNamed)\(/;
   const GUARDED = /\b(investorRequest|authorizeAudited|authorize|raiseRequest|adminRequest|requireAdmin|requireInvestorAdmin|investorAdminRequest)\(/;
   const DEFINERS = new Set(["lib/market/investor-files.ts", "lib/market/investor-material.ts", "lib/market/investor-page.ts", "lib/scenario/assumption-sets.ts", "lib/scenario/store.ts"]);
   const SAFE: Record<string, string> = {

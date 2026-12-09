@@ -13,6 +13,7 @@ import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
  *   MaScenarios  partition: <program>:<engagement>
  *     row work:<contactId>:<engine>   the participant's private working copy, saved as they edit, ETag concurrency
  *     row snap:<id>                   a scenario shared with the engagement's colleagues; never changed once written
+ *     row named:<contactId>:<engine>:<id>   one of up to five named scenarios the participant keeps (FR-41)
  *
  * The browser sends inputs only. They are merged over the program's current
  * assumption set and checked by the engine (`migrate`), and a shared
@@ -40,7 +41,7 @@ export function engineForProgram(campaign: Pick<Campaign, "kind">): ScenarioEngi
 /** Who is saving: the participant, inside their own engagement. */
 export type ScenarioOwner = { programSlug: string; engagementId: string; contactId: string; authorName: string };
 
-export type StoreErrorCode = "NO_SET" | "INVALID" | "CONFLICT" | "UNAVAILABLE";
+export type StoreErrorCode = "NO_SET" | "INVALID" | "CONFLICT" | "UNAVAILABLE" | "LIMIT" | "NOT_FOUND";
 
 export class StoreError extends Error {
   constructor(
@@ -196,6 +197,8 @@ export type SharedScenario = {
   /** Saved under an engine older than this site's. */
   olderEngine: boolean;
   author: { contactId: string; name: string };
+  /** The named scenario it was shared from, if any (FR-41). */
+  title?: string;
   visibility: "engagement";
   createdAt: string;
 };
@@ -208,6 +211,7 @@ type SnapEntity = {
   engineVersion: string;
   authorId: string;
   authorName: string;
+  title?: string;
   visibility: "engagement";
   createdAt: string;
 };
@@ -220,7 +224,8 @@ function snapId(now: Date): string {
 }
 
 /** Share a scenario with the engagement. Outputs are calculated here. */
-export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw: unknown, now = new Date()): Promise<SharedScenario> {
+export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw: unknown, now = new Date(), rawTitle?: unknown): Promise<SharedScenario> {
+  const title = rawTitle === undefined || rawTitle === null ? undefined : cleanName(rawTitle);
   const t = await table();
   const inputs = checked(e, raw, await baselineFor(owner.programSlug, e));
   const mod = engineModule(e.engine);
@@ -234,6 +239,7 @@ export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw
     engineVersion: mod.ENGINE_VERSION,
     authorId: owner.contactId,
     authorName: owner.authorName.slice(0, 120),
+    ...(title ? { title } : {}),
     visibility: "engagement",
     createdAt: now.toISOString(),
     ...packJson("inputs", inputs),
@@ -250,6 +256,7 @@ export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw
     openInputs: inputs,
     olderEngine: false,
     author: { contactId: owner.contactId, name: entity.authorName },
+    title,
     visibility: "engagement",
     createdAt: entity.createdAt,
   };
@@ -287,6 +294,7 @@ export async function listShared(owner: Pick<ScenarioOwner, "programSlug" | "eng
       openInputs,
       olderEngine: row.engineVersion !== current,
       author: { contactId: row.authorId, name: row.authorName },
+      ...(typeof row.title === "string" && row.title ? { title: row.title } : {}),
       visibility: "engagement",
       createdAt: row.createdAt,
     });
@@ -380,4 +388,128 @@ export async function scenarioUse(o: Pick<ScenarioOwner, "programSlug" | "engage
     }
   }
   return use;
+}
+
+// ----- Named scenarios (FR-41, task 032) -----
+
+/**
+ * Up to five named scenarios a participant keeps beside the working copy,
+ * private to them like it, under their own row prefix. Opening one loads it
+ * into the working copy; saving writes the lab's current inputs back. The
+ * name is the participant's own words: never logged.
+ */
+export const NAMED_MAX = 5;
+export const NAME_MAX = 60;
+const NAMED_ID_RE = /^[0-9a-f]{8}$/;
+
+export type NamedScenario = {
+  id: string;
+  name: string;
+  /** Opened over today's baseline; null when its version can no longer be read. */
+  inputs: Inputs | null;
+  olderEngine: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+function namedPrefix(contactId: string, engine: EngineId): string {
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(contactId)) throw new StoreError("INVALID", "Invalid participant", 400);
+  return `named:${contactId}:${engine}:`;
+}
+
+function namedRow(contactId: string, engine: EngineId, id: string): string {
+  if (!NAMED_ID_RE.test(id)) throw new StoreError("NOT_FOUND", "That scenario was not found", 404);
+  return namedPrefix(contactId, engine) + id;
+}
+
+/** A scenario name: one line, trimmed, 1 to 60 characters. */
+export function cleanName(raw: unknown): string {
+  const name = typeof raw === "string" ? raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim() : "";
+  if (!name) throw new StoreError("INVALID", "Give the scenario a name", 400);
+  if (name.length > NAME_MAX) throw new StoreError("INVALID", `Keep the name to ${NAME_MAX} characters`, 400);
+  return name;
+}
+
+type NamedEntity = { partitionKey: string; rowKey: string; name: string; engineVersion: string; createdAt: string; updatedAt: string };
+
+/** The participant's named scenarios for this engine, oldest first. */
+export async function listNamed(owner: ScenarioOwner, e: ScenarioEngine): Promise<NamedScenario[]> {
+  const t = await table();
+  const prefix = namedPrefix(owner.contactId, e.engine);
+  const baseline = await currentSet<Inputs>(owner.programSlug, e.engine, e.audience).then((s) => s?.inputs ?? null);
+  const current = engineModule(e.engine).ENGINE_VERSION;
+  const out: NamedScenario[] = [];
+  for await (const row of t.listEntities<NamedEntity & Record<string, unknown>>({
+    queryOptions: { filter: `PartitionKey eq '${partition(owner)}' and RowKey gt '${prefix}' and RowKey lt '${prefix.slice(0, -1)};'` },
+  })) {
+    const id = row.rowKey.slice(prefix.length);
+    if (!NAMED_ID_RE.test(id)) continue;
+    let inputs: Inputs | null = null;
+    if (baseline) {
+      try {
+        inputs = checked(e, unpackJson("inputs", row), baseline, row.engineVersion);
+      } catch {
+        inputs = null;
+      }
+    }
+    out.push({ id, name: row.name, inputs, olderEngine: row.engineVersion !== current, createdAt: row.createdAt, updatedAt: row.updatedAt });
+  }
+  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/** Save the inputs under a new name; at most five. */
+export async function createNamed(owner: ScenarioOwner, e: ScenarioEngine, rawName: unknown, raw: unknown, now = new Date()): Promise<NamedScenario> {
+  const name = cleanName(rawName);
+  const t = await table();
+  const inputs = checked(e, raw, await baselineFor(owner.programSlug, e));
+  const prefix = namedPrefix(owner.contactId, e.engine);
+  let count = 0;
+  for await (const row of t.listEntities<{ rowKey: string }>({
+    queryOptions: { filter: `PartitionKey eq '${partition(owner)}' and RowKey gt '${prefix}' and RowKey lt '${prefix.slice(0, -1)};'`, select: ["RowKey"] },
+  })) {
+    if (NAMED_ID_RE.test(row.rowKey.slice(prefix.length))) count += 1;
+  }
+  if (count >= NAMED_MAX) throw new StoreError("LIMIT", `You can keep ${NAMED_MAX} named scenarios. Delete one to save another.`, 409);
+  const id = randomBytes(4).toString("hex");
+  const at = now.toISOString();
+  await t.createEntity({
+    partitionKey: partition(owner),
+    rowKey: namedRow(owner.contactId, e.engine, id),
+    name,
+    engine: e.engine,
+    engineVersion: engineModule(e.engine).ENGINE_VERSION,
+    createdAt: at,
+    updatedAt: at,
+    ...packJson("inputs", inputs),
+  });
+  return { id, name, inputs, olderEngine: false, createdAt: at, updatedAt: at };
+}
+
+/** Rename a named scenario, or save new inputs into it, or both. */
+export async function updateNamed(owner: ScenarioOwner, e: ScenarioEngine, id: string, change: { name?: unknown; inputs?: unknown }, now = new Date()): Promise<{ updatedAt: string }> {
+  const t = await table();
+  const rowKey = namedRow(owner.contactId, e.engine, id);
+  const updatedAt = now.toISOString();
+  const patch: Record<string, unknown> = { partitionKey: partition(owner), rowKey, updatedAt };
+  if (change.name !== undefined) patch.name = cleanName(change.name);
+  if (change.inputs !== undefined) {
+    Object.assign(patch, { engineVersion: engineModule(e.engine).ENGINE_VERSION }, packJson("inputs", checked(e, change.inputs, await baselineFor(owner.programSlug, e))));
+  }
+  try {
+    // Merge with "*": only an existing row of the participant's own is changed.
+    await t.updateEntity(patch as { partitionKey: string; rowKey: string }, "Merge", { etag: "*" });
+  } catch (err) {
+    if (statusOf(err) === 404) throw new StoreError("NOT_FOUND", "That scenario was not found", 404);
+    throw err;
+  }
+  return { updatedAt };
+}
+
+export async function deleteNamed(owner: ScenarioOwner, e: ScenarioEngine, id: string): Promise<void> {
+  const t = await table();
+  try {
+    await t.deleteEntity(partition(owner), namedRow(owner.contactId, e.engine, id));
+  } catch (err) {
+    if (statusOf(err) !== 404) throw err;
+  }
 }

@@ -297,6 +297,17 @@ export function runWhatIf(changes: WhatIfChange[], current: InvestorInputs, plan
 
 const CURRENT: FigureKey[] = ["firms5", "revenue5", "operating5", "financing", "fee", "savings"];
 
+/** Headline figures for comparing two scenarios in the lab (FR-41); null when the inputs conflict. */
+export function headlineFigures(a: InvestorInputs): { key: FigureKey; label: string; value: string }[] | null {
+  try {
+    validate(a);
+  } catch {
+    return null;
+  }
+  const values = readFigures(CURRENT, a);
+  return CURRENT.map((k, i) => ({ key: k, label: FIGURES[k].label, value: values[i] ?? "" }));
+}
+
 /** The investor's own scenario's headline figures; nothing changes. */
 export function currentFigures(current: InvestorInputs): WhatIfOutcome {
   try {

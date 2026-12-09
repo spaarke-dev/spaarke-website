@@ -4,13 +4,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 032 - Saved and published scenarios |
-| **Step** | not started |
-| **Status** | 033 staff dashboard built and verified locally (2026-12-09); 93 checks and 43 scenario tests pass |
-| **Next action** | Build 032: up to 5 named scenarios plus the working copy, Spaarke-published read-only cases ("Your published cases"), compare. Ralph's open reviews: Walkthrough text (035), the assistant's redirect wording (031), Conservative and Aggressive presets, Phase 1 launch gates. |
+| **Task** | none active |
+| **Step** | 031, 032, 033 and 035 built |
+| **Status** | 032 named and published scenarios built and verified locally (2026-12-09); 94 checks and 43 scenario tests pass |
+| **Next action** | Ralph: review the Walkthrough text (035), the assistant's redirect wording (031), the dashboard (033) and the scenarios shelf (032, UAT step 6b); enter the Conservative and Aggressive presets. Next build task: 034 agreement to project. Phase 1 launch gates still Ralph's. |
 
 ## Done 2026-12-09
 
+- 032 named and published scenarios: five named per investor in the scenario store (`named:` rows), `/api/engagement/scenarios/named`, `ScenarioShelf.tsx` under the lab (save, open, save changes, rename, duplicate, share with the name, delete; Published by Spaarke; compare on headline figures). See the task's Outcome.
 - 033 staff dashboard at `/admin/engagements` (pipeline, activity counts and topics, to-dos, fit and interest, AI summary from counts only); chat exchanges now carry topic ids; the lab's model menu restyled as a listbox. See the task's Outcome.
 - 031 assistant what-ifs: `what-if.ts` (21 levers, cards from the engine), `scenario-tools.ts` (four tools, limits, rules), `what-if-server.ts`, held changes in the store and Keep / Discard in the lab, the connector's tools, `notes/what-if-questions.md` (86). See the task's Outcome.
 

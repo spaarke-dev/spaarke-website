@@ -48,7 +48,7 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 |---|---|---|---|
 | [030](030-phase-3-spec.md) | Spec revision for Phase 3 | 017 for the investor parts; Phase 2 exit gate for 034 | done |
 | [031](031-assistant-model-tools.md) | Assistant scenario answers | 030 | built; Ralph reviews redirects |
-| [032](032-reviewed-scenarios.md) | Reviewed investor scenarios | 030 | not-started |
+| [032](032-reviewed-scenarios.md) | Reviewed investor scenarios | 030 | built (2026-12-09) |
 | [033](033-internal-dashboard.md) | Internal dashboard | 030 | built (2026-12-09) |
 | [034](034-agreement-to-project.md) | Agreement to project | 030 | not-started |
 | [035](035-scenario-walkthrough.md) | Scenario Walkthrough | 030, 019 | built (awaiting Ralph's text approval and presets) |
