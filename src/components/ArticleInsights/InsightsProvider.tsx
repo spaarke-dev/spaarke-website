@@ -93,10 +93,11 @@ function pickQuestions(all: EntryOption[], shuffled: boolean): EntryOption[] {
 export type OpenOn = "panel" | "sheet";
 
 /**
- * Open by default on desktop, on every page (owner, 2026-12-02: the library
- * and every article open with the assistant beside them).
+ * Closed by default everywhere since 2026-12-08 (owner: the library and the
+ * articles open with the assistant closed). From 2026-12-02 to then it opened
+ * itself on desktop. A provider can still pass autoOpen to restore that.
  *
- * The panel opens itself on wide screens (lg, 1024px and up), where it sits
+ * With autoOpen, the panel opens itself on wide screens (lg, 1024px and up), where it sits
  * beside the article rather than over it. On phones it stays closed, because
  * there the console is a sheet that covers the article. Closing it holds for
  * the page the reader is on; the next page opens it again. (Until 2026-12-02
@@ -207,7 +208,7 @@ export function InsightsProvider({
   options,
   recaptchaSiteKey,
   surface = "library",
-  autoOpen = true,
+  autoOpen = false,
   siteWide = false,
   children,
 }: {
@@ -222,9 +223,8 @@ export function InsightsProvider({
    */
   surface?: "library" | "platform" | "services" | "site";
   /**
-   * Whether the panel opens itself on desktop. True for the library and the
-   * articles; false on Platform and Managed Operations, where the page itself
-   * is the pitch and the Ask Spaarke tile is enough.
+   * Whether the panel opens itself on desktop. False by default (owner,
+   * 2026-12-08): the reader opens it from the Ask tile.
    */
   autoOpen?: boolean;
   /**

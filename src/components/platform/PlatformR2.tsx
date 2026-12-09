@@ -12,7 +12,6 @@ import Link from "next/link";
 import { Button, Eyebrow, Heading, Lede, SectionHead, Shell } from "@/components/primitives";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { Capabilities } from "@/components/sections/Capabilities";
-import { ProblemGroups, TaskProof } from "./TaskProof";
 import { Flip, useAudience } from "@/components/services/audience";
 import {
   capabilitiesHead,
@@ -26,7 +25,6 @@ import {
   twoWays,
   whatSpaarkeDoes,
   whyPlatform,
-  yourData,
 } from "@/content/platform/r2";
 
 const BLUE = "#5078DC";
@@ -459,11 +457,7 @@ export function PlatformModules() {
       title={capabilitiesHead.title}
       subtitle={capabilitiesHead.intro}
       capabilities={platformCapabilities[audience]}
-    >
-      {/* 2026-12-08: one task end to end, then the modules by problem, then the modules. */}
-      <TaskProof />
-      <ProblemGroups />
-    </Capabilities>
+    />
   );
 }
 
@@ -505,33 +499,6 @@ export function SpaarkeAi() {
             </ArrowLink>
           ))}
         </div>
-      </Shell>
-    </Band>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 8. Your data, your knowledge                                        */
-/* ------------------------------------------------------------------ */
-
-export function YourData() {
-  const { audience } = useAudience();
-  const y = yourData;
-  return (
-    <Band id={y.id} tone="dark" style={{ backgroundColor: "#0a0a0a" }}>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
-      <Shell className="relative">
-        <Heading level={2} className="max-w-4xl text-balance">
-          {y.title}
-        </Heading>
-        <Flip as="ul" className="mt-12 grid grid-cols-1 gap-x-10 gap-y-6 md:grid-cols-2">
-          {y.points[audience].map((pt) => (
-            <li key={pt} className="flex gap-3 text-[17px] leading-relaxed text-[rgba(255,255,255,0.86)]">
-              <Check dark />
-              {pt}
-            </li>
-          ))}
-        </Flip>
       </Shell>
     </Band>
   );
