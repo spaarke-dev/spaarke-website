@@ -98,7 +98,7 @@ page. It lands before the Phase 1 merge, so investors see the revised lab.
 ## Outcome (2026-12-09)
 
 - Every step above is in place, in the shared lab pieces (`chrome.tsx`), so the member lab and the staff preview follow.
-- "Export assumptions" is gone. "Download" keeps the scenario file (JSON) for now: it cannot be loaded back yet, so Ralph decides whether to keep it or drop it.
+- "Export assumptions" and the scenario file download are gone (Ralph, 2026-12-09: drop the download). The PDF and Share cover what an investor needs.
 - The PDF is the browser's own print window (Save as PDF) showing the report alone, landscape, named "Spaarke Scenario Lab - <view> - <date>". No image library was added.
 - The tables inside a report keep their own "Export CSV" buttons; they were not part of the feedback.
 - Verified locally on the synthetic seed at 1480 and 375 px: the first figure at 565 px, no page overflow, the (i) notes open and close with Escape, fold kept across reloads, larger view focus and Escape, the PDF prints the report alone, no console errors. 91 checks pass.

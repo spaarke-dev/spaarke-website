@@ -35,8 +35,8 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    Reset all puts every one back. Fold the Assumptions: the report takes the
    full width, and stays folded after a reload. Larger view, Full screen and
    PDF on the report (the PDF opens the browser's print window, set to Save
-   as PDF, with the view alone, the date and the notes). Download, then
-   Share, then Share with colleagues: it appears under Shared in your
+   as PDF, with the view alone, the date and the notes). Share, then Share
+   with colleagues: it appears under Shared in your
    workspace. With the AI pane folded: "Ask Spaarke" sits beside the
    progress strip; scroll down and it becomes a round icon at the lower
    right.

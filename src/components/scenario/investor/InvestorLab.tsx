@@ -26,7 +26,6 @@ import {
   ViewMenu,
   type LabStatus,
 } from "../chrome";
-import { downloadJson } from "../format";
 import { InvestorResults, type InvestorReference } from "./Results";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, type InvestorViewId } from "./views";
 
@@ -34,7 +33,7 @@ import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, type
  * The investor scenario lab (investor-v4), a controlled component (contract
  * C4). The host owns the assumptions: it passes the working copy as `value`
  * and the approved set as `baseline`, and saves what `onChange` returns.
- * Nothing here stores, sends or logs assumptions; downloads stay in the
+ * Nothing here stores, sends or logs assumptions; the PDF is made in the
  * browser. Which views show is the host's choice (`views`); there is no UI to
  * choose them. Staff-only views, such as the dilution illustration, arrive
  * through `extraViews` and are never part of this module.
@@ -154,15 +153,6 @@ export function InvestorLab({
           </div>
         )}
         <div className="flex flex-wrap gap-2 sm:ml-auto">
-          <button
-            type="button"
-            disabled={error !== ""}
-            title="Download this scenario as a file"
-            onClick={() => downloadJson("investor-scenario.json", snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
-            className={action}
-          >
-            Download
-          </button>
           {onShareRequest && !readOnly && (
             <button
               type="button"
