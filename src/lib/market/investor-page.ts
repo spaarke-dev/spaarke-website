@@ -53,7 +53,7 @@ export const INVESTOR_PHASES = [
   {
     id: "briefing",
     name: "Review the briefing",
-    text: "Read At a glance, watch Ralph's video, skim the brief, and ask the AI anything.",
+    text: "Read the thesis and the deck, explore the Scenario Lab, and ask questions as you go.",
     triggers: ["first_visit", "content_viewed"],
     cta: "Review the briefing",
     href: "/investor/thesis",

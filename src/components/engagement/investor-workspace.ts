@@ -125,7 +125,7 @@ export function investorSecondary(shown: Shown): { id: string; label: string; hr
 }
 
 /**
- * The stage card's next step: the current phase and its button, pointed at a
+ * The stage card's next step: the current phase and its link, pointed at a
  * view that has something to show. Nothing pushes the fit questions: the step
  * is an invitation, and every view stays open. In the informational view
  * (FR-26) the step names the phase without a button toward the fit questions
@@ -134,11 +134,22 @@ export function investorSecondary(shown: Shown): { id: string; label: string; hr
 export function investorNextStep(view: InvestorView, shown: Shown): { name: string; text: string; cta?: string; href?: string } | undefined {
   const c = view.phases.find((p) => p.current);
   if (!c) return undefined;
-  let href: string | undefined = c.href;
-  if (href === INVESTOR_ROUTES.thesis && !hasThesis(shown)) href = shown.round ? `${INVESTOR_ROUTES.overview}#round` : undefined;
-  if (href === INVESTOR_ROUTES.fit && !shown.round) href = undefined;
-  if (shown.informational && (href === INVESTOR_ROUTES.fit || href === INVESTOR_ROUTES.meet || href?.startsWith(`${INVESTOR_ROUTES.overview}#round`))) href = undefined;
+  const href = phaseHref(c.href, shown);
   return { name: c.name, text: c.text, cta: href ? c.cta : undefined, href };
+}
+
+/**
+ * Where a phase of "Our process" leads, or undefined when that view has
+ * nothing to show yet: the thesis falls back to At a glance, the fit questions
+ * need the round material, and the informational view (FR-26) leads to
+ * neither the fit questions nor a booking.
+ */
+export function phaseHref(href: string | undefined, shown: Shown): string | undefined {
+  let to = href;
+  if (to === INVESTOR_ROUTES.thesis && !hasThesis(shown)) to = shown.round ? `${INVESTOR_ROUTES.overview}#round` : undefined;
+  if (to === INVESTOR_ROUTES.fit && !shown.round) to = undefined;
+  if (shown.informational && (to === INVESTOR_ROUTES.fit || to === INVESTOR_ROUTES.meet || to?.startsWith(`${INVESTOR_ROUTES.overview}#round`))) to = undefined;
+  return to;
 }
 
 /**

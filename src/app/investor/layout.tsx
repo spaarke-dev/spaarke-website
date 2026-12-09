@@ -5,6 +5,7 @@ import {
   investorNextStep,
   investorSecondary,
   investorWorkspace,
+  phaseHref,
   workspaceParticipants,
 } from "@/components/engagement/investor-workspace";
 import { hasAssistant, InvestorAssistant } from "@/components/engagement/InvestorAssistant";
@@ -31,10 +32,10 @@ export default async function InvestorLayout({ children }: { children: ReactNode
       participants={await workspaceParticipants(actor)}
       stage={null}
       // The investor's stage card is the progress strip: the current phase,
-      // its next step, the four phases and "Not right now".
+      // its next step, the four phases (each a link to its view) and the pause.
       stageCard={
         <ProgressStrip
-          steps={view.phases.map((p) => ({ id: p.id, n: p.n, name: p.name, text: p.text, done: p.done, at: p.at, current: p.current }))}
+          steps={view.phases.map((p) => ({ id: p.id, n: p.n, name: p.name, text: p.text, done: p.done, at: p.at, current: p.current, href: phaseHref(p.href, shown) }))}
           stepsDone={view.phases.filter((p) => p.done).length}
           next={investorNextStep(view, shown)}
           notNow={view.notNow}

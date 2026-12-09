@@ -43,7 +43,7 @@ export function SecondaryActions({ items }: { items: SecondaryItem[] }) {
         <li key={item.id}>
           <SecondaryControl
             item={item}
-            className={`${ITEM} text-fg-mid hover:text-fg inline-flex min-h-10 items-center px-3 hover:bg-black/5`}
+            className={`${ITEM} text-fg-mid hover:text-fg hover:bg-surface inline-flex min-h-10 items-center px-3`}
           />
         </li>
       ))}
@@ -91,7 +91,7 @@ export function AccountMenu({ secondary }: { secondary: SecondaryItem[] }) {
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((v) => !v)}
-        className={`${ITEM} border-line-strong text-fg inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 border bg-white hover:border-black sm:pr-3 sm:pl-4`}
+        className={`${ITEM} border-line-strong text-fg hover:border-fg inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 border bg-transparent sm:pr-3 sm:pl-4`}
       >
         {/* A phone shows the person icon alone; the name stays for screen readers. */}
         <svg aria-hidden="true" className="h-5 w-5 sm:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -103,13 +103,15 @@ export function AccountMenu({ secondary }: { secondary: SecondaryItem[] }) {
           <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
+      {/* The menu stays a light panel under the dark top bar. */}
       <div
         id={id}
+        data-tone="light"
         hidden={!open}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a,button")) setOpen(false);
         }}
-        className="border-line absolute top-full right-0 z-50 mt-2 w-56 rounded-xl border bg-white p-1.5 shadow-lg"
+        className="border-line text-fg absolute top-full right-0 z-50 mt-2 w-56 rounded-xl border bg-white p-1.5 shadow-lg"
       >
         <ul>
           {secondary.map((item) => (

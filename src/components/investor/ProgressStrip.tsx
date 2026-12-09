@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { investorCall } from "./client";
 
-export type RailStep = { id: string; n: number; name: string; text: string; done: boolean; at?: string; current: boolean };
+export type RailStep = { id: string; n: number; name: string; text: string; done: boolean; at?: string; current: boolean; href?: string };
 export type NextStep = { name: string; text: string; cta?: string; href?: string };
 
 function dateLabel(iso?: string): string {
@@ -41,9 +41,11 @@ function Dot({ step }: { step: RailStep }) {
 
 /**
  * "Your progress" (investor raise FR-06, FR-10, FR-12), as one line under the
- * welcome: the current phase and its button. "Your path" opens the four
- * phases (review the briefing, establish fit, schedule a meeting, next
- * steps) with "Not right now".
+ * welcome: the step count and "Our next step is", linked to where that step
+ * happens. "Our process" opens the four phases (review the briefing,
+ * establish fit, schedule a meeting, next steps), each a link to its view
+ * when that view has something to show, and the pause: the person tells
+ * Ralph it is not the right time, reminders stop, and everything stays open.
  */
 export function ProgressStrip({
   steps,
@@ -93,15 +95,15 @@ export function ProgressStrip({
           </div>
           <p className="min-w-0 text-[15px] leading-snug">
             {notNow ? (
-              <span className="text-fg-mid">You told us not right now. Everything here stays open to you.</span>
+              <span className="text-fg-mid">You paused for now, and Ralph knows. Everything here stays open to you.</span>
             ) : current ? (
               <>
                 <span className="text-fg-mid">
-                  Step {currentN} of {total}:
+                  Step {currentN} of {total}. Our next step is
                 </span>{" "}
-                {!notNow && next?.href ? (
+                {next?.href ? (
                   <Link href={next.href} className="font-semibold underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
-                    {current.name}
+                    {current.name} <span aria-hidden="true">→</span>
                   </Link>
                 ) : (
                   <span className="font-semibold">{current.name}</span>
@@ -130,7 +132,7 @@ export function ProgressStrip({
             onClick={() => setOpen((v) => !v)}
             className="text-cta-blue inline-flex items-center gap-1 text-sm font-medium underline-offset-4 hover:underline"
           >
-            Your path
+            Our process
             <svg aria-hidden="true" className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M6 9l6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -148,8 +150,14 @@ export function ProgressStrip({
                 <Dot step={s} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-[2px] @2xl:flex-row @2xl:items-baseline @2xl:gap-6">
                   <p className={`text-[15px] @2xl:w-48 @2xl:shrink-0 ${s.current ? "font-semibold" : s.done ? "font-medium" : "text-fg-mid"}`}>
-                    {s.name}
-                    <span className="sr-only">{s.done ? ", done" : s.current ? ", your next step" : ", not yet"}</span>
+                    {s.href ? (
+                      <Link href={s.href} className="underline decoration-[#4060DC]/30 underline-offset-4 hover:decoration-[#4060DC]">
+                        {s.name}
+                      </Link>
+                    ) : (
+                      s.name
+                    )}
+                    <span className="sr-only">{s.done ? ", done" : s.current ? ", our next step" : ", not yet"}</span>
                   </p>
                   {s.text && <p className={`min-w-0 flex-1 text-sm leading-relaxed ${s.current ? "text-fg-mid" : "text-fg-low"}`}>{s.text}</p>}
                   {action ? (
@@ -172,7 +180,7 @@ export function ProgressStrip({
           <div className="mt-4 px-3">
             {!asking ? (
               <button type="button" onClick={() => setAsking(true)} className="text-fg-mid text-sm underline underline-offset-4 hover:text-black">
-                Not right now
+                Not the right time? Pause and let Ralph know
               </button>
             ) : (
               <form
@@ -183,7 +191,7 @@ export function ProgressStrip({
                 }}
               >
                 <label htmlFor={`${id}-reason`} className="text-fg text-sm font-medium">
-                  Not right now <span className="text-fg-low font-normal">(a reason is optional)</span>
+                  Pause for now <span className="text-fg-low font-normal">(a reason is optional)</span>
                 </label>
                 <textarea
                   id={`${id}-reason`}
@@ -193,7 +201,7 @@ export function ProgressStrip({
                   onChange={(e) => setReason(e.target.value)}
                   className="border-line-strong mt-2 w-full rounded-lg border bg-white px-3 py-2 text-sm"
                 />
-                <p className="text-fg-low mt-1 text-[13px]">We will not send reminders, and you can pick up again at any time.</p>
+                <p className="text-fg-low mt-1 text-[13px]">Ralph is told, we stop sending reminders, and your workspace stays open. You can pick up again at any time.</p>
                 <div className="mt-3 flex flex-wrap gap-3">
                   <button type="submit" disabled={busy} className="bg-fg inline-flex min-h-11 items-center rounded-full px-5 text-sm font-medium text-white disabled:opacity-50">
                     Let Ralph know

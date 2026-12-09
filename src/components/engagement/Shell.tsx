@@ -54,33 +54,30 @@ const HIDE_PUBLIC_CHROME = [
 const NO_SITE_HEADER = { "--site-h": "0px" } as CSSProperties;
 
 /**
- * The workspace's sticky top bar is 65px tall; StickyBar measures it once the
- * page runs, so the page's sticky parts rest under it from the first paint.
+ * The workspace's sticky top bar is about 92px tall on a wide screen (the
+ * site header's height); StickyBar measures it once the page runs, so the
+ * page's sticky parts rest under it from the first paint.
  */
-const BAR_HEIGHT = { "--site-h": "65px" } as CSSProperties;
+const BAR_HEIGHT = { "--site-h": "92px" } as CSSProperties;
 
+/** The white wordmark at the public site header's size; on a phone the spark alone, so the people and the menu fit. */
 function Mark({ home }: { home: string }) {
   return (
     <Link
       href={home}
       aria-label="Spaarke, workspace home"
-      className="focus-visible:ring-cta-blue flex shrink-0 items-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
+      className="focus-visible:ring-cta-blue flex shrink-0 items-center rounded-sm focus-visible:ring-2 focus-visible:outline-none"
     >
-      <Image
-        src="/brand/logos/spaarke-logo-black.svg"
-        alt=""
-        width={186}
-        height={50}
-        priority
-        className="hidden h-9 w-auto sm:block"
-      />
-      {/* On a phone the spark alone, so the people and the menu fit beside it. */}
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-black sm:hidden">
-        <SpaarkeMark className="h-auto w-[20px]" />
-      </span>
+      <Image src="/brand/logos/spaarke-logo-white.svg" alt="" width={186} height={50} priority className="hidden h-11 w-auto sm:block md:h-12" />
+      <SpaarkeMark className="h-auto w-[30px] sm:hidden" />
     </Link>
   );
 }
+
+/** The public site header's look: black, the white wordmark, a hairline under it. */
+const BAR = "bg-bg border-line border-b";
+/** The site header's padding from a tablet up; tighter on a phone, where the views take a second row. */
+const BAR_ROW = "mx-auto flex max-w-[1480px] items-center px-5 py-3 sm:px-8 sm:py-[21px] md:py-[26px] xl:px-12";
 
 /**
  * The private frame without a workspace: sign-in and claim pages on a private
@@ -92,8 +89,8 @@ export function PrivateFrame({ home, children }: { home: string; children: React
       <style href="engagement-private-chrome" precedence="default">
         {HIDE_PUBLIC_CHROME}
       </style>
-      <div className="border-line border-b bg-white/70">
-        <div className="mx-auto flex max-w-[1480px] items-center px-5 py-3 sm:px-8 xl:px-12">
+      <div data-tone="dark" className={BAR}>
+        <div className={BAR_ROW}>
           <Mark home={home} />
         </div>
       </div>
@@ -118,16 +115,16 @@ export function Shell({ type, engagementName, participants, stage, stageCard, na
       <style href="engagement-private-chrome" precedence="default">
         {HIDE_PUBLIC_CHROME}
       </style>
-      <StickyBar className="border-line sticky top-0 z-40 border-b bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1480px] items-center gap-3 px-5 py-3 sm:gap-4 sm:px-8 xl:px-12">
+      <StickyBar dark className={`${BAR} sticky top-0 z-40`}>
+        <div className={`${BAR_ROW} gap-3 sm:gap-4 lg:gap-8`}>
           <Mark home={home} />
-          <span aria-hidden="true" className="bg-line hidden h-6 w-px sm:block" />
-          <p className="min-w-0 text-[13px] leading-tight">
-            <span className="block font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">{TYPE_LABEL[type]}</span>
-            <span className="text-fg-mid hidden max-w-[16rem] truncate sm:block">{engagementName}</span>
+          <p className="min-w-0 shrink-0 text-[13px] leading-tight">
+            <span className="font-mono-display text-fg-low block text-[11px] tracking-[0.12em] uppercase">{TYPE_LABEL[type]}</span>
+            <span className="text-fg-mid hidden max-w-[12rem] truncate sm:block">{engagementName}</span>
           </p>
-          <Avatars participants={participants} />
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Nav items={nav} home={home} inline />
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <Avatars participants={participants} />
             <SecondaryActions items={secondary} />
             <AccountMenu secondary={secondary} />
           </div>

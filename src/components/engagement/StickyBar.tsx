@@ -8,7 +8,7 @@ import { useEffect, useRef, type ReactNode } from "react";
  * section tags, the AI pane) rest just under it and the pane fits the window,
  * as they did under the public site header.
  */
-export function StickyBar({ className, children }: { className: string; children: ReactNode }) {
+export function StickyBar({ className, dark = false, children }: { className: string; dark?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const bar = ref.current;
@@ -21,7 +21,7 @@ export function StickyBar({ className, children }: { className: string; children
     return () => ro.disconnect();
   }, []);
   return (
-    <div ref={ref} className={className}>
+    <div ref={ref} data-tone={dark ? "dark" : undefined} className={className}>
       {children}
     </div>
   );

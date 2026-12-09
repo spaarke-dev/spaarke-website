@@ -4,7 +4,7 @@ import type { Participant } from "@/lib/engagement/records";
 const MAX_SHOWN = 5;
 
 const CIRCLE =
-  "flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold ring-2 ring-[#f6f6f4] focus-visible:outline-none focus-visible:ring-[#4060DC]";
+  "flex h-8 w-8 items-center justify-center rounded-full text-[12px] font-semibold ring-2 ring-bg focus-visible:outline-none focus-visible:ring-[#4060DC]";
 
 /** A name in a short line: "Ada", "Ada and Bo", "Ada, Bo and Cy". */
 function joinNames(names: string[]): string {
@@ -49,7 +49,7 @@ export function Avatars({ participants }: { participants: Participant[] }) {
               className={`${CIRCLE} ${
                 p.active
                   ? "bg-[#4060DC] text-white"
-                  : "border border-dashed border-[#4060DC] bg-white text-[#2f4bc0]"
+                  : "border border-dashed border-[#7f93f0] bg-bg text-fg"
               }`}
             >
               {p.initials}
@@ -64,7 +64,7 @@ export function Avatars({ participants }: { participants: Participant[] }) {
             role="img"
             aria-label={`${rest.length} more: ${joinNames(rest.map((p) => p.name))}`}
             tabIndex={0}
-            className={`${CIRCLE} bg-white text-fg border-line-strong border`}
+            className={`${CIRCLE} bg-surface text-fg border-line-strong border`}
           >
             +{rest.length}
           </span>
