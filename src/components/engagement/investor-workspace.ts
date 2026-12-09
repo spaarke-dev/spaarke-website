@@ -151,13 +151,13 @@ export function investorNextStep(view: InvestorView, shown: Shown): { name: stri
 
 /**
  * Where a phase of "Our process" leads, or undefined when that view has
- * nothing to show yet: the thesis falls back to At a glance, the fit questions
+ * nothing to show yet: Our Pitch before it has material, the fit questions
  * need the round material, and the informational view (FR-26) leads to
  * neither the fit questions nor a booking.
  */
 export function phaseHref(href: string | undefined, shown: Shown): string | undefined {
   let to = href;
-  if (to === INVESTOR_ROUTES.thesis && !hasThesis(shown)) to = shown.round ? `${INVESTOR_ROUTES.overview}#round` : undefined;
+  if (to === INVESTOR_ROUTES.thesis && !hasThesis(shown)) to = undefined;
   if (to === INVESTOR_ROUTES.fit && !shown.round) to = undefined;
   if (shown.informational && (to === INVESTOR_ROUTES.fit || to === INVESTOR_ROUTES.meet || to?.startsWith(`${INVESTOR_ROUTES.overview}#round`))) to = undefined;
   return to;
@@ -165,8 +165,9 @@ export function phaseHref(href: string | undefined, shown: Shown): string | unde
 
 /**
  * Where an address from the single page (before the views) goes now, so links
- * in emails, citations and bookmarks keep working. `#round`, `#terms` and
- * `#ask` stay on the overview.
+ * in emails, citations and bookmarks keep working. The raise left the
+ * overview (Ralph, 2026-12-09), so `#round` and `#terms` go to The
+ * Investment Opportunity on Our Pitch; `#ask` stays on the overview.
  */
 export const LEGACY_HASHES: Record<string, string> = {
   overview: INVESTOR_ROUTES.thesis,
@@ -178,6 +179,8 @@ export const LEGACY_HASHES: Record<string, string> = {
   share: INVESTOR_ROUTES.share,
   "share-self": `${INVESTOR_ROUTES.share}#share-self`,
   ai: INVESTOR_ROUTES.ai,
+  round: `${INVESTOR_ROUTES.thesis}#opportunity`,
+  terms: `${INVESTOR_ROUTES.thesis}#opportunity`,
 };
 
 /**

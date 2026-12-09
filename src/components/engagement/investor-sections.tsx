@@ -4,7 +4,6 @@ import { loadGraphFlow } from "@/lib/meet/graph-flow";
 import { investorWindowDays } from "@/lib/meet/config";
 import { getBookingsPageUrl } from "@/lib/bookings";
 import { MeetBookingFlow } from "@/components/meet/MeetBookingFlow";
-import { OpenOnHash } from "@/components/investor/SectionTags";
 import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
 import { DeckViewer } from "@/components/investor/DeckViewer";
@@ -55,42 +54,6 @@ export function ViewHeader({ title, lead, id }: { title: string; lead?: string; 
   );
 }
 
-/**
- * At a glance and the full terms: approved raise information only. In the
- * informational view (FR-26) the box is for reference: it does not present
- * the round as an ask, and the terms stay folded.
- */
-export function RoundSection({ view, informational = false }: { view: InvestorView; informational?: boolean }) {
-  const m = view.material;
-  const summary = m.summary.text.trim();
-  const memo = m.memo.text.trim();
-  const disclaimer = m.disclaimer.text.trim();
-  return (
-    <section id="round" aria-labelledby="round-h" className="scroll-mt-6 pt-8">
-      <div className="border-line rounded-2xl border bg-white p-6 sm:p-8">
-        <p className="text-[13px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">{informational ? "For reference" : "The raise"}</p>
-        <h2 id="round-h" className="font-display mt-2 text-[26px] font-medium tracking-tight sm:text-[30px]">
-          At a glance
-        </h2>
-        {summary && <Markdown text={summary} className="mt-4" />}
-        {memo && (
-          <details id="terms" open={!summary && !informational} className="border-line group mt-6 border-t pt-5">
-            <summary className="text-cta-blue cursor-pointer list-none text-[15px] font-medium [&::-webkit-details-marker]:hidden">
-              <span className="group-open:hidden">Read the full terms</span>
-              <span className="hidden group-open:inline">Hide the full terms</span>
-            </summary>
-            <div className="mt-5">
-              <Markdown text={memo} />
-              {disclaimer && <p className="text-fg-low mt-6 text-[13px] leading-relaxed whitespace-pre-line">{disclaimer}</p>}
-            </div>
-          </details>
-        )}
-        {memo && <OpenOnHash detailsId="terms" hashes={["terms", "round"]} />}
-      </div>
-    </section>
-  );
-}
-
 const CARD = "border-line rounded-2xl border bg-white p-6 sm:p-8";
 const EYEBROW = "text-[13px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase";
 const OUTLINE_BTN =
@@ -107,38 +70,38 @@ const BRIEF_ICON_PATHS: Record<BriefIcon, string> = {
   plan: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-4a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0-4a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z",
 };
 
-/** Thesis TL;DR (Ralph, 2026-12-09): the approved points, each with an icon, and two ways on. */
+/**
+ * Thesis TL;DR (Ralph, 2026-12-09): the approved points, each with an icon,
+ * and two ways on. The view's own heading names it ("Thesis TL;DR", "A
+ * 60-second overview"), so the card has none.
+ */
 export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown: Shown }) {
   const points = parseThesisBrief(view.material.thesis_brief.text);
   if (!points.length) return null;
   return (
-    <section id="tldr" aria-labelledby="tldr-h" className="scroll-mt-6 pt-8">
+    <section id="tldr" aria-labelledby="thesis-h" className="scroll-mt-6 pt-8">
       <div className={CARD}>
         <p className={EYEBROW}>The investment opportunity</p>
-        <h2 id="tldr-h" className="font-display mt-2 text-[28px] font-medium tracking-tight sm:text-[34px]">
-          Thesis TL;DR
-        </h2>
-        <p className="text-fg-mid mt-1 text-[16px]">A 60-second overview</p>
         {/* Reading the TL;DR counts as reading the overview (investor raise FR-08). */}
         <ReadTracker>
-        <ol className="border-line mt-6 grid gap-5 border-t pt-6">
-          {points.map((p, i) => (
-            <li key={i} className="grid grid-cols-[2.5rem_1fr] gap-x-3">
-              <span aria-hidden="true" className="mt-0.5 grid h-9 w-9 place-items-center rounded-xl bg-[#eef2fd] text-[#2f4bc0]">
-                <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={BRIEF_ICON_PATHS[p.icon]} />
-                </svg>
-              </span>
-              <div className="min-w-0">
-                <p className="text-[17px] leading-snug font-semibold">{p.headline}</p>
-                {p.text && <p className="text-fg-mid mt-1 text-[15px] leading-relaxed">{p.text}</p>}
-              </div>
-            </li>
-          ))}
-        </ol>
+          <ol className="mt-6 grid gap-8">
+            {points.map((p, i) => (
+              <li key={i} className="grid grid-cols-[2.75rem_1fr] gap-x-5">
+                <span aria-hidden="true" className="grid h-11 w-11 place-items-center rounded-xl bg-[#eef2fd] text-[#2f4bc0]">
+                  <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={BRIEF_ICON_PATHS[p.icon]} />
+                  </svg>
+                </span>
+                <div className="min-w-0 pt-0.5">
+                  <p className="text-[18px] leading-snug font-semibold">{p.headline}</p>
+                  {p.text && <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">{p.text}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
         </ReadTracker>
         {(shown.lab || shown.chat) && (
-          <div className="border-line mt-6 flex flex-wrap gap-3 border-t pt-6">
+          <div className="border-line mt-8 flex flex-wrap gap-3 border-t pt-6">
             {shown.lab && (
               <a href="/investor/lab" className={OUTLINE_BTN}>
                 Explore the economics <span aria-hidden="true">→</span>
@@ -162,11 +125,12 @@ export function FounderSection({ view, shown }: { view: InvestorView; shown: Sho
         A Word from Ralph
       </h2>
       {(view.photoUrl || bio || highlights.length > 0) && (
-        <div className={`${CARD} mt-6 grid gap-6 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8`}>
+        // Two columns, the photo on the left (Ralph, 2026-12-09); one column on a phone.
+        <div className={`${CARD} mt-6 grid gap-6 md:grid-cols-[minmax(0,240px)_minmax(0,1fr)] md:gap-10`}>
           {view.photoUrl && (
             // A two-hour signed link to the private photo; next/image cannot optimize it.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={view.photoUrl} alt="Ralph Schroeder" className="aspect-square w-32 rounded-2xl object-cover md:w-full" />
+            <img src={view.photoUrl} alt="Ralph Schroeder" className="aspect-square w-40 rounded-2xl object-cover md:w-full" />
           )}
           <div className={`min-w-0 ${view.photoUrl ? "" : "md:col-span-2"}`}>
             {bio && <Markdown text={bio} />}
@@ -195,12 +159,12 @@ export function FounderSection({ view, shown }: { view: InvestorView; shown: Sho
   );
 }
 
-/** Our Pitch Deck: the slides, or the PDF while there are no slides. */
+/** The Pitch Deck: the slides, or the PDF while there are no slides. */
 export function PitchDeckSection({ view }: { view: InvestorView }) {
   return (
     <section id="deck" aria-labelledby="deck-h" className={SECTION}>
       <h2 id="deck-h" className={H2}>
-        Our Pitch Deck
+        The Pitch Deck
       </h2>
       {view.slides ? (
         <div className="mt-6">

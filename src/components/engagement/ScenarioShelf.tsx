@@ -174,6 +174,10 @@ export function ScenarioShelf({
           <h2 id="scenarios-h" className="text-lg font-semibold tracking-tight">
             Scenarios
           </h2>
+          {/* What the shelf is for, in one line (Ralph asked, 2026-12-09). */}
+          <p className="text-fg-mid mt-1 max-w-2xl text-[15px] leading-relaxed">
+            Save your own sets of assumptions under a name, come back to them later, and compare them with the cases Spaarke publishes.
+          </p>
           <p className="text-fg-mid mt-1 text-[15px]">
             {opened ? (
               <>

@@ -2485,7 +2485,6 @@ async function newContact(local: string) {
 
   // Every function of the single page is reachable from a view (task 011 acceptance).
   const uses: [string, string, RegExp][] = [
-    ["", "At a glance and the full terms", /<RoundSection /],
     ["", "the primary actions", /INVESTOR_ROUTES\.thesis[\s\S]*INVESTOR_ROUTES\.meet/],
     ["", "Not you? Get your own access", /share-self/],
     ["", "old links to a section", /<LegacyHash map=\{LEGACY_HASHES\}/],
@@ -2501,7 +2500,6 @@ async function newContact(local: string) {
   ];
   for (const [v, what, re] of uses) assert.ok(re.test(view(v)), `${what} is on /investor/${v}`);
   for (const [name, re] of [
-    ["RoundSection", /<Markdown text=\{summary\}[\s\S]*id="terms"[\s\S]*<OpenOnHash/],
     ["PitchDeckSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
     ["FounderSection", /<Markdown text=\{bio\}[\s\S]*Career highlights[\s\S]*<VideoPlayer /],
     // The participant gets the outcome in words; the score stays on the server (Ralph, 2026-12-09).
@@ -2852,7 +2850,10 @@ async function newContact(local: string) {
   const overview = src("app/investor/page.tsx");
   assert.ok(/!shown\.informational && \(\s*<StartCard\s+href=\{INVESTOR_ROUTES\.meet\}/.test(overview), "the overview drops the conversation card");
   assert.ok(/shown\.round && !shown\.informational && \(\s*<StartCard\s+href=\{INVESTOR_ROUTES\.fit\}/.test(overview), "and the investment fit card");
-  assert.ok(/<RoundSection view=\{view\} informational=\{shown\.informational\} \/>/.test(overview), "At a glance stays, for reference");
+  // The raise left the overview (Ralph, 2026-12-09): its old addresses lead to The Investment Opportunity.
+  assert.ok(!/<RoundSection /.test(overview), "no raise section on the overview");
+  assert.equal(wsLib.LEGACY_HASHES.round, "/investor/thesis#opportunity");
+  assert.equal(wsLib.LEGACY_HASHES.terms, "/investor/thesis#opportunity");
   assert.ok(/showBook=\{!shown\.informational\}/.test(src("app/investor/layout.tsx")), "the phone bar drops Book");
   assert.ok(!/informational[\s\S]{0,80}(investorGate|notFound|redirect)/.test(overview), "the informational view never removes access");
   ok("the informational view drops Fit, the fit and booking steps and the round's push, and keeps every view (EM FR-26)");

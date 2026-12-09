@@ -8,7 +8,7 @@ export const metadata = investorMetadata("Our Pitch");
 
 /**
  * Our Pitch (Engagement Method FR-20; Ralph's layout, 2026-12-09): the Thesis
- * TL;DR, Our Pitch Deck, A Word from Ralph and The Investment Opportunity.
+ * TL;DR, The Pitch Deck, A Word from Ralph and The Investment Opportunity.
  * Approved material only; each section appears once it has some. The
  * overview text still informs Ask Spaarke but is no longer shown here.
  */
@@ -19,7 +19,12 @@ export default async function InvestorThesis() {
   if (!hasThesis(shown)) notFound();
   return (
     <>
-      <ViewHeader id="thesis-h" title="Our Pitch" lead="Why Spaarke, why now, and who is building it." />
+      {/* The view opens on the TL;DR, so its heading is the TL;DR's (Ralph, 2026-12-09). */}
+      <ViewHeader
+        id="thesis-h"
+        title={shown.brief ? "Thesis TL;DR" : "Our Pitch"}
+        lead={shown.brief ? "A 60-second overview" : "Why Spaarke, why now, and who is building it."}
+      />
       {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}

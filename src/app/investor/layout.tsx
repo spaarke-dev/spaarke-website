@@ -35,7 +35,7 @@ export default async function InvestorLayout({ children }: { children: ReactNode
       // its next step, the four phases (each a link to its view) and the pause.
       stageCard={
         <ProgressStrip
-          steps={view.phases.map((p) => ({ id: p.id, n: p.n, name: p.name, text: p.text, done: p.done, at: p.at, current: p.current, href: phaseHref(p.href, shown) }))}
+          steps={view.phases.map((p) => ({ id: p.id, n: p.n, name: p.name, text: p.text, done: p.done, at: p.at, current: p.current, href: phaseHref(p.href, shown), cta: p.cta }))}
           stepsDone={view.phases.filter((p) => p.done).length}
           next={investorNextStep(view, shown)}
           notNow={view.notNow}

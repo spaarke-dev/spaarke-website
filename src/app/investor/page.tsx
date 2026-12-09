@@ -2,7 +2,6 @@ import Link from "next/link";
 import { homeHero } from "@/content/home/r2";
 import { hasThesis, INVESTOR_ROUTES, LEGACY_HASHES } from "@/components/engagement/investor-workspace";
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
-import { RoundSection } from "@/components/engagement/investor-sections";
 import { LegacyHash } from "@/components/engagement/LegacyHash";
 import { OpenAiOnLoad } from "@/components/investor/AiPane";
 
@@ -135,8 +134,6 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
           in touch at any time.
         </p>
       )}
-
-      {shown.round && <RoundSection view={view} informational={shown.informational} />}
 
       <PageNote disclaimer={m.disclaimer.text} />
     </>
