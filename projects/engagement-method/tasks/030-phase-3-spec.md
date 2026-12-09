@@ -19,7 +19,7 @@ The spec's Phase 3 requirements are detailed.
 5. Detail tasks 031 and 035. Done.
 6. Ralph answers the open questions in the spec. Done (2026-12-09); the lab's launch ranges widened to 500 firms by Year 5.
 8. Ralph approves.
-7. A short interview for FR-41 and FR-42 before tasks 032 and 033.
+7. A short interview for FR-41 and FR-42. Done (2026-12-09); tasks 032 and 033 detailed.
 
 ## Expected Outputs
 
