@@ -39,12 +39,13 @@ const budgetFields = [
   f("indirectShare", "Indirect expenses as a share of total", 0, 65, 1, "%"),
   f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
 ];
+// Wide enough for 500 member firms by Year 5 (Ralph, 2026-12-09); the engine runs that in a few milliseconds.
 const launchFields = [
-  f("launches1", "New Firm-MSOs in Year 1", 0, 12),
-  f("launches2", "New Firm-MSOs in Year 2", 0, 24),
-  f("launches3", "New Firm-MSOs in Year 3", 0, 36),
-  f("launches4", "New Firm-MSOs in Year 4", 0, 48),
-  f("launches5", "New Firm-MSOs in Year 5", 0, 60),
+  f("launches1", "New Firm-MSOs in Year 1", 0, 25),
+  f("launches2", "New Firm-MSOs in Year 2", 0, 50),
+  f("launches3", "New Firm-MSOs in Year 3", 0, 100),
+  f("launches4", "New Firm-MSOs in Year 4", 0, 150),
+  f("launches5", "New Firm-MSOs in Year 5", 0, 250),
 ];
 const fundingFields = [
   f("launchExpense", "Incremental launch expense per MSO", 0, 750, 25, "$K"),
@@ -127,11 +128,11 @@ export const investorViews: InvestorView[] = [
     title: "Member portfolio",
     description: "A diversified steady-state portfolio. The mid-sized fee comes from the shared member economics.",
     fields: [
-      f("small", "Small member firms", 0, 100),
+      f("small", "Small member firms", 0, 500),
       f("smallFee", "Small firm annual contract", 100, 5000, 100, "$K"),
-      f("mid", "Mid-sized member firms", 0, 100),
+      f("mid", "Mid-sized member firms", 0, 500),
       ...feeFields.slice(0, 2),
-      f("large", "Larger member firms", 0, 100),
+      f("large", "Larger member firms", 0, 500),
       f("largeFee", "Larger firm annual contract", 100, 20000, 100, "$K"),
       f("portfolioMargin", "Portfolio gross margin", 0, 60, 1, "%"),
       f("targetFirms", "Target firms (planning estimate)", 1, 50000, 1),
@@ -143,7 +144,7 @@ export const investorViews: InvestorView[] = [
     description: "Central infrastructure cost per Firm-MSO at different network sizes. Delivery headcount is not modeled here.",
     fields: [
       ...feeFields.slice(0, 2),
-      f("scaleMembers", "Operating Firm-MSOs", 0, 100),
+      f("scaleMembers", "Operating Firm-MSOs", 0, 500),
       f("scaleBudget", "Annual central operating budget", 0, 20000, 125, "$K"),
       f("portfolioMargin", "Illustrative delivery gross margin", 0, 60, 1, "%"),
     ],
@@ -184,7 +185,7 @@ export const investorViews: InvestorView[] = [
     description: "Central staffing and infrastructure that grow in steps as the network grows.",
     fields: [
       ...feeFields.slice(0, 2),
-      f("scaleMembers", "Operating Firm-MSOs", 0, 100),
+      f("scaleMembers", "Operating Firm-MSOs", 0, 500),
       f("scaleBudget", "Base central budget", 0, 20000, 125, "$K"),
       f("portfolioMargin", "Blended gross margin", 0, 60, 1, "%"),
       ...capacityFields,

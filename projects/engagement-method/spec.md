@@ -219,12 +219,12 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - The assistant summarizes approved activity only.
 43. **FR-43 Agreement to project.** An approved transition plan becomes an implementation project record.
 44. **FR-44 Scenario Walkthrough.** Detail in `notes/walkthrough-design.md` (revised 2026-12-09).
-    - It starts with one question: Conservative, Base or Aggressive. Base is the approved baseline; the other two are presets in the approved assumption set, valued by Ralph in admin. Every later default comes from that choice.
-    - It then asks only the assumptions with a core effect on the model: five about one member firm (firm profile, transferable spend, initial discount, annual fee reduction, starting margin), then five about the business (member firms by Year 5, firm mix, activation ramp, central budget against plan, launch cost). About 40 assumptions are not asked and stay at the approach's values; they remain in the lab.
+    - It starts with one question: Conservative, Base or Aggressive. Base is the approved baseline; the other two are presets in the approved assumption set that differ in new Firm-MSOs, deal size and margin, valued by Ralph in admin. Every later default comes from that choice.
+    - It then asks only the assumptions with a core effect on the model: five about one member firm (the firm's revenue and partners, transferable spend, initial discount, annual fee reduction, starting margin), then four about the business (member firms by Year 5, activation ramp, central budget against plan, launch cost). About 40 assumptions are not asked and stay at the approach's values; they remain in the lab.
     - Each question explains the assumption and why it matters, shows its default and range, and shows the effect on one headline figure. The investor can keep the default, go back, or skip to the result.
     - Its explanations are approved text (FR-10). It has no AI of its own and uses the FR-40 lever library, so it does no arithmetic of its own.
     - It works on a draft; finishing, or leaving and choosing to keep, writes the investor's working copy (FR-12) after a confirmation if that replaces earlier changes.
-    - Acceptance: an investor builds a complete scenario in about eleven questions without opening the lab's views, at 375 px and by keyboard.
+    - Acceptance: an investor builds a complete scenario in ten questions without opening the lab's views, at 375 px and by keyboard.
 
 ### Non-Functional Requirements
 
@@ -299,6 +299,10 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Lab views | Turn views on or off per person? | No: same views for everyone in a program; dilution is Spaarke-only; law firm or corporate is set by the engagement; investors may get the MLO lab by a separate permission and link (2026-12-08) | FR-27, FR-32, FR-35 |
 | Navigation and addresses | As proposed? | Yes: Thesis is deck, overview and founder; `/investor`, `/member`, `/legal`; small footer instead of the site header (2026-12-08) | FR-13, FR-20, FR-22, FR-31 |
 | Assistant scope | How smart should Ask Spaarke be? | Defined what-if scenarios and anticipated questions only, never an AI front end to the whole model; guardrails and answers that point back to the lab and materials; the catalog grows from testing and feedback (2026-12-09) | FR-40 |
+| Member firms | Is one member firm one Firm-MSO? | Yes (2026-12-09) | FR-40 |
+| Network size | How large can a scenario grow? | Up to 500 member firms by Year 5; the lab's yearly launch ranges widen to 25, 50, 100, 150 and 250 (the engine runs 500 firms in about 3 ms) (2026-12-09) | FR-11, FR-40 |
+| Firm mix | Should the small, mid-sized and larger mix drive the network? | No: no change to the underlying model; the mix stays in the Member portfolio view and leaves the Walkthrough (2026-12-09) | FR-44 |
+| Approaches | What differs between Conservative, Base and Aggressive? | New Firm-MSOs, deal size and margin; values set by Ralph in admin (2026-12-09) | FR-44 |
 | Walkthrough questions | What should it ask? | Explain each parameter and ask only those with a core effect, always with defaults; start with conservative, middle or aggressive; never ask for every assumption (2026-12-09) | FR-44 |
 
 ## Assumptions
@@ -317,12 +321,8 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - [ ] The qualification fields and rules for prospects. Blocks: Phase 2 tasks.
 - [ ] Which diligence materials, and their approval. Blocks: Phase 1 UAT content, not code.
 - [ ] Which activation case (immediate, as in v06, or phased) the approved investor set uses. Blocks: the diligence disclosure text and the deck's figures, not code.
-- [ ] Is one member firm one Firm-MSO, for questions like "100 member firms"? Blocks: the `network-size` lever's wording.
-- [ ] The lab caps new Firm-MSOs per year (Year 5 at 60), so about 146 by Year 5 is the most the current schedule shape reaches; "150 by Year 5" is out of range. Widen the lab's launch ranges, or keep them? Blocks: the `network-size` range.
-- [ ] Should the firm mix (small, mid-sized, larger) drive the five-year network, or stay a portfolio illustration? Driving the network is an engine change. Blocks: Walkthrough question 7.
-- [ ] Firm profiles for Walkthrough question 1: the Services page's typical firms, or new ones in the assumption set? Blocks: question 1.
-- [ ] The fields that differ between the Conservative, Base and Aggressive presets, and their values (set in admin, never in code). Blocks: the Walkthrough start and the approach answers.
-- [ ] FR-41 (reviewed scenarios) and FR-42 (internal dashboard) detail: a short interview before tasks 032 and 033 start. Blocks: those tasks only.
+- [ ] The Conservative and Aggressive values for new Firm-MSOs, deal size and margin, entered by Ralph in admin. Blocks: the Walkthrough start and the approach answers.
+- [ ] FR-41 (reviewed scenarios) and FR-42 (internal dashboard) detail: interview in progress (2026-12-09). Blocks: tasks 032 and 033 only.
 
 ---
 

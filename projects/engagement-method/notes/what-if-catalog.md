@@ -47,7 +47,7 @@ whichever starts first). Ranges are the lab's own ranges unless noted.
 
 | Lever | Example questions | Input | Changes | Headline figures |
 |---|---|---|---|---|
-| `network-size` | "What if we had 100 member firms?" "What if there were 150 members by Year 5?" "What if we only reach 25 firms?" | Firm-MSOs in operation by Year N (N is 3, 4 or 5; default 5) | `launches1` to `launches5`, scaled from the current schedule so the total by Year N is the number asked; whole numbers that add up exactly; later years keep the same proportion | Year 5 operating Firm-MSOs, Year 5 recognized revenue, Year 5 operating contribution, 24-month financing |
+| `network-size` | "What if we had 100 member firms?" "What if there were 150 members by Year 5?" "What if we only reach 25 firms?" | Member firms (one member firm is one Firm-MSO) in operation by Year N (N is 3, 4 or 5; default 5), up to 500 by Year 5 within the lab's yearly launch ranges | `launches1` to `launches5`, scaled from the current schedule so the total by Year N is the number asked; whole numbers that add up exactly; later years keep the same proportion | Year 5 operating Firm-MSOs, Year 5 recognized revenue, Year 5 operating contribution, 24-month financing |
 | `launch-pace` | "What if we launched twice as fast?" "Half as many launches each year?" | A multiple of the current schedule, 0.25 to 4 | `launches1` to `launches5` | as above |
 | `launch-year` | "What if we launched 10 firms in Year 2?" | One year's new Firm-MSOs | that year's `launchesN` | as above |
 | `launch-delay` | "What if every launch slipped six months?" | Months, 0 to 24 | `launchDelay` | 24-month financing, peak cash need, Year 5 operating Firm-MSOs |
@@ -93,7 +93,7 @@ whichever starts first). Ranges are the lab's own ranges unless noted.
 
 | Kind | Example questions | What happens |
 |---|---|---|
-| Approach | "Show me the conservative case." "What does the aggressive case look like?" | Runs the approved Conservative, Base or Aggressive preset (see the Walkthrough design) and shows the same headline figures. |
+| Approach | "Show me the conservative case." "What does the aggressive case look like?" | Runs the approved Conservative, Base or Aggressive preset (new Firm-MSOs, deal size and margin; see the Walkthrough design) and shows the same headline figures. |
 | Current figures | "What is Year 5 revenue in my scenario?" | Reads the investor's current results; nothing changes. |
 | Biggest risks | "What drives the funding need most?" "What is the biggest risk?" | Reads the lab's Funding sensitivities, ranked, and links to that view. |
 | Explain | "What does activation ramp mean?" | Explains from approved text (the field's help and the materials), links to the lab view. |
@@ -106,7 +106,7 @@ whichever starts first). Ranges are the lab's own ranges unless noted.
 - Ambiguous questions get one clarifying question with a default the
   investor can accept in one click:
   - a number of firms without a year: "By Year 5?" (default Year 5);
-  - "members" or "firms": one member firm is one Firm-MSO (to confirm with Ralph);
+  - "members" or "firms": one member firm is one Firm-MSO (Ralph, 2026-12-09);
   - "fee" without a qualifier: the year-one fee after the discount;
   - "budget" without a qualifier: the central direct budget.
 - A value outside a lever's range: "The model runs from X to Y for this

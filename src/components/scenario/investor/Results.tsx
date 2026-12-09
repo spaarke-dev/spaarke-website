@@ -211,7 +211,8 @@ export function InvestorResults({ view, a, reference }: { view: InvestorViewId; 
 
   if (view === "scale") {
     const s = scale(a);
-    const sizes = [1, 5, 10, 20, 30, 44, 60, 100];
+    // The standard sizes, plus the scenario's own network size when it is not among them (the range runs to 500).
+    const sizes = [...new Set([1, 5, 10, 20, 30, 44, 60, 100, a.scaleMembers])].filter((x) => x > 0).sort((x, y) => x - y);
     return (
       <>
         <Metrics

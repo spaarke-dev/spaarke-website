@@ -15,11 +15,11 @@ set 57 assumptions (Ralph, 2026-12-09).
 
 - **Start:** choose an approach (one question).
 - **Part 1, one member firm:** five questions, then the firm's result.
-- **Part 2, the business:** five questions, then the network result.
+- **Part 2, the business:** four questions, then the network result.
 - **Finish:** a summary of the choices and the headline figures, then "Open
   in the Scenario Lab" or "Ask Spaarke about this scenario".
 
-Eleven questions, about five minutes. A progress line reads, for example,
+Ten questions, about five minutes. A progress line reads, for example,
 "Part 1 of 2 · Question 3 of 5".
 
 ## Each question
@@ -40,16 +40,16 @@ Aggressive are presets in the approved assumption set (the set already holds
 up to 12 presets), so their values are Ralph's, approved in admin, and never
 in code. Every later default comes from the approach chosen here.
 
-Proposed fields that differ between the three approaches (Ralph sets the
-values): launches by year, launch delay, activation ramp, initial discount,
-annual fee reduction, initial margin, annual delivery cost reduction,
-collection lag.
+What differs between the three approaches (Ralph, 2026-12-09): the number
+of new Firm-MSOs (the yearly launches), the deal size (the transferable spend,
+so the fee) and the margin (the initial margin). Ralph sets the Conservative
+and Aggressive values in admin; everything else is the baseline in all three.
 
 ## Part 1: one member firm
 
 | # | Question | Assumption | Effect shown |
 |---|---|---|---|
-| 1 | What kind of firm? Small, mid-sized or larger, or enter its revenue and equity partners. | `firmRevenue`, `partners`, `partnerProfit` (from approved firm profiles, or entered) | Profit per partner, Year 1 |
+| 1 | Meet the example firm: its annual revenue and equity partners, already filled in from the approved baseline, which the investor can change. | `firmRevenue`, `partners` | Profit per partner, Year 1 |
 | 2 | How much of the firm's operating spend moves to the Firm-MSO? | `transferable` | Year-one MLO fee |
 | 3 | What discount does the firm get in Year 1? | `discount` | Annual member savings |
 | 4 | How much does the fee fall each year? | `feeDecline` | Five-year cumulative savings |
@@ -62,18 +62,17 @@ five-year savings, and the Firm-MSO's gross profit.
 
 | # | Question | Assumption | Effect shown |
 |---|---|---|---|
-| 6 | How many member firms by Year 5? | `launches1` to `launches5`, through the `network-size` lever; the implied launch schedule is shown and can be edited year by year | Year 5 operating Firm-MSOs, Year 5 recognized revenue |
-| 7 | What mix of small, mid-sized and larger firms? | `small`, `mid`, `large` | Portfolio annualized fees |
-| 8 | How quickly do services reach full scope? | `activationRamp` | 24-month financing |
-| 9 | How large is the central team's budget, against the plan? | `direct1`, `direct2`, through the `central-budget` lever | 24-month financing |
-| 10 | What does each launch cost? | `launchExpense` | 24-month financing |
+| 6 | How many member firms by Year 5 (up to 500)? | `launches1` to `launches5`, through the `network-size` lever; the implied launch schedule is shown and can be edited year by year | Year 5 operating Firm-MSOs, Year 5 recognized revenue |
+| 7 | How quickly do services reach full scope? | `activationRamp` | 24-month financing |
+| 8 | How large is the central team's budget, against the plan? | `direct1`, `direct2`, through the `central-budget` lever | 24-month financing |
+| 9 | What does each launch cost? | `launchExpense` | 24-month financing |
 
 **Result:** the five-year network and the 24-month financing need.
 
 ## What is not asked
 
-The other 40-odd assumptions (workflow productivity, the Firm-MSO's cost
-shares, lean operator, indirect share, central growth, working capital,
+The other 40-odd assumptions (partner profit, the member firm mix, workflow
+productivity, the Firm-MSO's cost shares, lean operator, indirect share, central growth, working capital,
 collection lag, reserve, opening cash, capacity steps, delivery floor, the
 acquisition funnel, baseline growth, launch delay) stay at the approach's
 values. They remain in the Scenario Lab for anyone who wants them, and the
@@ -93,15 +92,13 @@ text is approved, and Ask Spaarke can explain the current question if asked.
 - The Scenario Lab: a "Guided walkthrough" button beside Share and Reset all.
 - Ask Spaarke, for three or more changes at once.
 
-## Open questions for Ralph
+## Decided (Ralph, 2026-12-09)
 
-1. **Firm mix and the network.** The five-year network uses one fee for every
-   Firm-MSO; the mix of small, mid-sized and larger firms drives only the
-   Member portfolio view. Keep question 7 as a portfolio illustration, or
-   should the mix drive the network (an engine change, outside this
-   project's "no second engine" rule)?
-2. **Firm profiles.** Question 1 needs approved small, mid-sized and larger
-   firm profiles (revenue, partners, partner profit). Use the Services
-   page's typical firms, or set new ones in the assumption set?
-3. **Approach presets.** Confirm the fields that differ between
-   Conservative, Base and Aggressive, then set their values in admin.
+1. **Firm mix.** No change to the underlying model. The small, mid-sized and
+   larger mix stays in the Member portfolio view (and the `firm-mix` what-if)
+   and is not a Walkthrough question; deal size is covered by question 2.
+2. **The example firm.** Question 1 shows the approved baseline firm's
+   revenue and partners, which the investor can change. No new firm profiles.
+3. **Approaches.** Conservative, Base and Aggressive differ in new
+   Firm-MSOs, deal size and margin. Ralph sets the values in admin.
+4. **Network size.** Up to 500 member firms by Year 5.

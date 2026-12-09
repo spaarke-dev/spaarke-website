@@ -3,14 +3,14 @@
 **Phase:** 3 - Intelligence (investor first)
 **Status:** not-started
 **Estimated:** 3 to 4 days
-**Dependencies:** 030, 019; Ralph's approach presets and firm profiles in admin
+**Dependencies:** 030, 019; Ralph's Conservative and Aggressive presets in admin
 **Tags:** react, content, accessibility
 
 ## Goal
 
 A guided Scenario Walkthrough (FR-44, `notes/walkthrough-design.md`): one
 approach question (Conservative, Base, Aggressive), five questions about one
-member firm, five about the business, each explained, each with a default,
+member firm, four about the business, each explained, each with a default,
 each showing its effect, ending in the investor's own scenario.
 
 ## Context
@@ -25,9 +25,9 @@ investor should never have to enter every assumption.
 1. Lever library (`src/lib/scenario/levers.ts`), shared with task 031:
    `network-size` and `central-budget` first, with unit tests.
 2. Presets: the assumption set's presets named `conservative` and
-   `aggressive` (Base is the baseline), and the firm profiles for question
-   1. Values are Ralph's, entered in admin; the check fails clearly if a
-   preset is missing.
+   `aggressive` (Base is the baseline), differing in the yearly launches,
+   the transferable spend and the initial margin. Values are Ralph's,
+   entered in admin; the check fails clearly if a preset is missing.
 3. Step content (`src/components/scenario/investor/walkthrough-steps.ts`):
    title, explanation, why it matters, assumption or lever, effect figure.
    Draft the text from the deck; Ralph approves it before release (FR-10).
@@ -44,7 +44,7 @@ investor should never have to enter every assumption.
 
 ## Acceptance Criteria
 
-- [ ] An investor builds a complete scenario in eleven questions without opening the lab's views.
+- [ ] An investor builds a complete scenario in ten questions without opening the lab's views.
 - [ ] Every question explains its assumption, shows its default and range, and shows the effect on a headline figure.
 - [ ] Every default comes from the chosen approach; nothing not asked changes from it.
 - [ ] Finishing, or leaving and keeping, writes the working copy; the lab then shows the same figures.
