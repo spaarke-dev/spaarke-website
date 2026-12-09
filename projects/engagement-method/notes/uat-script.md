@@ -17,8 +17,8 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    opens on Overview, with your initials at the top left.
 2. Sign out (Account). Use "Have a code from your invitation?" with your
    email and code. You are back in.
-3. Sign out. Use "Email me a link". The email arrives; its link opens the
-   live site, which is expected.
+3. Sign out. Use "Email me a link". The email arrives with your link and
+   code; the link opens the site you asked on (here, the preview).
 
 ## B. The views (computer)
 
