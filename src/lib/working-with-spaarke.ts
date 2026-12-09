@@ -56,7 +56,7 @@ const PLATFORM_PRICE =
 
 /** The fee terms, in the words the home page and /services use. */
 const MLO_FEE =
-  "a fixed or per-unit fee, benchmarked to fair market value and never tied to legal fees, with no upfront investment.";
+  "a fixed or per-unit fee, benchmarked to fair market value and never tied to legal fees. Transition costs and funding arrangements are agreed in the business case.";
 
 const [design, implement, operate] = approach.phases;
 

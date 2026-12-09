@@ -52,19 +52,18 @@ export function DeptCalculator({
     {
       ...o1,
       big: money(m.feeSaving),
-      cap: "saved a year on the work that moves to the MSO",
+      cap: "saved a year, recurring, on the work that moves to the MSO",
       facts: [
         [`${pct(m.feeDiscount)} below today’s cost`, "a fixed or per-unit fee, benchmarked to fair market value"],
-        [`${money(m.fiveYearSaving)} over five years`, `as the fee falls ${pct(inputs.glide, 1)} a year with productivity`],
+        [`${money(m.fiveYearSaving)} over five years`, `as the fee falls ${pct(inputs.glide, 1)} a year with productivity, before transition costs`],
       ],
     },
     {
       ...o2,
       big: num(m.hoursFreed),
-      cap: `lawyer hours freed a year (assumes ${num(m.hoursPerLawyerFreed)} hours per lawyer)`,
+      cap: `lawyer hours released a year: capacity, not a saving (a planning figure of ${num(m.hoursPerLawyerFreed)} hours per lawyer)`,
       facts: [
-        ["Funded by Spaarke", "AI platform and migration"],
-        ["Kept current", "Technology upgrades included at no extra charge"],
+        ["One platform", "Matters, contracts, spend and reporting on one system of record"],
         ...(inputs.upside
           ? ([[`${money(m.upsideSaving)} a year`, "less outside counsel spend from the capacity upside (an assumption)"]] as [string, string][])
           : []),
@@ -161,7 +160,8 @@ export function DeptCalculator({
       <Objectives items={objectives} label="What the MSO means for this department" />
 
       <SummaryBar cta={copy.detailsCta} href={detailsHref} scroll={detailsScroll}>
-        About <b className="font-semibold">{money(m.feeSaving)} a year</b> {copy.summary.base}
+        About <b className="font-semibold">{money(m.feeSaving)} a year</b> {copy.summary.base} {copy.summary.hours[0]}{" "}
+        <b className="font-semibold">{num(m.hoursFreed)}</b> {copy.summary.hours[1]} {copy.summary.transition}
         {inputs.upside ? (
           <>
             {" "}

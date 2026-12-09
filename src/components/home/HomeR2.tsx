@@ -516,7 +516,7 @@ export function Writing() {
   );
 }
 
-/** Network (Part 8): one operator, with the firm-only equity line. */
+/** Network (Part 8): one operator. */
 export function NetworkTeaser() {
   return (
     <Band id="network" tone="dark" label={network.eyebrow} className="scroll-mt-20">
@@ -525,7 +525,7 @@ export function NetworkTeaser() {
         <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} />
         <div>
           <div className="text-fg-mid text-lg leading-relaxed">
-            <NetworkIntro dark />
+            <NetworkIntro />
           </div>
           <ArrowLink href={network.link.href} className="mt-4 !text-[#a9bff3]">{network.link.label}</ArrowLink>
         </div>

@@ -396,7 +396,7 @@ function Network() {
     <Band id={network.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro dark />} />
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro />} />
         {/* The operator network (handoff 2026-11-22), converted to the dark band.
             Kept exactly as it is in both views (2026-12-03). */}
         <Flip className="mt-14">
@@ -412,17 +412,19 @@ function Network() {
 /**
  * 2026-12-03: the financial card (law firm figures from the estimate model)
  * and, for law firms, three value cards: the estimate's own "Lower operating
- * cost" and "Technology edge" text, and "Share in the network's growth". The
+ * cost" and "Technology edge" text, and the fee terms (member equity came off
+ * the public site on 2026-12-08). The
  * card's first button opens /services/estimate as a modal over this page,
  * prefilled with the typical firm. Departments see their card only.
  */
 function Financial() {
   const { audience } = useAudience();
   const [cost, tech] = estimate.objectives;
+  // 2026-12-08: no funding or upgrade promise, and no member equity; card 3 is the fee terms.
   const values: Objective[] = [
     { title: cost.title, question: cost.question },
-    { title: tech.title, question: tech.question, facts: [["Funded by Spaarke", "AI platform and migration"], ["Kept current", "Technology upgrades included at no extra charge"]] },
-    { title: valueCards.network.title, question: valueCards.network.body },
+    { title: tech.title, question: tech.question, facts: [["One platform", "AI, documents and operations on one system of record"]] },
+    { title: valueCards.terms.title, question: valueCards.terms.body },
   ];
   return (
     <Band id={financial.id} tone="light" style={WHITE}>

@@ -47,10 +47,13 @@ test("today versus with the MSO equals the model's output", () => {
 test("the card reads as the published copy for the default inputs", () => {
   const c = financialCard.firm;
   assert.equal(c.figure(f), "About $51k more profit per partner each year, from a lower fee alone.");
-  assert.equal(c.support(f), "$257k a year for the whole firm, and $1.96M over five years.");
+  assert.equal(
+    c.support(f),
+    "$257k a year for the whole firm once the work has moved, and $1.96M over five years, before transition costs.",
+  );
   assert.equal(
     c.caption(f),
-    "An illustrative firm with 5 partners, 7 other lawyers and $9M in revenue. Illustrative estimate based on representative assumptions, not a forecast.",
+    "An illustrative firm with 5 partners, 7 other lawyers and $9M in revenue. Illustrative estimate based on representative assumptions, not a forecast. Transition costs and funding arrangements are agreed in the business case.",
   );
   assert.deepEqual(
     f.table.map((r) => [r.today, r.mso]),
@@ -63,11 +66,13 @@ test("the card reads as the published copy for the default inputs", () => {
   );
   const [cost, capacity] = c.values(f);
   assert.match(cost.body, /starts 10% below .* \(illustrated at 3%\)/);
-  assert.match(capacity.body, /^About 170 hours per lawyer a year are freed\./);
+  assert.match(capacity.body, /^About 170 hours per lawyer a year are released\. That is capacity, not a saving/);
 });
 
-test("the card carries no equity figure", () => {
-  const equity = financialCard.firm.values(f)[2];
-  assert.equal(equity.title, "Equity in Spaarke.");
-  assert.doesNotMatch(equity.body, /[$%\d]/);
+test("the card carries no member equity and no funding promise (owner, 2026-12-08)", () => {
+  const values = financialCard.firm.values(f);
+  assert.equal(values[2].title, "Predictable cost.");
+  const text = [financialCard.firm.title, financialCard.firm.caption(f), financialCard.firm.support(f), ...values.map((v) => `${v.title} ${v.body}`)].join(" ");
+  assert.doesNotMatch(text, /equity|stake|own part|funded by|no upfront investment|no extra charge/i);
+  assert.match(financialCard.firm.caption(f), /Transition costs and funding arrangements are agreed in the business case\./);
 });
