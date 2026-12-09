@@ -111,6 +111,7 @@ export function ThreatResponse() {
         <Heading level={2} className="mt-5 text-balance">
           <span className="block">{title[0]}</span>
           <span className="text-fg-mid block">{title[1]}</span>
+          <span className="block text-[#2f55b8]">{title[2]}</span>
         </Heading>
         <p className="text-fg-mid mt-5 max-w-2xl text-[18px] leading-relaxed">{intro}</p>
       </div>

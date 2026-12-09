@@ -192,7 +192,8 @@ export type Response = {
 };
 
 export const threatResponse = {
-  title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
+  /** The third line is set in the brand blue (owner, 2026-12-09). */
+  title: ["Attorneys see AI as an existential threat.", "They are right.", "And Spaarke has the response."] as const,
   eyebrow: "Challenges facing the practice of law",
   intro: "Three converging forces are redefining the traditional economics of legal services.",
   threats: [
