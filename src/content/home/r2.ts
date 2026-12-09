@@ -160,18 +160,20 @@ export const whatIsSpaarke = {
  * src/content/mlo whyCare); Crosby $60M Series B (March 2026) plus Manifest
  * OS $60M Series A (April 2026).
  */
+/** Card titles are two lines (owner, 2026-12-09): the kicker, then the title. */
 export type Threat = {
   label: string;
+  kicker: string;
   title: string;
   stat: string;
   detail: string;
-  effect: string;
   sources: { label: string; url?: string }[];
 };
 /** Each response carries a small visual (owner, 2026-12-08): the estimate's margin, the hours given back, the structure. */
 export type ResponseVisual = "margin" | "hours" | "structure";
 export type Response = {
   label: string;
+  kicker: string;
   title: string;
   body: string;
   visual: ResponseVisual;
@@ -180,32 +182,33 @@ export type Response = {
 
 export const threatResponse = {
   title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
+  eyebrow: "Challenges facing the practice of law",
   intro: "Three converging forces are redefining the traditional economics of legal services.",
   threats: [
     {
       label: "Threat 1",
+      kicker: "Margin Compression",
       title: "Clients challenge the billable hour",
       stat: "87%",
       detail: "of general counsel favor value- or outcome-based pricing over hourly billing",
-      effect: "Margin compression",
       sources: [
         { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
       ],
     },
     {
       label: "Threat 2",
+      kicker: "Revenue Displacement",
       title: "Clients bring legal work in-house",
       stat: "64%",
       detail: "of in-house teams expect to rely less on outside counsel because of generative AI",
-      effect: "Revenue displacement",
       sources: [{ label: "ACC and Everlaw, 2025" }],
     },
     {
       label: "Threat 3",
+      kicker: "Competitive Disruption",
       title: "AI-native firms reset the economics",
       stat: "$120M",
       detail: "raised in two 2026 rounds by Crosby and Manifest, which deliver AI-enabled legal services",
-      effect: "Competitive disruption",
       sources: [
         { label: "Crosby, March 2026", url: "https://www.law360.com/pulse/articles/2460033" },
         { label: "Manifest, April 2026", url: "https://www.businesswire.com/news/home/20260427884891/en/" },
@@ -215,22 +218,25 @@ export const threatResponse = {
   responses: [
     {
       label: "Response 1",
-      title: "Change your cost of delivery.",
+      kicker: "Improved Efficiency",
+      title: "Fundamentally change your cost of delivery",
       body: "Lower unit costs. Greater pricing flexibility. Stronger profitability.",
       visual: "margin",
       link: { label: "Explore your firm’s economics", href: "#financial-opportunity" },
     },
     {
       label: "Response 2",
-      title: "Compete for the work that remains.",
-      body: "Faster delivery. Greater value. More competitive service economics.",
+      kicker: "New Revenue Opportunities",
+      title: "Deliver more value with less effort",
+      body: "Faster delivery. More competitive pricing. Greater capacity for high-value legal work.",
       visual: "hours",
       link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
     },
     {
       label: "Response 3",
-      title: "Operate like an AI-native firm.",
-      body: "Proprietary technology. Legal engineering. Dedicated operating resources.",
+      kicker: "New Law Firm Business Model",
+      title: "Technology-led “Services as Software”",
+      body: "The advantages of scale. Without surrendering your independence.",
       visual: "structure",
       link: { label: "Explore Managed Legal Operations", href: "/services" },
     },

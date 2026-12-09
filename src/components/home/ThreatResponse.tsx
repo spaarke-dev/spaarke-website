@@ -1,4 +1,4 @@
-import { Heading } from "@/components/primitives";
+import { Eyebrow, Heading } from "@/components/primitives";
 import { threatResponse, type Response, type Threat } from "@/content/home/r2";
 import { ResponseVisualFor } from "./ResponseVisuals";
 
@@ -19,16 +19,16 @@ function ThreatCard({ t }: { t: Threat }) {
       >
         {t.label}
       </span>
-      <h3 className="font-display text-fg mt-4 text-[22px] font-semibold leading-snug tracking-[-0.01em]">
-        {t.title}
+      <h3 className="font-display mt-4 text-[22px] leading-snug tracking-[-0.01em]">
+        <span className="text-fg block font-semibold">{t.kicker}</span>
+        <span className="text-fg-mid block font-medium">{t.title}</span>
       </h3>
       <hr className="border-line-strong my-5" />
       <p className="font-display text-[44px] font-medium leading-none tracking-[-0.02em] text-[#3d63c4]">
         {t.stat}
       </p>
       <p className="text-fg-mid mt-3 text-[16px] leading-relaxed">{t.detail}</p>
-      <div className="mt-auto flex flex-wrap items-end justify-between gap-x-4 gap-y-2 pt-5">
-        <span className={`${MONO} font-medium text-[#3d63c4]`}>{t.effect}</span>
+      <div className="mt-auto flex justify-end pt-5">
         <span className="text-fg-low text-[12px]">
           {t.sources.map((s, i) => (
             <span key={s.label}>
@@ -61,11 +61,12 @@ function ResponseCard({ r }: { r: Response }) {
       >
         {r.label}
       </span>
-      <h3 className="font-display mt-4 text-[22px] font-semibold leading-snug tracking-[-0.01em] text-[#2f55b8]">
-        {r.title}
+      <h3 className="font-display mt-4 text-[22px] leading-snug tracking-[-0.01em]">
+        <span className="block font-semibold text-[#2f55b8]">{r.kicker}</span>
+        <span className="text-fg-mid block font-medium">{r.title}</span>
       </h3>
       <p className="text-fg-mid mt-3 text-[16px] leading-relaxed">{r.body}</p>
-      <div className="mt-5 rounded-xl border border-[rgba(80,120,220,0.2)] bg-[rgba(255,255,255,0.65)] p-4">
+      <div className="mt-5 rounded-xl bg-white p-5 sm:p-6">
         <ResponseVisualFor visual={r.visual} />
       </div>
       <a
@@ -85,11 +86,12 @@ function ResponseCard({ r }: { r: Response }) {
 }
 
 export function ThreatResponse() {
-  const { title, intro, threats, responses } = threatResponse;
+  const { eyebrow, title, intro, threats, responses } = threatResponse;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-8">
       <div className="mb-4 lg:col-span-2 lg:row-start-1">
-        <Heading level={2} className="text-balance">
+        <Eyebrow>{eyebrow}</Eyebrow>
+        <Heading level={2} className="mt-5 text-balance">
           <span className="block">{title[0]}</span>
           <span className="text-fg-mid block">{title[1]}</span>
         </Heading>
