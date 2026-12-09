@@ -1,7 +1,7 @@
 # Task 030: Spec revision for Phase 3
 
 **Phase:** 3 - Intelligence
-**Status:** in review (drafted 2026-12-09, awaiting Ralph's approval)
+**Status:** completed (approved by Ralph 2026-12-09)
 **Estimated:** 3 hours
 **Dependencies:** 017 for the investor parts; Phase 2 exit gate for 034
 **Tags:** planning

@@ -55,6 +55,7 @@ export function InvestorLabWorkspace({
   disclosure,
   presets,
   reference,
+  startGuided,
   engagementName,
   ownContactId,
   title,
@@ -66,6 +67,8 @@ export function InvestorLabWorkspace({
   disclosure?: string;
   presets?: InvestorPreset[];
   reference?: InvestorReference;
+  /** Open the guided walkthrough on load (from Overview's link). */
+  startGuided?: boolean;
   engagementName: string;
   ownContactId: string;
   /** The page's title and lead: the title row also carries the save line. */
@@ -249,6 +252,7 @@ export function InvestorLabWorkspace({
         disclosure={disclosure}
         presets={presets}
         reference={reference}
+        startGuided={startGuided}
         view={labView}
         onViewChange={setLabView}
         onShareRequest={(s) => {

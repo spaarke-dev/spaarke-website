@@ -84,9 +84,10 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
         )}
         {shown.lab && (
           <PrimaryAction
-            href={INVESTOR_ROUTES.lab}
+            // Overview opens the lab in the guided walkthrough (FR-44); the nav's Scenario Lab opens it directly.
+            href={`${INVESTOR_ROUTES.lab}?guide=1`}
             title="Try the Scenario Lab"
-            text="The model behind the plan. Change the assumptions and see what follows."
+            text="Build a scenario step by step, then explore the model behind the plan."
           />
         )}
         {/* The informational view (FR-26) leaves out the actions that push the round. */}

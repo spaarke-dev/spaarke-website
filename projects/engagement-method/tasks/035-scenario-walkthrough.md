@@ -1,7 +1,7 @@
 # Task 035: Scenario Walkthrough
 
 **Phase:** 3 - Intelligence (investor first)
-**Status:** not-started
+**Status:** built (2026-12-09); awaiting Ralph's text approval and the Conservative and Aggressive presets
 **Estimated:** 3 to 4 days
 **Dependencies:** 030, 019; Ralph's Conservative and Aggressive presets in admin
 **Tags:** react, content, accessibility
@@ -54,3 +54,11 @@ investor should never have to enter every assumption.
 ## Notes
 
 - Keep it a guided path through the existing model: no second model, no new views, no AI of its own.
+
+## Outcome (2026-12-09)
+
+- `src/lib/scenario/levers.ts` (`network-size`, `central-budget`, the yearly launch limits shared with the lab's sliders) with five tests; `src/lib/scenario/headlines.ts` reads the eight headline figures from the engine, for the Walkthrough now and the assistant's answers in task 031.
+- `walkthrough-steps.ts` holds the draft text (for Ralph's approval, FR-10); `Walkthrough.tsx` is the component; the lab opens it from "Guided walkthrough" and from `?guide=1`, which Overview's "Try the Scenario Lab" now uses.
+- Verified locally with made-up test presets (kept in the scratchpad, never in git): all three starting points, nine questions, both results, 250 firms by Year 5 (a schedule that adds up exactly), Back, Keep the default, Skip, Leave (Stay, Discard, Keep), "Use this scenario" with the replace warning, and the lab showing the same 24-month financing afterwards; no overflow at 375 px; keyboard reachable; no console errors.
+- `engagement:check`: 91 checks and 34 scenario tests pass.
+- Open: Ralph approves the step text, and enters the `conservative` and `aggressive` presets (new Firm-MSOs, transferable spend, initial margin) in the assumption set. Until then those two show "Not yet available".

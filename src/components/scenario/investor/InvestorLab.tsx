@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import {
   INVESTOR_ENGINE_VERSION,
   INVESTOR_INTEGER_KEYS,
@@ -29,6 +29,7 @@ import {
   type PrintPage,
 } from "../chrome";
 import { InvestorResults, type InvestorReference } from "./Results";
+import { Walkthrough } from "./Walkthrough";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, type InvestorViewId } from "./views";
 
 /**
@@ -68,6 +69,8 @@ export type InvestorLabProps = {
   presets?: InvestorPreset[];
   /** Reference staffing and indirect lines for the central budget view. Hidden when absent. */
   reference?: InvestorReference;
+  /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
+  startGuided?: boolean;
 };
 
 const isInteger = (key: string) => (INVESTOR_INTEGER_KEYS as readonly string[]).includes(key);
@@ -86,7 +89,20 @@ export function InvestorLab({
   onViewChange,
   presets,
   reference,
+  startGuided = false,
 }: InvestorLabProps) {
+  const [guided, setGuided] = useState(startGuided && !readOnly);
+  const lab = useRef<HTMLDivElement | null>(null);
+  const endGuide = () => {
+    setGuided(false);
+    // Opened from Overview's link: drop "?guide=1" so a reload opens the lab itself.
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("guide")) {
+      url.searchParams.delete("guide");
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+    lab.current?.scrollIntoView({ block: "start" });
+  };
   const shown = useMemo(() => {
     const ids = allowed ?? [...INVESTOR_VIEW_IDS];
     return ids.map((id) => investorViews.find((v) => v.id === id)).filter((v) => v !== undefined);
@@ -141,7 +157,21 @@ export function InvestorLab({
     ]);
 
   return (
-    <div data-tone="light" className="bg-bg text-fg rounded-3xl p-4 md:p-6">
+    <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
+      {guided ? (
+        <Walkthrough
+          baseline={baseline}
+          presets={presets}
+          current={a}
+          onUse={(next) => {
+            onChange(next);
+            setPreset(null);
+            endGuide();
+          }}
+          onClose={endGuide}
+        />
+      ) : (
+      <>
       {current && (
         <ViewTitleMenu
           items={nav}
@@ -150,6 +180,16 @@ export function InvestorLab({
           description={current.description}
           actions={
             <>
+              {!readOnly && (
+                <button
+                  type="button"
+                  title="Build a scenario step by step, with each assumption explained"
+                  onClick={() => setGuided(true)}
+                  className={`${pill} ${pillAccent} px-4`}
+                >
+                  Guided walkthrough
+                </button>
+              )}
               {onShareRequest && !readOnly && (
                 <button
                   type="button"
@@ -226,6 +266,8 @@ export function InvestorLab({
           </div>
         </div>
       ) : null}
+      </>
+      )}
     </div>
   );
 }

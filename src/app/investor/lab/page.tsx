@@ -17,7 +17,8 @@ const LEAD_TEXT =
  * same authorize as the page; the staff-only dilution view is not here and
  * has no investor address.
  */
-export default async function InvestorScenarioLab() {
+export default async function InvestorScenarioLab({ searchParams }: { searchParams: Promise<{ guide?: string }> }) {
+  const guide = (await searchParams).guide === "1";
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
   const { view, actor, lab } = gate.ws;
@@ -35,6 +36,7 @@ export default async function InvestorScenarioLab() {
             disclosure={lab.disclosure}
             presets={lab.presets}
             reference={lab.reference}
+            startGuided={guide}
             engagementName={actor.engagement.name}
             ownContactId={actor.access.member.contactId}
           />

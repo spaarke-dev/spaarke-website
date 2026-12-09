@@ -1,3 +1,4 @@
+import { LAUNCH_MAX } from "@/lib/scenario/levers";
 import type { FieldSpec } from "../parts";
 import type { InvestorKey } from "@/lib/scenario/investor";
 
@@ -39,13 +40,13 @@ const budgetFields = [
   f("indirectShare", "Indirect expenses as a share of total", 0, 65, 1, "%"),
   f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
 ];
-// Wide enough for 500 member firms by Year 5 (Ralph, 2026-12-09); the engine runs that in a few milliseconds.
+// The same yearly limits as the levers: room for 500 member firms by Year 5 (Ralph, 2026-12-09).
 const launchFields = [
-  f("launches1", "New Firm-MSOs in Year 1", 0, 25),
-  f("launches2", "New Firm-MSOs in Year 2", 0, 50),
-  f("launches3", "New Firm-MSOs in Year 3", 0, 100),
-  f("launches4", "New Firm-MSOs in Year 4", 0, 150),
-  f("launches5", "New Firm-MSOs in Year 5", 0, 250),
+  f("launches1", "New Firm-MSOs in Year 1", 0, LAUNCH_MAX[0]),
+  f("launches2", "New Firm-MSOs in Year 2", 0, LAUNCH_MAX[1]),
+  f("launches3", "New Firm-MSOs in Year 3", 0, LAUNCH_MAX[2]),
+  f("launches4", "New Firm-MSOs in Year 4", 0, LAUNCH_MAX[3]),
+  f("launches5", "New Firm-MSOs in Year 5", 0, LAUNCH_MAX[4]),
 ];
 const fundingFields = [
   f("launchExpense", "Incremental launch expense per MSO", 0, 750, 25, "$K"),

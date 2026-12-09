@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | Phase 1 UAT (Ralph), then Phase 2 |
-| **Step** | waiting on Ralph |
-| **Status** | Phase 1 built (001 to 017); 91 checks and 32 scenario tests pass. |
-| **Next action** | Ralph closes the launch gates in notes/launch-gates.md: first a raise campaign in production (admin, New campaign, type Investor raise), then the sets uploaded under its short name, then the UAT script on the PR 296 preview. Merge only on Ralph's say-so. | Ralph: launch gates 1 to 9. |
+| **Task** | 035 - Scenario Walkthrough |
+| **Step** | built; waiting on Ralph |
+| **Status** | built and verified locally (2026-12-09); 91 checks and 34 scenario tests pass |
+| **Next action** | Ralph reviews the Walkthrough text on the preview and enters the Conservative and Aggressive presets (yearly launches, transferable spend, initial margin) in the assumption set. Next build task in the proposed order: 033 dashboard or 031 assistant answers (031 reuses levers.ts and headlines.ts). Phase 1 launch gates still Ralph's. |
 
 ## Done 2026-12-09
 

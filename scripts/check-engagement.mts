@@ -2941,7 +2941,13 @@ async function newContact(local: string) {
   assert.ok(/role="dialog"/.test(host) && /Share with colleagues/.test(host), "sharing is a confirmed step");
   assert.ok(!/\bviews=|extraViews/.test(host), "no per-person view settings, no extra views for investors");
   assert.ok(!/console\.|localStorage|sessionStorage/.test(host), "assumptions are never logged or kept in the browser");
-  assert.ok(/shown\.lab && \(\s*<PrimaryAction\s+href=\{INVESTOR_ROUTES\.lab\}/.test(src("app/investor/page.tsx")), "the overview offers the lab");
+  assert.ok(/shown\.lab && \(\s*<PrimaryAction[\s\S]{0,200}href=\{`\$\{INVESTOR_ROUTES\.lab\}\?guide=1`\}/.test(src("app/investor/page.tsx")), "the overview offers the lab, through the guided walkthrough");
+  // FR-44: the walkthrough reads figures from the engine and sets assumptions through the levers; it saves only through the lab's onChange.
+  const guide = src("components/scenario/investor/Walkthrough.tsx");
+  assert.ok(/from "@\/lib\/scenario\/headlines"/.test(guide) && /from "@\/lib\/scenario\/levers"/.test(guide), "the walkthrough uses the engine's headline figures and the levers");
+  assert.ok(!/fetch\(|console\.|localStorage|sessionStorage/.test(guide), "the walkthrough sends, logs and keeps nothing itself");
+  assert.ok(/onUse\(draft\)/.test(guide) && /replaces your current scenario/.test(guide), "the walkthrough hands its draft to the lab, warning before it replaces changes");
+  assert.ok(/startGuided=\{guide\}/.test(src("app/investor/lab/page.tsx")), "the lab opens the walkthrough from ?guide=1");
   assert.ok(/lab\?\.activationCase === "phased"/.test(src("app/investor/diligence/page.tsx")), "the diligence area discloses a phased activation case");
 
   // The dilution illustration: staff only, by import and by address.
