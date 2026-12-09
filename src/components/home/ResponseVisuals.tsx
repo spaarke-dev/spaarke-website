@@ -1,108 +1,220 @@
 import { ASSUMPTIONS, compute, DEFAULT_INPUTS } from "@/components/services/estimate/model";
 import { money, num, pct } from "@/components/services/estimate/format";
-import { cardFigures } from "@/components/mlo/card-figures";
 import type { ResponseVisual } from "@/content/home/r2";
 
 /**
- * Small visuals for the three responses (owner, 2026-12-08). Every figure is
- * computed from the MSO value estimate for the typical firm, the same model
- * as the financial card and the estimate itself, so the three never disagree.
- * The captions say what the figures are: an estimate and a planning figure,
- * not client results.
+ * The visuals in the three response cards, after the owner's mockups
+ * (2026-12-09). Every figure is computed from the MSO value estimate for the
+ * typical firm, the same model as the financial card and the estimate itself,
+ * so they never disagree. The captions say what the figures are: illustrative,
+ * not measured results.
  */
 
 const m = compute(DEFAULT_INPUTS);
+const BLUE = "#3d63c4";
+const DEEP = "#2f55b8";
+const CAPTION = "text-fg-mid text-[14px] leading-relaxed";
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+const word = (n: number) => WORDS[n] ?? String(n);
 /** Whole millions without decimals ("$9M"), as on the financial card. */
 const revenue = m.revenue % 1e6 === 0 ? `$${m.revenue / 1e6}M` : money(m.revenue);
-const FIRM = `a typical ${DEFAULT_INPUTS.partners}-partner, ${revenue} firm`;
-const BLUE = "#5078DC";
-const CAPTION = "text-fg-low mt-3 text-[12px] leading-snug";
 
-/** Response 1: profit per partner today and with Spaarke, on one scale from zero. */
+/** Response 1: profit per equity partner, today and with Spaarke. */
 function Margin() {
-  const rows = [
-    { label: "Today", value: m.ppp, color: "rgba(10,10,10,0.18)" },
-    { label: "With Spaarke", value: m.ppp2, color: BLUE },
-  ];
-  const max = Math.max(m.ppp, m.ppp2);
+  const gain = (m.ppp2 + -m.ppp) / m.ppp;
   return (
     <figure className="m-0">
-      <p className="font-mono-display text-fg-mid text-[11px] uppercase tracking-[0.14em]">Profit per partner</p>
-      <div className="mt-3 flex flex-col gap-2.5">
-        {rows.map((r) => (
-          <div key={r.label} className="grid grid-cols-[96px_1fr_auto] items-center gap-3">
-            <span className="text-fg-mid text-[13px]">{r.label}</span>
-            <span className="h-3 rounded-full bg-[rgba(80,120,220,0.12)]">
-              <span className="block h-full rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color }} />
-            </span>
-            <span className="text-fg text-[14px] font-semibold tabular-nums">{money(r.value)}</span>
-          </div>
-        ))}
-      </div>
-      <p className="text-fg mt-3 text-[14px]">
-        <span className="font-semibold text-[#2f55b8]">+{cardFigures().perPartner}</span> per partner · margin {pct(m.margin)} to{" "}
-        {pct(m.margin2)} · {money(m.feeSaving)} saved a year
+      <p className="font-mono-display text-fg-mid text-[12px] uppercase tracking-[0.14em]">
+        Annual profit per equity partner
       </p>
-      <figcaption className={CAPTION}>Estimate for {FIRM}.</figcaption>
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <div>
+          <p className="font-display text-fg-mid text-[34px] font-semibold leading-none tabular-nums">{money(m.ppp)}</p>
+          <p className="text-fg-mid mt-2 text-[15px]">Today</p>
+        </div>
+        <span aria-hidden="true" className="text-[32px] leading-none" style={{ color: BLUE }}>
+          →
+        </span>
+        <div className="text-right">
+          <p className="font-display text-[34px] font-semibold leading-none tabular-nums" style={{ color: DEEP }}>
+            {money(m.ppp2)}
+          </p>
+          <p className="text-fg-mid mt-2 text-[15px]">With Spaarke</p>
+        </div>
+      </div>
+      <hr className="border-line-strong my-5" />
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <p className="font-display text-[56px] font-medium leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
+          +{pct(gain, 1)}
+        </p>
+        <div>
+          <p className="text-fg text-[17px] font-semibold">More profit. Same revenue.</p>
+          <p className="text-fg-mid mt-1 text-[15px]">{money(m.feeSaving)} in modeled annual firm savings.</p>
+        </div>
+      </div>
+      <figcaption className={`${CAPTION} mt-4`}>
+        Illustrative {word(DEFAULT_INPUTS.partners)}-partner, {revenue} firm. Full-scope recurring economics before
+        transition costs.
+      </figcaption>
     </figure>
   );
 }
 
-/** Response 2: the share of a lawyer's working year given back. */
+/** The working days given back, as a calendar: one block a day, one row a week. */
+function Calendar({ days }: { days: number }) {
+  const cols = 5;
+  const rows = Math.ceil(days / cols);
+  const cell = { w: 34, h: 20, gx: 10, gy: 10 };
+  const x0 = 18;
+  const y0 = 50;
+  const width = x0 * 2 + cols * cell.w + (cols + -1) * cell.gx;
+  const height = y0 + rows * (cell.h + cell.gy) + 8;
+  const blocks = Array.from({ length: Math.ceil(days) }, (_, i) => ({
+    x: x0 + (i % cols) * (cell.w + cell.gx),
+    y: y0 + Math.floor(i / cols) * (cell.h + cell.gy),
+    w: cell.w * Math.min(1, days + -i),
+  }));
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" aria-hidden="true">
+      <rect x="1" y="14" width={width + -2} height={height + -15} rx="12" fill="#f4f6fb" stroke="#c9d3ec" strokeWidth="2" />
+      <path d={`M1 26a12 12 0 0 1 12-12h${width + -26}a12 12 0 0 1 12 12v12H1z`} fill="#3a5bb8" />
+      <rect x={width * 0.27} y="4" width="6" height="20" rx="3" fill="#8ea3dc" />
+      <rect x={width * 0.73 + -6} y="4" width="6" height="20" rx="3" fill="#8ea3dc" />
+      {blocks.map((b, i) => (
+        <rect key={i} x={b.x} y={b.y} width={b.w} height={cell.h} rx="4" fill="#5078DC" />
+      ))}
+    </svg>
+  );
+}
+
+/** Response 2: the hours given back to each lawyer, as working weeks. */
 function Hours() {
-  const share = ASSUMPTIONS.timeFreed;
+  const hours = m.hoursPerLawyerFreed;
+  const weeks = hours / 40;
   return (
     <figure className="m-0">
-      <p className="font-display text-[40px] font-medium leading-none tracking-[-0.02em] text-[#2f55b8]">
-        {num(m.hoursPerLawyerFreed)} hours
-      </p>
-      <p className="text-fg-mid mt-1.5 text-[14px]">given back to each lawyer a year, to price and deliver faster</p>
-      <div
-        role="img"
-        aria-label={`${pct(share)} of ${num(ASSUMPTIONS.hoursPerLawyer)} working hours`}
-        className="mt-4 flex h-3 overflow-hidden rounded-full bg-[rgba(10,10,10,0.12)]"
-      >
-        <span className="block h-full" style={{ width: `${share * 100}%`, background: BLUE }} />
+      <div className="grid grid-cols-[1fr_auto] items-center gap-5">
+        <div>
+          <p className="font-display text-[64px] font-semibold leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
+            {num(hours)}
+          </p>
+          <p className="text-fg mt-3 text-[20px] font-semibold">hours reclaimed.</p>
+          <p className="text-fg-mid mt-1 text-[15px]">Per lawyer, per year</p>
+        </div>
+        <div className="w-[140px] sm:w-[220px]">
+          <Calendar days={hours / 8} />
+        </div>
       </div>
-      <div className="text-fg-low mt-1.5 flex justify-between text-[12px] tabular-nums">
-        <span>{pct(share)} back</span>
-        <span>{num(ASSUMPTIONS.hoursPerLawyer)} working hours a year</span>
-      </div>
-      <figcaption className={CAPTION}>A planning figure for {FIRM}, to be measured in the pilot.</figcaption>
+      <hr className="border-line-strong my-5" />
+      <p className="text-fg text-[18px] font-semibold">Over {word(Math.floor(weeks))} working weeks.</p>
+      <p className={`${CAPTION} mt-2`}>More time for clients, complex legal work and business development.</p>
+      <figcaption className={`${CAPTION} mt-3`}>
+        Illustrative {pct(ASSUMPTIONS.timeFreed)} capacity improvement on {num(ASSUMPTIONS.hoursPerLawyer)} annual
+        working hours; equivalent to {weeks} forty-hour weeks. Not a measured result.
+      </figcaption>
     </figure>
   );
 }
 
-/** Response 3: the structure, as on the model panel: the firm, the MSO, and Spaarke running it. */
+const SPOKES = [
+  { title: "Technology & AI", sub: "Enterprise capabilities" },
+  { title: "Investment capital", sub: "Sustained innovation" },
+  { title: "Legal engineering", sub: "Intelligent processes" },
+  { title: "Managed operations", sub: "Specialist resources" },
+];
+
+function Spoke({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div className="relative z-10 flex flex-col justify-center rounded-xl border-2 border-[#c9d3ec] bg-[#f1f4fc] px-3 py-4 text-center sm:py-6">
+      <p className="font-display text-[16px] font-semibold leading-snug sm:text-[18px]" style={{ color: DEEP }}>
+        {title}
+      </p>
+      <p className="text-fg-mid mt-1 text-[13px] sm:text-[15px]">{sub}</p>
+    </div>
+  );
+}
+
+function Hub() {
+  return (
+    <div className="relative z-20 flex size-[150px] items-center justify-center rounded-full sm:size-[166px]">
+      <span aria-hidden="true" className="absolute -inset-2.5 rounded-full border-2 border-dashed border-[#9fb1e0]" />
+      <span
+        className="flex size-full flex-col items-center justify-center rounded-full px-4 text-center"
+        style={{ background: "#3a5bb8" }}
+      >
+        <span className="font-display text-[22px] font-semibold leading-tight text-white sm:text-[26px]">Your firm</span>
+        <span className="mt-1.5 text-[13px] leading-snug text-[rgba(255,255,255,0.9)] sm:text-[14px]">
+          Independent.
+          <br />
+          Lawyer-owned.
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** Response 3: the firm at the center, with what it gets around it. */
 function Structure() {
   return (
-    <figure className="m-0" aria-label="Your firm practices law; a dedicated MSO runs the agreed operations; Spaarke runs the MSO">
-      <div className="flex flex-col items-stretch gap-0 text-center">
-        <div className="border-line-strong rounded-xl border bg-white px-4 py-2.5">
-          <p className="text-fg text-[14px] font-semibold">Your law firm</p>
-          <p className="text-fg-mid text-[12px]">Lawyer-owned. Practices law.</p>
-        </div>
-        <Connector label="Fixed or per-unit fee" />
-        <div className="rounded-xl border border-[rgba(80,120,220,0.45)] bg-white px-4 py-2.5">
-          <p className="text-[14px] font-semibold text-[#2f55b8]">Dedicated MSO</p>
-          <p className="text-fg-mid text-[12px]">Runs the agreed business operations</p>
-        </div>
-        <Connector label="Runs the MSO" />
-        <div className="rounded-xl px-4 py-2.5" style={{ background: BLUE }}>
-          <p className="text-[14px] font-semibold text-white">Spaarke</p>
-          <p className="text-[12px] text-[rgba(255,255,255,0.86)]">Technology and AI · Legal engineering · Operating team</p>
+    <figure
+      className="m-0"
+      aria-label="Your firm, independent and lawyer-owned, at the center of technology and AI, investment capital, legal engineering and managed operations"
+    >
+      {/* Phones: the firm, then the four around it in a grid. */}
+      <div className="flex flex-col items-center gap-6 sm:hidden">
+        <Hub />
+        <div className="grid w-full grid-cols-2 gap-3">
+          {SPOKES.map((s) => (
+            <Spoke key={s.title} {...s} />
+          ))}
         </div>
       </div>
+      {/* Wider: the four at the corners, the firm in the middle, joined by lines. */}
+      <div className="relative hidden grid-cols-[1fr_0.3fr_1fr] grid-rows-[auto_190px_auto] sm:grid">
+        <svg
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          {[
+            [30, 18],
+            [70, 18],
+            [30, 82],
+            [70, 82],
+          ].map(([x, y]) => (
+            <line
+              key={`${x}-${y}`}
+              x1="50"
+              y1="50"
+              x2={x}
+              y2={y}
+              stroke="#9fb1e0"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+            />
+          ))}
+        </svg>
+        <div className="col-start-1 row-start-1 grid">
+          <Spoke {...SPOKES[0]} />
+        </div>
+        <div className="col-start-3 row-start-1 grid">
+          <Spoke {...SPOKES[1]} />
+        </div>
+        <div className="col-start-1 row-start-3 grid">
+          <Spoke {...SPOKES[2]} />
+        </div>
+        <div className="col-start-3 row-start-3 grid">
+          <Spoke {...SPOKES[3]} />
+        </div>
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+          <Hub />
+        </div>
+      </div>
+      <figcaption className="text-fg mt-6 text-center text-[15px] font-semibold">
+        Enterprise capabilities. Independent ownership.
+      </figcaption>
     </figure>
-  );
-}
-
-function Connector({ label }: { label: string }) {
-  return (
-    <div className="flex items-center justify-center gap-2 py-1.5" aria-hidden="true">
-      <span className="h-4 w-px bg-[rgba(80,120,220,0.55)]" />
-      <span className="text-fg-low text-[11px]">{label}</span>
-    </div>
   );
 }
 
