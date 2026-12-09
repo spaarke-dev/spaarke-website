@@ -145,12 +145,9 @@ const OPTIONS: { value: Audience; label: string }[] = [
  */
 export function AudienceSwitch({
   className,
-  size = "md",
   label = "View this page as",
 }: {
   className?: string;
-  /** "sm" is the compact header version. */
-  size?: "sm" | "md";
   label?: string;
 }) {
   const { audience, setAudience } = useAudience();
@@ -169,7 +166,8 @@ export function AudienceSwitch({
       role="radiogroup"
       aria-label={label}
       className={[
-        "border-line-strong inline-flex rounded-full border p-1",
+        // One compact size everywhere: header, menu and heroes (owner, 2026-12-08).
+        "border-line-strong inline-flex rounded-full border p-0.5",
         className,
       ]
         .filter(Boolean)
@@ -189,7 +187,7 @@ export function AudienceSwitch({
             tabIndex={active ? 0 : -1}
             onClick={() => setAudience(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`font-body rounded-full ${size === "sm" ? "px-3.5 py-1" : "px-4 py-1.5"} whitespace-nowrap text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82A5EB] ${
+            className={`font-body rounded-full px-3 py-1 whitespace-nowrap text-[12px] leading-4 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82A5EB] ${
               active ? "bg-[#5078DC] text-white" : "text-fg-mid hover:text-fg"
             }`}
           >
