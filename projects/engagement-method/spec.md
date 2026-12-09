@@ -204,19 +204,27 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 
 ### Functional Requirements: Phase 3, intelligence (outline)
 
-40. **FR-40 Assistant scenario answers.**
-    - The assistant can answer a what-if question by running the model, for example "What if there were 150 members?" or "What if the average service fee were $1.2M?".
-    - It changes one or a few named assumptions on a copy of the investor's scenario, runs the engine, and answers with the result, the assumptions it changed, and a note that the figures are illustrative.
-    - It does not move the lab's controls, change the investor's working copy, or navigate the page. The investor can choose to open the result in the lab.
-    - Every call goes through FR-04, with field and range checks. Out-of-range or unsupported questions get a plain refusal and a pointer to the lab. The model does no arithmetic.
-    - Scope stays modest: single questions against the existing engine, not multi-step scenario building (that is FR-44).
-    - Outside AI (ChatGPT, Claude) gets the same calculation only through the Spaarke connector (MCP), under the same checks and limits. Nothing is built into those products otherwise (Ralph, 2026-12-09).
+40. **FR-40 Assistant scenario answers, within a catalog.** Detail in `notes/what-if-catalog.md` (revised 2026-12-09).
+    - The assistant answers the what-if questions in the catalog, and only those: about 25 named levers (network size and pace, pricing, delivery economics, central costs and funding, portfolio, workflow, acquisition) plus the approach presets, current figures, the funding sensitivities and plain explanations. For example "What if we had 100 member firms?" or "What if the average service fee were $1.2M?".
+    - A lever maps one plain input to named assumptions by a tested rule (for example network size by Year N scales the launch schedule). One lever library serves the assistant, the connector and the Walkthrough (FR-44).
+    - The server applies at most two levers to a copy of the investor's scenario and runs the engine. The answer card, drawn from the engine's result, shows what changed and the headline figures before and after; the model writes only a short explanation, the illustrative line and the links. The model does no arithmetic.
+    - It never moves the lab's controls, saves, or navigates. "Open this in the Scenario Lab" opens the lab with the change as unsaved changes.
+    - Ambiguous questions get one clarifying question with a default. Out-of-range values say the range. Everything outside the catalog gets an approved redirect to the Scenario Lab (and the view that holds the assumption), the Walkthrough, the materials or Meet. Valuation, returns, ownership and terms always go to Meet.
+    - Every call goes through FR-04, is limited per investor, and logs counts and lever ids only.
+    - A question bank of about 80 questions (in-catalog, ambiguous, out of range, out of scope, adversarial) must pass in full before release; new questions are added from testing and feedback, and new levers only with their tests (Ralph, 2026-12-09: "we need guardrails and answers that direct the user back to the scenario tool and materials").
+    - Outside AI (ChatGPT, Claude) gets the same `what_if` tool only through the Spaarke connector (MCP), under the same levers, checks and limits. Nothing is built into those products otherwise (Ralph, 2026-12-09).
 41. **FR-41 Reviewed investor scenarios.** Personal, shared and Spaarke-reviewed versions. A reviewed scenario is not a forecast or commitment.
 42. **FR-42 Internal dashboard.**
     - Pipeline by stage and type, a review queue, next actions, missing approvals, meetings and open questions.
     - The assistant summarizes approved activity only.
 43. **FR-43 Agreement to project.** An approved transition plan becomes an implementation project record.
-44. **FR-44 Scenario Walkthrough.** A guided builder in the investor Scenario Lab that explains each element of the model, asks for one input at a time with its starting value and range, and shows its effect. It builds one law firm's example first, then the full business growth, and writes the same working copy as the lab (FR-12). Detail in task 030 (Ralph, 2026-12-09).
+44. **FR-44 Scenario Walkthrough.** Detail in `notes/walkthrough-design.md` (revised 2026-12-09).
+    - It starts with one question: Conservative, Base or Aggressive. Base is the approved baseline; the other two are presets in the approved assumption set, valued by Ralph in admin. Every later default comes from that choice.
+    - It then asks only the assumptions with a core effect on the model: five about one member firm (firm profile, transferable spend, initial discount, annual fee reduction, starting margin), then five about the business (member firms by Year 5, firm mix, activation ramp, central budget against plan, launch cost). About 40 assumptions are not asked and stay at the approach's values; they remain in the lab.
+    - Each question explains the assumption and why it matters, shows its default and range, and shows the effect on one headline figure. The investor can keep the default, go back, or skip to the result.
+    - Its explanations are approved text (FR-10). It has no AI of its own and uses the FR-40 lever library, so it does no arithmetic of its own.
+    - It works on a draft; finishing, or leaving and choosing to keep, writes the investor's working copy (FR-12) after a confirmation if that replaces earlier changes.
+    - Acceptance: an investor builds a complete scenario in about eleven questions without opening the lab's views, at 375 px and by keyboard.
 
 ### Non-Functional Requirements
 
@@ -290,6 +298,8 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Scenario Labs version | Which package? | v07 (Investor Lab v4, MLO Lab v3) replaces the earlier package (2026-12-08) | FR-11, FR-27, FR-32 |
 | Lab views | Turn views on or off per person? | No: same views for everyone in a program; dilution is Spaarke-only; law firm or corporate is set by the engagement; investors may get the MLO lab by a separate permission and link (2026-12-08) | FR-27, FR-32, FR-35 |
 | Navigation and addresses | As proposed? | Yes: Thesis is deck, overview and founder; `/investor`, `/member`, `/legal`; small footer instead of the site header (2026-12-08) | FR-13, FR-20, FR-22, FR-31 |
+| Assistant scope | How smart should Ask Spaarke be? | Defined what-if scenarios and anticipated questions only, never an AI front end to the whole model; guardrails and answers that point back to the lab and materials; the catalog grows from testing and feedback (2026-12-09) | FR-40 |
+| Walkthrough questions | What should it ask? | Explain each parameter and ask only those with a core effect, always with defaults; start with conservative, middle or aggressive; never ask for every assumption (2026-12-09) | FR-44 |
 
 ## Assumptions
 
@@ -307,6 +317,12 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - [ ] The qualification fields and rules for prospects. Blocks: Phase 2 tasks.
 - [ ] Which diligence materials, and their approval. Blocks: Phase 1 UAT content, not code.
 - [ ] Which activation case (immediate, as in v06, or phased) the approved investor set uses. Blocks: the diligence disclosure text and the deck's figures, not code.
+- [ ] Is one member firm one Firm-MSO, for questions like "100 member firms"? Blocks: the `network-size` lever's wording.
+- [ ] The lab caps new Firm-MSOs per year (Year 5 at 60), so about 146 by Year 5 is the most the current schedule shape reaches; "150 by Year 5" is out of range. Widen the lab's launch ranges, or keep them? Blocks: the `network-size` range.
+- [ ] Should the firm mix (small, mid-sized, larger) drive the five-year network, or stay a portfolio illustration? Driving the network is an engine change. Blocks: Walkthrough question 7.
+- [ ] Firm profiles for Walkthrough question 1: the Services page's typical firms, or new ones in the assumption set? Blocks: question 1.
+- [ ] The fields that differ between the Conservative, Base and Aggressive presets, and their values (set in admin, never in code). Blocks: the Walkthrough start and the approach answers.
+- [ ] FR-41 (reviewed scenarios) and FR-42 (internal dashboard) detail: a short interview before tasks 032 and 033 start. Blocks: those tasks only.
 
 ---
 

@@ -352,9 +352,9 @@ export function AssumptionsTable({ fields, value }: { fields: PanelField[]; valu
 export type PrintPage = { key: string; title: string; body: ReactNode };
 export type PdfChoice = { all: boolean; assumptions: boolean };
 
-/** Letter, portrait, 12 mm margins: the printable area in CSS pixels, with a little room to spare. */
-const PAGE_W = 725;
-const PAGE_H = 960;
+/** Letter, portrait, printed edge to edge (the page keeps its own white margin): the sheet in CSS pixels, with a little room to spare. */
+const PAGE_W = 816;
+const PAGE_H = 1040;
 /** The width the pages are laid out at before they are scaled to the page. */
 const LAYOUT_W = 1000;
 
@@ -365,10 +365,10 @@ const LAYOUT_W = 1000;
  */
 function PrintPack({ pages, version, notes, stamp }: { pages: PrintPage[]; version: string; notes: string[]; stamp: string }) {
   return createPortal(
-    <div data-print-pack data-tone="light" className="bg-bg text-fg" style={{ position: "fixed", left: -20000, top: 0, width: LAYOUT_W }}>
+    <div data-print-pack data-tone="light" className="text-fg bg-white" style={{ position: "fixed", left: -20000, top: 0, width: LAYOUT_W }}>
       {pages.map((p) => (
         // A fixed width, so scaling a page down never lets it reflow wider (and its charts taller).
-        <section key={p.key} data-print-page className="box-border bg-white p-6" style={{ width: LAYOUT_W }}>
+        <section key={p.key} data-print-page className="box-border bg-white px-12 py-11" style={{ width: LAYOUT_W }}>
           <div className="mb-4 border-b border-black/15 pb-3">
             <p className="text-[12px] tracking-[0.08em] text-[#3d63c4] uppercase">Spaarke · Scenario Lab</p>
             <p className="text-[22px] font-semibold">{p.title}</p>
@@ -403,9 +403,12 @@ function printPack(pack: HTMLElement, fileTitle: string, done: () => void) {
     page.style.zoom = String(Math.floor(zoom * 0.99 * 1000) / 1000);
   }
   const style = document.createElement("style");
-  style.textContent = `@page{size:letter portrait;margin:12mm}
-@media print{body>*:not([data-print-pack]){display:none!important}
-[data-print-pack]{position:static!important;width:${LAYOUT_W}px!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  // No page margin: the report fills the sheet on white, and the browser adds no address or date lines.
+  style.textContent = `@page{size:letter portrait;margin:0}
+@media print{html,body{background:#fff!important;margin:0!important;padding:0!important}
+body>*:not([data-print-pack]){display:none!important}
+[data-print-pack]{position:static!important;width:auto!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[data-print-page]{margin:0 auto}
 [data-print-pack] .print\\:hidden{display:none!important}
 [data-print-page]{break-after:page}[data-print-page]:last-child{break-after:auto}}`;
   document.head.appendChild(style);

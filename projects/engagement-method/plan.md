@@ -73,14 +73,14 @@ From [spec.md](spec.md) (approved 2026-12-08). Four phases, each with an exit ga
 
 | Deliverable | Tasks | Spec |
 |---|---|---|
-| Spec revision for Phase 3 | 030 | FR-40 to FR-43 |
+| Spec revision for Phase 3 | 030 | FR-40 to FR-44 |
 | Assistant scenario answers | 031 | FR-40 |
 | Reviewed investor scenarios | 032 | FR-41 |
 | Internal dashboard | 033 | FR-42 |
 | Agreement to project | 034 | FR-43 |
 | Scenario Walkthrough | 035 | FR-44 |
 
-Proposed order (2026-12-09, after Ralph put the investor parts first): the investor parts (030, 033, 035, 032, 031) go ahead of Phase 2; 034 waits for Phase 2.
+Proposed order (2026-12-09, after Ralph put the investor parts first): the investor parts (030, 033, 035, 032, 031) go ahead of Phase 2; 034 waits for Phase 2. 035 builds the lever library that 031 reuses (`notes/what-if-catalog.md`).
 
 **Exit gate:** an auditable end-to-end workflow.
 

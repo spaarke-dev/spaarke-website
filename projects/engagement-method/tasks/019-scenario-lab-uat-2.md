@@ -41,3 +41,4 @@ Ralph's second round of lab feedback (2026-12-09, after reviewing task 018 on th
 - "Use your own AI" is hidden by one switch (`OWN_AI_LINK` in investor-workspace.ts); its page and the connector stay.
 - The pane opens on the Overview on a wide screen each time it loads; other views keep the visitor's choice.
 - 91 checks pass; no console errors on the lab.
+- Follow-up (2026-12-09): the PDF prints edge to edge on white (no page margin, so no browser address or date lines), each page scaled to the Letter sheet; verified at 22 pages, the largest 807 x 1031 px of 816 x 1056 px.

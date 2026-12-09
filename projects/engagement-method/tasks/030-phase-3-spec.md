@@ -1,9 +1,9 @@
 # Task 030: Spec revision for Phase 3
 
 **Phase:** 3 - Intelligence
-**Status:** not-started
+**Status:** in review (drafted 2026-12-09, awaiting Ralph's approval)
 **Estimated:** 3 hours
-**Dependencies:** Phase 2 exit gate
+**Dependencies:** 017 for the investor parts; Phase 2 exit gate for 034
 **Tags:** planning
 
 ## Goal
@@ -12,12 +12,19 @@ The spec's Phase 3 requirements are detailed.
 
 ## Steps
 
-1. Interview Ralph per design-to-spec.
+1. Interview Ralph per design-to-spec. Done for FR-40 and FR-44 (2026-12-09).
+2. Write the what-if catalog and guardrails (`notes/what-if-catalog.md`). Done.
+3. Write the Walkthrough design (`notes/walkthrough-design.md`). Done.
+4. Revise FR-40 and FR-44 in the spec, with the owner clarifications and open questions. Done.
+5. Detail tasks 031 and 035. Done.
+6. Ralph answers the open questions in the spec and approves.
+7. A short interview for FR-41 and FR-42 before tasks 032 and 033.
 
 ## Expected Outputs
 
 - `spec.md`
-- tasks 031 to 034
+- `notes/what-if-catalog.md`, `notes/walkthrough-design.md`
+- tasks 031 to 035
 
 ## Acceptance Criteria
 
