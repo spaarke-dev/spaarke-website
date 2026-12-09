@@ -68,7 +68,7 @@ export function InvestorAssistant({ view, shown }: { view: InvestorView; shown: 
   if (!hasAssistant(shown)) return null;
   return (
     <div className="contents" id="ask">
-      <AiPane title={shown.chat ? "Ask Spaarke AI" : "Ask your own AI"}>
+      <AiPane title={shown.chat ? "Ask Spaarke" : "Ask your own AI"}>
         {shown.chat ? <ChatPanel questions={view.questions} variant="pane" /> : <OwnAi view={view} inPane />}
       </AiPane>
     </div>

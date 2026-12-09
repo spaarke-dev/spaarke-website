@@ -6,7 +6,7 @@ import { isAudience } from "@/components/services/audience-types";
 export const dynamic = "force-dynamic";
 
 const description =
-  "Spaarke delivers managed legal operations on its Legal Operations Intelligence platform: everything other than the lawyering, for law firms and corporate legal departments, in the AI platform your organization chooses.";
+  "Spaarke delivers managed legal operations on its Legal Operations Intelligence platform: the agreed business operations behind legal work, for law firms and corporate legal departments, in the AI platform your organization chooses.";
 
 export const metadata: Metadata = {
   title: { absolute: "Spaarke: Legal Operations Intelligence and managed legal operations" },

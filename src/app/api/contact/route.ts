@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { validateContactForm, type ContactFormData } from "@/lib/contact";
+import { cleanAudience, cleanEntry, qualificationOf, validateContactForm, type ContactFormData } from "@/lib/contact";
 import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { saveContactSubmission } from "@/lib/storage";
@@ -40,6 +40,11 @@ export async function POST(request: NextRequest) {
       reason: (body.reason ?? "").trim() || undefined,
       message: (body.message ?? "").trim(),
       hp: (body.hp ?? "").trim() || undefined,
+      // Audience and entry context (website strategy revision, 2026-12-08).
+      audience: cleanAudience(body.audience),
+      entryCta: cleanEntry(body.entryCta),
+      entryPage: cleanEntry(body.entryPage),
+    entryNode: cleanEntry(body.entryNode),
     };
     const attribution = body.attribution ?? null;
 
@@ -146,6 +151,11 @@ export async function POST(request: NextRequest) {
       stored: String(stored),
       emailed: String(emailed),
       reason: data.reason ?? "none",
+      audience: data.audience ?? "",
+      entry_cta: data.entryCta ?? "",
+      entry_page: data.entryPage ?? "",
+      entry_node: data.entryNode ?? "",
+      qualification: qualificationOf(data.reason),
       entry_referrer: attribution?.entry_referrer ?? "",
       ai_source: attribution?.ai_source ?? "",
     });

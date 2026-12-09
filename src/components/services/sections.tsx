@@ -14,7 +14,6 @@ import {
   hero,
   network,
   orderedStats,
-  structure,
   whatIsMlo,
   whyNow,
 } from "@/app/services/content";
@@ -25,25 +24,29 @@ import {
   ESTIMATE_NOTE,
   mloModel,
   mloNetwork,
+  serviceModel,
   solves,
   solveSteps,
+  transition,
   valueCards,
   whatIsMlo as mloDefinition,
   whatSpaarkeDoes,
   whyMloNow,
 } from "@/content/mlo";
 import { whatIsSpaarke } from "@/content/home/r2";
-import { ModelBody, NetworkIntro, SolvesTable } from "@/components/mlo/sections";
+import { ModelBody, NetworkIntro } from "@/components/mlo/sections";
+import { ServiceModel } from "@/components/mlo/ServiceModel";
+import { TransitionTracks } from "@/components/mlo/TransitionTracks";
+import { DEPT_DEFAULT_INPUTS } from "./estimate/dept-model";
 import { FinancialCard } from "@/components/mlo/FinancialCard";
 import { Objectives, type Objective } from "./estimate/parts";
 import { DEFAULT_INPUTS } from "./estimate/model";
 import { HeroMedia } from "./HeroMedia";
 import { ClosingWordmark } from "@/components/ClosingWordmark";
 import { StatTile } from "./StatTile";
-import { StructureDiagram } from "./StructureDiagram";
 import { OperatorNetwork } from "./OperatorNetwork";
 import { Phases } from "./Phases";
-import { estimateHref } from "./estimate/query";
+import { deptEstimateHref, estimateHref } from "./estimate/query";
 
 /**
  * The /services page body. Everything below the site header is client-side
@@ -184,15 +187,15 @@ function Hero({ clip }: { clip: number | null }) {
         {/* Top-aligned at --spacing-hero-top, like the Platform and Why Spaarke heroes. */}
         <div className="max-w-3xl pb-[clamp(56px,9vh,110px)] pt-[var(--spacing-hero-top)]">
           <Eyebrow>{hero.eyebrow}</Eyebrow>
-          {/* Title type matches the Platform hero; the subhead uses the home hero's Lede. */}
+          {/* Title size matches the Platform hero (owner, 2026-12-08); three set lines. */}
           <h1
             className="font-display text-fg mt-6"
-            style={{ fontSize: "clamp(56px, 7vw, 112px)", lineHeight: 0.98, letterSpacing: "-0.025em", fontWeight: 600 }}
+            style={{ fontSize: "clamp(42px, 4.6vw, 76px)", lineHeight: 1.02, letterSpacing: "-0.025em", fontWeight: 600 }}
           >
             <Flip as="span" className="block">
-              {hero.headline[audience][0]}
-              <br />
-              <span className="text-fg-mid">{hero.headline[audience][1]}</span>
+              <span className="block">{hero.headline[audience][0]}</span>
+              <span className="text-fg-mid block">{hero.headline[audience][1]}</span>
+              <span className="text-fg-mid block">{hero.headline[audience][2]}</span>
             </Flip>
           </h1>
           <Flip className="mt-8 max-w-xl">
@@ -296,7 +299,8 @@ function Solves() {
   return (
     <Band id={solves.id} tone="light" style={CREAM}>
       <Shell>
-        <SectionHead eyebrow={solves.eyebrow.services} title={solves.title} />
+        <SectionHead eyebrow={solves.eyebrow.services} title={serviceModel.title} />
+        <ServiceModel>
         <Flip as="ol" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
           {solveSteps[audience].map((st, i) => (
             <li key={st.title} className="border-line-strong flex flex-col gap-3 rounded-2xl border bg-white p-6">
@@ -323,7 +327,7 @@ function Solves() {
             </li>
           ))}
         </Flip>
-        <SolvesTable />
+        </ServiceModel>
       </Shell>
     </Band>
   );
@@ -347,7 +351,7 @@ function Model() {
           title={<Flip as="span">{mloModel.title[audience]}</Flip>}
           intro={<Flip as="span">{mloModel.sub[audience]}</Flip>}
         />
-        <ModelBody placement="services" diagram={<StructureDiagram title={audience === "firm" ? structure.diagramTitle : undefined} />} />
+        <ModelBody />
         {SHOW_BENEFITS ? <Benefits /> : null}
       </Shell>
     </Band>
@@ -396,7 +400,7 @@ function Network() {
     <Band id={network.id} tone="dark">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: GLOW }} />
       <Shell className="relative">
-        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro dark />} />
+        <SectionHead eyebrow={network.eyebrow} title={mloNetwork.title} intro={<NetworkIntro />} />
         {/* The operator network (handoff 2026-11-22), converted to the dark band.
             Kept exactly as it is in both views (2026-12-03). */}
         <Flip className="mt-14">
@@ -412,25 +416,27 @@ function Network() {
 /**
  * 2026-12-03: the financial card (law firm figures from the estimate model)
  * and, for law firms, three value cards: the estimate's own "Lower operating
- * cost" and "Technology edge" text, and "Share in the network's growth". The
+ * cost" and "Technology edge" text, and the fee terms (member equity came off
+ * the public site on 2026-12-08). The
  * card's first button opens /services/estimate as a modal over this page,
  * prefilled with the typical firm. Departments see their card only.
  */
 function Financial() {
   const { audience } = useAudience();
   const [cost, tech] = estimate.objectives;
+  // 2026-12-08: no funding or upgrade promise, and no member equity; card 3 is the fee terms.
   const values: Objective[] = [
     { title: cost.title, question: cost.question },
-    { title: tech.title, question: tech.question, facts: [["Funded by Spaarke", "AI platform and migration"], ["Kept current", "Technology upgrades included at no extra charge"]] },
-    { title: valueCards.network.title, question: valueCards.network.body },
+    { title: tech.title, question: tech.question, facts: [["One platform", "AI, documents and operations on one system of record"]] },
+    { title: valueCards.terms.title, question: valueCards.terms.body },
   ];
   return (
     <Band id={financial.id} tone="light" style={WHITE}>
       <Shell>
         <FinancialCard
-          estimate={(label) => (
+          estimate={(label, who) => (
             <Link
-              href={estimateHref(DEFAULT_INPUTS)}
+              href={who === "corporate" ? deptEstimateHref(DEPT_DEFAULT_INPUTS) : estimateHref(DEFAULT_INPUTS)}
               scroll={false}
               className="border-line-strong text-fg group inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-medium transition-all hover:border-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] motion-safe:hover:scale-[1.02]"
             >
@@ -523,14 +529,16 @@ function Approach() {
       <Shell>
         <SectionHead
           eyebrowClassName="text-[rgba(10,10,10,0.72)]!"
-          eyebrow={approach.eyebrow}
-          title={approach.title.split(". ").map((t, i, all) => (
-            <span key={t} className="block">
-              {i < all.length - 1 ? `${t}.` : t}
-            </span>
-          ))}
+          eyebrow={transition.eyebrow}
+          title={<Flip as="span">{transition.title[audience]}</Flip>}
+          intro={<Flip as="span">{transition.intro[audience]}</Flip>}
         />
-        <div className="mt-16">
+        <div className="mt-12">
+          <TransitionTracks />
+        </div>
+        {/* The earlier hook, now second (revision brief, page 11). */}
+        <h3 className="font-display text-fg mt-16 text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.01em]">{approach.title}</h3>
+        <div className="mt-8">
           <Phases />
         </div>
         <div className="mt-12 max-w-2xl">

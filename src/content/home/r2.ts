@@ -100,8 +100,21 @@ export const homeHero = {
   /** The lead and detail are not shown on the home page since 2026-11-30;
    *  kept to reuse elsewhere. */
   lead: "A unified platform that delivers managed legal operations and AI-native technology.",
+  /** Three ways in, each to a section of the page; no set journey (brief, page 3). */
+  choices: {
+    firm: [
+      { label: "Explore your economics", href: "#financial-opportunity" },
+      { label: "See how MLO works", href: "#model" },
+      { label: "What changes for my firm?", href: "#how-it-works" },
+    ],
+    corporate: [
+      { label: "Explore capacity and budget", href: "#financial-opportunity" },
+      { label: "See how MLO works", href: "#model" },
+      { label: "What changes for my team?", href: "#how-it-works" },
+    ],
+  } satisfies ByAudience<{ label: string; href: string }[]>,
   detail: {
-    firm: "Spaarke runs everything other than the lawyering, from intake and matters to billing, documents and AI, so your lawyers spend their time on clients and the law.",
+    firm: "Spaarke manages the business operations your firm agrees to move, from intake and matters to billing, documents and AI, so your lawyers spend their time on clients and the law.",
     corporate:
       "Spaarke runs the operations behind your legal team, from intake and matters to spend, contracts and reporting, with the measures the business expects from every other function.",
   } satisfies ByAudience<string>,
@@ -117,7 +130,7 @@ export const whatIsSpaarke = {
   id: "what-is-spaarke",
   eyebrow: "What is Spaarke",
   title: {
-    firm: "Spaarke runs everything in your firm except the lawyering.",
+    firm: "Spaarke manages the business operations your firm agrees to move.",
     corporate: "Spaarke runs the operations around your legal team.",
   } satisfies ByAudience<string>,
   body: {
@@ -129,7 +142,7 @@ export const whatIsSpaarke = {
     firm: [
       "Lower cost per unit of work, at a fixed or per-unit price.",
       "Larger-firm technology and AI, with no upfront technology implementation, under a long-term service agreement.",
-      "A lawyer-owned firm, with equity in Spaarke based on your contribution.",
+      "A firm that stays lawyer-owned, with partners back on the practice.",
     ],
     corporate: [
       "Routine legal work the business can handle itself, within rules legal sets.",
@@ -137,6 +150,80 @@ export const whatIsSpaarke = {
       "One record of legal work that the business can see.",
     ],
   } satisfies ByAudience<string[]>,
+};
+
+/**
+ * Threat and response (owner, 2026-12-08). Law firm view of the "What is
+ * Spaarke" section: three threats on the left, Spaarke's response to each on
+ * the right. Figures checked 2026-12-08: KPMG General Counsel Outlook (nearly
+ * 500 GCs, reported by Non-Billable); ACC and Everlaw, 2025 (also in
+ * src/content/mlo whyCare); Crosby $60M Series B (March 2026) plus Manifest
+ * OS $60M Series A (April 2026).
+ */
+export type Threat = {
+  label: string;
+  title: string;
+  stat: string;
+  detail: string;
+  effect: string;
+  sources: { label: string; url?: string }[];
+};
+export type Response = { label: string; title: string; body: string; link: { label: string; href: string } };
+
+export const threatResponse = {
+  title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
+  intro: "Three converging forces are redefining the traditional economics of legal services.",
+  threats: [
+    {
+      label: "Threat 1",
+      title: "Clients challenge the billable hour",
+      stat: "87%",
+      detail: "of general counsel favor value- or outcome-based pricing over hourly billing",
+      effect: "Margin compression",
+      sources: [
+        { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
+      ],
+    },
+    {
+      label: "Threat 2",
+      title: "Clients bring legal work in-house",
+      stat: "64%",
+      detail: "of in-house teams expect to rely less on outside counsel because of generative AI",
+      effect: "Revenue displacement",
+      sources: [{ label: "ACC and Everlaw, 2025" }],
+    },
+    {
+      label: "Threat 3",
+      title: "AI-native firms reset the economics",
+      stat: "$120M",
+      detail: "raised in two 2026 rounds by Crosby and Manifest, which deliver AI-enabled legal services",
+      effect: "Competitive disruption",
+      sources: [
+        { label: "Crosby, March 2026", url: "https://www.law360.com/pulse/articles/2460033" },
+        { label: "Manifest, April 2026", url: "https://www.businesswire.com/news/home/20260427884891/en/" },
+      ],
+    },
+  ] satisfies Threat[],
+  responses: [
+    {
+      label: "Response 1",
+      title: "Change your cost of delivery.",
+      body: "Lower unit costs. Greater pricing flexibility. Stronger profitability.",
+      link: { label: "Explore your firm’s economics", href: "#financial-opportunity" },
+    },
+    {
+      label: "Response 2",
+      title: "Compete for the work that remains.",
+      body: "Faster delivery. Greater value. More competitive service economics.",
+      link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
+    },
+    {
+      label: "Response 3",
+      title: "Operate like an AI-native firm.",
+      body: "Proprietary technology. Legal engineering. Dedicated operating resources.",
+      link: { label: "Explore Managed Legal Operations", href: "/services" },
+    },
+  ] satisfies Response[],
 };
 
 /**
@@ -177,8 +264,8 @@ export const model = {
       title: "Let Spaarke run it",
       /** Corporate: no dedicated-entity statement (2026-12-03). */
       body: {
-        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, with no upfront investment.",
-        corporate: "Managed legal operations at a fixed or per-unit price, with no upfront investment.",
+        firm: "Managed legal operations through a dedicated MSO, at a fixed or per-unit price, under a long-term service agreement.",
+        corporate: "Managed legal operations at a fixed or per-unit price, under a long-term service agreement.",
       },
       link: { label: "See Managed Legal Operations", href: "/services" },
       primary: true,

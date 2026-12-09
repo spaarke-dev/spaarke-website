@@ -20,7 +20,7 @@
  * copy, function labels and FAQ answers is still to come. Run `npm run voice:lint -- src/app/services/content.ts`.
  */
 import type { ByAudience } from "@/components/services/audience-types";
-import { whyCare } from "@/content/mlo";
+import { TRANSITION_TERMS, whyCare } from "@/content/mlo";
 
 /** Owner decisions 2026-11-21: conversations and numbers go to booking; assessments to the contact form with the MLO reason preselected. */
 export const ctas = {
@@ -39,11 +39,11 @@ const HERO_MEDIA = "https://stspaarkewebsite.blob.core.windows.net/videos/servic
 export const hero = {
   /** Managed Operations page instructions, 2026-12-03. */
   eyebrow: "Legal Operations Intelligence · Managed Legal Operations",
-  /** Two lines; the second is set in the lighter color. */
+  /** Three lines (owner, 2026-12-08); the first is dark, the rest in the lighter color. */
   headline: {
-    firm: ["Practice law.", "We’ll run the operations."],
-    corporate: ["Legal that moves", "at the speed of business."],
-  } satisfies ByAudience<[string, string]>,
+    firm: ["Practice law.", "We’ll run the", "operations."],
+    corporate: ["Legal that moves", "at the speed of", "business."],
+  } satisfies ByAudience<[string, string, string]>,
   subhead: {
     firm: "Spaarke is the technology-led managed legal operations partner for law firms: the platform, the people and the process behind your practice, through a dedicated MSO.",
     corporate:
@@ -143,7 +143,7 @@ export const whatIsMlo = {
       { title: "Technology that keeps pace", body: "AI and legal technology you could not justify building or integrating alone." },
       { title: "Lawyers back on the practice", body: "Partners stop running the business and concentrate on clients and legal work." },
       { title: "Room to grow", body: "Add capacity, practices or offices without rebuilding the back office each time." },
-      { title: "Lasting value", body: "A way for the firm to build long-term value in how it operates, beyond annual partner draws." },
+      { title: "Predictable cost", body: "A fixed or per-unit fee agreed in advance, in place of uneven technology and staffing spend." },
     ],
     corporate: [
       { title: "Lower cost per matter", body: "Run legal operations, contracts and matter management at a lower unit cost." },
@@ -191,9 +191,10 @@ export interface StructureBlock {
 /**
  * Securities counsel must approve the SHARES IN group and the "Share in
  * network value" arrow before launch (diagram spec 2026-11-22, section 5).
- * false hides both.
+ * false hides both. Off since 2026-12-08: the owner took member equity off
+ * the public site; it belongs in the private engagement.
  */
-export const SHOW_NETWORK_VALUE = true;
+export const SHOW_NETWORK_VALUE = false;
 
 /**
  * "What is Managed Legal Operations" diagram. Built from the structure visual
@@ -412,36 +413,40 @@ const firmStats: WhyNowStat[] = [
     caption: "of attorneys at law firms use AI at least once a week, a sharp increase from the year before.",
     chart: "waffle",
     value: 7,
-    source: { name: "Law360 Pulse, 2026 AI Survey", url: "https://www.law360.com/legalindustry/articles/2454764", date: "March 2026" },
+    source: { name: "Law360 Pulse, 2026 AI Survey", url: "https://www.law360.com/pulse/articles/2454764/the-2026-ai-survey", date: "March 2026" },
   },
   {
     id: "fee-pressure",
     theme: "Pressure on effort-based fees",
-    title: { firm: "Nine in ten legal departments expect AI-related rate cuts from their firms.", corporate: "" },
+    title: { firm: "Nine in ten in-house teams expect or are negotiating AI-related rate cuts.", corporate: "" },
     figure: "92%",
-    caption: "of legal departments expect AI-related rate cuts from their firms.",
+    caption: "of in-house legal teams expect or are negotiating AI-related rate cuts from outside counsel.",
     chart: "donut",
     value: 92,
-    source: { name: "Axiom survey (vendor-sourced)", url: "https://www.llms-for-lawyers.com/practice-areas/ai-for-in-house-counsel/" },
+    source: {
+      name: "Axiom, 2026 In-House Legal AI Report (vendor survey)",
+      url: "https://www.axiomlaw.com/resources/press-releases/legal-ai-is-everywhere-but-only-7-of-legal-teams-have-made-it-work",
+      date: "July 2026",
+    },
   },
   {
     id: "insourcing",
     theme: "Work moving back in-house",
-    title: { firm: "Legal departments are keeping or cutting what they spend on outside counsel.", corporate: "" },
     /**
-     * Survey of 135 corporate law departments: 58% expected to increase
-     * outside counsel spend last year, 37% this year. The columns show the
-     * rest, who expect to keep it level or reduce it.
+     * 2026-12-08: checked at the primary source (Harbor, with CLOC; 135 law
+     * departments). The 63% shown before was 100 minus 37 and is not in the
+     * survey, so the columns now show the two figures the survey reports.
      */
-    caption: "63% of legal departments expect to keep level or reduce outside counsel spend.",
+    title: { firm: "Fewer legal departments plan to spend more on outside counsel.", corporate: "" },
+    caption: "Departments projecting higher outside counsel spend fell from 58% to 37% in a year.",
     chart: "columns",
     data: [
-      { label: "Last year", value: 42, display: "42%" },
-      { label: "This year", value: 63, display: "63%" },
+      { label: "Last year", value: 58, display: "58%" },
+      { label: "This year", value: 37, display: "37%" },
     ],
     source: {
-      name: "Above the Law",
-      url: "https://abovethelaw.com/2025/12/biglaws-worst-enemy-isnt-ai-its-clients-using-ai-to-stop-paying-them/",
+      name: "Harbor, 2025 Law Department Survey, with CLOC",
+      url: "https://www.prweb.com/releases/harbor-2025-law-department-survey-reveals-surge-in-ai-integration-falling-outside-counsel-spend-302635093.html",
       date: "December 2025",
     },
   },
@@ -449,13 +454,13 @@ const firmStats: WhyNowStat[] = [
     id: "ai-native-competition",
     theme: "Competition from AI-native firms",
     title: { firm: "Funded AI-native competitors are arriving.", corporate: "" },
-    caption: "Legal tech venture funding quadrupled, from $1B in 2023 to more than $4B in 2025.",
+    caption: "Venture funding for legal technology nearly doubled, from $2.2B in 2024 to more than $4B in 2025.",
     chart: "columns",
     data: [
-      { label: "2023", value: 1, display: "$1B" },
+      { label: "2024", value: 2.2, display: "$2.2B" },
       { label: "2025", value: 4, display: "$4B+" },
     ],
-    source: { name: "Gavel", url: "https://www.gavel.io/resources/ai-native-law-firms-how-to-respond" },
+    source: { name: "Crunchbase News", url: "https://news.crunchbase.com/?p=93100", date: "February 2026" },
   },
 ];
 
@@ -692,14 +697,11 @@ export const financial = {
     corporate: "See how the cost of legal changes",
   } satisfies ByAudience<string>,
   narrative: {
-    firm: "Moving operating functions to an MSO can lower operating expense, turn hard-to-fund technology investment into a predictable service cost, and raise profit per partner. Over time, the firm also builds long-term value in the operator network.",
+    firm: "Moving operating functions to an MSO can lower operating expense, turn hard-to-fund technology investment into a predictable service cost, and raise profit per partner.",
     corporate:
       "Moving operations and technology to an MSO lowers the total cost of legal, reduces routine outside counsel spend and gives the department technology it would struggle to buy and run alone.",
   } satisfies ByAudience<string>,
   networkValue: "Each MSO that joins adds purchasing power, learning and capability for every member.",
-  /** Firm view only (design.md 4.6). Factual, no promises. */
-  capitalNote:
-    "For firms that want it, private capital may be available as a source of growth funding or as an exit option. It is never a requirement.",
 };
 
 /**
@@ -714,9 +716,10 @@ export const financial = {
  * src/components/services/estimate/.
  */
 export const estimate = {
-  title: "Run leaner, compete on technology, and build equity",
-  /** Change list 2026-11-22, rows 24 to 34 (rows 32 to 34 need securities counsel). */
-  lede: "Your firm moves its back office and technology into a dedicated MSO that Spaarke runs. Spaarke funds the transition, and the firm stays fully lawyer-owned.",
+  /** 2026-12-08: member equity is off the public site, so card 3 is the fee terms. */
+  title: "Run leaner, compete on technology, and keep costs predictable",
+  /** Change list 2026-11-22, rows 24 to 34; funding wording per the owner, 2026-12-08. */
+  lede: `Your firm moves its back office and technology into a dedicated MSO that Spaarke runs, and the firm stays fully lawyer-owned. ${TRANSITION_TERMS}`,
   presetsLabel: "Start from a typical firm",
   presets: [
     { key: "small", label: "Small firm" },
@@ -742,35 +745,38 @@ export const estimate = {
     glide: "Fee reduction each year",
   },
   capNote: "The fee discount is capped at what the MSO’s efficiency gain pays for.",
+  /** Under the efficiency slider (2026-12-08): it sets the cap, and the saving follows the fee. */
+  efficiencyHint: (cap: string) => `Sets how far the fee can fall: up to ${cap} below today’s cost. The saving follows the fee.`,
   objectives: [
     { title: "Lower operating cost", question: "Run the firm for less" },
     { title: "Technology edge", question: "Compete with larger firms and AI-first rivals" },
-    { title: "Share in the network’s growth", question: "Member equity in Spaarke, earned through use" },
+    { title: "Predictable cost", question: "A fee agreed in advance, never a share of legal fees" },
   ],
-  /**
-   * Card 3 is public: no dollar amounts, profit share or multiples (row 32).
-   * Round 2 (2026-11-22): the "Request the equity model" link is gone
-   * everywhere; the formula line takes its place. Counsel to approve.
-   */
-  equity: {
+  /** Card 3 (2026-12-08, in place of member equity). */
+  terms: {
     bullets: [
-      "Vested equity is kept if you leave or close",
-      "Your own lawyers and staff can share in it",
-      "Its value can grow as the network grows",
+      "A fixed or per-unit fee, benchmarked to fair market value",
+      "Never a share of your legal fees",
+      "The firm stays 100% lawyer-owned and keeps the practice of law",
     ],
-    formula: "Value = vested awards × (Spaarke’s value per share at exit − award price)",
   },
+  /**
+   * The summary bar (brief, 2026-12-08): the recurring saving, then the
+   * released hours as capacity rather than money, then the transition terms.
+   */
   summary: {
-    base: "in lower operating cost, plus a technology and capacity advantage.",
+    base: "in recurring operating cost savings once the work has moved.",
+    hours: ["Separately, about", "lawyer hours a year are released for other work: capacity, not a saving."],
+    transition: TRANSITION_TERMS,
     /** Shown when the capacity upside is on: "With the capacity upside ... about $X a year in all." */
     upside: ["With the capacity upside, which is an assumption, about", "a year in all."],
   },
   detailsCta: "See the details",
   /** Under the calculator. Counsel to approve. */
   disclaimer:
-    "Illustrative estimate based on representative assumptions, not a forecast or an offer of securities. Results depend on the firm and on the MSO fee, benchmarked to fair market value.",
+    "Illustrative estimate based on representative assumptions, not a forecast or an offer. Results depend on the firm and on the MSO fee, benchmarked to fair market value. Transition costs are not included.",
   /** Value page row 20: next to each numeric section. Counsel to approve. */
-  note: "Illustrative estimate based on representative assumptions, not a forecast or an offer of securities.",
+  note: "Illustrative estimate based on representative assumptions, not a forecast or an offer.",
   /** Value page row 6: the approved three-box diagram, right after the calculator (row 16). */
   structure: {
     title: "The structure",
@@ -787,43 +793,11 @@ export const estimate = {
       upside: "Annual figures for the whole firm, with the capacity upside on.",
     },
     stepsTitle: "How it works",
-    stepsCaption: "Three changes, no upfront investment.",
-    steps: ["Run the back office for less", "Turn freed time into new work", "Share in the network’s growth"],
-    /** Value page row 4: no dollars, percentages or multiples. */
-    equityStep: "Member equity in Spaarke, earned through use. Vested equity is kept if you leave or close.",
-    /** Round 2, row 6: scrolls to the equity card. */
-    equityStepLink: "How equity value is calculated",
-    /**
-     * Round 2, rows 7 and 8: after "How it works", before "Our assumptions".
-     * "Spaarke's value", never "MSO value" or "MSO equity"; no dollar figure,
-     * example stake or multiple above 10x; dilution is not discussed. Counsel
-     * to review the formula, the range and the wording, and the 4x to 10x
-     * range is to be re-verified against the source before launch.
-     */
-    equityCard: {
-      id: "how-equity-value-is-calculated",
-      title: "How member equity value is calculated",
-      caption: "A framework, not a forecast. No dollar figure is promised or implied.",
-      formula: "Member equity value = vested awards × (Spaarke’s value per share at exit − award price)",
-      drivers: [
-        {
-          title: "Awards.",
-          body: "Earned as your firm uses MSO services, measured in units of work at fixed baseline prices, and vested over about three years.",
-        },
-        {
-          title: "Spaarke’s value at exit.",
-          body: "Set by a market valuation at an exit or financing. For reference, legal MSO transactions have been reported at roughly 4 to 10 times EBITDA. Spaarke’s own multiple depends on its performance and market conditions.",
-        },
-      ],
-      footer:
-        "Vested equity is kept if you leave or close. Whether and when liquidity is available depends on an exit or other liquidity event. Illustrative, not an offer of securities.",
-      source: {
-        before: "Source: Attorney at Work,",
-        label: "“Seven pillars of legal MSO deals”",
-        href: "https://www.attorneyatwork.com/seven-pillars-of-legal-mso-deals/",
-        after: ", which reports legal MSO deals at about 4x to 10x EBITDA, with 6x to 8x typical.",
-      },
-    },
+    stepsCaption: "Three changes.",
+    steps: ["Run the back office for less", "Turn freed time into new work", "Agree the transition"],
+    /** Step 3 (2026-12-08, in place of member equity): no promise about year one. */
+    transitionStep:
+      "The move is planned in phases. Transition costs, funding arrangements and timing are agreed in the business case before anything moves, so the result in the first year depends on the plan agreed. The figures here leave transition costs out.",
     assumptionsTitle: "Our assumptions",
     assumptionsCaption:
       "Representative figures for US law firms. Your own numbers come from your firm’s costs and a fee benchmarked to fair market value.",
@@ -844,7 +818,7 @@ export const estimate = {
  */
 export const deptEstimate = {
   title: "Run leaner, work like a much larger team, and lock in the savings",
-  lede: "Your department moves legal operations and technology into an MSO that Spaarke funds and runs. The department pays a fixed or per-unit fee, benchmarked to fair market value and below today’s cost, invests no capital and keeps every legal decision.",
+  lede: `Your department moves legal operations and technology into an MSO that Spaarke runs. The department pays a fixed or per-unit fee, benchmarked to fair market value and below today’s cost, and keeps every legal decision. ${TRANSITION_TERMS}`,
   presetsLabel: "Start from a typical department",
   presets: [
     { key: "small", label: "Small department" },
@@ -873,27 +847,32 @@ export const deptEstimate = {
     glide: "Fee reduction each year",
   },
   capNote: "The fee discount is capped at what the MSO’s efficiency gain pays for.",
+  /** Under the efficiency slider (2026-12-08): it sets the cap, and the saving follows the fee. */
+  efficiencyHint: (cap: string) => `Sets how far the fee can fall: up to ${cap} below today’s cost. The saving follows the fee.`,
   objectives: [
     { title: "Lower cost of legal", question: "Run the department for less" },
     { title: "Technology edge", question: "Give a lean team the tools of a large firm" },
-    { title: "Lasting value", question: "Lock in the savings without spending capital" },
+    { title: "Lasting value", question: "Lock in the savings with a predictable fee" },
   ],
-  /** Card 3: no equity for departments (design.md section 9). */
+  /** Card 3: no equity for departments (design.md section 9); no capital promise (2026-12-08). */
   lasting: {
     bullets: [
-      "No capital invested by the department",
       "A fixed or per-unit fee agreed in advance, so the budget is predictable",
       "The fee is re-benchmarked to fair market value every three years",
+      "Never a share of legal spend or savings",
     ],
   },
+  /** As on the law firm estimate: budget savings and released hours are separate outputs. */
   summary: {
-    base: "in lower cost of legal, plus a technology and capacity advantage, with no capital from the department.",
+    base: "in recurring savings on the cost of legal once the work has moved.",
+    hours: ["Separately, about", "lawyer hours a year are released for other work: capacity, not a saving."],
+    transition: TRANSITION_TERMS,
     /** Shown when the capacity upside is on: "With the capacity upside ... about $X a year in all." */
     upside: ["With the capacity upside, which is an assumption, about", "a year in all."],
   },
   detailsCta: "See the details",
   disclaimer:
-    "Illustrative estimate using representative assumptions for US corporate legal departments, not a forecast or an offer. Actual results depend on the department, its outside counsel mix, the scope of the services agreement and the MSO fee as benchmarked to fair market value.",
+    "Illustrative estimate using representative assumptions for US corporate legal departments, not a forecast or an offer. Actual results depend on the department, its outside counsel mix, the scope of the services agreement and the MSO fee as benchmarked to fair market value. Transition costs are not included.",
   /** Next to each numeric section, as on the law firm estimate. */
   note: "Illustrative estimate based on representative assumptions, not a forecast or an offer.",
   /** Right after the calculator, as on the law firm estimate. */
@@ -912,7 +891,7 @@ export const deptEstimate = {
       upside: "Annual figures for the whole department, with the capacity upside on.",
     },
     stepsTitle: "How it works",
-    stepsCaption: "Three changes, no upfront investment.",
+    stepsCaption: "Three changes.",
     steps: ["Run legal operations for less", "Bring routine work back in-house", "Send routine matters to the MSO"],
     assumptionsTitle: "Our assumptions",
     assumptionsCaption:
@@ -972,7 +951,7 @@ export const approach = {
           "Choose the services the MSO will deliver",
           "Set the fee with an independent fair-market-value study",
           "Ethics and regulatory review with your counsel",
-          "Agree the deployment plan. Technology development and investment are handled as part of the managed legal operations platform, under a long-term service agreement.",
+          `Agree the deployment plan and the business case. ${TRANSITION_TERMS}`,
         ],
         // Process change list row 13 (owner's brief, drafted 2026-11-22): no fee study or ethics review.
         // Managed Operations page instructions, 2026-12-03.
@@ -1029,9 +1008,6 @@ export const approach = {
           "Continuous improvement from the operator’s center of excellence",
           "Annual governance review",
           "Fee re-benchmarked to fair market value every three years",
-          "Technology upgrades included",
-          // Process change list row 10 (optional): qualitative only; counsel to review before publishing.
-          ...(SHOW_NETWORK_VALUE ? ["Member equity awards accrue and vest as you use services"] : []),
         ],
         corporate: ["Run to service levels, report on them, and improve each year"],
       },

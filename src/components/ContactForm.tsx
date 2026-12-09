@@ -5,10 +5,40 @@ import ReCAPTCHA from "react-google-recaptcha";
 import { Button } from "@/components/primitives";
 import { HoorayConfetti } from "@/components/HoorayConfetti";
 import InlineAlert from "@/components/InlineAlert";
-import { submissionProps } from "@/lib/attribution";
+import { previousRoute, submissionProps } from "@/lib/attribution";
 import { track } from "@/lib/analytics";
 import Link from "next/link";
-import { DESIGN_PARTNER_REASON, VALID_REASONS } from "@/lib/contact";
+import {
+  DESIGN_PARTNER_REASON,
+  INVESTOR_REASON,
+  INVESTOR_REQUEST_HREF,
+  MESSAGE_RULE,
+  QUALIFYING_KEYS,
+  VALID_REASONS,
+  cleanAudience,
+  cleanEntry,
+  reasonKey,
+} from "@/lib/contact";
+import { lastNodeAction } from "@/lib/nodes";
+
+
+/** The visitor's own Law Firm | Corporate choice, if they made one (see SiteAudienceProvider). */
+function chosenAudience() {
+  try {
+    return cleanAudience(window.localStorage.getItem("spaarke.audience"));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The site page the visitor came from. Read from the route trail that
+ * AttributionBootstrap keeps, not document.referrer, which only describes the
+ * last full page load and is missing or stale after client-side navigation.
+ */
+function referringPage() {
+  return cleanEntry(previousRoute());
+}
 
 // Single source of truth, shared with the server-side validator.
 const REASON_OPTIONS = ["", ...VALID_REASONS] as const;
@@ -26,6 +56,7 @@ function validateLocally(fields: {
   name: string;
   email: string;
   message: string;
+  reason: string;
 }): FieldErrors | null {
   const errors: FieldErrors = {};
 
@@ -43,10 +74,10 @@ function validateLocally(fields: {
     errors.email = "A valid email address is required.";
   }
 
-  // Message is optional; only enforce a max-length cap if anything is
-  // entered.
-  if (fields.message.trim().length > 5000) {
-    errors.message = "Message must be 5000 characters or fewer.";
+  // The same rule as the server (MESSAGE_RULE): a message, or a reason.
+  const message = fields.message.trim();
+  if (message.length > 5000 || (!message && !fields.reason)) {
+    errors.message = MESSAGE_RULE;
   }
 
   return Object.keys(errors).length > 0 ? errors : null;
@@ -74,15 +105,22 @@ const inputBorder = (hasError: boolean) =>
  * `defaultReason` preselects the reason for pages that exist for one kind of
  * request, such as /accelerator. The visitor can still change it, and the
  * value is validated against the same VALID_REASONS list on the server.
+ * `entryCta` is the `?from=` key of the link that opened the page; it goes
+ * with the submission, with the visitor's audience choice and referring page.
  */
 export default function ContactForm({
   recaptchaSiteKey,
   defaultReason = "",
+  entryCta,
+  linkAudience,
   messagePlaceholder = "A few lines is plenty.",
   submitLabel = "Send message",
 }: {
   recaptchaSiteKey: string;
   defaultReason?: (typeof VALID_REASONS)[number] | "";
+  entryCta?: string;
+  /** The `?audience=` on the link that opened the page; used when the visitor has not chosen one. */
+  linkAudience?: "firm" | "corporate";
   messagePlaceholder?: string;
   submitLabel?: string;
 }) {
@@ -107,7 +145,10 @@ export default function ContactForm({
     const formData = new FormData(e.currentTarget);
     const hp = (formData.get("hp") as string) ?? "";
 
-    const localErrors = validateLocally({ name, email, message });
+    // An investor inquiry never goes through this form (see the reason note).
+    if (reason === INVESTOR_REASON) return;
+
+    const localErrors = validateLocally({ name, email, message, reason });
     if (localErrors) {
       setFieldErrors(localErrors);
       return;
@@ -157,6 +198,10 @@ export default function ContactForm({
           hp,
           captchaToken,
           attribution,
+          audience: chosenAudience() ?? linkAudience,
+          entryCta: cleanEntry(entryCta),
+          entryPage: referringPage(),
+          entryNode: cleanEntry(lastNodeAction()),
         }),
       });
 
@@ -207,6 +252,14 @@ export default function ContactForm({
       }
 
       track("Contact Submit", attribution);
+      const key = reasonKey(reason || undefined);
+      if (key && QUALIFYING_KEYS.has(key)) {
+        track("Qualification Requested", {
+          reason: key,
+          node: cleanEntry(lastNodeAction()) ?? "",
+          audience: chosenAudience() ?? linkAudience ?? "",
+        });
+      }
       setStatus("success");
     } catch (err) {
       const timedOut =
@@ -336,7 +389,7 @@ export default function ContactForm({
               onChange={(e) => setReason(e.target.value)}
               className={`${inputBase} ${inputBorder(false)} appearance-none pr-8`}
             >
-              <option value="">Select a reason (optional)</option>
+              <option value="">Select a reason</option>
               {REASON_OPTIONS.filter(Boolean).map((opt) => (
                 <option key={opt} value={opt}>
                   {opt}
@@ -374,10 +427,17 @@ export default function ContactForm({
               , or send a message here.
             </p>
           )}
+          {/* Investor access is its own request, kept apart from customer
+              inquiries (website strategy revision, 2026-12-08). */}
+          {reason === INVESTOR_REASON && (
+            <p className="text-fg-mid mt-2 text-sm">
+              Investor conversations start on the investor page, where you can request access to the materials.
+            </p>
+          )}
         </div>
 
         {/* Message */}
-        <div>
+        <div hidden={reason === INVESTOR_REASON}>
           <label htmlFor="contact-message" className={labelClass}>
             Message
           </label>
@@ -410,14 +470,20 @@ export default function ContactForm({
         <p className="font-mono text-fg-low text-[10px] uppercase tracking-[0.18em]">
           We never share what you send.
         </p>
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={status === "submitting"}
-          arrow
-        >
-          {status === "submitting" ? "Sending…" : submitLabel}
-        </Button>
+        {reason === INVESTOR_REASON ? (
+          <Button variant="primary" href={INVESTOR_REQUEST_HREF} arrow>
+            Go to the investor page
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            type="submit"
+            disabled={status === "submitting"}
+            arrow
+          >
+            {status === "submitting" ? "Sending…" : submitLabel}
+          </Button>
+        )}
       </div>
 
       {/* reCAPTCHA legal disclosure — required when the badge is hidden */}

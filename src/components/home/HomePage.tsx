@@ -11,7 +11,6 @@ import {
   Model,
   NetworkTeaser,
   Solves,
-  Trust,
   WhatIsSpaarke,
   WhyCare,
   Writing,
@@ -46,7 +45,6 @@ export function HomePage({ initial, fromUrl }: { initial: Audience; fromUrl: boo
       <Different />
       <HowItWorks />
       <AiPlatform />
-      <Trust />
       <NetworkTeaser />
       <Writing />
       <HomeClosing />

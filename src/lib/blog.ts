@@ -28,6 +28,8 @@ export type BlogPost = {
   tags: TagCategories;
   draft: boolean;
   heroImage?: string;
+  /** The same hero drawn on a navy ground, for dark surfaces such as the featured carousel on /why-spaarke. */
+  heroImageDark?: string;
   /** CSS object-position value for hero crops (e.g. "right", "center", "30% 50%"). Defaults to "center". */
   heroImagePosition?: string;
   /** Display order for homepage cards. Lower numbers appear first. Posts without order sort after ordered posts by date. */
@@ -193,6 +195,8 @@ function buildMeta(
     tags: normalizeTags(data.tags),
     draft: data.draft === true,
     heroImage: (data.heroImage as string) ?? undefined,
+    heroImageDark:
+      typeof data.heroImageDark === "string" ? data.heroImageDark : undefined,
     heroImagePosition:
       typeof data.heroImagePosition === "string"
         ? data.heroImagePosition

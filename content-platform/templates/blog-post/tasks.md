@@ -94,8 +94,10 @@
 ## 5. Hero (gate: image present at expected path)
 
 - [ ] Hero produced per `voice/visual-identity.md`:
-      - Default: SVG at `public/articles/<slug>/hero.svg` (1600×900 viewBox)
-      - Or paste-ready prompt for Midjourney/DALL-E/Firefly if photographic
+      - Cut paper, drawn by a new `@hero` function in
+        `scripts/generate-cut-paper-heroes.py`, written to
+        `public/articles/<slug>/hero-v2.svg` (1600×900 viewBox)
+      - Checked at index size with `node scripts/hero-contact-sheet.mjs`
 - [ ] Alt text written (a real description of the image, with no em dash)
 - [ ] LinkedIn header generated via `node scripts/generate-linkedin-headers.mjs`
 

@@ -15,6 +15,7 @@ import {
   series,
   type AreaId,
 } from "@/content/why-spaarke/areas";
+import { articleInterests, interests, type InterestId } from "@/content/why-spaarke/interests";
 
 type AreaFilter = AreaId | typeof series.id | "";
 
@@ -76,6 +77,8 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
   });
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [area, setArea] = useState<AreaFilter>("");
+  /** Interest filter (2026-12-08), alongside the topic, type and audience filters. */
+  const [interest, setInterest] = useState<InterestId | "">("");
   const audience = useAudienceMaybe() ?? "firm";
 
   /** A topic choice: filter, and keep the URL shareable. */
@@ -122,6 +125,7 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
       } else if (area && !articleAreas(p.slug, p.tags).includes(area)) {
         return false;
       }
+      if (interest && !articleInterests(p.slug, p.tags).includes(interest)) return false;
       if (q) {
         const haystack = `${p.title} ${p.summary ?? ""} ${p.description ?? ""}`.toLowerCase();
         if (!haystack.includes(q)) return false;
@@ -142,12 +146,12 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
     }
     const mine = audience === "firm" ? "law-firm" : "corporate-legal";
     return [...list.filter((p) => p.tags.organization.includes(mine)), ...list.filter((p) => !p.tags.organization.includes(mine))];
-  }, [posts, search, filters, area, audience]);
+  }, [posts, search, filters, area, audience, interest]);
 
   // Reset to first page whenever search or filters change.
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [search, filters, area]);
+  }, [search, filters, area, interest]);
 
   const visiblePosts = filtered.slice(0, visibleCount);
   const hasMore = filtered.length > visibleCount;
@@ -166,6 +170,9 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
       clear: () => chooseArea(""),
     });
   }
+  if (interest) {
+    active.push({ key: "interest", label: interests.find((i) => i.id === interest)?.label ?? interest, clear: () => setInterest("") });
+  }
   if (filters.contentType) {
     active.push({
       key: "contentType",
@@ -181,6 +188,7 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
   }
   const clearAll = () => {
     chooseArea("");
+    setInterest("");
     setFilters({ contentType: "", audience: "" });
     setSearch("");
   };
@@ -195,12 +203,32 @@ export function WhySpaarkeLibrary({ posts, tagsByCategory }: Props) {
           <Heading level={2}>
             Legal operations is complex.
             <br />
-            Rethink what's possible.
+            Rethink what’s possible.
           </Heading>
         </div>
 
+        {/* Interests (2026-12-08): one tap to the articles on a subject. */}
+        <div role="group" aria-label="Filter by interest" className="mt-12 flex flex-wrap justify-center gap-2">
+          {interests.map((i) => {
+            const on = interest === i.id;
+            return (
+              <button
+                key={i.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setInterest(on ? "" : i.id)}
+                className={`min-h-11 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] ${
+                  on ? "border-[#5078DC] bg-[#5078DC] text-white" : "border-line text-fg hover:border-fg"
+                }`}
+              >
+                {i.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* What the list shows: the active filters as tags, each removable. */}
-        <div className="mt-12 flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
+        <div className="mt-8 flex min-h-9 flex-wrap items-center gap-2" aria-live="polite">
           <span className="text-fg-mid mr-1 text-sm">Showing</span>
           {active.length === 0 ? (
             <span className="border-line text-fg-mid rounded-full border px-3 py-1 text-sm">All articles</span>

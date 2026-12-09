@@ -19,6 +19,7 @@ import {
 } from "./model";
 import { money, num, pct } from "./format";
 import { Disclaimer, InputsCard, MUTED, Objectives, Slider, SummaryBar, Toggle, type Objective } from "./parts";
+import { estimateChanged } from "@/lib/nodes";
 
 /**
  * The law firm MSO value estimate's main section (handoff section 3, reworked
@@ -48,35 +49,40 @@ export function EstimateCalculator({
 
   // normalize keeps the revenue inside the headcount's bounds and the fee
   // discount inside what the efficiency pays for.
-  const set = (next: Partial<EstimateInputs>) => onChange(normalize({ ...inputs, ...next }));
+  const set = (next: Partial<EstimateInputs>) => {
+    // Telemetry: which control moved, never its value (src/lib/nodes.ts).
+    estimateChanged("firm", Object.keys(next).length > 3 ? ["preset-or-reset"] : Object.keys(next));
+    onChange(normalize({ ...inputs, ...next }));
+  };
   const custom = (Object.keys(ADJUSTABLE) as AdjustableKey[]).some((k) => inputs[k] !== ADJUSTABLE_DEFAULTS[k]);
 
   // Value page rows 9 to 11: card 1 drops the MSO's own cost reduction, card
   // 2 drops the deployment figure, and the upside shows only when it is on.
+  // 2026-12-08: card 1 is the recurring saving, card 2 the released hours as
+  // capacity (not money), card 3 the fee terms; transition costs are left out.
   const [o1, o2, o3] = copy.objectives;
   const objectives: Objective[] = [
     {
       ...o1,
       big: money(m.feeSaving),
-      cap: "saved a year on the work that moves to the MSO",
+      cap: "saved a year, recurring, on the work that moves to the MSO",
       facts: [
         [`${pct(m.feeDiscount)} below today’s cost`, "a fixed or per-unit fee, benchmarked to fair market value"],
-        [`${money(m.fiveYearSaving)} over five years`, `as the fee falls ${pct(inputs.glide, 1)} a year with productivity`],
+        [`${money(m.fiveYearSaving)} over five years`, `as the fee falls ${pct(inputs.glide, 1)} a year with productivity, before transition costs`],
       ],
     },
     {
       ...o2,
       big: num(m.hoursFreed),
-      cap: `lawyer hours freed a year (assumes ${num(m.hoursPerLawyerFreed)} hours per lawyer)`,
+      cap: `lawyer hours released a year: capacity, not a saving (a planning figure of ${num(m.hoursPerLawyerFreed)} hours per lawyer)`,
       facts: [
-        ["Funded by Spaarke", "AI platform and migration"],
-        ["Kept current", "Technology upgrades included at no extra charge"],
+        ["One platform", "AI, documents and operations on one system of record"],
         ...(inputs.upside
           ? ([[`+${money(m.upsideProfit)} a year`, "capacity upside from new matters and new client services (an assumption)"]] as [string, string][])
           : []),
       ],
     },
-    { ...o3, bullets: copy.equity.bullets, foot: copy.equity.formula },
+    { ...o3, bullets: copy.terms.bullets },
   ];
 
   const fmt = (k: AdjustableKey, v: number) => pct(v, k === "glide" ? 1 : 0);
@@ -132,6 +138,7 @@ export function EstimateCalculator({
                     {...ADJUSTABLE[k]}
                     max={k === "feeDiscount" ? capped : ADJUSTABLE[k].max}
                     display={fmt(k, inputs[k])}
+                    hint={k === "efficiency" ? copy.efficiencyHint(pct(capped)) : undefined}
                     onChange={(v) => set({ [k]: v })}
                   />
                 ))}
@@ -166,9 +173,11 @@ export function EstimateCalculator({
 
       <Objectives items={objectives} label="What the MSO means for this firm" />
 
-      {/* Value page row 11 and change list row 33: no equity figure; the upside only when on. */}
+      {/* Value page row 11 and change list row 33: no equity figure; the upside only when on.
+          2026-12-08: the saving, the released hours and the transition terms are separate. */}
       <SummaryBar cta={copy.detailsCta} href={detailsHref} scroll={detailsScroll}>
-        About <b className="font-semibold">{money(m.feeSaving)} a year</b> {copy.summary.base}
+        About <b className="font-semibold">{money(m.feeSaving)} a year</b> {copy.summary.base} {copy.summary.hours[0]}{" "}
+        <b className="font-semibold">{num(m.hoursFreed)}</b> {copy.summary.hours[1]} {copy.summary.transition}
         {inputs.upside ? (
           <>
             {" "}
