@@ -1,5 +1,6 @@
 import { Heading } from "@/components/primitives";
 import { threatResponse, type Response, type Threat } from "@/content/home/r2";
+import { ResponseVisualFor } from "./ResponseVisuals";
 
 /**
  * Threat and response (owner, 2026-12-08): the law firm view of "What is
@@ -64,6 +65,9 @@ function ResponseCard({ r }: { r: Response }) {
         {r.title}
       </h3>
       <p className="text-fg-mid mt-3 text-[16px] leading-relaxed">{r.body}</p>
+      <div className="mt-5 rounded-xl border border-[rgba(80,120,220,0.2)] bg-[rgba(255,255,255,0.65)] p-4">
+        <ResponseVisualFor visual={r.visual} />
+      </div>
       <a
         href={r.link.href}
         className="group mt-auto inline-flex min-h-11 items-center gap-2 pt-5 text-[15px] font-medium text-[#3d63c4] hover:underline"
