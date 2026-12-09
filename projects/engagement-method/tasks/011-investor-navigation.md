@@ -1,7 +1,7 @@
 # Task 011: Investor navigation, Overview and Thesis
 
 **Phase:** 1 - Investor workspace
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 010, 006
 **Tags:** nextjs, react, content
@@ -30,8 +30,8 @@ The guide replaces the long page with an overview and working surfaces.
 
 ## Acceptance Criteria
 
-- [ ] Every current function is reachable.
-- [ ] No placeholder term shown as established (content status).
+- [x] Every current function is reachable.
+- [x] No placeholder term shown as established (content status).
 
 ## Notes
 

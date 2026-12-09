@@ -12,11 +12,11 @@ export const INVESTOR_SOURCE_PREFIX = "investor-";
 
 /** The material texts the assistant reads, in the order the prompt prints them. */
 export const INVESTOR_SOURCES = {
-  overview: { title: "Spaarke in brief", href: "/investor#overview" },
-  bio: { title: "About Ralph", href: "/investor#overview" },
+  overview: { title: "Spaarke in brief", href: "/investor/thesis" },
+  bio: { title: "About Ralph", href: "/investor/thesis" },
   memo: { title: "The round", href: "/investor#round" },
   qa: { title: "Questions and answers", href: "/investor#ask" },
-  deck_text: { title: "The deck", href: "/investor#overview" },
+  deck_text: { title: "The deck", href: "/investor/thesis" },
 } as const;
 
 export type InvestorSourceName = keyof typeof INVESTOR_SOURCES;

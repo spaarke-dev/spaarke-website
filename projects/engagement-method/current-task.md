@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 011 - Investor navigation, Overview and Thesis |
+| **Task** | 012 - Fit questionnaire, six questions (or 014, 015, 016: all unblocked by 011) |
 | **Step** | 0: not started |
-| **Status** | not-started (Phase 0 is done) |
-| **Next action** | Phase 1 from 011; 014 can run beside it. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (011 is done) |
+| **Next action** | Phase 1 continues: 012, 014, 015 and 016 can each start; 012 and 015 touch different views. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
@@ -16,6 +16,7 @@
 - Merged origin/main (PR 283, task 007) and feat/em-010-workspace-shell (task 010) into this branch; the connector card kept the connector key through the merge.
 - 008 assumption sets (`src/lib/scenario/assumption-sets.ts`, upload script `scripts/engagement-upload.mts`) and the scenario store (`src/lib/scenario/store.ts`, routes under `/api/engagement/scenarios`).
 - 009 acceptance suite: isolation by resource class through `investorRequest` and the real scenario routes, the authorize search over `src/`, `engagement:check` also runs `test:scenario`. 79 checks plus the scenario tests pass.
+- 011 investor views: `/investor` (Overview), `/thesis`, `/fit`, `/diligence` (explanation until 014), `/meet`, and the secondary `/share` and `/ai`. Sections in `src/components/engagement/investor-sections.tsx`, sign-in gate and page note in `investor-gate.tsx`, navigation in `Nav.tsx`. The progress strip is the investor's stage card (Shell `stageCard`), in the layout, so Not right now and the next step are on every view. Old `/investor#fit` style links redirect (`LEGACY_HASHES`); `#round`, `#terms` and `#ask` stay on the overview. The Scenario Lab joins the nav and the overview actions in task 015 (`investorNav(shown, { lab: true })`).
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made

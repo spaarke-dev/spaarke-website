@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { investorCall } from "./client";
@@ -282,9 +283,9 @@ export function FitCard({
           </dl>
           <div className="mt-5 flex flex-wrap items-center gap-5">
             {wantsCall && (
-              <a href="#book" className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
+              <Link href="/investor/meet" className="inline-flex min-h-12 items-center rounded-full bg-[#4060DC] px-6 text-sm font-medium text-white">
                 Book a call with Ralph
-              </a>
+              </Link>
             )}
             <button type="button" onClick={() => go(1)} className={QUIET}>
               Change my answers

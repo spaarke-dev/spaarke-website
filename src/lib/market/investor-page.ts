@@ -55,7 +55,7 @@ export const INVESTOR_PHASES = [
     text: "Read At a glance, watch Ralph's video, skim the brief, and ask the AI anything.",
     triggers: ["first_visit", "content_viewed"],
     cta: "Review the briefing",
-    href: "#round",
+    href: "/investor/thesis",
   },
   {
     id: "fit",
@@ -63,7 +63,7 @@ export const INVESTOR_PHASES = [
     text: "Three short questions: does the round fit, when you would decide, and what would help.",
     triggers: ["fit_answered"],
     cta: "Answer three questions",
-    href: "#fit",
+    href: "/investor/fit",
   },
   {
     id: "meeting",
@@ -71,7 +71,7 @@ export const INVESTOR_PHASES = [
     text: "A 30-minute call with Ralph on Microsoft Teams, at a time that suits you.",
     triggers: ["call_booked"],
     cta: "Book a call",
-    href: "#book",
+    href: "/investor/meet",
   },
   {
     id: "next",

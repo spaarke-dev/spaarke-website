@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { investorCall } from "./client";
 import { AiIcon } from "./AiPane";
@@ -32,9 +33,9 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
         )}
       </div>
       {a.provenance === "contact" && (
-        <a href="#book" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
+        <Link href="/investor/meet" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
           Book a call with Ralph
-        </a>
+        </Link>
       )}
       {a.ask && <p className="text-fg mt-3 text-[15px] font-medium">{a.ask}</p>}
       {a.next.length > 0 && (

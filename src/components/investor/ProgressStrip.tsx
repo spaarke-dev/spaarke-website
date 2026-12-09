@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { investorCall } from "./client";
 
@@ -99,9 +100,9 @@ export function ProgressStrip({
                   Step {currentN} of {total}:
                 </span>{" "}
                 {!notNow && next?.href ? (
-                  <a href={next.href} className="font-semibold underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
+                  <Link href={next.href} className="font-semibold underline decoration-[#4060DC]/40 underline-offset-4 hover:decoration-[#4060DC]">
                     {current.name}
-                  </a>
+                  </Link>
                 ) : (
                   <span className="font-semibold">{current.name}</span>
                 )}
@@ -141,7 +142,7 @@ export function ProgressStrip({
         {/* One phase per row across the full width: name, what it involves, then its date or, for the current phase, its action. */}
         <ol className="flex flex-col gap-1">
           {steps.map((s) => {
-            const action = s.current && !notNow && next?.cta && next.href ? next : null;
+            const action = s.current && !notNow && next?.cta && next.href ? { cta: next.cta, href: next.href } : null;
             return (
               <li key={s.id} className={`flex gap-3 rounded-xl px-3 py-2.5 ${s.current ? "bg-[#4060DC]/[0.07]" : ""}`} aria-current={s.current ? "step" : undefined}>
                 <Dot step={s} />
@@ -152,9 +153,9 @@ export function ProgressStrip({
                   </p>
                   {s.text && <p className={`min-w-0 flex-1 text-sm leading-relaxed ${s.current ? "text-fg-mid" : "text-fg-low"}`}>{s.text}</p>}
                   {action ? (
-                    <a href={action.href} className="text-cta-blue shrink-0 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline">
+                    <Link href={action.href} className="text-cta-blue shrink-0 text-sm font-medium whitespace-nowrap underline-offset-4 hover:underline">
                       {action.cta} <span aria-hidden="true">→</span>
-                    </a>
+                    </Link>
                   ) : s.done && s.at ? (
                     // The server formats in UTC and the browser in its own zone; near midnight they differ.
                     <p className="text-fg-low shrink-0 text-[13px]" suppressHydrationWarning>

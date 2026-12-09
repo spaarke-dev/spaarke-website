@@ -49,6 +49,79 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   return { actor, view, shown: shownSections(view) };
 });
 
+/** The investor workspace's views (FR-20, contract C3). */
+export const INVESTOR_ROUTES = {
+  overview: "/investor",
+  thesis: "/investor/thesis",
+  lab: "/investor/lab",
+  fit: "/investor/fit",
+  diligence: "/investor/diligence",
+  meet: "/investor/meet",
+  share: "/investor/share",
+  ai: "/investor/ai",
+} as const;
+
+/** Whether the Thesis view has anything to show: the deck, the overview, the founder. */
+export function hasThesis(shown: Shown): boolean {
+  return shown.overview || shown.founder;
+}
+
+/**
+ * The navigation. A view appears once it has something real to show: Thesis
+ * with the material, Fit with the round, the Scenario Lab when its view is
+ * built (task 015) and a set is published. Diligence and Meet are always there.
+ */
+export function investorNav(shown: Shown, opts: { lab: boolean } = { lab: false }): { id: string; label: string; href: string }[] {
+  const items: ({ id: string; label: string; href: string } | false)[] = [
+    { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
+    hasThesis(shown) && { id: "thesis", label: "Thesis", href: INVESTOR_ROUTES.thesis },
+    opts.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
+    shown.round && { id: "fit", label: "Fit", href: INVESTOR_ROUTES.fit },
+    { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
+    { id: "meet", label: "Meet", href: INVESTOR_ROUTES.meet },
+  ];
+  return items.filter((i): i is { id: string; label: string; href: string } => Boolean(i));
+}
+
+/** The secondary actions: Share always; the visitor's own AI as a view when Spaarke's chat fills the pane. */
+export function investorSecondary(shown: Shown): { id: string; label: string; href: string }[] {
+  return [
+    { id: "share", label: "Share", href: INVESTOR_ROUTES.share },
+    ...(shown.chat && shown.ai ? [{ id: "own-ai", label: "Use your own AI", href: INVESTOR_ROUTES.ai }] : []),
+  ];
+}
+
+/**
+ * The stage card's next step: the current phase and its button, pointed at a
+ * view that has something to show. Nothing pushes the fit questions: the step
+ * is an invitation, and every view stays open.
+ */
+export function investorNextStep(view: InvestorView, shown: Shown): { name: string; text: string; cta?: string; href?: string } | undefined {
+  const c = view.phases.find((p) => p.current);
+  if (!c) return undefined;
+  let href: string | undefined = c.href;
+  if (href === INVESTOR_ROUTES.thesis && !hasThesis(shown)) href = shown.round ? `${INVESTOR_ROUTES.overview}#round` : undefined;
+  if (href === INVESTOR_ROUTES.fit && !shown.round) href = undefined;
+  return { name: c.name, text: c.text, cta: href ? c.cta : undefined, href };
+}
+
+/**
+ * Where an address from the single page (before the views) goes now, so links
+ * in emails, citations and bookmarks keep working. `#round`, `#terms` and
+ * `#ask` stay on the overview.
+ */
+export const LEGACY_HASHES: Record<string, string> = {
+  overview: INVESTOR_ROUTES.thesis,
+  founder: `${INVESTOR_ROUTES.thesis}#founder`,
+  video: `${INVESTOR_ROUTES.thesis}#video`,
+  deck: INVESTOR_ROUTES.thesis,
+  fit: INVESTOR_ROUTES.fit,
+  book: INVESTOR_ROUTES.meet,
+  share: INVESTOR_ROUTES.share,
+  "share-self": `${INVESTOR_ROUTES.share}#share-self`,
+  ai: INVESTOR_ROUTES.ai,
+};
+
 /**
  * The people with access to the participant's engagement (FR-03). The person
  * signed in is always among them, and active: they are in the workspace now,

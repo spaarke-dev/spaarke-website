@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export type Stage = { label: string; next?: { label: string; href: string } };
 
 /** Where the engagement stands, and the one next step (Engagement Method FR-13). */
@@ -12,12 +14,12 @@ export function StageCard({ stage }: { stage: Stage }) {
         <p className="mt-0.5 text-[15px] font-medium">{stage.label}</p>
       </div>
       {stage.next && (
-        <a
+        <Link
           href={stage.next.href}
           className="focus-visible:ring-cta-blue inline-flex min-h-10 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white hover:bg-[#2f4bc0] focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           {stage.next.label}
-        </a>
+        </Link>
       )}
     </section>
   );

@@ -7,12 +7,15 @@ import { Avatars } from "./Avatars";
 import { StageCard, type Stage } from "./StageCard";
 import { Footer } from "./Footer";
 import { AccountMenu, SecondaryActions, type SecondaryItem } from "./AccountMenu";
+import { Nav } from "./Nav";
 
 export type ShellProps = {
   type: ProgramType;
   engagementName: string;
   participants: Participant[];
   stage: Stage | null;
+  /** A program's own stage card in place of the generic one (the investor's progress strip). */
+  stageCard?: ReactNode;
   /** Per program type; Phase 1 investor: overview, thesis, lab, fit, diligence, meet. */
   nav: { id: string; label: string; href: string }[];
   /** Share, Use your own AI. */
@@ -101,7 +104,7 @@ export function PrivateFrame({ home, children }: { home: string; children: React
  * small footer. Rendered by the private layout, so the companion and its
  * conversation stay as the participant moves between views.
  */
-export function Shell({ type, engagementName, participants, stage, nav, secondary, assistant, children }: ShellProps) {
+export function Shell({ type, engagementName, participants, stage, stageCard, nav, secondary, assistant, children }: ShellProps) {
   const home = HOME[type];
   return (
     <div data-private-frame data-tone="light" style={NO_SITE_HEADER} className="text-fg flex flex-1 flex-col bg-[#f6f6f4]">
@@ -122,30 +125,11 @@ export function Shell({ type, engagementName, participants, stage, nav, secondar
             <AccountMenu secondary={secondary} />
           </div>
         </div>
-        {nav.length > 0 && (
-          <nav aria-label="Workspace" className="mx-auto max-w-[1480px] px-5 sm:px-8 xl:px-12">
-            <ul className="flex gap-1 overflow-x-auto pb-2 [scrollbar-width:none]">
-              {nav.map((n) => (
-                <li key={n.id} className="shrink-0">
-                  <Link
-                    href={n.href}
-                    className="text-fg-mid hover:text-fg focus-visible:ring-cta-blue inline-flex min-h-10 items-center rounded-full px-3 text-sm font-medium hover:bg-black/5 focus-visible:ring-2 focus-visible:outline-none"
-                  >
-                    {n.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        )}
+        <Nav items={nav} home={home} />
       </div>
       <div className="mx-auto flex w-full max-w-[1480px] flex-1 items-start gap-8 px-5 sm:px-8 xl:gap-10 xl:px-12">
         <div className="min-w-0 flex-1">
-          {stage && (
-            <div className="pt-6">
-              <StageCard stage={stage} />
-            </div>
-          )}
+          {(stageCard || stage) && <div className="pt-6">{stageCard ?? (stage && <StageCard stage={stage} />)}</div>}
           {children}
         </div>
         {assistant}

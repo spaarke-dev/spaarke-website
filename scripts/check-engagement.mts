@@ -180,8 +180,9 @@ const authz = await import("@/lib/engagement/authorize");
   const mcp = readFileSync(new URL("../src/lib/mcp/investor.ts", import.meta.url), "utf8");
   // The page and the layout share one check, in investorWorkspace (task 010).
   const ws = readFileSync(new URL("../src/components/engagement/investor-workspace.ts", import.meta.url), "utf8");
-  const page = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
-  assert.ok(/investorWorkspace\(\)/.test(page), "the page loads through investorWorkspace");
+  // Every view goes through investorGate, which loads investorWorkspace (task 011).
+  const gate = readFileSync(new URL("../src/components/engagement/investor-gate.tsx", import.meta.url), "utf8");
+  assert.ok(/investorWorkspace\(\)/.test(gate), "the views load through investorWorkspace");
   for (const [name, text] of [["connector", mcp], ["workspace", ws]] as const) assert.ok(/authorize\(actor, "read", introductory\(/.test(text), `the ${name} asks authorize`);
   // The connector card shows the connector key, never the personal link's key (EM FR-07).
   const assistant = readFileSync(new URL("../src/components/engagement/InvestorAssistant.tsx", import.meta.url), "utf8");
@@ -1484,7 +1485,7 @@ async function newContact(local: string) {
   assert.ok((await transfer.purgeTransferCodes(new Date(Date.now() + 2 * 86_400_000))) >= 3, "the daily purge removes old codes");
   // The page's QR code draws the transfer URL, not the personal key.
   const { readFileSync } = await import("node:fs");
-  const pageSrc = readFileSync(new URL("../src/app/investor/page.tsx", import.meta.url), "utf8");
+  const pageSrc = readFileSync(new URL("../src/components/engagement/investor-sections.tsx", import.meta.url), "utf8");
   const qrBlock = pageSrc.slice(pageSrc.indexOf("async function OtherDevice"), pageSrc.indexOf("QRCode.toString"));
   // The key goes to createTransferCode only, which stores its hash; the encoded URL is built from the code alone.
   const linkLine = qrBlock.split("\n").find((l) => l.includes("const link ="))!;
@@ -2391,6 +2392,97 @@ async function newContact(local: string) {
     assert.ok(/investorRequest\(request, \{[^}]*action: "(read|write|share)"[^}]*resource: /.test(rd(new URL(f, root), "utf8")), `${f} goes through investorRequest with an action and a resource`);
   }
   ok("every reader of private material, file links, the page or figures asks authorize or is admin-only (task 009)");
+}
+
+// --- Task 011: investor navigation, Overview and Thesis -------------------------
+{
+  const { readFileSync: rd, existsSync } = await import("node:fs");
+  const src = (f: string) => rd(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const VIEWS = ["", "thesis", "fit", "diligence", "meet", "share", "ai"];
+  const view = (v: string) => src(`app/investor/${v ? `${v}/` : ""}page.tsx`);
+  for (const v of VIEWS) {
+    const text = view(v);
+    assert.ok(/await investorGate\(/.test(text) && /if \(!gate\.ws\) return gate\.page;/.test(text), `/investor/${v} signs in through investorGate`);
+    assert.ok(/export const metadata = investorMetadata\(/.test(text), `/investor/${v} is private (noindex, no referrer)`);
+    assert.ok(/export const dynamic = "force-dynamic"/.test(text), `/investor/${v} is rendered per request`);
+    // Approved material only: no view reads drafts (EM FR-10, content status).
+    assert.ok(!/getMaterial\(|liveText\(|\.approvedText/.test(text), `/investor/${v} reads approved material only`);
+  }
+  const gate = src("components/engagement/investor-gate.tsx");
+  assert.ok(/robots: \{ index: false, follow: false, nocache: true \}/.test(gate) && /referrer: "no-referrer"/.test(gate));
+  const sections = src("components/engagement/investor-sections.tsx");
+  assert.ok(!/getMaterial\(|liveText\(|\.approvedText/.test(sections), "the sections read approved material only");
+
+  // Every function of the single page is reachable from a view (task 011 acceptance).
+  const uses: [string, string, RegExp][] = [
+    ["", "At a glance and the full terms", /<RoundSection /],
+    ["", "the primary actions", /INVESTOR_ROUTES\.thesis[\s\S]*INVESTOR_ROUTES\.meet/],
+    ["", "Not you? Get your own access", /share-self/],
+    ["", "old links to a section", /<LegacyHash map=\{LEGACY_HASHES\}/],
+    ["thesis", "the deck and Spaarke in brief", /<BriefSection /],
+    ["thesis", "the video and the bio", /<FounderSection /],
+    ["fit", "the fit questions", /<FitSection /],
+    ["meet", "booking", /<BookSection /],
+    ["share", "sharing", /<ShareSection /],
+    ["share", "another device", /<OtherDevice /],
+    ["ai", "the visitor's own AI", /<OwnAiSection /],
+  ];
+  for (const [v, what, re] of uses) assert.ok(re.test(view(v)), `${what} is on /investor/${v}`);
+  for (const [name, re] of [
+    ["RoundSection", /<Markdown text=\{summary\}[\s\S]*id="terms"[\s\S]*<OpenOnHash/],
+    ["BriefSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
+    ["FounderSection", /<VideoPlayer [\s\S]*About Ralph/],
+    ["FitSection", /<FitCard /],
+    ["BookSection", /<MeetBookingFlow[\s\S]*bookingsUrl/],
+    ["ShareSection", /<ShareForm /],
+    ["OtherDevice", /<EmailMyLink \/>/],
+  ] as const) assert.ok(re.test(sections.slice(sections.indexOf(`function ${name}`))), `${name} keeps what it showed on the single page`);
+  assert.ok(/<ReadTracker>/.test(sections), "reading the overview is still recorded");
+  const layout = src("app/investor/layout.tsx");
+  for (const [what, re] of [
+    ["the stage card: phases, next step, Not right now, Pick up again", /<ProgressStrip[\s\S]*notNow=\{view\.notNow\}/],
+    ["the assistant, kept across views", /assistant=\{<InvestorAssistant /],
+    ["the navigation", /nav=\{investorNav\(shown\)\}/],
+    ["Share and Use your own AI", /secondary=\{investorSecondary\(shown\)\}/],
+    ["the phone bar", /<PhoneBar /],
+    ["the session renewal", /<SessionRenew \/>/],
+  ] as const) assert.ok(re.test(layout), `the layout keeps ${what}`);
+  assert.ok(/Sign out/.test(src("components/engagement/AccountMenu.tsx")) && /<SignOut \/>/.test(gate), "sign out is in the account menu and the page note");
+
+  // Every in-app address points at a view that exists.
+  const routeFile = (href: string) => {
+    const path = href.split("#")[0];
+    return path === "/investor" ? "app/investor/page.tsx" : `app${path}/page.tsx`;
+  };
+  const exists = (href: string) => existsSync(new URL(`../src/${routeFile(href)}`, import.meta.url));
+  const ws = src("components/engagement/investor-workspace.ts");
+  const routes = [...ws.slice(ws.indexOf("INVESTOR_ROUTES = {"), ws.indexOf("} as const;")).matchAll(/"(\/investor[^"]*)"/g)].map((m) => m[1]);
+  assert.ok(routes.length >= 8);
+  for (const r of routes.filter((r) => r !== "/investor/lab")) assert.ok(exists(r), `${r} has a view`);
+  const pageLib = src("lib/market/investor-page.ts");
+  const phaseHrefs = [...pageLib.matchAll(/href: "([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(phaseHrefs, ["/investor/thesis", "/investor/fit", "/investor/meet"], "the phases point at views");
+  for (const h of phaseHrefs) assert.ok(exists(h));
+  // No link inside the workspace still points at a section of the single page.
+  for (const f of ["components/investor/PhoneBar.tsx", "components/investor/ChatPanel.tsx", "components/investor/FitCard.tsx", "components/investor/ProgressStrip.tsx", "app/investor/layout.tsx"]) {
+    assert.ok(!/href="#(book|fit|round|share|overview|founder|ai)"/.test(src(f)), `${f} links to views, not sections`);
+  }
+  // Links in emails, citations and bookmarks keep working.
+  const legacy = ws.slice(ws.indexOf("LEGACY_HASHES"), ws.indexOf("};", ws.indexOf("LEGACY_HASHES")));
+  for (const k of ["overview", "founder", "video", "fit", "book", "share", "share-self", "ai"]) assert.ok(legacy.includes(`  ${k}:`) || legacy.includes(`  "${k}":`), `#${k} is redirected`);
+  const sources = src("lib/insights/investor-sources.ts");
+  for (const m of sources.matchAll(/href: "([^"]+)"/g)) {
+    const [path, hash] = m[1].split("#");
+    assert.ok(exists(path), `${m[1]} has a view`);
+    if (hash) assert.ok(["round", "ask", "terms"].includes(hash), `${m[1]} lands on a section the overview keeps`);
+  }
+  // A deep link opens its view after signing in with a code.
+  assert.ok(src("components/investor/InvestorSignIn.tsx").includes("window.location.replace(/^\\/investor"), "code sign-in returns to the view asked for");
+  // An old link followed on the overview itself (a hash change only) also redirects.
+  assert.ok(/addEventListener\("hashchange", go\)/.test(src("components/engagement/LegacyHash.tsx")), "old links redirect on a hash change too");
+  // The navigation marks the current view.
+  assert.ok(/aria-current=\{on \? "page" : undefined\}/.test(src("components/engagement/Nav.tsx")));
+  ok("investor views: Overview, Thesis, Fit, Diligence, Meet, Share and own AI; every function reachable, approved material only (task 011)");
 }
 
 console.log(`\n${passed} checks passed.`);
