@@ -60,6 +60,8 @@ type Entity = {
   answerable: boolean;
   sources: string;
   at: string;
+  /** What kind of question it was (Engagement Method FR-42): comma-separated topic ids, never text. */
+  topics?: string;
 };
 
 const MAX_TIME = 9_999_999_999_999;
@@ -118,7 +120,7 @@ export async function chatsToday(contactId: string, slug: string, now = new Date
  */
 export async function saveChat(
   access: InvestorAccess,
-  turn: { question: string; answer: string; provenance: string; sources: ChatSource[] },
+  turn: { question: string; answer: string; provenance: string; sources: ChatSource[]; topics?: string[] },
   now = new Date(),
 ): Promise<ChatRow | null> {
   const t = await getTable("investorChat");
@@ -134,6 +136,7 @@ export async function saveChat(
     answerable,
     sources: JSON.stringify(turn.sources.slice(0, 20)),
     at: now.toISOString(),
+    ...(turn.topics?.length ? { topics: chatTopics(turn.topics).join(",") } : {}),
   };
   await t.createEntity(row);
   await recordActivitySafe({
@@ -150,6 +153,30 @@ export async function saveChat(
   });
   await maybePurge(now);
   return fromEntity(row);
+}
+
+/**
+ * Topic ids for the staff dashboard (FR-42): `what-if:<lever>`, `reading:<tool>`,
+ * `refused`, `ralph`, `material`, `general`. Anything else is dropped, so no
+ * text can reach the field.
+ */
+const TOPIC_RE = /^(what-if:[a-z-]{2,30}|reading:(current|risks|approach)|refused|ralph|material|general)$/;
+export function chatTopics(topics: readonly string[]): string[] {
+  return [...new Set(topics.filter((t) => TOPIC_RE.test(t)))].slice(0, 6);
+}
+
+/** One contact's chat topics since `since`, without the questions or answers (FR-42). */
+export async function chatTopicsSince(contactId: string, slug: string, since: string): Promise<{ at: string; topics: string[]; answerable: boolean }[]> {
+  const t = await getTable("investorChat");
+  if (!t) return [];
+  const out: { at: string; topics: string[]; answerable: boolean }[] = [];
+  const filter = `PartitionKey eq '${contactId.replace(/'/g, "''")}' and campaignSlug eq '${slug.replace(/'/g, "''")}' and at ge '${since}'`;
+  for await (const e of t.listEntities<Entity>({ queryOptions: { filter, select: ["at", "topics", "answerable", "provenance"] } })) {
+    const topics = e.topics ? chatTopics(e.topics.split(",")) : [e.provenance === "contact" ? "ralph" : e.provenance === "general" ? "general" : "material"];
+    out.push({ at: e.at, topics, answerable: Boolean(e.answerable) });
+    if (out.length >= 500) break;
+  }
+  return out;
 }
 
 /** Questions the assistant handed to Ralph since `since`, across contacts, for the morning report (task 051). */

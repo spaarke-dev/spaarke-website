@@ -144,13 +144,15 @@ export function humanize(message: string, fields: { key: string; label: string }
   return out;
 }
 
-export type NavItem = { id: string; title: string };
+export type NavItem = { id: string; title: string; description?: string };
 
 /**
  * The view's title, which is also the model menu: "Select model:" above a
- * large blue title that opens the list of models. A native select, so it works
- * by keyboard and on phones. The lab's buttons sit at the right of the row and
- * the view's description under it.
+ * large blue title that opens the list of models. A listbox of our own
+ * rather than a native select, so the list can carry each model's number and
+ * description (Ralph, 2026-12-09): the button opens it; arrows, Home, End and
+ * a first letter move; Enter or Space chooses; Escape and Tab close. The
+ * lab's buttons sit at the right of the row and the view's description under it.
  */
 export function ViewTitleMenu({
   items,
@@ -168,34 +170,150 @@ export function ViewTitleMenu({
   label?: string;
 }) {
   const id = useId();
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const current = Math.max(0, items.findIndex((v) => v.id === active));
+
+  const show = (at: number) => {
+    setHi(at);
+    setOpen(true);
+  };
+  const close = (focus = true) => {
+    setOpen(false);
+    if (focus) button.current?.focus();
+  };
+  const choose = (i: number) => {
+    const v = items[i];
+    close();
+    if (v && v.id !== active) onSelect(v.id);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    list.current?.focus();
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) list.current?.querySelector<HTMLElement>(`[data-i="${hi}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [open, hi]);
+
+  const onButtonKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      show(current);
+    }
+  };
+  const onListKey = (e: React.KeyboardEvent) => {
+    const last = items.length - 1;
+    const move: Record<string, () => number> = {
+      ArrowDown: () => Math.min(last, hi + 1),
+      ArrowUp: () => Math.max(0, hi - 1),
+      Home: () => 0,
+      End: () => last,
+      PageDown: () => Math.min(last, hi + 5),
+      PageUp: () => Math.max(0, hi - 5),
+    };
+    if (move[e.key]) {
+      e.preventDefault();
+      setHi(move[e.key]());
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      choose(hi);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+    } else if (e.key === "Tab") {
+      setOpen(false);
+    } else if (/^[a-z0-9]$/i.test(e.key)) {
+      // Type-ahead: the next model whose title starts with the letter.
+      const k = e.key.toLowerCase();
+      const order = [...items.keys()].map((n) => (hi + 1 + n) % items.length);
+      const found = order.find((n) => items[n].title.toLowerCase().startsWith(k));
+      if (found !== undefined) setHi(found);
+    }
+  };
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <label htmlFor={id} className="text-fg-mid block text-[13px] font-medium">
+        <div ref={box} className="relative min-w-0">
+          <span id={`${id}-l`} className="text-fg-mid block text-[13px] font-medium">
             {label}
-          </label>
-          {/* The visible title and chevron size the control; the native select lies over them, transparent, so it stays the real (keyboard and phone) control. */}
-          <span className="font-display group relative mt-1 inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] focus-within:ring-2 focus-within:ring-[#5078DC] hover:text-[#1f3593]">
-            <span aria-hidden="true" className="truncate">
-              {items.find((v) => v.id === active)?.title ?? ""}
-            </span>
-            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-6 w-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <select
-              id={id}
-              value={active}
-              onChange={(e) => onSelect(e.target.value)}
-              className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0 focus:outline-none"
-            >
-              {items.map((v) => (
-                <option key={v.id} value={v.id} className="text-fg bg-white text-[15px]">
-                  {v.title}
-                </option>
-              ))}
-            </select>
           </span>
+          <button
+            ref={button}
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded={open}
+            aria-controls={`${id}-list`}
+            aria-labelledby={`${id}-l ${id}-b`}
+            onClick={() => (open ? close() : show(current))}
+            onKeyDown={onButtonKey}
+            className="font-display group mt-1 -ml-2 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-2 rounded-xl px-2 py-0.5 text-left text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] hover:bg-[#eef2fd] hover:text-[#1f3593] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+          >
+            <span id={`${id}-b`} className="truncate">
+              {items[current]?.title ?? ""}
+            </span>
+            <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eef2fd] transition-transform group-hover:bg-white ${open ? "rotate-180" : ""}`}>
+              <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </span>
+          </button>
+          {open && (
+            <ul
+              ref={list}
+              id={`${id}-list`}
+              role="listbox"
+              tabIndex={-1}
+              aria-labelledby={`${id}-l`}
+              aria-activedescendant={`${id}-o${hi}`}
+              onKeyDown={onListKey}
+              className="border-line absolute top-full left-0 z-40 mt-2 max-h-[70vh] w-[min(30rem,calc(100vw-4.5rem))] overflow-y-auto overscroll-contain rounded-2xl border bg-white p-2 shadow-[0_18px_50px_-12px_rgba(31,53,147,0.35)] focus:outline-none print:hidden"
+            >
+              {items.map((v, i) => {
+                const selected = i === current;
+                return (
+                  <li
+                    key={v.id}
+                    id={`${id}-o${i}`}
+                    data-i={i}
+                    role="option"
+                    aria-selected={selected}
+                    onPointerMove={() => setHi(i)}
+                    onClick={() => choose(i)}
+                    className={`grid cursor-pointer grid-cols-[auto_1fr_auto] items-start gap-3 rounded-xl px-3 py-2.5 ${i === hi ? "bg-[#eef2fd]" : ""}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 grid h-7 w-7 place-items-center rounded-lg text-[12px] font-semibold tabular-nums ${selected ? "bg-[#2f4bc0] text-white" : "bg-[#f1f1ee] text-fg-mid"}`}
+                    >
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span className="min-w-0">
+                      <span className={`block text-[15px] leading-snug font-medium ${selected ? "text-[#2f4bc0]" : "text-fg"}`}>{v.title}</span>
+                      {v.description && <span className="text-fg-mid mt-0.5 block text-[13px] leading-snug">{v.description}</span>}
+                    </span>
+                    <span aria-hidden="true" className="mt-1 h-5 w-5 text-[#2f4bc0]">
+                      {selected && (
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.2">
+                          <path d="M4.5 10.5l3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

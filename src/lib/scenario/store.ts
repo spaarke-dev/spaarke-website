@@ -352,3 +352,32 @@ export async function heldChange(owner: ScenarioOwner, e: ScenarioEngine, id: st
   if (!patch || typeof patch !== "object") return null;
   return Object.fromEntries(Object.entries(patch as Record<string, unknown>).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) as Record<string, number>;
 }
+
+// ----- Lab use, for the staff dashboard (FR-42) -----
+
+export type ScenarioUse = {
+  /** Participants with a working copy, and how many of them changed it since `since`. */
+  workingCopies: number;
+  changedSince: number;
+  /** Scenarios shared with the engagement, and how many since `since`. */
+  shared: number;
+  sharedSince: number;
+};
+
+/** Counts only: reads no inputs or outputs, just each row's kind and date. */
+export async function scenarioUse(o: Pick<ScenarioOwner, "programSlug" | "engagementId">, since: string): Promise<ScenarioUse> {
+  const t = await table();
+  const use: ScenarioUse = { workingCopies: 0, changedSince: 0, shared: 0, sharedSince: 0 };
+  for await (const row of t.listEntities<{ rowKey: string; updatedAt?: string; createdAt?: string }>({
+    queryOptions: { filter: `PartitionKey eq '${partition(o)}'`, select: ["RowKey", "updatedAt", "createdAt"] },
+  })) {
+    if (row.rowKey.startsWith("work:")) {
+      use.workingCopies += 1;
+      if ((row.updatedAt ?? "") >= since) use.changedSince += 1;
+    } else if (row.rowKey.startsWith("snap:")) {
+      use.shared += 1;
+      if ((row.createdAt ?? "") >= since) use.sharedSince += 1;
+    }
+  }
+  return use;
+}

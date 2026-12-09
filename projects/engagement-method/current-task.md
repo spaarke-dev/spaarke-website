@@ -4,13 +4,14 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 031 - Assistant scenario answers (after 035) |
-| **Step** | built; step 8 (Ralph's review) open |
-| **Status** | 031 and 035 built and verified locally (2026-12-09); 92 checks and 43 scenario tests pass |
-| **Next action** | Ralph: review the Walkthrough text (035) and the assistant's redirect wording (031, `SCENARIO_INSTRUCTIONS` rules 5 to 11); enter the Conservative and Aggressive presets. Next build task: 033 staff dashboard (or 032 saved scenarios). Phase 1 launch gates still Ralph's. |
+| **Task** | 032 - Saved and published scenarios |
+| **Step** | not started |
+| **Status** | 033 staff dashboard built and verified locally (2026-12-09); 93 checks and 43 scenario tests pass |
+| **Next action** | Build 032: up to 5 named scenarios plus the working copy, Spaarke-published read-only cases ("Your published cases"), compare. Ralph's open reviews: Walkthrough text (035), the assistant's redirect wording (031), Conservative and Aggressive presets, Phase 1 launch gates. |
 
 ## Done 2026-12-09
 
+- 033 staff dashboard at `/admin/engagements` (pipeline, activity counts and topics, to-dos, fit and interest, AI summary from counts only); chat exchanges now carry topic ids; the lab's model menu restyled as a listbox. See the task's Outcome.
 - 031 assistant what-ifs: `what-if.ts` (21 levers, cards from the engine), `scenario-tools.ts` (four tools, limits, rules), `what-if-server.ts`, held changes in the store and Keep / Discard in the lab, the connector's tools, `notes/what-if-questions.md` (86). See the task's Outcome.
 
 - 016 assistant aware of the view: `view-context.ts`, the chat route's allowance, slide and lab citations, per-view questions ("lab: ..." lines in the approved Suggested questions).

@@ -22,7 +22,10 @@ const NAV: { label: string; href: string; ready: boolean }[] = [
 ];
 
 // Shown only to admins with the investor role (investor raise FR-22).
-const INVESTOR_NAV = [{ label: "Investor material", href: "/admin/investor-material", ready: true }];
+const INVESTOR_NAV = [
+  { label: "Engagements", href: "/admin/engagements", ready: true },
+  { label: "Investor material", href: "/admin/investor-material", ready: true },
+];
 
 export default async function AdminLayout({
   children,

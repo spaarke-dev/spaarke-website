@@ -113,6 +113,8 @@ export async function POST(request: Request) {
   /** Cards for the page: the rows the engine produced and the hold id, never the raw patch. */
   const cards: (Omit<WhatIfCard, "patch"> & { open?: string })[] = [];
   const levers: string[] = [];
+  /** Topic ids for the staff dashboard (FR-42): never the question. */
+  const topics: string[] = [];
   let refused = 0;
 
   const assembler = new AnswerAssembler();
@@ -152,10 +154,13 @@ export async function POST(request: Request) {
           const { patch, ...shown } = card;
           cards.push(holdId ? { ...shown, open: holdId } : shown);
           if (lever) levers.push(lever);
+          if (card.kind === "what-if") topics.push(...(lever ?? "").split("+").map((l) => `what-if:${l}`));
+          else topics.push(`reading:${card.kind}`);
         },
         onRefused: (_tool, lever) => {
           refused += 1;
           if (lever) levers.push(lever);
+          topics.push("refused");
         },
         onRoundUsage: (u) => {
           usage.input += u.input;
@@ -206,7 +211,9 @@ export async function POST(request: Request) {
     return [{ title: p.citation.heading ? `${p.citation.title}: ${p.citation.heading}` : p.citation.title, href: p.citation.href }];
   });
   try {
-    await saveChat(access, { question: input.question, answer: answer.text, provenance: answer.provenance, sources });
+    if (answer.provenance === "contact") topics.push("ralph");
+    else if (!topics.length) topics.push(answer.provenance === "general" ? "general" : "material");
+    await saveChat(access, { question: input.question, answer: answer.text, provenance: answer.provenance, sources, topics });
   } catch (err) {
     // The investor still gets the answer; the missing transcript is reported.
     trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.chat.save" });

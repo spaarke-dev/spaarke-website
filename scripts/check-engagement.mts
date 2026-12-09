@@ -2221,6 +2221,11 @@ async function newContact(local: string) {
     assert.equal(await store.heldChange(ann, inv, heldId, new Date(Date.now() + 25 * 3_600_000)), null, "gone after 24 hours");
     assert.equal(await store.heldChange(ann, inv, "../work"), null, "only an id opens a held change");
     assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "holding a change never touches the working copy");
+    // Lab use for the staff dashboard (task 033): counts only.
+    const use = await store.scenarioUse(ann, "2000-01-01");
+    assert.equal(use.workingCopies, 1, "Ann's working copy is counted once; held changes are not working copies");
+    assert.equal(use.changedSince, 1);
+    assert.deepEqual(Object.keys(use).sort(), ["changedSince", "shared", "sharedSince", "workingCopies"], "nothing but counts");
     await assert.rejects(store.saveWork({ ...ann, programSlug: `none-${run}` }, inv, synthetic, null), (e: Error) => e instanceof store.StoreError && e.code === "NO_SET");
     ok("the working copy is private, the same on every device, and a stale save is refused (EM FR-12)");
 
@@ -2383,6 +2388,7 @@ async function newContact(local: string) {
   const SAFE: Record<string, string> = {
     "lib/private-brief.ts": "the /brief/<key> link: the key is the member's personal key, checked against the member",
     "lib/market/share.ts": "the invitation email, sent only from /api/investor/share, which goes through investorRequest",
+    "lib/engagement/dashboard.ts": "the staff dashboard: material status only, loaded only by /admin/engagements after requireAdmin and the investor role (task 033 block)",
   };
   const unguarded: string[] = [];
   for (const f of files) {
@@ -2395,6 +2401,8 @@ async function newContact(local: string) {
   // The libraries on the safe list are only used from guarded routes.
   for (const f of files) {
     const text = rd(new URL(f, root), "utf8");
+    // The staff dashboard (task 033) reads lab-use counts only; its page is staff-only, checked in the 033 block.
+    if (f === "lib/engagement/dashboard.ts") continue;
     if (/from "@\/lib\/scenario\/store"/.test(text) && !/^lib\/scenario\//.test(f)) assert.ok(/investorRequest\(/.test(text), `${f} uses the scenario store without investorRequest`);
     if (/\bsendShare\w*\(|\binviteColleague\w*\(/.test(text) && /^app\/api\//.test(f)) assert.ok(/investorRequest\(/.test(text), `${f} sends an invitation without investorRequest`);
   }
@@ -2696,6 +2704,7 @@ async function newContact(local: string) {
     "components/engagement/investor-sections.tsx",
     "components/investor/FitQuestions.tsx",
     "components/investor/FitResult.tsx",
+    "lib/engagement/dashboard.ts",
     "lib/market/investor-page.ts",
     "lib/market/pipeline.ts",
   ], "the score is shown, never read by authorize, the gate, stages or the workspace's access");
@@ -3111,6 +3120,74 @@ async function newContact(local: string) {
   assert.ok(rows.length >= 80, `the question bank has ${rows.length} questions`);
   for (const id of wi.LEVER_IDS) assert.ok(bank.includes(`\`${id}\``), `the bank asks about ${id}`);
   ok("the assistant's what-ifs: a fixed catalog on a copy of the participant's scenario, cards from the engine, guardrails, the lab handoff and the connector (EM FR-40, task 031)");
+}
+
+// --- Task 033: the staff dashboard (EM FR-42) ------------------------------------
+{
+  const { readFileSync } = await import("node:fs");
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const dash = await import("@/lib/engagement/dashboard");
+  const chatLog = await import("@/lib/market/investor-chat-log");
+
+  // Stage: the furthest any member came.
+  const none = { visited: false, fitAnswered: false, diligence: false, meeting: false };
+  assert.equal(dash.engagementStage(none), "invited");
+  assert.equal(dash.engagementStage({ ...none, visited: true }), "active");
+  assert.equal(dash.engagementStage({ ...none, visited: true, fitAnswered: true }), "fit");
+  assert.equal(dash.engagementStage({ ...none, fitAnswered: true, diligence: true }), "diligence");
+  assert.equal(dash.engagementStage({ ...none, meeting: true }), "meeting");
+  assert.deepEqual([...dash.DASH_STAGES], ["invited", "active", "fit", "diligence", "meeting"], "the spec's stages, in order");
+
+  // Topics: ids only, never text.
+  assert.deepEqual(chatLog.chatTopics(["what-if:network-size", "reading:risks", "ralph", "What is your valuation?", "what-if:<script>", "ralph"]), ["what-if:network-size", "reading:risks", "ralph"]);
+  assert.equal(dash.topicLabel("what-if:network-size"), "What-if: network size");
+  assert.equal(dash.topicLabel("what-if:valuation"), "What-if");
+  assert.equal(dash.topicLabel("anything"), "Other");
+  const route = src("app/api/investor/chat/route.ts");
+  assert.ok(/saveChat\(access, \{ question: input\.question, answer: answer\.text, provenance: answer\.provenance, sources, topics \}\)/.test(route), "the chat records its topics");
+
+  // The facts for the summary: names of engagements, stages and counts; no people, emails or questions.
+  const sample = {
+    since: "2026-12-01T00:00:00.000Z",
+    engagements: [
+      {
+        programSlug: "p", programName: "Seed", type: "investor", id: "0123456789ab", name: "Example Capital", stage: "fit",
+        people: [{ contactId: "c1", name: "Pat Person" }], fit: { score: 82, band: "aligned", name: "Aligned" },
+        signals: { visitDays: 3, views: 4, questions: 2, connector: false, lab: null, diligence: false, meetingsBooked: 0 },
+        recent: { visits: 2, views: 1, questions: 2, fitAnswers: 1, meetings: 0, labChanged: 1, shared: 0 },
+      },
+    ],
+    pipeline: dash.DASH_STAGES.map((stage) => ({ stage, byType: { investor: stage === "fit" ? 1 : 0, member: 0, corporate: 0 }, total: stage === "fit" ? 1 : 0 })),
+    activity: { visits: 2, views: 1, questions: 2, fitAnswers: 1, meetings: 0, labChanged: 1, shared: 0, connector: 0 },
+    topics: [{ id: "what-if:network-size", label: "What-if: network size", count: 2 }],
+    todos: [],
+  } as never;
+  const facts = dash.summaryFacts(sample);
+  assert.ok(facts.includes("Example Capital") && facts.includes("What-if: network size (2)"));
+  assert.ok(!facts.includes("Pat Person") && !/@/.test(facts), "no person names or emails reach the summary");
+
+  // The module reads no transcripts, scenarios or fit answers.
+  const lib = src("lib/engagement/dashboard.ts");
+  assert.ok(!/listChats|\.question\b|\.answer\b|getWork|listShared|unpackJson|\.inputs\b/.test(lib), "no transcripts or scenario inputs");
+  assert.ok(/chatTopicsSince\(/.test(lib) && /scenarioUse\(/.test(lib), "topics and lab counts only");
+  const sum = src("lib/engagement/dashboard-summary.ts");
+  assert.ok(/messages: \[\{ role: "user", content: `<facts>\\n\$\{facts\}\\n<\/facts>` \}\]/.test(sum), "the summary sees the facts and nothing else");
+  assert.ok(/ceilingState\(\)/.test(sum) && /recordSpend\(/.test(sum), "it shares the assistant's daily spend ceiling");
+  assert.ok(!/—/.test(sum.match(/SUMMARY_INSTRUCTIONS = `[\s\S]*?`;/)![0]), "house voice");
+
+  // Staff only: the page and the nav.
+  const page = src("app/admin/engagements/page.tsx");
+  assert.ok(/requireAdmin\("\/admin\/engagements"\)/.test(page) && /if \(!canSeeInvestor\(access\.principal\)\) notFound\(\);/.test(page), "admin with the investor role, else a 404");
+  assert.ok(page.indexOf("notFound();") < page.indexOf("loadDashboard("), "the check comes before any read");
+  const importers = (await import("node:fs")).readdirSync(new URL("../src/", import.meta.url), { recursive: true }).map(String).map((f) => f.replace(/\\/g, "/")).filter((f) => /\.(ts|tsx)$/.test(f) && /from "@\/lib\/engagement\/dashboard"/.test(src(f)));
+  assert.deepEqual(importers, ["app/admin/engagements/page.tsx"], "only the staff page loads the dashboard");
+  assert.ok(/INVESTOR_NAV = \[\s*\{ label: "Engagements", href: "\/admin\/engagements"/.test(src("app/admin/layout.tsx")), "the nav shows it with the investor material");
+
+  // The lab's model menu (Ralph, 2026-12-09): a listbox of our own, keyboard complete.
+  const chrome = src("components/scenario/chrome.tsx");
+  assert.ok(/aria-haspopup="listbox"/.test(chrome) && /role="listbox"/.test(chrome) && /role="option"/.test(chrome) && /aria-activedescendant/.test(chrome), "the model menu is a listbox");
+  for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "Escape", "Tab", "Enter"]) assert.ok(chrome.includes(k), `the menu handles ${k}`);
+  ok("the staff dashboard: stages, counts and topics only, a summary from those facts, staff only; the lab's model menu (EM FR-42, task 033)");
 }
 
 console.log(`\n${passed} checks passed.`);

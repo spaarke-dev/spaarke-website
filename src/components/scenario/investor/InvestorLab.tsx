@@ -107,7 +107,7 @@ export function InvestorLab({
     const ids = allowed ?? [...INVESTOR_VIEW_IDS];
     return ids.map((id) => investorViews.find((v) => v.id === id)).filter((v) => v !== undefined);
   }, [allowed]);
-  const nav = [...shown.map((v) => ({ id: v.id, title: v.title })), ...extraViews.map((v) => ({ id: v.id, title: v.title }))];
+  const nav = [...shown, ...extraViews].map((v) => ({ id: v.id, title: v.title, description: v.description }));
   const [localView, setLocalView] = useState<string>(nav[0]?.id ?? "");
   const requested = controlledView ?? localView;
   const active = nav.some((v) => v.id === requested) ? requested : (nav[0]?.id ?? "");
