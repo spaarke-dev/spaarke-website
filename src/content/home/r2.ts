@@ -168,7 +168,15 @@ export type Threat = {
   effect: string;
   sources: { label: string; url?: string }[];
 };
-export type Response = { label: string; title: string; body: string; link: { label: string; href: string } };
+/** Each response carries a small visual (owner, 2026-12-08): the estimate's margin, the hours given back, the structure. */
+export type ResponseVisual = "margin" | "hours" | "structure";
+export type Response = {
+  label: string;
+  title: string;
+  body: string;
+  visual: ResponseVisual;
+  link: { label: string; href: string };
+};
 
 export const threatResponse = {
   title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
@@ -209,18 +217,21 @@ export const threatResponse = {
       label: "Response 1",
       title: "Change your cost of delivery.",
       body: "Lower unit costs. Greater pricing flexibility. Stronger profitability.",
+      visual: "margin",
       link: { label: "Explore your firm’s economics", href: "#financial-opportunity" },
     },
     {
       label: "Response 2",
       title: "Compete for the work that remains.",
       body: "Faster delivery. Greater value. More competitive service economics.",
+      visual: "hours",
       link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
     },
     {
       label: "Response 3",
       title: "Operate like an AI-native firm.",
       body: "Proprietary technology. Legal engineering. Dedicated operating resources.",
+      visual: "structure",
       link: { label: "Explore Managed Legal Operations", href: "/services" },
     },
   ] satisfies Response[],
