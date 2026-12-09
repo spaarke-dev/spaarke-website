@@ -1,5 +1,15 @@
 import { recordActivitySafe } from "@/lib/market/activity";
 import { getMember, saveMemberAnswers, setNotNow } from "@/lib/market/campaigns";
+import {
+  COMMENTS_MAX,
+  FIT_OPTIONS,
+  isFitQuestion,
+  fitAnswersOf,
+  OBJECTIVE_ITEMS,
+  type FitAnswers,
+  type FitDetail,
+  type FitQuestion,
+} from "@/lib/market/investor-answers";
 import { dayKey, type InvestorAccess } from "@/lib/market/investor-access";
 import {
   FIT_LABELS,
@@ -134,6 +144,56 @@ export async function answerTiming(access: InvestorAccess, timing: TimingAnswer,
     summary: TIMING_LABELS[timing],
   });
   return true;
+}
+
+export type FitSave = { question: FitQuestion; value: string | string[] } | { comments: string };
+
+/** One answer of the questionnaire, or the comments. Values outside a question's options are refused. */
+export function parseFitSave(body: unknown): FitSave {
+  const b = (body ?? {}) as Record<string, unknown>;
+  if ("comments" in b && !("question" in b)) return { comments: cleanText(b.comments, COMMENTS_MAX, "the comments") };
+  if (!isFitQuestion(b.question)) throw new ActionError("Unknown question");
+  const options = FIT_OPTIONS[b.question];
+  if (b.question === "objectives") {
+    if (!Array.isArray(b.value) || b.value.some((v) => typeof v !== "string" || !options.includes(v))) throw new ActionError("Pick from the options");
+    return { question: "objectives", value: OBJECTIVE_ITEMS.filter((o) => (b.value as string[]).includes(o)) };
+  }
+  if (typeof b.value !== "string" || !options.includes(b.value)) throw new ActionError("Pick one of the answers");
+  return { question: b.question, value: b.value };
+}
+
+/**
+ * Save one answer as it is given (Engagement Method FR-23), so a partial
+ * questionnaire is kept and the person can return on any device. Thesis
+ * alignment and timing write the fit and timing entries the pipeline and
+ * stages read; comments go with the fit answer as its note. Stage, range,
+ * comfort and objectives stay on the member row and are never logged.
+ * Returns the answers after the save and whether the thesis answer changed.
+ */
+export async function saveFitAnswer(
+  access: InvestorAccess,
+  save: FitSave,
+  now = new Date(),
+): Promise<{ answers: FitAnswers; thesisChanged: boolean }> {
+  const m = (await getMember(access.campaign.slug, access.member.contactId)) ?? access.member;
+  const before = fitAnswersOf(m);
+  let thesisChanged = false;
+  if ("comments" in save) {
+    if (before.thesis) await answerFit(access, { answer: before.thesis, note: save.comments }, now);
+    else if ((m.fitNote ?? "") !== save.comments) await saveMemberAnswers(access.campaign.slug, m.contactId, { fitNote: save.comments || undefined }, now);
+  } else if (save.question === "thesis") {
+    thesisChanged = before.thesis !== save.value && (await answerFit(access, { answer: save.value as FitAnswer, note: before.comments ?? "" }, now));
+  } else if (save.question === "timing") {
+    await answerTiming(access, save.value as TimingAnswer, now);
+  } else {
+    const detail: FitDetail = { stage: before.stage, range: before.range, comfort: before.comfort, objectives: before.objectives, [save.question]: save.value };
+    const json = JSON.stringify(detail);
+    if (json !== (m.fitDetail ?? "{}")) {
+      await saveMemberAnswers(access.campaign.slug, m.contactId, { fitDetail: json, fitDetailAt: now.toISOString() }, now);
+    }
+  }
+  const after = (await getMember(access.campaign.slug, access.member.contactId)) ?? m;
+  return { answers: fitAnswersOf(after), thesisChanged };
 }
 
 /**

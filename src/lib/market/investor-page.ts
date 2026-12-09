@@ -27,7 +27,7 @@ export {
   type HelpItem,
   type TimingAnswer,
 } from "@/lib/market/investor-answers";
-import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-answers";
+import { fitAnswersOf, isFitAnswer, isTimingAnswer, type FitAnswer, type FitAnswers, type TimingAnswer } from "@/lib/market/investor-answers";
 
 export type TimelineStep = {
   id: string;
@@ -60,9 +60,9 @@ export const INVESTOR_PHASES = [
   {
     id: "fit",
     name: "Establish fit",
-    text: "Three short questions: does the round fit, when you would decide, and what would help.",
+    text: "Six short questions on your thesis, stage, range, timing and goals. Answer at your own pace.",
     triggers: ["fit_answered"],
-    cta: "Answer three questions",
+    cta: "Answer six questions",
     href: "/investor/fit",
   },
   {
@@ -141,6 +141,8 @@ export type InvestorView = {
   notNow?: { at?: string; reason?: string };
   fit?: { answer: FitAnswer; note?: string; at: string };
   timing?: TimingAnswer;
+  /** This participant's own questionnaire answers (Engagement Method FR-23); partial answers included. */
+  answers: FitAnswers;
   moreInfoSent: number;
   material: Record<MaterialName, MaterialText>;
   questions: string[];
@@ -205,6 +207,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
         ? { answer: member.fitAnswer, note: member.fitNote, at: member.fitAt ?? "" }
         : latestFit(activities, campaign.slug),
     timing: isTimingAnswer(member.timing) ? member.timing : undefined,
+    answers: fitAnswersOf(member),
     moreInfoSent: activities.filter((a) => a.type === "investor.more_info" && a.campaignSlug === campaign.slug).length,
     material,
     questions: suggestedQuestions(material),

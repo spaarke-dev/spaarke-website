@@ -4,10 +4,10 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 012 - Fit questionnaire, six questions (or 014, 015, 016: all unblocked by 011) |
+| **Task** | 013 - Fit score and its rules (or 015, 016) |
 | **Step** | 0: not started |
-| **Status** | not-started (011 is done) |
-| **Next action** | Phase 1 continues: 012, 014, 015 and 016 can each start; 012 and 015 touch different views. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
+| **Status** | not-started (012 is done; 014 runs in its own session on `claude/em-014-diligence-bf9aca`) |
+| **Next action** | Merge 014's branch when it reports done (on Ralph's say-so), applying its `informational` flag to the Fit view. Then 013, 015, 016. Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the approved investor set with `npm run engagement:upload` when it is reconciled. |
 
 ## Done in this session (2026-12-08)
 
@@ -17,6 +17,7 @@
 - 008 assumption sets (`src/lib/scenario/assumption-sets.ts`, upload script `scripts/engagement-upload.mts`) and the scenario store (`src/lib/scenario/store.ts`, routes under `/api/engagement/scenarios`).
 - 009 acceptance suite: isolation by resource class through `investorRequest` and the real scenario routes, the authorize search over `src/`, `engagement:check` also runs `test:scenario`. 79 checks plus the scenario tests pass.
 - 011 investor views: `/investor` (Overview), `/thesis`, `/fit`, `/diligence` (explanation until 014), `/meet`, and the secondary `/share` and `/ai`. Sections in `src/components/engagement/investor-sections.tsx`, sign-in gate and page note in `investor-gate.tsx`, navigation in `Nav.tsx`. The progress strip is the investor's stage card (Shell `stageCard`), in the layout, so Not right now and the next step are on every view. Old `/investor#fit` style links redirect (`LEGACY_HASHES`); `#round`, `#terms` and `#ask` stay on the overview. The Scenario Lab joins the nav and the overview actions in task 015 (`investorNav(shown, { lab: true })`).
+- 012 fit questionnaire: `FitQuestions.tsx` (one question at a time, saved on each answer, resumes at the first unanswered), `MoreInfoCard.tsx` (the old card's "what would help"), the old `FitCard.tsx` removed. `POST /api/investor/fit` takes `{ question, value }` or `{ comments }` and still takes `{ answer, note }`. Thesis alignment is the old fit answer (yes, possibly, no) and timing the old timing answer, so the log, stages and pipeline read them unchanged; comments are the fit note. Stage, range, comfort and objectives are JSON in the member row's `fitDetail`, never logged. Question and option texts: material `fit_questions` (`key: text` lines over `DEFAULT_FIT_TEXT`); the range bands are fixed. 81 checks pass.
 - Track B acknowledged C4 with three amendments (see notes/contracts.md); task 007 is PR 283, unmerged.
 
 ## Decisions made

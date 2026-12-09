@@ -9,7 +9,9 @@ import { VideoPlayer } from "@/components/investor/VideoPlayer";
 import { DeckActions } from "@/components/investor/DeckActions";
 import { DeckViewer } from "@/components/investor/DeckViewer";
 import { ReadTracker } from "@/components/investor/ReadTracker";
-import { FitCard } from "@/components/investor/FitCard";
+import { FitQuestions } from "@/components/investor/FitQuestions";
+import { MoreInfoCard } from "@/components/investor/MoreInfoCard";
+import { fitTexts } from "@/lib/market/investor-answers";
 import { Markdown } from "@/components/investor/Markdown";
 import { ShareForm } from "@/components/investor/ShareForm";
 import { EmailMyLink } from "@/components/investor/EmailMyLink";
@@ -151,9 +153,17 @@ export function BriefSection({ view }: { view: InvestorView }) {
   );
 }
 
-/** The fit questions. */
+/**
+ * The fit questionnaire, this participant's own answers, with its texts from
+ * the approved `fit_questions` material over the standard ones (FR-23).
+ */
 export function FitSection({ view }: { view: InvestorView }) {
-  return <FitCard fit={view.fit} timing={view.timing} sentBefore={view.moreInfoSent} />;
+  return <FitQuestions initial={view.answers} texts={fitTexts(view.material.fit_questions.text)} />;
+}
+
+/** Asking Ralph for what would help decide (investor raise FR-12). */
+export function MoreInfoSection({ view }: { view: InvestorView }) {
+  return <MoreInfoCard sentBefore={view.moreInfoSent} />;
 }
 
 /** Booking a call with Ralph. */

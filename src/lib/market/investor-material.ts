@@ -23,6 +23,7 @@ export const MATERIAL_NAMES = [
   "disclaimer",
   "questions",
   "share_template",
+  "fit_questions",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -48,6 +49,11 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
   share_template: {
     label: "Share invitation",
     hint: "The email a colleague receives. {recipient}, {sharer}, {note}, {link} and {code} are filled in.",
+    max: 5_000,
+  },
+  fit_questions: {
+    label: "Fit questions",
+    hint: "Optional wording for the fit questions, one per line as key: text, for example \"thesis: How close is Spaarke to your thesis?\" or \"comfort.questions: Open to it\". Keys: thesis, stage, range, comfort, timing, objectives, comments, each with .hint and .<option>. The range bands cannot be changed. A key left out keeps the standard text.",
     max: 5_000,
   },
 };

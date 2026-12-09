@@ -98,6 +98,9 @@ export type Member = {
   /** When they expect to decide (investor raise FR-11, step 2 of the fit card). */
   timing?: string;
   timingAt?: string;
+  /** The fit questionnaire's other answers as JSON (Engagement Method FR-23): stage, range, comfort, objectives. Private. */
+  fitDetail?: string;
+  fitDetailAt?: string;
   /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
   sharedInbox?: SharedSetting;
   /** The engagement this member belongs to, in a program campaign (Engagement Method C1). */
@@ -216,6 +219,8 @@ function memberFromEntity(e: MemberEntity): Member {
     moreInfoAt: e.moreInfoAt || undefined,
     timing: e.timing || undefined,
     timingAt: e.timingAt || undefined,
+    fitDetail: e.fitDetail || undefined,
+    fitDetailAt: e.fitDetailAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     engagementId: e.engagementId && ENGAGEMENT_ID_RE.test(e.engagementId) ? e.engagementId : undefined,
     connectorKeyHash: e.connectorKeyHash && /^[0-9a-f]{64}$/.test(e.connectorKeyHash) ? e.connectorKeyHash : undefined,
@@ -416,7 +421,7 @@ export async function setNotNow(
 export async function saveMemberAnswers(
   slug: string,
   contactId: string,
-  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt">>,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt">>,
   now = new Date(),
 ): Promise<void> {
   const table = await getTable("members");
@@ -581,6 +586,8 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     moreInfoAt: existing?.moreInfoAt,
     timing: existing?.timing,
     timingAt: existing?.timingAt,
+    fitDetail: existing?.fitDetail,
+    fitDetailAt: existing?.fitDetailAt,
     sharedInbox: existing?.sharedInbox,
     engagementId,
     connectorKeyHash: existing?.connectorKeyHash,

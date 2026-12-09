@@ -2,18 +2,32 @@ import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
 import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
-import { ActionError, answerFit, parseFit } from "@/lib/market/investor-actions";
+import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer } from "@/lib/market/investor-actions";
 
 export const dynamic = "force-dynamic";
 
 const who = (a: { campaign: { slug: string }; member: { contactId: string } }) => ({ campaignSlug: a.campaign.slug, contactId: a.member.contactId });
 
-/** Save the fit answer (investor raise FR-11). Body: `{ answer: "yes" | "possibly" | "no", note? }`. */
+/**
+ * Save a fit answer. The questionnaire (Engagement Method FR-23) sends one
+ * answer at a time, `{ question, value }`, or `{ comments }`, and gets every
+ * answer back. The three-step card's `{ answer, note }` still works.
+ * Answers are never logged here.
+ */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 10, action: "write", resource: (a) => ownOrganization(a) });
+  const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 30, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
-    const input = parseFit(ctx.body);
+    const body = (ctx.body ?? {}) as Record<string, unknown>;
+    if ("question" in body || "comments" in body) {
+      const save = parseFitSave(body);
+      const { answers, thesisChanged } = await saveFitAnswer(ctx.access, save);
+      if (thesisChanged && (answers.thesis === "yes" || answers.thesis === "possibly")) {
+        await sendInvestorAlert({ ...who(ctx.access), event: "fit", fit: answers.thesis, detail: answers.comments || undefined });
+      }
+      return investorJson({ ok: true, answers });
+    }
+    const input = parseFit(body);
     const changed = await answerFit(ctx.access, input);
     if (changed && (input.answer === "yes" || input.answer === "possibly")) {
       await sendInvestorAlert({ ...who(ctx.access), event: "fit", fit: input.answer, detail: input.note || undefined });

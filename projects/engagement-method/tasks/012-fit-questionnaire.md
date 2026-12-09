@@ -1,7 +1,7 @@
 # Task 012: Fit questionnaire, six questions
 
 **Phase:** 1 - Investor workspace
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 011
 **Tags:** forms, react, storage
@@ -30,8 +30,8 @@ Replaces the three-step fit card. The investment range is informational (owner d
 
 ## Acceptance Criteria
 
-- [ ] FR-23 acceptance.
-- [ ] Old fit answers still show in the pipeline.
+- [x] FR-23 acceptance.
+- [x] Old fit answers still show in the pipeline.
 
 ## Notes
 
