@@ -1,5 +1,6 @@
 import { ASSUMPTIONS, compute, DEFAULT_INPUTS } from "@/components/services/estimate/model";
 import { money, num, pct } from "@/components/services/estimate/format";
+import { cardFigures } from "@/components/mlo/card-figures";
 import type { ResponseVisual } from "@/content/home/r2";
 
 /**
@@ -39,7 +40,7 @@ function Margin() {
         ))}
       </div>
       <p className="text-fg mt-3 text-[14px]">
-        <span className="font-semibold text-[#2f55b8]">+{money(m.ppp2 - m.ppp)}</span> per partner · margin {pct(m.margin)} to{" "}
+        <span className="font-semibold text-[#2f55b8]">+{cardFigures().perPartner}</span> per partner · margin {pct(m.margin)} to{" "}
         {pct(m.margin2)} · {money(m.feeSaving)} saved a year
       </p>
       <figcaption className={CAPTION}>Estimate for {FIRM}.</figcaption>
