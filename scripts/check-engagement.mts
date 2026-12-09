@@ -2960,5 +2960,79 @@ async function newContact(local: string) {
   ok("the Scenario Lab: one set of views for every investor, own copy autosaved, sharing confirmed, dilution in the staff preview only (EM FR-27, task 015)");
 }
 
+// --- Task 016: the assistant knows the view (EM FR-28) -------------------------
+{
+  const { readFileSync } = await import("node:fs");
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  const vc = await import("@/lib/engagement/view-context");
+  const prompt = await import("@/lib/insights/prompt");
+  const citations = await import("@/lib/insights/citations");
+  const sources = await import("@/lib/insights/investor-sources");
+  const mat = await import("@/lib/market/investor-material");
+  const { INVESTOR_VIEW_IDS } = await import("@/components/scenario/investor/views");
+
+  // The context is kept only for a view this participant may see.
+  const all = { lab: true, diligence: true, slides: 12 };
+  const none = { lab: false, diligence: false, slides: 0 };
+  assert.deepEqual(vc.parseViewContext({ view: "overview" }, none), { view: "overview" });
+  assert.equal(vc.parseViewContext({ view: "lab", labView: INVESTOR_VIEW_IDS[0] }, none), null, "no lab context before a set is published");
+  assert.equal(vc.parseViewContext({ view: "diligence" }, none), null, "no diligence context before Spaarke opens it");
+  assert.deepEqual(vc.parseViewContext({ view: "lab", labView: INVESTOR_VIEW_IDS[0] }, all), { view: "lab", labView: INVESTOR_VIEW_IDS[0] });
+  assert.deepEqual(vc.parseViewContext({ view: "lab", labView: "dilution" }, all), { view: "lab" }, "the staff-only dilution view is never a context");
+  assert.deepEqual(vc.parseViewContext({ view: "thesis", slide: 4 }, all), { view: "thesis", slide: 4 });
+  assert.deepEqual(vc.parseViewContext({ view: "thesis", slide: 13 }, all), { view: "thesis" }, "a slide the deck does not have is dropped");
+  assert.deepEqual(vc.parseViewContext({ view: "thesis", slide: 2.5 }, all), { view: "thesis" });
+  assert.deepEqual(vc.parseViewContext({ view: "fit", slide: 2, labView: INVESTOR_VIEW_IDS[0] }, all), { view: "fit" }, "details belong to their own view");
+  for (const bad of [null, "lab", [], { view: "admin" }, { view: "share" }, { view: "dilution" }]) assert.equal(vc.parseViewContext(bad, all), null);
+  assert.equal(vc.viewOfPath("/investor"), "overview");
+  assert.equal(vc.viewOfPath("/investor/lab"), "lab");
+  assert.equal(vc.viewOfPath("/investor/share"), null);
+  assert.equal(vc.viewOfPath("/investor/overview"), null);
+  assert.equal(vc.viewOfPath("/admin/campaigns"), null);
+  assert.ok(/Scenario Lab, on the ".+" view\. You do not see their assumptions or results\./.test(vc.describeViewContext({ view: "lab", labView: INVESTOR_VIEW_IDS[0] })));
+  assert.equal(vc.describeViewContext({ view: "thesis", slide: 3 }, "The market"), "The reader is on the Thesis view, looking at slide 3 of the deck (The market).");
+  assert.deepEqual(Object.keys(vc.labViewList()[0]).sort(), ["description", "id", "title"], "the model gets view names, never figures");
+
+  // Citations open the slide or the lab view, inside the workspace.
+  const slide = citations.verifyCitation({ slug: "investor-slide-4" });
+  assert.equal(slide.verdict, "verified");
+  assert.equal(slide.citation!.href, "/investor/thesis?slide=4");
+  const lab = citations.verifyCitation({ slug: `investor-lab-${INVESTOR_VIEW_IDS[0]}` });
+  assert.equal(lab.citation!.href, `/investor/lab?view=${INVESTOR_VIEW_IDS[0]}`);
+  assert.ok(lab.citation!.title.startsWith("Scenario Lab: "));
+  for (const bad of ["investor-lab-dilution", "investor-slide-0", "investor-slide-61", "investor-slide-04", "investor-lab-"]) assert.equal(citations.verifyCitation({ slug: bad }).verdict, "unknown-slug", `${bad} is refused`);
+  assert.equal(sources.investorSource("investor-bio")!.href, "/investor/thesis");
+
+  // The prompt: places in the cached block, the view in the reader's turn only.
+  const req = { question: "What does this slide say?", articleSlug: null, history: [] };
+  const workspace = { slides: [{ n: 1, alt: "Title slide" }, { n: 2, alt: "The market" }], labViews: vc.labViewList() };
+  const withCtx = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." }, workspace, context: vc.describeViewContext({ view: "thesis", slide: 2 }, "The market") } });
+  const plain = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." }, workspace } });
+  assert.ok(withCtx.system[1].text.includes("[[cite:investor-slide-2]]") && withCtx.system[1].text.includes(`[[cite:investor-lab-${INVESTOR_VIEW_IDS[0]}]]`));
+  assert.deepEqual(withCtx.system, plain.system, "the view never changes the cached system blocks");
+  const turn = String(withCtx.messages[withCtx.messages.length - 1].content);
+  assert.ok(turn.includes("looking at slide 2 of the deck (The market)"), "the reader's turn says where they are");
+  assert.ok(!String(prompt.buildInvestorUserTurn("q", "a <script> b")).includes("<script>"), "the context cannot open a tag");
+  const bare = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." } } });
+  assert.ok(!bare.system[1].text.includes("<workspace>"), "no workspace block without slides or a lab");
+  assert.ok(/you never see their assumptions or results, and you do no arithmetic/.test(prompt.INVESTOR_INSTRUCTIONS) && !/—/.test(prompt.INVESTOR_INSTRUCTIONS));
+
+  // Suggested questions per view, from the approved material.
+  const qs = { questions: { text: "What does Spaarke do?\nlab: Which view shows the funding need?\n- thesis: Why now?\nFit: is it a question?\n\nadmin: not a view" } } as never;
+  assert.deepEqual(mat.suggestedQuestions(qs), ["What does Spaarke do?", "Fit: is it a question?", "admin: not a view"], "untagged lines stay general");
+  assert.deepEqual(mat.questionsByView(qs), { lab: ["Which view shows the funding need?"], thesis: ["Why now?"] });
+
+  // Wiring: the route checks the context with the participant's own records; the browser sends names only.
+  const route = src("app/api/investor/chat/route.ts");
+  assert.ok(/lab: Boolean\(labSet\)/.test(route) && /diligence: isDiligenceOpen\(ctx\.actor\.engagement\) && authorize\(ctx\.actor, "read", ownDiligence\(ctx\.actor\)\)/.test(route), "the route decides what the participant may see");
+  assert.ok(/investor: \{ material, workspace, context \}/.test(route));
+  assert.ok(!/inputs|getWork|listShared/.test(route), "no scenario reaches the chat route");
+  const panel = src("components/investor/ChatPanel.tsx");
+  assert.ok(/body: \{ question: q, history, context \}/.test(panel) && /<Link\s+key=\{i\}\s+href=\{p\.citation\.href\}/.test(panel), "the panel sends the view and opens workspace citations in place");
+  assert.ok(/export type ViewDetail = \{ slide\?: number; labView\?: string \};/.test(src("components/engagement/view-detail.ts")), "the shared view detail holds a slide number or a view id only");
+  assert.ok(/setViewDetail\(\{ labView \}\)/.test(src("components/engagement/InvestorLabWorkspace.tsx")) && /setViewDetail\(\{ slide: slide\.n \}\)/.test(src("components/investor/DeckViewer.tsx")));
+  ok("the assistant knows the view, slide and lab view the participant may see, suggests that view's questions, and cites places in the workspace (EM FR-28, task 016)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

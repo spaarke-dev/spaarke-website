@@ -6,7 +6,7 @@ import {
   READ_ARTICLE_TOOL,
   type CacheTtl,
   type InsightsApiMessage,
-  type InvestorMaterialTexts,
+  type InvestorMode,
 } from "./prompt";
 import { MARKER_PATTERNS, type InsightsRequest } from "./types";
 
@@ -176,8 +176,8 @@ export async function answerQuestion(opts: {
   signal?: AbortSignal;
   maxTokens?: number;
   ttl?: CacheTtl;
-  /** Investor mode (investor raise FR-17). Absent for the article assistant, whose request is unchanged. */
-  investor?: { material: InvestorMaterialTexts };
+  /** Investor mode (investor raise FR-17, EM FR-28). Absent for the article assistant, whose request is unchanged. */
+  investor?: InvestorMode;
 }): Promise<AnswerOutcome> {
   const base = buildMessageRequest({
     model: opts.model,

@@ -1,9 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { InvestorLab, type InvestorPreset } from "@/components/scenario/investor/InvestorLab";
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
+import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
+import { clearViewDetail, setViewDetail } from "./view-detail";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { Snapshot } from "@/lib/scenario/types";
 
@@ -72,6 +75,18 @@ export function InvestorLabWorkspace({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loaded = useRef(false);
   const dialog = useRef<HTMLDivElement | null>(null);
+
+  // The model view: opened by address from an assistant citation (?view=funding),
+  // and reported to the assistant by its id only (EM FR-28).
+  const asked = useSearchParams().get("view");
+  const [labView, setLabView] = useState<string>(INVESTOR_VIEW_IDS[0]);
+  useEffect(() => {
+    if (asked && (INVESTOR_VIEW_IDS as readonly string[]).includes(asked)) setLabView(asked);
+  }, [asked]);
+  useEffect(() => {
+    setViewDetail({ labView });
+  }, [labView]);
+  useEffect(() => () => clearViewDetail(), []);
 
   const loadShared = useCallback(async () => {
     try {
@@ -219,6 +234,8 @@ export function InvestorLabWorkspace({
         disclosure={disclosure}
         presets={presets}
         reference={reference}
+        view={labView}
+        onViewChange={setLabView}
         onShareRequest={(s) => {
           setShareNote("");
           setPending(s);

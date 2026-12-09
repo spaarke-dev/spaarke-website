@@ -4,7 +4,7 @@ import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
 import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
 import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
-import { suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
+import { questionsByView, suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
 
@@ -149,6 +149,8 @@ export type InvestorView = {
   moreInfoSent: number;
   material: Record<MaterialName, MaterialText>;
   questions: string[];
+  /** Questions written for one view ("lab: ..."), shown first there (EM FR-28). */
+  questionsByView: Record<string, string[]>;
   hasVideo: boolean;
   hasDeck: boolean;
   /** The deck as slides for the viewer (task 055), with two-hour links; null until uploaded. */
@@ -217,6 +219,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     moreInfoSent: activities.filter((a) => a.type === "investor.more_info" && a.campaignSlug === campaign.slug).length,
     material,
     questions: suggestedQuestions(material),
+    questionsByView: questionsByView(material),
     hasVideo: Boolean(video),
     hasDeck: Boolean(deck),
     slides,

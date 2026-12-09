@@ -4,10 +4,13 @@ import { answerQuestion } from "@/lib/insights/agent";
 import { ceilingState, recordSpend, turnCostUsd } from "@/lib/insights/ceiling";
 import { countersAvailable } from "@/lib/insights/rate-limit-durable";
 import { AnswerAssembler, ERROR_COPY } from "@/lib/insights/stream";
-import type { InvestorMaterialTexts } from "@/lib/insights/prompt";
+import type { InvestorMaterialTexts, InvestorWorkspaceSources } from "@/lib/insights/prompt";
 import type { InsightsTurn } from "@/lib/insights/types";
 import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
-import { introductory } from "@/lib/engagement/authorize";
+import { authorize, introductory, isDiligenceOpen, ownDiligence } from "@/lib/engagement/authorize";
+import { describeViewContext, labViewList, parseViewContext } from "@/lib/engagement/view-context";
+import { deckSlides } from "@/lib/market/investor-files";
+import { currentSet } from "@/lib/scenario/assumption-sets";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
 import { approvedMaterial } from "@/lib/market/investor-material";
@@ -69,7 +72,11 @@ export async function POST(request: Request) {
     return investorFail(503, "The assistant is not available right now.");
   }
 
-  const m = await approvedMaterial(access.campaign.slug);
+  const [m, slides, labSet] = await Promise.all([
+    approvedMaterial(access.campaign.slug),
+    deckSlides(access.campaign.slug).catch(() => null),
+    currentSet(access.campaign.slug, "investor").catch(() => null),
+  ]);
   const material: InvestorMaterialTexts = {
     overview: m.overview.text,
     bio: m.bio.text,
@@ -77,6 +84,19 @@ export async function POST(request: Request) {
     qa: m.qa.text,
     deck_text: m.deck_text.text,
   };
+
+  // The view the participant is on (Engagement Method FR-28, task 016), kept
+  // only when it is one they may see: the lab once a set is published,
+  // diligence only while Spaarke has it open. Only the view's name reaches
+  // the model, never a scenario or a figure.
+  const deck = slides?.slides.map((s) => ({ n: s.n, alt: s.alt })) ?? [];
+  const where = parseViewContext((ctx.body as { context?: unknown } | null)?.context, {
+    lab: Boolean(labSet),
+    diligence: isDiligenceOpen(ctx.actor.engagement) && authorize(ctx.actor, "read", ownDiligence(ctx.actor)),
+    slides: deck.length,
+  });
+  const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList() : [] };
+  const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined) : undefined;
 
   const assembler = new AnswerAssembler();
   const parts: ChatPart[] = [];
@@ -105,7 +125,7 @@ export async function POST(request: Request) {
       client: foundryClient(config),
       model: config.deployment,
       request: { question: input.question, articleSlug: null, history: input.history },
-      investor: { material },
+      investor: { material, workspace, context },
       signal: abort.signal,
       callbacks: {
         onText: (d) => take(assembler.push(d)),

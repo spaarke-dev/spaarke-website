@@ -4,13 +4,15 @@
 
 | Field | Value |
 |-------|-------|
-| **Task** | 016 - assistant aware of the view |
+| **Task** | 017 - privacy text, verification and UAT |
 | **Step** | 0: not started |
-| **Status** | not-started (011 to 015 done; 90 checks and 32 scenario tests pass, parity included with `SCENARIO_PARITY_PACKAGE`) |
+| **Status** | not-started (011 to 016 done; 91 checks and 32 scenario tests pass) |
 | **Next action** | Task 016, then 017. Draft PR 296 is the preview (ambitious-bay-0fb5bb10f-296); reCAPTCHA is set to empty on that environment only, because deleting it fell back to production's values. Ralph decisions 2026-12-08: nothing in diligence for now; the drafted fit rules are used as they are for testing; the investor chat is on by default; reCAPTCHA stays off on previews; PR 281 left open. | Ralph: click New key on the UAT member after deploy (task 005 step 4); upload the investor set (and the staff dilution set) with `npm run engagement:upload` to the preview's storage; the lab shows Not yet reconciled until a reconciled one replaces it. |
 
 ## Done 2026-12-09
 
+- 016 assistant aware of the view: `view-context.ts`, the chat route's allowance, slide and lab citations, per-view questions ("lab: ..." lines in the approved Suggested questions).
+- Production storage has no raise campaign yet (only tltf-2026, outreach), so nothing could be uploaded for the lab and no investor can sign in on the preview. Ralph creates the raise campaign in the admin area first.
 - Preview: draft PR 296, main merged in (ad52919), reCAPTCHA empty on environment 296 only.
 - 015 Scenario Lab: `/investor/lab` (`InvestorLabWorkspace.tsx`, autosave with the etag, confirmed sharing, the shared list); the set is read in the workspace load after authorize (`shown.lab`, nav and overview action); phased disclosure in the diligence area; staff preview `/admin/campaigns/[slug]/lab` with the dilution view; the dilution engine is a 404 on every scenario route. `engagement-upload.mts` fixed (dynamic import). The v07 package for parity is at `spaarke-research/2026-12-engagement-method/source/v07-extracted`.
 

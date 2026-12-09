@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { clearViewDetail, setViewDetail } from "@/components/engagement/view-detail";
 import { flushSync } from "react-dom";
 import { fileUrl, investorCall, trackView } from "./client";
 
@@ -59,6 +61,17 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
 
   const total = deck.slides.length;
   const slide = deck.slides[Math.min(i, total - 1)];
+
+  // A citation from the assistant opens a slide by address, ?slide=4 (EM FR-28).
+  const asked = Number(useSearchParams().get("slide"));
+  useEffect(() => {
+    if (Number.isInteger(asked) && asked >= 1 && asked <= total) setI(asked - 1);
+  }, [asked, total]);
+  // The assistant hears which slide is showing; a slide number only.
+  useEffect(() => {
+    if (slide) setViewDetail({ slide: slide.n });
+  }, [slide]);
+  useEffect(() => () => clearViewDetail(), []);
 
   const seen = useCallback(() => {
     if (tracked.current) return;

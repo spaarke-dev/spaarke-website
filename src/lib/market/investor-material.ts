@@ -45,7 +45,11 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
   deck_text: { label: "Deck text", hint: "The deck's words, so the chat can answer from it. Not shown on the page.", max: 40_000 },
   qa: { label: "Prepared Q&A", hint: "Questions and answers the chat can draw on. Markdown.", max: 40_000 },
   disclaimer: { label: "Disclaimer", hint: "Shown under the full terms and at the foot of the page.", max: 5_000 },
-  questions: { label: "Suggested questions", hint: "One per line, four or five, shown above the chat.", max: 2_000 },
+  questions: {
+    label: "Suggested questions",
+    hint: 'One per line, four or five, shown above the chat. Start a line with a view and a colon to show it on that view first, for example "lab: Which view shows the funding need?". Views: overview, thesis, lab, fit, diligence, meet.',
+    max: 2_000,
+  },
   share_template: {
     label: "Share invitation",
     hint: "The email a colleague receives. {recipient}, {sharer}, {note}, {link} and {code} are filled in.",
@@ -300,13 +304,37 @@ export async function approvedMaterial(slug: string, cls: MaterialClass = "intro
   ) as Record<MaterialName, MaterialText>;
 }
 
-/** The suggested questions, one per line, blanks dropped, at most five. */
-export function suggestedQuestions(m: Pick<Record<MaterialName, MaterialText>, "questions">): string[] {
+const QUESTION_VIEW_RE = /^(overview|thesis|lab|fit|diligence|meet):\s*(.+)$/;
+
+function questionLines(m: Pick<Record<MaterialName, MaterialText>, "questions">): { view: string | null; text: string }[] {
   return m.questions.text
     .split("\n")
     .map((q) => q.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim())
     .filter(Boolean)
+    .map((q) => {
+      const tagged = QUESTION_VIEW_RE.exec(q);
+      return tagged ? { view: tagged[1], text: tagged[2].trim() } : { view: null, text: q };
+    });
+}
+
+/** The general suggested questions (no view prefix), one per line, blanks dropped, at most five. */
+export function suggestedQuestions(m: Pick<Record<MaterialName, MaterialText>, "questions">): string[] {
+  return questionLines(m)
+    .filter((q) => !q.view)
+    .map((q) => q.text)
     .slice(0, 5);
+}
+
+/**
+ * The questions written for one view (Engagement Method FR-28): lines that
+ * start with the view and a colon, such as "lab: ...". The assistant shows
+ * them first on that view, then the general ones.
+ */
+export function questionsByView(m: Pick<Record<MaterialName, MaterialText>, "questions">): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const q of questionLines(m)) if (q.view) (out[q.view] ??= []).push(q.text);
+  for (const k of Object.keys(out)) out[k] = out[k].slice(0, 5);
+  return out;
 }
 
 /**
