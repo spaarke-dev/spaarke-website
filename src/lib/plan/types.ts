@@ -336,6 +336,8 @@ export type PlanInputs = {
     revenueBasis: "gross" | "net" | "unresolved";
     issuanceCosts: "reduce-paid-in" | "expense";
   };
+  /** The historical planning estimate, carried for comparison only (never a raise). */
+  legacyEstimate?: number;
 };
 
 /** A named variant of a plan: a patch over its drivers, recomputed on the same engine. */

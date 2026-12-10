@@ -382,6 +382,7 @@ export function validatePlanInputs(raw: unknown): PlanInputs {
     revenueBasis: oneOf(po.revenueBasis, "policies.revenueBasis", ["gross", "net", "unresolved"] as const),
     issuanceCosts: oneOf(po.issuanceCosts, "policies.issuanceCosts", ["reduce-paid-in", "expense"] as const),
   };
+  const legacyEstimate = r.legacyEstimate === undefined ? undefined : num(r.legacyEstimate, "legacyEstimate");
 
   return {
     schemaVersion: PLAN_SCHEMA_VERSION,
@@ -398,6 +399,7 @@ export function validatePlanInputs(raw: unknown): PlanInputs {
     financing,
     openingBalances: opening(r.openingBalances, "openingBalances"),
     reserve,
+    ...(legacyEstimate === undefined ? {} : { legacyEstimate }),
     policies,
   };
 }
