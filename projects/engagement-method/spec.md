@@ -310,7 +310,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Member firms | Is one member firm one Firm-MSO? | Yes (2026-12-09) | FR-40 |
 | Network size | How large can a scenario grow? | Up to 500 member firms by Year 5; the lab's yearly launch ranges widen to 25, 50, 100, 150 and 250 (the engine runs 500 firms in about 3 ms) (2026-12-09) | FR-11, FR-40 |
 | Firm mix | Should the small, mid-sized and larger mix drive the network? | No: no change to the underlying model; the mix stays in the Member portfolio view and leaves the Walkthrough (2026-12-09) | FR-44 |
-| Approaches | What differs between Conservative, Base and Accelerated? | The deck's appendix presets, loaded with the assumption set; "Accelerated" renamed Accelerated to match the deck (Ralph, 2026-12-09) | FR-44 |
+| Approaches | What differs between Conservative, Base and Accelerated? | The deck's appendix presets, loaded with the assumption set; "Aggressive" renamed Accelerated to match the deck (Ralph, 2026-12-09) | FR-44 |
 | Reviewed scenarios | What is a Spaarke-reviewed scenario? | Published cases: a few named scenarios Spaarke publishes for every investor; no review of individual scenarios (2026-12-09) | FR-41 |
 | Saved scenarios | How many per investor? | A few named ones (up to five) plus the working copy (2026-12-09) | FR-41 |
 | Dashboard | What comes first? | Pipeline by stage, recent activity, to-dos, and fit and interest (2026-12-09) | FR-42 |

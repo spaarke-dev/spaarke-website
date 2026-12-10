@@ -50,5 +50,5 @@
 
 ## Waiting on
 
-- Ralph: merging PR 283 (task 007) and deciding PR 281 (standalone build; conflicts with main).
+- Ralph: deciding PR 281 (standalone build; conflicts with main). PR 283 (task 007) is merged.
 - For Phase 1 UAT: Ralph's diligence materials, the fit score texts review, the financial reconciliation of the lab figures.
