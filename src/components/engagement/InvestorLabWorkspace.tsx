@@ -7,7 +7,7 @@ import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
 import { clearViewDetail, setViewDetail } from "./view-detail";
-import { ScenarioShelf } from "./ScenarioShelf";
+import { ScenarioSave } from "./ScenarioSave";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { Snapshot } from "@/lib/scenario/types";
 
@@ -268,6 +268,8 @@ export function InvestorLabWorkspace({
           </h1>
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
             <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
+            {/* Save keeps a named version; the working scenario saves as you go (Ralph, 2026-12-09). */}
+            <ScenarioSave value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={change} />
         {save === "conflict" && (
           <button
             type="button"
@@ -319,20 +321,6 @@ export function InvestorLabWorkspace({
           setShareNote("");
           setPendingName(null);
           setPending(s);
-        }}
-      />
-
-      <ScenarioShelf
-        value={value}
-        baseline={baseline}
-        presets={presets}
-        locked={review !== null}
-        onOpen={change}
-        onShare={(name, inputs) => {
-          setShareNote("");
-          setPendingName(name);
-          setPending({ schemaVersion: 1, engineVersion: "", engine: "investor", inputs, createdAt: new Date().toISOString() });
-          setTimeout(() => dialog.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
         }}
       />
 
@@ -393,7 +381,7 @@ export function InvestorLabWorkspace({
           <p className="text-fg-mid mt-2 text-[15px]">Loading…</p>
         ) : shared.length === 0 ? (
           <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Nothing shared yet. Use Share above to share a scenario with your colleagues.
+            Nothing shared yet. Use Share, beside the model&rsquo;s title, to share the scenario in the lab with your colleagues.
           </p>
         ) : (
           <ul className="mt-3 grid gap-2">

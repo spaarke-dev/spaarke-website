@@ -35,3 +35,13 @@ Named and Spaarke-published scenarios (FR-41, detailed 2026-12-09).
 - Sharing a named scenario carries its name to the shared list (optional `title` on the snapshot).
 - Checks: store and real-route isolation (a colleague in the same engagement and another engagement see, rename and delete nothing of Ann's), the limit, names, published cases unwritable; the store's new functions joined the authorize search. 94 checks plus 43 scenario tests pass. Verified in the browser: save, edit and save changes, duplicate, rename, delete, share with the name, compare, reload.
 - UAT step 6b added.
+
+## Revision (Ralph, 2026-12-09)
+
+The shelf under the lab is replaced by one Save button beside "Saved" at
+the top (`ScenarioSave.tsx`): save under a name or into the opened one,
+Your saved scenarios (Open, Compare, Rename, Delete) and Spaarke's cases
+(Open, Compare). Duplicate, Save a copy and per-scenario Share are gone:
+open one and save it under a new name; Share beside the model's title
+shares the scenario in the lab.
+

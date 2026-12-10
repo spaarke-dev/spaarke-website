@@ -64,13 +64,15 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    your scenario; the lab then shows the same figures. Leave part way: Stay,
    Discard and leave, or Keep what I've set. Read every question's text: it is
    for your approval.
-6b. Scenarios, under the lab (task 032): Save as new scenario, named "Our
-   base". Change an assumption: "Save changes to Our base" appears; save.
-   Duplicate it, rename the copy, delete it (it asks first). Save five and
-   try a sixth: it says to delete one first. Under Published by Spaarke, open
-   Conservative, compare it with the lab, and Save a copy. Share "Our base":
-   it shows under Shared in your workspace with its name. On your phone (step
-   14), the named scenarios are there.
+6b. Save, beside "Saved" at the top of the lab (task 032): it opens one
+   panel. Name the scenario "Our base" and Save; it shows under Your saved
+   scenarios, marked In the lab. Change an assumption, open Save again:
+   "Save changes to Our base" is at the top; use it. Rename it, then delete
+   it (it asks first). Save five and the name field says to delete one
+   first. Under Spaarke's cases, open Conservative, then Compare it with
+   Accelerated. Share (beside the model's title) puts the lab's scenario
+   under Shared in your workspace. On your phone (step 14), your saved
+   scenarios are there.
 7. Investment Fit: the first question asks which aspects interest you
    ("Still exploring" and "Not a current area of focus" clear the others).
    Answer three questions, leave, come back: it resumes. Finish: "Our
