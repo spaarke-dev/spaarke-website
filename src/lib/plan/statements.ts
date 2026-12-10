@@ -69,13 +69,13 @@ const isBridge = (id: AccountId) => "bridge" in DEF.get(id)!;
 const signOf = (id: AccountId) => DEF.get(id)!.sign;
 
 const PL = ACCOUNTS.filter((a) => a.statement === "pl").map((a) => a.id);
-const CF_SECTIONS: Record<"cf.operating" | "cf.investing" | "cf.financing", AccountId[]> = {
+export const CF_SECTIONS: Record<"cf.operating" | "cf.investing" | "cf.financing", AccountId[]> = {
   "cf.operating": ["cf.receipts", "cf.suppliers", "cf.payroll", "cf.launch", "cf.tax", "cf.interest"],
   "cf.investing": ["cf.capex"],
   "cf.financing": ["cf.equity", "cf.issuanceCosts", "cf.debtDraw", "cf.debtRepay", "cf.distributions"],
 };
-const ASSETS: AccountId[] = ["bs.cash", "bs.ar", "bs.otherWC", "bs.fixedGross", "bs.accumDep", "bs.otherAssets"];
-const CLAIMS: AccountId[] = ["bs.ap", "bs.taxPayable", "bs.interestPayable", "bs.debt", "bs.otherLiabilities", "bs.paidIn", "bs.retained"];
+export const ASSETS: AccountId[] = ["bs.cash", "bs.ar", "bs.otherWC", "bs.fixedGross", "bs.accumDep", "bs.otherAssets"];
+export const CLAIMS: AccountId[] = ["bs.ap", "bs.taxPayable", "bs.interestPayable", "bs.debt", "bs.otherLiabilities", "bs.paidIn", "bs.retained"];
 
 export type MonthlyStatements = {
   /** Every account by month, in the statement sign convention. */

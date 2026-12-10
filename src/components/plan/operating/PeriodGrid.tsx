@@ -21,6 +21,8 @@ export type GridRow = {
   format?: "money" | "count";
   total?: boolean;
   indent?: boolean;
+  /** A short marker after the label, such as "Unconfirmed", with its reason. */
+  note?: { text: string; reason: string };
   /** Monthly view only: set one month; returns the refusal, or null when applied. */
   editMonth?: (monthIndex: number, value: number) => string | null;
 };
@@ -32,14 +34,31 @@ const money = (v: number) => {
 };
 const count = (v: number) => (v === 0 ? "–" : v.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 
-export function PeriodGrid({ caption, rows, period, labels, unitNote = "USD K" }: { caption: string; rows: GridRow[]; period: Period; labels: string[]; unitNote?: string }) {
+export function PeriodGrid({
+  caption,
+  rows,
+  period,
+  labels,
+  unitNote = "USD K",
+  selected,
+  onSelect,
+}: {
+  caption: string;
+  rows: GridRow[];
+  period: Period;
+  labels: string[];
+  unitNote?: string;
+  /** With onSelect, row labels become buttons that open the row's detail. */
+  selected?: string | null;
+  onSelect?: (id: string) => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const fmt = (r: GridRow, v: number) => (r.format === "count" ? count(v) : money(v));
   const stickyLeft = "sticky left-0 z-10 bg-white";
   return (
     <div className="min-w-0">
       <div role="region" aria-label={caption} tabIndex={0} className="max-h-[70vh] overflow-auto rounded-lg border border-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-        <table className="border-separate border-spacing-0 text-[13px] tabular-nums">
+        <table className="min-w-full border-separate border-spacing-0 text-[13px] tabular-nums">
           <caption className="sr-only">
             {caption}, {unitNote}
           </caption>
@@ -63,9 +82,20 @@ export function PeriodGrid({ caption, rows, period, labels, unitNote = "USD K" }
               const cells = periodize(r.values, period, r.rule);
               const editable = period === "month" && r.editMonth;
               return (
-                <tr key={r.id} className={r.total ? "font-semibold" : undefined}>
+                <tr key={r.id} className={`${r.total ? "font-semibold" : ""} ${selected === r.id ? "[&>*]:bg-[#eef2fb]" : ""}`}>
                   <th scope="row" className={`${stickyLeft} border-b border-line px-3 py-1.5 text-left ${r.total ? "font-semibold" : "font-normal"} ${r.indent ? "pl-6" : ""}`}>
-                    {r.label}
+                    {onSelect ? (
+                      <button type="button" aria-pressed={selected === r.id} className={`text-left underline decoration-line-strong underline-offset-2 hover:decoration-black ${selected === r.id ? "decoration-black" : ""}`} onClick={() => onSelect(r.id)}>
+                        {r.label}
+                      </button>
+                    ) : (
+                      r.label
+                    )}
+                    {r.note ? (
+                      <span title={r.note.reason} className="ml-2 rounded-full border border-[#e6c891] bg-[#fdf7ec] px-1.5 py-0.5 text-[11px] font-normal text-[#8a5a12]">
+                        {r.note.text}
+                      </span>
+                    ) : null}
                   </th>
                   {cells.map((v, i) => (
                     <td key={i} className="whitespace-nowrap border-b border-line px-2 py-1.5 text-right">

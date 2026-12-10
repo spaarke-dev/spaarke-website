@@ -5,7 +5,7 @@ import type { PlanInputs } from "@/lib/plan/types";
 import { Block, DataTable, LineChart, Metrics, Note } from "@/components/scenario/parts";
 import { millions, money } from "@/components/scenario/format";
 
-const CHECK_LABELS: Record<string, string> = {
+export const CHECK_LABELS: Record<string, string> = {
   "bs-balance": "Balance sheet balances",
   "cash-rollforward": "Cash rolls forward",
   "cfo-direct-indirect": "Direct and indirect operating cash agree",

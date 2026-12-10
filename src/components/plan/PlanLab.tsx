@@ -12,6 +12,7 @@ import { ErrorAlert, pill, pillOff, pillOn } from "@/components/scenario/chrome"
 import { Overview } from "./Overview";
 import { AssumptionsView, type AssumptionsContext } from "./assumptions/AssumptionsView";
 import { OperatingView } from "./operating/OperatingView";
+import { StatementsView } from "./statements/StatementsView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -215,6 +216,8 @@ export function PlanLab({
           <ErrorAlert message="This scenario cannot be calculated" hint={computed.error ?? "Check its inputs."} />
         ) : view === "overview" ? (
           <Overview inputs={inputs} result={computed.view} />
+        ) : view === "statements" ? (
+          <StatementsView inputs={inputs} result={computed.view} scenario={scenario?.kind === "base" ? undefined : scenario} />
         ) : (
           <p className="rounded-lg border border-dashed border-line-strong px-4 py-8 text-center text-sm text-fg-mid">
             {VIEWS.find((v) => v.id === view)!.title} arrives in a later release.
