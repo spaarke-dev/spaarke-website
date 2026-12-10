@@ -14,6 +14,7 @@ import { AssumptionsView, type AssumptionsContext } from "./assumptions/Assumpti
 import { OperatingView } from "./operating/OperatingView";
 import { StatementsView } from "./statements/StatementsView";
 import { FundingView } from "./funding/FundingView";
+import { CompareView } from "./compare/CompareView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -75,6 +76,7 @@ export function PlanLab({
   const dirty = JSON.stringify(inputs) !== JSON.stringify(saved);
   const [scenarioId, setScenarioId] = useState(base?.id ?? "base");
   const [view, setView] = useState<ViewId>("overview");
+  const [comparing, setComparing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const scenario = record.scenarios.find((s) => s.id === scenarioId);
@@ -156,7 +158,7 @@ export function PlanLab({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={action} disabled title={LATER}>
+            <button type="button" className={action} aria-pressed={comparing} onClick={() => setComparing((c) => !c)}>
               Compare
             </button>
             <button type="button" className={action} disabled={!dirty || saving || record.locked} onClick={save} title={record.locked ? "The reference is locked. Start a plan from it to edit." : undefined}>
@@ -194,10 +196,13 @@ export function PlanLab({
                 type="button"
                 role="tab"
                 id={`tab-${v.id}`}
-                aria-selected={view === v.id}
+                aria-selected={!comparing && view === v.id}
                 aria-controls={`panel-${v.id}`}
-                className={`${pill} ${view === v.id ? pillOn : pillOff}`}
-                onClick={() => setView(v.id)}
+                className={`${pill} ${!comparing && view === v.id ? pillOn : pillOff}`}
+                onClick={() => {
+                  setComparing(false);
+                  setView(v.id);
+                }}
               >
                 {v.title}
               </button>
@@ -206,6 +211,19 @@ export function PlanLab({
         </nav>
       </header>
 
+      {comparing ? (
+        <section aria-label="Compare" className="min-w-0">
+          <CompareView
+            planId={record.planId}
+            parentVersion={record.parentVersion}
+            scenarios={record.scenarios}
+            scenario={scenario?.kind === "base" ? undefined : scenario}
+            inputs={inputs}
+            hasReference={referenceHref !== null}
+            onClose={() => setComparing(false)}
+          />
+        </section>
+      ) : (
       <section role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="min-w-0">
         {view === "assumptions" ? (
           <AssumptionsView inputs={inputs} onChange={edit} context={editContext} />
@@ -227,6 +245,7 @@ export function PlanLab({
           </p>
         )}
       </section>
+      )}
     </article>
   );
 }

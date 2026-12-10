@@ -19,7 +19,7 @@ export class ComparabilityError extends Error {
 }
 
 /** Results compare only on one plan engine and one operating engine. */
-export function assertComparable(results: Pick<PlanResult, "engineVersion" | "operatingEngineVersion">[]): void {
+export function assertComparable(results: { engineVersion: string; operatingEngineVersion: string }[]): void {
   const [first, ...rest] = results;
   if (!first) return;
   for (const r of rest) {

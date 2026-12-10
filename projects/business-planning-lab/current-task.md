@@ -3,19 +3,19 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 055 - Compare |
+| **Task** | 056 - Result object, report catalogue and CSV |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 055: compare plans, versions and scenarios on one engine version (`assertComparable`) |
+| **Next Action** | Begin task 056: the result object, report catalogue and CSV exports |
 
 ## Details
-- **Task File:** tasks/055-compare.md
+- **Task File:** tasks/056-results-and-csv.md
 - **Phase:** 4D - Planning experience
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
 - 040 contracts; 041 cohort kernel (PR 303, merged to main e3d59d3, main merged here); 043 plans and storage.
-- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`); 052 Operating plan view (`PeriodGrid`, `periods.ts`); 053 Statements view with drill-down (`drill.ts`); 054 Funding view (capital schedule, liquidity, sensitivities).
+- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`); 052 Operating plan view (`PeriodGrid`, `periods.ts`); 053 Statements view with drill-down (`drill.ts`); 054 Funding view (capital schedule, liquidity, sensitivities); 055 Compare (`compare.ts`, variance bridge).
 
 ## Conventions the schedules follow (for 048)
 - Line values are positive in the account's direction; negative reverses.

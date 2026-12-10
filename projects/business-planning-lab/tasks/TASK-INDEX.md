@@ -36,7 +36,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | [052](052-operating-plan-view.md) | Operating plan view (U3) | 050 | done |
 | [053](053-statements-view.md) | Financial statements view (U4) | 050 | done |
 | [054](054-funding-view.md) | Funding view (U5) | 049, 050 | done |
-| [055](055-compare.md) | Compare | 049, 050 | not-started |
+| [055](055-compare.md) | Compare | 049, 050 | done |
 
 ## Stage E: Reports and governance
 
