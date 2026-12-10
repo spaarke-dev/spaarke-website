@@ -375,6 +375,11 @@ export type ScheduleLine = {
    * when absent. Payroll and burden are 0.
    */
   paymentLag?: number;
+  /**
+   * An expense whose cash is paid in financing (issuance and debt fees): the
+   * indirect cash flow adds it back, since financing already shows the cash.
+   */
+  paidInFinancing?: true;
 };
 
 export type PlanningWarning = {

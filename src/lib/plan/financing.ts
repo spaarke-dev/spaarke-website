@@ -73,7 +73,7 @@ export function financingSchedule(inputs: PlanInputs): ScheduleResult {
       lines.push(ln(`equity-${e.id}`, e.label, "cf.equity", at(e.month, e.proceeds), path));
       if (e.issuanceCosts) {
         lines.push(ln(`issuance-${e.id}`, `${e.label}: issuance costs`, "cf.issuanceCosts", costs, path));
-        if (expense) lines.push(ln(`issuance-expense-${e.id}`, `${e.label}: issuance costs`, "pl.issuance", costs, "policies.issuanceCosts"));
+        if (expense) lines.push({ ...ln(`issuance-expense-${e.id}`, `${e.label}: issuance costs`, "pl.issuance", costs, "policies.issuanceCosts"), paidInFinancing: true });
       }
       const added = e.proceeds - (expense ? 0 : e.issuanceCosts);
       for (let i = e.month - 1; i < HORIZON_MONTHS; i++) paidIn[i] += added;
@@ -86,7 +86,7 @@ export function financingSchedule(inputs: PlanInputs): ScheduleResult {
       lines.push(ln(`interest-${e.id}`, `${e.label}: interest`, "pl.interest", d.accrued, path), ln(`interest-paid-${e.id}`, `${e.label}: interest paid`, "cf.interest", d.paid, path));
     }
     if (e.issuanceCosts) {
-      lines.push(ln(`debt-fees-${e.id}`, `${e.label}: fees`, "pl.interest", costs, path), ln(`debt-fees-paid-${e.id}`, `${e.label}: fees`, "cf.issuanceCosts", costs, path));
+      lines.push({ ...ln(`debt-fees-${e.id}`, `${e.label}: fees`, "pl.interest", costs, path), paidInFinancing: true }, ln(`debt-fees-paid-${e.id}`, `${e.label}: fees`, "cf.issuanceCosts", costs, path));
     }
     d.balance.forEach((v, i) => (debt[i] += v));
     cumulative(d.accrued.map((v, i) => v - d.paid[i])).forEach((v, i) => (interestPayable[i] += v));
