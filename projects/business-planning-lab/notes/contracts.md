@@ -31,7 +31,7 @@ Rules:
 | Group | Contents | Spec |
 |---|---|---|
 | `operating` | the investor engine's inputs (`drivers`), launches by year or by explicit month, per-cohort overrides (fee, margin, declines, ramp, collection lag, reviewed stop month), the delivery split, an optional signed-value schedule | FR-52 |
-| `centralBudget` | budget mode (legacy aggregate, detailed or stepped capacity, one at a time), burden rate, roles (positions, never named people), expense lines, unallocated growth rate, the explicit reference adjustment by year | FR-53 |
+| `centralBudget` | expense lines carry amounts by year (Years 1 to 5) or by month; budget mode (legacy aggregate, detailed or stepped capacity, one at a time), burden rate, roles (positions, never named people), expense lines, unallocated growth rate, the explicit reference adjustment by year | FR-53 |
 | `launchCosts` | how per-launch expense splits into setup, transition and migration | FR-52 |
 | `workingCapital` | payment lags by cost class; other working capital permanent or released on a schedule | FR-54 |
 | `capex` | events, with nothing capitalized until `policyApproved` | FR-54 |
@@ -79,10 +79,11 @@ Checks run every month, within `CHECK_TOLERANCE_K` ($0.01):
 
 ## Records, review and publication
 
-- **Plan records:** `PlanRecord` is one saved version. It holds ids, status, seed, versions, input hash, scenarios and who did what, but no figures. Inputs and results are immutable blobs. Task 043 places them in a private container in the existing storage account.
+- **Plan records:** `PlanRecord` is one saved version. It holds ids, status, seed, versions, input hash, scenarios and who did what, but no figures. Task 043 stores each version's inputs in its `MaPlans` version row, written in one transaction with the head. Results are immutable blobs keyed by input hash (task 048).
 - **Status:** draft, under review, approved or superseded. The locked reference has `locked: true`.
 - **Saving:** optimistic concurrency through the storage ETag.
 - **Audit:** `PlanAuditEvent` records only ids, hashes and counts.
+- **Access:** plan routes need the admin and investor roles, and answer 404 without the investor role (task 043).
 - **Approval:** blocked until `REQUIRED_FOR_APPROVAL` is met: fiscal start, opening balances, a reviewed tax approach and a revenue basis. Integrity checks must also pass (FR-59). Only Ralph's principal approves.
 - **Publication:** `ApprovedPublication` holds allowlisted metrics, assumptions and disclosures. It stays locked in BP-01 (FR-60).
 

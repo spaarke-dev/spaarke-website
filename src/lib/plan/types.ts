@@ -207,10 +207,12 @@ export type ExpenseLine = {
   category: string;
   startMonth: number;
   endMonth: number | null;
-  /** K per year spread evenly, or K per month. */
-  basis: "annual" | "monthly";
-  amount: number;
-  /** Growth from Year 2 onward, percentage points a year. */
+  /**
+   * K per year for years 1 to 5 (each spread evenly over its months; later
+   * years repeat the last one, grown by `growth`), or K for each month.
+   */
+  amounts: { kind: "annual"; byYear: number[] } | { kind: "monthly"; values: Series };
+  /** Annual growth after the last year given, percentage points. Ignored for monthly amounts. */
   growth: number;
   /** Months between expense and payment; 0 pays in month. */
   paymentLag: number;

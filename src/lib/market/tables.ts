@@ -34,6 +34,8 @@ export const TABLES = {
   // Engagement Method (projects/engagement-method).
   engagements: "MaEngagements",
   scenarios: "MaScenarios",
+  // Business Planning Lab (projects/business-planning-lab).
+  plans: "MaPlans",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

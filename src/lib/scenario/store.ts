@@ -66,7 +66,7 @@ function engineModule(engine: EngineId): EngineModule<Inputs, unknown> {
 const PART = 30_000;
 const MAX_PARTS = 24;
 
-function packJson(name: string, value: unknown): Record<string, string | number> {
+export function packJson(name: string, value: unknown): Record<string, string | number> {
   const s = JSON.stringify(value);
   const parts = Math.ceil(s.length / PART) || 1;
   if (parts > MAX_PARTS) throw new StoreError("INVALID", "That scenario is too large to save", 413);
@@ -75,7 +75,7 @@ function packJson(name: string, value: unknown): Record<string, string | number>
   return out;
 }
 
-function unpackJson(name: string, e: Record<string, unknown>): unknown {
+export function unpackJson(name: string, e: Record<string, unknown>): unknown {
   const parts = typeof e[`${name}Parts`] === "number" ? (e[`${name}Parts`] as number) : 0;
   let s = "";
   for (let i = 0; i < parts; i++) s += typeof e[`${name}${i}`] === "string" ? (e[`${name}${i}`] as string) : "";

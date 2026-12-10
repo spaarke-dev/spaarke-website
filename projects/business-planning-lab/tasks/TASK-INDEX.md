@@ -9,7 +9,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | [040](040-plan-contracts.md) | Plan contracts | none | done |
 | [041](041-cohort-kernel.md) | Cohort kernel refactor | 040 | built; PR 303 awaiting merge |
 | [042](042-locked-reference.md) | Locked v06 reference and parity | 041 | not-started |
-| [043](043-plans-and-versions.md) | Plans, versions and storage | 040 | not-started |
+| [043](043-plans-and-versions.md) | Plans, versions and storage | 040 | done |
 
 ## Stage B: Operating schedules
 

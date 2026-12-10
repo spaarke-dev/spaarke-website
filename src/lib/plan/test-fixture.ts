@@ -26,8 +26,8 @@ export const planFixture: PlanInputs = {
       { id: "eng-2", title: "Engineer 2", function: "Engineering", startMonth: 13, endMonth: null, fte: 0.5, baseSalary: 80, annualIncrease: 3, burdenPct: 10 },
     ],
     expenses: [
-      { id: "cloud", label: "Cloud and software", function: "Engineering", category: "software", startMonth: 1, endMonth: null, basis: "annual", amount: 40, growth: 10, paymentLag: 1 },
-      { id: "marketing", label: "Marketing", function: "Growth", category: "marketing", startMonth: 1, endMonth: null, basis: "monthly", amount: 2, growth: 0, paymentLag: 0 },
+      { id: "cloud", label: "Cloud and software", function: "Engineering", category: "software", startMonth: 1, endMonth: null, amounts: { kind: "annual", byYear: [40, 44] }, growth: 10, paymentLag: 1 },
+      { id: "marketing", label: "Marketing", function: "Growth", category: "marketing", startMonth: 1, endMonth: null, amounts: { kind: "monthly", values: Array.from({ length: HORIZON_MONTHS }, () => 2) }, growth: 0, paymentLag: 0 },
     ],
     unallocatedGrowth: 10,
     referenceAdjustment: [0, 0, 0, 0, 0],
