@@ -45,27 +45,45 @@ export function parseHighlights(text: string): string[] {
 export type Opportunity = {
   raise?: string;
   round?: string;
+  /** The line under the heading. */
+  lead?: string;
+  /** Up to three figure cards beside the round: label, figure and the line under it. */
+  metrics: { label: string; value: string; caption: string }[];
   terms: string[];
   /** Use of funds, as given; the chart draws each as its share of the total. */
   uses: { label: string; pct: number }[];
+  /** Building enterprise value: a headline and the line under it. */
+  values: { headline: string; text: string }[];
   goals: { when: string; what: string }[];
+  /** The qualification under the cards. */
+  note?: string;
 };
 
 /**
- * The Investment Opportunity, from `key: value` lines: raise, round, term
- * (repeated), use ("category | percentage", repeated) and goal ("when | what",
- * repeated). Unknown keys and malformed lines are skipped; nothing is invented.
+ * The Investment Opportunity, from `key: value` lines: raise, round, lead,
+ * metric ("label | figure | caption", repeated), term (repeated), use
+ * ("category | percentage", repeated), value ("headline | line", repeated),
+ * goal ("when | what", repeated) and note. Unknown keys and malformed lines
+ * are skipped; nothing is invented.
  */
 export function parseOpportunity(text: string): Opportunity {
-  const out: Opportunity = { terms: [], uses: [], goals: [] };
+  const out: Opportunity = { metrics: [], terms: [], uses: [], values: [], goals: [] };
   for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*(raise|round|term|use|goal)\s*:\s*(.+?)\s*$/i.exec(line);
+    const m = /^\s*(raise|round|lead|metric|term|use|value|goal|note)\s*:\s*(.+?)\s*$/i.exec(line);
     if (!m) continue;
     const key = m[1].toLowerCase();
     const value = m[2];
     if (key === "raise") out.raise = value;
     else if (key === "round") out.round = value;
-    else if (key === "term") out.terms.push(value);
+    else if (key === "lead") out.lead = value;
+    else if (key === "note") out.note = value;
+    else if (key === "metric") {
+      const [label, figure, ...rest] = value.split("|").map((x) => x.trim());
+      if (label && figure) out.metrics.push({ label, value: figure, caption: rest.join(" ").trim() });
+    } else if (key === "value") {
+      const [headline, ...rest] = value.split("|").map((x) => x.trim());
+      if (headline) out.values.push({ headline, text: rest.join(" ").trim() });
+    } else if (key === "term") out.terms.push(value);
     else if (key === "use") {
       const [label, pct] = value.split("|").map((x) => x.trim());
       const n = Number((pct ?? "").replace(/%$/, ""));
@@ -77,6 +95,8 @@ export function parseOpportunity(text: string): Opportunity {
       else if (when) out.goals.push({ when: "", what: when });
     }
   }
+  out.metrics = out.metrics.slice(0, 3);
+  out.values = out.values.slice(0, 6);
   out.terms = out.terms.slice(0, 8);
   // At most six slices: the chart's palette has six validated hues; the rest fold into Other.
   if (out.uses.length > 6) {
@@ -88,5 +108,5 @@ export function parseOpportunity(text: string): Opportunity {
 }
 
 export function hasOpportunity(o: Opportunity): boolean {
-  return Boolean(o.raise || o.round || o.terms.length || o.uses.length || o.goals.length);
+  return Boolean(o.raise || o.round || o.metrics.length || o.terms.length || o.uses.length || o.values.length || o.goals.length);
 }

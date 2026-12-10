@@ -26,16 +26,20 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    suggested next step and the four phases in a row (View progress opens
    the details and the pause); four cards with icons (Explore our pitch,
    Test the business model, Explore our investment fit, Let's have a
-   conversation); At a glance and the full terms. Nothing reads as settled
+   conversation). There is no raise section on Overview. Nothing reads as settled
    that is still a placeholder. The navigation reads Overview, Our Pitch,
    Scenario Lab, Investment Fit, Diligence, Let's Meet.
-5. Our Pitch: Thesis TL;DR (material "Thesis TL;DR"), with Explore the
-   economics and Ask Spaarke about our thesis; Our Pitch Deck (the pages
-   with the arrows and in the larger view); A Word from Ralph (photo,
-   bio, Career highlights, the video); The Investment Opportunity (the
-   raise, key terms, the use of funds chart, two-year goals, from material
-   "The Investment Opportunity"). A section with no approved material does
-   not show.
+5. Our Pitch: the view opens on Thesis TL;DR ("A 60-second overview",
+   material "Thesis TL;DR"), with Explore the economics and Ask Spaarke
+   about our thesis; The Pitch Deck (the pages with the arrows and in the
+   larger view); A Word from Ralph (photo on the left, bio, Career
+   highlights, the video); The Investment Opportunity in 2 x 3 (the dark
+   round card, three figure cards, Capital deployment with the donut, and
+   Building enterprise value with the conceptual curve, from material "The
+   Investment Opportunity"). With Ask Spaarke open it keeps two columns
+   while the content is 600px or wider; Explore the funding model and
+   Explore network economics open those lab views. A section with no
+   approved material does not show.
 6. Scenario Lab (tasks 018 and 019): "Saved" or "Unsaved" at the right of
    the title. The blue view title, under "Select model:", picks the model:
    the list falls into Member value, Firm-MSO economics, Enterprise scale,

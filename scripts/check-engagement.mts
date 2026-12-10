@@ -2764,6 +2764,15 @@ async function newContact(local: string) {
     const text = JSON.stringify(fo.fitOutcome(best as never, b));
     assert.ok(!/\u2014|score|\d+ ?\/ ?100/.test(text), `the ${b} outcome has no score and no em dash`);
   }
+  // The Investment Opportunity, 2 x 3 (Ralph, 2026-12-09): made-up sample lines, never the real material.
+  const pitch = await import("@/lib/engagement/pitch");
+  const opp = pitch.parseOpportunity(["raise: $1M", "lead: A lead.", "metric: Horizon | 9 months | A caption", "metric: Broken", "use: A | 60", "use: B | 40", "value: Growth | A line.", "note: A note."].join("\n"));
+  assert.deepEqual(opp.metrics, [{ label: "Horizon", value: "9 months", caption: "A caption" }]);
+  assert.deepEqual(opp.values, [{ headline: "Growth", text: "A line." }]);
+  assert.equal(opp.lead, "A lead.");
+  assert.equal(opp.note, "A note.");
+  assert.ok(pitch.hasOpportunity(pitch.parseOpportunity("metric: X | 1")));
+  assert.ok(!pitch.hasOpportunity(pitch.parseOpportunity("lead: only a lead")));
   assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
   assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
   assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);

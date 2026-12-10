@@ -15,7 +15,7 @@ import { ShareForm } from "@/components/investor/ShareForm";
 import { EmailMyLink } from "@/components/investor/EmailMyLink";
 import QRCode from "qrcode";
 import { connectorBase, OwnAi } from "@/components/engagement/InvestorAssistant";
-import type { Shown } from "@/components/engagement/investor-workspace";
+import { INVESTOR_ROUTES, type Shown } from "@/components/engagement/investor-workspace";
 import { AskSpaarkeButton } from "@/components/investor/AskSpaarkeButton";
 import { ReadTracker } from "@/components/investor/ReadTracker";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
@@ -183,20 +183,24 @@ export function PitchDeckSection({ view }: { view: InvestorView }) {
 }
 
 // The use-of-funds chart's hues: the validated categorical order (dataviz reference palette, light), never cycled.
-const SLICE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"];
+// Restrained, after Ralph’s mockup; validated (lightness, chroma, CVD and normal-vision separation pass; the legend carries the labels).
+const SLICE_COLORS = ["#3f63d8", "#109c82", "#d69400", "#9b74e0", "#e06c8c", "#5f8f1a"];
 
-/** A donut of the use of funds, with a 2px surface gap between slices; the legend beside it carries the labels. */
-function UseOfFunds({ uses }: { uses: Opportunity["uses"] }) {
+/**
+ * A donut of the use of funds, with a 2px surface gap between slices and the
+ * raise in the middle; the list under it carries the labels and shares.
+ */
+function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: string }) {
   const total = uses.reduce((n, u) => n + u.pct, 0);
-  const R = 42;
+  const R = 40;
   const C = 2 * Math.PI * R;
   const lens = uses.map((u) => (u.pct / total) * C);
   const starts = lens.map((_, i) => lens.slice(0, i).reduce((n, l) => n + l, 0));
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-5">
-      <svg viewBox="0 0 100 100" className="h-32 w-32 shrink-0 -rotate-90" role="img" aria-label="Use of funds, as shares of the raise; the list beside it gives each share">
-        {uses.map((u, i) => {
-          return (
+    <>
+      <div className="relative mx-auto mt-5 h-[150px] w-[150px] shrink-0">
+        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={`Use of funds: ${uses.map((u) => `${u.label} ${u.pct}%`).join(", ")}`}>
+          {uses.map((u, i) => (
             <circle
               key={u.label}
               cx="50"
@@ -204,93 +208,148 @@ function UseOfFunds({ uses }: { uses: Opportunity["uses"] }) {
               r={R}
               fill="none"
               stroke={SLICE_COLORS[i]}
-              strokeWidth="14"
+              strokeWidth="16"
               strokeDasharray={`${Math.max(0, lens[i] - 1.2)} ${C}`}
               strokeDashoffset={-starts[i]}
             >
               <title>{`${u.label}: ${u.pct}%`}</title>
             </circle>
-          );
-        })}
-      </svg>
-      <ul className="grid min-w-0 flex-1 gap-1.5 text-[14px]">
+          ))}
+        </svg>
+        {center && (
+          <div aria-hidden="true" className="absolute inset-0 grid place-content-center text-center">
+            <p className="text-[20px] leading-none font-semibold tabular-nums">{center}</p>
+            <p className="text-fg-mid mt-1 text-[11px]">Initial capital</p>
+          </div>
+        )}
+      </div>
+      <ul className="mt-5 grid gap-2.5 text-[15px]">
         {uses.map((u, i) => (
-          <li key={u.label} className="flex items-baseline gap-2">
-            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 translate-y-[1px] rounded-sm" style={{ background: SLICE_COLORS[i] }} />
+          <li key={u.label} className="flex items-baseline gap-3">
+            <span aria-hidden="true" className="h-3 w-3 shrink-0 translate-y-[1px] rounded-[3px]" style={{ background: SLICE_COLORS[i] }} />
             <span className="min-w-0 flex-1">{u.label}</span>
-            <span className="text-fg font-medium tabular-nums">{u.pct}%</span>
+            <span className="font-semibold tabular-nums">{u.pct}%</span>
           </li>
         ))}
       </ul>
-    </div>
+    </>
   );
 }
 
-const BOX = "border-line flex min-w-0 flex-col rounded-2xl border bg-white p-6";
-const BOX_H = "text-fg-mid text-[13px] font-semibold tracking-[0.08em] uppercase";
+/**
+ * Revenue rising faster than costs as the network grows. A concept, not a
+ * forecast: no figures, no axis values, and the note under the cards says so.
+ */
+function ValueCurve() {
+  return (
+    <figure className="mt-4">
+      <svg
+        viewBox="0 0 320 150"
+        className="h-[150px] w-full"
+        role="img"
+        aria-label="Conceptual graphic, not a forecast: as the network grows, revenue rises faster than costs, and the gap between them is the operating leverage."
+      >
+        <path d="M24 8V126H312" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1" />
+        <path d="M30 118C110 112 170 88 300 22" fill="none" stroke="#3f63d8" strokeWidth="2" strokeLinecap="round" />
+        <path d="M30 121C140 102 220 86 300 70" fill="none" stroke="#a8781a" strokeWidth="2" strokeLinecap="round" />
+        <text x="300" y="14" textAnchor="end" className="fill-[#2f4bc0] text-[11px]">Revenue</text>
+        <text x="300" y="86" textAnchor="end" className="fill-[#7a5610] text-[11px]">Costs</text>
+        {/* The gap at the right end is the operating leverage: a bracket, and the label inside the gap. */}
+        <path d="M306 24V68" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1" strokeDasharray="2 2" />
+        <text x="296" textAnchor="end" className="fill-current text-[10px] opacity-70">
+          <tspan x="296" y="55">Operating</tspan>
+          <tspan x="296" y="66">leverage</tspan>
+        </text>
+        <text x="168" y="144" textAnchor="middle" className="fill-current text-[10px] opacity-70">Network scale</text>
+      </svg>
+    </figure>
+  );
+}
+
+const CARD_SM = "border-line min-w-0 rounded-2xl border bg-white p-5";
+const CARD_LG = "border-line flex min-w-0 flex-col rounded-2xl border bg-white p-6";
+const CARD_H = "text-fg-mid text-[12px] font-semibold tracking-[0.08em] uppercase";
+const FIGURE = "font-display mt-2 text-[34px] leading-none font-medium tracking-tight tabular-nums sm:text-[38px]";
+const MORE = "mt-auto border-line block border-t pt-4 text-[15px] font-semibold text-[#2f4bc0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]";
 
 /**
- * The Investment Opportunity (Ralph, 2026-12-09): the raise, its key terms,
- * the use of funds and the two-year goals, each a box from the approved
- * `opportunity` material. A box with no lines is not shown; nothing here is
- * a default or an estimate. The page note under the view carries the disclaimer.
+ * The Investment Opportunity, 2 x 3 (Ralph's mockup, 2026-12-09): the round
+ * (the one dark card) and three figure cards, then the use of funds and
+ * Building enterprise value, from the approved `opportunity` material. Two
+ * columns whenever the content pane is 600px or wider (a container query, so
+ * the Ask Spaarke pane counts), one below. A card with no lines is not shown;
+ * nothing here is a default or an estimate. The links open the lab's existing
+ * views on the published case.
  */
-export function OpportunitySection({ view }: { view: InvestorView }) {
+export function OpportunitySection({ view, shown }: { view: InvestorView; shown: Shown }) {
   const o = parseOpportunity(view.material.opportunity.text);
   if (!hasOpportunity(o)) return null;
+  const funding = `${INVESTOR_ROUTES.lab}?view=funding`;
+  const network = `${INVESTOR_ROUTES.lab}?view=network`;
   return (
     <section id="opportunity" aria-labelledby="opportunity-h" className={SECTION}>
-      <h2 id="opportunity-h" className={H2}>
-        The Investment Opportunity
-      </h2>
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        {(o.raise || o.round) && (
-          <div className={BOX}>
-            <h3 className={BOX_H}>The raise</h3>
-            {o.raise && <p className="font-display mt-3 text-[40px] leading-none font-medium tracking-tight tabular-nums">{o.raise}</p>}
-            {o.round && <p className="text-fg-mid mt-2 text-[17px]">{o.round}</p>}
-          </div>
-        )}
-        {o.terms.length > 0 && (
-          <div className={BOX}>
-            <h3 className={BOX_H}>Key terms</h3>
-            <ul className="mt-3 grid gap-2">
-              {o.terms.map((t, i) => (
-                <li key={i} className="flex gap-3 text-[16px] leading-snug">
-                  <svg aria-hidden="true" viewBox="0 0 24 24" className="mt-0.5 h-5 w-5 shrink-0 text-[#2f4bc0]" fill="none" stroke="currentColor" strokeWidth="1.8">
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M8 12.5l2.7 2.7L16 9.8" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <span>{t}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {o.uses.length > 0 && (
-          <div className={BOX}>
-            <h3 className={BOX_H}>Use of funds</h3>
-            <UseOfFunds uses={o.uses} />
-          </div>
-        )}
-        {o.goals.length > 0 && (
-          <div className={BOX}>
-            <h3 className={BOX_H}>Two-year goals</h3>
-            <ol className="mt-4 grid gap-0">
-              {o.goals.map((g, i) => (
-                <li key={i} className="grid grid-cols-[1rem_1fr] gap-x-3">
-                  <span aria-hidden="true" className="flex flex-col items-center">
-                    <span className="mt-1.5 h-3 w-3 shrink-0 rounded-full border-2 border-[#4060DC] bg-white" />
-                    {i < o.goals.length - 1 && <span className="w-px flex-1 bg-[#4060DC]/30" />}
-                  </span>
-                  <div className="min-w-0 pb-4">
-                    {g.when && <p className="text-[13px] font-semibold text-[#2f4bc0]">{g.when}</p>}
-                    <p className="text-[15px] leading-snug">{g.what}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
+      <div className="@container rounded-3xl bg-black/[0.035] p-4 sm:p-6">
+        <h2 id="opportunity-h" className={H2}>
+          The Investment Opportunity
+        </h2>
+        {o.lead && <p className="text-fg-mid mt-1.5 text-[16px]">{o.lead}</p>}
+        <div className="mt-5 grid gap-3.5 @min-[600px]:grid-cols-2">
+          {(o.raise || o.round) && (
+            <div className="min-w-0 rounded-2xl bg-[#111] p-5 text-white">
+              <h3 className="text-[12px] font-semibold tracking-[0.08em] text-white/70 uppercase">The round</h3>
+              {o.raise && <p className={FIGURE}>{o.raise}</p>}
+              {o.round && <p className="mt-2 text-[14px] text-white/75">{o.round}</p>}
+            </div>
+          )}
+          {o.metrics.map((m) => (
+            <div key={m.label} className={CARD_SM}>
+              <h3 className={CARD_H}>{m.label}</h3>
+              <p className={FIGURE}>{m.value}</p>
+              {m.caption && <p className="text-fg-mid mt-2 text-[14px]">{m.caption}</p>}
+            </div>
+          ))}
+          {o.uses.length > 0 && (
+            <div className={CARD_LG}>
+              <h3 className={CARD_H}>Capital deployment</h3>
+              <UseOfFunds uses={o.uses} center={o.raise} />
+              <div className="mt-6 flex flex-1 flex-col">
+                {shown.lab && (
+                  <a href={funding} className={MORE}>
+                    Explore the funding model <span aria-hidden="true">→</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+          {(o.values.length > 0 || o.goals.length > 0) && (
+            <div className={CARD_LG}>
+              <h3 className={CARD_H}>{o.values.length ? "Building enterprise value" : "Two-year goals"}</h3>
+              {o.values.length > 0 && <ValueCurve />}
+              <ul className="mt-4 grid gap-3">
+                {(o.values.length ? o.values : o.goals.map((g) => ({ headline: g.when || g.what, text: g.when ? g.what : "" }))).map((v, i) => (
+                  <li key={i} className="grid grid-cols-[1rem_1fr] gap-x-2">
+                    <span aria-hidden="true" className="text-[16px] leading-snug font-semibold text-[#2f4bc0]">+</span>
+                    <div className="min-w-0">
+                      <p className="text-[15px] leading-snug font-semibold">{v.headline}</p>
+                      {v.text && <p className="text-fg-mid mt-0.5 text-[14px] leading-snug">{v.text}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-1 flex-col">
+                {shown.lab && (
+                  <a href={network} className={MORE}>
+                    Explore network economics <span aria-hidden="true">→</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+        {(o.note || o.values.length > 0) && (
+          <p className="text-fg-mid mt-4 text-[13px] leading-relaxed">
+            {o.note ?? "The value creation graphic is conceptual, not a forecast."}
+          </p>
         )}
       </div>
     </section>

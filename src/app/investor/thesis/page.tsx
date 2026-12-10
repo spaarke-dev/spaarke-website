@@ -28,7 +28,7 @@ export default async function InvestorThesis() {
       {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}
-      {shown.opportunity && <OpportunitySection view={view} />}
+      {shown.opportunity && <OpportunitySection view={view} shown={shown} />}
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>
   );
