@@ -1,5 +1,5 @@
 import { Eyebrow, Heading } from "@/components/primitives";
-import { threatResponse, type Response, type Threat } from "@/content/home/r2";
+import { threatResponse, type Response, type Threat, type ThreatResponseContent } from "@/content/home/r2";
 import { ResponseVisualFor } from "./ResponseVisuals";
 import { ThreatChartFor } from "./ThreatCharts";
 
@@ -102,8 +102,9 @@ function ResponseCard({ r, at }: { r: Response; at: string }) {
   );
 }
 
-export function ThreatResponse() {
-  const { eyebrow, title, intro, threats, responses } = threatResponse;
+/** The section for one audience: the law firm content by default, or the corporate content. */
+export function ThreatResponse({ content = threatResponse }: { content?: ThreatResponseContent }) {
+  const { eyebrow, title, intro, threats, responses } = content;
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-x-8 xl:grid-cols-3 xl:gap-x-6">
       <div className="mb-4 lg:col-span-2 lg:row-start-1 xl:col-span-3">
