@@ -54,6 +54,7 @@ export const ACCOUNTS = [
   { id: "pl.da", statement: "pl", label: "Depreciation and amortization", sign: -1 },
   { id: "pl.ebit", statement: "pl", label: "EBIT", sign: 1, subtotal: true },
   { id: "pl.interest", statement: "pl", label: "Interest and debt fees", sign: -1 },
+  { id: "pl.issuance", statement: "pl", label: "Equity issuance costs expensed", sign: -1 },
   { id: "pl.tax", statement: "pl", label: "Income tax", sign: -1 },
   { id: "pl.netIncome", statement: "pl", label: "Net income", sign: 1, subtotal: true },
   // Balance sheet
@@ -96,7 +97,7 @@ export const ACCOUNTS = [
   { id: "cf.ind.otherWC", statement: "cf", label: "Change in other working capital", sign: 1, bridge: true },
   { id: "cf.ind.ap", statement: "cf", label: "Change in payables", sign: 1, bridge: true },
   { id: "cf.ind.accruals", statement: "cf", label: "Change in accrued tax and interest", sign: 1, bridge: true },
-  { id: "cf.ind.debtFees", statement: "cf", label: "Debt fees in financing", sign: 1, bridge: true },
+  { id: "cf.ind.debtFees", statement: "cf", label: "Issuance and debt fees paid in financing", sign: 1, bridge: true },
   { id: "cf.ind.operating", statement: "cf", label: "Cash from operations (indirect)", sign: 1, subtotal: true, bridge: true },
 ] as const satisfies readonly AccountDef[];
 
@@ -127,7 +128,7 @@ export const rollupOf = (id: AccountId): Rollup => (id.startsWith("bs.") ? "bala
  */
 export type Dimensions = {
   /** "central" (Spaarke) or "delivery" (the network's external operations). */
-  group?: "central" | "delivery";
+  group?: "central" | "delivery" | "financing";
   function?: string;
   /** Reserved: a Firm-MSO or legal entity. Never created in BP-01. */
   entityId?: string;

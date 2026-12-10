@@ -6,7 +6,7 @@
  * remaining difference as an explicit reference adjustment line.
  */
 
-import { central, type InvestorInputs } from "@/lib/scenario/investor";
+import { central, network, type InvestorInputs } from "@/lib/scenario/investor";
 import type { AssumptionSet, ReferenceTables } from "@/lib/scenario/assumption-sets";
 import {
   HORIZON_MONTHS,
@@ -143,14 +143,19 @@ export function seedFromSet(set: Pick<AssumptionSet<InvestorInputs>, "inputs" | 
     workingCapital: { payableLag: { delivery: 0, nonpayroll: 0, launch: 0 }, otherWCRelease: { mode: "permanent" } },
     capex: { policyApproved: false, events: [] },
     tax: { enabled: false, reviewed: false, ratePct: 0, lossCarryforward: true, paymentMonths: [] },
-    financing: { events: [], distributions: [] },
+    // One proposed equity event in month 1 at the lab's own 24-month raise
+    // estimate; finance replaces it with the decided round before approval.
+    financing: {
+      events: [{ id: "initial-equity", label: "Initial equity (proposed)", month: 1, instrument: "equity", proceeds: network(a).raise, issuanceCosts: 0, status: "proposed", included: true }],
+      distributions: [],
+    },
     openingBalances: null,
     reserve: { kind: "percent-of-peak", pct: a.reserve },
     policies: { revenueBasis: "unresolved", issuanceCosts: "reduce-paid-in" },
   };
   warnings.push(
     { code: "seed.opening-balances", message: "Opening balances are not set; the plan uses zeros until finance supplies them." },
-    { code: "seed.financing", message: "No funding event is included yet; the initial financing is added as a proposed event." },
+    { code: "seed.financing", message: "The initial equity is a proposed event at the lab's 24-month raise estimate. Confirm its amount and status against the decided round before approval." },
   );
   const used = new Set<string>(["base"]);
   const scenarios: PlanScenario[] = [{ id: "base", label: "Standard", kind: "base", drivers: {} }];

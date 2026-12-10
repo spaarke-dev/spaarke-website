@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { central } from "@/lib/scenario/investor";
+import { central, network } from "@/lib/scenario/investor";
 import { fixture } from "@/lib/scenario/test-fixture";
 import { deliverySplitFrom, seedFromSet } from "./seed";
 import { validatePlanInputs, validateScenarios } from "./validate";
@@ -87,11 +87,17 @@ test("the delivery split follows the labor and technology shares", () => {
   assert.ok(Math.abs(d.personnel + d.technology + d.other - 100) < 1e-9);
 });
 
-test("seeding leaves financing, tax and opening balances for finance, and says so", () => {
+test("seeding leaves tax and opening balances for finance, and proposes the initial equity", () => {
   const s = seedFromSet(set);
   assert.equal(s.inputs.openingBalances, null);
   assert.equal(s.inputs.tax.enabled, false);
   assert.equal(s.inputs.tax.reviewed, false);
-  assert.deepStrictEqual(s.inputs.financing.events, []);
+  const [equity, ...rest] = s.inputs.financing.events;
+  assert.equal(rest.length, 0);
+  assert.deepStrictEqual(
+    { month: equity.month, instrument: equity.instrument, status: equity.status, included: equity.included, proceeds: equity.proceeds },
+    { month: 1, instrument: "equity", status: "proposed", included: true, proceeds: network(set.inputs).raise },
+  );
   assert.ok(s.warnings.some((w) => w.code === "seed.opening-balances"));
+  assert.ok(s.warnings.some((w) => w.code === "seed.financing"));
 });
