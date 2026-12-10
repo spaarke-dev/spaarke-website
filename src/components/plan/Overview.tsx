@@ -1,19 +1,12 @@
 "use client";
 
-import { overview, type PlanView } from "@/lib/plan/overview";
+import { CHECK_LABELS, overview, type PlanView } from "@/lib/plan/overview";
+
+export { CHECK_LABELS };
 import type { PlanInputs } from "@/lib/plan/types";
 import { Block, DataTable, LineChart, Metrics, Note } from "@/components/scenario/parts";
 import { millions, money } from "@/components/scenario/format";
 
-export const CHECK_LABELS: Record<string, string> = {
-  "bs-balance": "Balance sheet balances",
-  "cash-rollforward": "Cash rolls forward",
-  "cfo-direct-indirect": "Direct and indirect operating cash agree",
-  "ebitda-legacy": "EBITDA reconciles to the legacy contribution",
-  "opening-balance": "Opening balances tie",
-  "schedule-rollforward": "Receivables and debt roll forward",
-  "no-subtotal-postings": "No postings to totals",
-};
 
 /** U1: the plan at a glance, with every chart's values in a table beside it. */
 export function Overview({ inputs, result }: { inputs: PlanInputs; result: PlanView }) {

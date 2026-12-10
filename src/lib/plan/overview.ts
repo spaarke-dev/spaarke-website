@@ -6,6 +6,17 @@ import type { AccountId, PlanInputs, PlanResult, StatementPeriod } from "./types
 
 export type PlanView = Omit<PlanResult, "schedules">;
 
+/** Plain names for the reconciliation checks, on screen and in reports. */
+export const CHECK_LABELS: Record<string, string> = {
+  "bs-balance": "Balance sheet balances",
+  "cash-rollforward": "Cash rolls forward",
+  "cfo-direct-indirect": "Direct and indirect operating cash agree",
+  "ebitda-legacy": "EBITDA reconciles to the legacy contribution",
+  "opening-balance": "Opening balances tie",
+  "schedule-rollforward": "Receivables and debt roll forward",
+  "no-subtotal-postings": "No postings to totals",
+};
+
 const CENTRAL: AccountId[] = ["pl.central.aggregate", "pl.central.payroll", "pl.central.burden", "pl.central.nonpayroll", "pl.central.growth", "pl.central.adjustment"];
 
 export const centralOf = (p: StatementPeriod) => CENTRAL.reduce((s, id) => s + p.values[id], 0);

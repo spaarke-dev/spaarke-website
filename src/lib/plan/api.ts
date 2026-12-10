@@ -22,5 +22,5 @@ export function planError(err: unknown, action: string): NextResponse {
     return json({ error: err.message, code: err.code, ...(err.latestVersion !== undefined ? { latestVersion: err.latestVersion } : {}) }, err.status);
   }
   console.error(`[plan] ${action} failed:`, (err as Error).name);
-  return fail(500, "The plan was not saved");
+  return fail(500, action === "save" || action === "create" ? "The plan was not saved" : "That could not be done; try again");
 }

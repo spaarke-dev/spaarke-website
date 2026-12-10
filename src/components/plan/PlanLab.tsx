@@ -15,6 +15,7 @@ import { OperatingView } from "./operating/OperatingView";
 import { StatementsView } from "./statements/StatementsView";
 import { FundingView } from "./funding/FundingView";
 import { CompareView } from "./compare/CompareView";
+import { ExportPanel } from "./reports/ExportPanel";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -76,7 +77,8 @@ export function PlanLab({
   const dirty = JSON.stringify(inputs) !== JSON.stringify(saved);
   const [scenarioId, setScenarioId] = useState(base?.id ?? "base");
   const [view, setView] = useState<ViewId>("overview");
-  const [comparing, setComparing] = useState(false);
+  const [panel, setPanel] = useState<"compare" | "export" | null>(null);
+  const comparing = panel === "compare";
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const scenario = record.scenarios.find((s) => s.id === scenarioId);
@@ -158,7 +160,7 @@ export function PlanLab({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={action} aria-pressed={comparing} onClick={() => setComparing((c) => !c)}>
+            <button type="button" className={action} aria-pressed={comparing} onClick={() => setPanel((p) => (p === "compare" ? null : "compare"))}>
               Compare
             </button>
             <button type="button" className={action} disabled={!dirty || saving || record.locked} onClick={save} title={record.locked ? "The reference is locked. Start a plan from it to edit." : undefined}>
@@ -167,7 +169,7 @@ export function PlanLab({
             <button type="button" className={action} disabled title={LATER}>
               Submit for review
             </button>
-            <button type="button" className={action} disabled title={LATER}>
+            <button type="button" className={action} aria-pressed={panel === "export"} onClick={() => setPanel((p) => (p === "export" ? null : "export"))}>
               Export
             </button>
           </div>
@@ -196,11 +198,11 @@ export function PlanLab({
                 type="button"
                 role="tab"
                 id={`tab-${v.id}`}
-                aria-selected={!comparing && view === v.id}
+                aria-selected={!panel && view === v.id}
                 aria-controls={`panel-${v.id}`}
-                className={`${pill} ${!comparing && view === v.id ? pillOn : pillOff}`}
+                className={`${pill} ${!panel && view === v.id ? pillOn : pillOff}`}
                 onClick={() => {
-                  setComparing(false);
+                  setPanel(null);
                   setView(v.id);
                 }}
               >
@@ -211,7 +213,11 @@ export function PlanLab({
         </nav>
       </header>
 
-      {comparing ? (
+      {panel === "export" ? (
+        <section aria-label="Exports" className="min-w-0">
+          <ExportPanel planId={record.planId} version={record.version} scenarioId={scenario && scenario.kind !== "base" ? scenario.id : null} dirty={dirty} onClose={() => setPanel(null)} />
+        </section>
+      ) : comparing ? (
         <section aria-label="Compare" className="min-w-0">
           <CompareView
             planId={record.planId}
@@ -220,7 +226,7 @@ export function PlanLab({
             scenario={scenario?.kind === "base" ? undefined : scenario}
             inputs={inputs}
             hasReference={referenceHref !== null}
-            onClose={() => setComparing(false)}
+            onClose={() => setPanel(null)}
           />
         </section>
       ) : (

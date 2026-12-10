@@ -42,7 +42,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [056](056-results-and-csv.md) | Result object, report catalogue and CSV | 048, 049 | not-started |
+| [056](056-results-and-csv.md) | Result object, report catalogue and CSV | 048, 049 | done |
 | [057](057-xlsx-workbook.md) | XLSX workbook | 056 | not-started |
 | [058](058-pdf-report.md) | PDF report | 056 | not-started |
 | [059](059-review-and-approval.md) | Review, approval and audit (U6) | 043, 048 | not-started |
