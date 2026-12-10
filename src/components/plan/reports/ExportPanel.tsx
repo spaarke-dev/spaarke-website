@@ -58,6 +58,17 @@ export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { p
           You have unsaved changes. Exports show saved version {version}; save a draft first to include them.
         </div>
       ) : null}
+      {catalogue ? (
+        <div className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-medium">Workbook (XLSX)</h3>
+            <p className="mt-1 text-[13px] text-fg-mid">Every report on its own sheet, 60 months with annual summaries. Values only: it has no formulas and is not an editable model.</p>
+          </div>
+          <a className={`${pill} ${pillOff} min-h-9 px-3.5 text-[13px]`} href={`/api/admin/plan/${encodeURIComponent(planId)}/export?format=xlsx&${query}`} download>
+            Download workbook
+          </a>
+        </div>
+      ) : null}
       {error ? <ErrorAlert message="The reports are not available" hint={error} /> : null}
       {!catalogue && !error ? <p className="text-sm text-fg-mid">Preparing the reports…</p> : null}
       {catalogue ? (
@@ -84,7 +95,7 @@ export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { p
           ))}
         </div>
       ) : null}
-      <p className="text-[13px] text-fg-mid">Every export is recorded by plan, version, table and input hash. The workbook and the printed report follow in later releases.</p>
+      <p className="text-[13px] text-fg-mid">Every export is recorded by plan, version, table and input hash. The printed report follows in a later release.</p>
     </div>
   );
 }

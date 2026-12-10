@@ -61,6 +61,7 @@
     "@sendgrid/mail": "^8.1.6",
     "@tailwindcss/typography": "^0.5.19",
     "applicationinsights": "^3.13.0",
+    "exceljs": "^4.4.0",
     "geist": "1.9.2",
     "github-slugger": "^2.0.0",
     "gray-matter": "^4.0.3",
