@@ -43,6 +43,7 @@ export const ACCOUNTS = [
   { id: "pl.delivery.technology", statement: "pl", label: "Delivery: technology", sign: -1 },
   { id: "pl.delivery.other", statement: "pl", label: "Delivery: other", sign: -1 },
   { id: "pl.gross", statement: "pl", label: "Gross profit", sign: 1, subtotal: true },
+  { id: "pl.central.aggregate", statement: "pl", label: "Central budget (aggregate)", sign: -1 },
   { id: "pl.central.payroll", statement: "pl", label: "Central payroll", sign: -1 },
   { id: "pl.central.burden", statement: "pl", label: "Payroll taxes and benefits", sign: -1 },
   { id: "pl.central.nonpayroll", statement: "pl", label: "Central nonpayroll expense", sign: -1 },
@@ -366,6 +367,12 @@ export type ScheduleLine = {
   values: Series;
   source: SourceRef;
   dims?: Dimensions;
+  /**
+   * Cost lines only: months from expense to payment. The working-capital
+   * schedule turns every cost line into cash with it, or with its class lag
+   * when absent. Payroll and burden are 0.
+   */
+  paymentLag?: number;
 };
 
 export type PlanningWarning = {
@@ -383,6 +390,8 @@ export type ScheduleResult = {
   /** Closing balances by month for balance-sheet accounts this schedule owns. */
   balances: ScheduleLine[];
   warnings: PlanningWarning[];
+  /** Point-in-time counts such as headcount and FTE; summed nowhere, the last month of a period is its value. */
+  metrics?: Record<string, Series>;
 };
 
 /** Monthly network operating facts behind the operating schedule's lines. */
@@ -436,6 +445,8 @@ export const SCHEDULE_ORDER: readonly ScheduleId[] = [
 
 /** What a schedule may read from earlier schedules. */
 export type ScheduleContext = {
+  /** The drivers the run uses: the plan's, patched by the scenario. */
+  drivers: InvestorInputs;
   operating: OperatingMonth[];
   /** Earlier schedules, run in the fixed order of SCHEDULE_ORDER. */
   results: Partial<Record<ScheduleId, ScheduleResult>>;

@@ -1,7 +1,7 @@
 # Task 045: Workforce and central budget
 
 **Phase:** 4B - Operating schedules
-**Status:** not-started
+**Status:** done (2026-12-10)
 **Estimated:** 2 days
 **Dependencies:** 043
 **Tags:** typescript
@@ -29,10 +29,37 @@ A monthly workforce and nonpayroll schedule, with base salary and payroll burden
 
 ## Acceptance Criteria
 
-- [ ] Base salary and burden adjust independently.
-- [ ] Legacy aggregate mode equals `central()` by year.
-- [ ] Only one budget mode is active at a time.
+- [x] Base salary and burden adjust independently.
+- [x] Legacy aggregate mode equals `central()` by year.
+- [x] Only one budget mode is active at a time.
 
 ## Notes
 
 Spec: `projects/business-planning-lab/spec.md`. No plan figures, salaries or reference values in git, logs or telemetry; the synthetic fixture only in tests.
+
+## Outcome (2026-12-10)
+
+- **Workforce** (`src/lib/plan/workforce.ts`):
+  - A position costs annual base salary / 12 x FTE from its start to its end, raised on each anniversary of its start.
+  - Each role has a salary line (`pl.central.payroll`) and a separate burden line (`pl.central.burden`), at the plan's rate or its own. Both are paid in month.
+  - Headcount and FTE are reported as separate monthly metrics.
+- **Expenses** (`src/lib/plan/expenses.ts`):
+  - Nonpayroll lines (`pl.central.nonpayroll`) with yearly or monthly amounts, growth after the last year given, start and end, and their own payment lag.
+  - The reference adjustment is its own line.
+  - An unallocated growth line (`pl.central.growth`) covers Years 3 to 5: the Year 2 detailed total grown at the plan's rate, less what roles and lines cover, never below zero.
+- **Budget modes** (one active):
+  - legacy aggregate: exactly `network()`'s monthly central charge, its capacity switch included, as one `pl.central.aggregate` line;
+  - detailed;
+  - stepped capacity: legacy to month 24, then the capacity policy, labeled a sensitivity.
+- **Contract additions:**
+  - `pl.central.aggregate`;
+  - `ScheduleLine.paymentLag` (the working-capital schedule turns every cost line into cash);
+  - `ScheduleResult.metrics` (headcount, FTE);
+  - `ScheduleContext.drivers` (the scenario's drivers).
+- **Tests** (`budget.test.ts`, 9):
+  - roles over time; headcount and FTE; expense amounts;
+  - burden moves only burden lines, and never nonpayroll;
+  - legacy and stepped modes equal `network()`'s central charge;
+  - a plan seeded from a set reproduces `central()` in all five years;
+  - the growth line shrinks as positions are added;
+  - the adjustment line.
