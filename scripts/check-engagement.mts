@@ -505,6 +505,11 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   const okSpec = up.parseSlidesJson({ version: "2026-12-08", slides: [{ file: "01-cover.png", alt: " Cover  line " }, { file: "02-next.png", alt: "Next" }] });
   assert.deepEqual(okSpec.slides[0], { n: 1, file: "01-cover.png", alt: "Cover line" });
   assert.deepEqual(up.slideNames(3), { full: "03.webp", thumb: "03-thumb.webp" });
+  const withAppendix = up.parseSlidesJson({ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "A" }, { file: "02-b.png", alt: "B", appendix: true }] });
+  assert.equal(withAppendix.slides[1].appendix, true, "an appendix slide keeps its flag");
+  assert.equal("appendix" in withAppendix.slides[0], false, "a core slide has none");
+  assert.throws(() => up.parseSlidesJson({ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "A", appendix: true }] }), /core slides before/);
+  assert.throws(() => up.parseSlidesJson({ version: "2026-12-08", slides: [{ file: "01-a.png", alt: "A" }, { file: "02-b.png", alt: "B", appendix: true }, { file: "03-c.png", alt: "C" }] }), /after the core/);
   for (const [bad, why] of [
     [{ version: "Dec 8", slides: [{ file: "01-a.png", alt: "A" }] }, /version/],
     [{ version: "2026-12-08", slides: [] }, /1 to 60/],
@@ -525,6 +530,8 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   assert.deepEqual(manifest?.slides.map((x) => [x.n, x.alt]), [[1, "Slide 1"], [2, "B"]], "sorted, with a stand-in alt");
   assert.equal(files.parseSlideManifest({ version: "2026-12-08", slides: [{ n: 1, full: "../x.webp", thumb: "01-thumb.webp" }] }), null, "no paths outside the version");
   assert.equal(files.parseSlideManifest({ version: "x", slides: [] }), null);
+  const flagged = files.parseSlideManifest({ version: "2026-12-08", slides: [{ n: 1, full: "01.webp", thumb: "01-thumb.webp", alt: "A" }, { n: 2, full: "02.webp", thumb: "02-thumb.webp", alt: "B", appendix: true }] })!;
+  assert.deepEqual(flagged.slides.map((x) => x.appendix ?? false), [false, true], "the manifest keeps the appendix flag");
   r = run("seed-check", "video", slow);
   assert.match(r.stderr, /index is at the end/);
   ok("the upload script refuses a non-PDF deck and a non-MP4 video, and warns on a slow-start video (FR-23)");
@@ -2500,7 +2507,7 @@ async function newContact(local: string) {
   ];
   for (const [v, what, re] of uses) assert.ok(re.test(view(v)), `${what} is on /investor/${v}`);
   for (const [name, re] of [
-    ["PitchDeckSection", /<DeckViewer [\s\S]*<DeckActions \/>[\s\S]*/],
+    ["PitchDeckSection", /<DeckViewer\s[\s\S]*<DeckActions \/>[\s\S]*/],
     ["FounderSection", /<Markdown text=\{bio\}[\s\S]*Career highlights[\s\S]*<VideoPlayer /],
     // The participant gets the outcome in words; the score stays on the server (Ralph, 2026-12-09).
     ["FitSection", /fitOutcome\(view\.answers, view\.fitResult\.band\)[\s\S]*<FitQuestions initial=\{view\.answers\} initialOutcome=\{outcome\} texts=\{fitTexts\(view\.material\.fit_questions\.text\)\}/],

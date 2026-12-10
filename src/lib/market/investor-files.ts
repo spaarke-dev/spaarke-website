@@ -163,9 +163,10 @@ export function formatSize(bytes: number): string {
  * pointer `<campaign>/slides/current.json` naming the version. A new version
  * gets new names, so no browser keeps an old slide.
  */
-export type DeckSlide = { n: number; alt: string; src: string; thumb: string };
+/** `appendix`: after the core slides; the page shows it only when the investor asks for it. */
+export type DeckSlide = { n: number; alt: string; src: string; thumb: string; appendix?: true };
 export type DeckSlides = { version: string; slides: DeckSlide[] };
-type ManifestSlide = { n: number; full: string; thumb: string; alt: string };
+type ManifestSlide = { n: number; full: string; thumb: string; alt: string; appendix?: true };
 export type SlideManifest = { version: string; slides: ManifestSlide[] };
 
 const VERSION_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z0-9-]{0,20}$/;
@@ -179,7 +180,7 @@ export function parseSlideManifest(raw: unknown): SlideManifest | null {
   for (const s of m.slides as Record<string, unknown>[]) {
     if (!s || typeof s.n !== "number" || typeof s.full !== "string" || typeof s.thumb !== "string") return null;
     if (!SLIDE_FILE_RE.test(s.full) || !SLIDE_FILE_RE.test(s.thumb)) return null;
-    slides.push({ n: s.n, full: s.full, thumb: s.thumb, alt: typeof s.alt === "string" ? s.alt.slice(0, 300) : `Slide ${s.n}` });
+    slides.push({ n: s.n, full: s.full, thumb: s.thumb, alt: typeof s.alt === "string" ? s.alt.slice(0, 300) : `Slide ${s.n}`, ...(s.appendix === true ? { appendix: true as const } : {}) });
   }
   if (slides.length === 0 || slides.length > 60) return null;
   return { version: m.version, slides: slides.sort((a, b) => a.n - b.n) };
@@ -226,7 +227,7 @@ export async function deckSlides(slug: string, now = new Date()): Promise<DeckSl
         expiresOn: new Date(now.getTime() + LINK_TTL_MS),
         contentType: "image/webp",
       });
-    const slides = await Promise.all(manifest.slides.map(async (s) => ({ n: s.n, alt: s.alt, src: await sign(s.full), thumb: await sign(s.thumb) })));
+    const slides = await Promise.all(manifest.slides.map(async (s) => ({ n: s.n, alt: s.alt, src: await sign(s.full), thumb: await sign(s.thumb), ...(s.appendix ? { appendix: true as const } : {}) })));
     return { version: manifest.version, slides };
   } catch (err) {
     console.error("[investor] slide links failed:", (err as Error).message);

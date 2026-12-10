@@ -22,7 +22,8 @@
 //
 // slides (task 055): the folder holds the deck's slide PNGs and a slides.json,
 // { "version": "2026-12-08", "slides": [{ "file": "01-cover.png", "alt": "..." }] },
-// as the deck session exports them. Each slide becomes a WebP and a thumbnail
+// as the deck session exports them. A slide may carry "appendix": true; the
+// appendix follows the core slides, and the page shows it only on request. Each slide becomes a WebP and a thumbnail
 // under <campaign>/slides/<version>/ with a manifest of the alt texts, and
 // last <campaign>/slides/current.json points the page at the new version.
 // Upload the deck's PDF with the deck command, for the download.
@@ -94,8 +95,12 @@ export function parseSlidesJson(raw) {
     seen.add(s.file);
     const alt = typeof s.alt === "string" ? s.alt.replace(/\s+/g, " ").trim().slice(0, 300) : "";
     if (!alt) throw new Error(`slide ${i + 1}: alt text is missing`);
-    return { n: i + 1, file: s.file, alt };
+    if (s.appendix !== undefined && s.appendix !== true) throw new Error(`slide ${i + 1}: appendix must be true or left out`);
+    return { n: i + 1, file: s.file, alt, ...(s.appendix ? { appendix: true } : {}) };
   });
+  const firstAppendix = slides.findIndex((s) => s.appendix);
+  if (firstAppendix === 0) throw new Error("the deck needs core slides before the appendix");
+  if (firstAppendix > 0 && slides.slice(firstAppendix).some((s) => !s.appendix)) throw new Error("appendix slides must all come after the core slides");
   return { version: raw.version, slides };
 }
 
@@ -136,7 +141,7 @@ async function uploadSlides(slug, folder) {
     await container.getBlockBlobClient(`${base}/${names.full}`).uploadData(full, { blobHTTPHeaders: immutable });
     await container.getBlockBlobClient(`${base}/${names.thumb}`).uploadData(thumb, { blobHTTPHeaders: immutable });
     bytes += full.length + thumb.length;
-    manifest.slides.push({ n: s.n, full: names.full, thumb: names.thumb, alt: s.alt });
+    manifest.slides.push({ n: s.n, full: names.full, thumb: names.thumb, alt: s.alt, ...(s.appendix ? { appendix: true } : {}) });
   }
   const json = { blobContentType: "application/json", blobCacheControl: "no-store" };
   await container.getBlockBlobClient(`${base}/manifest.json`).uploadData(Buffer.from(JSON.stringify(manifest)), { blobHTTPHeaders: json });

@@ -163,20 +163,30 @@ export function FounderSection({ view, shown }: { view: InvestorView; shown: Sho
 export function PitchDeckSection({ view }: { view: InvestorView }) {
   return (
     <section id="deck" aria-labelledby="deck-h" className={SECTION}>
-      <h2 id="deck-h" className={H2}>
-        The Pitch Deck
-      </h2>
       {view.slides ? (
-        <div className="mt-6">
-          <DeckViewer initial={view.slides} hasPdf={view.hasDeck} />
-        </div>
+        // The viewer puts its Add Appendix button beside the heading (Ralph, 2026-12-09).
+        <DeckViewer
+          initial={view.slides}
+          hasPdf={view.hasDeck}
+          heading={{ id: "deck-h", text: "The Pitch Deck", className: H2 }}
+        />
       ) : view.hasDeck ? (
-        <div className={`${CARD} mt-6`}>
-          <p className="text-fg-mid text-[15px] leading-relaxed">The full investor presentation, as a PDF.</p>
-          <DeckActions />
-        </div>
+        <>
+          <h2 id="deck-h" className={H2}>
+            The Pitch Deck
+          </h2>
+          <div className={`${CARD} mt-6`}>
+            <p className="text-fg-mid text-[15px] leading-relaxed">The full investor presentation, as a PDF.</p>
+            <DeckActions />
+          </div>
+        </>
       ) : (
-        <p className={NOT_YET}>The deck will be here shortly.</p>
+        <>
+          <h2 id="deck-h" className={H2}>
+            The Pitch Deck
+          </h2>
+          <p className={NOT_YET}>The deck will be here shortly.</p>
+        </>
       )}
     </section>
   );
