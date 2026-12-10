@@ -1,0 +1,437 @@
+"use client";
+
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { InvestorPreset } from "@/components/scenario/investor/InvestorLab";
+import type { InvestorInputs } from "@/lib/scenario/investor";
+
+/**
+ * The lab's Presets and Save buttons (Engagement Method FR-41, task 032; as
+ * Ralph laid them out, 2026-12-09). The lab saves the working scenario as you
+ * go; these keep and reopen versions of it.
+ *
+ * - Presets: Spaarke's approved cases (Standard, then the assumption set's
+ *   presets, the same for every investor), then the investor's own saved
+ *   scenarios, each with a pencil to rename it and a bin to delete it.
+ *   Choosing one puts it in the lab.
+ * - Save: a name and a Save button. A new name adds a scenario (up to five,
+ *   private to the investor); the name of one already saved updates it. Once
+ *   saved it is listed under Presets.
+ *
+ * Names are the investor's own words and are sent only to the scenario route.
+ */
+
+type Named = { id: string; name: string; inputs: InvestorInputs | null; olderEngine: boolean; createdAt: string; updatedAt: string };
+type Case = { key: string; name: string; inputs: InvestorInputs };
+
+const API = "/api/engagement/scenarios/named";
+const MAX = 5;
+const NAME_MAX = 60;
+const FOCUS = "focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none";
+const quiet = `min-h-8 rounded-full px-2.5 text-[13px] font-medium text-fg-mid hover:bg-[#f1f1ee] hover:text-fg disabled:opacity-40 ${FOCUS}`;
+const icon = `inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-mid hover:bg-[#f1f1ee] hover:text-fg disabled:opacity-40 ${FOCUS}`;
+const panel =
+  "border-line absolute right-0 z-30 mt-2 max-h-[min(80vh,40rem)] overflow-y-auto rounded-2xl border bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)]";
+const heading = "text-fg-mid px-2 text-[12px] font-semibold tracking-[0.06em] uppercase";
+
+async function readJson(res: Response): Promise<Record<string, unknown>> {
+  try {
+    return (await res.json()) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+function same(a: InvestorInputs, b: InvestorInputs): boolean {
+  return (Object.keys(a) as (keyof InvestorInputs)[]).every((k) => a[k] === b[k]);
+}
+
+const clean = (s: string) => s.replace(/\s+/g, " ").trim();
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M2.5 4.5L6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Pencil() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M10.5 2.5l3 3L5 14H2v-3l8.5-8.5z" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Bin() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v5M9.2 6.5v5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Check({ on }: { on: boolean }) {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 ${on ? "text-[#2f4bc0]" : "invisible"}`} fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M3 8.5l3.2 3L13 4.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** Close on a click outside or Escape; focus goes back to the button. */
+function useDismiss(open: boolean, close: () => void, wrap: RefObject<HTMLDivElement | null>, button: RefObject<HTMLButtonElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => {
+      if (wrap.current && !wrap.current.contains(e.target as Node)) close();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        close();
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open, close, wrap, button]);
+}
+
+function MenuButton({
+  label,
+  open,
+  primary,
+  controls,
+  buttonRef,
+  onClick,
+}: {
+  label: string;
+  open: boolean;
+  primary?: boolean;
+  controls: string;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onClick: () => void;
+}) {
+  const look = primary
+    ? "bg-[#4060DC] text-white hover:bg-[#3550c4]"
+    : "border border-black bg-white text-fg hover:bg-black hover:text-white";
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onClick}
+      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium ${look} ${FOCUS}`}
+    >
+      {label}
+      <Chevron open={open} />
+    </button>
+  );
+}
+
+export function ScenarioMenus({
+  value,
+  baseline,
+  presets,
+  locked,
+  onOpen,
+}: {
+  value: InvestorInputs;
+  baseline: InvestorInputs;
+  presets?: InvestorPreset[];
+  /** A change from the assistant is under review: nothing is saved or opened until it is kept or discarded. */
+  locked: boolean;
+  /** Puts a scenario in the lab; the name is for the note that says what changed. */
+  onOpen: (inputs: InvestorInputs, name: string) => void;
+}) {
+  const [menu, setMenu] = useState<"presets" | "save" | null>(null);
+  const [named, setNamed] = useState<Named[] | null>(null);
+  // The saved scenario last put in the lab: Save offers its name, to update it.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const presetsWrap = useRef<HTMLDivElement | null>(null);
+  const saveWrap = useRef<HTMLDivElement | null>(null);
+  const presetsButton = useRef<HTMLButtonElement | null>(null);
+  const saveButton = useRef<HTMLButtonElement | null>(null);
+  const nameRef = useRef<HTMLInputElement | null>(null);
+  const id = useId();
+
+  const cases: Case[] = [
+    ...(presets?.some((p) => p.id === "base") ? [] : [{ key: "base", name: "Standard", inputs: baseline }]),
+    ...(presets ?? []).map((p) => ({ key: p.id, name: p.id === "base" ? "Standard" : p.label, inputs: { ...baseline, ...p.inputs } })),
+  ];
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}?engine=investor`, { cache: "no-store" });
+      const body = await readJson(res);
+      setNamed(res.ok && Array.isArray(body.scenarios) ? (body.scenarios as Named[]) : []);
+      if (!res.ok) setNote(typeof body.error === "string" ? body.error : "Your scenarios could not be loaded.");
+    } catch {
+      setNamed([]);
+      setNote("Your scenarios could not be loaded. Check your connection.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const close = useCallback(() => {
+    setMenu(null);
+    setRenaming(null);
+    setConfirmDelete(null);
+    setNote("");
+  }, []);
+  useDismiss(menu === "presets", close, presetsWrap, presetsButton);
+  useDismiss(menu === "save", close, saveWrap, saveButton);
+
+  const toggle = (which: "presets" | "save") => {
+    if (menu === which) return close();
+    setRenaming(null);
+    setConfirmDelete(null);
+    setNote("");
+    if (which === "save") {
+      const opened = named?.find((n) => n.id === openedId);
+      setName(opened ? opened.name : "");
+      setTimeout(() => nameRef.current?.focus(), 0);
+    }
+    setMenu(which);
+  };
+
+  const call = async (method: "POST" | "PATCH" | "DELETE", body: Record<string, unknown>): Promise<Record<string, unknown> | null> => {
+    setBusy(true);
+    setNote("");
+    try {
+      const res = await fetch(API, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ engine: "investor", ...body }) });
+      const out = await readJson(res);
+      if (!res.ok) {
+        setNote(typeof out.error === "string" ? out.error : "That did not work. Please try again.");
+        return null;
+      }
+      await load();
+      return out;
+    } catch {
+      setNote("That did not work. Check your connection.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
+    const n = clean(name);
+    if (!n) {
+      setNote("Give it a name first.");
+      nameRef.current?.focus();
+      return;
+    }
+    const existing = named?.find((x) => x.name.toLowerCase() === n.toLowerCase());
+    if (existing) {
+      if (await call("PATCH", { id: existing.id, inputs: value })) {
+        setOpenedId(existing.id);
+        setNote(`Updated “${existing.name}”. It is under Presets.`);
+      }
+      return;
+    }
+    if ((named?.length ?? 0) >= MAX) {
+      setNote(`You have ${MAX} saved. Delete one under Presets, or use the name of one to update it.`);
+      return;
+    }
+    const out = await call("POST", { name: n, inputs: value });
+    const s = out?.scenario as Named | undefined;
+    if (s) {
+      setOpenedId(s.id);
+      setNote(`Saved “${s.name}”. It is under Presets.`);
+    }
+  };
+
+  const rename = async () => {
+    if (!renaming) return;
+    const n = clean(renaming.name);
+    if (!n) return setNote("Give it a name first.");
+    if (await call("PATCH", { id: renaming.id, name: n })) setRenaming(null);
+  };
+
+  const remove = async (n: Named) => {
+    setConfirmDelete(null);
+    if ((await call("DELETE", { id: n.id })) && openedId === n.id) setOpenedId(null);
+  };
+
+  const choose = (inputs: InvestorInputs, label: string, savedId: string | null) => {
+    onOpen(inputs, label);
+    setOpenedId(savedId);
+    close();
+    presetsButton.current?.focus();
+  };
+
+  const item = (key: string, label: string, inputs: InvestorInputs, savedId: string | null, extra?: ReactNode) => {
+    const on = same(inputs, value);
+    return (
+      <li key={key} className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={busy || locked}
+          aria-current={on ? "true" : undefined}
+          onClick={() => choose(inputs, label, savedId)}
+          className={`flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${on ? "font-medium" : ""} ${FOCUS}`}
+        >
+          <Check on={on} />
+          <span className="[overflow-wrap:anywhere]">{label}</span>
+        </button>
+        {extra}
+      </li>
+    );
+  };
+
+  return (
+    <div className="flex items-center gap-2 print:hidden">
+      <div ref={presetsWrap} className="relative">
+        <MenuButton label="Presets" open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
+        {menu === "presets" && (
+          <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} w-[min(22rem,calc(100vw-2rem))]`}>
+            <h3 className={heading}>Spaarke&rsquo;s presets</h3>
+            <ul className="mt-1">{cases.map((c) => item(`case-${c.key}`, c.name, c.inputs, null))}</ul>
+
+            <h3 className={`${heading} mt-4`}>
+              Your scenarios <span className="font-normal tracking-normal normal-case">({named?.length ?? 0} of {MAX}, only you see them)</span>
+            </h3>
+            {named === null ? (
+              <p className="text-fg-mid mt-1 px-2 text-[14px]">Loading…</p>
+            ) : named.length === 0 ? (
+              <p className="text-fg-mid mt-1 px-2 text-[14px]">Scenarios you save appear here.</p>
+            ) : (
+              <ul className="mt-1">
+                {named.map((n) =>
+                  renaming?.id === n.id ? (
+                    <li key={n.id} className="py-1">
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void rename();
+                        }}
+                        className="flex gap-1.5"
+                      >
+                        <label className="sr-only" htmlFor={`${id}-rename`}>
+                          New name for {n.name}
+                        </label>
+                        <input
+                          id={`${id}-rename`}
+                          autoFocus
+                          value={renaming.name}
+                          maxLength={NAME_MAX}
+                          onChange={(e) => setRenaming({ ...renaming, name: e.target.value })}
+                          className={`border-line-strong min-h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-[14px] ${FOCUS}`}
+                        />
+                        <button type="submit" disabled={busy} className={`${quiet} text-[#2f4bc0]`}>
+                          Save
+                        </button>
+                        <button type="button" onClick={() => setRenaming(null)} className={quiet}>
+                          Cancel
+                        </button>
+                      </form>
+                    </li>
+                  ) : confirmDelete === n.id ? (
+                    <li key={n.id} className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5">
+                      <span className="text-[14px] [overflow-wrap:anywhere]">Delete “{n.name}”?</span>
+                      <span className="flex gap-1">
+                        <button type="button" disabled={busy} onClick={() => void remove(n)} className={`min-h-8 rounded-full bg-[#8b2525] px-3 text-[13px] font-medium text-white ${FOCUS}`}>
+                          Delete
+                        </button>
+                        <button type="button" onClick={() => setConfirmDelete(null)} className={quiet}>
+                          Keep it
+                        </button>
+                      </span>
+                    </li>
+                  ) : (
+                    (() => {
+                      const tools = (
+                        <>
+                          {n.inputs && (
+                            <button type="button" disabled={busy} onClick={() => setRenaming({ id: n.id, name: n.name })} className={icon} aria-label={`Rename ${n.name}`} title="Rename">
+                              <Pencil />
+                            </button>
+                          )}
+                          <button type="button" disabled={busy} onClick={() => setConfirmDelete(n.id)} className={icon} aria-label={`Delete ${n.name}`} title="Delete">
+                            <Bin />
+                          </button>
+                        </>
+                      );
+                      return n.inputs ? (
+                        item(n.id, n.name, n.inputs, n.id, tools)
+                      ) : (
+                        <li key={n.id} className="flex items-center gap-1">
+                          <div className="min-w-0 flex-1 px-2 py-1.5 pl-8">
+                            <p className="text-[15px] [overflow-wrap:anywhere]">{n.name}</p>
+                            <p className="text-fg-low text-[12px]">No longer opens with today&rsquo;s model</p>
+                          </div>
+                          {tools}
+                        </li>
+                      );
+                    })()
+                  ),
+                )}
+              </ul>
+            )}
+            {note && (
+              <p role="status" className="text-fg-mid mt-2 px-2 text-[13px]">
+                {note}
+              </p>
+            )}
+            <p className="text-fg-low mt-3 px-2 text-[12px] leading-relaxed">Spaarke&rsquo;s presets are illustrative, not a forecast.</p>
+          </div>
+        )}
+      </div>
+
+      <div ref={saveWrap} className="relative">
+        <MenuButton label="Save" primary open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
+        {menu === "save" && (
+          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} w-[min(24rem,calc(100vw-2rem))]`}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+              className="flex gap-2"
+            >
+              <label className="sr-only" htmlFor={`${id}-name`}>
+                Name for this scenario
+              </label>
+              <input
+                id={`${id}-name`}
+                ref={nameRef}
+                value={name}
+                maxLength={NAME_MAX}
+                disabled={locked}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Name"
+                className={`border-line-strong min-h-10 min-w-0 flex-1 rounded-xl border bg-white px-3 text-[15px] disabled:bg-[#f6f6f4] ${FOCUS}`}
+              />
+              <button
+                type="submit"
+                disabled={busy || locked || named === null}
+                className={`min-h-10 rounded-xl bg-[#4060DC] px-4 text-[14px] font-medium text-white hover:bg-[#3550c4] disabled:opacity-40 ${FOCUS}`}
+              >
+                Save
+              </button>
+            </form>
+            {note && (
+              <p role="status" className="text-fg-mid mt-2 text-[13px]">
+                {note}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

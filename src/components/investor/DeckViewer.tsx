@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { useSearchParams } from "next/navigation";
+import { clearViewDetail, setViewDetail } from "@/components/engagement/view-detail";
 import { flushSync } from "react-dom";
 import { fileUrl, investorCall, trackView } from "./client";
 
-export type Slide = { n: number; alt: string; src: string; thumb: string };
+export type Slide = { n: number; alt: string; src: string; thumb: string; appendix?: true };
 type Deck = { version: string; slides: Slide[] };
 
 function subscribeFullscreen(onChange: () => void) {
@@ -36,16 +38,30 @@ const DOWNLOAD = "M12 4v11M7 10l5 5 5-5M5 20h14";
 const CLOSE = "M6 6l12 12M18 6L6 18";
 
 /**
- * The deck on the investor's page (task 055): slides 1 to 14 as images from
+ * The deck on the investor's page (task 055): the core slides as images from
  * private storage, behind the investor's session. Inline with arrows, a
  * counter and thumbnails; a larger view that fills the window, with arrow
  * keys, swipe and Escape; full screen where the browser allows it; and the PDF
  * as a download. The links last two hours; a slide that fails to load asks
  * for fresh ones.
+ *
+ * The appendix (slides flagged `appendix`, after the core) stays out until the
+ * investor presses Add Appendix beside the section's heading; the button shows
+ * only when the uploaded deck has an appendix (Ralph, 2026-12-09).
  */
-export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean }) {
+export function DeckViewer({
+  initial,
+  hasPdf,
+  heading,
+}: {
+  initial: Deck;
+  hasPdf: boolean;
+  /** The section's heading, drawn here so the Add Appendix button can sit beside it. */
+  heading?: { id: string; text: string; className: string };
+}) {
   const id = useId();
   const [deck, setDeck] = useState<Deck>(initial);
+  const [withAppendix, setWithAppendix] = useState(false);
   const [i, setI] = useState(0);
   const [open, setOpen] = useState(false);
   const [downloadError, setDownloadError] = useState("");
@@ -57,8 +73,35 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
   const refreshedAt = useRef(0);
   const touch = useRef<{ x: number; y: number } | null>(null);
 
-  const total = deck.slides.length;
-  const slide = deck.slides[Math.min(i, total - 1)];
+  const core = deck.slides.filter((s) => !s.appendix);
+  const hasAppendix = core.length > 0 && core.length < deck.slides.length;
+  const slides = withAppendix || !hasAppendix ? deck.slides : core;
+  const total = slides.length;
+  const slide = slides[Math.min(i, total - 1)];
+
+  // A citation from the assistant opens a slide by address, ?slide=4 (EM FR-28); an appendix slide brings the appendix in.
+  // Applied once per address, while rendering, so the slide shows without a second pass.
+  // "|| 0": a malformed address is NaN, which never equals itself.
+  const asked = Number(useSearchParams().get("slide")) || 0;
+  const [handled, setHandled] = useState<number | null>(null);
+  if (asked !== handled) {
+    setHandled(asked);
+    const at = Number.isInteger(asked) ? deck.slides.findIndex((s) => s.n === asked) : -1;
+    if (at >= 0) {
+      if (deck.slides[at].appendix) setWithAppendix(true);
+      setI(at);
+    }
+  }
+
+  const toggleAppendix = () => {
+    if (withAppendix && i >= core.length) setI(core.length - 1);
+    setWithAppendix((v) => !v);
+  };
+  // The assistant hears which slide is showing; a slide number only.
+  useEffect(() => {
+    if (slide) setViewDetail({ slide: slide.n });
+  }, [slide]);
+  useEffect(() => () => clearViewDetail(), []);
 
   const seen = useCallback(() => {
     if (tracked.current) return;
@@ -85,10 +128,10 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
   // Load the next and previous slides ahead.
   useEffect(() => {
     for (const j of [i - 1, i + 1]) {
-      const s = deck.slides[j];
+      const s = slides[j];
       if (s) new Image().src = s.src;
     }
-  }, [deck.slides, i]);
+  }, [slides, i]);
 
   function openModal(full = false) {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -166,11 +209,23 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
   }, [open, i, total, go, close]);
 
   if (!slide) return null;
-  const counter = `${slide.n} of ${total}`;
+  const counter = `${slide.n} of ${total}${slide.appendix ? ", appendix" : ""}`;
   const arrow = "flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-30";
   const tool = "inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium";
 
-  return (
+  const appendixButton = hasAppendix ? (
+    <button
+      type="button"
+      aria-pressed={withAppendix}
+      onClick={toggleAppendix}
+      className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#ececea] px-4 text-[14px] font-medium text-fg hover:bg-[#e1e1de] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none print:hidden"
+    >
+      {withAppendix ? "Hide Appendix" : "Add Appendix"}
+      <span className="text-fg-mid font-normal tabular-nums">({deck.slides.length - core.length})</span>
+    </button>
+  ) : null;
+
+  const viewer = (
     <div className="border-line overflow-hidden rounded-2xl border bg-white" aria-roledescription="carousel" aria-label="The deck">
       <div
         className="relative aspect-video bg-[#f4f4f6]"
@@ -236,7 +291,7 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
       )}
 
       <div className="border-line hidden gap-2 overflow-x-auto border-t px-4 py-3 sm:flex" role="group" aria-label="Slides">
-        {deck.slides.map((s, j) => (
+        {slides.map((s, j) => (
           <button
             key={s.n}
             type="button"
@@ -328,5 +383,18 @@ export function DeckViewer({ initial, hasPdf }: { initial: Deck; hasPdf: boolean
         )}
       </div>
     </div>
+  );
+
+  if (!heading) return viewer;
+  return (
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <h2 id={heading.id} className={heading.className}>
+          {heading.text}
+        </h2>
+        {appendixButton}
+      </div>
+      <div className="mt-6">{viewer}</div>
+    </>
   );
 }

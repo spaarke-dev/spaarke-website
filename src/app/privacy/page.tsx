@@ -18,7 +18,7 @@ export default function Privacy() {
         />
 
         <div className="text-fg-mid mt-12 max-w-2xl space-y-6 text-base leading-relaxed">
-          <p className="text-fg-low text-sm">Last updated: 2026-12-05</p>
+          <p className="text-fg-low text-sm">Last updated: 2026-12-09</p>
 
           <p>
             This policy covers two related but distinct contexts: (1) the
@@ -197,7 +197,7 @@ export default function Privacy() {
           >
             Cookies
           </h3>
-          <p>The site sets two kinds of cookie, both needed for it to work:</p>
+          <p>The site sets these cookies, all needed for it to work:</p>
           <ul className="list-disc space-y-2 pl-6">
             <li>
               <strong className="text-fg font-medium">_GRECAPTCHA</strong>, set
@@ -212,6 +212,19 @@ export default function Privacy() {
               , set by Microsoft Azure, which hosts the site, to send your
               requests to the same server. They expire when you close your
               browser.
+            </li>
+            <li>
+              <strong className="text-fg font-medium">inv_s</strong>,{" "}
+              <strong className="text-fg font-medium">inv_c</strong> and{" "}
+              <strong className="text-fg font-medium">inv_d</strong>, set only
+              on the private investor pages described below.{" "}
+              <strong className="text-fg font-medium">inv_s</strong> keeps you
+              signed in for up to 90 days;{" "}
+              <strong className="text-fg font-medium">inv_c</strong> holds a
+              sign-in that is waiting for your name, for up to two hours; and{" "}
+              <strong className="text-fg font-medium">inv_d</strong> is a random
+              device identifier, kept for up to a year, that helps us notice
+              when one personal link is passed around.
             </li>
           </ul>
 
@@ -543,6 +556,58 @@ export default function Privacy() {
             email it more than once a day.
           </p>
           <p>
+            People from the same firm share one workspace. Each of you sees
+            who else from the firm has access, by name or initials, and
+            anything a colleague chooses to share with you there. Nothing you
+            do on your own, such as your fit answers or your working scenario,
+            is shown to your colleagues.
+          </p>
+          <p>
+            <strong className="text-fg font-medium">Fit questions.</strong> If
+            you answer the fit questions (how close Spaarke is to your thesis,
+            the stage and range you usually invest in, your comfort with the
+            model, your timing, what you would want from the relationship, and
+            any comments), we save each answer as you give it, with the score
+            and fit they produce, on your contact record. Ralph and Spaarke
+            team members with administrative access can see them. The score is
+            a guide for both sides: it never opens or closes anything on your
+            page. The investment range is for context only and is not an offer
+            of securities.
+          </p>
+          <p>
+            <strong className="text-fg font-medium">Scenario Lab.</strong> The
+            assumptions you set in the Scenario Lab are saved to our storage as
+            you change them, so your scenario is there on any device. Only you
+            see your working scenario: it is not shown to your colleagues, to
+            Ralph, or in our administrative tools. If you choose{" "}
+            <em>Share with colleagues</em>, we save a fixed copy, with its
+            results, your name and the time, which everyone in your workspace
+            can open. Downloads of your assumptions stay in your browser.
+          </p>
+          <p>
+            <strong className="text-fg font-medium">
+              Protecting your link.
+            </strong>{" "}
+            So that a personal link is used only by the person it was made
+            for, each browser that opens it gets the{" "}
+            <strong className="text-fg font-medium">inv_d</strong> cookie. We
+            store a scrambled form (a hash) of that identifier, with the
+            country Azure reports for the visit, against a scrambled form of
+            your link&rsquo;s key, never the key itself. We delete these
+            entries after seven days without use. If one link is used on more
+            than three devices, or from two countries, within a week, Ralph is
+            alerted and may send you a new link, which ends the old one. The
+            code that opens your page on your phone works once and for ten
+            minutes, and we store only a scrambled form of it, deleted within
+            a day.
+          </p>
+          <p>
+            <strong className="text-fg font-medium">Diligence.</strong> When
+            Spaarke opens diligence for your firm, we record who opened it,
+            when and why, and we note each time someone opens the diligence
+            materials, so we know they were received.
+          </p>
+          <p>
             These entries are kept like the rest of your contact record: no
             more than three years, or until you ask us to delete them.
           </p>
@@ -564,6 +629,12 @@ export default function Privacy() {
             Microsoft Foundry on Azure infrastructure in a United States data
             region, inside our own tenant. Your questions are not used to train
             foundation models.
+          </p>
+          <p>
+            With each question, the assistant is told which part of your page
+            you are on, such as the deck slide or the Scenario Lab view, so it
+            can point you to the right place. It is never sent the assumptions
+            or results of your scenario.
           </p>
           <p>
             We keep each question you ask and the answer you were given, with

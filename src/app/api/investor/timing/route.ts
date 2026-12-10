@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { ActionError, answerTiming, parseTiming } from "@/lib/market/investor-actions";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * No alert: it shows on the contact and in the pipeline.
  */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "timing", perMinute: 10 });
+  const ctx = await investorRequest(request, { body: true, bucket: "timing", perMinute: 10, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const timing = parseTiming(ctx.body);

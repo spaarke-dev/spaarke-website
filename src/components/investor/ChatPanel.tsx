@@ -1,12 +1,17 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { viewOfPath } from "@/lib/engagement/view-context";
+import { useViewDetail } from "@/components/engagement/view-detail";
 import { investorCall } from "./client";
 import { AiIcon } from "./AiPane";
+import { ScenarioCard, type ScenarioCardData } from "./ScenarioCard";
 
 type Part = { type: "text"; text: string; general: boolean } | { type: "citation"; citation: { title: string; heading: string; href: string } };
 
-type Answer = { provenance: string; parts: Part[]; next: string[]; ask: string | null; raw: string };
+type Answer = { provenance: string; parts: Part[]; cards?: ScenarioCardData[]; next: string[]; ask: string | null; raw: string };
 type Turn = { question: string; answer?: Answer; error?: string };
 
 function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
@@ -18,11 +23,20 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
             <span key={i} className={p.general ? "text-fg-mid" : undefined}>
               {p.text}
             </span>
+          ) : p.citation.href.startsWith("/investor") ? (
+            // A place in the workspace (EM FR-28): opened in place, so the conversation stays.
+            <Link
+              key={i}
+              href={p.citation.href}
+              className="border-line text-cta-blue mx-0.5 inline-flex items-center rounded-full border bg-white px-2 py-0.5 align-baseline text-xs font-medium no-underline hover:border-[#4060DC]"
+            >
+              {p.citation.heading ? `${p.citation.title}: ${p.citation.heading}` : p.citation.title}
+            </Link>
           ) : (
             <a
               key={i}
               href={p.citation.href}
-              target={p.citation.href.startsWith("/investor") ? undefined : "_blank"}
+              target="_blank"
               rel="noopener noreferrer"
               className="border-line text-cta-blue mx-0.5 inline-flex items-center rounded-full border bg-white px-2 py-0.5 align-baseline text-xs font-medium no-underline hover:border-[#4060DC]"
             >
@@ -31,10 +45,11 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
           ),
         )}
       </div>
+      {a.cards?.map((c, i) => <ScenarioCard key={i} card={c} />)}
       {a.provenance === "contact" && (
-        <a href="#book" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
+        <Link href="/investor/meet" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-5 text-sm font-medium text-white">
           Book a call with Ralph
-        </a>
+        </Link>
       )}
       {a.ask && <p className="text-fg mt-3 text-[15px] font-medium">{a.ask}</p>}
       {a.next.length > 0 && (
@@ -52,11 +67,26 @@ function AnswerView({ a, onAsk }: { a: Answer; onAsk: (q: string) => void }) {
 
 /**
  * "Ask about Spaarke" (investor raise FR-17, FR-18): the investor assistant
- * on the page, with the material's suggested questions. The line saying
- * Ralph sees the questions is above the input from the start.
+ * on the page, with the material's suggested questions. The line saying the
+ * conversation is shared with Spaarke is above the input from the start.
+ *
+ * It knows the view (Engagement Method FR-28): each question carries the
+ * view, and the slide or lab view, as `context`; the server keeps it only if
+ * the participant may see that view. The view's own questions come first.
  */
-export function ChatPanel({ questions, variant = "card" }: { questions: string[]; variant?: "card" | "pane" }) {
+export function ChatPanel({
+  questions: general,
+  questionsByView = {},
+  variant = "card",
+}: {
+  questions: string[];
+  questionsByView?: Record<string, string[]>;
+  variant?: "card" | "pane";
+}) {
   const id = useId();
+  const view = viewOfPath(usePathname() ?? "");
+  const detail = useViewDetail();
+  const questions = [...new Set([...(view ? (questionsByView[view] ?? []) : []), ...general])].slice(0, 5);
   const pane = variant === "pane";
   const scrollRef = useRef<HTMLDivElement>(null);
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -81,7 +111,8 @@ export function ChatPanel({ questions, variant = "card" }: { questions: string[]
     setTurns((ts) => [...ts, { question: q }]);
     setText("");
     setBusy(true);
-    const r = await investorCall<Answer>("/api/investor/chat", { body: { question: q, history } });
+    const context = view ? { view, ...(view === "thesis" && detail.slide ? { slide: detail.slide } : {}), ...(view === "lab" && detail.labView ? { labView: detail.labView } : {}) } : undefined;
+    const r = await investorCall<Answer>("/api/investor/chat", { body: { question: q, history, context } });
     setBusy(false);
     setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? (r.ok ? { ...t, answer: r } : { ...t, error: r.error }) : t)));
   }
@@ -142,7 +173,7 @@ export function ChatPanel({ questions, variant = "card" }: { questions: string[]
         }}
       >
         <p id={`${id}-note`} className={pane ? "text-fg-low mb-2 text-[13px]" : "text-fg-mid mb-2 text-sm"}>
-          Ralph sees your questions, so he can follow up.
+          Your conversation is shared with Spaarke so we can respond to your questions and improve your investor experience.
         </p>
         <label htmlFor={`${id}-q`} className="sr-only">
           Your question

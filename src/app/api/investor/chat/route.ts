@@ -4,12 +4,21 @@ import { answerQuestion } from "@/lib/insights/agent";
 import { ceilingState, recordSpend, turnCostUsd } from "@/lib/insights/ceiling";
 import { countersAvailable } from "@/lib/insights/rate-limit-durable";
 import { AnswerAssembler, ERROR_COPY } from "@/lib/insights/stream";
-import type { InvestorMaterialTexts } from "@/lib/insights/prompt";
+import type { InvestorMaterialTexts, InvestorWorkspaceSources } from "@/lib/insights/prompt";
 import type { InsightsTurn } from "@/lib/insights/types";
 import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
+import { authorize, introductory, isDiligenceOpen, ownDiligence } from "@/lib/engagement/authorize";
+import { describeViewContext, labViewList, parseViewContext } from "@/lib/engagement/view-context";
+import { deckSlides } from "@/lib/market/investor-files";
+import { currentSet } from "@/lib/scenario/assumption-sets";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
-import { getMaterial } from "@/lib/market/investor-material";
+import { approvedMaterial } from "@/lib/market/investor-material";
+import type { AssumptionSet } from "@/lib/scenario/assumption-sets";
+import type { InvestorInputs } from "@/lib/scenario/investor";
+import { ownerOf } from "@/lib/scenario/route-context";
+import type { WhatIfCard } from "@/lib/scenario/what-if";
+import { participantScenarioRunner } from "@/lib/scenario/what-if-server";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +59,7 @@ function parse(body: unknown): { question: string; history: InsightsTurn[] } | s
  */
 export async function POST(request: Request) {
   if (!investorChatEnabled()) return investorFail(503, "The assistant is not switched on yet.");
-  const ctx = await investorRequest(request, { body: true, bucket: "chat", perMinute: 6 });
+  const ctx = await investorRequest(request, { body: true, bucket: "chat", perMinute: 6, action: "read", resource: (a) => introductory(a.access) });
   if (ctx instanceof NextResponse) return ctx;
   const input = parse(ctx.body);
   if (typeof input === "string") return investorFail(400, input);
@@ -68,7 +77,11 @@ export async function POST(request: Request) {
     return investorFail(503, "The assistant is not available right now.");
   }
 
-  const m = await getMaterial(access.campaign.slug);
+  const [m, slides, labSet] = await Promise.all([
+    approvedMaterial(access.campaign.slug),
+    deckSlides(access.campaign.slug).catch(() => null),
+    currentSet(access.campaign.slug, "investor").catch(() => null),
+  ]);
   const material: InvestorMaterialTexts = {
     overview: m.overview.text,
     bio: m.bio.text,
@@ -76,6 +89,33 @@ export async function POST(request: Request) {
     qa: m.qa.text,
     deck_text: m.deck_text.text,
   };
+
+  // The view the participant is on (Engagement Method FR-28, task 016), kept
+  // only when it is one they may see: the lab once a set is published,
+  // diligence only while Spaarke has it open. Only the view's name reaches
+  // the model, never a scenario or a figure.
+  const deck = slides?.slides.map((s) => ({ n: s.n, alt: s.alt })) ?? [];
+  const where = parseViewContext((ctx.body as { context?: unknown } | null)?.context, {
+    lab: Boolean(labSet),
+    diligence: isDiligenceOpen(ctx.actor.engagement) && authorize(ctx.actor, "read", ownDiligence(ctx.actor)),
+    slides: deck.length,
+  });
+  const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList() : [] };
+  const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined) : undefined;
+
+  // The scenario tools (FR-40, task 031): on a copy of the participant's own scenario, never their saved one.
+  const scenario = labSet
+    ? await participantScenarioRunner(ctx.actor, ownerOf(ctx), labSet as AssumptionSet<InvestorInputs>).catch((err) => {
+        console.error("[investor] scenario tools unavailable:", (err as Error).name);
+        return null;
+      })
+    : null;
+  /** Cards for the page: the rows the engine produced and the hold id, never the raw patch. */
+  const cards: (Omit<WhatIfCard, "patch"> & { open?: string })[] = [];
+  const levers: string[] = [];
+  /** Topic ids for the staff dashboard (FR-42): never the question. */
+  const topics: string[] = [];
+  let refused = 0;
 
   const assembler = new AnswerAssembler();
   const parts: ChatPart[] = [];
@@ -104,11 +144,24 @@ export async function POST(request: Request) {
       client: foundryClient(config),
       model: config.deployment,
       request: { question: input.question, articleSlug: null, history: input.history },
-      investor: { material },
+      investor: { material, workspace, context, scenario: scenario ?? undefined },
       signal: abort.signal,
       callbacks: {
         onText: (d) => take(assembler.push(d)),
         onReading: () => assembler.assumeIfUnlabeled("mixed"),
+        onCard: (card, lever, holdId) => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { patch, ...shown } = card;
+          cards.push(holdId ? { ...shown, open: holdId } : shown);
+          if (lever) levers.push(lever);
+          if (card.kind === "what-if") topics.push(...(lever ?? "").split("+").map((l) => `what-if:${l}`));
+          else topics.push(`reading:${card.kind}`);
+        },
+        onRefused: (_tool, lever) => {
+          refused += 1;
+          if (lever) levers.push(lever);
+          topics.push("refused");
+        },
         onRoundUsage: (u) => {
           usage.input += u.input;
           usage.output += u.output;
@@ -139,6 +192,8 @@ export async function POST(request: Request) {
   trackEvent(failed ? "investor.chat_error" : "investor.chat", {
     ...(failed ? { code: failed } : { provenance: answer.provenance }),
     rounds: String(rounds),
+    // Counts and lever ids only (FR-40); never values or figures.
+    ...(cards.length || refused ? { scenarioCards: String(cards.length), scenarioRefused: String(refused), levers: levers.join(",").slice(0, 200) } : {}),
     costUsd: turnCostUsd(usage).toFixed(4),
     cacheMiss: String(usage.cacheWrite > 0),
     totalMs: String(Date.now() - started),
@@ -156,11 +211,13 @@ export async function POST(request: Request) {
     return [{ title: p.citation.heading ? `${p.citation.title}: ${p.citation.heading}` : p.citation.title, href: p.citation.href }];
   });
   try {
-    await saveChat(access, { question: input.question, answer: answer.text, provenance: answer.provenance, sources });
+    if (answer.provenance === "contact") topics.push("ralph");
+    else if (!topics.length) topics.push(answer.provenance === "general" ? "general" : "material");
+    await saveChat(access, { question: input.question, answer: answer.text, provenance: answer.provenance, sources, topics });
   } catch (err) {
     // The investor still gets the answer; the missing transcript is reported.
     trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.chat.save" });
   }
 
-  return investorJson({ ok: true, provenance: answer.provenance, parts, next: next.slice(0, 3), ask: asked, raw: answer.text });
+  return investorJson({ ok: true, provenance: answer.provenance, parts, cards, next: next.slice(0, 3), ask: asked, raw: answer.text });
 }

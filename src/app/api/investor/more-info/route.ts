@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
+import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { ActionError, parseMoreInfo, requestMoreInfo } from "@/lib/market/investor-actions";
 
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
  * Body: `{ wants?: ["call" | "financials" | "data_room" | "references" | "demo"], text? }`; one of them is needed.
  */
 export async function POST(request: Request) {
-  const ctx = await investorRequest(request, { body: true, bucket: "more", perMinute: 5 });
+  const ctx = await investorRequest(request, { body: true, bucket: "more", perMinute: 5, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   try {
     const { text } = parseMoreInfo(ctx.body);

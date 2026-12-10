@@ -1,7 +1,7 @@
 "use client";
 
 import { DILUTION_KEYS, dilution, type DilutionInputs, type DilutionKey } from "@/lib/scenario/investor-dilution";
-import { AssumptionsPanel, ErrorAlert, humanize } from "../chrome";
+import { AssumptionsPanel, ErrorAlert, humanize, labGrid, usePanelState } from "../chrome";
 import { Metrics, Note } from "../parts";
 import { pct } from "../format";
 import type { ExtraView } from "./InvestorLab";
@@ -29,6 +29,7 @@ export function InvestorDilution({
   onChange: (next: DilutionInputs) => void;
   readOnly?: boolean;
 }) {
+  const [panel] = usePanelState();
   let result: ReturnType<typeof dilution> | null = null;
   let error = "";
   try {
@@ -37,7 +38,7 @@ export function InvestorDilution({
     error = humanize(e instanceof Error ? e.message : "Invalid assumptions", fields);
   }
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+    <div className={labGrid(panel)}>
       <AssumptionsPanel
         title="Assumptions"
         fields={fields}
@@ -47,7 +48,6 @@ export function InvestorDilution({
         onChange={(key, n) => onChange({ ...value, [key]: n })}
         onReset={() => onChange(Object.fromEntries(DILUTION_KEYS.map((k) => [k, baseline[k]])) as DilutionInputs)}
         resetLabel="Reset these assumptions"
-        note="Staff only. These inputs are separate from the investor assumptions and are never shown to investors."
       />
       <div className="grid min-w-0 gap-4">
         {error || !result ? (
@@ -64,7 +64,7 @@ export function InvestorDilution({
             <Note>
               A single incremental issuance, as a share of fully diluted equity after issuance, with nothing else changing.
               It leaves out securities terms, option pools, valuation, vesting and later rounds. An internal planning
-              illustration, not an approved member pool.
+              illustration, not an approved member pool. Staff only: these inputs are separate from the investor assumptions and are never shown to investors.
             </Note>
           </>
         )}

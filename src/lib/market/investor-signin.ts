@@ -76,6 +76,25 @@ export function linkText(p: { recipient: string; link: string; code: string }): 
   ].join("\n");
 }
 
+/** Pure: a member's new link after Spaarke replaced their key (Engagement Method FR-08). */
+export function newLinkText(p: { recipient: string; link: string; code: string }): string {
+  return [
+    `Hello ${p.recipient},`,
+    "",
+    "We have given you a new personal link to Spaarke's investor page. Your earlier link no longer works, and you may be asked to sign in again on devices you used before.",
+    "",
+    p.link,
+    "",
+    "It signs you in on the device you open it on and keeps you signed in there. If you added Spaarke to your AI assistant, add the new connector address shown on your page.",
+    "",
+    `If you are asked for a code, it is ${p.code}.`,
+    "",
+    "The link is personal to you, so please keep it to yourself.",
+    "",
+    ...SIGNATURE,
+  ].join("\n");
+}
+
 /** Pure: to an address with no access, which asked for a link. */
 export function noAccessText(p: { site: string }): string {
   return [
@@ -194,17 +213,19 @@ export async function purgeSigninGuards(now = new Date()): Promise<number> {
 type Send = typeof sendInvitation;
 type Alert = typeof sendInvestorAlert;
 
-/** Email a member their link. */
-async function sendLink(m: MemberLink, base: string, now: Date, send: Send): Promise<boolean> {
-  const text = linkText({ recipient: firstName(m.contact), link: `${base}/i/${m.key}`, code: m.code });
+/** Email a member their link; `fresh` for the new link after a key reset. */
+async function sendLink(m: MemberLink, base: string, now: Date, send: Send, fresh = false): Promise<boolean> {
+  const parts = { recipient: firstName(m.contact), link: `${base}/i/${m.key}`, code: m.code };
+  const text = fresh ? newLinkText(parts) : linkText(parts);
   const page = optOutPageUrl(base, m.contact.id);
   const full = page ? `${text}\n\n--\nDon't want email about this? ${page}` : text;
-  const outcome = await send(m.contact.email, "Your link to Spaarke's investor page", full, invitationHtml(text, page), optOutPostUrl(base, m.contact.id));
+  const subject = fresh ? "Your new link to Spaarke's investor page" : "Your link to Spaarke's investor page";
+  const outcome = await send(m.contact.email, subject, full, invitationHtml(text, page), optOutPostUrl(base, m.contact.id));
   if (!outcome.sent) return false;
   await recordActivitySafe({
     type: "email.sent",
     source: "investor",
-    sourceId: `signin-link:${m.campaign.slug}:${m.contact.id}:${tenMinutes(now)}`,
+    sourceId: `${fresh ? "new-link" : "signin-link"}:${m.campaign.slug}:${m.contact.id}:${tenMinutes(now)}`,
     occurredAt: now,
     contactId: m.contact.id,
     campaignSlug: m.campaign.slug,
@@ -363,4 +384,15 @@ export async function emailMyLink(
   if (!email) return "unavailable";
   if (!(await firstSend("link", email, tenMinutes(now), now))) return "repeat";
   return (await sendLink({ ...access, code: access.member.code }, base, now, send)) ? "sent" : "unavailable";
+}
+
+/** After a key reset (Engagement Method FR-08): the member's new link, with no repeat guard. */
+export async function sendNewLink(
+  access: { campaign: Campaign; member: Member; contact: Contact; key: string },
+  base: string,
+  now = new Date(),
+  send: Send = sendInvitation,
+): Promise<boolean> {
+  if (!access.member.code) return false;
+  return sendLink({ ...access, code: access.member.code }, base, now, send, true);
 }

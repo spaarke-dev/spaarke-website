@@ -6,9 +6,11 @@ import {
   READ_ARTICLE_TOOL,
   type CacheTtl,
   type InsightsApiMessage,
-  type InvestorMaterialTexts,
+  type InvestorMode,
 } from "./prompt";
 import { MARKER_PATTERNS, type InsightsRequest } from "./types";
+import { SCENARIO_TOOL_NAMES } from "./scenario-tools";
+import type { WhatIfCard } from "@/lib/scenario/what-if";
 
 /**
  * The read_article loop: one reader question, answered in one to three model
@@ -45,6 +47,10 @@ export type AnswerCallbacks = {
   onText: (delta: string) => void;
   /** An article is about to be read, so the client can say so. */
   onReading?: (article: { slug: string; title: string }) => void;
+  /** A scenario tool's card (FR-40), to show beside the answer; `lever` is the lever ids, for telemetry. */
+  onCard?: (card: WhatIfCard, lever?: string, holdId?: string) => void;
+  /** A scenario tool refused, with the lever ids it was asked for, for telemetry. */
+  onRefused?: (tool: string, lever?: string) => void;
   /**
    * Each model call's tokens, as soon as that call ends. So a question stopped
    * by a deadline part way through still has its spend recorded.
@@ -66,6 +72,9 @@ export type AnswerOutcome = {
 
 /** Sent after the tool results, where the model's attention is. */
 const AFTER_READING = `Read another article only if the question needs it. Otherwise write the answer now, starting with the provenance marker on its own first line, exactly as the instructions say. Keep it to about 80 words, 120 at most, however much you read, then the next-question lines.`;
+
+/** After a scenario tool: the card carries the figures, so the text stays short and does not repeat them. */
+const AFTER_SCENARIO = `Write the answer now, starting with the provenance marker on its own first line. The investor sees the tool's result as a card, so do not repeat its figures: say in one to three sentences which assumptions changed and which way the main figures moved, giving a cause only when it follows directly from the change, and how you read the question if it mattered. If the tool said "Not run", give its reason and point to the Scenario Lab. Then the next-question lines.`;
 
 type Block = { type?: string; id?: string; name?: string; input?: unknown; text?: string };
 
@@ -176,8 +185,8 @@ export async function answerQuestion(opts: {
   signal?: AbortSignal;
   maxTokens?: number;
   ttl?: CacheTtl;
-  /** Investor mode (investor raise FR-17). Absent for the article assistant, whose request is unchanged. */
-  investor?: { material: InvestorMaterialTexts };
+  /** Investor mode (investor raise FR-17, EM FR-28). Absent for the article assistant, whose request is unchanged. */
+  investor?: InvestorMode;
 }): Promise<AnswerOutcome> {
   const base = buildMessageRequest({
     model: opts.model,
@@ -243,7 +252,19 @@ export async function answerQuestion(opts: {
       return { usage, rounds: round + 1, reads: state.reads, roundUsage, stopReason: final.stop_reason ?? null };
     }
 
-    const results = toolUses.map((use) => {
+    let ranScenario = false;
+    // Sequential, so a question's what-if count and the hourly limit are counted in order.
+    const results: Array<Record<string, unknown>> = [];
+    for (const use of toolUses) results.push(await (async () => {
+      const scenario = opts.investor?.scenario;
+      if (scenario && (SCENARIO_TOOL_NAMES as readonly string[]).includes(use.name ?? "")) {
+        ranScenario = true;
+        const r = await scenario(use.name ?? "", use.input);
+        if (r.card) opts.callbacks.onCard?.(r.card, r.lever, r.holdId);
+        else opts.callbacks.onRefused?.(use.name ?? "", r.lever);
+        const content = r.card ? `${r.content}\n\nThe investor sees this as a card beside your answer.` : r.content;
+        return { type: "tool_result", tool_use_id: use.id, content, ...(r.isError ? { is_error: true } : {}) };
+      }
       if (use.name !== READ_ARTICLE_TOOL) {
         return {
           type: "tool_result",
@@ -260,7 +281,7 @@ export async function answerQuestion(opts: {
         content: result.content,
         ...(result.isError ? { is_error: true } : {}),
       };
-    });
+    })());
 
     // Rebuilt rather than passed back, because the SDK's parsed message can carry
     // fields the API refuses on input, and an empty text block is refused too.
@@ -273,7 +294,7 @@ export async function answerQuestion(opts: {
     // The reminder is measured rather than decorative: without it the model
     // dropped the provenance line on four of six answers written after a tool
     // round, and an unlabeled answer reads as general knowledge.
-    messages.push({ role: "user", content: [...results, { type: "text", text: AFTER_READING }] });
+    messages.push({ role: "user", content: [...results, { type: "text", text: ranScenario ? AFTER_SCENARIO : AFTER_READING }] });
   }
 
   // Unreachable: the last round always returns.

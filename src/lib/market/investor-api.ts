@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { getIpHash } from "@/lib/ip-hash";
+import { hashIp } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { sameSite } from "@/lib/market/admin-api";
 import { accessForSession, SESSION_COOKIE, type InvestorAccess } from "@/lib/market/investor-access";
 import { siteUrl } from "@/lib/ask-ai";
+import { actorFor, authorizeAudited, type Action, type ParticipantActor, type Resource } from "@/lib/engagement/authorize";
 
 /**
  * Shared steps for the /api/investor/* routes (investor raise NFR-05): a
@@ -22,20 +22,47 @@ export function investorFail(status: number, error: string): NextResponse {
   return investorJson({ ok: false, error }, status);
 }
 
-export type InvestorRequest = { access: InvestorAccess; body: unknown };
+export type InvestorRequest = { access: InvestorAccess; actor: ParticipantActor; body: unknown };
 
-export async function investorRequest(
-  request: Request,
-  opts: { body: boolean; bucket: string; perMinute: number },
-): Promise<InvestorRequest | NextResponse> {
+/**
+ * `action` and `resource` are required: every route says what it reads or
+ * writes, and `authorize` decides before the handler runs (Engagement Method
+ * FR-04). A refusal is a 404, the same as for something that does not exist.
+ */
+export type InvestorRequestOptions = {
+  body: boolean;
+  bucket: string;
+  perMinute: number;
+  action: Action;
+  resource: (actor: ParticipantActor) => Resource;
+};
+
+/** The session cookie's value from the request's Cookie header. */
+export function sessionToken(request: Request): string | undefined {
+  for (const part of (request.headers.get("cookie") ?? "").split(";")) {
+    const p = part.trim();
+    if (p.startsWith(`${SESSION_COOKIE}=`)) {
+      try {
+        return decodeURIComponent(p.slice(SESSION_COOKIE.length + 1));
+      } catch {
+        return undefined;
+      }
+    }
+  }
+  return undefined;
+}
+
+export async function investorRequest(request: Request, opts: InvestorRequestOptions): Promise<InvestorRequest | NextResponse> {
   if (request.method !== "GET" && !sameSite(request.headers)) return investorFail(403, "Cross-site request refused");
-  const ipHash = await getIpHash();
+  // Read from the request itself (the same headers Next gives cookies() and
+  // headers()), so the engagement checks can call a route directly (task 009).
+  const ipHash = hashIp(request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown");
   const byIp = checkRateLimit(ipHash, { bucket: `inv-${opts.bucket}`, max: opts.perMinute });
   if (!byIp.allowed) return investorFail(429, "Too many requests. Please wait a minute and try again.");
 
   let access: InvestorAccess | null = null;
   try {
-    access = await accessForSession((await cookies()).get(SESSION_COOKIE)?.value);
+    access = await accessForSession(sessionToken(request));
   } catch (err) {
     console.error("[investor] session check failed:", (err as Error).message);
     return investorFail(503, "This is not available right now");
@@ -43,6 +70,15 @@ export async function investorRequest(
   if (!access) return investorFail(401, "Your session has ended. Open your personal link again.");
   const byMember = checkRateLimit(access.member.contactId, { bucket: `inv-${opts.bucket}-m`, max: opts.perMinute });
   if (!byMember.allowed) return investorFail(429, "Too many requests. Please wait a minute and try again.");
+
+  let actor: ParticipantActor | null = null;
+  try {
+    actor = await actorFor(access);
+  } catch (err) {
+    console.error("[investor] engagement check failed:", (err as Error).message);
+  }
+  if (!actor) return investorFail(503, "This is not available right now");
+  if (!(await authorizeAudited(actor, opts.action, opts.resource(actor)))) return investorFail(404, "NOT_FOUND");
 
   let body: unknown = undefined;
   if (opts.body) {
@@ -55,7 +91,7 @@ export async function investorRequest(
       return investorFail(400, "The request was not valid");
     }
   }
-  return { access, body };
+  return { access: actor.access, actor, body };
 }
 
 /**

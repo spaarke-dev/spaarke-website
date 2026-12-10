@@ -73,7 +73,8 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
           <Link href={`/admin/campaigns/${campaign.slug}`} className="underline">
             {campaign.name}
           </Link>
-          . A save shows on the next page load. Each save keeps the previous version for one undo.
+          . Save keeps a draft; investors see a text only once it is approved, from the next page load. Each save keeps the
+          previous version for one undo.
         </p>
         {raise.length > 1 ? (
           <nav aria-label="Raise campaigns" className="mt-3 flex flex-wrap gap-3 text-sm">
@@ -118,6 +119,9 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
               text: m.text,
               updated: m.updatedAt ? formatWhen(m.updatedAt) : undefined,
               hasPrevious: m.previous !== undefined,
+              status: m.status,
+              showingEarlier: m.status === "draft" && Boolean(m.approvedText),
+              audience: m.audience.class,
             }}
           />
         );

@@ -1,7 +1,7 @@
 import { TableClient } from "@azure/data-tables";
 import { isBriefKey } from "@/lib/ask-ai";
 import { getCampaign } from "@/lib/market/campaigns";
-import { getMaterial, materialBrief } from "@/lib/market/investor-material";
+import { materialBrief, approvedMaterial } from "@/lib/market/investor-material";
 
 /**
  * Private briefs: text shared through an unlisted link rather than published.
@@ -63,7 +63,7 @@ export async function getPrivateBrief(key: string): Promise<PrivateBrief | null>
       const campaign = await getCampaign(row.campaign);
       if (campaign?.kind === "raise") {
         if (campaign.closedAt) return null;
-        const text = materialBrief(await getMaterial(campaign.slug)) || MATERIAL_PENDING;
+        const text = materialBrief(await approvedMaterial(campaign.slug)) || MATERIAL_PENDING;
         return { label: row.label ?? "unlabeled", text, audience: "investor" };
       }
     }
@@ -139,6 +139,18 @@ export async function updateBrief(
 /** Turn one link off or on. */
 export async function setBriefActive(key: string, active: boolean): Promise<void> {
   await updateBrief(key, { active });
+}
+
+/** Delete one link for good, as a key reset does: the key can never come back on. */
+export async function deleteBrief(key: string): Promise<void> {
+  if (!isBriefKey(key)) throw new Error("Invalid brief key");
+  const t = await writable();
+  if (!t) return;
+  try {
+    await t.deleteEntity(PARTITION, key);
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode !== 404) throw err;
+  }
 }
 
 /** Every row a campaign wrote. Rows from elsewhere (the TLTF script) are not listed. */

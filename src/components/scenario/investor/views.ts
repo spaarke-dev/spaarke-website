@@ -1,3 +1,4 @@
+import { LAUNCH_MAX } from "@/lib/scenario/levers";
 import type { FieldSpec } from "../parts";
 import type { InvestorKey } from "@/lib/scenario/investor";
 
@@ -39,12 +40,13 @@ const budgetFields = [
   f("indirectShare", "Indirect expenses as a share of total", 0, 65, 1, "%"),
   f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
 ];
+// The same yearly limits as the levers: room for 500 member firms by Year 5 (Ralph, 2026-12-09).
 const launchFields = [
-  f("launches1", "New Firm-MSOs in Year 1", 0, 12),
-  f("launches2", "New Firm-MSOs in Year 2", 0, 24),
-  f("launches3", "New Firm-MSOs in Year 3", 0, 36),
-  f("launches4", "New Firm-MSOs in Year 4", 0, 48),
-  f("launches5", "New Firm-MSOs in Year 5", 0, 60),
+  f("launches1", "New Firm-MSOs in Year 1", 0, LAUNCH_MAX[0]),
+  f("launches2", "New Firm-MSOs in Year 2", 0, LAUNCH_MAX[1]),
+  f("launches3", "New Firm-MSOs in Year 3", 0, LAUNCH_MAX[2]),
+  f("launches4", "New Firm-MSOs in Year 4", 0, LAUNCH_MAX[3]),
+  f("launches5", "New Firm-MSOs in Year 5", 0, LAUNCH_MAX[4]),
 ];
 const fundingFields = [
   f("launchExpense", "Incremental launch expense per MSO", 0, 750, 25, "$K"),
@@ -67,24 +69,51 @@ const rampFields = [
 ];
 const networkFields = [...launchFields, ...maturityFields, ...budgetFields, ...fundingFields, ...rampFields];
 
+/** In the order of the four groups (Ralph, 2026-12-09); the ids themselves never change. */
 export const INVESTOR_VIEW_IDS = [
   "member",
-  "workflow",
+  "acquisition",
   "maturity",
+  "workflow",
   "portfolio",
+  "network",
   "scale",
   "budget",
-  "network",
-  "funding",
-  "acquisition",
   "capacity",
+  "funding",
   "sensitivity",
 ] as const;
 export type InvestorViewId = (typeof INVESTOR_VIEW_IDS)[number];
 
-export type InvestorView = { id: InvestorViewId; title: string; description: string; fields: Field[] };
+/**
+ * The four groups the models fall into (Ralph, 2026-12-09), from the member
+ * firm to the Spaarke enterprise. Each heads its models in the model menu.
+ */
+export const LAB_GROUPS = {
+  member: { title: "Member value", question: "Why would a law firm join Spaarke?" },
+  mso: { title: "Firm-MSO economics", question: "How does Spaarke deliver services profitably?" },
+  scale: { title: "Enterprise scale", question: "How does Spaarke become a scalable enterprise?" },
+  capital: { title: "Capital and returns", question: "What capital is required, and what value could it create?" },
+} as const;
+export type LabGroup = keyof typeof LAB_GROUPS;
 
-export const investorViews: InvestorView[] = [
+const VIEW_GROUP: Record<InvestorViewId, LabGroup> = {
+  member: "member",
+  acquisition: "member",
+  maturity: "mso",
+  workflow: "mso",
+  portfolio: "mso",
+  network: "scale",
+  scale: "scale",
+  budget: "scale",
+  capacity: "scale",
+  funding: "capital",
+  sensitivity: "capital",
+};
+
+export type InvestorView = { id: InvestorViewId; title: string; description: string; fields: Field[]; group: LabGroup };
+
+const VIEWS: Omit<InvestorView, "group">[] = [
   {
     id: "member",
     title: "Member economics",
@@ -112,7 +141,7 @@ export const investorViews: InvestorView[] = [
   },
   {
     id: "maturity",
-    title: "Individual MSO",
+    title: "Firm-MSO economics",
     description: "The first-year delivery cost structure of one Firm-MSO, and how its margin matures at constant volume.",
     fields: [
       ...maturityFields,
@@ -127,11 +156,11 @@ export const investorViews: InvestorView[] = [
     title: "Member portfolio",
     description: "A diversified steady-state portfolio. The mid-sized fee comes from the shared member economics.",
     fields: [
-      f("small", "Small member firms", 0, 100),
+      f("small", "Small member firms", 0, 500),
       f("smallFee", "Small firm annual contract", 100, 5000, 100, "$K"),
-      f("mid", "Mid-sized member firms", 0, 100),
+      f("mid", "Mid-sized member firms", 0, 500),
       ...feeFields.slice(0, 2),
-      f("large", "Larger member firms", 0, 100),
+      f("large", "Larger member firms", 0, 500),
       f("largeFee", "Larger firm annual contract", 100, 20000, 100, "$K"),
       f("portfolioMargin", "Portfolio gross margin", 0, 60, 1, "%"),
       f("targetFirms", "Target firms (planning estimate)", 1, 50000, 1),
@@ -139,19 +168,19 @@ export const investorViews: InvestorView[] = [
   },
   {
     id: "scale",
-    title: "Lean operator",
+    title: "Central operating leverage",
     description: "Central infrastructure cost per Firm-MSO at different network sizes. Delivery headcount is not modeled here.",
     fields: [
       ...feeFields.slice(0, 2),
-      f("scaleMembers", "Operating Firm-MSOs", 0, 100),
+      f("scaleMembers", "Operating Firm-MSOs", 0, 500),
       f("scaleBudget", "Annual central operating budget", 0, 20000, 125, "$K"),
       f("portfolioMargin", "Illustrative delivery gross margin", 0, 60, 1, "%"),
     ],
   },
   {
     id: "budget",
-    title: "Central budget",
-    description: "The two-year Spaarke operating plan, and its sensitivity to indirect costs.",
+    title: "Central budget detail",
+    description: "The detail behind central operating leverage: the two-year Spaarke operating plan, and its sensitivity to indirect costs.",
     fields: budgetFields,
   },
   {
@@ -168,7 +197,7 @@ export const investorViews: InvestorView[] = [
   },
   {
     id: "acquisition",
-    title: "Acquisition economics",
+    title: "Member acquisition economics",
     description: "The expected funnel from qualified opportunity to signed member. The spend is an allocation of central cost, not an added charge.",
     fields: [
       ...feeFields.slice(0, 2),
@@ -184,7 +213,7 @@ export const investorViews: InvestorView[] = [
     description: "Central staffing and infrastructure that grow in steps as the network grows.",
     fields: [
       ...feeFields.slice(0, 2),
-      f("scaleMembers", "Operating Firm-MSOs", 0, 100),
+      f("scaleMembers", "Operating Firm-MSOs", 0, 500),
       f("scaleBudget", "Base central budget", 0, 20000, 125, "$K"),
       f("portfolioMargin", "Blended gross margin", 0, 60, 1, "%"),
       ...capacityFields,
@@ -192,13 +221,20 @@ export const investorViews: InvestorView[] = [
   },
   {
     id: "sensitivity",
-    title: "Funding sensitivities",
+    title: "Risk and sensitivities",
     description: "The 24-month financing need when one assumption at a time moves against the plan.",
     fields: networkFields,
   },
 ];
 
-/** Every field once, in view order, for the assumptions export and readable error messages. */
+/** The models in group order, each with its group. */
+export const investorViews: InvestorView[] = INVESTOR_VIEW_IDS.map((id) => {
+  const v = VIEWS.find((x) => x.id === id);
+  if (!v) throw new Error(`No investor view ${id}`);
+  return { ...v, group: VIEW_GROUP[id] };
+});
+
+/** Every field once, in view order, for readable error messages. */
 export const allInvestorFields: Field[] = investorViews
   .flatMap((v) => v.fields)
   .filter((fl, i, list) => list.findIndex((x) => x.key === fl.key) === i);
@@ -207,10 +243,9 @@ export const investorCopy = {
   assumptions: "Assumptions",
   resetAll: "Reset all",
   resetVisible: "Reset these assumptions",
-  exportAssumptions: "Export assumptions",
   presets: "Scenario presets",
   shared:
-    "Assumptions are shared across views. Member economics, the individual MSO, the network and funding use the same fee and maturity inputs, so resetting them here resets them there too. Workflow, portfolio, lean operator, acquisition and capacity are side models.",
+    "Assumptions are shared across views. Member economics, Firm-MSO economics, the network and funding use the same fee and maturity inputs, so resetting them here resets them there too. Workflow, portfolio, central operating leverage, acquisition and capacity are side models.",
   invalid: "Adjust the assumptions that conflict, or reset all.",
   footer:
     "Illustrative modeling only. This is not a securities offering, valuation, investment return projection or financial advice, and actual results may differ materially. Your changes stay private to you until you choose to share them.",

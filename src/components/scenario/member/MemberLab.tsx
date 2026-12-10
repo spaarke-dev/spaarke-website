@@ -10,7 +10,21 @@ import {
   type ServiceKey,
 } from "@/lib/scenario/member";
 import { snapshot, type Audience, type Snapshot } from "@/lib/scenario/types";
-import { AssumptionsPanel, ErrorAlert, humanize, pill, pillAccent, pillOff, StatusBanner, ViewIntro, ViewNav, type LabStatus } from "../chrome";
+import {
+  AssumptionsPanel,
+  ErrorAlert,
+  humanize,
+  labGrid,
+  pill,
+  pillAccent,
+  pillOff,
+  RECONCILE_NOTE,
+  ReportFrame,
+  StatusInfo,
+  usePanelState,
+  ViewTitleMenu,
+  type LabStatus,
+} from "../chrome";
 import { downloadCsv, downloadJson } from "../format";
 import { MemberResults, monthlyHeaders, monthlyRaw } from "./Results";
 import {
@@ -118,58 +132,64 @@ export function MemberLab({
     ) : undefined;
 
   const prefix = `mlo-${audience}`;
+  const [panel] = usePanelState();
+  const notes = [...(status === "unreconciled" ? [`Not yet reconciled. ${RECONCILE_NOTE}`] : []), memberCopy.footer];
 
   return (
     <div data-tone="light" className="bg-bg text-fg rounded-3xl p-4 md:p-6">
-      <StatusBanner status={status} />
+      {/* The view title is the model menu; reset, downloads and sharing beside it (Phase 2 revisits the downloads). */}
+      <ViewTitleMenu
+        items={memberViews}
+        active={active.id}
+        onSelect={select}
+        description={active.description}
+        actions={
+          <>
+            {!readOnly && (
+              <button type="button" onClick={() => change({ ...baseline })} className={`${pill} ${pillOff}`}>
+                {memberCopy.resetAll}
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => downloadJson(`${prefix}-scenario.json`, snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
+              className={`${pill} ${pillOff}`}
+            >
+              Download scenario
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && downloadJson(`${prefix}-results.json`, { engineVersion: MEMBER_ENGINE_VERSION, inputs: a, ...result })}
+              className={`${pill} ${pillOff}`}
+            >
+              Download detailed results
+            </button>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={() => result && downloadCsv(`${prefix}-monthly-usd-k.csv`, monthlyHeaders, monthlyRaw(result.rows))}
+              className={`${pill} ${pillOff}`}
+            >
+              Export monthly CSV
+            </button>
+            {onShareRequest && !readOnly && (
+              <button
+                type="button"
+                disabled={!result}
+                onClick={() => onShareRequest(snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
+                className={`${pill} ${pillOff}`}
+              >
+                Review sharing
+              </button>
+            )}
+            <StatusInfo status={status} />
+          </>
+        }
+      />
 
-      {/* Reset, downloads and sharing */}
-      <div className={`${status === "unreconciled" ? "mt-5" : ""} flex flex-wrap items-center gap-2`}>
-        {!readOnly && (
-          <button type="button" onClick={() => change({ ...baseline })} className={`${pill} ${pillOff}`}>
-            {memberCopy.resetAll}
-          </button>
-        )}
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => downloadJson(`${prefix}-scenario.json`, snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
-          className={`${pill} ${pillOff}`}
-        >
-          Download scenario
-        </button>
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => result && downloadJson(`${prefix}-results.json`, { engineVersion: MEMBER_ENGINE_VERSION, inputs: a, ...result })}
-          className={`${pill} ${pillOff}`}
-        >
-          Download detailed results
-        </button>
-        <button
-          type="button"
-          disabled={!result}
-          onClick={() => result && downloadCsv(`${prefix}-monthly-usd-k.csv`, monthlyHeaders, monthlyRaw(result.rows))}
-          className={`${pill} ${pillOff}`}
-        >
-          Export monthly CSV
-        </button>
-        {onShareRequest && !readOnly && (
-          <button
-            type="button"
-            disabled={!result}
-            onClick={() => onShareRequest(snapshot("member", MEMBER_ENGINE_VERSION, a, audience))}
-            className={`${pill} ${pillOff}`}
-          >
-            Review sharing
-          </button>
-        )}
-      </div>
-
-      <ViewNav items={memberViews} active={active.id} onSelect={select} />
-      <ViewIntro title={active.title} description={active.description} />
-
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <div className={labGrid(panel)}>
         <AssumptionsPanel
           key={active.id}
           title={active.id === "services" ? `${memberCopy.assumptions}: ${a.services[sv]?.name ?? ""}` : memberCopy.assumptions}
@@ -182,19 +202,14 @@ export function MemberLab({
           onChange={active.id === "services" ? setService_ : setTop}
           onReset={reset}
           resetLabel={memberCopy.resetVisible}
-          note={memberCopy.shared}
           header={servicePicker}
         />
-        <div className="grid min-w-0 gap-4">
-          {error || !result ? (
-            <ErrorAlert message={error} hint={memberCopy.invalid} />
-          ) : (
-            <MemberResults view={active.id} a={a} r={result} service={sv} />
-          )}
+        <div className="grid min-w-0 gap-2">
+          <ReportFrame title={active.title} version={MEMBER_ENGINE_VERSION} notes={notes}>
+            {error || !result ? <ErrorAlert message={error} hint={memberCopy.invalid} /> : <MemberResults view={active.id} a={a} r={result} service={sv} />}
+          </ReportFrame>
         </div>
       </div>
-
-      <p className="text-fg-low border-line mt-8 border-t pt-4 text-[13px] leading-relaxed">{memberCopy.footer}</p>
     </div>
   );
 }

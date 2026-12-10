@@ -15,6 +15,14 @@ import {
   type InvestorMaterialTexts,
   type InvestorPart,
 } from "./tools";
+import {
+  APPROACH_TOOL,
+  CURRENT_TOOL,
+  RISKS_TOOL,
+  WHAT_IF_TOOL,
+  type ScenarioToolResult,
+} from "@/lib/insights/scenario-tools";
+import { LEVER_IDS, LEVERS, type LeverId } from "@/lib/scenario/what-if";
 
 /**
  * The MCP server object for one request. The route is stateless (no session id,
@@ -26,7 +34,16 @@ import {
 export const MCP_SERVER_NAME = "spaarke";
 export const MCP_SERVER_VERSION = "0.2.0";
 
-export type ToolName = "list_articles" | "read_article" | "search_articles" | typeof GUIDE_TOOL | typeof INVESTOR_TOOL;
+export type ToolName =
+  | "list_articles"
+  | "read_article"
+  | "search_articles"
+  | typeof GUIDE_TOOL
+  | typeof INVESTOR_TOOL
+  | typeof WHAT_IF_TOOL
+  | typeof CURRENT_TOOL
+  | typeof RISKS_TOOL
+  | typeof APPROACH_TOOL;
 
 /** What the route records about each call. No query text, nothing about the caller. */
 export type ToolCallRecord = {
@@ -44,6 +61,12 @@ export type InvestorTools = {
   pageUrl: string;
   /** The campaign's material, read when the tool is called. */
   material: () => Promise<InvestorMaterialTexts>;
+  /**
+   * The scenario tools (Engagement Method FR-40, task 031), when the program
+   * has a published lab: the same runner as the page's assistant, on a copy
+   * of the investor's own scenario. `labUrl` is the lab's absolute address.
+   */
+  scenario?: { run: (tool: string, input: unknown) => Promise<ScenarioToolResult>; labUrl: string };
 };
 
 export type ToolGate = (tool: ToolName) => Promise<{ allowed: true } | { allowed: false; message: string }>;
@@ -64,7 +87,7 @@ export function buildMcpServer(opts: {
   const investor = opts.investor;
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: "Spaarke", version: MCP_SERVER_VERSION },
-    { instructions: investor ? SERVER_INSTRUCTIONS + investorInstructions(investor.pageUrl) : SERVER_INSTRUCTIONS },
+    { instructions: investor ? SERVER_INSTRUCTIONS + investorInstructions(investor.pageUrl, Boolean(investor.scenario)) : SERVER_INSTRUCTIONS },
   );
 
   async function gated(tool: ToolName): Promise<ReturnType<typeof text> | null> {
@@ -194,6 +217,68 @@ export function buildMcpServer(opts: {
         opts.record({ tool: INVESTOR_TOOL, outcome: r.found ? "ok" : "not_found", resultChars: r.text.length });
         return text(r.text, !r.found);
       },
+    );
+  }
+
+  const scenario = investor?.scenario;
+  if (scenario) {
+    /** The engine's result as text, with the lab link: a held change opens as unsaved changes after the investor signs in. */
+    const run = async (tool: ToolName, input: unknown) => {
+      const refused = await gated(tool);
+      if (refused) return refused;
+      const r = await scenario.run(tool, input);
+      opts.record({ tool, outcome: r.isError ? "not_found" : "ok", resultChars: r.content.length });
+      if (!r.card) return text(r.content, r.isError);
+      const view = `view=${encodeURIComponent(r.card.view)}`;
+      const link = r.holdId
+        ? `Open this change in the Scenario Lab (it opens unsaved, after the investor signs in, for 24 hours): ${scenario.labUrl}?open=${r.holdId}&${view}`
+        : `Scenario Lab: ${scenario.labUrl}?${view}`;
+      return text(`${r.content}\n${link}`);
+    };
+    const change = z.object({
+      lever: z.enum(LEVER_IDS as [LeverId, ...LeverId[]]).describe("The lever, from the list in the tool description."),
+      value: z.number().optional().describe("The lever's main input, in the unit its description gives. Money is in thousands of dollars ($K): $1.2M is 1200."),
+      year: z.number().int().min(1).max(5).optional().describe("For network-size (default 5) and launch-year."),
+      fields: z.record(z.string(), z.number()).optional().describe("For firm-profile, firm-mix, workflow-time and funnel: the named assumptions to set."),
+    });
+    server.registerTool(
+      WHAT_IF_TOOL,
+      {
+        title: "Run a what-if on Spaarke's model",
+        description:
+          "Runs Spaarke's model on a copy of this investor's own Scenario Lab scenario with one or two changes, and returns the changed " +
+          "assumptions and the headline figures before and after, with a link to open the change in the lab. Their saved scenario is not " +
+          "changed. Only these levers exist:\n" +
+          LEVER_IDS.map((id) => `- ${id}: ${LEVERS[id].describe}`).join("\n"),
+        inputSchema: { changes: z.array(change).min(1).max(2) },
+        annotations: READ_ONLY,
+      },
+      async ({ changes }) => run(WHAT_IF_TOOL, { changes }),
+    );
+    server.registerTool(
+      CURRENT_TOOL,
+      { title: "This investor's scenario figures", description: "The headline figures of this investor's own Scenario Lab scenario as it stands. Changes nothing.", inputSchema: {}, annotations: READ_ONLY },
+      async () => run(CURRENT_TOOL, {}),
+    );
+    server.registerTool(
+      RISKS_TOOL,
+      {
+        title: "What moves the financing need",
+        description: "Which single assumptions move the 24-month financing in this investor's scenario most, from the lab's funding sensitivities, largest first.",
+        inputSchema: {},
+        annotations: READ_ONLY,
+      },
+      async () => run(RISKS_TOOL, {}),
+    );
+    server.registerTool(
+      APPROACH_TOOL,
+      {
+        title: "Spaarke's published cases",
+        description: "Spaarke's published conservative, base or accelerated case, against this investor's own scenario.",
+        inputSchema: { approach: z.enum(["conservative", "base", "accelerated"]) },
+        annotations: READ_ONLY,
+      },
+      async ({ approach }) => run(APPROACH_TOOL, { approach }),
     );
   }
 

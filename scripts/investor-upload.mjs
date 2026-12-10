@@ -5,10 +5,25 @@
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> deck <file.pdf>
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> video <file.mp4>
 //   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> slides <folder>
+//   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> photo <file.jpg>
+//
+// photo: Ralph's photo for A Word from Ralph on Our Pitch, a JPEG of at most 5 MB
+// (square, about 600 pixels, looks best).
+//
+//   STORAGE_ACCOUNT_CONNECTION="..." node scripts/investor-upload.mjs <campaign> diligence <file>
+//
+// diligence (Engagement Method task 014): a PDF, Word, Excel or PowerPoint
+// file for the diligence view, at private-investor/<campaign>/diligence/<name>,
+// where the name is the file's own, tidied to letters, digits, spaces and
+// ._()- (the site lists and signs nothing else). The same name again replaces
+// the file. Participants see it only while Spaarke has diligence open for
+// their engagement. To take a file away, delete the blob, for example with
+// az storage blob delete -c private-investor -n "<campaign>/diligence/<name>".
 //
 // slides (task 055): the folder holds the deck's slide PNGs and a slides.json,
 // { "version": "2026-12-08", "slides": [{ "file": "01-cover.png", "alt": "..." }] },
-// as the deck session exports them. Each slide becomes a WebP and a thumbnail
+// as the deck session exports them. A slide may carry "appendix": true; the
+// appendix follows the core slides, and the page shows it only on request. Each slide becomes a WebP and a thumbnail
 // under <campaign>/slides/<version>/ with a manifest of the alt texts, and
 // last <campaign>/slides/current.json points the page at the new version.
 // Upload the deck's PDF with the deck command, for the download.
@@ -31,9 +46,10 @@ const CONTAINER = "private-investor";
 const KINDS = {
   deck: { blob: "deck.pdf", contentType: "application/pdf", label: "PDF" },
   video: { blob: "video.mp4", contentType: "video/mp4", label: "MP4" },
+  photo: { blob: "photo.jpg", contentType: "image/jpeg", label: "the photo" },
 };
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const MAX_BYTES = { deck: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024 };
+const MAX_BYTES = { deck: 100 * 1024 * 1024, video: 2 * 1024 * 1024 * 1024, photo: 5 * 1024 * 1024 };
 
 function fail(message, code = 2) {
   console.error(`investor-upload: ${message}`);
@@ -79,8 +95,12 @@ export function parseSlidesJson(raw) {
     seen.add(s.file);
     const alt = typeof s.alt === "string" ? s.alt.replace(/\s+/g, " ").trim().slice(0, 300) : "";
     if (!alt) throw new Error(`slide ${i + 1}: alt text is missing`);
-    return { n: i + 1, file: s.file, alt };
+    if (s.appendix !== undefined && s.appendix !== true) throw new Error(`slide ${i + 1}: appendix must be true or left out`);
+    return { n: i + 1, file: s.file, alt, ...(s.appendix ? { appendix: true } : {}) };
   });
+  const firstAppendix = slides.findIndex((s) => s.appendix);
+  if (firstAppendix === 0) throw new Error("the deck needs core slides before the appendix");
+  if (firstAppendix > 0 && slides.slice(firstAppendix).some((s) => !s.appendix)) throw new Error("appendix slides must all come after the core slides");
   return { version: raw.version, slides };
 }
 
@@ -121,7 +141,7 @@ async function uploadSlides(slug, folder) {
     await container.getBlockBlobClient(`${base}/${names.full}`).uploadData(full, { blobHTTPHeaders: immutable });
     await container.getBlockBlobClient(`${base}/${names.thumb}`).uploadData(thumb, { blobHTTPHeaders: immutable });
     bytes += full.length + thumb.length;
-    manifest.slides.push({ n: s.n, full: names.full, thumb: names.thumb, alt: s.alt });
+    manifest.slides.push({ n: s.n, full: names.full, thumb: names.thumb, alt: s.alt, ...(s.appendix ? { appendix: true } : {}) });
   }
   const json = { blobContentType: "application/json", blobCacheControl: "no-store" };
   await container.getBlockBlobClient(`${base}/manifest.json`).uploadData(Buffer.from(JSON.stringify(manifest)), { blobHTTPHeaders: json });
@@ -162,13 +182,85 @@ export async function moovFirst(path, size) {
   }
 }
 
+// ----- Diligence files (Engagement Method task 014) -----
+
+const DILIGENCE_TYPES = {
+  pdf: "application/pdf",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+/** The same rule as isDiligenceFileName in src/lib/market/investor-files.ts. */
+const DILIGENCE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,99}\.(pdf|docx|xlsx|pptx)$/;
+const DILIGENCE_MAX_BYTES = 200 * 1024 * 1024;
+
+/**
+ * The blob name for a diligence file: its own name, other characters made
+ * "-", runs of them collapsed, at most 100 characters before the extension.
+ * Null for a type the diligence view does not serve.
+ */
+export function diligenceName(fileName) {
+  const base = basename(String(fileName));
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0) return null;
+  const ext = base.slice(dot + 1).toLowerCase();
+  if (!(ext in DILIGENCE_TYPES)) return null;
+  const stem = base
+    .slice(0, dot)
+    .replace(/[^A-Za-z0-9 ._()-]+/g, "-")
+    .replace(/\.{2,}/g, ".")
+    .replace(/-{2,}/g, "-")
+    .replace(/^[^A-Za-z0-9]+/, "")
+    .trim()
+    .slice(0, 100)
+    .trim();
+  const name = `${stem}.${ext}`;
+  return stem && DILIGENCE_NAME_RE.test(name) && !name.includes("..") ? name : null;
+}
+
+/** True when the bytes start like the type the extension names: a PDF, or an Office file (a ZIP). */
+export function looksLikeDiligence(name, head) {
+  if (name.endsWith(".pdf")) return looksLikePdf(head);
+  return head.length >= 4 && head[0] === 0x50 && head[1] === 0x4b && head[2] === 0x03 && head[3] === 0x04;
+}
+
+async function uploadDiligence(slug, file) {
+  const name = diligenceName(file);
+  if (!name) fail(`${basename(file)} must be a PDF, Word, Excel or PowerPoint file (.pdf, .docx, .xlsx, .pptx) with a usable name`);
+  let info;
+  try {
+    info = await stat(file);
+  } catch {
+    fail(`cannot read ${basename(file)}`);
+  }
+  if (!info.isFile() || info.size === 0) fail(`${basename(file)} is not a file with content`);
+  if (info.size > DILIGENCE_MAX_BYTES) fail(`${basename(file)} is larger than the diligence limit`);
+  if (!looksLikeDiligence(name, await readHead(file, 8))) fail(`${basename(file)} is not the type its name says`);
+
+  const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
+  if (!cs) fail("set STORAGE_ACCOUNT_CONNECTION in the environment (see the top of this script)");
+  const { BlobServiceClient } = await import("@azure/storage-blob");
+  const container = BlobServiceClient.fromConnectionString(cs).getContainerClient(CONTAINER);
+  await container.createIfNotExists();
+  const blobName = `${slug}/diligence/${name}`;
+  const ext = name.slice(name.lastIndexOf(".") + 1);
+  await container.getBlockBlobClient(blobName).uploadFile(file, {
+    blobHTTPHeaders: { blobContentType: DILIGENCE_TYPES[ext], blobCacheControl: "private, no-store" },
+    blockSize: 8 * 1024 * 1024,
+    concurrency: 4,
+  });
+  console.log(`Uploaded a diligence file, ${(info.size / (1024 * 1024)).toFixed(1)} MB, to ${CONTAINER}/${slug}/diligence/.`);
+  console.log("It shows in the diligence view of every engagement whose diligence is open.");
+}
+
 async function main() {
   const [slug, kind, file] = process.argv.slice(2);
-  if (!slug || !kind || !file) fail("usage: node scripts/investor-upload.mjs <campaign> deck|video <file>, or slides <folder>");
+  if (!slug || !kind || !file) fail("usage: node scripts/investor-upload.mjs <campaign> deck|video|photo|diligence <file>, or slides <folder>");
   if (!SLUG_RE.test(slug)) fail("the campaign must be its short name, such as seed-2027");
   if (kind === "slides") return uploadSlides(slug, file);
+  if (kind === "diligence") return uploadDiligence(slug, file);
   const spec = KINDS[kind];
-  if (!spec) fail("the second argument must be deck, video or slides");
+  if (!spec) fail("the second argument must be deck, video, photo, diligence or slides");
 
   let info;
   try {
@@ -182,6 +274,7 @@ async function main() {
   const head = await readHead(file, 16);
   if (kind === "deck" && !looksLikePdf(head)) fail(`${basename(file)} is not a PDF`);
   if (kind === "video" && !looksLikeMp4(head)) fail(`${basename(file)} is not an MP4`);
+  if (kind === "photo" && !(head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff)) fail(`${basename(file)} is not a JPEG`);
   if (kind === "video" && !(await moovFirst(file, info.size))) {
     console.warn(
       "investor-upload: warning: the video's index is at the end, so it plays only after it has loaded. " +

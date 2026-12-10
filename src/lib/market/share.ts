@@ -6,7 +6,7 @@ import { addMember, getCampaign, getMember, type Campaign } from "@/lib/market/c
 import { assignMemberCode } from "@/lib/market/codes";
 import { resolveContact } from "@/lib/market/contacts";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
-import { getMaterial } from "@/lib/market/investor-material";
+import { approvedMaterial } from "@/lib/market/investor-material";
 import { normalizeEmail } from "@/lib/market/keys";
 import { optOutPageUrl, optOutPostUrl } from "@/lib/market/opt-out";
 import type { Contact } from "@/lib/market/types";
@@ -244,7 +244,7 @@ export async function shareWith(
   }
 
   const sharerName = access.contact.name?.trim() || firstName(access.contact);
-  const template = (await getMaterial(slug)).share_template.text;
+  const template = (await approvedMaterial(slug)).share_template.text;
   const outcomes: PersonOutcome[] = [];
   let sent = 0;
 

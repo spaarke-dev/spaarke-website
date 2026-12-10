@@ -17,15 +17,26 @@ import type { Visibility } from "@/lib/market/types";
  * the secret in the link, and the label is enough to resolve a read.
  */
 
-export const CAMPAIGN_KINDS = ["outreach", "event", "linkedin", "website", "raise", "other"] as const;
+/**
+ * `raise`, `member` and `corporate` are the engagement programs
+ * (projects/engagement-method): investor, member law firm and corporate legal.
+ */
+export const CAMPAIGN_KINDS = ["outreach", "event", "linkedin", "website", "raise", "member", "corporate", "other"] as const;
 export type CampaignKind = (typeof CAMPAIGN_KINDS)[number];
 
 /**
  * A raise campaign (projects/investor-raise) is always investor-only: its
  * members, codes and activity never show to a user without the investor role.
+ * Member and corporate programs are client prospects, not investors, so they
+ * take the visibility asked for (Engagement Method task 002).
  */
 export function visibilityFor(kind: CampaignKind, wanted: Visibility): Visibility {
   return kind === "raise" ? "investor" : wanted;
+}
+
+/** Whether a campaign kind is an engagement program; its members belong to engagements. */
+export function isProgramKind(kind: CampaignKind): boolean {
+  return kind === "raise" || kind === "member" || kind === "corporate";
 }
 
 export const MEMBER_STATUSES = ["planned", "sent", "bounced", "replied", "engaged", "meeting", "done"] as const;
@@ -87,8 +98,17 @@ export type Member = {
   /** When they expect to decide (investor raise FR-11, step 2 of the fit card). */
   timing?: string;
   timingAt?: string;
+  /** The fit questionnaire's other answers as JSON (Engagement Method FR-23): stage, range, comfort, objectives. Private. */
+  fitDetail?: string;
+  fitDetailAt?: string;
   /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
   sharedInbox?: SharedSetting;
+  /** The engagement this member belongs to, in a program campaign (Engagement Method C1). */
+  engagementId?: string;
+  /** The personal connector key (Engagement Method FR-07): its hash, its generation, and whether it is off. */
+  connectorKeyHash?: string;
+  connectorGen?: number;
+  connectorKeyOff?: boolean;
   lastActivityAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -106,6 +126,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 // The same characters the Ask AI route keeps from `src`.
 const CODE_RE = /^[A-Za-z0-9_-]{1,32}$/;
 const CONTACT_ID_RE = /^[0-9a-f]{64}$/;
+const ENGAGEMENT_ID_RE = /^[0-9a-f]{12}$/;
 
 export class MemberConflictError extends Error {
   constructor(what: string) {
@@ -198,7 +219,13 @@ function memberFromEntity(e: MemberEntity): Member {
     moreInfoAt: e.moreInfoAt || undefined,
     timing: e.timing || undefined,
     timingAt: e.timingAt || undefined,
+    fitDetail: e.fitDetail || undefined,
+    fitDetailAt: e.fitDetailAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
+    engagementId: e.engagementId && ENGAGEMENT_ID_RE.test(e.engagementId) ? e.engagementId : undefined,
+    connectorKeyHash: e.connectorKeyHash && /^[0-9a-f]{64}$/.test(e.connectorKeyHash) ? e.connectorKeyHash : undefined,
+    connectorGen: typeof e.connectorGen === "number" && e.connectorGen >= 0 ? e.connectorGen : undefined,
+    connectorKeyOff: e.connectorKeyOff === true ? true : undefined,
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -394,7 +421,7 @@ export async function setNotNow(
 export async function saveMemberAnswers(
   slug: string,
   contactId: string,
-  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt">>,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt">>,
   now = new Date(),
 ): Promise<void> {
   const table = await getTable("members");
@@ -523,7 +550,8 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
 
   const table = await getTable("members");
   if (!table) return null;
-  if (!(await getCampaign(input.campaignSlug))) throw new Error(`No campaign ${input.campaignSlug}`);
+  const campaign = await getCampaign(input.campaignSlug);
+  if (!campaign) throw new Error(`No campaign ${input.campaignSlug}`);
 
   const ref = { campaignSlug: input.campaignSlug, contactId: input.contactId };
   // Claim the lookups first, so a conflicting code stops the write before the member row exists.
@@ -531,6 +559,7 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
   if (input.briefLabel) await claimIndex(BRIEF_PARTITION, input.briefLabel, ref);
 
   const existing = await getMember(input.campaignSlug, input.contactId);
+  const engagementId = existing?.engagementId ?? (await engagementIdFor(campaign, input.contactId, now));
   const at = now.toISOString();
   const entity: MemberEntity = stripUndefined({
     partitionKey: input.campaignSlug,
@@ -557,12 +586,58 @@ export async function addMember(input: MemberInput, now = new Date()): Promise<M
     moreInfoAt: existing?.moreInfoAt,
     timing: existing?.timing,
     timingAt: existing?.timingAt,
+    fitDetail: existing?.fitDetail,
+    fitDetailAt: existing?.fitDetailAt,
     sharedInbox: existing?.sharedInbox,
+    engagementId,
+    connectorKeyHash: existing?.connectorKeyHash,
+    connectorGen: existing?.connectorGen,
+    connectorKeyOff: existing?.connectorKeyOff,
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
   await table.upsertEntity(entity, "Replace");
   return memberFromEntity(entity);
+}
+
+/**
+ * The engagement a new member of a program belongs to (Engagement Method C1),
+ * found or created by the grouping rule. Undefined for other campaigns and for
+ * a contact that cannot be read.
+ */
+async function engagementIdFor(campaign: Campaign, contactId: string, now: Date): Promise<string | undefined> {
+  if (!isProgramKind(campaign.kind)) return undefined;
+  const [{ engagementFor }, { getContact }] = await Promise.all([
+    import("@/lib/engagement/records"),
+    import("@/lib/market/contacts"),
+  ]);
+  const contact = await getContact(contactId);
+  if (!contact) return undefined;
+  return (await engagementFor(campaign, contact, now))?.id;
+}
+
+/** Set a member's engagement (the backfill, and later a staff move). Merges; touches nothing else. */
+export async function setMemberEngagement(campaignSlug: string, contactId: string, engagementId: string): Promise<void> {
+  if (!isCampaignSlug(campaignSlug) || !CONTACT_ID_RE.test(contactId) || !ENGAGEMENT_ID_RE.test(engagementId)) {
+    throw new Error("Invalid member or engagement");
+  }
+  const table = await getTable("members");
+  if (!table) return;
+  await table.updateEntity({ partitionKey: campaignSlug, rowKey: contactId, engagementId }, "Merge");
+}
+
+/** Record a member's connector key state (Engagement Method FR-07). Merges; touches nothing else. */
+export async function setMemberConnector(
+  campaignSlug: string,
+  contactId: string,
+  fields: { connectorKeyHash: string; connectorGen: number; connectorKeyOff: boolean },
+): Promise<void> {
+  if (!isCampaignSlug(campaignSlug) || !CONTACT_ID_RE.test(contactId) || !/^[0-9a-f]{64}$/.test(fields.connectorKeyHash)) {
+    throw new Error("Invalid member or connector key");
+  }
+  const table = await getTable("members");
+  if (!table) return;
+  await table.updateEntity({ partitionKey: campaignSlug, rowKey: contactId, ...fields }, "Merge");
 }
 
 export async function getMember(campaignSlug: string, contactId: string): Promise<Member | null> {

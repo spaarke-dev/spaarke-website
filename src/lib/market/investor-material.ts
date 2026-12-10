@@ -23,6 +23,10 @@ export const MATERIAL_NAMES = [
   "disclaimer",
   "questions",
   "share_template",
+  "fit_questions",
+  "thesis_brief",
+  "founder_highlights",
+  "opportunity",
 ] as const;
 export type MaterialName = (typeof MATERIAL_NAMES)[number];
 
@@ -44,11 +48,35 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
   deck_text: { label: "Deck text", hint: "The deck's words, so the chat can answer from it. Not shown on the page.", max: 40_000 },
   qa: { label: "Prepared Q&A", hint: "Questions and answers the chat can draw on. Markdown.", max: 40_000 },
   disclaimer: { label: "Disclaimer", hint: "Shown under the full terms and at the foot of the page.", max: 5_000 },
-  questions: { label: "Suggested questions", hint: "One per line, four or five, shown above the chat.", max: 2_000 },
+  questions: {
+    label: "Suggested questions",
+    hint: 'One per line, four or five, shown above the chat. Start a line with a view and a colon to show it on that view first, for example "lab: Which view shows the funding need?". Views: overview, thesis, lab, fit, diligence, meet.',
+    max: 2_000,
+  },
   share_template: {
     label: "Share invitation",
     hint: "The email a colleague receives. {recipient}, {sharer}, {note}, {link} and {code} are filled in.",
     max: 5_000,
+  },
+  fit_questions: {
+    label: "Fit questions",
+    hint: "Optional wording for the Investment Fit questions, one per line as key: text, for example \"interests.ai: AI and enterprise software\" or \"comfort.questions: Open to it\". Keys: interests, stage, range, comfort, timing, objectives, comments, each with .hint and .<option>. The range bands cannot be changed. A key left out keeps the standard text.",
+    max: 5_000,
+  },
+  thesis_brief: {
+    label: "Thesis TL;DR",
+    hint: "The list at the top of Our Pitch. One point per paragraph, separated by a blank line: the first line is the headline, the next the sentence under it. Icons follow the order (market, firms, model, technology, economics, scale, plan); start a headline with [market], [firms], [model], [technology], [economics], [scale] or [plan] to choose one.",
+    max: 5_000,
+  },
+  founder_highlights: {
+    label: "Career highlights",
+    hint: "Under A Word from Ralph, beside the founder bio and photo: one highlight per line, a few short lines.",
+    max: 2_000,
+  },
+  opportunity: {
+    label: "The Investment Opportunity",
+    hint: "The four boxes on Our Pitch, one line each as key: value. raise: the amount; round: for example Seed round; term: one line per key term (repeat it); use: a category | its percentage (repeat it, for the pie chart); goal: when | what (repeat it, for the two-year goals). A box shows only when it has lines. Approved figures only.",
+    max: 3_000,
   },
 };
 
@@ -56,15 +84,32 @@ export function isMaterialName(value: unknown): value is MaterialName {
   return typeof value === "string" && (MATERIAL_NAMES as readonly string[]).includes(value);
 }
 
+/** Who a text is for (Engagement Method FR-10, contract C6). */
+export type MaterialClass = "introductory" | "diligence" | "organization";
+export const MATERIAL_CLASSES: readonly MaterialClass[] = ["introductory", "diligence", "organization"];
+export type MaterialAudience = { program: "investor" | "member" | "corporate"; class: MaterialClass };
+
 export type MaterialText = {
   name: MaterialName;
+  /** The working text: what the editor shows. Live only when approved. */
   text: string;
+  /** Rows from before approval existed count as approved. */
+  status: "draft" | "approved";
+  /** While a draft waits, the text that was last approved, which pages keep showing. */
+  approvedText?: string;
+  audience: MaterialAudience;
   updatedAt?: string;
   updatedBy?: string;
+  approvedAt?: string;
+  approvedBy?: string;
   /** The text before the last save, for undo. */
   previous?: string;
   previousAt?: string;
 };
+
+function isMaterialClass(value: unknown): value is MaterialClass {
+  return typeof value === "string" && (MATERIAL_CLASSES as readonly string[]).includes(value);
+}
 
 export class MaterialError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -81,23 +126,46 @@ type Entity = {
   updatedBy?: string;
   previous?: string;
   previousAt?: string;
+  status?: string;
+  approvedText?: string;
+  approvedAt?: string;
+  approvedBy?: string;
+  audienceProgram?: string;
+  audienceClass?: string;
 };
 
+const DEFAULT_AUDIENCE: MaterialAudience = { program: "investor", class: "introductory" };
+
+function blank(name: MaterialName): MaterialText {
+  return { name, text: "", status: "approved", audience: DEFAULT_AUDIENCE };
+}
+
 function fromEntity(e: Entity): MaterialText {
+  const draft = e.status === "draft";
+  const program = e.audienceProgram === "member" || e.audienceProgram === "corporate" ? e.audienceProgram : "investor";
   return {
     name: e.rowKey as MaterialName,
     text: e.text ?? "",
+    status: draft ? "draft" : "approved",
+    approvedText: draft && typeof e.approvedText === "string" ? e.approvedText : undefined,
+    audience: { program, class: isMaterialClass(e.audienceClass) ? e.audienceClass : "introductory" },
     updatedAt: e.updatedAt || undefined,
     updatedBy: e.updatedBy || undefined,
+    approvedAt: e.approvedAt || undefined,
+    approvedBy: e.approvedBy || undefined,
     // An empty previous text is a real version (the text was blank), not "none".
     previous: typeof e.previous === "string" ? e.previous : undefined,
     previousAt: e.previousAt || undefined,
   };
 }
 
-/** Every text of a campaign; a text never written is empty. */
+/**
+ * Every text of a campaign as stored, drafts included; a text never written is
+ * empty. For the admin editor only: pages, the chat, briefs, emails and the
+ * connector read `approvedMaterial`.
+ */
 export async function getMaterial(slug: string): Promise<Record<MaterialName, MaterialText>> {
-  const out = Object.fromEntries(MATERIAL_NAMES.map((n) => [n, { name: n, text: "" }])) as Record<MaterialName, MaterialText>;
+  const out = Object.fromEntries(MATERIAL_NAMES.map((n) => [n, blank(n)])) as Record<MaterialName, MaterialText>;
   const t = await getTable("investorMaterial");
   if (!t) return out;
   for await (const e of t.listEntities<Entity>({ queryOptions: { filter: `PartitionKey eq '${slug.replace(/'/g, "''")}'` } })) {
@@ -127,47 +195,164 @@ export function parseMaterialText(name: MaterialName, body: unknown): string {
   return text;
 }
 
+function toEntity(slug: string, m: MaterialText): Entity {
+  const row: Entity = {
+    partitionKey: slug,
+    rowKey: m.name,
+    text: m.text,
+    status: m.status,
+    audienceProgram: m.audience.program,
+    audienceClass: m.audience.class,
+    updatedAt: m.updatedAt ?? "",
+    updatedBy: m.updatedBy ?? "",
+    approvedAt: m.approvedAt ?? "",
+    approvedBy: m.approvedBy ?? "",
+    previous: m.previous ?? "",
+    previousAt: m.previousAt ?? "",
+  };
+  if (m.status === "draft" && m.approvedText !== undefined) row.approvedText = m.approvedText;
+  return row;
+}
+
+/** What pages show of a text: the working text when approved, else the last approved one, else nothing. */
+export function liveText(m: Pick<MaterialText, "status" | "text" | "approvedText">): string {
+  return m.status === "approved" ? m.text : (m.approvedText ?? "");
+}
+
 /**
- * Save a text, keeping the one it replaces for undo. Saving the same text
- * again changes nothing. The audit holds the length, never the text.
+ * Save a text as a draft (Engagement Method FR-10), keeping the one it
+ * replaces for undo. Pages keep showing the last approved text until the
+ * draft is approved; `approve: true` saves and approves in one step. Saving
+ * the same text again changes nothing. The audit holds the length, never the
+ * text.
  */
-export async function saveMaterial(slug: string, name: MaterialName, text: string, who: string, now = new Date()): Promise<MaterialText> {
+export async function saveMaterial(
+  slug: string,
+  name: MaterialName,
+  text: string,
+  who: string,
+  now = new Date(),
+  opts: { approve?: boolean } = {},
+): Promise<MaterialText> {
   const t = await getTable("investorMaterial");
   if (!t) throw new MaterialError("Storage is not configured", 503);
   const before = await getText(slug, name);
-  if (before && before.text === text) return before;
+  if (before && before.text === text) return opts.approve && before.status === "draft" ? approveMaterial(slug, name, who, now) : before;
   const at = now.toISOString();
-  const row: Entity = {
-    partitionKey: slug,
-    rowKey: name,
+  const approve = opts.approve === true;
+  const next: MaterialText = {
+    name,
     text,
+    status: approve ? "approved" : "draft",
+    approvedText: approve ? undefined : before ? liveText(before) : undefined,
+    audience: before?.audience ?? DEFAULT_AUDIENCE,
     updatedAt: at,
     updatedBy: who,
+    approvedAt: approve ? at : before?.approvedAt,
+    approvedBy: approve ? who : before?.approvedBy,
     previous: before?.text ?? "",
     previousAt: before?.updatedAt ?? "",
   };
+  const row = toEntity(slug, next);
   await t.upsertEntity(row, "Replace");
   await audit(
-    { who, action: "material.save", entity: "campaign", entityId: `${slug}/${name}`, before: { characters: before?.text.length ?? 0 }, after: { characters: text.length } },
+    {
+      who,
+      action: approve ? "material.save_approve" : "material.save",
+      entity: "campaign",
+      entityId: `${slug}/${name}`,
+      before: { characters: before?.text.length ?? 0, status: before?.status },
+      after: { characters: text.length, status: next.status },
+    },
     now,
   );
   return fromEntity(row);
 }
 
-/** Put the previous text back. The text it replaces becomes the new previous, so undo toggles. */
+/** Approve the saved draft: it becomes what pages, the chat and the connector show. */
+export async function approveMaterial(slug: string, name: MaterialName, who: string, now = new Date()): Promise<MaterialText> {
+  const t = await getTable("investorMaterial");
+  if (!t) throw new MaterialError("Storage is not configured", 503);
+  const before = await getText(slug, name);
+  if (!before) throw new MaterialError("There is no text to approve", 409);
+  if (before.status === "approved") return before;
+  const at = now.toISOString();
+  const row = toEntity(slug, { ...before, status: "approved", approvedText: undefined, approvedAt: at, approvedBy: who });
+  await t.upsertEntity(row, "Replace");
+  await audit({ who, action: "material.approve", entity: "campaign", entityId: `${slug}/${name}`, before: { status: "draft" }, after: { status: "approved", characters: before.text.length } }, now);
+  return fromEntity(row);
+}
+
+/** Set who a text is for. Only introductory texts reach the page today; diligence texts wait for task 014. */
+export async function setMaterialAudience(slug: string, name: MaterialName, cls: MaterialClass, who: string, now = new Date()): Promise<MaterialText> {
+  if (!isMaterialClass(cls)) throw new MaterialError("Unknown audience");
+  const t = await getTable("investorMaterial");
+  if (!t) throw new MaterialError("Storage is not configured", 503);
+  const before = (await getText(slug, name)) ?? blank(name);
+  if (before.audience.class === cls) return before;
+  const row = toEntity(slug, { ...before, audience: { ...before.audience, class: cls } });
+  await t.upsertEntity(row, "Replace");
+  await audit({ who, action: "material.audience", entity: "campaign", entityId: `${slug}/${name}`, before: { audience: before.audience.class }, after: { audience: cls } }, now);
+  return fromEntity(row);
+}
+
+/**
+ * Put the previous text back, as a draft to approve. The text it replaces
+ * becomes the new previous, so undo toggles.
+ */
 export async function undoMaterial(slug: string, name: MaterialName, who: string, now = new Date()): Promise<MaterialText> {
   const before = await getText(slug, name);
   if (!before || before.previous === undefined) throw new MaterialError("There is no earlier version", 409);
   return saveMaterial(slug, name, before.previous, who, now);
 }
 
-/** The suggested questions, one per line, blanks dropped, at most five. */
-export function suggestedQuestions(m: Pick<Record<MaterialName, MaterialText>, "questions">): string[] {
+/**
+ * The texts a participant may see (contract C6): for each name, the approved
+ * text when the text is for this class, else empty. Pages, the chat, briefs,
+ * share emails and the connector read only this.
+ */
+export async function approvedMaterial(slug: string, cls: MaterialClass = "introductory"): Promise<Record<MaterialName, MaterialText>> {
+  const all = await getMaterial(slug);
+  return Object.fromEntries(
+    MATERIAL_NAMES.map((n) => {
+      const m = all[n];
+      const text = m.audience.class === cls ? liveText(m) : "";
+      return [n, { name: n, text, status: "approved", audience: m.audience, updatedAt: m.approvedAt ?? m.updatedAt } satisfies MaterialText];
+    }),
+  ) as Record<MaterialName, MaterialText>;
+}
+
+const QUESTION_VIEW_RE = /^(overview|thesis|lab|fit|diligence|meet):\s*(.+)$/;
+
+function questionLines(m: Pick<Record<MaterialName, MaterialText>, "questions">): { view: string | null; text: string }[] {
   return m.questions.text
     .split("\n")
     .map((q) => q.replace(/^\s*(?:[-*]|\d+[.)])\s*/, "").trim())
     .filter(Boolean)
+    .map((q) => {
+      const tagged = QUESTION_VIEW_RE.exec(q);
+      return tagged ? { view: tagged[1], text: tagged[2].trim() } : { view: null, text: q };
+    });
+}
+
+/** The general suggested questions (no view prefix), one per line, blanks dropped, at most five. */
+export function suggestedQuestions(m: Pick<Record<MaterialName, MaterialText>, "questions">): string[] {
+  return questionLines(m)
+    .filter((q) => !q.view)
+    .map((q) => q.text)
     .slice(0, 5);
+}
+
+/**
+ * The questions written for one view (Engagement Method FR-28): lines that
+ * start with the view and a colon, such as "lab: ...". The assistant shows
+ * them first on that view, then the general ones.
+ */
+export function questionsByView(m: Pick<Record<MaterialName, MaterialText>, "questions">): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const q of questionLines(m)) if (q.view) (out[q.view] ??= []).push(q.text);
+  for (const k of Object.keys(out)) out[k] = out[k].slice(0, 5);
+  return out;
 }
 
 /**

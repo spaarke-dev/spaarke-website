@@ -70,7 +70,9 @@ export function InvestorSignIn({
         setError(ERRORS[data.error ?? ""] ?? ERRORS.UNAVAILABLE);
         return;
       }
-      window.location.replace("/investor");
+      // A deep link (/investor/thesis) opens that view once signed in.
+      const here = window.location.pathname;
+      window.location.replace(/^\/investor(\/[a-z-]+)?$/.test(here) ? here : "/investor");
     } catch {
       setError(ERRORS.UNAVAILABLE);
     } finally {

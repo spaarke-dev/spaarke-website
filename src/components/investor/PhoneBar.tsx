@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AiIcon, OPEN_AI_EVENT } from "./AiPane";
 
 /**
@@ -26,9 +27,9 @@ export function PhoneBar({ showAsk, showBook }: { showAsk: boolean; showBook: bo
         </button>
       )}
       {showBook && (
-        <a href="#book" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-[#4060DC] text-sm font-medium text-white">
+        <Link href="/investor/meet" className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-[#4060DC] text-sm font-medium text-white">
           Book a call
-        </a>
+        </Link>
       )}
     </nav>
   );

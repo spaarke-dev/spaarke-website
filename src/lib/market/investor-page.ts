@@ -1,8 +1,10 @@
 import { listContactActivities } from "@/lib/market/activity";
+import { getFitRules, scoreFit, type FitResult } from "@/lib/engagement/fit-score";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
-import { deckSlides, fileInfo, type DeckSlides } from "@/lib/market/investor-files";
-import { getMaterial, suggestedQuestions, type MaterialName, type MaterialText } from "@/lib/market/investor-material";
+import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
+import { deckSlides, fileInfo, signedFileUrl, type DeckSlides } from "@/lib/market/investor-files";
+import { questionsByView, suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
 import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
 
@@ -26,7 +28,7 @@ export {
   type HelpItem,
   type TimingAnswer,
 } from "@/lib/market/investor-answers";
-import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "@/lib/market/investor-answers";
+import { fitAnswersOf, isFitAnswer, isTimingAnswer, type FitAnswer, type FitAnswers, type TimingAnswer } from "@/lib/market/investor-answers";
 
 export type TimelineStep = {
   id: string;
@@ -50,32 +52,32 @@ export type TimelineStep = {
 export const INVESTOR_PHASES = [
   {
     id: "briefing",
-    name: "Review the briefing",
-    text: "Read At a glance, watch Ralph's video, skim the brief, and ask the AI anything.",
+    name: "Explore",
+    text: "Read our pitch, try the Scenario Lab, and ask questions as you go.",
     triggers: ["first_visit", "content_viewed"],
-    cta: "Review the briefing",
-    href: "#round",
+    cta: "Explore our pitch",
+    href: "/investor/thesis",
   },
   {
     id: "fit",
     name: "Establish fit",
-    text: "Three short questions: does the round fit, when you would decide, and what would help.",
+    text: "A few short questions on where our interests align. Optional, at your own pace.",
     triggers: ["fit_answered"],
-    cta: "Answer three questions",
-    href: "#fit",
+    cta: "Explore our investment fit",
+    href: "/investor/fit",
   },
   {
     id: "meeting",
-    name: "Schedule a meeting",
-    text: "A 30-minute call with Ralph on Microsoft Teams, at a time that suits you.",
+    name: "Discuss",
+    text: "A 30-minute conversation with Ralph on Microsoft Teams, at a time that suits you.",
     triggers: ["call_booked"],
-    cta: "Book a call",
-    href: "#book",
+    cta: "Let's have a conversation",
+    href: "/investor/meet",
   },
   {
     id: "next",
     name: "Next steps",
-    text: "After your call, you and Ralph agree what comes next.",
+    text: "After your conversation, we agree together what comes next.",
     triggers: ["call_held"],
     cta: undefined,
     href: undefined,
@@ -130,6 +132,8 @@ export type InvestorView = {
   organization?: string;
   code?: string;
   key: string;
+  /** The personal connector key (Engagement Method FR-07); null when turned off or unavailable. */
+  connectorKey: string | null;
   steps: TimelineStep[];
   current?: TimelineStep;
   stepsDone: number;
@@ -138,11 +142,19 @@ export type InvestorView = {
   notNow?: { at?: string; reason?: string };
   fit?: { answer: FitAnswer; note?: string; at: string };
   timing?: TimingAnswer;
+  /** This participant's own questionnaire answers (Engagement Method FR-23); partial answers included. */
+  answers: FitAnswers;
+  /** The fit score for complete answers (FR-24), computed here on the server; a guide only, never read for access. */
+  fitResult: FitResult | null;
   moreInfoSent: number;
   material: Record<MaterialName, MaterialText>;
   questions: string[];
+  /** Questions written for one view ("lab: ..."), shown first there (EM FR-28). */
+  questionsByView: Record<string, string[]>;
   hasVideo: boolean;
   hasDeck: boolean;
+  /** Ralph's photo for A Word from Ralph, a two-hour link; null until uploaded. */
+  photoUrl: string | null;
   /** The deck as slides for the viewer (task 055), with two-hour links; null until uploaded. */
   slides: DeckSlides | null;
 };
@@ -159,15 +171,19 @@ export function latestFit(activities: readonly Activity[], slug: string): Invest
 
 export async function loadInvestorView(access: InvestorAccess): Promise<InvestorView> {
   const { campaign, member, contact, key } = access;
-  const [activities, stages, material, video, deck, org, slides] = await Promise.all([
+  const [activities, stages, material, video, deck, org, slides, connectorKey, fitRules, photoUrl] = await Promise.all([
     listContactActivities(member.contactId, 2000),
     listStages(campaign.slug),
-    getMaterial(campaign.slug),
+    approvedMaterial(campaign.slug),
     fileInfo(campaign.slug, "video"),
     fileInfo(campaign.slug, "deck"),
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),
     deckSlides(campaign.slug),
+    ensureConnectorKey(access).catch(() => null),
+    getFitRules(campaign.slug),
+    signedFileUrl(campaign.slug, "photo"),
   ]);
+  const answers = fitAnswersOf(member);
   const progress = stageProgress(campaign, member, activities, stages);
   const investor = progress.stages.filter((s) => s.stage.audience === "investor");
   const steps: TimelineStep[] = investor.map((s, i) => ({
@@ -190,6 +206,7 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
     organization: org?.name,
     code: member.code,
     key,
+    connectorKey,
     steps,
     current: steps.find((s) => s.current),
     phases: investorPhases(steps),
@@ -200,11 +217,15 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
         ? { answer: member.fitAnswer, note: member.fitNote, at: member.fitAt ?? "" }
         : latestFit(activities, campaign.slug),
     timing: isTimingAnswer(member.timing) ? member.timing : undefined,
+    answers,
+    fitResult: scoreFit(answers, fitRules.rules),
     moreInfoSent: activities.filter((a) => a.type === "investor.more_info" && a.campaignSlug === campaign.slug).length,
     material,
     questions: suggestedQuestions(material),
+    questionsByView: questionsByView(material),
     hasVideo: Boolean(video),
     hasDeck: Boolean(deck),
+    photoUrl,
     slides,
   };
 }
