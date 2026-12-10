@@ -10,6 +10,7 @@ import { Badge } from "@/components/admin/Badge";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
 import { ErrorAlert, pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { Overview } from "./Overview";
+import { AssumptionsView } from "./assumptions/AssumptionsView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -22,6 +23,7 @@ export type LabRecord = {
   planId: string;
   name: string;
   version: number;
+  parentVersion: number | null;
   latestVersion: number;
   status: PlanStatus;
   locked: boolean;
@@ -49,17 +51,25 @@ export function PlanLab({
   serverView,
   failure,
   headEtag,
+  parentInputs,
+  originInputs,
+  referenceHref,
 }: {
   record: LabRecord;
   inputs: PlanInputs;
   serverView: PlanView | null;
   failure: string | null;
   headEtag: string;
+  /** The parent version's inputs; null for version 1. */
+  parentInputs: PlanInputs | null;
+  /** Version 1's inputs, as seeded. */
+  originInputs: PlanInputs;
+  referenceHref: string | null;
 }) {
   const router = useRouter();
   const base = record.scenarios.find((s) => s.kind === "base") ?? record.scenarios[0];
   const [inputs, setInputs] = useState(saved);
-  const [dirty, setDirty] = useState(false);
+  const dirty = JSON.stringify(inputs) !== JSON.stringify(saved);
   const [scenarioId, setScenarioId] = useState(base?.id ?? "base");
   const [view, setView] = useState<ViewId>("overview");
   const [saving, setSaving] = useState(false);
@@ -85,12 +95,8 @@ export function PlanLab({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  // Edits arrive with the Assumptions and Operating plan views (tasks 051, 052).
-  const edit = (next: PlanInputs) => {
-    setInputs(next);
-    setDirty(true);
-  };
-  void edit;
+  // Every view edits through here; undoing an edit by hand clears the unsaved state.
+  const edit = (next: PlanInputs) => setInputs(next);
 
   async function save() {
     setSaving(true);
@@ -106,7 +112,6 @@ export function PlanLab({
         setSaveError(data.code === "CONFLICT" ? `Version ${data.latestVersion} was saved meanwhile. Reload to see it; your changes are still here.` : (data.error ?? `Saving failed (${res.status})`));
         return;
       }
-      setDirty(false);
       router.refresh();
     } finally {
       setSaving(false);
@@ -189,7 +194,21 @@ export function PlanLab({
       </header>
 
       <section role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="min-w-0">
-        {failure && isServer ? (
+        {view === "assumptions" ? (
+          <AssumptionsView
+            inputs={inputs}
+            onChange={edit}
+            context={{
+              saved,
+              parent: record.parentVersion !== null && parentInputs ? { version: record.parentVersion, inputs: parentInputs } : null,
+              origin: originInputs,
+              seedKind: record.seedKind,
+              version: record.version,
+              readOnly: record.locked,
+              referenceHref,
+            }}
+          />
+        ) : failure && isServer ? (
           <ErrorAlert message={failure} hint="Open the Assumptions view to correct them." />
         ) : computed.error || !computed.view ? (
           <ErrorAlert message="This scenario cannot be calculated" hint={computed.error ?? "Check its inputs."} />

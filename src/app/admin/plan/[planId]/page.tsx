@@ -9,6 +9,9 @@ import { PlanLab, type LabRecord } from "@/components/plan/PlanLab";
 
 export const dynamic = "force-dynamic";
 
+/** The locked reference's plan id (task 042). */
+const REFERENCE_ID = "reference";
+
 export const metadata: Metadata = { title: "Business Planning Lab", robots: { index: false, follow: false } };
 
 /**
@@ -41,10 +44,23 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
     failure = "The saved inputs could not be calculated on the current engine";
   }
 
+  // The parent and version 1, for the Assumptions view's change and source columns.
+  const [parentInputs, originInputs, referenceHref] = await Promise.all([
+    record.parentVersion ? getPlan(planId, record.parentVersion).then((p) => p.inputs) : Promise.resolve(null),
+    record.version === 1 ? Promise.resolve(inputs) : getPlan(planId, 1).then((p) => p.inputs),
+    planId === REFERENCE_ID
+      ? Promise.resolve(null)
+      : getPlan(REFERENCE_ID).then(
+          (p) => (p.record.locked ? `/admin/plan/${REFERENCE_ID}` : null),
+          () => null,
+        ),
+  ]);
+
   const lab: LabRecord = {
     planId: record.planId,
     name: record.name,
     version: record.version,
+    parentVersion: record.parentVersion,
     latestVersion,
     status: record.status,
     locked: record.locked,
@@ -52,5 +68,5 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
     scenarios: record.scenarios,
     updatedAt: record.updatedAt,
   };
-  return <PlanLab record={lab} inputs={inputs} serverView={view} failure={failure} headEtag={headEtag} />;
+  return <PlanLab record={lab} inputs={inputs} serverView={view} failure={failure} headEtag={headEtag} parentInputs={parentInputs} originInputs={originInputs} referenceHref={referenceHref} />;
 }

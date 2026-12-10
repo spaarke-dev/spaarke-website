@@ -35,7 +35,7 @@ const MAX_ROWS = 500;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const SHARE_TOLERANCE = 1e-6;
 /** Opening balances must tie to $1. */
-const OPENING_TOLERANCE_K = 0.001;
+export const OPENING_TOLERANCE_K = 0.001;
 
 type Raw = Record<string, unknown>;
 

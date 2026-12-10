@@ -32,7 +32,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [050](050-lab-shell-and-overview.md) | Lab shell, header and Overview (U1) | 043, 048 | done |
-| [051](051-assumptions-view.md) | Assumptions view (U2) | 050 | not-started |
+| [051](051-assumptions-view.md) | Assumptions view (U2) | 050 | done |
 | [052](052-operating-plan-view.md) | Operating plan view (U3) | 050 | not-started |
 | [053](053-statements-view.md) | Financial statements view (U4) | 050 | not-started |
 | [054](054-funding-view.md) | Funding view (U5) | 049, 050 | not-started |
