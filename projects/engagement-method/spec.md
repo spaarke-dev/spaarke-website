@@ -216,7 +216,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 41. **FR-41 Named and Spaarke-published scenarios** (detailed 2026-12-09).
     - An investor keeps up to five named scenarios (for example "Our base", "Fast growth") besides the autosaved working copy, and can open, rename, duplicate, delete and share each with colleagues of the same engagement (FR-12).
     - Spaarke publishes a few named cases (the approved Base, Conservative and Accelerated, and others Ralph adds), shown to every investor in the program, read-only, labeled "Published by Spaarke". An investor can open one in the lab and save a copy as their own.
-    - The lab can compare the working copy with one other scenario on the headline figures.
+    - Compare is dropped (Ralph, 2026-12-09): the lab's Presets menu lists Spaarke's cases (Standard, Conservative, Accelerated) and the investor's own, each opened in the lab; Save takes a name only.
     - Spaarke does not review individual investors' scenarios in this release. A published case is illustrative, not a forecast or commitment, and says so.
     - Acceptance: five named scenarios save and reopen across devices; published cases show for every investor and cannot be changed by them; isolation tests cover both.
 42. **FR-42 Internal dashboard** (detailed 2026-12-09). Staff only, in admin.
