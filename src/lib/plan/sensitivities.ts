@@ -46,7 +46,10 @@ export type PlanSensitivity = {
   note?: string;
 };
 
-export function planSensitivities(inputs: PlanInputs, scenario: PlanScenario | undefined, base: PlanResult): PlanSensitivity[] {
+/** The base needs only its engine versions, input hash and funding measures, so a result without schedules will do. */
+export type SensitivityBase = Pick<PlanResult, "engineVersion" | "operatingEngineVersion" | "inputHash" | "funding">;
+
+export function planSensitivities(inputs: PlanInputs, scenario: PlanScenario | undefined, base: SensitivityBase): PlanSensitivity[] {
   assertComparable([base, { engineVersion: PLAN_ENGINE_VERSION, operatingEngineVersion: INVESTOR_ENGINE_VERSION }]);
   const drivers = scenarioDrivers(inputs, scenario);
   const detailed = inputs.centralBudget.mode === "detailed";

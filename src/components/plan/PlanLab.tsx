@@ -13,6 +13,7 @@ import { Overview } from "./Overview";
 import { AssumptionsView, type AssumptionsContext } from "./assumptions/AssumptionsView";
 import { OperatingView } from "./operating/OperatingView";
 import { StatementsView } from "./statements/StatementsView";
+import { FundingView } from "./funding/FundingView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -208,6 +209,8 @@ export function PlanLab({
       <section role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="min-w-0">
         {view === "assumptions" ? (
           <AssumptionsView inputs={inputs} onChange={edit} context={editContext} />
+        ) : view === "funding" ? (
+          <FundingView inputs={inputs} result={failure && isServer ? null : computed.view} error={failure && isServer ? failure : computed.error} scenario={scenario?.kind === "base" ? undefined : scenario} context={editContext} onChange={edit} />
         ) : view === "operating" ? (
           <OperatingView inputs={inputs} scenario={scenario?.kind === "base" ? undefined : scenario} context={editContext} onChange={edit} />
         ) : failure && isServer ? (
