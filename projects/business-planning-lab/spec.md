@@ -1,6 +1,6 @@
 # Business Planning Lab (BP-01) - AI Implementation Specification
 
-> **Status**: Draft for Ralph's review
+> **Status**: Approved by Ralph, 2026-12-10
 > **Created**: 2026-12-10
 > **Master plan**: Phase 4 of the Engagement Method (`projects/engagement-method/spec.md`)
 > **Source**: `business-plan-lab-design.md` (BP-01, 10 December 2026) and `Business_Planning_Lab_UI_UX.pdf` (screens U1 to U6). Both are private: `C:\code_files\spaarke-research\2026-12-business-planning-lab\source\`. They hold financial defaults, salaries and reference figures, so they are not copied into git.
