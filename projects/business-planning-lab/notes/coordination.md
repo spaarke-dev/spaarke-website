@@ -7,6 +7,7 @@ Phase 4 runs on `feat/business-planning-lab` while Ralph's content-review change
 | File | Phase 4 change | Rule |
 |---|---|---|
 | `src/lib/scenario/investor.ts` | Task 041 refactors `network()` into a cohort provider with optional schedules | Lands first, alone, in its own PR, with outputs proven unchanged. The other branch then merges main |
+| `src/app/admin/layout.tsx` | Task 050 adds "Business plan" to the investor-role nav | Additive, one line; lands with this branch |
 | `src/lib/scenario/investor.ts` | Task 049 exports `sensitivityCases()`, the case list `sensitivities()` already used; behavior unchanged (scenario and parity suites pass) | Additive; lands with this branch. Anyone editing the sensitivity cases edits them there, once |
 | `src/lib/scenario/types.ts` | Task 043 adds a plan record type beside `Snapshot<T>` | Additive only; `Snapshot<T>` and engine ids unchanged |
 | `src/lib/scenario/assumption-sets.ts` | Task 043 reads the reference roles and indirect lists to seed a plan | Read only; no change to the set format |

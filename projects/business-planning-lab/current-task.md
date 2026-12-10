@@ -3,19 +3,19 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 050 - Lab shell and overview |
+| **Task** | 051 - Assumptions view |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 050 (UI stage D): the /admin/plan shell and overview on calculatePlan, reusing the Scenario Lab components |
+| **Next Action** | Begin task 051 (U2): the Assumptions view, editing inputs through PlanLab's edit hook, with validation near each field |
 
 ## Details
-- **Task File:** tasks/050-lab-shell-and-overview.md
+- **Task File:** tasks/051-assumptions-view.md
 - **Phase:** 4D - Planning experience
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
 - 040 contracts; 041 cohort kernel (PR 303, merged to main e3d59d3, main merged here); 043 plans and storage.
-- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts).
+- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan.
 
 ## Conventions the schedules follow (for 048)
 - Line values are positive in the account's direction; negative reverses.
@@ -27,3 +27,6 @@
 - Production upload of the reference (`npm run plan:reference-upload`) waits for Ralph's go-ahead.
 - Ralph to confirm the plan routes need the investor role as well as admin.
 - Private package for parity: `PLAN_REFERENCE_PACKAGE=C:/code_files/spaarke-research/2026-12-business-planning-lab/reference`.
+
+## Local UI checks
+- Run `next dev --webpack -p 3125` with `MA_DEV_PRINCIPAL=admin,investor`, `STORAGE_ACCOUNT_CONNECTION=UseDevelopmentStorage=true`, `MA_TABLE_SUFFIX=Lab` (Turbopack dev refuses the junctioned node_modules). Azurite table suffix `Lab` holds two synthetic plans and the reference.
