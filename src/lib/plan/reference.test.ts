@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { network } from "@/lib/scenario/investor";
 import { fixture } from "@/lib/scenario/test-fixture";
+import { calculatePlan } from "./engine";
 import { expensesSchedule } from "./expenses";
 import { aggregateProvider } from "./network";
 import { parseReference, referenceFigures, referencePlan, tolerance, type ExpectedFigure } from "./reference";
@@ -43,6 +44,26 @@ test("the reference plan reproduces the legacy monthly operating figures and rai
   assert.equal(inputs.centralBudget.mode, "legacy-aggregate");
   assert.equal(inputs.financing.events[0].proceeds, n.raise);
   assert.equal(inputs.legacyEstimate, ref.legacyEstimate);
+});
+
+test("the reference plan's funding measures are the reference figures", { skip }, () => {
+  const ref = parseReference(read("inputs.json"));
+  const expected = new Map((read("expected.json").figures as ExpectedFigure[]).map((f) => [f.id, f]));
+  const plan = referencePlan(ref);
+  const r = calculatePlan(validatePlanInputs(plan.inputs), undefined, "reference");
+  const want = (id: string, got: number) => {
+    const f = expected.get(id)!;
+    assert.ok(Math.abs(got - f.value) <= tolerance(f), id);
+  };
+  want("base.raise", r.funding.requirement24);
+  want("base.raise60", r.funding.requirement60);
+  want("base.peak60", r.funding.peakDeficit);
+  want("base.troughMonth", r.funding.troughMonth);
+  const phased = calculatePlan(validatePlanInputs(plan.inputs), plan.scenarios[1], "reference");
+  want("phased.raise", phased.funding.requirement24);
+  want("phased.raise60", phased.funding.requirement60);
+  want("phased.troughMonth", phased.funding.troughMonth);
+  assert.deepStrictEqual(r.checks.filter((c) => c.status === "fail"), []);
 });
 
 // Always run: the package checks, on the synthetic fixture.

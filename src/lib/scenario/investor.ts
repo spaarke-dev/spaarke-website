@@ -579,10 +579,9 @@ export function acquisition(a: InvestorInputs) {
   };
 }
 
-/** One-variable downside tests against the current assumptions. */
-export function sensitivities(a: InvestorInputs) {
-  const baseline = network(a);
-  const cases: [string, Partial<InvestorInputs>][] = [
+/** The standard sensitivity cases: a label and a patch over the inputs. Shared with the Business Planning Lab. */
+export function sensitivityCases(a: InvestorInputs): [string, Partial<InvestorInputs>][] {
+  return [
     ["Launch delay +6 months", { launchDelay: Math.min(60, a.launchDelay + 6) }],
     ["Activation ramp +3 months", { activationRamp: Math.min(60, a.activationRamp + 3) }],
     ["Delivery cost decline -4 points", { costDecline: Math.max(0, a.costDecline - 4) }],
@@ -591,7 +590,12 @@ export function sensitivities(a: InvestorInputs) {
     ["Central direct budget +15%", { direct1: a.direct1 * 1.15, direct2: a.direct2 * 1.15 }],
     ["Launch expense +$100K", { launchExpense: a.launchExpense + 100 }],
   ];
-  return cases.map(([label, patch]) => {
+}
+
+/** One-variable downside tests against the current assumptions. */
+export function sensitivities(a: InvestorInputs) {
+  const baseline = network(a);
+  return sensitivityCases(a).map(([label, patch]) => {
     const x = network({ ...a, ...patch });
     return { label, raise: x.raise, delta: x.raise - baseline.raise, raise60: x.raise60, after24Gap: x.after24Gap };
   });

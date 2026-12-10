@@ -3,19 +3,19 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 049 - Funding, liquidity and sensitivities |
+| **Task** | 050 - Lab shell and overview |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 049: FundingSummary and PlanResult on calculateStatements (pre-financing cash, reserve, trough, breach, restore amounts, 24/60-month requirements, sustained positive CFO, legacyEstimate), then sensitivities |
+| **Next Action** | Begin task 050 (UI stage D): the /admin/plan shell and overview on calculatePlan, reusing the Scenario Lab components |
 
 ## Details
-- **Task File:** tasks/049-funding-liquidity-sensitivities.md
-- **Phase:** 4C - Statements and funding
+- **Task File:** tasks/050-lab-shell-and-overview.md
+- **Phase:** 4D - Planning experience
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
 - 040 contracts; 041 cohort kernel (PR 303, merged to main e3d59d3, main merged here); 043 plans and storage.
-- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks.
+- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts).
 
 ## Conventions the schedules follow (for 048)
 - Line values are positive in the account's direction; negative reverses.

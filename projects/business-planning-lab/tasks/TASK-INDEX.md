@@ -25,7 +25,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [048](048-three-statements.md) | Three statements and integrity checks | 044, 045, 046, 047 | done |
-| [049](049-funding-liquidity-sensitivities.md) | Funding, liquidity and sensitivities | 048 | not-started |
+| [049](049-funding-liquidity-sensitivities.md) | Funding, liquidity and sensitivities | 048 | done |
 
 ## Stage D: Planning experience
 
