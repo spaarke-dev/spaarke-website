@@ -4,9 +4,9 @@
 | Field | Value |
 |-------|-------|
 | **Task** | 041 - Cohort kernel refactor |
-| **Step** | not started |
-| **Status** | not-started |
-| **Next Action** | Begin task 041. It changes `src/lib/scenario/investor.ts`, shared with feat/engagement-method: its own PR to main first (notes/coordination.md) |
+| **Step** | built, PR 303 open |
+| **Status** | awaiting Ralph's merge |
+| **Next Action** | Once PR 303 merges, merge main into feat/business-planning-lab, then begin task 043 (042 and 044 need the kernel on this branch) |
 
 ## Details
 - **Task File:** tasks/041-cohort-kernel.md
@@ -15,6 +15,7 @@
 
 ## Completed Steps
 - Task 040 done 2026-12-10 (contracts, types, hash, fixture, `test:plan`).
+- Task 041 built 2026-12-10 on feat/plan-cohort-kernel, PR 303.
 
 ## Files Modified
 - none for 041 yet
