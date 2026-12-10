@@ -1,7 +1,7 @@
 # Task 040: Plan contracts
 
 **Phase:** 4A - Foundations and reference
-**Status:** not-started
+**Status:** done (2026-12-10)
 **Estimated:** 1 day
 **Dependencies:** none
 **Tags:** typescript, contracts
@@ -28,10 +28,19 @@
 
 ## Acceptance Criteria
 
-- [ ] Every FR-50 to FR-60 output maps to a named type.
-- [ ] No financial value appears in the contracts or the types.
-- [ ] `npm run test:plan` runs and passes.
+- [x] Every FR-50 to FR-60 output maps to a named type.
+- [x] No financial value appears in the contracts or the types.
+- [x] `npm run test:plan` runs and passes.
 
 ## Notes
 
 Spec: `projects/business-planning-lab/spec.md`. No plan figures, salaries or reference values in git, logs or telemetry; the synthetic fixture only in tests.
+
+## Outcome (2026-12-10)
+
+- `src/lib/plan/types.ts`: engine and schema versions, the account list with its sign convention and roll-up rule, dimensions with the reserved extension points, `PlanInputs` and its groups, `PlanScenario`, schedules (`ScheduleLine`, `ScheduleResult`, `SCHEDULE_ORDER`), `OperatingProvider` and `OperatingMonth`, `PlanResult` with statements, checks and the funding summary, `PlanRecord`, audit events, `REQUIRED_FOR_APPROVAL` and `ApprovedPublication`.
+- `src/lib/plan/hash.ts`: the stable input hash (server only).
+- `src/lib/plan/test-fixture.ts`: the synthetic plan, with invented figures.
+- `src/lib/plan/types.test.ts`: seven tests (unique accounts, roll-ups, subtotals, engine pin, schedule order, complete fixture, hash). `npm run test:plan` passes.
+- `notes/contracts.md`: the rules each later task builds to.
+- Added beyond the steps: `tax.reviewed`, so a reviewed decision to leave tax off can satisfy approval; payroll burden as its own P&L account.
