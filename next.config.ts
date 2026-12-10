@@ -1,6 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Build a self-contained server in .next/standalone holding only the files
+  // it loads, so Azure Static Web Apps packages that rather than the whole
+  // repository. The package reached 244 MiB of the 250 MiB cap on 2026-12-08
+  // and every deploy failed. scripts/copy-standalone-assets.mjs adds what is
+  // served or read by path: .next/static, public and content/blog.
+  output: "standalone",
   experimental: {
     optimizePackageImports: ["@fluentui/react-icons"],
   },

@@ -65,12 +65,14 @@ jobs:
           app_location: "/"
           api_location: ""
           output_location: ".next"
-          # The app is not a standalone build, so SWA zips the whole app folder
-          # into the Functions package: the repository, .next and production
-          # node_modules. Azure caps that package (the cap was 100 MB, see
+          # Azure caps the Functions package (the cap was 100 MB, see
           # Azure/static-web-apps#1034; it is 250 MB for hybrid Next.js now).
+          # Without a standalone build, SWA zips the whole app folder into it:
+          # the repository, .next and production node_modules. next.config.ts
+          # now builds standalone, so SWA packages .next/standalone, which holds
+          # only what the server loads (see scripts/copy-standalone-assets.mjs).
           #
-          # Strip what the server never reads before the zip is made: Next's
+          # The stripping below came first and still guards the fallback: Next's
           # build cache, the SWC native binaries, and the design and planning
           # folders. At runtime the server reads only .next, node_modules,
           # public and content/blog. On 2026-12-08 the package zipped to about
@@ -84,7 +86,7 @@ jobs:
           # not read them without --enable-source-maps.
           #
           # The du line prints the package size in the Oryx log, to watch it.
-          api_build_command: 'rm -rf ./node_modules/@next/swc-* ./.next/cache ./resources ./projects ./content-platform ./docs ./templates ./infra ./azure && find ./.next/server -name "*.map" -delete && du -sm . node_modules .next public'
+          api_build_command: 'rm -rf ./node_modules/@next/swc-* ./.next/cache ./resources ./projects ./content-platform ./docs ./templates ./infra ./azure && find ./.next/server -name "*.map" -delete && du -sm . node_modules .next public .next/standalone'
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'

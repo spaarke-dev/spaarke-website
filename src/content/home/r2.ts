@@ -160,71 +160,267 @@ export const whatIsSpaarke = {
  * src/content/mlo whyCare); Crosby $60M Series B (March 2026) plus Manifest
  * OS $60M Series A (April 2026).
  */
+/** Card titles are two lines (owner, 2026-12-09): the kicker, then the title. */
+/** The chart in a threat card (owner, 2026-12-09), drawn from the cited research. */
+export type ThreatChart =
+  | { kind: "share"; value: number; label: string }
+  | { kind: "bars"; title: string; bars: { label: string; value: number }[] }
+  | { kind: "compare"; title: string; now: string; before: string; rows: { label: string; now: number; before: number }[] }
+  | { kind: "rounds"; title: string; rounds: { name: string; amount: number; round: string; date: string }[] };
 export type Threat = {
   label: string;
+  kicker: string;
   title: string;
+  body: string;
   stat: string;
   detail: string;
-  effect: string;
+  chart: ThreatChart;
+  /** Two supporting figures from the same research, under the chart. */
+  figures: { value: string; text: string }[];
+  /** What the research is, under the figures. */
+  note: string;
   sources: { label: string; url?: string }[];
 };
-export type Response = { label: string; title: string; body: string; link: { label: string; href: string } };
+/** Each response carries a small visual (owner, 2026-12-08): the estimate's margin, the hours given back, the structure. */
+export type ResponseVisual = "margin" | "hours" | "structure" | "deptCost" | "deptHours" | "deptStructure";
+export type Response = {
+  label: string;
+  kicker: string;
+  title: string;
+  body: string;
+  visual: ResponseVisual;
+  link: { label: string; href: string };
+};
+
+/** The section's content for one audience. */
+export type ThreatResponseContent = {
+  eyebrow: string;
+  /** Line 1, then line 2 in gray and its last sentence in blue (owner, 2026-12-09). */
+  title: readonly [string, string, string];
+  intro: string;
+  threats: Threat[];
+  responses: Response[];
+};
 
 export const threatResponse = {
-  title: ["Attorneys see AI as an existential threat.", "They are right."] as const,
+  /** The last sentence is set in the brand blue, on the second line (owner, 2026-12-09). */
+  title: ["Attorneys see AI as an existential threat.", "They are right.", "And Spaarke has a response."] as const,
+  eyebrow: "Challenges facing the practice of law",
   intro: "Three converging forces are redefining the traditional economics of legal services.",
   threats: [
     {
       label: "Threat 1",
+      kicker: "Margin Compression",
       title: "Clients challenge the billable hour",
+      body: "Clients want to pay for value, not time.",
       stat: "87%",
-      detail: "of general counsel favor value- or outcome-based pricing over hourly billing",
-      effect: "Margin compression",
+      detail: "of general counsel prefer value-based pricing over hourly billing",
+      chart: { kind: "share", value: 87, label: "87 of every 100 general counsel" },
+      figures: [
+        { value: "82%", text: "expect firms to clearly explain how they use AI" },
+        { value: "2 in 3", text: "want more tech-enabled services from their external providers" },
+      ],
+      note: "KPMG General Counsel Outlook: nearly 500 general counsel and senior legal leaders in 28 jurisdictions, reported May 2026.",
       sources: [
         { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
       ],
     },
     {
       label: "Threat 2",
+      kicker: "Revenue Displacement",
       title: "Clients bring legal work in-house",
+      body: "In-house teams are using AI to do more of the work themselves.",
       stat: "64%",
-      detail: "of in-house teams expect to rely less on outside counsel because of generative AI",
-      effect: "Revenue displacement",
-      sources: [{ label: "ACC and Everlaw, 2025" }],
+      detail: "of in-house teams expect to rely less on outside counsel, up from 58% in 2024",
+      chart: {
+        kind: "bars",
+        title: "Work in-house teams see an opportunity to insource",
+        bars: [
+          { label: "Drafting", value: 78 },
+          { label: "Contract management", value: 71 },
+          { label: "Research", value: 62 },
+        ],
+      },
+      figures: [
+        { value: "50%", text: "expect reduced outside counsel costs" },
+        { value: "61%", text: "plan to push for change in how legal services are delivered and priced" },
+      ],
+      note: "ACC and Everlaw generative AI survey: 657 in-house legal professionals in 30 countries, October 2025.",
+      sources: [{ label: "ACC and Everlaw, October 2025", url: "https://www.everlaw.com/press/release/acc-report-2025/" }],
     },
     {
       label: "Threat 3",
+      kicker: "Competitive Disruption",
       title: "AI-native firms reset the economics",
+      body: "New firms built on AI price by the deliverable, not the hour.",
       stat: "$120M",
       detail: "raised in two 2026 rounds by Crosby and Manifest, which deliver AI-enabled legal services",
-      effect: "Competitive disruption",
+      chart: {
+        kind: "rounds",
+        title: "Two rounds, two months apart",
+        rounds: [
+          { name: "Crosby", amount: 60, round: "Series B", date: "March 2026" },
+          { name: "Manifest", amount: 60, round: "Series A", date: "April 2026" },
+        ],
+      },
+      figures: [
+        { value: "$900", text: "per document for Covenant’s limited partnership agreement review, approximately 90% less than traditional pricing" },
+        { value: "58 min", text: "median turnaround for Crosby’s AI-powered contract review" },
+      ],
+      note: "AI-native firms offer fixed fees, per-transaction pricing or subscriptions (International Bar Association, December 2025).",
       sources: [
         { label: "Crosby, March 2026", url: "https://www.law360.com/pulse/articles/2460033" },
         { label: "Manifest, April 2026", url: "https://www.businesswire.com/news/home/20260427884891/en/" },
+        { label: "IBA, December 2025", url: "https://www.ibanet.org/AI-native-law-firm-regulatory-innovation-and-fundamental-restructuring-of-legal-service-delivery" },
       ],
     },
   ] satisfies Threat[],
   responses: [
     {
       label: "Response 1",
-      title: "Change your cost of delivery.",
+      kicker: "Improved Efficiency",
+      title: "Fundamentally change your cost of delivery",
       body: "Lower unit costs. Greater pricing flexibility. Stronger profitability.",
+      visual: "margin",
       link: { label: "Explore your firm’s economics", href: "#financial-opportunity" },
     },
     {
       label: "Response 2",
-      title: "Compete for the work that remains.",
-      body: "Faster delivery. Greater value. More competitive service economics.",
+      kicker: "New Revenue Opportunities",
+      title: "Deliver more value with less effort",
+      body: "Faster delivery. More competitive pricing. Greater capacity for high-value legal work.",
+      visual: "hours",
       link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
     },
     {
       label: "Response 3",
-      title: "Operate like an AI-native firm.",
-      body: "Proprietary technology. Legal engineering. Dedicated operating resources.",
+      kicker: "New Law Firm Business Model",
+      title: "Technology-led “Services as Software”",
+      body: "The advantages of scale. Without surrendering your independence.",
+      visual: "structure",
       link: { label: "Explore Managed Legal Operations", href: "/services" },
     },
   ] satisfies Response[],
-};
+} satisfies ThreatResponseContent;
+
+/**
+ * The corporate view of the section (owner, 2026-12-09): the same structure,
+ * with the threats facing legal departments and the department estimate.
+ * Figures checked in the research library (content-platform/research).
+ */
+export const threatResponseCorporate = {
+  eyebrow: "Challenges facing the legal function",
+  title: ["Legal teams see AI as an existential threat.", "They are right.", "And Spaarke has a response."] as const,
+  intro: "Three converging forces are redefining what the business expects from its legal function.",
+  threats: [
+    {
+      label: "Threat 1",
+      kicker: "Budget Pressure",
+      title: "Demand outpaces budget and headcount",
+      body: "Demand keeps rising while budgets and teams hold flat.",
+      stat: "37%",
+      detail: "of legal departments expect outside counsel spend to rise, down from 58% a year earlier",
+      chart: {
+        kind: "compare",
+        title: "Departments expecting spend to rise",
+        now: "2026 report",
+        before: "A year earlier",
+        rows: [
+          { label: "Outside counsel spend", now: 37, before: 58 },
+          { label: "Inside spend", now: 47, before: 65 },
+        ],
+      },
+      figures: [
+        { value: "63%", text: "name regulatory compliance as a driver of rising workload" },
+        { value: "58%", text: "name cybersecurity" },
+      ],
+      note: "CLOC 2026 State of the Industry Report, from the 2025 Harbor Law Department Survey of 135 legal departments.",
+      sources: [
+        {
+          label: "CLOC, March 2026",
+          url: "https://cloc.org/newsdesk/cloc-releases-2026-state-of-the-industry-report-rising-legal-demand-outpaces-budget-and-staffing-growth-forcing-operational-shift/",
+        },
+      ],
+    },
+    {
+      label: "Threat 2",
+      kicker: "Rising Expectations",
+      title: "The business expects AI-speed answers",
+      body: "Chief executives want legal to work at the speed of AI.",
+      stat: "47%",
+      detail: "of chief legal officers say their CEO wants them to develop technology and AI proficiency",
+      chart: {
+        kind: "bars",
+        title: "Active generative AI use in US in-house teams",
+        bars: [
+          { label: "2024", value: 23 },
+          { label: "2025", value: 52 },
+        ],
+      },
+      figures: [
+        { value: "71%", text: "of general counsel plan to invest more in tech than talent" },
+        { value: "35%", text: "call expanding team capacity without adding headcount a key priority" },
+      ],
+      note: "ACC 2026 Chief Legal Officers Survey (1,049 CLOs in 43 countries); ACC and Everlaw, October 2025; KPMG General Counsel Outlook, May 2026.",
+      sources: [
+        { label: "ACC, January 2026", url: "https://www.acc.com/sites/default/files/2026-01/2026-ACC-Chief-Legal-Officers-Survey-Key-Findings.pdf" },
+        { label: "ACC and Everlaw, October 2025", url: "https://www.everlaw.com/press/release/acc-report-2025/" },
+        { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
+      ],
+    },
+    {
+      label: "Threat 3",
+      kicker: "Value Gap",
+      title: "Legal struggles to show its value",
+      body: "The rest of the business does not see what legal contributes.",
+      stat: "17%",
+      detail: "of other C-suite executives see legal as a significant contributor to business objectives, against 86% of general counsel",
+      chart: {
+        kind: "bars",
+        title: "See legal as a significant contributor",
+        bars: [
+          { label: "General counsel", value: 86 },
+          { label: "Other C-suite executives", value: 17 },
+        ],
+      },
+      figures: [
+        { value: "83%", text: "of legal teams track outside counsel spend" },
+        { value: "28%", text: "track time to resolution" },
+      ],
+      note: "Thomson Reuters, State of the Corporate Law Department 2026 (more than 2,300 general counsel interviews); ACC and Everlaw, 2026.",
+      sources: [
+        { label: "Thomson Reuters, March 2026", url: "https://www.thomsonreuters.com/en/institute/reports/state-of-the-corporate-law-department-report-2026" },
+        { label: "ACC and Everlaw, 2026", url: "https://corporatecounselnow.com/your-legal-teams-data-infrastructure-ai-ready" },
+      ],
+    },
+  ] satisfies Threat[],
+  responses: [
+    {
+      label: "Response 1",
+      kicker: "Improved Efficiency",
+      title: "Lower the unit cost of legal work",
+      body: "Lower unit costs. Predictable fees. Savings that grow each year. Operations and support work move to Spaarke for a fixed or per-unit fee below what they cost today.",
+      visual: "deptCost",
+      link: { label: "Explore your department’s economics", href: "#financial-opportunity" },
+    },
+    {
+      label: "Response 2",
+      kicker: "More Capacity",
+      title: "Faster answers for the business",
+      body: "Faster responses. More time for strategic work. Less routine work sent outside.",
+      visual: "deptHours",
+      link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
+    },
+    {
+      label: "Response 3",
+      kicker: "New Operating Model",
+      title: "Legal operations, run as a service",
+      body: "Enterprise capabilities. Under your control.",
+      visual: "deptStructure",
+      link: { label: "Explore Managed Legal Operations", href: "/services" },
+    },
+  ] satisfies Response[],
+} satisfies ThreatResponseContent;
 
 /**
  * The model block (2026-12-03): copy from src/content/mlo (mloModel). Kept
