@@ -165,6 +165,7 @@ export const whatIsSpaarke = {
 export type ThreatChart =
   | { kind: "share"; value: number; label: string }
   | { kind: "bars"; title: string; bars: { label: string; value: number }[] }
+  | { kind: "compare"; title: string; now: string; before: string; rows: { label: string; now: number; before: number }[] }
   | { kind: "rounds"; title: string; rounds: { name: string; amount: number; round: string; date: string }[] };
 export type Threat = {
   label: string;
@@ -181,7 +182,7 @@ export type Threat = {
   sources: { label: string; url?: string }[];
 };
 /** Each response carries a small visual (owner, 2026-12-08): the estimate's margin, the hours given back, the structure. */
-export type ResponseVisual = "margin" | "hours" | "structure";
+export type ResponseVisual = "margin" | "hours" | "structure" | "deptCost" | "deptHours" | "deptStructure";
 export type Response = {
   label: string;
   kicker: string;
@@ -189,6 +190,16 @@ export type Response = {
   body: string;
   visual: ResponseVisual;
   link: { label: string; href: string };
+};
+
+/** The section's content for one audience. */
+export type ThreatResponseContent = {
+  eyebrow: string;
+  /** Line 1, then line 2 in gray and its last sentence in blue (owner, 2026-12-09). */
+  title: readonly [string, string, string];
+  intro: string;
+  threats: Threat[];
+  responses: Response[];
 };
 
 export const threatResponse = {
@@ -290,7 +301,126 @@ export const threatResponse = {
       link: { label: "Explore Managed Legal Operations", href: "/services" },
     },
   ] satisfies Response[],
-};
+} satisfies ThreatResponseContent;
+
+/**
+ * The corporate view of the section (owner, 2026-12-09): the same structure,
+ * with the threats facing legal departments and the department estimate.
+ * Figures checked in the research library (content-platform/research).
+ */
+export const threatResponseCorporate = {
+  eyebrow: "Challenges facing the legal function",
+  title: ["Legal teams see AI as an existential threat.", "They are right.", "And Spaarke has a response."] as const,
+  intro: "Three converging forces are redefining what the business expects from its legal function.",
+  threats: [
+    {
+      label: "Threat 1",
+      kicker: "Budget Pressure",
+      title: "Demand outpaces budget and headcount",
+      body: "Demand keeps rising while budgets and teams hold flat.",
+      stat: "37%",
+      detail: "of legal departments expect outside counsel spend to rise, down from 58% a year earlier",
+      chart: {
+        kind: "compare",
+        title: "Departments expecting spend to rise",
+        now: "2026 report",
+        before: "A year earlier",
+        rows: [
+          { label: "Outside counsel spend", now: 37, before: 58 },
+          { label: "Inside spend", now: 47, before: 65 },
+        ],
+      },
+      figures: [
+        { value: "63%", text: "name regulatory compliance as a driver of rising workload" },
+        { value: "58%", text: "name cybersecurity" },
+      ],
+      note: "CLOC 2026 State of the Industry Report, from the 2025 Harbor Law Department Survey of 135 legal departments.",
+      sources: [
+        {
+          label: "CLOC, March 2026",
+          url: "https://cloc.org/newsdesk/cloc-releases-2026-state-of-the-industry-report-rising-legal-demand-outpaces-budget-and-staffing-growth-forcing-operational-shift/",
+        },
+      ],
+    },
+    {
+      label: "Threat 2",
+      kicker: "Rising Expectations",
+      title: "The business expects AI-speed answers",
+      body: "Chief executives want legal to work at the speed of AI.",
+      stat: "47%",
+      detail: "of chief legal officers say their CEO wants them to develop technology and AI proficiency",
+      chart: {
+        kind: "bars",
+        title: "Active generative AI use in US in-house teams",
+        bars: [
+          { label: "2024", value: 23 },
+          { label: "2025", value: 52 },
+        ],
+      },
+      figures: [
+        { value: "71%", text: "of general counsel plan to invest more in tech than talent" },
+        { value: "35%", text: "call expanding team capacity without adding headcount a key priority" },
+      ],
+      note: "ACC 2026 Chief Legal Officers Survey (1,049 CLOs in 43 countries); ACC and Everlaw, October 2025; KPMG General Counsel Outlook, May 2026.",
+      sources: [
+        { label: "ACC, January 2026", url: "https://www.acc.com/sites/default/files/2026-01/2026-ACC-Chief-Legal-Officers-Survey-Key-Findings.pdf" },
+        { label: "ACC and Everlaw, October 2025", url: "https://www.everlaw.com/press/release/acc-report-2025/" },
+        { label: "KPMG General Counsel Outlook", url: "https://www.nonbillable.co.uk/news/law-firms-asked-to-show-ai-use-kpmg-survey" },
+      ],
+    },
+    {
+      label: "Threat 3",
+      kicker: "Value Gap",
+      title: "Legal struggles to show its value",
+      body: "The rest of the business does not see what legal contributes.",
+      stat: "17%",
+      detail: "of other C-suite executives see legal as a significant contributor to business objectives, against 86% of general counsel",
+      chart: {
+        kind: "bars",
+        title: "See legal as a significant contributor",
+        bars: [
+          { label: "General counsel", value: 86 },
+          { label: "Other C-suite executives", value: 17 },
+        ],
+      },
+      figures: [
+        { value: "83%", text: "of legal teams track outside counsel spend" },
+        { value: "28%", text: "track time to resolution" },
+      ],
+      note: "Thomson Reuters, State of the Corporate Law Department 2026 (more than 2,300 general counsel interviews); ACC and Everlaw, 2026.",
+      sources: [
+        { label: "Thomson Reuters, March 2026", url: "https://www.thomsonreuters.com/en/institute/reports/state-of-the-corporate-law-department-report-2026" },
+        { label: "ACC and Everlaw, 2026", url: "https://corporatecounselnow.com/your-legal-teams-data-infrastructure-ai-ready" },
+      ],
+    },
+  ] satisfies Threat[],
+  responses: [
+    {
+      label: "Response 1",
+      kicker: "Improved Efficiency",
+      title: "Lower the unit cost of legal work",
+      body: "Lower unit costs. Predictable fees. Savings that grow each year. Operations and support work move to Spaarke for a fixed or per-unit fee below what they cost today.",
+      visual: "deptCost",
+      link: { label: "Explore your department’s economics", href: "#financial-opportunity" },
+    },
+    {
+      label: "Response 2",
+      kicker: "More Capacity",
+      title: "Faster answers for the business",
+      body: "Faster responses. More time for strategic work. Less routine work sent outside.",
+      visual: "deptHours",
+      link: { label: "Discover Services as Software", href: "#how-spaarke-solves-it" },
+    },
+    {
+      label: "Response 3",
+      kicker: "New Operating Model",
+      title: "Legal operations, run as a service",
+      body: "Enterprise capabilities. Under your control.",
+      visual: "deptStructure",
+      link: { label: "Explore Managed Legal Operations", href: "/services" },
+    },
+  ] satisfies Response[],
+} satisfies ThreatResponseContent;
 
 /**
  * The model block (2026-12-03): copy from src/content/mlo (mloModel). Kept

@@ -1,35 +1,47 @@
 import { ASSUMPTIONS, compute, DEFAULT_INPUTS } from "@/components/services/estimate/model";
+import { computeDept, DEPT_ASSUMPTIONS, DEPT_DEFAULT_INPUTS } from "@/components/services/estimate/dept-model";
 import { money, num, pct } from "@/components/services/estimate/format";
 import type { ResponseVisual } from "@/content/home/r2";
 
 /**
  * The visuals in the three response cards, after the owner's mockups
- * (2026-12-09). Every figure is computed from the MSO value estimate for the
- * typical firm, the same model as the financial card and the estimate itself,
- * so they never disagree. The captions say what the figures are: illustrative,
- * not measured results.
+ * (2026-12-09). Every figure is computed from the MSO value estimates, for the
+ * typical firm (law firm view) or the typical department (corporate view), the
+ * same models as the financial card and the estimates themselves, so they never
+ * disagree. The captions say what the figures are: illustrative, not measured
+ * results.
  */
 
 const m = compute(DEFAULT_INPUTS);
+const d = computeDept(DEPT_DEFAULT_INPUTS);
 const BLUE = "#3d63c4";
 const DEEP = "#2f55b8";
 const CAPTION = "text-fg-mid text-[14px] leading-relaxed";
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 const word = (n: number) => WORDS[n] ?? String(n);
 /** Whole millions without decimals ("$9M"), as on the financial card. */
-const revenue = m.revenue % 1e6 === 0 ? `$${m.revenue / 1e6}M` : money(m.revenue);
+const whole = (v: number) => (v % 1e6 === 0 ? `$${v / 1e6}M` : money(v));
+const FIRM = `${word(DEFAULT_INPUTS.partners)}-partner, ${whole(m.revenue)} firm`;
+const DEPT = `department: ${DEPT_DEFAULT_INPUTS.lawyers} lawyers, ${DEPT_DEFAULT_INPUTS.staff} support staff, ${whole(d.budget)} budget`;
 
-/** Response 1: profit per equity partner, today and with Spaarke. */
-function Margin() {
-  const gain = (m.ppp2 + -m.ppp) / m.ppp;
+/** Responses 1: a figure today and with Spaarke, then the change. */
+function BeforeAfter(p: {
+  label: string;
+  before: string;
+  after: string;
+  change: string;
+  headline: string;
+  sub: string;
+  caption: string;
+}) {
   return (
     <figure className="m-0">
-      <p className="font-mono-display text-fg-mid text-[12px] uppercase tracking-[0.14em]">
-        Annual profit per equity partner
-      </p>
+      <p className="font-mono-display text-fg-mid text-[12px] uppercase tracking-[0.14em]">{p.label}</p>
       <div className="mt-4 flex items-center justify-between gap-4">
         <div>
-          <p className="font-display text-fg-mid text-[28px] font-semibold @sm:text-[34px] leading-none tabular-nums">{money(m.ppp)}</p>
+          <p className="font-display text-fg-mid text-[28px] font-semibold leading-none tabular-nums @sm:text-[34px]">
+            {p.before}
+          </p>
           <p className="text-fg-mid mt-2 text-[15px]">Today</p>
         </div>
         <span aria-hidden="true" className="text-[32px] leading-none" style={{ color: BLUE }}>
@@ -37,25 +49,22 @@ function Margin() {
         </span>
         <div className="text-right">
           <p className="font-display text-[28px] font-semibold leading-none tabular-nums @sm:text-[34px]" style={{ color: DEEP }}>
-            {money(m.ppp2)}
+            {p.after}
           </p>
           <p className="text-fg-mid mt-2 text-[15px]">With Spaarke</p>
         </div>
       </div>
       <hr className="border-line-strong my-5" />
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <p className="font-display text-[48px] font-medium @sm:text-[56px] leading-none tracking-[-0.03em]" style={{ color: DEEP }}>
-          +{pct(gain, 1)}
+        <p className="font-display text-[48px] font-medium leading-none tracking-[-0.03em] @sm:text-[56px]" style={{ color: DEEP }}>
+          {p.change}
         </p>
         <div>
-          <p className="text-fg text-[17px] font-semibold">More profit. Same revenue.</p>
-          <p className="text-fg-mid mt-1 text-[15px]">{money(m.feeSaving)} in modeled annual firm savings.</p>
+          <p className="text-fg text-[17px] font-semibold">{p.headline}</p>
+          <p className="text-fg-mid mt-1 text-[15px]">{p.sub}</p>
         </div>
       </div>
-      <figcaption className={`${CAPTION} mt-4`}>
-        Illustrative {word(DEFAULT_INPUTS.partners)}-partner, {revenue} firm. Full-scope recurring economics before
-        transition costs.
-      </figcaption>
+      <figcaption className={`${CAPTION} mt-4`}>{p.caption}</figcaption>
     </figure>
   );
 }
@@ -87,10 +96,8 @@ function Calendar({ days }: { days: number }) {
   );
 }
 
-/** Response 2: the hours given back to each lawyer, as working weeks. */
-function Hours() {
-  const hours = m.hoursPerLawyerFreed;
-  const weeks = hours / 40;
+/** Responses 2: the hours given back to each lawyer, as working weeks. */
+function Hours({ hours, lead, text, caption }: { hours: number; lead: string; text: string; caption: string }) {
   return (
     <figure className="m-0">
       <div className="grid grid-cols-[1fr_auto] items-center gap-5">
@@ -106,24 +113,16 @@ function Hours() {
         </div>
       </div>
       <hr className="border-line-strong my-5" />
-      <p className="text-fg text-[18px] font-semibold">Over {word(Math.floor(weeks))} working weeks.</p>
-      <p className={`${CAPTION} mt-2`}>More time for clients, complex legal work and business development.</p>
-      <figcaption className={`${CAPTION} mt-3`}>
-        Illustrative {pct(ASSUMPTIONS.timeFreed)} capacity improvement on {num(ASSUMPTIONS.hoursPerLawyer)} annual
-        working hours; equivalent to {weeks} forty-hour weeks. Not a measured result.
-      </figcaption>
+      <p className="text-fg text-[18px] font-semibold">{lead}</p>
+      <p className={`${CAPTION} mt-2`}>{text}</p>
+      <figcaption className={`${CAPTION} mt-3`}>{caption}</figcaption>
     </figure>
   );
 }
 
-const SPOKES = [
-  { title: "Technology & AI", sub: "Enterprise capabilities" },
-  { title: "Investment capital", sub: "Sustained innovation" },
-  { title: "Legal engineering", sub: "Intelligent processes" },
-  { title: "Managed operations", sub: "Specialist resources" },
-];
+type Spoke = { title: string; sub: string };
 
-function Spoke({ title, sub }: { title: string; sub: string }) {
+function SpokeBox({ title, sub }: Spoke) {
   return (
     <div className="relative z-10 flex flex-col justify-center rounded-xl border-2 border-[#c9d3ec] bg-[#f1f4fc] px-3 py-4 text-center @md:py-6">
       <p className="font-display text-[16px] font-semibold leading-snug @md:text-[18px]" style={{ color: DEEP }}>
@@ -134,7 +133,7 @@ function Spoke({ title, sub }: { title: string; sub: string }) {
   );
 }
 
-function Hub() {
+function Hub({ title, lines }: { title: string; lines: string[] }) {
   return (
     <div className="relative z-20 flex size-[150px] items-center justify-center rounded-full @md:size-[166px]">
       <span aria-hidden="true" className="absolute -inset-2.5 rounded-full border-2 border-dashed border-[#9fb1e0]" />
@@ -142,84 +141,136 @@ function Hub() {
         className="flex size-full flex-col items-center justify-center rounded-full px-4 text-center"
         style={{ background: "#3a5bb8" }}
       >
-        <span className="font-display text-[22px] font-semibold leading-tight text-white @md:text-[26px]">Your firm</span>
+        <span className="font-display text-[22px] font-semibold leading-tight text-white @md:text-[24px]">{title}</span>
         <span className="mt-1.5 text-[13px] leading-snug text-[rgba(255,255,255,0.9)] @md:text-[14px]">
-          Independent.
-          <br />
-          Lawyer-owned.
+          {lines.map((l, i) => (
+            <span key={l} className="block">
+              {i > 0 ? " " : ""}
+              {l}
+            </span>
+          ))}
         </span>
       </span>
     </div>
   );
 }
 
-/** Response 3: the firm at the center, with what it gets around it. */
-function Structure() {
+/** Responses 3: the client at the center, with what it gets around it. */
+function Structure(p: { center: string; lines: string[]; spokes: Spoke[]; footer: string; label: string }) {
   return (
-    <figure
-      className="m-0"
-      aria-label="Your firm, independent and lawyer-owned, at the center of technology and AI, investment capital, legal engineering and managed operations"
-    >
-      {/* Narrow panels: the firm, then the four around it in a grid. */}
+    <figure className="m-0" aria-label={p.label}>
+      {/* Narrow panels: the center, then the four around it in a grid. */}
       <div className="flex flex-col items-center gap-6 @md:hidden">
-        <Hub />
+        <Hub title={p.center} lines={p.lines} />
         <div className="grid w-full grid-cols-2 gap-3">
-          {SPOKES.map((s) => (
-            <Spoke key={s.title} {...s} />
+          {p.spokes.map((s) => (
+            <SpokeBox key={s.title} {...s} />
           ))}
         </div>
       </div>
-      {/* Wide panels: the four at the corners, the firm in the middle, joined by lines. */}
+      {/* Wide panels: the four at the corners, the center in the middle, joined by lines. */}
       <div className="relative hidden grid-cols-[1fr_0.3fr_1fr] grid-rows-[auto_190px_auto] @md:grid">
-        <svg
-          aria-hidden="true"
-          className="absolute inset-0 h-full w-full"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="none"
-        >
+        <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
           {[
             [30, 18],
             [70, 18],
             [30, 82],
             [70, 82],
           ].map(([x, y]) => (
-            <line
-              key={`${x}-${y}`}
-              x1="50"
-              y1="50"
-              x2={x}
-              y2={y}
-              stroke="#9fb1e0"
-              strokeWidth="2"
-              vectorEffect="non-scaling-stroke"
-            />
+            <line key={`${x}-${y}`} x1="50" y1="50" x2={x} y2={y} stroke="#9fb1e0" strokeWidth="2" vectorEffect="non-scaling-stroke" />
           ))}
         </svg>
-        <div className="col-start-1 row-start-1 grid">
-          <Spoke {...SPOKES[0]} />
-        </div>
-        <div className="col-start-3 row-start-1 grid">
-          <Spoke {...SPOKES[1]} />
-        </div>
-        <div className="col-start-1 row-start-3 grid">
-          <Spoke {...SPOKES[2]} />
-        </div>
-        <div className="col-start-3 row-start-3 grid">
-          <Spoke {...SPOKES[3]} />
-        </div>
+        {p.spokes.map((s, i) => (
+          <div key={s.title} className={`grid ${CORNER[i]}`}>
+            <SpokeBox {...s} />
+          </div>
+        ))}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <Hub />
+          <Hub title={p.center} lines={p.lines} />
         </div>
       </div>
-      <figcaption className="text-fg mt-6 text-center text-[15px] font-semibold">
-        Enterprise capabilities. Independent ownership.
-      </figcaption>
+      <figcaption className="text-fg mt-6 text-center text-[15px] font-semibold">{p.footer}</figcaption>
     </figure>
   );
 }
 
+const CORNER = ["col-start-1 row-start-1", "col-start-3 row-start-1", "col-start-1 row-start-3", "col-start-3 row-start-3"];
+
+const weeks = (hours: number) => hours / 40;
+
 export function ResponseVisualFor({ visual }: { visual: ResponseVisual }) {
-  if (visual === "margin") return <Margin />;
-  if (visual === "hours") return <Hours />;
-  return <Structure />;
+  switch (visual) {
+    case "margin":
+      return (
+        <BeforeAfter
+          label="Annual profit per equity partner"
+          before={money(m.ppp)}
+          after={money(m.ppp2)}
+          change={`+${pct((m.ppp2 + -m.ppp) / m.ppp, 1)}`}
+          headline="More profit. Same revenue."
+          sub={`${money(m.feeSaving)} in modeled annual firm savings.`}
+          caption={`Illustrative ${FIRM}. Full-scope recurring economics before transition costs.`}
+        />
+      );
+    case "deptCost":
+      return (
+        <BeforeAfter
+          label="Annual cost of the operations that move"
+          before={money(d.scope)}
+          after={money(d.fee)}
+          change={`−${pct(d.feeDiscount)}`}
+          headline="Lower cost for the same work."
+          sub={`${money(d.feeSaving)} a year; ${money(d.fiveYearSaving)} over five years.`}
+          caption={`Illustrative ${DEPT}. Operations and support spend that moves to Spaarke, before transition costs.`}
+        />
+      );
+    case "hours":
+      return (
+        <Hours
+          hours={m.hoursPerLawyerFreed}
+          lead={`Over ${word(Math.floor(weeks(m.hoursPerLawyerFreed)))} working weeks.`}
+          text="More time for clients, complex legal work and business development."
+          caption={`Illustrative ${pct(ASSUMPTIONS.timeFreed)} capacity improvement on ${num(ASSUMPTIONS.hoursPerLawyer)} annual working hours; equivalent to ${weeks(m.hoursPerLawyerFreed)} forty-hour weeks. Not a measured result.`}
+        />
+      );
+    case "deptHours":
+      return (
+        <Hours
+          hours={d.hoursPerLawyerFreed}
+          lead={`${num(d.hoursFreed)} hours across a ${DEPT_DEFAULT_INPUTS.lawyers}-lawyer team.`}
+          text={`Optional upside: about ${money(d.upsideSaving)} a year of routine outside counsel work brought in-house or handled at lower cost. An assumption, not a result.`}
+          caption={`Illustrative ${pct(DEPT_ASSUMPTIONS.timeFreed)} capacity improvement on ${num(DEPT_ASSUMPTIONS.hoursPerLawyer)} annual working hours; equivalent to ${weeks(d.hoursPerLawyerFreed)} forty-hour weeks per lawyer. Not a measured result.`}
+        />
+      );
+    case "structure":
+      return (
+        <Structure
+          center="Your firm"
+          lines={["Independent.", "Lawyer-owned."]}
+          spokes={[
+            { title: "Technology & AI", sub: "Enterprise capabilities" },
+            { title: "Investment capital", sub: "Sustained innovation" },
+            { title: "Legal engineering", sub: "Intelligent processes" },
+            { title: "Managed operations", sub: "Specialist resources" },
+          ]}
+          footer="Enterprise capabilities. Independent ownership."
+          label="Your firm, independent and lawyer-owned, at the center of technology and AI, investment capital, legal engineering and managed operations"
+        />
+      );
+    case "deptStructure":
+      return (
+        <Structure
+          center="Your legal team"
+          lines={["In control.", "Sets the rules."]}
+          spokes={[
+            { title: "Technology & AI", sub: "Enterprise capabilities" },
+            { title: "Measurement", sub: "Visible value" },
+            { title: "Legal engineering", sub: "Intelligent processes" },
+            { title: "Managed operations", sub: "Specialist resources" },
+          ]}
+          footer="Enterprise capabilities. Your rules."
+          label="Your legal team, in control and setting the rules, at the center of technology and AI, measurement, legal engineering and managed operations"
+        />
+      );
+  }
 }

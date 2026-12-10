@@ -18,6 +18,8 @@ import {
   homeHeroMedia,
   model,
   network,
+  threatResponse,
+  threatResponseCorporate,
   whatIsSpaarke,
   writing,
   type Source,
@@ -111,14 +113,6 @@ function ArrowLink({ href, children, className }: { href: string; children: Reac
         →
       </span>
     </Link>
-  );
-}
-
-function Check({ color }: { color: string }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-[3px] shrink-0">
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
   );
 }
 
@@ -219,28 +213,10 @@ export function WhatIsSpaarke() {
   return (
     <Band id={whatIsSpaarke.id} tone="light" className="scroll-mt-20 !bg-white">
       <Shell>
-        {/* Law firm view: threat and response (owner, 2026-12-08). Corporate keeps the summary. */}
-        {audience === "firm" ? (
-          <Flip>
-            <ThreatResponse />
-          </Flip>
-        ) : (
-          <>
-            <SectionHead
-              eyebrow={whatIsSpaarke.eyebrow}
-              title={<Flip as="span">{whatIsSpaarke.title[audience]}</Flip>}
-              intro={<Flip as="span">{whatIsSpaarke.body[audience]}</Flip>}
-            />
-            <Flip as="ul" className="mt-12 grid grid-cols-1 gap-5 md:grid-cols-3">
-              {whatIsSpaarke.values[audience].map((v) => (
-                <li key={v} className="flex gap-3 rounded-2xl border border-[rgba(80,120,220,0.35)] bg-[#edf1fb] p-6">
-                  <Check color={BLUE} />
-                  <span className="text-fg text-[16px] font-medium leading-relaxed">{v}</span>
-                </li>
-              ))}
-            </Flip>
-          </>
-        )}
+        {/* Threat and response in both views (law firm 2026-12-08, corporate 2026-12-09). */}
+        <Flip>
+          <ThreatResponse content={audience === "firm" ? threatResponse : threatResponseCorporate} />
+        </Flip>
       </Shell>
     </Band>
   );
