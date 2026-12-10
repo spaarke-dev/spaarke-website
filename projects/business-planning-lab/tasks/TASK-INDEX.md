@@ -17,7 +17,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 |---|---|---|---|
 | [044](044-network-provider.md) | Network operating provider | 041, 043 | done |
 | [045](045-workforce-and-central-budget.md) | Workforce and central budget | 043 | done |
-| [046](046-working-capital-capex-tax.md) | Working capital, capex and tax | 043 | not-started |
+| [046](046-working-capital-capex-tax.md) | Working capital, capex and tax | 043 | done |
 | [047](047-financing-and-equity.md) | Financing and book equity | 043 | not-started |
 
 ## Stage C: Statements and funding

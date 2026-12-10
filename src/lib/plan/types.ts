@@ -353,7 +353,6 @@ export type ScheduleId =
   | "operating"
   | "workforce"
   | "expenses"
-  | "launch"
   | "workingCapital"
   | "capex"
   | "tax"
@@ -385,9 +384,19 @@ export type PlanningWarning = {
 
 export type ScheduleResult = {
   schedule: ScheduleId;
-  /** Flow lines posted to P&L and cash-flow accounts. */
+  /**
+   * Flow lines posted to P&L and cash-flow accounts, as positive amounts in
+   * the account's direction: a cost or a cash outflow is positive on an
+   * account whose sign is -1. A negative value reverses it (a release of
+   * working capital on cf.launch, a tax benefit on pl.tax).
+   */
   lines: ScheduleLine[];
-  /** Closing balances by month for balance-sheet accounts this schedule owns. */
+  /**
+   * Closing balances by month for the balance-sheet accounts this schedule
+   * owns, opening balances included: each opening balance belongs to the
+   * schedule that moves it. Cash and retained earnings are the statement
+   * engine's; it adds nothing else, so nothing is plugged.
+   */
   balances: ScheduleLine[];
   warnings: PlanningWarning[];
   /** Point-in-time counts such as headcount and FTE; summed nowhere, the last month of a period is its value. */
@@ -436,7 +445,6 @@ export const SCHEDULE_ORDER: readonly ScheduleId[] = [
   "operating",
   "workforce",
   "expenses",
-  "launch",
   "capex",
   "financing",
   "workingCapital",
