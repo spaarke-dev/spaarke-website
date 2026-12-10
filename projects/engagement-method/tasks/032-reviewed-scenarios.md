@@ -45,3 +45,14 @@ Your saved scenarios (Open, Compare, Rename, Delete) and Spaarke's cases
 open one and save it under a new name; Share beside the model's title
 shares the scenario in the lab.
 
+Second revision (Ralph, 2026-12-09): `ScenarioSave.tsx` became
+`ScenarioMenus.tsx`, two buttons. Presets (left of Save) lists Spaarke's
+presets (Standard, which was Base, then Conservative and Accelerated) and
+the investor's saved scenarios, each with a pencil to rename and a bin to
+delete; choosing one puts it in the lab. The preset buttons above the
+assumptions are gone from the workspace (`presetPills={false}`). Save holds
+only a name and Save; the name of a saved scenario updates it. Compare is
+dropped. Opening a preset whose changes the model on screen does not use
+shows a note linking to the models that do change (the presets move
+launches, margins, budgets and funding, so Member economics never moves).
+

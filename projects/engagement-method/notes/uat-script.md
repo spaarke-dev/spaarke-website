@@ -56,7 +56,7 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    at the lower right. Back on the Overview, the pane opens. No "Use your own
    AI" link.
 6a. Guided walkthrough (task 035): from the Overview, "Try the Scenario Lab"
-   opens it. Pick a starting point (Conservative, Base or Accelerated, the
+   opens it. Pick a starting point (Conservative, Standard or Accelerated, the
    deck's appendix cases), then answer the nine
    questions: each explains its assumption, starts at a default, and shows its
    effect before and now. Set member firms by Year 5 to 250. Try Back, Keep the
@@ -64,15 +64,19 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    your scenario; the lab then shows the same figures. Leave part way: Stay,
    Discard and leave, or Keep what I've set. Read every question's text: it is
    for your approval.
-6b. Save, beside "Saved" at the top of the lab (task 032): it opens one
-   panel. Name the scenario "Our base" and Save; it shows under Your saved
-   scenarios, marked In the lab. Change an assumption, open Save again:
-   "Save changes to Our base" is at the top; use it. Rename it, then delete
-   it (it asks first). Save five and the name field says to delete one
-   first. Under Spaarke's cases, open Conservative, then Compare it with
-   Accelerated. Share (beside the model's title) puts the lab's scenario
-   under Shared in your workspace. On your phone (step 14), your saved
-   scenarios are there.
+6b. Presets and Save, beside "Saved" at the top of the lab (task 032).
+   Presets lists Spaarke's presets (Standard, Conservative, Accelerated)
+   and then your own scenarios, with a check beside the one in the lab. On
+   Member economics, choose Conservative: a note says Member economics does
+   not use the assumptions it changes and offers Five-year network, 24-month
+   funding and Firm-MSO economics; 24-month funding shows the new figures.
+   Save holds only a name and Save: name it "Our base" and Save; it is now
+   under Presets. Change an assumption, open Save (the name is filled in)
+   and Save again: it updates "Our base". Under Presets, rename it with the
+   pencil, then delete it with the bin (it asks first). With five saved, a
+   new name is refused; an existing name still updates it. Share (beside
+   the model's title) puts the lab's scenario under Shared in your
+   workspace. On your phone (step 14), your saved scenarios are there.
 7. Investment Fit: the first question asks which aspects interest you
    ("Still exploring" and "Not a current area of focus" clear the others).
    Answer three questions, leave, come back: it resumes. Finish: "Our

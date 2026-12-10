@@ -341,7 +341,7 @@ export type Approach = "conservative" | "base" | "accelerated";
 /** An approved starting point (the Walkthrough's approaches) against the investor's scenario. */
 export function approachCase(approach: Approach, current: InvestorInputs, plan: InvestorInputs, presets: { id: string; inputs: Partial<InvestorInputs> }[] = []): WhatIfOutcome {
   const preset = approach === "base" ? { inputs: {} } : presets.find((p) => p.id === approach);
-  if (!preset) return { ok: false, reason: `Spaarke has not published a ${approach} case yet. The Base case is the plan; the Guided walkthrough will offer the others once they are set.` };
+  if (!preset) return { ok: false, reason: `Spaarke has not published a ${approach} case yet. The Standard case is the plan; the Guided walkthrough will offer the others once they are set.` };
   const next = { ...plan, ...preset.inputs };
   const keys: FigureKey[] = ["firms5", "revenue5", "operating5", "financing", "fee"];
   const before = readFigures(keys, current);

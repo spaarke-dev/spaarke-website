@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 import { isMarketConfigured } from "@/lib/market/tables";
 import {
@@ -134,8 +133,27 @@ const ENGAGEMENT_COLUMNS: Column<DashEngagement>[] = [
   },
 ];
 
-async function Summary({ data }: { data: Dashboard }) {
-  const text = await writeSummary(summaryFacts(data));
+/**
+ * The summary is awaited with the rest of the page, never streamed: Azure
+ * Static Web Apps' Next.js hosting answers a streamed page with "Backend call
+ * failure" (Ralph saw it, 2026-12-09). It waits at most eight seconds, then
+ * the page shows the counts alone.
+ */
+const SUMMARY_WAIT_MS = 8_000;
+
+async function summaryText(data: Dashboard): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), SUMMARY_WAIT_MS);
+  });
+  try {
+    return await Promise.race([writeSummary(summaryFacts(data)), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function Summary({ text }: { text: string | null }) {
   if (!text) return <p className="text-sm text-fg-mid">The summary is not available right now; the counts below are current.</p>;
   return <p className="text-[15px] leading-relaxed">{text}</p>;
 }
@@ -161,6 +179,7 @@ export default async function EngagementDashboard({ searchParams }: { searchPara
   const sort: SortKey = sortParam && sortParam in SORTS ? (sortParam as SortKey) : "recent";
   const since = await lookWindow(access.principal.userId);
   const data = await loadDashboard(access.principal.roles, since);
+  const summary = await summaryText(data);
   const rows = sortRows(data.engagements, sort);
   const a = data.activity;
 
@@ -176,9 +195,7 @@ export default async function EngagementDashboard({ searchParams }: { searchPara
           What changed
         </h2>
         <div className="mt-2">
-          <Suspense fallback={<p className="text-sm text-fg-mid">Writing the summary…</p>}>
-            <Summary data={data} />
-          </Suspense>
+          <Summary text={summary} />
         </div>
       </section>
 

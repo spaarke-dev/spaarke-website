@@ -5,9 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { InvestorLab, type InvestorPreset } from "@/components/scenario/investor/InvestorLab";
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
-import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
+import { INVESTOR_VIEW_IDS, investorViews } from "@/components/scenario/investor/views";
 import { clearViewDetail, setViewDetail } from "./view-detail";
-import { ScenarioSave } from "./ScenarioSave";
+import { ScenarioMenus } from "./ScenarioMenus";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { Snapshot } from "@/lib/scenario/types";
 
@@ -107,6 +107,8 @@ export function InvestorLabWorkspace({
   // and reported to the assistant by its id only (EM FR-28).
   const asked = useSearchParams().get("view");
   const [labView, setLabView] = useState<string>(INVESTOR_VIEW_IDS[0]);
+  // After a preset or saved scenario is opened: the models its changes reach.
+  const [openedNote, setOpenedNote] = useState<{ name: string; views: string[] } | null>(null);
   useEffect(() => {
     if (asked && (INVESTOR_VIEW_IDS as readonly string[]).includes(asked)) setLabView(asked);
   }, [asked]);
@@ -239,6 +241,25 @@ export function InvestorLabWorkspace({
     }
   };
 
+  /**
+   * Opens a preset or saved scenario. A preset changes only some assumptions
+   * (the presets move launches, margins, budgets and funding), so when the
+   * model on screen uses none of them its figures do not move; the note says
+   * so and links to the models that do change (Ralph, 2026-12-09).
+   */
+  const openScenario = (next: InvestorInputs, name: string) => {
+    const keys = (Object.keys(next) as (keyof InvestorInputs)[]).filter((k) => next[k] !== value[k]);
+    const views = investorViews.filter((v) => v.fields.some((f) => keys.includes(f.key))).map((v) => v.id);
+    change(next);
+    setOpenedNote({ name, views });
+  };
+  const pickView = (id: string) => {
+    setLabView(id);
+    setOpenedNote(null);
+  };
+  const unaffected = openedNote !== null && !openedNote.views.includes(labView);
+  const viewTitle = (id: string) => investorViews.find((v) => v.id === id)?.title ?? id;
+
   const open = (s: Shared) => {
     if (!s.openInputs) return;
     change(s.openInputs);
@@ -269,7 +290,7 @@ export function InvestorLabWorkspace({
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
             <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
             {/* Save keeps a named version; the working scenario saves as you go (Ralph, 2026-12-09). */}
-            <ScenarioSave value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={change} />
+            <ScenarioMenus value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />
         {save === "conflict" && (
           <button
             type="button"
@@ -283,6 +304,39 @@ export function InvestorLabWorkspace({
         </div>
         <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
       </header>
+
+      {unaffected && openedNote && (
+        <div role="status" className="border-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
+          <p className="min-w-0 flex-1 text-[15px]">
+            {openedNote.views.length === 0 ? (
+              <>&ldquo;{openedNote.name}&rdquo; is in the lab. It matches what was already there, so nothing changed.</>
+            ) : (
+              <>
+                &ldquo;{openedNote.name}&rdquo; is in the lab. It changes assumptions that {viewTitle(labView)} does not use, so these figures stay the same. See the
+                difference in:
+              </>
+            )}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(["network", "funding", "maturity", "budget"] as const)
+              .filter((v) => openedNote.views.includes(v))
+              .slice(0, 3)
+              .map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => pickView(v)}
+                  className="min-h-10 rounded-full border border-black bg-white px-4 text-[14px] font-medium hover:bg-black hover:text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+                >
+                  {viewTitle(v)}
+                </button>
+              ))}
+            <button type="button" onClick={() => setOpenedNote(null)} className="text-fg-mid min-h-10 px-2 text-[14px] underline">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {(review || heldNote) && (
         <div role="status" className="border-line flex flex-wrap items-center gap-3 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
@@ -313,10 +367,11 @@ export function InvestorLabWorkspace({
         status={status}
         disclosure={disclosure}
         presets={presets}
+        presetPills={false}
         reference={reference}
         startGuided={startGuided}
         view={labView}
-        onViewChange={setLabView}
+        onViewChange={pickView}
         onShareRequest={(s) => {
           setShareNote("");
           setPendingName(null);

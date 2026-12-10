@@ -63,7 +63,7 @@ export function Walkthrough({
   onUse,
   onClose,
 }: {
-  /** The approved set: the Base approach and the plan the central budget is measured against. */
+  /** The approved set: the Standard approach and the plan the central budget is measured against. */
   baseline: InvestorInputs;
   /** The set's presets; `conservative` and `accelerated` are the other approaches. */
   presets?: WalkthroughPreset[];

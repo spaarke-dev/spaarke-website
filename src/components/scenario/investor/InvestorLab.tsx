@@ -67,6 +67,8 @@ export type InvestorLabProps = {
   onViewChange?: (id: string) => void;
   /** Approved presets from the assumption set, applied over the baseline. Hidden when absent. */
   presets?: InvestorPreset[];
+  /** Show the presets as buttons above the assumptions. Off where a Presets menu holds them. */
+  presetPills?: boolean;
   /** Reference staffing and indirect lines for the central budget view. Hidden when absent. */
   reference?: InvestorReference;
   /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
@@ -88,6 +90,7 @@ export function InvestorLab({
   view: controlledView,
   onViewChange,
   presets,
+  presetPills = true,
   reference,
   startGuided = false,
 }: InvestorLabProps) {
@@ -222,7 +225,7 @@ export function InvestorLab({
           }
         />
       )}
-      {!readOnly && presets && presets.length > 0 && (
+      {!readOnly && presetPills && presets && presets.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <span className="text-fg-mid mr-1 text-[13px] font-medium">{investorCopy.presets}</span>
           {presets.map((p) => (
