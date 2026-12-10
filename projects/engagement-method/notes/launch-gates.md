@@ -22,14 +22,17 @@ Ralph's step or decision; none is a code change.
 5. **Fit texts and rules.** The drafted fit score rules and texts are in use
    for testing (Ralph, 2026-12-08). Review them at
    `/admin/campaigns/<short name>/fit-rules` before invitations go out.
-6. **Privacy policy.** Read the updated investor sections of `/privacy`
+6. **Privacy policy.** Live since the 2026-12-10 merge. Read the updated investor sections of `/privacy`
    (device records, fit answers and score, the Scenario Lab, diligence
    records, the assistant's view context). It goes live with the Phase 1
    merge.
 7. **UAT key rotated.** Click New key on the UAT member after deploy (FR-09).
 8. **UAT passed.** Ralph walks the UAT script (`notes/uat-script.md`) on the
    preview.
-9. **Merge.** PR 296 merges to main on Ralph's say-so only.
+9. **Merge.** Done: PR 296 merged to main on 2026-12-10 at Ralph's say-so
+   (merge commit 76740a0), after the preview was rebuilt with main's standalone
+   build (PR 281). Invitations stay held until the other gates close. Later
+   changes go in a new PR from `feat/engagement-method`.
 10. **Material reviewed.** On 2026-12-09, at Ralph's request, Claude wrote and
     approved every material section on `inv-1` (tagline, At a glance, overview,
     bio, raise memo, deck text, Q&A, disclaimer, suggested questions, share
