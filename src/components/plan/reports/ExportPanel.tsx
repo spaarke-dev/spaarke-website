@@ -69,6 +69,17 @@ export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { p
           </a>
         </div>
       ) : null}
+      {catalogue ? (
+        <div className={`${card} flex flex-wrap items-center justify-between gap-3 p-4`}>
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-medium">Printable report (PDF)</h3>
+            <p className="mt-1 text-[13px] text-fg-mid">The executive and financial report: annual statements first, then each month by year. Opens in a new tab; save it as PDF from the print dialog.</p>
+          </div>
+          <a className={`${pill} ${pillOff} min-h-9 px-3.5 text-[13px]`} href={`/admin/plan/${encodeURIComponent(planId)}/report?${query}`} target="_blank" rel="noopener">
+            Open printable report
+          </a>
+        </div>
+      ) : null}
       {error ? <ErrorAlert message="The reports are not available" hint={error} /> : null}
       {!catalogue && !error ? <p className="text-sm text-fg-mid">Preparing the reports…</p> : null}
       {catalogue ? (
@@ -95,7 +106,7 @@ export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { p
           ))}
         </div>
       ) : null}
-      <p className="text-[13px] text-fg-mid">Every export is recorded by plan, version, table and input hash. The printed report follows in a later release.</p>
+      <p className="text-[13px] text-fg-mid">Every export is recorded by plan, version, table and input hash.</p>
     </div>
   );
 }

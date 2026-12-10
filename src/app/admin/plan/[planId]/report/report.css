@@ -1,0 +1,64 @@
+/*
+ * The plan report's print stylesheet (BP-01 task 058). Every rule is scoped
+ * to a page that holds #plan-report, so loading it elsewhere changes nothing.
+ * In print, every sibling along the report's ancestor chain is hidden (the
+ * site header and footer, the admin navigation, the notification bar), the
+ * report prints on its own landscape pages, and no table row, small table
+ * or table title is split across a page.
+ */
+@page plan-report {
+  size: letter landscape;
+  margin: 12mm 12mm 14mm;
+}
+
+#plan-report table {
+  border-collapse: collapse;
+  width: 100%;
+}
+#plan-report thead {
+  display: table-header-group;
+}
+#plan-report tr,
+#plan-report .keep {
+  break-inside: avoid;
+}
+#plan-report h2,
+#plan-report h3 {
+  break-after: avoid;
+}
+
+@media print {
+  :is(body, main, div, section):has(#plan-report) > *:not(:has(#plan-report)):not(#plan-report) {
+    display: none !important;
+  }
+  :is(main, div):has(#plan-report) {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+  body:has(#plan-report) {
+    background: #fff !important;
+  }
+  #plan-report {
+    page: plan-report;
+    font-size: 8pt;
+    color: #000;
+  }
+  #plan-report .no-print {
+    display: none !important;
+  }
+  #plan-report .section {
+    break-before: page;
+  }
+  #plan-report .section:first-of-type {
+    break-before: auto;
+  }
+  #plan-report th,
+  #plan-report td {
+    padding: 1.5pt 3pt;
+  }
+  #plan-report .wrap {
+    overflow: visible !important;
+  }
+}

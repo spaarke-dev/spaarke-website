@@ -1,7 +1,7 @@
 # Task 058: PDF report
 
 **Phase:** 4E - Reports and governance
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 days
 **Dependencies:** 056
 **Tags:** nextjs, typescript
@@ -19,14 +19,24 @@ A printable executive and financial report (FR-58).
 
 ## Expected Outputs
 
-- `src/app/admin/plan/[id]/report/page.tsx`
-- a print stylesheet
+- `src/app/admin/plan/[planId]/report/page.tsx` (the folder is `[planId]`, like the plan page)
+- `src/app/admin/plan/[planId]/report/report.css`, the print stylesheet
+- `src/app/admin/plan/[planId]/report/PrintButton.tsx`
+- `src/lib/plan/print.ts` and `print.test.ts`: the report's sections, read from the report catalog
 
 ## Acceptance Criteria
 
-- [ ] Every page inspected; no cut tables.
-- [ ] Figures equal the result object.
+- [x] Every page inspected; no cut tables.
+- [x] Figures equal the result object.
 
 ## Notes
 
 Spec: `projects/business-planning-lab/spec.md`. No plan figures, salaries or reference values in git, logs or telemetry; the synthetic fixture only in tests.
+
+## Outcome (2026-12-10)
+
+- The page takes `?version=N&scenario=id`, recalculates through `loadResultSet` and renders tables from `buildReports`, so the figures are the result object's; `print.test.ts` checks the annual and monthly statement figures and the cash by month against `calculatePlan`.
+- Order: executive summary, annual statements, funding, scenario comparison and bridges, assumptions register, checks and approval, then the monthly sections (each statement and cash by month, one 12-month table per year with the year's total).
+- Print: letter landscape; the site header, footer, notification bar and admin navigation are hidden; each section starts a page; rows never split; tables of 30 rows or fewer stay whole, longer ones break between rows and repeat their header.
+- Inspected all 31 pages of a headless Chrome print of a synthetic plan: no cut tables.
+- Linked from the Export panel ("Open printable report", new tab). Non-admins get the admin refusal; admin without the investor role, an unknown plan or version, or a bad scenario get a 404.
