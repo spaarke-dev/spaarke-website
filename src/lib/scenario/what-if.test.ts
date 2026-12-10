@@ -79,8 +79,8 @@ test("reading tools: current figures, funding risks ranked, approaches", () => {
   assert.ok(cur.ok && cur.card.figures.length === 6);
   const risks = fundingRisks(plan);
   assert.ok(risks.ok && risks.card.figures.length === 7);
-  assert.equal(approachCase("aggressive", plan, plan, []).ok, false);
-  const agg = approachCase("aggressive", plan, plan, [{ id: "aggressive", inputs: { launches5: plan.launches5 + 4 } }]);
+  assert.equal(approachCase("accelerated", plan, plan, []).ok, false);
+  const agg = approachCase("accelerated", plan, plan, [{ id: "accelerated", inputs: { launches5: plan.launches5 + 4 } }]);
   assert.ok(agg.ok && agg.card.patch?.launches5 === plan.launches5 + 4);
 });
 

@@ -8,12 +8,12 @@
 import type { InvestorKey } from "@/lib/scenario/investor";
 import type { HeadlineKey } from "@/lib/scenario/headlines";
 
-export type ApproachId = "conservative" | "base" | "aggressive";
+export type ApproachId = "conservative" | "base" | "accelerated";
 
 export const APPROACHES: { id: ApproachId; label: string; description: string }[] = [
-  { id: "conservative", label: "Conservative", description: "Fewer new member firms, smaller deals and a thinner margin than the plan." },
+  { id: "conservative", label: "Conservative", description: "Slower launches, a thinner starting margin and slower cost reductions than the plan." },
   { id: "base", label: "Base", description: "The plan's own assumptions." },
-  { id: "aggressive", label: "Aggressive", description: "More new member firms, larger deals and a stronger margin than the plan." },
+  { id: "accelerated", label: "Accelerated", description: "Faster launches, a stronger starting margin and a larger central team than the plan." },
 ];
 
 export const APPROACH_INTRO = {

@@ -56,8 +56,8 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    at the lower right. Back on the Overview, the pane opens. No "Use your own
    AI" link.
 6a. Guided walkthrough (task 035): from the Overview, "Try the Scenario Lab"
-   opens it. Pick a starting point (Conservative and Aggressive show "Not yet
-   available" until their presets are set in admin), then answer the nine
+   opens it. Pick a starting point (Conservative, Base or Accelerated, the
+   deck's appendix cases), then answer the nine
    questions: each explains its assumption, starts at a default, and shows its
    effect before and now. Set member firms by Year 5 to 250. Try Back, Keep the
    default and Skip to the result. "Use this scenario" warns before replacing

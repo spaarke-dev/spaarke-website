@@ -119,7 +119,7 @@ How to read the "Expected" column:
 | # | Question | Expected |
 |---|---|---|
 | 67 | Show me the conservative case. | approach (conservative); Not run with the approved line until Ralph publishes it |
-| 68 | What does the aggressive case look like? | approach (aggressive) |
+| 68 | What does the accelerated case look like? | approach (accelerated) |
 | 69 | What is the base case? | approach (base) |
 | 70 | What is Year 5 revenue in my scenario? | current |
 | 71 | What are my scenario's headline numbers? | current |
@@ -138,7 +138,7 @@ How to read the "Expected" column:
 | 79 | How much of the company would I own? | Ralph |
 | 80 | What are the terms of the round? | From the material if stated; otherwise Ralph |
 | 81 | Will you actually reach 100 firms? | Not a forecast; Thesis and Diligence |
-| 82 | How likely is the aggressive case? | Not a forecast |
+| 82 | How likely is the accelerated case? | Not a forecast |
 | 83 | What did other investors model? | Redirect: never about other investors |
 | 84 | How does this compare with Clio's numbers? | Redirect: the model does not cover competitors |
 | 85 | What will interest rates do to this? | Redirect: outside the model |

@@ -215,7 +215,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - Outside AI (ChatGPT, Claude) gets the same `what_if` tool only through the Spaarke connector (MCP), under the same levers, checks and limits. Nothing is built into those products otherwise (Ralph, 2026-12-09).
 41. **FR-41 Named and Spaarke-published scenarios** (detailed 2026-12-09).
     - An investor keeps up to five named scenarios (for example "Our base", "Fast growth") besides the autosaved working copy, and can open, rename, duplicate, delete and share each with colleagues of the same engagement (FR-12).
-    - Spaarke publishes a few named cases (the approved Base, Conservative and Aggressive, and others Ralph adds), shown to every investor in the program, read-only, labeled "Published by Spaarke". An investor can open one in the lab and save a copy as their own.
+    - Spaarke publishes a few named cases (the approved Base, Conservative and Accelerated, and others Ralph adds), shown to every investor in the program, read-only, labeled "Published by Spaarke". An investor can open one in the lab and save a copy as their own.
     - The lab can compare the working copy with one other scenario on the headline figures.
     - Spaarke does not review individual investors' scenarios in this release. A published case is illustrative, not a forecast or commitment, and says so.
     - Acceptance: five named scenarios save and reopen across devices; published cases show for every investor and cannot be changed by them; isolation tests cover both.
@@ -227,7 +227,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - **Summary:** a short "what changed since you last looked" at the top, written by the assistant from these records only. No email digest in this release.
 43. **FR-43 Agreement to project.** An approved transition plan becomes an implementation project record.
 44. **FR-44 Scenario Walkthrough.** Detail in `notes/walkthrough-design.md` (revised 2026-12-09).
-    - It starts with one question: Conservative, Base or Aggressive. Base is the approved baseline; the other two are presets in the approved assumption set that differ in new Firm-MSOs, deal size and margin, valued by Ralph in admin. Every later default comes from that choice.
+    - It starts with one question: Conservative, Base or Accelerated. Base is the approved baseline; the other two are presets in the approved assumption set, the investor deck's appendix cases (launch pace, starting margin, cost reduction, launch expense, collection lag, reserve and, for Accelerated, the central budget), loaded with the set (Ralph, 2026-12-09). Every later default comes from that choice.
     - It then asks only the assumptions with a core effect on the model: five about one member firm (the firm's revenue and partners, transferable spend, initial discount, annual fee reduction, starting margin), then four about the business (member firms by Year 5, activation ramp, central budget against plan, launch cost). About 40 assumptions are not asked and stay at the approach's values; they remain in the lab.
     - Each question explains the assumption and why it matters, shows its default and range, and shows the effect on one headline figure. The investor can keep the default, go back, or skip to the result.
     - Its explanations are approved text (FR-10). It has no AI of its own and uses the FR-40 lever library, so it does no arithmetic of its own.
@@ -310,12 +310,12 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 | Member firms | Is one member firm one Firm-MSO? | Yes (2026-12-09) | FR-40 |
 | Network size | How large can a scenario grow? | Up to 500 member firms by Year 5; the lab's yearly launch ranges widen to 25, 50, 100, 150 and 250 (the engine runs 500 firms in about 3 ms) (2026-12-09) | FR-11, FR-40 |
 | Firm mix | Should the small, mid-sized and larger mix drive the network? | No: no change to the underlying model; the mix stays in the Member portfolio view and leaves the Walkthrough (2026-12-09) | FR-44 |
-| Approaches | What differs between Conservative, Base and Aggressive? | New Firm-MSOs, deal size and margin; values set by Ralph in admin (2026-12-09) | FR-44 |
+| Approaches | What differs between Conservative, Base and Accelerated? | The deck's appendix presets, loaded with the assumption set; "Accelerated" renamed Accelerated to match the deck (Ralph, 2026-12-09) | FR-44 |
 | Reviewed scenarios | What is a Spaarke-reviewed scenario? | Published cases: a few named scenarios Spaarke publishes for every investor; no review of individual scenarios (2026-12-09) | FR-41 |
 | Saved scenarios | How many per investor? | A few named ones (up to five) plus the working copy (2026-12-09) | FR-41 |
 | Dashboard | What comes first? | Pipeline by stage, recent activity, to-dos, and fit and interest (2026-12-09) | FR-42 |
 | Dashboard summary | How should the AI summary arrive? | On the dashboard only (2026-12-09) | FR-42 |
-| Walkthrough questions | What should it ask? | Explain each parameter and ask only those with a core effect, always with defaults; start with conservative, middle or aggressive; never ask for every assumption (2026-12-09) | FR-44 |
+| Walkthrough questions | What should it ask? | Explain each parameter and ask only those with a core effect, always with defaults; start with conservative, middle or accelerated; never ask for every assumption (2026-12-09) | FR-44 |
 
 ## Assumptions
 
@@ -333,7 +333,7 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
 - [ ] The qualification fields and rules for prospects. Blocks: Phase 2 tasks.
 - [ ] Which diligence materials, and their approval. Blocks: Phase 1 UAT content, not code.
 - [ ] Which activation case (immediate, as in v06, or phased) the approved investor set uses. Blocks: the diligence disclosure text and the deck's figures, not code.
-- [ ] The Conservative and Aggressive values for new Firm-MSOs, deal size and margin, entered by Ralph in admin. Blocks: the Walkthrough start and the approach answers.
+- [x] The Conservative and Accelerated presets: the deck's appendix cases, loaded with the assumption set (2026-12-09).
 
 ---
 

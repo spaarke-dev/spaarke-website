@@ -274,8 +274,8 @@ export function buildMcpServer(opts: {
       APPROACH_TOOL,
       {
         title: "Spaarke's published cases",
-        description: "Spaarke's published conservative, base or aggressive case, against this investor's own scenario.",
-        inputSchema: { approach: z.enum(["conservative", "base", "aggressive"]) },
+        description: "Spaarke's published conservative, base or accelerated case, against this investor's own scenario.",
+        inputSchema: { approach: z.enum(["conservative", "base", "accelerated"]) },
         annotations: READ_ONLY,
       },
       async ({ approach }) => run(APPROACH_TOOL, { approach }),

@@ -65,7 +65,7 @@ export function Walkthrough({
 }: {
   /** The approved set: the Base approach and the plan the central budget is measured against. */
   baseline: InvestorInputs;
-  /** The set's presets; `conservative` and `aggressive` are the other approaches. */
+  /** The set's presets; `conservative` and `accelerated` are the other approaches. */
   presets?: WalkthroughPreset[];
   /** The investor's working copy, to warn before replacing changes. */
   current: InvestorInputs;

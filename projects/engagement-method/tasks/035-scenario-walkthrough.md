@@ -1,15 +1,15 @@
 # Task 035: Scenario Walkthrough
 
 **Phase:** 3 - Intelligence (investor first)
-**Status:** built (2026-12-09); awaiting Ralph's text approval and the Conservative and Aggressive presets
+**Status:** built (2026-12-09); awaiting Ralph's text approval; Conservative and Accelerated presets loaded 2026-12-09
 **Estimated:** 3 to 4 days
-**Dependencies:** 030, 019; Ralph's Conservative and Aggressive presets in admin
+**Dependencies:** 030, 019; Ralph's Conservative and Accelerated presets in admin
 **Tags:** react, content, accessibility
 
 ## Goal
 
 A guided Scenario Walkthrough (FR-44, `notes/walkthrough-design.md`): one
-approach question (Conservative, Base, Aggressive), five questions about one
+approach question (Conservative, Base, Accelerated), five questions about one
 member firm, four about the business, each explained, each with a default,
 each showing its effect, ending in the investor's own scenario.
 
@@ -25,7 +25,7 @@ investor should never have to enter every assumption.
 1. Lever library (`src/lib/scenario/levers.ts`), shared with task 031:
    `network-size` and `central-budget` first, with unit tests.
 2. Presets: the assumption set's presets named `conservative` and
-   `aggressive` (Base is the baseline), differing in the yearly launches,
+   `accelerated` (Base is the baseline), differing in the yearly launches,
    the transferable spend and the initial margin. Values are Ralph's,
    entered in admin; the check fails clearly if a preset is missing.
 3. Step content (`src/components/scenario/investor/walkthrough-steps.ts`):

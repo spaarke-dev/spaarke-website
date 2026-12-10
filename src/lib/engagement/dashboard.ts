@@ -60,7 +60,7 @@ const VIEW_TYPES = new Set(["investor.overview", "investor.deck", "investor.vide
 const READING_LABELS: Record<string, string> = {
   "reading:current": "Their scenario's figures",
   "reading:risks": "What moves the financing",
-  "reading:approach": "Conservative, base or aggressive case",
+  "reading:approach": "Conservative, base or accelerated case",
 };
 
 /** A chat topic id as staff read it. Unknown ids are "Other". */

@@ -34,16 +34,16 @@ Ten questions, about five minutes. A progress line reads, for example,
 
 ## Start: the approach
 
-**"How would you like to start?"** Conservative, Base or Aggressive, each with
+**"How would you like to start?"** Conservative, Base or Accelerated, each with
 a one-line description. Base is the approved baseline. Conservative and
-Aggressive are presets in the approved assumption set (the set already holds
+Accelerated are presets in the approved assumption set (the set already holds
 up to 12 presets), so their values are Ralph's, approved in admin, and never
 in code. Every later default comes from the approach chosen here.
 
 What differs between the three approaches (Ralph, 2026-12-09): the number
 of new Firm-MSOs (the yearly launches), the deal size (the transferable spend,
 so the fee) and the margin (the initial margin). Ralph sets the Conservative
-and Aggressive values in admin; everything else is the baseline in all three.
+and Accelerated values in admin; everything else is the baseline in all three.
 
 ## Part 1: one member firm
 
@@ -99,6 +99,6 @@ text is approved, and Ask Spaarke can explain the current question if asked.
    and is not a Walkthrough question; deal size is covered by question 2.
 2. **The example firm.** Question 1 shows the approved baseline firm's
    revenue and partners, which the investor can change. No new firm profiles.
-3. **Approaches.** Conservative, Base and Aggressive differ in new
-   Firm-MSOs, deal size and margin. Ralph sets the values in admin.
+3. **Approaches.** Conservative, Base and Accelerated differ in new
+   Firm-MSOs, margin and cost path, from the deck's appendix presets (loaded 2026-12-09).
 4. **Network size.** Up to 500 member firms by Year 5.

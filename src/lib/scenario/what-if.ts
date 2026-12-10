@@ -336,7 +336,7 @@ export function fundingRisks(current: InvestorInputs): WhatIfOutcome {
   return { ok: true, card: { kind: "risks", title: "What moves the 24-month financing most", changes: [], figures: rows, view: "sensitivity" } };
 }
 
-export type Approach = "conservative" | "base" | "aggressive";
+export type Approach = "conservative" | "base" | "accelerated";
 
 /** An approved starting point (the Walkthrough's approaches) against the investor's scenario. */
 export function approachCase(approach: Approach, current: InvestorInputs, plan: InvestorInputs, presets: { id: string; inputs: Partial<InvestorInputs> }[] = []): WhatIfOutcome {

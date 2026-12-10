@@ -77,10 +77,10 @@ export function scenarioToolDefinitions() {
     },
     {
       name: APPROACH_TOOL,
-      description: "Spaarke's published conservative, base or aggressive case, against the investor's own scenario.",
+      description: "Spaarke's published conservative, base or accelerated case, against the investor's own scenario.",
       input_schema: {
         type: "object" as const,
-        properties: { approach: { type: "string", enum: ["conservative", "base", "aggressive"] } },
+        properties: { approach: { type: "string", enum: ["conservative", "base", "accelerated"] } },
         required: ["approach"],
       },
     },
@@ -128,7 +128,7 @@ export function scenarioRunner(data: ScenarioData, hooks: RunnerHooks = {}) {
     else if (name === RISKS_TOOL) out = fundingRisks(data.current);
     else if (name === APPROACH_TOOL) {
       const approach = (input as { approach?: Approach } | null)?.approach;
-      out = approach === "conservative" || approach === "base" || approach === "aggressive" ? approachCase(approach, data.current, data.plan, data.presets) : { ok: false, reason: "Choose conservative, base or aggressive." };
+      out = approach === "conservative" || approach === "base" || approach === "accelerated" ? approachCase(approach, data.current, data.plan, data.presets) : { ok: false, reason: "Choose conservative, base or accelerated." };
     } else return { content: `There is no tool called ${name}.`, isError: true };
     if (!out.ok) return { content: `Not run: ${out.reason}`, isError: true, lever };
     const patch = out.card.patch as Record<string, number> | undefined;
@@ -144,7 +144,7 @@ export function scenarioRunner(data: ScenarioData, hooks: RunnerHooks = {}) {
  */
 export const SCENARIO_INSTRUCTIONS = `## Scenario questions
 
-The investor has the Scenario Lab, Spaarke's model of the business, with their own saved scenario. You can run the model for them with four tools, and only these: ${WHAT_IF_TOOL} (one or two changes from its list of levers, on a copy of their scenario), ${CURRENT_TOOL} (their scenario's headline figures), ${RISKS_TOOL} (what moves the 24-month financing most) and ${APPROACH_TOOL} (Spaarke's conservative, base or aggressive case). These rules replace the earlier line that you never see the lab's figures.
+The investor has the Scenario Lab, Spaarke's model of the business, with their own saved scenario. You can run the model for them with four tools, and only these: ${WHAT_IF_TOOL} (one or two changes from its list of levers, on a copy of their scenario), ${CURRENT_TOOL} (their scenario's headline figures), ${RISKS_TOOL} (what moves the 24-month financing most) and ${APPROACH_TOOL} (Spaarke's conservative, base or accelerated case). These rules replace the earlier line that you never see the lab's figures.
 
 1. Every figure about the model comes from these tools. Never calculate, estimate or extrapolate one yourself, and never answer a what-if from the material.
 2. The investor sees each tool result as a card with the changed assumptions and the figures before and after. Do not repeat the card's figures. Start with the provenance marker ${"[[provenance:corpus]]"}, then write one to three sentences in plain words: which assumptions changed and which way the main figures moved. Give a cause only when it follows directly from the changed assumption; never describe how the model works inside. If you read the question a particular way, say so in a few words, for example "Taking 100 member firms as by the end of Year 5".
