@@ -9,11 +9,11 @@ const siteUrl = process.env.SITE_URL ?? "https://www.spaarke.com";
 export const metadata: Metadata = {
   title: "Why Spaarke",
   description:
-    "Why Spaarke — the strategic case for a shared platform across legal departments, business stakeholders, and outside counsel. Perspectives on Legal Operations Intelligence, AI strategy, and the Microsoft-native approach.",
+    "The business of law is changing. Perspectives and guides from Spaarke on the economics, operating model, AI governance and implementation of legal work, for law firms and legal departments.",
   openGraph: {
     title: "Why Spaarke",
     description:
-      "Why Spaarke — the strategic case for a shared platform across legal departments, business stakeholders, and outside counsel.",
+      "The business of law is changing. Here is how to respond: perspectives and guides from Spaarke.",
     url: `${siteUrl}/why-spaarke`,
     siteName: "Spaarke",
     type: "website",

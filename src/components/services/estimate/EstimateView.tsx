@@ -71,7 +71,7 @@ function StructureSection({ audience }: { audience: EstimateAudience }) {
         {audience === "corporate" ? (
           <StructureDiagram audience="corporate" tone="light" />
         ) : (
-          <StructureDiagram audience="firm" tone="light" sharesHref={`#${copy.details.equityCard.id}`} />
+          <StructureDiagram audience="firm" tone="light" />
         )}
       </div>
     </section>

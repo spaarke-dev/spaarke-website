@@ -30,8 +30,11 @@ import {
   updateBooking,
 } from "@/lib/meet/store";
 import { createManageToken } from "@/lib/meet/tokens";
+import { investorWindowDays, withWindowDays } from "@/lib/meet/config";
 import { sendBookingEmails } from "@/lib/meet/notify";
-import { recordMeeting } from "@/lib/market/writers";
+import { meetingTime, recordMeeting } from "@/lib/market/writers";
+import { raiseMemberForBooking, sendInvestorAlert } from "@/lib/market/alerts";
+import { currentInvestor } from "@/lib/market/investor-session";
 import { markSmsBooked, smsBookingSource, smsSourceLine } from "@/lib/sms/link-open";
 
 export const dynamic = "force-dynamic";
@@ -106,8 +109,10 @@ export async function POST(request: NextRequest) {
 
   try {
     // Only times the picker could have offered, so a crafted request cannot
-    // book outside business hours or inside the minimum notice.
-    const open = await getOpenSlots(config);
+    // book outside business hours or inside the minimum notice. A signed-in
+    // investor's picker offers the investor page's longer window.
+    const offered = (await currentInvestor()) ? withWindowDays(config, investorWindowDays()) : config;
+    const open = await getOpenSlots(offered);
     if (!open.includes(start)) {
       trackEvent("meet.slot_taken", { stage: "list" });
       return json({ ok: false, error: "SLOT_TAKEN" }, 409);
@@ -238,6 +243,25 @@ export async function POST(request: NextRequest) {
     hostTimeZone: config.rules.hostTimeZone,
     ...attributionFields(body.attribution),
   });
+
+  // An invited investor's booking alerts Ralph at once (investor raise FR-26).
+  // Never fails or holds up the booking: the alert swallows its own errors.
+  try {
+    const session = await currentInvestor();
+    const raise = await raiseMemberForBooking(
+      details.email,
+      session ? { campaignSlug: session.campaign.slug, contactId: session.member.contactId } : null,
+    );
+    if (raise) {
+      await sendInvestorAlert({
+        event: "call_booked",
+        ...raise,
+        detail: `Call booked for ${meetingTime(start, config.rules.hostTimeZone)}.${details.topic ? `\n\nWhat they would like to cover: ${details.topic}` : ""}`,
+      });
+    }
+  } catch (err) {
+    console.error("[meet] investor alert failed:", (err as Error).message);
+  }
 
   trackEvent("meet.booked", {
     stored: String(stored),

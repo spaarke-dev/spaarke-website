@@ -11,7 +11,10 @@
  *  - The fee is fixed, per-unit or cost-plus, never a share of legal fees.
  *  - "No upfront technology implementation" always travels with "long-term
  *    service agreement"; the agreement length is never stated.
- *  - Equity is qualitative and firm only: no figures, formulas or valuations.
+ *  - No member equity on public pages (owner, 2026-12-08); it belongs in the
+ *    private engagement.
+ *  - Never "funded by Spaarke", "no upfront investment" or "upgrades at no
+ *    extra charge": use TRANSITION_TERMS.
  *  - Corporate copy has no dedicated-entity statement and no "lawyer-owned".
  * Run `npm run voice:lint -- src/content/mlo/index.ts` after editing.
  */
@@ -26,6 +29,13 @@ export const AI_TRAINING_LINE =
 
 /** Next to every estimate figure. */
 export const ESTIMATE_NOTE = "Illustrative estimate based on representative assumptions, not a forecast.";
+
+/**
+ * Who pays for the move (owner, 2026-12-08): never "funded by Spaarke", "no
+ * upfront investment" or "upgrades at no extra charge". The estimates leave
+ * transition costs out and say so.
+ */
+export const TRANSITION_TERMS = "Transition costs and funding arrangements are agreed in the business case.";
 
 export const CONTACT_MLO = "/contact?reason=mlo";
 
@@ -62,8 +72,8 @@ export const whyCare = {
         title: "AI-native competitors are setting a new bar.",
         line: "Attorneys have adopted AI quickly, and funded entrants are building firms around it.",
         proof:
-          "70% of law-firm attorneys use AI at least weekly. Legal tech venture funding rose from about $1B in 2023 to more than $4B in 2025.",
-        source: "Law360 Pulse, March 2026; Gavel",
+          "70% of law-firm attorneys use AI at least weekly. Venture funding for legal technology passed $4B in 2025, nearly double 2024.",
+        source: "Law360 Pulse, March 2026; Crunchbase News, February 2026",
       },
       {
         title: "Technology now costs more than a small firm can fund or connect.",
@@ -74,8 +84,8 @@ export const whyCare = {
       {
         title: "Partners are running a business they did not train for.",
         line: "Time goes to systems and administration, not clients.",
-        proof: "Re-entering the same data across systems is the most cited source of non-billable time at midsize firms.",
-        source: "Actionstep, 2025; vendor survey",
+        proof: "Entering the same data in several systems is the non-billable task midsize firms report most, named by 40%.",
+        source: "Actionstep, 2025 US Midsize Law Firm Priorities Report; vendor survey",
       },
     ],
     corporate: [
@@ -96,7 +106,7 @@ export const whyCare = {
         title: "Business and finance are asking why outside counsel is needed.",
         line: "AI makes more work viable in house, and buyers are pressing on price.",
         proof:
-          "64% of in-house teams expect to outsource less work to law firms because of AI, and 50% expect to cut outside counsel spend.",
+          "64% of in-house teams expect to rely less on outside counsel because of generative AI, and 50% expect lower outside counsel costs.",
         source: "ACC and Everlaw, 2025",
       },
       {
@@ -146,7 +156,7 @@ export const solves = {
       {
         pressure: "Running a business",
         how: "The operations team in your dedicated MSO runs finance and billing, IT and security, HR and vendors.",
-        get: "Partners practice law, and earn equity in Spaarke based on contribution.",
+        get: "Partners spend their time practicing law, not running the business.",
       },
     ],
     corporate: [
@@ -182,8 +192,8 @@ export const mloModel = {
   id: "model",
   eyebrow: "The model",
   title: {
-    firm: "Your firm practices law. Spaarke runs everything else.",
-    corporate: "Your legal team keeps the judgment. Spaarke runs the operations around it.",
+    firm: "Your firm practices law. Spaarke manages the agreed business operations.",
+    corporate: "Your legal team keeps judgment and control. Spaarke manages the agreed operations.",
   } satisfies ByAudience<string>,
   sub: {
     firm: "A dedicated MSO, run on one platform, under a long-term service agreement.",
@@ -251,6 +261,303 @@ export const mloModel = {
 };
 
 /* ------------------------------------------------------------------ */
+/* Website v4 (revision brief, 2026-12-08)                             */
+/* ------------------------------------------------------------------ */
+
+export type Evidence = {
+  force: string;
+  figure: string;
+  text: string;
+  source: { label: string; url: string; date: string; vendor?: boolean };
+};
+
+/**
+ * Home, law firm view: one figure per force, each checked at its primary
+ * source on 2026-12-08 (C:\code_files\spaarke-research\2026-12-website-v4).
+ * In place of the four pressure cards.
+ */
+export const evidenceBand = {
+  eyebrow: "The changing economics of law",
+  title: "Change your cost of delivery before the market changes your price.",
+  intro:
+    "Clients expect value. AI-native competitors are changing how legal work is delivered. Independent firms need the operating infrastructure to compete.",
+  items: [
+    {
+      force: "Pricing",
+      figure: "72% → 44%",
+      text: "Legal leaders expect the share of work billed by the hour to fall from 72% to 44% within two to three years.",
+      source: {
+        label: "Deloitte Legal, The AI Imperative",
+        url: "https://www.deloitte.com/uk/en/about/press-room/ai-set-to-reshape-legal-work-law-firm-pricing-and-legal-careers.html",
+        date: "July 2026",
+      },
+    },
+    {
+      force: "Capacity",
+      figure: "40%",
+      text: "Entering the same data in several systems is the non-billable task midsize firms report most, named by 40%.",
+      source: {
+        label: "Actionstep, 2025 US Midsize Law Firm Priorities Report",
+        url: "https://www.lawnext.com/2025/04/midsized-law-firms-increasingly-see-ai-and-interconnected-technology-as-critical-for-future-success-new-survey-finds.html",
+        date: "April 2025",
+        vendor: true,
+      },
+    },
+    {
+      force: "Competition",
+      figure: "$4B+",
+      text: "Venture funding for legal technology passed $4 billion in 2025, nearly double the $2.2 billion of 2024.",
+      source: {
+        label: "Crunchbase News",
+        url: "https://news.crunchbase.com/?p=93100",
+        date: "February 2026",
+      },
+    },
+  ] satisfies Evidence[],
+  cta: { label: "Explore the economics", href: "#financial-opportunity" },
+};
+
+/**
+ * Home, corporate view: a conceptual chart (demand rises, capacity stays
+ * level) with two checked figures, in place of the four pressure cards.
+ */
+export const capacityGap = {
+  eyebrow: "The capacity gap",
+  title: "The business expects more from legal. The budget cannot always follow.",
+  chart: {
+    label: "Conceptual chart: demand on legal rises over time while capacity stays level, and the gap between them widens.",
+    demand: "Demand",
+    capacity: "Capacity",
+    gap: "The gap",
+    note: "Conceptual, not market data.",
+  },
+  items: [
+    {
+      force: "Capacity",
+      figure: "63%",
+      text: "of chief legal officers expect headcount to stay level.",
+      source: {
+        label: "ACC, 2026 Chief Legal Officers Survey",
+        url: "https://www.acc.com/sites/default/files/2026-01/2026-ACC-Chief-Legal-Officers-Survey-Key-Findings.pdf",
+        date: "January 2026",
+      },
+    },
+    {
+      force: "Demand",
+      figure: "39%",
+      text: "answer growing demand by asking existing legal teams to do more, the most common response.",
+      source: {
+        label: "CLOC, 2025 State of the Industry Report",
+        url: "https://cloc.org/wp-content/uploads/2025/02/2025-CLOC-2025-SOTI-Report.pdf",
+        date: "February 2025",
+      },
+    },
+  ] satisfies Evidence[],
+  cta: { label: "Explore capacity and budget economics", href: "#financial-opportunity" },
+};
+
+/**
+ * Services as software (brief, page 6): the difference in who does what,
+ * shown by default. The pressure-by-pressure table opens below it.
+ */
+export const serviceModel = {
+  title: "Spaarke delivers the service, not only the software.",
+  options: [
+    {
+      kicker: "Software as a Service",
+      title: "Buy the tools",
+      body: {
+        firm: "The firm buys, integrates and manages the technology, and owns the transformation.",
+        corporate: "The department buys, integrates and manages the technology, and owns the transformation.",
+      } satisfies ByAudience<string>,
+      duties: {
+        firm: ["Your firm selects and connects the tools.", "Your staff configure and maintain them.", "Adoption and results are yours to deliver."],
+        corporate: [
+          "Your department selects and connects the tools.",
+          "Your team configures and maintains them.",
+          "Adoption and results are yours to deliver.",
+        ],
+      } satisfies ByAudience<string[]>,
+      primary: false,
+    },
+    {
+      kicker: "Services as Software",
+      title: "Change the economics of the work",
+      body: {
+        firm: "Spaarke combines its own technology, process engineering and managed operations to deliver the services you agree.",
+        corporate: "Spaarke combines its own technology, process engineering and managed operations to deliver the services you agree.",
+      } satisfies ByAudience<string>,
+      duties: {
+        firm: [
+          "Spaarke builds and runs the platform.",
+          "Legal engineers redesign each process with your team.",
+          "An operations team delivers the agreed services at agreed levels. Your lawyers keep every legal judgment.",
+        ],
+        corporate: [
+          "Spaarke builds and runs the platform.",
+          "Legal engineers redesign each process with your team.",
+          "An operations team delivers the agreed services at agreed levels. Your lawyers keep every legal judgment.",
+        ],
+      } satisfies ByAudience<string[]>,
+      primary: true,
+    },
+  ],
+  more: "Explore responsibilities by pressure",
+};
+
+/**
+ * "How the model works" (owner, 2026-12-08: practice first, with the model
+ * in detail behind a panel that also introduces private access to the member
+ * scenarios). Opened from the model section on the home page and /services.
+ */
+export const modelDetail = {
+  open: "How the model works",
+  title: {
+    firm: "How the model works",
+    corporate: "How the service arrangement works",
+  } satisfies ByAudience<string>,
+  intro: {
+    firm: "Three parties, each with its own role: your independent firm, a dedicated Management Services Organization (MSO) that runs the agreed operations, and Spaarke as the operator behind it.",
+    corporate:
+      "Two parties under a service agreement: your legal department, which keeps judgment and control, and Spaarke, which manages the agreed operations.",
+  } satisfies ByAudience<string>,
+  points: {
+    firm: [
+      {
+        title: "Decisions that stay with the firm",
+        body: "Legal judgment, client relationships, pricing for clients, supervision of legal work and ownership of the firm.",
+      },
+      {
+        title: "Local management",
+        body: "Your MSO has its own management team for your operations, with services and service levels agreed with your firm.",
+      },
+      {
+        title: "Client confidentiality",
+        body: `Client data stays segregated in your environment, and access follows your firm’s rules. ${AI_TRAINING_LINE}`,
+      },
+    ],
+    corporate: [
+      {
+        title: "Decisions that stay with legal",
+        body: "Legal judgment, privilege, the rules for self-service, outside counsel decisions and company data decisions.",
+      },
+      {
+        title: "Who manages your operations",
+        body: "A named Spaarke team runs the agreed operations, with services and service levels set in the agreement.",
+      },
+      {
+        title: "Confidentiality",
+        body: `Company data stays segregated in your environment, and can run in your own Microsoft environment. ${AI_TRAINING_LINE}`,
+      },
+    ],
+  } satisfies ByAudience<{ title: string; body: string }[]>,
+  /** Ownership and contracted services, labeled separately (brief, page 7). */
+  labels: {
+    ownership: "Ownership: your firm stays 100% lawyer-owned.",
+    services: "Contracted services: the MSO provides the agreed business operations under a long-term service agreement.",
+  },
+  access: {
+    firm: {
+      title: "Run the numbers for your firm",
+      body: "Firms in conversation with Spaarke get private access to the member scenarios: the same model with your own figures, phased transition and terms.",
+      cta: { label: "Ask for private access", href: "/contact?reason=mlo&from=model-detail" },
+    },
+    corporate: {
+      title: "Build the case for your department",
+      body: "We work through your volumes, spend and service levels with you, privately, before anything is agreed.",
+      cta: { label: "Develop your business case", href: "/contact?reason=mlo&from=model-detail" },
+    },
+  } satisfies ByAudience<{ title: string; body: string; cta: { label: string; href: string } }>,
+};
+
+export type TransitionBar = { label: string; from: number; to: number };
+export type TransitionTrack = { name: string; bars: TransitionBar[] };
+
+/**
+ * The transition (brief, page 11): three tracks over ten months. Indicative
+ * only; the owner is to confirm the durations. Corporate omits entity
+ * formation.
+ */
+export const transition = {
+  eyebrow: "The transition",
+  title: {
+    firm: "A different business structure. The same firm.",
+    corporate: "A different operating model. The same legal team.",
+  } satisfies ByAudience<string>,
+  intro: {
+    firm: "No big-bang implementation. Work moves in stages, each when it passes a readiness gate, while your existing relationships stay in place where they can.",
+    corporate:
+      "No big-bang implementation. Work moves in stages, each when it passes a readiness gate, inside the rules your legal team sets.",
+  } satisfies ByAudience<string>,
+  months: 10,
+  tracks: {
+    firm: [
+      {
+        name: "Entity and commercial",
+        bars: [
+          { label: "Business case and terms", from: 1, to: 2 },
+          { label: "MSO formed, service agreement signed", from: 3, to: 4 },
+        ],
+      },
+      {
+        name: "People and operations",
+        bars: [
+          { label: "Roles and employment agreed", from: 2, to: 4 },
+          { label: "Operations move in stages", from: 5, to: 8 },
+          { label: "Agreed service levels", from: 9, to: 10 },
+        ],
+      },
+      {
+        name: "Technology and process",
+        bars: [
+          { label: "Processes mapped", from: 1, to: 2 },
+          { label: "Platform set up and tested", from: 3, to: 5 },
+          { label: "Work moves by readiness gate", from: 6, to: 10 },
+        ],
+      },
+    ],
+    corporate: [
+      {
+        name: "Agreement and governance",
+        bars: [
+          { label: "Business case and terms", from: 1, to: 2 },
+          { label: "Service agreement and rules for self-service", from: 3, to: 4 },
+        ],
+      },
+      {
+        name: "People and operations",
+        bars: [
+          { label: "Roles agreed", from: 2, to: 4 },
+          { label: "Operations move in stages", from: 5, to: 8 },
+          { label: "Agreed service levels", from: 9, to: 10 },
+        ],
+      },
+      {
+        name: "Technology and process",
+        bars: [
+          { label: "Processes mapped", from: 1, to: 2 },
+          { label: "Platform set up and tested", from: 3, to: 5 },
+          { label: "Work moves by readiness gate", from: 6, to: 10 },
+        ],
+      },
+    ],
+  } satisfies ByAudience<TransitionTrack[]>,
+  stays: {
+    firm: [
+      ["What stays", "Your clients, your lawyers, your name and ownership of the firm."],
+      ["What changes", "Who runs the agreed operations, and the platform they run on."],
+      ["What it costs", TRANSITION_TERMS],
+    ],
+    corporate: [
+      ["What stays", "Your lawyers, your decisions and your outside counsel relationships."],
+      ["What changes", "Who runs the agreed operations, and the platform they run on."],
+      ["What it costs", TRANSITION_TERMS],
+    ],
+  } satisfies ByAudience<[string, string][]>,
+  note: "Indicative timeline, not a commitment. Roles, employment, testing and readiness gates are agreed with you.",
+};
+
+/* ------------------------------------------------------------------ */
 /* The financial opportunity (card)                                    */
 /* ------------------------------------------------------------------ */
 
@@ -272,11 +579,12 @@ export const financialCard = {
   id: "financial-opportunity",
   eyebrow: "The financial opportunity",
   firm: {
-    title: "Lower cost to run the firm. More profit for your partners. A stake in the platform that runs it.",
+    title: "Lower cost to run the firm. More profit for your partners. Technology that keeps pace.",
     figure: (f: CardFigures) => `About ${f.perPartner} more profit per partner each year, from a lower fee alone.`,
-    support: (f: CardFigures) => `${f.annual} a year for the whole firm, and ${f.fiveYear} over five years.`,
+    support: (f: CardFigures) =>
+      `${f.annual} a year for the whole firm once the work has moved, and ${f.fiveYear} over five years, before transition costs.`,
     caption: (f: CardFigures) =>
-      `An illustrative firm with ${f.partners} partners, ${f.attorneys} other lawyers and ${f.revenue} in revenue. ${ESTIMATE_NOTE}`,
+      `An illustrative firm with ${f.partners} partners, ${f.attorneys} other lawyers and ${f.revenue} in revenue. ${ESTIMATE_NOTE} ${TRANSITION_TERMS}`,
     tableTitle: "Today versus with the MSO (annual, base case)",
     tableHead: { today: "Today", mso: "With the MSO" },
     tableRows: {
@@ -293,11 +601,11 @@ export const financialCard = {
       },
       {
         title: "More lawyer capacity.",
-        body: `About ${f.hoursPerLawyer} hours per lawyer a year are freed. Turning that time into new work is an optional upside, shown separately and off by default.`,
+        body: `About ${f.hoursPerLawyer} hours per lawyer a year are released. That is capacity, not a saving: turning it into new work is an optional upside, shown separately and off by default.`,
       },
       {
-        title: "Equity in Spaarke.",
-        body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement. You do not only cut cost: you own part of the platform your firm runs on.",
+        title: "Predictable cost.",
+        body: "A fixed or per-unit fee agreed in advance, benchmarked to fair market value and never a share of your legal fees.",
       },
     ],
     commitment:
@@ -324,12 +632,13 @@ export const financialCard = {
     ],
     evidence: [
       {
-        text: "64% of in-house teams expect to outsource less to law firms because of AI, and 50% expect to cut outside counsel spend.",
+        text: "64% of in-house teams expect to rely less on outside counsel because of generative AI, and 50% expect lower outside counsel costs.",
         source: "ACC and Everlaw, 2025",
       },
       { text: "39% answer rising work by asking existing staff to do more.", source: "CLOC, 2025" },
     ],
     commitment: "A long-term service agreement. No upfront technology implementation. A fixed or per-unit fee.",
+    primary: { label: "See the estimate for a typical department" },
     secondary: { label: "Get your department’s numbers", href: CONTACT_MLO },
   },
 };
@@ -339,9 +648,10 @@ export const financialCard = {
  * estimate's own objective text (title and question); card 3 is firm only.
  */
 export const valueCards = {
-  network: {
-    title: "Share in the network’s growth",
-    body: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement. You do not only cut cost: you own part of the platform your firm runs on.",
+  /** 2026-12-08: in place of member equity, which is off the public site. */
+  terms: {
+    title: "Predictable cost",
+    body: "A fixed or per-unit fee agreed in advance, benchmarked to fair market value and never a share of your legal fees.",
   },
 };
 
@@ -444,8 +754,6 @@ export const trust = {
 export const mloNetwork = {
   title: "One operator. A network that gets stronger with every member.",
   body: "Methods that work across the network improve the platform for every member. Your own practices stay yours.",
-  /** Firm only. */
-  equity: "Member firms earn equity in Spaarke based on their contribution under their MLO service agreement.",
 };
 
 /** Added to the home page's AI platform block. */
@@ -459,9 +767,9 @@ export const whatIsMlo = {
   id: "what-is-mlo",
   eyebrow: "What is Managed Legal Operations",
   body: {
-    firm: `Managed Legal Operations (MLO) is how the service runs: the technology, people and process behind your practice, everything other than the lawyering. A Management Services Organization (MSO) is the structure that delivers it: a separate entity that provides your business operations. ${LINE_WE_HOLD}`,
+    firm: `Managed Legal Operations (MLO) is how the service runs: the technology, people and process behind the business operations your firm agrees to move. A Management Services Organization (MSO) is the structure that delivers it: a separate entity that provides your business operations. ${LINE_WE_HOLD}`,
     corporate:
-      "Managed Legal Operations (MLO) is how the service runs: the technology, people and process behind your legal function, everything other than the legal judgment. The platform can run in your own Microsoft environment. Your lawyers keep every legal decision.",
+      "Managed Legal Operations (MLO) is how the service runs: the technology, people and process behind the operations your department agrees to move. The platform can run in your own Microsoft environment. Your lawyers keep every legal decision.",
   } satisfies ByAudience<string>,
 };
 

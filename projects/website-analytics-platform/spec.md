@@ -169,6 +169,37 @@ that materially answer "what's working." Initial set:
 The list is intentionally short. New events get added through
 deliberate decisions, not ad-hoc.
 
+#### 4.2.1 Node telemetry (website v4, 2026-12-08)
+
+The revision brief (page 17) asks the site to measure useful exploration,
+not scrolling. A **node** is a page section with an id (`section[id]` or
+`[data-node]`), such as `model`, `financial-opportunity` or
+`how-the-estimate-works`. `NodeTelemetry` (mounted in the root layout) and
+`src/lib/nodes.ts` send these events. They do not fire on signed-in or
+private areas (investor, member, admin, email, sign-in).
+
+| Event | Trigger | Props |
+|---|---|---|
+| `Node View` | Half the node, or half the screen, shows it for 1 second; once per node per page view | `node`, `path`, `audience` |
+| `Node Expand` | A `<details>` in the node opens, or a dialog button in it is used | `node`, `path`, `audience`, `kind` (details / dialog) |
+| `Node Action` | A link or button in the node is used (forms excluded) | `node`, `path`, `audience`, `intent` (site path with only `reason` kept, `external:<host>`, or `button:<label>`) |
+| `Estimate Changed` | An estimate control moves; once per control per page view | `estimate` (firm / department), `control`, `path`, `audience`. **Never the value.** |
+| `Estimate Completed` | A control has moved and "How the estimate works" has been seen | `estimate`, `path`, `audience` |
+| `Qualification Requested` | A contact request with a qualifying reason (mlo, platform, design-partner, accelerator) | `reason`, `node`, `audience` |
+
+The brief's `qualification_disposition` is not a site event: review records
+it on the lead record. Requests with a qualifying reason are stored with
+`qualification: "requested"`; review changes it.
+
+**Lead record (contact table).** Each request also carries `entry_node`, the
+section the visitor last acted in (`path#node`). This sits beside the
+existing fields: `audience`, `entry_cta`, `entry_page`, the first-touch
+attribution and the campaign tags (`utm_*`).
+
+**Guardrails.** Events never carry personal data, form text or financial
+values. Each event fires once per node per page view, and a node hidden
+in a background tab does not count as seen.
+
 ### 4.3 Microsoft Clarity — automatic
 
 Anonymous session recordings (form-input fields auto-masked) +

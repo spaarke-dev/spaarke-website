@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { timingSafeEqual } from "node:crypto";
 import { buildDailyReport, renderDailyReport } from "@/lib/reports/daily";
 import { sendDailyReport } from "@/lib/email";
+import { buildInvestorReport, sendInvestorReport } from "@/lib/reports/investors";
 import { trackEvent } from "@/lib/logger";
 
 /**
@@ -73,9 +74,21 @@ export async function GET(request: NextRequest) {
     trackEvent("report.daily.partial", { sections: broken.join(",") });
   }
 
-  if (dryRun) {
-    return NextResponse.json({ ok: true, quiet: report.quiet, broken, text });
+  // The investor report names investors, so it goes to the alert address on
+  // its own and never into this response (investor raise FR-26).
+  let investors: Awaited<ReturnType<typeof buildInvestorReport>> | null = null;
+  try {
+    investors = await buildInvestorReport(Math.min(Math.max(days, 1), 3));
+  } catch (err) {
+    console.error("[report] investor report failed:", (err as Error).message);
   }
+
+  if (dryRun) {
+    return NextResponse.json({ ok: true, quiet: report.quiet, broken, text, investorReport: investors ? { quiet: investors.quiet } : null });
+  }
+
+  const investorSent = investors ? await sendInvestorReport(investors) : "failed";
+  trackEvent("report.investors", { outcome: investorSent });
 
   const sent = await sendDailyReport({ text, date: report.date, quiet: report.quiet });
   trackEvent("report.daily.sent", {

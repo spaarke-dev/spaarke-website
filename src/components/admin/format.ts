@@ -69,6 +69,22 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "followup.done": "Follow-up done",
   "list.import": "Added from a list",
   "contact.added": "Added by hand",
+  "investor.visit": "Visited the investor page",
+  "investor.video": "Watched the video",
+  "investor.overview": "Read the overview",
+  "investor.deck": "Opened the deck",
+  "investor.chat": "Asked the AI assistant",
+  "investor.fit": "Answered the fit question",
+  "investor.timing": "Said when they would decide",
+  "investor.more_info": "Asked for more information",
+  "investor.not_now": "Said not right now",
+  "investor.resumed": "Came back after not right now",
+  "investor.shared": "Shared with a colleague",
+  "investor.invited_by": "Invited by a colleague",
+  "investor.access_requested": "Access asked for from a shared inbox",
+  "investor.connector": "Used the personal connector",
+  "stage.marked": "Step marked done",
+  "email.opted_out": "Opted out of email",
 };
 
 export function activityLabel(type: string): string {

@@ -16,6 +16,7 @@ import type { Interval } from "@/lib/meet/slots";
 const { generateSlots, isClear, withoutInterval } = await import("@/lib/meet/slots");
 const { zonedDateKey, zonedParts, zonedTimeToUtc, isValidTimeZone } = await import("@/lib/meet/tz");
 const { createManageToken, verifyManageToken } = await import("@/lib/meet/tokens");
+const { withWindowDays } = await import("@/lib/meet/config");
 
 const NY = "America/New_York";
 const rules: SlotRules = {
@@ -103,6 +104,17 @@ check("booking window: nothing past 21 days", () => {
   assert.ok(last <= monday8am + 21 * 86_400_000);
   // The window ends Monday 2026-12-07 at 08:00, before that day opens.
   assert.equal(zonedDateKey(last, NY), "2026-12-04");
+});
+
+check("investor window: 60 days on the investor page, never shorter than /meet's", () => {
+  const config = { rules } as Parameters<typeof withWindowDays>[0];
+  assert.equal(withWindowDays(config, 60).rules.windowDays, 60);
+  assert.equal(withWindowDays(config, 10), config, "a shorter window leaves the settings alone");
+  assert.equal(rules.windowDays, 21, "the /meet rules are not changed");
+  const now = iso("2026-12-07T14:00:00Z");
+  const long = generateSlots(now, [], withWindowDays(config, 60).rules);
+  const last = long[long.length - 1];
+  assert.ok(last > now + 50 * 86_400_000 && last <= now + 60 * 86_400_000, "slots reach into the second month");
 });
 
 check("buffer: a 10:00 to 10:30 meeting blocks 09:30 to 10:30", () => {

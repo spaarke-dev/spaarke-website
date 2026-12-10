@@ -1,4 +1,5 @@
-// Copy guard: fails the build when site page copy says "captive" or "80%".
+// Copy guard: fails the build when site page copy says "captive" or "80%",
+// promises Spaarke funding or free upgrades, or offers member equity.
 //
 // Scans the site's own copy: src/content/**, src/app/** and src/components/**
 // (TypeScript and TSX). Published articles (content/blog) are not scanned.
@@ -19,6 +20,11 @@ const SKIP = /\.test\.[jt]sx?$/;
 const RULES = [
   { name: "captive", re: /captive/gi },
   { name: "80%", re: /(?<![\d.])80\s?(%|percent\b)/gi },
+  // Owner, 2026-12-08 (website strategy revision): no unapproved funding or
+  // upgrade commitments, and no member equity on the public site. Use
+  // TRANSITION_TERMS from src/content/mlo instead.
+  { name: "funding commitment", re: /funded by spaarke|spaarke funds|no upfront investment|no extra charge|no capital (?:invested|from)/gi },
+  { name: "member equity", re: /member equity|equity in spaarke|stake in the platform/gi },
 ];
 
 function walk(p, out) {
@@ -108,7 +114,9 @@ for (const f of files) {
   }
 }
 if (count) {
-  console.error(`\nCopy guard: ${count} hit(s). Site copy must not say "captive" or use the 80% figure.`);
+  console.error(
+    `\nCopy guard: ${count} hit(s). Site copy must not say "captive", use the 80% figure, promise Spaarke funding or free upgrades, or offer member equity.`,
+  );
   process.exit(1);
 }
 console.log(`Copy guard: ${files.length} files clean.`);

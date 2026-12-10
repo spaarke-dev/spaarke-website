@@ -64,6 +64,22 @@ const STAGE_OF: Partial<Record<ActivityType, MemberStage>> = {
   "meeting.in_person": "meeting",
   // A calendar meeting counts once it has taken place (phase 2 FR-08); booked, moved and canceled do not.
   "calendar.held": "meeting",
+  // Investor raise (task 010). These are logged only behind a signed-in investor
+  // session, never by a link scanner, so they skip the engagement filter. Using
+  // the page is engaged; answering the fit question, asking for more or saying
+  // not right now is a reply. Shares, invitations, connector use and marked
+  // steps count toward no stage of their own.
+  "investor.visit": "engaged",
+  "investor.video": "engaged",
+  "investor.overview": "engaged",
+  "investor.deck": "engaged",
+  "investor.chat": "engaged",
+  "investor.resumed": "engaged",
+  "investor.connector": "engaged",
+  "investor.fit": "replied",
+  "investor.timing": "replied",
+  "investor.more_info": "replied",
+  "investor.not_now": "replied",
 };
 
 /** Untagged activities of these kinds count inside the campaign's window. */

@@ -82,8 +82,11 @@ jobs:
           # the repository outside these folders still counts, so keep large
           # design files in resources/ (or out of the repository).
           #
+          # Server source maps go too (about half of .next/server): Node does
+          # not read them without --enable-source-maps.
+          #
           # The du line prints the package size in the Oryx log, to watch it.
-          api_build_command: 'rm -rf ./node_modules/@next/swc-* ./.next/cache ./resources ./projects ./content-platform ./docs ./templates ./infra ./azure && du -sm . node_modules .next public .next/standalone'
+          api_build_command: 'rm -rf ./node_modules/@next/swc-* ./.next/cache ./resources ./projects ./content-platform ./docs ./templates ./infra ./azure && find ./.next/server -name "*.map" -delete && du -sm . node_modules .next public .next/standalone'
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'

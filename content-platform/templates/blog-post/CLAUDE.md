@@ -79,7 +79,7 @@ Pull only when the brief calls for them:
   for marketing language (see tasks.md §4 Polish). Where one of its
   "Better" examples conflicts with the style guide, the style guide
   governs.
-- `../../voice/visual-identity.md`, when generating the hero.
+- `../../voice/visual-identity.md`, when drawing the hero or an exhibit.
 
 ## 4. Adjacent context
 
@@ -109,7 +109,7 @@ full done-when checklist per gate.
    stance. The stance lens exists because the judgment calls it
    catches, who holds which authority and whether the piece takes a
    position, fall outside the other three and outside the lint.
-5. **Hero**: SVG (default) or photographic prompt.
+5. **Hero**: cut paper, drawn by `scripts/generate-cut-paper-heroes.py`.
 6. **Ship**: move to `content/blog/`, and update the calendar, the
    Project, and the Issue.
 

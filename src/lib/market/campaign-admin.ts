@@ -21,6 +21,7 @@ import {
 } from "@/lib/market/campaigns";
 import { checkPrefixChange, isCodePrefix } from "@/lib/market/codes";
 import { recomputeCampaign } from "@/lib/market/results";
+import { applyInvestorTemplate } from "@/lib/market/stages";
 import { VISIBILITIES, type Visibility } from "@/lib/market/types";
 
 /**
@@ -37,7 +38,7 @@ export class CampaignError extends Error {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TEXT_FIELDS = ["name", "utmCampaign", "startDate", "endDate", "notes"] as const;
-const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix"]);
+const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix", "closed"]);
 const MAX: Record<(typeof TEXT_FIELDS)[number], number> = {
   name: 200,
   utmCampaign: 100,
@@ -82,6 +83,10 @@ export function parseCampaign(body: unknown): CampaignPatch & { slug?: string } 
   if ("visibility" in input) {
     if (!(VISIBILITIES as readonly unknown[]).includes(input.visibility)) throw new CampaignError("Unknown visibility");
     out.visibility = input.visibility as Visibility;
+  }
+  if ("closed" in input) {
+    if (typeof input.closed !== "boolean") throw new CampaignError("closed must be true or false");
+    out.closed = input.closed;
   }
   if ("codePrefix" in input) {
     const v = input.codePrefix;
@@ -129,6 +134,8 @@ export async function createCampaign(
   );
   if (!created) throw new CampaignError("Storage is not configured", 503);
   await audit({ who, action: "campaign.create", entity: "campaign", entityId: created.slug, after: auditFields(created) }, now);
+  // A raise campaign starts with the investor stages (investor raise FR-13).
+  if (created.kind === "raise") await applyInvestorTemplate(created.slug, who, now);
   return created;
 }
 
@@ -156,6 +163,8 @@ export async function updateCampaign(
   if (JSON.stringify(before) !== JSON.stringify(after)) {
     await audit({ who, action: "campaign.edit", entity: "campaign", entityId: slug, before, after }, now);
   }
+  // Becoming a raise campaign seeds the stages; the template never applies twice.
+  if (r.after.kind === "raise" && r.before.kind !== "raise") await applyInvestorTemplate(slug, who, now);
   return r.after;
 }
 

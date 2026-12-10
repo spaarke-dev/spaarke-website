@@ -65,10 +65,11 @@ export type Verdict = "match" | "stop" | "no";
 /** Whether a step applies to a member today, from the member's effective status. Pure. */
 export function audienceVerdict(
   audience: Step["audience"],
-  member: Pick<Member, "status" | "statusOverride" | "reached" | "stopSteps">,
+  member: Pick<Member, "status" | "statusOverride" | "reached" | "stopSteps" | "notNow">,
 ): Verdict {
   const status = effectiveStatus(member);
-  if (member.stopSteps || status === "bounced" || status === "done") return "stop";
+  // An investor who said "Not right now" gets no step follow-ups until they pick up again (investor raise FR-12).
+  if (member.stopSteps || member.notNow || status === "bounced" || status === "done") return "stop";
   const met = status === "meeting" || member.reached.includes("meeting");
   switch (audience) {
     case "no-reply":

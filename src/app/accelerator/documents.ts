@@ -92,7 +92,7 @@ export const INCLUDED: Item[] = [
 // Keep the wording identical to the SVGs.
 export const EXHIBIT_1 = {
   title: "Legal AI on Microsoft is built in layers, from enterprise governance to legal skills.",
-  svg: "/articles/microsoft-is-now-the-platform-for-legal-ai/exhibit-1.svg",
+  svg: "/articles/microsoft-is-now-the-platform-for-legal-ai/exhibit-1-v2.svg",
   alt: "A stack of four layers. At the base, enterprise governance: Entra ID, conditional access, Purview, and the tenant boundary. Above it, Microsoft 365 and Power Platform: Outlook, Teams, Word, SharePoint, Power Apps, and Dataverse. Above that, the legal platform: systems of record for matter and case management, document management, and finance, budgeting, and e-billing, with the decision support ontology across them. At the top, legal AI: skills, playbooks, agents, and tools. Copilot and Cowork reach across every layer, and the accelerator starts at the top layer.",
   reach: ["Copilot and Cowork", "reach across every layer"],
   layers: [
@@ -114,7 +114,7 @@ export const EXHIBIT_1 = {
 
 export const EXHIBIT_2 = {
   title: "Everything the accelerator builds carries forward onto the Legal Operations Intelligence platform.",
-  svg: "/articles/microsoft-is-now-the-platform-for-legal-ai/exhibit-2.svg",
+  svg: "/articles/microsoft-is-now-the-platform-for-legal-ai/exhibit-2-v2.svg",
   alt: "A table with three columns: Copilot for the individual, the team's legal AI with the accelerator, and the legal platform. Five rows. The playbook moves from a document a lawyer attaches, to the team's positions with an owner, to a versioned policy cited on each decision. Critical dates and obligations move from an extraction in a session, to a governed extraction with exact date calculations, to obligations with owners and lifecycles. The issues list moves from a document, to a structured list, to entries in the decision record with the approver. Invoice review moves from a file reviewed in a session, to a guideline review with exact arithmetic, to invoices posted against the matter and its budget. Matter context moves from the lawyer's own knowledge, to the knowledge library, to the matter record.",
   columns: [
     { name: "Copilot for the individual", sub: "" },

@@ -51,32 +51,42 @@ export function McpConnectorCard({ url }: { url: string }) {
         </span>
       </div>
 
-      <div className="mt-8 grid gap-6 md:grid-cols-2">
-        <div>
-          <h3 className="text-fg text-base font-semibold">Claude</h3>
-          <ol className="text-fg-mid mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
-            <li>Open Plugins in the sidebar, then select Add and Add custom connector.</li>
-            <li>Name it Spaarke, paste the URL, and select Continue.</li>
-            <li>Leave No sign-in selected and select Add.</li>
-            <li>Start a chat and ask your question. If Spaarke is not used, turn it on from the + menu.</li>
-          </ol>
-          <p className="text-fg-low mt-2 text-[12px] leading-snug">
-            On Team and Enterprise plans, an owner adds the connector for the organization first.
-          </p>
-        </div>
-        <div>
-          <h3 className="text-fg text-base font-semibold">ChatGPT</h3>
-          <ol className="text-fg-mid mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
-            <li>Open Settings, then Apps &amp; Connectors.</li>
-            <li>Under Advanced settings, turn on Developer mode.</li>
-            <li>Select Create, name it Spaarke, paste the URL, and choose No authentication.</li>
-            <li>In a chat, add Spaarke from the tools menu and ask your question.</li>
-          </ol>
-          <p className="text-fg-low mt-2 text-[12px] leading-snug">
-            Developer mode depends on your ChatGPT plan, and workspace admins can restrict it.
-          </p>
-        </div>
-      </div>
+      <ConnectorSteps name="Spaarke" />
     </section>
+  );
+}
+
+/**
+ * The setup steps for Claude and ChatGPT, shared with the investor page's
+ * personal connector (investor raise FR-21) so the two never drift apart.
+ */
+export function ConnectorSteps({ name, className = "mt-8" }: { name: string; className?: string }) {
+  return (
+    <div className={`${className} grid gap-6 md:grid-cols-2`}>
+      <div>
+        <h3 className="text-fg text-base font-semibold">Claude</h3>
+        <ol className="text-fg-mid mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+          <li>Open Plugins in the sidebar, then select Add and Add custom connector.</li>
+          <li>Name it {name}, paste the URL, and select Continue.</li>
+          <li>Leave No sign-in selected and select Add.</li>
+          <li>Start a chat and ask your question. If {name} is not used, turn it on from the + menu.</li>
+        </ol>
+        <p className="text-fg-low mt-2 text-[12px] leading-snug">
+          On Team and Enterprise plans, an owner adds the connector for the organization first.
+        </p>
+      </div>
+      <div>
+        <h3 className="text-fg text-base font-semibold">ChatGPT</h3>
+        <ol className="text-fg-mid mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed">
+          <li>Open Settings, then Apps &amp; Connectors.</li>
+          <li>Under Advanced settings, turn on Developer mode.</li>
+          <li>Select Create, name it {name}, paste the URL, and choose No authentication.</li>
+          <li>In a chat, add {name} from the tools menu and ask your question.</li>
+        </ol>
+        <p className="text-fg-low mt-2 text-[12px] leading-snug">
+          Developer mode depends on your ChatGPT plan, and workspace admins can restrict it.
+        </p>
+      </div>
+    </div>
   );
 }

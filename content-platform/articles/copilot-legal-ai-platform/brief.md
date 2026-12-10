@@ -261,28 +261,27 @@ private archive, `C:\code_files\spaarke-research\2026-11-copilot-legal-platform\
 
 # Hero graphic
 
-**Prompt** (SVG drawn by Claude; this is the composition):
+**Concept** (cut paper in the AI-gradient palette; see
+`voice/visual-identity.md`):
 
-Minimalist geometric vector illustration on a dark canvas with one accent
-colour used across all three companion pieces, distinct from the
-accelerator's teal and coral (palette **TBD — confirm** at the hero gate
-against `voice/visual-identity.md`). Six thin horizontal planes stacked with
-even spacing in flat 2.5D; a single fine line rises through all six in the
-accent colour, with a small node where it crosses each plane. Focal point
-centre-left, open space to the right, soft vignette. No text, people, logos,
-Microsoft marks, four-colour grids, UI panels, neural meshes, brains, gavels,
-or scales.
+Six thin sheets of paper stacked with even spacing, in white, pale cyan,
+light violet, cyan and violet on a navy base. A single narrow strip in the
+AI gradient rises through all six, with a small paper disc where it crosses
+each sheet. Focal strip left of center, open space to the right. The three
+companion pieces share the palette and differ in composition. No words,
+logos, people, devices, Microsoft marks, four-color grids, neural meshes,
+brains, gavels or scales.
 
-**Style preset**: minimalist geometric, dark canvas, one accent, 2.5D.
+**Style preset**: cut paper, AI-gradient palette, one focal piece.
 
 **Aspect ratio**: 16:9.
 
-**Alt text**: "Six thin stacked planes, with a single bright line rising through
-all of them and a small node where it crosses each one."
+**Alt text**: "Six stacked sheets of paper, with one narrow strip in a cyan to
+orange gradient rising through all of them and a small disc where it crosses
+each one."
 
-**Generator notes**: hand-written SVG following
-`scripts/generate-method-series-assets.mjs`. Same accent across the three
-pieces, different composition for each. Check at thumbnail size with
+**Generator notes**: drawn as a new `@hero` function in
+`scripts/generate-cut-paper-heroes.py`. Check at thumbnail size with
 `scripts/hero-contact-sheet.mjs`.
 
 # Unresolved

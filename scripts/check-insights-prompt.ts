@@ -111,6 +111,13 @@ function parserChecks() {
     "a reply labeled general throughout needs no per-paragraph marker",
   );
 
+  const singleBracket = parseAnswer("[[provenance:corpus]]\n\nFrom the material.\n\n[general] Beyond that, a general point.");
+  check(
+    !singleBracket.text.includes("[general]") && singleBracket.generalParagraphs.join() === "1",
+    "a [general] lead in single brackets is read as the marker, not shown",
+    JSON.stringify(singleBracket.text),
+  );
+
   // The failure this regex had: rejecting a short candidate on length, then
   // pairing a closing quote mark with the next opening one.
   const twoShortQuotes =

@@ -57,7 +57,7 @@ export default function Accelerator() {
           </div>
           <div className="relative mt-14 aspect-video overflow-hidden rounded-xl">
             <Image
-              src="/articles/microsoft-is-now-the-platform-for-legal-ai/hero.svg"
+              src="/articles/microsoft-is-now-the-platform-for-legal-ai/hero-v2.svg"
               alt=""
               fill
               className="object-cover"

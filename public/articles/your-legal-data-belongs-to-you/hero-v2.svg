@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">Your Legal Data Belongs to You</title><desc id="hero-desc">Nested layers of cut paper form a deep violet and cyan frame; inside, white sheets and a disc in the AI gradient are held safe, while a few loose pale sheets drift outside.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.30"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.10"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1A1E2A" flood-opacity="0.16"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#1A1E2A" flood-opacity="0.18"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#1A1E2A" flood-opacity="0.20"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><rect x="420.0" y="130.0" width="760.0" height="640.0" rx="56" fill="#7B5BFF" filter="url(#l)"/><rect x="490.0" y="200.0" width="620.0" height="500.0" rx="40" fill="#36BDF7" filter="url(#p)"/><rect x="556.0" y="266.0" width="488.0" height="368.0" rx="28" fill="#EAF7FE" filter="url(#p)"/><rect x="610.0" y="330.0" width="110.0" height="140.0" rx="8" fill="#FFFFFF" filter="url(#s)" transform="rotate(-6 665 400)"/><rect x="700.0" y="360.0" width="110.0" height="140.0" rx="8" fill="#FFFFFF" filter="url(#s)" transform="rotate(4 755 430)"/><rect x="880.0" y="320.0" width="110.0" height="140.0" rx="8" fill="#FFFFFF" filter="url(#s)" transform="rotate(-3 935 390)"/><rect x="930.0" y="470.0" width="110.0" height="140.0" rx="8" fill="#FFFFFF" filter="url(#s)" transform="rotate(6 985 540)"/><rect x="620.0" y="480.0" width="110.0" height="140.0" rx="8" fill="#FFFFFF" filter="url(#s)" transform="rotate(3 675 550)"/><circle cx="800.0" cy="450.0" r="120.0" fill="url(#glow)"/><circle cx="800.0" cy="450.0" r="56.0" fill="url(#ai)" filter="url(#s)"/><rect x="190.0" y="240.0" width="46.0" height="57.5" rx="6" fill="#EAF7FE" filter="url(#s)"/><rect x="250.0" y="640.0" width="34.0" height="42.5" rx="6" fill="#EAF7FE" filter="url(#s)"/><rect x="1370.0" y="210.0" width="40.0" height="50.0" rx="6" fill="#EAF7FE" filter="url(#s)"/><rect x="1420.0" y="620.0" width="52.0" height="65.0" rx="6" fill="#EAF7FE" filter="url(#s)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

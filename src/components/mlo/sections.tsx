@@ -10,6 +10,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Eyebrow } from "@/components/primitives";
 import { Flip, useAudience } from "@/components/services/audience";
+import { ModelDetailButton } from "./ModelDetail";
 import { different, mloModel, mloNetwork, solves, trust, whyCare, type Point } from "@/content/mlo";
 
 const SKY = "#a9bff3";
@@ -120,13 +121,12 @@ export function SolvesTable({ dark }: { dark?: boolean }) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Dark band. `diagram` is the structure diagram. Home: shown with "One
- * operator, many firms" in the law firm view only, after the data block.
- * /services (`placement="services"`): shown in both views (the department
- * diagram has two columns and no entity box), between the line we hold and
- * the data block.
+ * Dark band, practice first (owner, 2026-12-08): steps, what stays and what
+ * Spaarke runs, the line we hold and your data and knowledge. The structure
+ * diagram moved behind "How the model works" (ModelDetail), on the home page
+ * and /services alike.
  */
-export function ModelBody({ diagram, placement = "home" }: { diagram?: ReactNode; placement?: "home" | "services" }) {
+export function ModelBody() {
   const { audience } = useAudience();
   const firm = audience === "firm";
   const table = mloModel.table[audience];
@@ -184,7 +184,6 @@ export function ModelBody({ diagram, placement = "home" }: { diagram?: ReactNode
         </div>
       ) : null}
 
-      {placement === "services" && diagram ? <div className="mt-12">{diagram}</div> : null}
 
       <div className="mt-10">
         <div className={cx(card(true), "p-6 sm:p-7")}>
@@ -200,13 +199,10 @@ export function ModelBody({ diagram, placement = "home" }: { diagram?: ReactNode
         </div>
       </div>
 
-      {placement === "home" && firm && diagram ? (
-        <div className="mt-12">
-          <h3 className="font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.01em]">{mloModel.operator.title}</h3>
-          <p className="text-fg-mid mt-3 max-w-3xl text-[16px] leading-relaxed">{mloModel.operator.body}</p>
-          <div className="mt-8">{diagram}</div>
-        </div>
-      ) : null}
+      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <ModelDetailButton />
+        {firm ? <p className="text-fg-mid max-w-xl text-[15px] leading-relaxed">{mloModel.operator.body}</p> : null}
+      </div>
     </Flip>
   );
 }
@@ -256,16 +252,12 @@ export function TrustPoints({ dark }: { dark?: boolean }) {
 /* Network intro (Part 8)                                              */
 /* ------------------------------------------------------------------ */
 
-/** The network body, plus the firm-only equity line. */
-export function NetworkIntro({ dark }: { dark?: boolean }) {
-  const { audience } = useAudience();
+/** The network body. The firm-only equity line came off on 2026-12-08. */
+export function NetworkIntro() {
   return (
     // A span: SectionHead renders the intro inside a <p>.
     <Flip as="span" className="block">
       <span className="block">{mloNetwork.body}</span>
-      {audience === "firm" ? (
-        <span className={cx("mt-4 block", dark ? "text-[rgba(255,255,255,0.86)]" : "text-fg")}>{mloNetwork.equity}</span>
-      ) : null}
     </Flip>
   );
 }

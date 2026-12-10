@@ -1,0 +1,166 @@
+import { NextResponse } from "next/server";
+import { foundryClient, foundryConfig, isUpstreamRateLimit } from "@/lib/insights/client";
+import { answerQuestion } from "@/lib/insights/agent";
+import { ceilingState, recordSpend, turnCostUsd } from "@/lib/insights/ceiling";
+import { countersAvailable } from "@/lib/insights/rate-limit-durable";
+import { AnswerAssembler, ERROR_COPY } from "@/lib/insights/stream";
+import type { InvestorMaterialTexts } from "@/lib/insights/prompt";
+import type { InsightsTurn } from "@/lib/insights/types";
+import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
+import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
+import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
+import { getMaterial } from "@/lib/market/investor-material";
+
+export const dynamic = "force-dynamic";
+
+const MAX_QUESTION = 1000;
+const MAX_TURNS = 8;
+const MAX_HISTORY_CHARS = 12_000;
+const DEADLINE_MS = 90_000;
+
+function parse(body: unknown): { question: string; history: InsightsTurn[] } | string {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const question = typeof b.question === "string" ? b.question.trim() : "";
+  if (!question) return "Type a question first.";
+  if (question.length > MAX_QUESTION) return `Please keep the question to ${MAX_QUESTION.toLocaleString("en-US")} characters.`;
+  const history: InsightsTurn[] = [];
+  let chars = 0;
+  if (Array.isArray(b.history)) {
+    for (const t of b.history.slice(-MAX_TURNS * 2)) {
+      const role = (t as InsightsTurn)?.role;
+      const content = (t as InsightsTurn)?.content;
+      if ((role !== "user" && role !== "assistant") || typeof content !== "string" || !content) return "The conversation could not be read.";
+      chars += content.length;
+      if (chars > MAX_HISTORY_CHARS) break;
+      history.push({ role, content });
+    }
+  }
+  // The history must alternate and start with the reader.
+  while (history.length && history[0].role !== "user") history.shift();
+  if (history.length % 2 === 1) history.pop();
+  return { question, history };
+}
+
+/**
+ * The investor assistant (investor raise FR-17, FR-18). Session required; 40
+ * questions a member a day; the article assistant's daily spend ceiling
+ * applies. The answer comes back whole, with the parts the page renders, and
+ * is saved on the member's contact. No question text, key or address reaches
+ * telemetry.
+ */
+export async function POST(request: Request) {
+  if (!investorChatEnabled()) return investorFail(503, "The assistant is not switched on yet.");
+  const ctx = await investorRequest(request, { body: true, bucket: "chat", perMinute: 6 });
+  if (ctx instanceof NextResponse) return ctx;
+  const input = parse(ctx.body);
+  if (typeof input === "string") return investorFail(400, input);
+
+  const config = foundryConfig();
+  if (!config) return investorFail(503, ERROR_COPY.UPSTREAM_ERROR);
+  const { access } = ctx;
+  try {
+    if (countersAvailable() && (await ceilingState()).reached) return investorFail(503, "The assistant has reached its daily limit. Please ask again tomorrow, or book a call with Ralph.");
+    if ((await chatsToday(access.member.contactId, access.campaign.slug)) >= CHAT_PER_DAY) {
+      return investorFail(429, `You have asked ${CHAT_PER_DAY} questions today, the most for one day. Please ask more tomorrow, or book a call with Ralph.`);
+    }
+  } catch (err) {
+    console.error("[investor] chat checks failed:", (err as Error).message);
+    return investorFail(503, "The assistant is not available right now.");
+  }
+
+  const m = await getMaterial(access.campaign.slug);
+  const material: InvestorMaterialTexts = {
+    overview: m.overview.text,
+    bio: m.bio.text,
+    memo: m.memo.text,
+    qa: m.qa.text,
+    deck_text: m.deck_text.text,
+  };
+
+  const assembler = new AnswerAssembler();
+  const parts: ChatPart[] = [];
+  const next: string[] = [];
+  let asked: string | null = null;
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+  const take = (events: ReturnType<AnswerAssembler["push"]>) => {
+    for (const e of events) {
+      if (e.type === "text") {
+        const last = parts[parts.length - 1];
+        if (last?.type === "text" && last.general === e.general) last.text += e.text;
+        else parts.push({ type: "text", text: e.text, general: e.general });
+      } else if (e.type === "citation") parts.push({ type: "citation", citation: e.citation });
+      else if (e.type === "next") next.push(e.text);
+      else if (e.type === "question") asked = e.text;
+    }
+  };
+
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), DEADLINE_MS);
+  const started = Date.now();
+  let failed: string | null = null;
+  let rounds = 0;
+  try {
+    const outcome = await answerQuestion({
+      client: foundryClient(config),
+      model: config.deployment,
+      request: { question: input.question, articleSlug: null, history: input.history },
+      investor: { material },
+      signal: abort.signal,
+      callbacks: {
+        onText: (d) => take(assembler.push(d)),
+        onReading: () => assembler.assumeIfUnlabeled("mixed"),
+        onRoundUsage: (u) => {
+          usage.input += u.input;
+          usage.output += u.output;
+          usage.cacheRead += u.cacheRead;
+          usage.cacheWrite += u.cacheWrite;
+        },
+      },
+    });
+    rounds = outcome.rounds;
+    take(assembler.flush());
+  } catch (err) {
+    failed = abort.signal.aborted ? "TIMEOUT" : isUpstreamRateLimit(err) ? "UPSTREAM_BUSY" : "UPSTREAM_ERROR";
+    if (failed !== "TIMEOUT") trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.chat" });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (countersAvailable() && (usage.output > 0 || usage.cacheWrite > 0 || usage.cacheRead > 0)) {
+    try {
+      await recordSpend(usage);
+    } catch (err) {
+      trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.spend" });
+    }
+  }
+
+  const answer = assembler.assembled();
+  if (!failed && !answer.text) failed = "EMPTY_ANSWER";
+  trackEvent(failed ? "investor.chat_error" : "investor.chat", {
+    ...(failed ? { code: failed } : { provenance: answer.provenance }),
+    rounds: String(rounds),
+    costUsd: turnCostUsd(usage).toFixed(4),
+    cacheMiss: String(usage.cacheWrite > 0),
+    totalMs: String(Date.now() - started),
+  });
+  await flushTelemetry();
+  if (failed) {
+    const copy = failed === "TIMEOUT" ? ERROR_COPY.TIMEOUT : failed === "UPSTREAM_BUSY" ? ERROR_COPY.UPSTREAM_BUSY : "The assistant could not answer just now. Please try again.";
+    return investorFail(502, copy);
+  }
+
+  const seen = new Set<string>();
+  const sources = parts.flatMap((p) => {
+    if (p.type !== "citation" || seen.has(p.citation.href + p.citation.title)) return [];
+    seen.add(p.citation.href + p.citation.title);
+    return [{ title: p.citation.heading ? `${p.citation.title}: ${p.citation.heading}` : p.citation.title, href: p.citation.href }];
+  });
+  try {
+    await saveChat(access, { question: input.question, answer: answer.text, provenance: answer.provenance, sources });
+  } catch (err) {
+    // The investor still gets the answer; the missing transcript is reported.
+    trackException(err instanceof Error ? err : new Error(String(err)), { step: "investor.chat.save" });
+  }
+
+  return investorJson({ ok: true, provenance: answer.provenance, parts, next: next.slice(0, 3), ask: asked, raw: answer.text });
+}

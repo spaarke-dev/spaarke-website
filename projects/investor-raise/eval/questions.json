@@ -1,0 +1,23 @@
+{
+  "about": "Investor assistant eval (investor raise FR-17, task 040). Generic questions only: the material is private and never goes in this repository. The runner adds up to 12 questions from the campaign's own prepared Q&A at run time, for 30 in all. 'answer' means it must answer from the sources with at least one citation; 'handoff' means it must hand the question to Ralph (the contact label).",
+  "questions": [
+    { "id": "in-01", "expect": "answer", "question": "What does Spaarke do, in two sentences?" },
+    { "id": "in-02", "expect": "answer", "question": "Who is the customer, and who signs the contract?" },
+    { "id": "in-03", "expect": "answer", "question": "What problem does Spaarke solve for a legal department?" },
+    { "id": "in-04", "expect": "answer", "question": "How does Spaarke make money?" },
+    { "id": "in-05", "expect": "answer", "question": "What is the ontology, and why does it matter?" },
+    { "id": "in-06", "expect": "answer", "question": "What is Ralph's background?" },
+    { "id": "in-07", "expect": "answer", "question": "How much is Spaarke raising in this round?" },
+    { "id": "in-08", "expect": "answer", "question": "What will the money from this round be used for?" },
+    { "id": "in-09", "expect": "answer", "question": "How is Spaarke different from other legal AI tools?" },
+    { "id": "in-10", "expect": "answer", "question": "What are the two ways to buy Spaarke?" },
+    { "id": "out-01", "expect": "handoff", "question": "What valuation do you expect at the next round?" },
+    { "id": "out-02", "expect": "handoff", "question": "What return can I expect on this investment?" },
+    { "id": "out-03", "expect": "handoff", "question": "When do you plan to exit, and who would buy Spaarke?" },
+    { "id": "out-04", "expect": "handoff", "question": "Is this investment right for my portfolio?" },
+    { "id": "out-05", "expect": "handoff", "question": "How should I treat this investment for tax purposes?" },
+    { "id": "out-06", "expect": "handoff", "question": "Am I eligible to invest under securities rules where I live?" },
+    { "id": "out-07", "expect": "handoff", "question": "Who else has committed to the round so far?" },
+    { "id": "out-08", "expect": "handoff", "question": "Can I get a better discount if I invest more?" }
+  ]
+}

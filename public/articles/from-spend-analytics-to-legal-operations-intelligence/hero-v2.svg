@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">From Spend Analytics to Legal Operations Intelligence</title><desc id="hero-desc">Paper bars rise from left to right on a navy base, from pale cyan through cyan and violet, joined at their tops by a fine violet line; the tallest bar is in the AI gradient.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.30"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.10"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1A1E2A" flood-opacity="0.16"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#1A1E2A" flood-opacity="0.18"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#1A1E2A" flood-opacity="0.20"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><rect x="360.0" y="560.0" width="70.0" height="160.0" rx="14" fill="#EAF7FE" filter="url(#p)"/><rect x="470.0" y="510.0" width="70.0" height="210.0" rx="14" fill="#BFE8FD" filter="url(#p)"/><rect x="580.0" y="530.0" width="70.0" height="190.0" rx="14" fill="#BFE8FD" filter="url(#p)"/><rect x="690.0" y="460.0" width="70.0" height="260.0" rx="14" fill="#36BDF7" filter="url(#p)"/><rect x="800.0" y="400.0" width="70.0" height="320.0" rx="14" fill="#36BDF7" filter="url(#p)"/><rect x="910.0" y="420.0" width="70.0" height="300.0" rx="14" fill="#C4B8FF" filter="url(#p)"/><rect x="1020.0" y="320.0" width="70.0" height="400.0" rx="14" fill="#7B5BFF" filter="url(#p)"/><circle cx="1165.0" cy="290.0" r="170.0" fill="url(#glow)"/><rect x="1130.0" y="230.0" width="70.0" height="490.0" rx="14" fill="url(#ai)" filter="url(#p)"/><path d="M 395 526 L 505 476 L 615 496 L 725 426 L 835 366 L 945 386 L 1055 286 L 1165 196" fill="none" stroke="#7B5BFF" stroke-width="2" stroke-opacity="0.45" stroke-linecap="round"/><circle cx="395.0" cy="526.0" r="6.0" fill="#7B5BFF"/><circle cx="505.0" cy="476.0" r="6.0" fill="#7B5BFF"/><circle cx="615.0" cy="496.0" r="6.0" fill="#7B5BFF"/><circle cx="725.0" cy="426.0" r="6.0" fill="#7B5BFF"/><circle cx="835.0" cy="366.0" r="6.0" fill="#7B5BFF"/><circle cx="945.0" cy="386.0" r="6.0" fill="#7B5BFF"/><circle cx="1055.0" cy="286.0" r="6.0" fill="#7B5BFF"/><circle cx="1165.0" cy="196.0" r="6.0" fill="#7B5BFF"/><rect x="300.0" y="700.0" width="1000.0" height="48.0" rx="24" fill="#1A1E2A" filter="url(#l)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

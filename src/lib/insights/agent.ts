@@ -6,6 +6,7 @@ import {
   READ_ARTICLE_TOOL,
   type CacheTtl,
   type InsightsApiMessage,
+  type InvestorMaterialTexts,
 } from "./prompt";
 import { MARKER_PATTERNS, type InsightsRequest } from "./types";
 
@@ -175,12 +176,15 @@ export async function answerQuestion(opts: {
   signal?: AbortSignal;
   maxTokens?: number;
   ttl?: CacheTtl;
+  /** Investor mode (investor raise FR-17). Absent for the article assistant, whose request is unchanged. */
+  investor?: { material: InvestorMaterialTexts };
 }): Promise<AnswerOutcome> {
   const base = buildMessageRequest({
     model: opts.model,
     request: opts.request,
     maxTokens: opts.maxTokens,
     ttl: opts.ttl,
+    investor: opts.investor,
   });
   const messages: InsightsApiMessage[] = [...base.messages];
   const usage: TurnUsage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };

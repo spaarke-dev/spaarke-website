@@ -111,8 +111,8 @@ export const whyPlatform = {
       },
       {
         figure: "No. 1",
-        line: "source of non-billable time at midsize firms: re-entering the same data across systems",
-        source: "Actionstep, 2025; vendor survey",
+        line: "non-billable task at midsize firms: entering the same data in several systems, named by 40%",
+        source: "Actionstep, 2025 US Midsize Law Firm Priorities Report; vendor survey",
       },
     ],
     corporate: [
@@ -123,7 +123,7 @@ export const whyPlatform = {
       },
       {
         figure: "64%",
-        line: "expect to send less work to law firms because of AI: a chance to bring work in house",
+        line: "of in-house teams expect to rely less on outside counsel because of generative AI: a chance to bring work in house",
         source: "ACC and Everlaw, 2025",
       },
       {
@@ -177,9 +177,14 @@ export const howItWorks = {
   reading: { label: "The Legal Operations Intelligence Ontology", href: "/why-spaarke/legal-operations-ontology" },
 };
 
+/**
+ * Website v4 (revision brief, 2026-12-08): the module section leads with work
+ * getting done. One task end to end, then the modules grouped by the problem
+ * a visitor has, then the six modules as before.
+ */
 export const capabilitiesHead = {
   eyebrow: "Capabilities",
-  title: "Six modules, one record.",
+  title: "One record. Governed AI. Accountable execution.",
   intro:
     "Every module works from the same model, so a matter carries its documents, emails, tasks, workspace, budget, counsel performance and decisions with it.",
 };
@@ -334,26 +339,6 @@ export const spaarkeAi = {
     { label: "What Attorneys Need to Know About AI Architecture", href: "/why-spaarke/what-attorneys-need-to-know-about-ai" },
     { label: "Microsoft Is Now the Platform for Legal AI", href: "/why-spaarke/microsoft-is-now-the-platform-for-legal-ai" },
   ],
-};
-
-/** Block 8. */
-export const yourData = {
-  id: "your-data",
-  title: "Your data, your knowledge.",
-  points: {
-    firm: [
-      "Client data stays segregated in your environment.",
-      "Your firm’s practices, standards and proprietary processes stay yours.",
-      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
-      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
-    ],
-    corporate: [
-      "Company data stays segregated in your environment.",
-      "Your department’s playbooks, standards and processes stay yours.",
-      "General methods that work across the network improve the platform for everyone. Your use of frontier AI models is not used to train them.",
-      "Each connected system remains the record for its own data. You can run the platform in your own Microsoft 365 environment.",
-    ],
-  } satisfies ByAudience<string[]>,
 };
 
 /** Block 11, text only. */

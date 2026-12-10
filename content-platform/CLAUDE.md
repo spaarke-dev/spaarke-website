@@ -108,7 +108,7 @@ Pull these only when the piece or task calls for them:
 - `voice/examples/avoid-this.md`, as a final-pass checklist for
   marketing language. Where one of its "Better" examples conflicts
   with the style guide, the style guide governs.
-- `voice/visual-identity.md`, when generating a hero.
+- `voice/visual-identity.md`, when drawing a hero or an exhibit.
 - `campaigns/<slug>.md`, when working on a piece inside a campaign.
 
 ## What you produce
@@ -131,8 +131,9 @@ the full done-when checklist for each gate.
    exists because the judgment calls it catches, who holds which
    authority and whether the piece takes a position, fall outside the
    other three and outside the lint.
-5. **Hero**: SVG by default; photographic prompt for atmospheric
-   pieces (rare).
+5. **Hero**: cut paper in the AI-gradient palette, drawn by
+   `scripts/generate-cut-paper-heroes.py` (see
+   `voice/visual-identity.md`).
 6. **Ship**: move to `content/blog/` (or `published/`), update
    `calendar.md`, GitHub Project status to Published, close Issue.
 
