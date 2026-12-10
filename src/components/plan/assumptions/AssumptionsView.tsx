@@ -485,3 +485,17 @@ function OpeningBalancesRows({
     </tbody>
   );
 }
+
+/**
+ * One group's fields, or some of them, as the Assumptions view shows them:
+ * the Operating plan view edits the same inputs through it.
+ */
+export function AssumptionFields({ groupId, paths, inputs, context, onChange }: { groupId: string; paths?: string[]; inputs: PlanInputs; context: AssumptionsContext; onChange: (next: PlanInputs) => void }) {
+  const group = assumptionGroups(inputs).find((g) => g.id === groupId);
+  if (!group) throw new Error(`No assumption group ${groupId}`);
+  const fields = paths ? group.fields.filter((f) => paths.includes(f.path)) : group.fields;
+  const base = context.parent?.inputs ?? context.saved;
+  const changed = new Set(changedPaths(groupPaths(group), inputs, base));
+  const required = new Set<string>(missingForApproval(inputs).map((r) => r.path));
+  return <GroupTable group={group} fields={fields} inputs={inputs} base={base} context={context} changed={changed} requiredPaths={required} changesOnly={false} onChange={onChange} />;
+}

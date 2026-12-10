@@ -3,19 +3,19 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 052 - Operating plan view |
+| **Task** | 053 - Statements view |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 052 (U3): Network, Workforce, Central budget and Launch & WC subviews; edit through PlanLab's edit hook and `applyEdits` in src/lib/plan/edit.ts |
+| **Next Action** | Begin task 053 (U4): the three statements by period; reuse PeriodGrid-style grids and the roll-ups in rollup.ts |
 
 ## Details
-- **Task File:** tasks/052-operating-plan-view.md
+- **Task File:** tasks/053-statements-view.md
 - **Phase:** 4D - Planning experience
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
 - 040 contracts; 041 cohort kernel (PR 303, merged to main e3d59d3, main merged here); 043 plans and storage.
-- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`).
+- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`); 052 Operating plan view (`PeriodGrid`, `periods.ts`).
 
 ## Conventions the schedules follow (for 048)
 - Line values are positive in the account's direction; negative reverses.

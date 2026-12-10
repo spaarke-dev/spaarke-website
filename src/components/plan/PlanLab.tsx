@@ -10,7 +10,8 @@ import { Badge } from "@/components/admin/Badge";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
 import { ErrorAlert, pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { Overview } from "./Overview";
-import { AssumptionsView } from "./assumptions/AssumptionsView";
+import { AssumptionsView, type AssumptionsContext } from "./assumptions/AssumptionsView";
+import { OperatingView } from "./operating/OperatingView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -118,6 +119,16 @@ export function PlanLab({
     }
   }
 
+  const editContext: AssumptionsContext = {
+    saved,
+    parent: record.parentVersion !== null && parentInputs ? { version: record.parentVersion, inputs: parentInputs } : null,
+    origin: originInputs,
+    seedKind: record.seedKind,
+    version: record.version,
+    readOnly: record.locked,
+    referenceHref,
+  };
+
   const leave = (e: React.MouseEvent) => {
     if (dirty && !window.confirm("Leave without saving your changes?")) e.preventDefault();
   };
@@ -195,19 +206,9 @@ export function PlanLab({
 
       <section role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="min-w-0">
         {view === "assumptions" ? (
-          <AssumptionsView
-            inputs={inputs}
-            onChange={edit}
-            context={{
-              saved,
-              parent: record.parentVersion !== null && parentInputs ? { version: record.parentVersion, inputs: parentInputs } : null,
-              origin: originInputs,
-              seedKind: record.seedKind,
-              version: record.version,
-              readOnly: record.locked,
-              referenceHref,
-            }}
-          />
+          <AssumptionsView inputs={inputs} onChange={edit} context={editContext} />
+        ) : view === "operating" ? (
+          <OperatingView inputs={inputs} scenario={scenario?.kind === "base" ? undefined : scenario} context={editContext} onChange={edit} />
         ) : failure && isServer ? (
           <ErrorAlert message={failure} hint="Open the Assumptions view to correct them." />
         ) : computed.error || !computed.view ? (
