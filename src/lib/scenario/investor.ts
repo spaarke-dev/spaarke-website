@@ -329,6 +329,137 @@ export type NetworkMonth = {
   contractedFees: number;
 };
 
+/** One cohort's terms: the assumptions, or a reviewed override for that cohort. */
+export type CohortTerms = {
+  /** Full-scope annual fee at launch, K. */
+  fee: number;
+  initialMargin: number;
+  feeDecline: number;
+  costDecline: number;
+  activationRamp: number;
+  collectionLag: number;
+  /** Last month the cohort is live (inclusive); null runs to month 60. */
+  stopMonth: number | null;
+};
+
+/**
+ * Optional schedules for the cohort kernel (Business Planning Lab, task 041).
+ * Without them the kernel is the legacy calculation exactly.
+ */
+export type CohortSchedules = {
+  /** Explicit launch months, one per launch, replacing the annual counts and delay. */
+  launchMonths?: readonly number[];
+  /** Overrides by cohort, numbered 1 upward in launch order. */
+  overrides?: readonly ({ cohort: number } & Partial<CohortTerms>)[];
+};
+
+export type Cohort = { cohort: number; launchMonth: number; terms: CohortTerms };
+
+export type CohortMonth = {
+  month: number;
+  /** Cohorts launched this month. */
+  launches: number;
+  /** Cohorts live this month. */
+  live: number;
+  /** Live cohorts at full activation. */
+  fullScope: number;
+  revenue: number;
+  delivery: number;
+  /** Revenue collected this month, each cohort after its own lag. */
+  collected: number;
+  /** Annualized fees at the activated share of scope. */
+  exitFees: number;
+  /** Annualized fees at full contracted scope for launched entities. */
+  contractedFees: number;
+};
+
+/** The cohorts: launch months in launch order, each with its terms. Validates the schedules, not the assumptions. */
+export function cohorts(a: InvestorInputs, schedules: CohortSchedules = {}): Cohort[] {
+  const months = schedules.launchMonths ? [...schedules.launchMonths] : launchSchedule(a);
+  if (schedules.launchMonths) {
+    if (months.length > 5000) throw new Error("Too many launches");
+    if (months.some((m) => !Number.isInteger(m) || m < 1)) throw new Error("Launch months must be whole months from 1");
+    months.sort((x, y) => x - y);
+  }
+  const base: CohortTerms = {
+    fee: annualFee(a),
+    initialMargin: a.initialMargin,
+    feeDecline: a.feeDecline,
+    costDecline: a.costDecline,
+    activationRamp: a.activationRamp,
+    collectionLag: a.collectionLag,
+    stopMonth: null,
+  };
+  const list = months.map((launchMonth, i) => ({ cohort: i + 1, launchMonth, terms: base }));
+  for (const o of schedules.overrides ?? []) {
+    const c = list[o.cohort - 1];
+    if (!Number.isInteger(o.cohort) || !c) throw new Error(`No cohort ${o.cohort}`);
+    const { cohort: _cohort, ...patch } = o;
+    void _cohort;
+    const terms = { ...c.terms, ...patch };
+    checkTerms(terms, c.launchMonth);
+    list[o.cohort - 1] = { ...c, terms };
+  }
+  return list;
+}
+
+function checkTerms(t: CohortTerms, launchMonth: number): void {
+  for (const k of ["fee", "initialMargin", "feeDecline", "costDecline", "activationRamp", "collectionLag"] as const) {
+    if (typeof t[k] !== "number" || !Number.isFinite(t[k]) || t[k] < 0) throw new Error(`Invalid cohort override: ${k}`);
+  }
+  if (t.fee <= 0 || t.initialMargin > 100 || t.feeDecline >= 100 || t.costDecline >= 100) throw new Error("Invalid cohort rates");
+  if (!Number.isInteger(t.activationRamp) || t.activationRamp < 1 || t.activationRamp > 60) throw new Error("Invalid cohort ramp");
+  if (!Number.isInteger(t.collectionLag)) throw new Error("Cohort collection lag must be whole months");
+  if (t.stopMonth !== null && (!Number.isInteger(t.stopMonth) || t.stopMonth < launchMonth)) throw new Error("A cohort stops on or after its launch month");
+}
+
+/**
+ * The cohort kernel: 60 months of launches, revenue, delivery and fees.
+ * Activation rises over the ramp; the delivery floor is the share of full
+ * delivery cost incurred during the ramp; fees and delivery cost step down on
+ * each anniversary. `network` and the Business Planning Lab both run on it.
+ */
+export function cohortMonths(a: InvestorInputs, schedules?: CohortSchedules): CohortMonth[] {
+  validate(a);
+  return kernel(a, cohorts(a, schedules));
+}
+
+function kernel(a: InvestorInputs, list: Cohort[]): CohortMonth[] {
+  const rows: CohortMonth[] = [];
+  const revenueBy: number[][] = [];
+  for (let month = 1; month <= 60; month++) {
+    const live = list.filter((c) => c.launchMonth <= month && (c.terms.stopMonth === null || month <= c.terms.stopMonth));
+    const added = list.filter((c) => c.launchMonth === month).length;
+    let revenue = 0;
+    let delivery = 0;
+    let exitFees = 0;
+    let contractedFees = 0;
+    let fullScope = 0;
+    const byCohort: number[] = [];
+    for (const { cohort, launchMonth: start, terms: t } of live) {
+      const age = Math.floor((month - start) / 12);
+      const f = t.fee * (1 - t.feeDecline / 100) ** age;
+      const activation = Math.min(1, (month - start + 1) / t.activationRamp);
+      if (activation >= 1) fullScope++;
+      contractedFees += f;
+      revenue += (f / 12) * activation;
+      byCohort[cohort] = (f / 12) * activation;
+      exitFees += f * activation;
+      delivery +=
+        ((t.fee * (1 - t.initialMargin / 100) * (1 - t.costDecline / 100) ** age) / 12) *
+        Math.max(activation, a.deliveryFloor / 100);
+    }
+    revenueBy.push(byCohort);
+    let collected = 0;
+    for (const c of list) {
+      const from = month - c.terms.collectionLag;
+      if (from >= 1) collected += revenueBy[from - 1][c.cohort] ?? 0;
+    }
+    rows.push({ month, launches: added, live: live.length, fullScope, revenue, delivery, collected, exitFees, contractedFees });
+  }
+  return rows;
+}
+
 /**
  * The 60-month cohort model. External revenue only (intercompany fees are
  * eliminated); the central budget is deducted once. Services activate over the
@@ -338,35 +469,20 @@ export type NetworkMonth = {
  */
 export function network(a: InvestorInputs) {
   validate(a);
-  const fees = annualFee(a);
-  const launches = launchSchedule(a);
+  const months = kernel(a, cohorts(a));
   const bud = central(a);
   let ar = 0;
   let otherWC = 0;
   let cumulative = 0;
   const rows: NetworkMonth[] = [];
 
-  for (let month = 1; month <= 60; month++) {
-    const live = launches.filter((x) => x <= month);
-    const added = launches.filter((x) => x === month).length;
-    let revenue = 0;
-    let delivery = 0;
-    let exitFees = 0;
-    let contractedFees = 0;
-    for (const start of live) {
-      const age = Math.floor((month - start) / 12);
-      const f = fees * (1 - a.feeDecline / 100) ** age;
-      const activation = Math.min(1, (month - start + 1) / a.activationRamp);
-      contractedFees += f;
-      revenue += (f / 12) * activation;
-      exitFees += f * activation;
-      delivery +=
-        ((fees * (1 - a.initialMargin / 100) * (1 - a.costDecline / 100) ** age) / 12) *
-        Math.max(activation, a.deliveryFloor / 100);
-    }
+  for (const k of months) {
+    const { month, revenue, delivery, exitFees, contractedFees } = k;
+    const added = k.launches;
+    const liveCount = k.live;
     const centralCost =
       (a.capacityMode === 1 && month > 24
-        ? Math.max(bud[1].total, capacity(a, live.length, bud[1].total).cost)
+        ? Math.max(bud[1].total, capacity(a, liveCount, bud[1].total).cost)
         : bud[Math.floor((month - 1) / 12)].total) / 12;
     const launchExpense = added * a.launchExpense;
     const gross = revenue - delivery;
@@ -380,7 +496,7 @@ export function network(a: InvestorInputs) {
     rows.push({
       month,
       launches: added,
-      live: live.length,
+      live: liveCount,
       revenue,
       delivery,
       gross,
