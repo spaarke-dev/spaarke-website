@@ -32,7 +32,9 @@ Mark each step pass or fail, with a note for anything that reads wrong.
 5. Our Pitch: the view opens on Thesis TL;DR ("A 60-second overview",
    material "Thesis TL;DR"), with Explore the economics and Ask Spaarke
    about our thesis; The Pitch Deck (the pages with the arrows and in the
-   larger view); A Word from Ralph (photo on the left, bio, Career
+   larger view: 22 slides; the gray Add Appendix button right of the heading
+   adds the 25 appendix slides, the counter says "appendix" on them, and
+   Hide Appendix takes them away again); A Word from Ralph (photo on the left, bio, Career
    highlights, the video); The Investment Opportunity in 2 x 3 (the dark
    round card, three figure cards, Capital deployment with the donut, and
    Building enterprise value with the conceptual curve, from material "The
