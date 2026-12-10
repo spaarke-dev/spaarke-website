@@ -32,6 +32,8 @@ test("each group refuses what it should, naming the field", () => {
   refused((p) => (p.operating.deliverySplit.other = 10), /deliverySplit$/);
   refused((p) => (p.operating.launches = { mode: "monthly", months: [0] }), /launches\.months\[0\]/);
   refused((p) => (p.operating.cohortOverrides = [{ cohort: 1 }, { cohort: 1 }]), /cohortOverrides\[1\]\.cohort/);
+  refused((p) => (p.operating.cohortOverrides = [{ cohort: 999 }]), /^operating\.cohortOverrides$/);
+  refused((p) => ((p.operating.launches = { mode: "monthly", months: [10] }), (p.operating.cohortOverrides = [{ cohort: 1, stopMonth: 5 }])), /^operating\.cohortOverrides$/);
   refused((p) => (p.centralBudget.roles[1].id = p.centralBudget.roles[0].id), /roles\[1\]\.id/);
   refused((p) => (p.centralBudget.roles[0].fte = 1.5), /roles\[0\]\.fte/);
   refused((p) => (p.centralBudget.roles[0].endMonth = 0), /roles\[0\]\.endMonth/);

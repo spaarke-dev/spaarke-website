@@ -1,7 +1,7 @@
 # Task 041: Cohort kernel refactor
 
 **Phase:** 4A - Foundations and reference
-**Status:** built; PR 303 awaiting Ralph's merge (2026-12-10)
+**Status:** done (PR 303 merged to main 2026-12-10, e3d59d3)
 **Estimated:** 1 to 2 days
 **Dependencies:** 040
 **Tags:** typescript, testing
@@ -29,7 +29,7 @@
 
 - [x] Before-and-after test passes over at least 5,000 scenarios.
 - [x] Private parity tests pass with the package present.
-- [ ] `engagement:check` passes; the investor lab shows the same figures on the PR preview.
+- [x] `engagement:check` passes; the investor lab shows the same figures on the PR preview.
 - [x] No new fields leak into investor outputs.
 
 ## Notes

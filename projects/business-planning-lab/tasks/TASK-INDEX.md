@@ -7,7 +7,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | Task | Title | Depends on | Status |
 |---|---|---|---|
 | [040](040-plan-contracts.md) | Plan contracts | none | done |
-| [041](041-cohort-kernel.md) | Cohort kernel refactor | 040 | built; PR 303 awaiting merge |
+| [041](041-cohort-kernel.md) | Cohort kernel refactor | 040 | done (PR 303, merged 2026-12-10) |
 | [042](042-locked-reference.md) | Locked v06 reference and parity | 041 | not-started |
 | [043](043-plans-and-versions.md) | Plans, versions and storage | 040 | done |
 
@@ -15,7 +15,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [044](044-network-provider.md) | Network operating provider | 041, 043 | not-started |
+| [044](044-network-provider.md) | Network operating provider | 041, 043 | done |
 | [045](045-workforce-and-central-budget.md) | Workforce and central budget | 043 | not-started |
 | [046](046-working-capital-capex-tax.md) | Working capital, capex and tax | 043 | not-started |
 | [047](047-financing-and-equity.md) | Financing and book equity | 043 | not-started |

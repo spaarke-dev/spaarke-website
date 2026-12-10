@@ -403,6 +403,8 @@ export type OperatingMonth = {
   delivery: { personnel: number; technology: number; other: number };
   launchExpense: { setup: number; transition: number; migration: number };
   otherWCAdded: number;
+  /** Signed full-scope value, only when the plan gives an explicit schedule; never called ARR. */
+  signedValue?: number;
   dims?: Dimensions;
 };
 

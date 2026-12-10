@@ -4,7 +4,8 @@
  * field. Messages name paths and rules, never figures.
  */
 
-import { INVESTOR_KEYS, validate as validateDrivers, type InvestorInputs } from "@/lib/scenario/investor";
+import { cohorts, INVESTOR_KEYS, validate as validateDrivers, type InvestorInputs } from "@/lib/scenario/investor";
+import { cohortSchedules } from "./network";
 import {
   HORIZON_MONTHS,
   PLAN_SCHEMA_VERSION,
@@ -304,6 +305,12 @@ export function validatePlanInputs(raw: unknown): PlanInputs {
     deliverySplit: shares(op.deliverySplit, "operating.deliverySplit", ["personnel", "technology", "other"] as const),
   };
   if (op.signedValue !== undefined) operating.signedValue = series(op.signedValue, "operating.signedValue");
+  // Overrides must name launched cohorts, and their terms must hold together.
+  try {
+    cohorts(drivers, cohortSchedules({ operating } as PlanInputs));
+  } catch (err) {
+    throw new PlanInputError("operating.cohortOverrides", (err as Error).message);
+  }
 
   // Central budget
   const cb = rec(r.centralBudget, "centralBudget");

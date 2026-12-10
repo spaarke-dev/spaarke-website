@@ -1,7 +1,7 @@
 # Task 044: Network operating provider
 
 **Phase:** 4B - Operating schedules
-**Status:** not-started
+**Status:** done (2026-12-10)
 **Estimated:** 2 days
 **Dependencies:** 041, 043
 **Tags:** typescript
@@ -27,10 +27,28 @@ The plan's revenue and delivery come from the cohort provider, month by month, w
 
 ## Acceptance Criteria
 
-- [ ] No-override output equals `network()`.
-- [ ] Recognized and collected revenue differ by the collection lag.
-- [ ] Override inputs are validated (finite, within the horizon).
+- [x] No-override output equals `network()`.
+- [x] Recognized and collected revenue differ by the collection lag.
+- [x] Override inputs are validated (finite, within the horizon).
 
 ## Notes
 
 Spec: `projects/business-planning-lab/spec.md`. No plan figures, salaries or reference values in git, logs or telemetry; the synthetic fixture only in tests.
+
+## Outcome (2026-12-10)
+
+- **Provider** (`src/lib/plan/network.ts`): `aggregateProvider` on `cohortMonths`, registered in `OPERATING_PROVIDERS`. A scenario's drivers patch the plan's.
+  - Monthly launch lists and cohort overrides pass to the kernel.
+  - Delivery is split by the plan's shares; launch expense by its categories.
+  - Counts: launched, active and full scope, with contracted and activated fees.
+  - Signed value appears only when the plan gives a schedule.
+- **Ownership:** the operating schedule owns revenue, the three delivery lines, the three launch lines, client receipts and receivables. Paying costs and other working capital are task 046's.
+- **Warnings:** churn not modeled (when no cohort has a stop month); launches or stop months after month 60.
+- **Validation:** a save now refuses overrides that name a missing cohort, or that stop a cohort before its launch.
+- **Tests** (`network.test.ts`, 8):
+  - with no overrides, every figure and the AR balance equal `network()`;
+  - collected revenue trails recognized revenue by the lag;
+  - a launch moved six months moves its revenue and collections by six;
+  - an override and a stop month affect their cohort only;
+  - full-scope counts; signed value; a scenario patch; refusals.
+- **Not used:** workflow, portfolio, acquisition and capacity are not read.
