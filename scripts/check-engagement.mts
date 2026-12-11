@@ -2780,6 +2780,34 @@ async function newContact(local: string) {
   assert.equal(opp.note, "A note.");
   assert.ok(pitch.hasOpportunity(pitch.parseOpportunity("metric: X | 1")));
   assert.ok(!pitch.hasOpportunity(pitch.parseOpportunity("lead: only a lead")));
+  // The directive revision (Ralph, 2026-12-10): status, amounts, the strategy and the card links. Made-up sample lines.
+  const glance = pitch.parseOpportunity(
+    [
+      "raise_label: The round",
+      "metric: Scale | $9M* | A caption | illustrative",
+      "metric: Plan | pending | From the plan",
+      "metric: Count | 3 | Launched",
+      "use: A | 60 | $0.6M",
+      "use: B | 40",
+      "strategy_title: A title.",
+      "phase: One. | First.",
+      "uses_note: As it stands.",
+    ].join("\n"),
+  );
+  assert.equal(glance.raiseLabel, "The round");
+  assert.deepEqual(glance.metrics.map((m) => [m.value, m.status ?? "approved"]), [["$9M*", "illustrative"], ["", "pending"], ["3", "approved"]]);
+  assert.deepEqual(glance.uses, [{ label: "A", pct: 60, amount: "$0.6M" }, { label: "B", pct: 40 }]);
+  assert.deepEqual(glance.strategy.phases, [{ name: "One.", text: "First." }]);
+  assert.equal(glance.usesNote, "As it stands.");
+  assert.ok(pitch.hasOpportunity(pitch.parseOpportunity("strategy: Only a strategy line.")));
+  const doc = pitch.parseThesisBriefDoc(
+    ["heading: A heading.", "intro: An intro.", "footer: Read more | deck", "", "[scale] Card one.", "Its text.", "link: lab:network", "", "Card two.", "link: https://elsewhere.test"].join("\n"),
+  );
+  assert.equal(doc.heading, "A heading.");
+  assert.deepEqual(doc.footer, { label: "Read more", link: { kind: "deck" } });
+  assert.deepEqual(doc.points[0], { icon: "scale", headline: "Card one.", text: "Its text.", link: { kind: "lab", view: "network" } });
+  assert.deepEqual(doc.points[1], { icon: "firms", headline: "Card two.", text: "" }, "an address is never a link");
+  assert.equal(pitch.parseThesisBrief("heading: Only a frame.").length, 0);
   assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
   assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
   assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);

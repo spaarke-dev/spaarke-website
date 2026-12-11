@@ -64,8 +64,8 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
     max: 5_000,
   },
   thesis_brief: {
-    label: "Thesis TL;DR",
-    hint: "The list at the top of Our Pitch. One point per paragraph, separated by a blank line: the first line is the headline, the next the sentence under it. Icons follow the order (market, firms, model, technology, economics, scale, plan); start a headline with [market], [firms], [model], [technology], [economics], [scale] or [plan] to choose one.",
+    label: "The Investment Opportunity",
+    hint: "The card grid at the top of Our Pitch. Optional first paragraph of frame lines: heading: the headline; intro: the line under it; footer: link text | where (deck, diligence or lab:<view>). Then one card per paragraph, separated by a blank line: the first line is the headline, the next the text (two sentences at most), and an optional link: line (deck, diligence or lab:member, lab:maturity, lab:scale, lab:network, lab:funding and the lab's other views). Icons follow the order (market, firms, technology, model, scale, economics, plan); start a headline with one in brackets, such as [market], to choose.",
     max: 5_000,
   },
   founder_highlights: {
@@ -74,8 +74,8 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
     max: 2_000,
   },
   opportunity: {
-    label: "The Investment Opportunity",
-    hint: "The four boxes on Our Pitch, one line each as key: value. raise: the amount; round: for example Seed round; term: one line per key term (repeat it); use: a category | its percentage (repeat it, for the pie chart); goal: when | what (repeat it, for the two-year goals). A box shows only when it has lines. Approved figures only.",
+    label: "At a glance",
+    hint: "The tiles and cards under The Investment Opportunity, one line each as key: value. raise_label: the dark tile's label; raise: the amount; round: the line under it; metric: label | figure | caption | status (three at most; status illustrative adds the label, a figure of pending shows Pending financial plan); strategy_title, strategy, phase: name | line (repeat it) and strategy_note: the capitalization strategy; uses_title, use: category | percentage | amount (repeat it, for the donut) and uses_note: Capital deployment; values_title and value: headline | line (repeat it): Enterprise value creation; note: the footnote under the cards. A card shows only when it has lines. Approved figures only, or marked illustrative or pending.",
     max: 3_000,
   },
 };
