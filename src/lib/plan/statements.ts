@@ -74,8 +74,8 @@ export const CF_SECTIONS: Record<"cf.operating" | "cf.investing" | "cf.financing
   "cf.investing": ["cf.capex"],
   "cf.financing": ["cf.equity", "cf.issuanceCosts", "cf.debtDraw", "cf.debtRepay", "cf.distributions"],
 };
-export const ASSETS: AccountId[] = ["bs.cash", "bs.ar", "bs.otherWC", "bs.fixedGross", "bs.accumDep", "bs.otherAssets"];
-export const CLAIMS: AccountId[] = ["bs.ap", "bs.taxPayable", "bs.interestPayable", "bs.debt", "bs.otherLiabilities", "bs.paidIn", "bs.retained"];
+export const ASSETS: AccountId[] = ["bs.cash", "bs.ar", "bs.contractAssets", "bs.otherWC", "bs.fixedGross", "bs.accumDep", "bs.otherAssets"];
+export const CLAIMS: AccountId[] = ["bs.ap", "bs.contractLiabilities", "bs.taxPayable", "bs.interestPayable", "bs.debt", "bs.otherLiabilities", "bs.paidIn", "bs.retained"];
 
 export type MonthlyStatements = {
   /** Every account by month, in the statement sign convention. */
@@ -131,12 +131,15 @@ export function buildStatements(inputs: PlanInputs, results: Results): MonthlySt
   acc["cf.ind.netIncome"] = [...acc["pl.netIncome"]];
   acc["cf.ind.da"] = [...acc["pl.da"]];
   acc["cf.ind.ar"] = change("bs.ar", opening?.ar ?? 0).map((v) => -v);
+  // Contract balances open at zero: a plan starts before its first contract.
+  acc["cf.ind.contractAssets"] = change("bs.contractAssets", 0).map((v) => -v);
+  acc["cf.ind.contractLiabilities"] = change("bs.contractLiabilities", 0);
   acc["cf.ind.otherWC"] = change("bs.otherWC", opening?.otherWC ?? 0).map((v) => -v);
   acc["cf.ind.ap"] = change("bs.ap", opening?.ap ?? 0);
   const tax = change("bs.taxPayable", opening?.taxPayable ?? 0);
   acc["cf.ind.accruals"] = change("bs.interestPayable", opening?.interestPayable ?? 0).map((v, i) => v + tax[i]);
   acc["cf.ind.debtFees"] = fees;
-  const BRIDGE: AccountId[] = ["cf.ind.netIncome", "cf.ind.da", "cf.ind.ar", "cf.ind.otherWC", "cf.ind.ap", "cf.ind.accruals", "cf.ind.debtFees"];
+  const BRIDGE: AccountId[] = ["cf.ind.netIncome", "cf.ind.da", "cf.ind.ar", "cf.ind.contractAssets", "cf.ind.contractLiabilities", "cf.ind.otherWC", "cf.ind.ap", "cf.ind.accruals", "cf.ind.debtFees"];
   acc["cf.ind.operating"] = emptySeries().map((_, i) => BRIDGE.reduce((s, x) => s + acc[x][i], 0));
 
   const months: StatementPeriod[] = Array.from({ length: HORIZON_MONTHS }, (_, i) => ({

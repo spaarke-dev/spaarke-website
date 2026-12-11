@@ -10,7 +10,7 @@ import { calculatePlan } from "./engine";
 import { printSections } from "./print";
 import { composeResultSet } from "./results";
 import { planFixture, scenarioFixtures } from "./test-fixture";
-import { ACCOUNTS, PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type PlanRecord } from "./types";
+import { ACCOUNTS, accountsFor, PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type PlanRecord } from "./types";
 
 const record: PlanRecord = {
   planId: "0123456789ab",
@@ -48,7 +48,7 @@ test("the annual statements equal the result's years", () => {
   const st = sections.find((s) => s.id === "statements")!;
   for (const [i, kind] of (["pl", "bs", "cf"] as const).entries()) {
     const t = st.tables[i];
-    const accounts = ACCOUNTS.filter((a) => a.statement === kind);
+    const accounts = accountsFor(planFixture).filter((a) => a.statement === kind);
     assert.equal(t.rows.length, accounts.length);
     t.rows.forEach((r, k) => {
       const id = accounts[k].id;

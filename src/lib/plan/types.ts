@@ -67,12 +67,16 @@ export const ACCOUNTS = [
   // Balance sheet
   { id: "bs.cash", statement: "bs", label: "Cash", sign: 1 },
   { id: "bs.ar", statement: "bs", label: "Accounts receivable", sign: 1 },
+  // Commercial mode (BP-02 task 084): earned and not yet billed. Always zero in legacy mode, where billed equals earned.
+  { id: "bs.contractAssets", statement: "bs", label: "Contract assets (unbilled revenue)", sign: 1 },
   { id: "bs.otherWC", statement: "bs", label: "Other working capital", sign: 1 },
   { id: "bs.fixedGross", statement: "bs", label: "Fixed assets at cost", sign: 1 },
   { id: "bs.accumDep", statement: "bs", label: "Accumulated depreciation", sign: -1 },
   { id: "bs.otherAssets", statement: "bs", label: "Other assets", sign: 1 },
   { id: "bs.totalAssets", statement: "bs", label: "Total assets", sign: 1, subtotal: true },
   { id: "bs.ap", statement: "bs", label: "Accounts payable", sign: 1 },
+  // Commercial mode: billed and not yet earned. Always zero in legacy mode.
+  { id: "bs.contractLiabilities", statement: "bs", label: "Contract liabilities (billed in advance)", sign: 1 },
   { id: "bs.taxPayable", statement: "bs", label: "Accrued tax", sign: 1 },
   { id: "bs.interestPayable", statement: "bs", label: "Accrued interest", sign: 1 },
   { id: "bs.debt", statement: "bs", label: "Debt", sign: 1 },
@@ -101,6 +105,8 @@ export const ACCOUNTS = [
   { id: "cf.ind.netIncome", statement: "cf", label: "Net income", sign: 1, bridge: true },
   { id: "cf.ind.da", statement: "cf", label: "Add back depreciation", sign: 1, bridge: true },
   { id: "cf.ind.ar", statement: "cf", label: "Change in receivables", sign: 1, bridge: true },
+  { id: "cf.ind.contractAssets", statement: "cf", label: "Change in contract assets", sign: 1, bridge: true },
+  { id: "cf.ind.contractLiabilities", statement: "cf", label: "Change in contract liabilities", sign: 1, bridge: true },
   { id: "cf.ind.otherWC", statement: "cf", label: "Change in other working capital", sign: 1, bridge: true },
   { id: "cf.ind.ap", statement: "cf", label: "Change in payables", sign: 1, bridge: true },
   { id: "cf.ind.accruals", statement: "cf", label: "Change in accrued tax and interest", sign: 1, bridge: true },
@@ -120,6 +126,11 @@ export type AccountDef = {
   bridge?: true;
 };
 export type AccountId = (typeof ACCOUNTS)[number]["id"];
+
+/** Accounts only a commercial-mode plan can move (BP-02 task 084); legacy views and exports leave them out. */
+export const COMMERCIAL_ACCOUNTS: ReadonlySet<string> = new Set(["bs.contractAssets", "bs.contractLiabilities", "cf.ind.contractAssets", "cf.ind.contractLiabilities"]);
+/** The accounts a plan's statements show: every account in commercial mode, all but the contract balances in legacy mode. */
+export const accountsFor = (p: { schemaVersion: number }) => ACCOUNTS.filter((a) => p.schemaVersion === PLAN_SCHEMA_V2 || !COMMERCIAL_ACCOUNTS.has(a.id));
 
 export const rollupOf = (id: AccountId): Rollup => (id.startsWith("bs.") ? "balance" : "flow");
 
@@ -512,8 +523,14 @@ export type OperatingMonth = {
   contractedFees: number;
   /** Annualized fees at the activated share of scope. */
   activatedFees: number;
-  /** Recognized external revenue; billed equals earned in BP-01. */
+  /** Recognized (earned) external revenue. */
   revenue: number;
+  /**
+   * Commercial mode: invoiced this month under each component's billing term,
+   * and the closing contract balances, per cohort and never netted across
+   * cohorts. Absent in legacy mode, where billed equals earned.
+   */
+  billing?: { billed: number; contractAssets: number; contractLiabilities: number };
   collected: number;
   delivery: { personnel: number; technology: number; other: number };
   launchExpense: { setup: number; transition: number; migration: number };
@@ -581,6 +598,7 @@ export type CheckId =
   | "ebitda-legacy"
   | "opening-balance"
   | "schedule-rollforward"
+  | "contract-balances"
   | "no-subtotal-postings";
 
 export type ReconciliationCheck = {

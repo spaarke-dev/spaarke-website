@@ -5,7 +5,7 @@ import { assertCurrentEngine, assertSameMode, effectiveInputs, headlines, MEASUR
 import { displayValue } from "@/lib/plan/drill";
 import { calculatePlan } from "@/lib/plan/engine";
 import { periodLabels } from "@/lib/plan/periods";
-import { ACCOUNTS, type AccountId, type PlanInputs, type PlanRecord, type PlanScenario } from "@/lib/plan/types";
+import { accountsFor, type AccountId, type PlanInputs, type PlanRecord, type PlanScenario } from "@/lib/plan/types";
 import { millions } from "@/components/scenario/format";
 import { ErrorAlert, pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { card } from "@/components/scenario/parts";
@@ -129,7 +129,7 @@ export function CompareView({
   let rows: GridRow[] = [];
   if (results?.ok) {
     const series = (r: typeof results.a, id: AccountId) => r.statements.months.map((m) => displayValue(id, m.values[id]));
-    rows = ACCOUNTS.filter((a) => a.statement === statement && !("bridge" in a))
+    rows = accountsFor(inputs).filter((a) => a.statement === statement && !("bridge" in a))
       .map((a): GridRow => {
         const pa = series(results.a, a.id);
         const pb = series(results.b, a.id);

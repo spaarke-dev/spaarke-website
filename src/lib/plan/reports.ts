@@ -15,7 +15,7 @@ import { getAt, missingForApproval } from "./edit";
 import { CHECK_LABELS, overview } from "./overview";
 import { periodLabels } from "./periods";
 import type { PlanResultSet } from "./results";
-import { ACCOUNTS, type AccountId, type ScheduleLine, type Series, type Statement } from "./types";
+import { ACCOUNTS, accountsFor, type AccountId, type ScheduleLine, type Series, type Statement } from "./types";
 
 export type Cell = string | number | null;
 export type ReportTable = { id: string; title: string; columns: string[]; rows: Cell[][]; note?: string };
@@ -326,7 +326,7 @@ const BUILDERS: Record<ReportId, (set: PlanResultSet) => ReportTable[]> = {
 function statementTable(set: PlanResultSet, st: Statement): ReportTable {
   const titles: Record<Statement, string> = { pl: "Income statement", bs: "Balance sheet", cf: "Cash flow" };
   const res = set.result.statements;
-  const rows = ACCOUNTS.filter((a) => a.statement === st).map((a) => {
+  const rows = accountsFor(set.inputs).filter((a) => a.statement === st).map((a) => {
     const id = a.id as AccountId;
     return [a.label, id, ...res.months.map((p) => displayValue(id, p.values[id])), ...res.years.map((p) => displayValue(id, p.values[id]))];
   });

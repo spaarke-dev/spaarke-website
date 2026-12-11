@@ -61,6 +61,10 @@ function computed(account: AccountId): { formula: string; parts: AccountId[] } |
       return { formula: "Depreciation, which uses no cash", parts: ["pl.da"] };
     case "cf.ind.ar":
       return { formula: "The decrease in receivables over the month", parts: ["bs.ar"] };
+    case "cf.ind.contractAssets":
+      return { formula: "The decrease in contract assets (earned, not yet billed) over the month", parts: ["bs.contractAssets"] };
+    case "cf.ind.contractLiabilities":
+      return { formula: "The increase in contract liabilities (billed in advance) over the month", parts: ["bs.contractLiabilities"] };
     case "cf.ind.otherWC":
       return { formula: "The decrease in other working capital over the month", parts: ["bs.otherWC"] };
     case "cf.ind.ap":
@@ -70,7 +74,7 @@ function computed(account: AccountId): { formula: string; parts: AccountId[] } |
     case "cf.ind.debtFees":
       return { formula: "Fees expensed in the income statement but paid in financing", parts: ["pl.interest", "pl.issuance", "cf.issuanceCosts"] };
     case "cf.ind.operating":
-      return { formula: "Net income adjusted for noncash items and working capital; it must equal cash from operations", parts: ["cf.ind.netIncome", "cf.ind.da", "cf.ind.ar", "cf.ind.otherWC", "cf.ind.ap", "cf.ind.accruals", "cf.ind.debtFees", "cf.operating"] };
+      return { formula: "Net income adjusted for noncash items and working capital; it must equal cash from operations", parts: ["cf.ind.netIncome", "cf.ind.da", "cf.ind.ar", "cf.ind.contractAssets", "cf.ind.contractLiabilities", "cf.ind.otherWC", "cf.ind.ap", "cf.ind.accruals", "cf.ind.debtFees", "cf.operating"] };
   }
   return null;
 }

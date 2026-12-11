@@ -14,6 +14,7 @@
  */
 
 import { cohortMonths, INVESTOR_ENGINE_VERSION, launchSchedule, type CohortSchedules, type InvestorInputs } from "@/lib/scenario/investor";
+import { billingSchedule } from "@/lib/scenario/commercial/billing";
 import { costProvider } from "@/lib/scenario/commercial/costs";
 import { feeProvider } from "@/lib/scenario/commercial/fees";
 import { providerKernel, type ProviderCohort } from "@/lib/scenario/commercial/kernel";
@@ -129,13 +130,15 @@ function launchMonthsV5(inputs: PlanInputsV2, drivers: PlanDriversV5): number[] 
  * Commercial-mode operating months (BP-02 FR-78): the investor-v5 fee and
  * cost providers on the shared cohort kernel, read from the plan's commercial
  * section. With annual launches and no overrides they equal the investor
- * lab's network rows for the same inputs. Cash is collected on earned revenue
- * after each cohort's lag; billing terms and contract balances enter the
- * statements in task 084.
+ * lab's network rows for the same inputs. Each component is invoiced on its
+ * own billing term and collected after the cohort's lag; earned revenue never
+ * depends on billing, and the difference is a contract asset or liability
+ * per cohort (BP-02 task 084).
  */
 export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario): { months: OperatingMonth[]; warnings: PlanningWarning[] } {
   const { drivers, commercial } = effectiveCommercial(inputs, scenario);
   let kernel;
+  let bill;
   try {
     const terms = commercialTerms(drivers, commercial);
     const fee = feeProvider(terms);
@@ -165,7 +168,8 @@ export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario):
         c.stopMonth = o.stopMonth;
       }
     }
-    kernel = providerKernel(list);
+    kernel = providerKernel(list, { detail: true });
+    bill = billingSchedule(kernel, (cohort) => ({ components: terms.components, collectionLag: list[cohort - 1].collectionLag })).months;
   } catch (err) {
     // The messages name a rule, a component or a cohort number, never a figure.
     throw new Error(`Network schedule: ${(err as Error).message.replace(/^Network schedule: /, "")}`);
@@ -176,6 +180,7 @@ export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario):
     const launch = k.launches * drivers.launchExpense;
     const { byComponent: _omit, ...fees } = k.fees;
     void _omit;
+    const b = bill[i];
     return {
       month: k.month,
       launched: k.launches,
@@ -184,7 +189,8 @@ export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario):
       contractedFees: k.contractedFees,
       activatedFees: k.exitFees,
       revenue: k.revenue,
-      collected: k.collected,
+      billing: { billed: b.billed, contractAssets: b.contractAssets, contractLiabilities: b.contractLiabilities },
+      collected: b.collected,
       // Three delivery accounts: dedicated capacity is personnel, the assurance top-up is other; the detail stays in `commercial`.
       delivery: { personnel: k.costs.personnel + k.costs.dedicated, technology: k.costs.technology, other: k.costs.other + k.costs.assurance },
       launchExpense: { setup: (launch * setup) / 100, transition: (launch * transition) / 100, migration: (launch * migration) / 100 },
@@ -194,21 +200,21 @@ export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario):
       dims: { group: "delivery" },
     };
   });
-  const warnings = timingWarnings(inputs);
-  if (commercial.components.some((c) => c.billing !== "sameMonth")) {
-    warnings.push({
-      code: "network.billing-pending",
-      message: "Advance and arrears billing are not in the statements yet: cash is collected on earned revenue after the collection lag.",
-    });
-  }
-  return { months, warnings };
+  return { months, warnings: timingWarnings(inputs) };
 }
 
 /** The operating schedule's lines and its receivables balance. */
 export function operatingSchedule(months: OperatingMonth[], warnings: PlanningWarning[] = []): ScheduleResult {
   const s = (f: (m: OperatingMonth) => number) => months.map(f);
+  // Receivables are billed and not collected; in legacy mode billed equals earned.
   let ar = 0;
-  const arBalance = months.map((m) => (ar += m.revenue - m.collected));
+  const arBalance = months.map((m) => (ar += (m.billing?.billed ?? m.revenue) - m.collected));
+  const contract = months.some((m) => m.billing)
+    ? [
+        line("contract-assets", "Contract assets (unbilled revenue)", "bs.contractAssets", s((m) => m.billing?.contractAssets ?? 0), "operating.billing.contractAssets"),
+        line("contract-liabilities", "Contract liabilities (billed in advance)", "bs.contractLiabilities", s((m) => m.billing?.contractLiabilities ?? 0), "operating.billing.contractLiabilities"),
+      ]
+    : [];
   return {
     schedule: "operating",
     lines: [
@@ -221,7 +227,7 @@ export function operatingSchedule(months: OperatingMonth[], warnings: PlanningWa
       line("launch-migration", "Launch: migration", "pl.launch", s((m) => m.launchExpense.migration), "operating.launchExpense.migration"),
       line("receipts", "Receipts from clients", "cf.receipts", s((m) => m.collected), "operating.collected"),
     ],
-    balances: [line("ar", "Accounts receivable", "bs.ar", arBalance, "operating.ar")],
+    balances: [line("ar", "Accounts receivable", "bs.ar", arBalance, "operating.ar"), ...contract],
     warnings,
   };
 }

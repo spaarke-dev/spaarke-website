@@ -67,11 +67,22 @@ export function runChecks(inputs: PlanInputs, run: ScheduleRun, st: MonthlyState
   // Roll-forwards the schedules must respect: receivables and debt.
   // Opening receivables are collected in month 1, so receivables are revenue less collections to date.
   const op = run.operating;
+  // In commercial mode receivables are what was billed and not collected; in legacy mode billed equals earned.
   let ar = 0;
-  const arDiff = months.map((i) => (ar += op[i].revenue - op[i].collected) - v("bs.ar")[i]);
+  const arDiff = months.map((i) => (ar += (op[i].billing?.billed ?? op[i].revenue) - op[i].collected) - v("bs.ar")[i]);
   // Debt: the opening plus draws (inflows) plus repayments (outflows, negative).
   let debt = inputs.openingBalances?.debt ?? 0;
   const debtDiff = months.map((i) => (debt += v("cf.debtDraw")[i] + v("cf.debtRepay")[i]) - v("bs.debt")[i]);
+  // Contract balances (BP-02 task 084): each month, earned less billed to date equals contract assets less
+  // contract liabilities, and legacy mode carries none. No plug: both come from the billing schedule.
+  let earnedLessBilled = 0;
+  checks.push(
+    compare(
+      "contract-balances",
+      months.map((i) => (earnedLessBilled += op[i].revenue - (op[i].billing?.billed ?? op[i].revenue)) - (v("bs.contractAssets")[i] - v("bs.contractLiabilities")[i])),
+      "Earned less billed to date equals contract assets less contract liabilities.",
+    ),
+  );
   checks.push(compare("schedule-rollforward", months.map((i) => Math.max(Math.abs(arDiff[i]), Math.abs(debtDiff[i]))), "Receivables and debt roll forward from their openings."));
 
   // No line posts to a subtotal, a bridge account, or the wrong statement.

@@ -2,6 +2,8 @@
  * BP-01 commercial mode (BP-02 FR-78, task 083). Synthetic v5 inputs only;
  * failures name the case and measure, never a value from a set.
  */
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { network as networkV5 } from "@/lib/scenario/investor-v5";
@@ -14,7 +16,7 @@ import { aggregateProvider, commercialProvider, providerFor } from "./network";
 import { seedFromV5Set } from "./seed";
 import { planSensitivities } from "./sensitivities";
 import { planFixture } from "./test-fixture";
-import { PLAN_COMMERCIAL_ENGINE, PLAN_OPERATING_ENGINE, SECTION_KEYS, type PlanInputsV2, type PlanScenario } from "./types";
+import { PLAN_COMMERCIAL_ENGINE, PLAN_OPERATING_ENGINE, SECTION_KEYS, accountsFor, type PlanInputsV2, type PlanScenario } from "./types";
 import { PlanInputError, validatePlanInputs, validateScenarios } from "./validate";
 
 const TOL = 1e-6;
@@ -41,11 +43,13 @@ test("a v5 set seeds a schema-2 plan that validates and keeps each term in one p
   assert.equal(validateScenarios(s.scenarios, p).length, 3, "the presets validate as scenarios");
 });
 
-test("the commercial provider reproduces the investor-v5 network, relative and catalogue", () => {
+test("the commercial provider reproduces the investor-v5 network, relative and catalog pricing, every billing term", () => {
   for (const [name, a] of [
     ["relative", syntheticV5],
     ["catalogue", syntheticV5Catalogue],
     ["relative with lag and escalation", { ...syntheticV5, collectionLag: 2, feeEscalation: 3, costDecline: 4 }],
+    ["quarterly advance billing", { ...syntheticV5, baseBilling: 1, advanceMonths: 3, collectionLag: 1 }],
+    ["catalog, annual advance base and arrears options", { ...syntheticV5Catalogue, baseBilling: 1, advanceMonths: 12, optionBilling: 2, collectionLag: 2 }],
   ] as const) {
     const p = seeded(a);
     const rows = networkV5(a).rows;
@@ -58,6 +62,11 @@ test("the commercial provider reproduces the investor-v5 network, relative and c
       close(m.revenue, rows[i].revenue, `${name}: revenue, month ${i + 1}`);
       close(delivery, rows[i].delivery, `${name}: delivery, month ${i + 1}`);
       close(m.collected, rows[i].collected, `${name}: collections, month ${i + 1}`);
+      close(m.billing!.billed, rows[i].billed, `${name}: billed, month ${i + 1}`);
+      const bs = r.statements.months[i].values;
+      close(bs["bs.ar"], rows[i].receivables, `${name}: receivables, month ${i + 1}`);
+      close(bs["bs.contractAssets"], rows[i].contractAssets, `${name}: contract assets, month ${i + 1}`);
+      close(bs["bs.contractLiabilities"], rows[i].contractLiabilities, `${name}: contract liabilities, month ${i + 1}`);
       assert.equal(m.active, rows[i].live, `${name}: live firms, month ${i + 1}`);
       // The seed has no reference tables, so the plan runs the legacy aggregate central budget: EBITDA is the lab's.
       close(r.statements.months[i].values["pl.ebitda"], rows[i].ebitda, `${name}: EBITDA, month ${i + 1}`);
@@ -65,10 +74,12 @@ test("the commercial provider reproduces the investor-v5 network, relative and c
   }
 });
 
-test("every statement check passes for commercial-mode plans across variations", () => {
+test("every statement check passes every month over 1,000 commercial-mode variations, advance and arrears billing included", () => {
   let seedN = 7;
   const rnd = () => ((seedN = (seedN * 48271) % 2147483647) / 2147483647);
-  for (let n = 0; n < 200; n++) {
+  let advance = 0;
+  let liabilities = 0;
+  for (let n = 0; n < 1000; n++) {
     const a: InvestorV5Inputs = {
       ...(n % 2 ? syntheticV5Catalogue : syntheticV5),
       priceAdjustment: Math.round(rnd() * 30 - 10),
@@ -80,10 +91,30 @@ test("every statement check passes for commercial-mode plans across variations",
       launchDelay: Math.floor(rnd() * 6),
       resourceFloor: rnd() < 0.3 ? 2500 : 0,
       assuranceCost: rnd() < 0.3 ? 50 : 0,
+      baseBilling: Math.floor(rnd() * 3),
+      optionBilling: Math.floor(rnd() * 3),
+      advanceMonths: 1 + Math.floor(rnd() * 12),
     };
-    const r = calculatePlan(seeded(a), undefined, "fuzz");
+    const p = seeded(a);
+    // Some variations stop or slow a cohort, so contracts end and lags differ between cohorts.
+    if (rnd() < 0.3) p.operating.cohortOverrides = [{ cohort: 1, stopMonth: 20 + Math.floor(rnd() * 30), collectionLag: Math.floor(rnd() * 3) }];
+    const r = calculatePlan(p, undefined, "fuzz");
     for (const c of r.checks) assert.notEqual(c.status, "fail", `variation ${n}: ${c.id}`);
+    assert.equal(r.checks.find((c) => c.id === "contract-balances")?.status, "pass", `variation ${n}: contract balances checked`);
+    if (a.baseBilling === 1) advance++;
+    if (r.statements.months.some((m) => m.values["bs.contractLiabilities"] > 1e-6)) liabilities++;
   }
+  assert.ok(advance > 200 && liabilities > 200, "the variations exercise advance billing and contract liabilities");
+});
+
+test("legacy plans carry no contract balances and do not show them", () => {
+  const r = calculatePlan(planFixture, undefined, "x");
+  for (const m of r.statements.months) {
+    assert.equal(m.values["bs.contractAssets"], 0);
+    assert.equal(m.values["bs.contractLiabilities"], 0);
+  }
+  assert.ok(!accountsFor(planFixture).some((a) => a.id.includes("contract")), "legacy views and exports leave the rows out");
+  assert.ok(accountsFor(seeded()).some((a) => a.id === "bs.contractLiabilities"), "commercial-mode views show them");
 });
 
 test("legacy plans keep their engine and provider", () => {
@@ -161,4 +192,33 @@ test("a commercial-mode cohort may change its timing only", () => {
   const r = calculatePlan(v, undefined, "x");
   assert.ok(r.operating[40].active < calculatePlan(seeded(), undefined, "x").operating[40].active, "the stopped cohort leaves");
   for (const c of r.checks) assert.notEqual(c.status, "fail", c.id);
+});
+
+// Private: plans seeded from the approved-to-be v5 sets in the BP-02 package. Skipped unless
+// COMMERCIAL_V2_PACKAGE names it; failures name the set file, the preset and the measure, never a value.
+const pkg = process.env.COMMERCIAL_V2_PACKAGE?.trim();
+const setsDir = pkg ? join(pkg, "sets") : "";
+const privateSkip = !pkg ? "COMMERCIAL_V2_PACKAGE is not set" : !existsSync(setsDir) ? "private sets not found" : false;
+
+test("plans seeded from the private v5 sets pass every check and match the investor lab, every preset", { skip: privateSkip }, () => {
+  const files = readdirSync(setsDir).filter((f) => f.endsWith(".json"));
+  assert.ok(files.length > 0, "at least one private v5 set");
+  for (const f of files) {
+    const raw = JSON.parse(readFileSync(join(setsDir, f), "utf8")) as { inputs: InvestorV5Inputs; presets?: { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] };
+    const s = seedFromV5Set(set(raw.inputs, raw.presets ?? []));
+    const p = s.inputs as PlanInputsV2;
+    assert.deepStrictEqual(validatePlanInputs(p), p, `${f}: the seeded plan validates`);
+    validateScenarios(s.scenarios, p);
+    for (const scenario of s.scenarios) {
+      const what = `${f}, ${scenario.id}`;
+      const r = calculatePlan(p, scenario.kind === "base" ? undefined : scenario, "private");
+      for (const c of r.checks) assert.notEqual(c.status, "fail", `${what}: ${c.id}`);
+      const rows = networkV5({ ...raw.inputs, ...(scenario.drivers as Partial<InvestorV5Inputs>) }).rows;
+      for (let i = 0; i < 60; i++) {
+        close(r.statements.months[i].values["pl.revenue.external"], rows[i].revenue, `${what}: revenue, month ${i + 1}`);
+        close(r.operating[i].collected, rows[i].collected, `${what}: collections, month ${i + 1}`);
+        close(r.statements.months[i].values["bs.contractLiabilities"], rows[i].contractLiabilities, `${what}: contract liabilities, month ${i + 1}`);
+      }
+    }
+  }
 });
