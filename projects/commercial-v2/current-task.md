@@ -3,14 +3,14 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 086, Exports and the publication allowlist |
+| **Task** | 087, Release 1 acceptance and isolation |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 086. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
+| **Next Action** | Begin task 087. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/086-plan-exports-publication.md
-- **Phase:** 5C, Investor lab
+- **Task File:** tasks/087-release-1-acceptance.md
+- **Phase:** 5D, BP-01 commercial mode
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done
@@ -26,6 +26,8 @@
 - 078, 079: v5 views and results (`views-v5.ts`, `ResultsV5.tsx`), the lab's v5 edition, the staff v5 preview; axe clean at four widths.
 - 080: staff v5 preview with version switch; investor routes pinned to v4 by a guard test until 081.
 - 081: v4 to v5 conversion (`convert.ts`, `scripts/convert-scenarios-v5.mts`); production converted (4 scenarios) on Ralph's go-ahead.
+- 082 to 085: served lab, plan schema v2 and seeding, billing and contract balances in BP-01, commercial assumptions, illustrative flags and the funding choice.
+- 086: commercial tables in the reports and workbook (CommercialFees sheet); v5 aggregates on the publication allowlist, still locked.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.

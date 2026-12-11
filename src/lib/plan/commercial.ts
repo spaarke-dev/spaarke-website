@@ -156,6 +156,26 @@ export function seedMismatch(events: readonly FundingEvent[], funding: Commercia
   return null;
 }
 
+/**
+ * The v5 aggregates a publication may carry in place of the v4 discount, fee
+ * decline and margin (BP-02 task 086): ratios for one Firm-MSO at full scope
+ * in its first contract year, never a price, a cost line or a member figure.
+ * Null when undefined (a zero baseline or fee).
+ */
+export function commercialAggregates(inputs: PlanInputsV2): { feeVsBaseline: number | null; feeEscalation: number; fullScopeMargin: number | null; deliveryCostChange: number | null } {
+  const bridge = feeBridge(commercialTerms(inputs.operating.drivers, inputs.commercial));
+  const lines = inputs.commercial.costLines;
+  const cost = lines.reduce((s, l) => s + l.annual, 0) + inputs.commercial.floors.assuranceCost;
+  const planned = lines.filter((l) => !l.dedicated);
+  const plannedCost = planned.reduce((s, l) => s + l.annual, 0);
+  return {
+    feeVsBaseline: bridge.vcpPercent,
+    feeEscalation: inputs.commercial.pricing.feeEscalation,
+    fullScopeMargin: bridge.total > 0 ? (100 * (bridge.total - cost)) / bridge.total : null,
+    deliveryCostChange: plannedCost > 0 ? planned.reduce((s, l) => s + l.annual * l.annualChange, 0) / plannedCost : null,
+  };
+}
+
 /** Splits a scenario's patch into driver keys and section keys. */
 export function splitPatch(patch: DriverPatch): { drivers: Partial<PlanDriversV5>; section: Partial<Record<SectionKey, number>> } {
   const drivers: Record<string, number> = {};

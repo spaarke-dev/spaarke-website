@@ -13,6 +13,7 @@ import { periodize } from "./periods";
 import { buildReports, type Cell, type ReportTable } from "./reports";
 import type { PlanResultSet } from "./results";
 import { periodLabels } from "./periods";
+import { isCommercial, type PlanInputs } from "./types";
 
 export const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -25,7 +26,10 @@ const point = () => "point" as const;
 // Network months: counts of live cohorts and annualized fee levels are levels; the rest are flows.
 const NETWORK_POINT = new Set(["Live cohorts", "Cohorts at full scope", "Contracted fees, annualized", "Activated fees, annualized"]);
 
-export const SHEETS = ["Readme", "Inputs", "Launches", "Cohorts", "Workforce", "Opex", "WC", "Capex", "Financing", "P&L", "BS", "CF", "Funding", "Scenarios", "Checks"] as const;
+export const SHEETS = ["Readme", "Inputs", "Launches", "Cohorts", "CommercialFees", "Workforce", "Opex", "WC", "Capex", "Financing", "P&L", "BS", "CF", "Funding", "Scenarios", "Checks"] as const;
+
+/** The sheets a plan's workbook has: CommercialFees only in commercial mode (BP-02 task 086). */
+export const sheetsFor = (inputs: PlanInputs) => SHEETS.filter((n) => n !== "CommercialFees" || isCommercial(inputs));
 
 const DEFINITIONS: [string, string][] = [
   ["Units", "USD thousands unless a column says otherwise. Months are M1 to M60 from the plan's start; years are the five 12-month periods."],
@@ -43,6 +47,7 @@ const SHEET_GUIDE: [string, string][] = [
   ["Inputs", "The assumptions register and every saved input."],
   ["Launches", "Launches, live cohorts and cohorts at full scope by month."],
   ["Cohorts", "Fees, revenue, delivery cost and launch cost by month, and the network schedule."],
+  ["CommercialFees", "Commercial mode: fees earned by component, delivery cost by line, billing, contract balances and the year-one fee bridge."],
   ["Workforce", "Central payroll and burden by position, headcount and FTE."],
   ["Opex", "Central nonpayroll expense lines."],
   ["WC", "Working capital: receivables, payables and their balances."],
@@ -64,11 +69,16 @@ export function workbookSheets(set: PlanResultSet): { name: (typeof SHEETS)[numb
   const launches: ReportTable = { ...network, id: "launches", title: "Launches and cohorts", rows: network.rows.filter((r) => ["Launches", "Live cohorts", "Cohorts at full scope"].includes(String(r[0]))), note: "Counts of cohorts." };
   const cohorts: ReportTable = { ...network, id: "cohorts", title: "Network fees and costs", rows: network.rows.filter((r) => !["Launches", "Live cohorts", "Cohorts at full scope"].includes(String(r[0]))) };
   const networkRule = (row: Cell[]): Rule => (NETWORK_POINT.has(String(row[0])) ? "point" : "flow");
-  return [
+  const sheets: { name: (typeof SHEETS)[number]; title: string; blocks: Block[] }[] = [
     { name: "Readme", title: "About this workbook", blocks: [] },
     { name: "Inputs", title: "Inputs", blocks: only(block("assumptions-register"), block("assumptions-snapshot")) },
     { name: "Launches", title: "Launches", blocks: [{ table: launches, rule: networkRule }] },
     { name: "Cohorts", title: "Cohorts", blocks: only({ table: cohorts, rule: networkRule }, block("schedule-operating", flow), block("schedule-operating-balances", point)) },
+    {
+      name: "CommercialFees",
+      title: "Commercial fees and costs",
+      blocks: only(block("schedule-commercial-fees", flow), block("schedule-commercial-costs", flow), block("schedule-commercial-billing", flow), block("schedule-commercial-billing-balances", point), block("schedule-commercial-fee-bridge")),
+    },
     { name: "Workforce", title: "Workforce", blocks: only(block("schedule-workforce", flow), block("schedule-workforce-metrics", point)) },
     { name: "Opex", title: "Central expenses", blocks: only(block("schedule-expenses", flow)) },
     { name: "WC", title: "Working capital", blocks: only(block("schedule-working-capital", flow), block("schedule-working-capital-balances", point)) },
@@ -85,6 +95,8 @@ export function workbookSheets(set: PlanResultSet): { name: (typeof SHEETS)[numb
     },
     { name: "Checks", title: "Checks", blocks: only(block("checks-reconciliation"), block("checks-warnings"), block("approval-requirements")) },
   ];
+  const shown = sheetsFor(set.inputs);
+  return sheets.filter((x) => shown.includes(x.name));
 }
 
 /**
@@ -176,7 +188,7 @@ function writeReadme(ws: ExcelJS.Worksheet, set: PlanResultSet): void {
   section("Headline figures (USD thousands)", table("summary-headlines")?.rows ?? []);
   section("Open points", table("summary-notes")?.rows ?? []);
   section("Calculation definitions", DEFINITIONS);
-  section("Sheets", SHEET_GUIDE);
+  section("Sheets", SHEET_GUIDE.filter(([name]) => name !== "CommercialFees" || isCommercial(set.inputs)));
   section("Input snapshot", [["The full input snapshot the engine read is on the Inputs sheet, under Input snapshot."]]);
   ws.getColumn(1).width = 34;
   ws.getColumn(2).width = 110;

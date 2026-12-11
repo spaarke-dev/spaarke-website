@@ -13,7 +13,11 @@ import { periodLabels } from "./periods";
 import { BRIDGE_MEASURES, composeResultSet } from "./results";
 import { planFixture, scenarioFixtures } from "./test-fixture";
 import { PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type AccountId, type PlanRecord } from "./types";
-import { buildWorkbook, SHEETS, withAnnual, workbookSheets } from "./xlsx";
+import { buildWorkbook, SHEETS, sheetsFor, withAnnual, workbookSheets } from "./xlsx";
+import type { PlanResultSet } from "./results";
+import { seedFromV5Set } from "./seed";
+import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
+import type { PlanInputsV2 } from "./types";
 
 const record: PlanRecord = {
   planId: "0123456789ab",
@@ -55,7 +59,8 @@ const valueOf = (v: ExcelJS.CellValue): string | number | null => (v === null ||
 
 test("the workbook has every sheet, no formulas, and a Readme that says values only", async () => {
   const wb = await readBack();
-  assert.deepEqual(wb.worksheets.map((w) => w.name), [...SHEETS]);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), sheetsFor(planFixture));
+  assert.ok(!sheetsFor(planFixture).includes("CommercialFees") && SHEETS.includes("CommercialFees"), "a legacy plan's workbook has no commercial sheet");
   for (const ws of wb.worksheets) {
     ws.eachRow((row) =>
       row.eachCell((c) => {
@@ -72,7 +77,12 @@ test("the workbook has every sheet, no formulas, and a Readme that says values o
 });
 
 test("every table cell on every sheet matches its report table, in place", async () => {
-  const wb = await readBack();
+  await matchesTables(set, await readBack());
+});
+
+async function matchesTables(set: PlanResultSet, wb: ExcelJS.Workbook) {
+  const months = periodLabels("month", set.inputs.fiscalStart);
+  const years = periodLabels("year", set.inputs.fiscalStart);
   for (const sheet of workbookSheets(set)) {
     if (sheet.name === "Readme") continue;
     const ws = wb.getWorksheet(sheet.name)!;
@@ -100,6 +110,29 @@ test("every table cell on every sheet matches its report table, in place", async
     }
     assert.ok(sheet.blocks.length === 0 || checked > 0, sheet.name);
   }
+}
+
+test("a commercial plan's workbook adds CommercialFees, every cell from the result object", async () => {
+  const inputs = seedFromV5Set({ inputs: syntheticV5, presets: [], reference: undefined, defaultPreset: undefined }).inputs as PlanInputsV2;
+  const r = calculatePlan(inputs, undefined, record.inputHash);
+  const cset = composeResultSet({ ...record, seed: { kind: "assumption-set", program: "inv-1", version: "t", engine: "investor-v5" } as PlanRecord["seed"], scenarios: [] }, inputs, null, "e".repeat(64), r, null, new Date("2026-12-10T00:00:00Z"));
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await buildWorkbook(cset)) as unknown as Parameters<typeof wb.xlsx.load>[0]);
+  assert.deepEqual(wb.worksheets.map((w) => w.name), sheetsFor(inputs));
+  assert.ok(wb.getWorksheet("CommercialFees"), "the commercial sheet is there");
+  await matchesTables(cset, wb);
+  // The tables read the result: earned revenue is the P&L revenue, collected is the cash in, balances are the BS lines.
+  const sheet = workbookSheets(cset).find((x) => x.name === "CommercialFees")!;
+  const row = (id: string, label: string) => sheet.blocks.find((b) => b.table.id === id)!.table.rows.find((x) => x[0] === label)!.slice(1, 61) as number[];
+  const near = (a: number[], b: number[], what: string) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-6, `${what} month ${i + 1}`));
+  near(row("schedule-commercial-fees", "Earned revenue"), r.operating.map((o) => o.revenue), "earned revenue");
+  near(row("schedule-commercial-billing", "Collected"), r.operating.map((o) => o.collected), "collected");
+  near(row("schedule-commercial-billing-balances", "Contract assets (earned, not yet billed)"), r.statements.months.map((m) => m.values["bs.contractAssets"]), "contract assets");
+  near(row("schedule-commercial-billing-balances", "Contract liabilities (billed in advance)"), r.statements.months.map((m) => m.values["bs.contractLiabilities"]), "contract liabilities");
+  // Contract balances reach the BS and CF sheets.
+  const labels: string[] = [];
+  for (const n of ["BS", "CF"]) wb.getWorksheet(n)!.eachRow((x) => labels.push(String(x.getCell(1).value)));
+  assert.ok(labels.filter((l) => /contract (assets|liabilities)/i.test(l)).length >= 4, "contract lines on BS and CF");
 });
 
 test("the P&L sheet equals the result object, and annual summaries follow their rule", async () => {
