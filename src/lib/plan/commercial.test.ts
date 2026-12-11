@@ -12,11 +12,15 @@ import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { CommercialPatchError, effectiveCommercial, patchSection, splitV5Inputs } from "./commercial";
 import { assertSameMode, ComparabilityError, varianceBridge, MEASURES } from "./compare";
 import { calculatePlan } from "./engine";
+import { hasShortfall, reviewChecklist } from "./approval";
+import { missingForApproval } from "./edit";
+import { buildReport } from "./reports";
+import { composeResultSet, resultHash } from "./results";
 import { aggregateProvider, commercialProvider, providerFor } from "./network";
 import { seedFromV5Set } from "./seed";
 import { planSensitivities } from "./sensitivities";
 import { planFixture } from "./test-fixture";
-import { PLAN_COMMERCIAL_ENGINE, PLAN_OPERATING_ENGINE, SECTION_KEYS, accountsFor, type PlanInputsV2, type PlanScenario } from "./types";
+import { PLAN_COMMERCIAL_ENGINE, PLAN_OPERATING_ENGINE, SECTION_KEYS, accountsFor, type PlanInputsV2, type PlanRecord, type PlanScenario } from "./types";
 import { PlanInputError, validatePlanInputs, validateScenarios } from "./validate";
 
 const TOL = 1e-6;
@@ -200,6 +204,12 @@ const pkg = process.env.COMMERCIAL_V2_PACKAGE?.trim();
 const setsDir = pkg ? join(pkg, "sets") : "";
 const privateSkip = !pkg ? "COMMERCIAL_V2_PACKAGE is not set" : !existsSync(setsDir) ? "private sets not found" : false;
 
+/** The commercial report tables for a base result, as the CSV and XLSX exports build them. */
+function commercialReportTables(inputs: PlanInputsV2, result: ReturnType<typeof calculatePlan>) {
+  const record = { planId: "0123456789ab", version: 1, parentVersion: null, name: "Synthetic", status: "draft", seed: { kind: "plan", planId: "000000000000", version: 1 }, locked: false, engineVersion: "x", operatingEngineVersion: "x", inputHash: "h", scenarios: [], createdBy: "t", createdAt: "2026-12-11T00:00:00.000Z", updatedBy: "t", updatedAt: "2026-12-11T00:00:00.000Z" } as unknown as PlanRecord;
+  return buildReport(composeResultSet(record, inputs, null, "r", result, null, new Date("2026-12-11T00:00:00Z")), "schedules").tables;
+}
+
 test("plans seeded from the private v5 sets pass every check and match the investor lab, every preset", { skip: privateSkip }, () => {
   const files = readdirSync(setsDir).filter((f) => f.endsWith(".json"));
   assert.ok(files.length > 0, "at least one private v5 set");
@@ -219,6 +229,36 @@ test("plans seeded from the private v5 sets pass every check and match the inves
         close(r.operating[i].collected, rows[i].collected, `${what}: collections, month ${i + 1}`);
         close(r.statements.months[i].values["bs.contractLiabilities"], rows[i].contractLiabilities, `${what}: contract liabilities, month ${i + 1}`);
       }
+      // Contract fixture 6: the exports tie to the same result (task 087).
+      const tables = commercialReportTables(p, r);
+      const line = (id: string, label: string) => tables.find((t) => t.id === id)!.rows.find((x) => x[0] === label)!.slice(1, 61) as number[];
+      const earned = line("schedule-commercial-fees", "Earned revenue");
+      const assets = line("schedule-commercial-billing-balances", "Contract assets (earned, not yet billed)");
+      for (let i = 0; i < 60; i++) {
+        close(earned[i], r.statements.months[i].values["pl.revenue.external"], `${what}: exported revenue, month ${i + 1}`);
+        close(assets[i], r.statements.months[i].values["bs.contractAssets"], `${what}: exported contract assets, month ${i + 1}`);
+      }
     }
   }
+});
+
+test("contract fixture 7: approval controls in commercial mode (task 087)", () => {
+  const p = seeded();
+  // Negative cash flags review: with no funding in cash, the plan shows a shortfall and approval needs a corrective plan.
+  const unfunded = structuredClone(p);
+  unfunded.financing.events = unfunded.financing.events.map((e) => ({ ...e, included: false }));
+  const r = calculatePlan(unfunded, undefined, "x");
+  assert.ok(r.funding.firstBreachMonth !== null, "cash goes negative without funding");
+  assert.equal(hasShortfall(r), true);
+  const liquidity = reviewChecklist({ record: { status: "under-review", locked: false }, inputs: unfunded, result: r, reference: { kind: "current", failingChecks: [] } }).find((c) => c.id === "liquidity")!;
+  assert.equal(liquidity.state, "blocked", "the liquidity item blocks approval until a corrective plan is recorded");
+  // Missing approved service or cost assumptions flag review: an illustrative cost line blocks approval.
+  const flagged = { ...p, illustrative: ["commercial.costLines.0.annual"] };
+  assert.ok(missingForApproval(flagged).some((m) => m.path === "illustrative"), "an illustrative input blocks approval");
+  // Reproducible output hash: the same inputs give the same result and the same hash; a change gives another.
+  assert.deepStrictEqual(calculatePlan(p, undefined, "x"), calculatePlan(structuredClone(p), undefined, "x"));
+  assert.equal(resultHash(p, null), resultHash(structuredClone(p), null));
+  const moved = structuredClone(p);
+  moved.commercial.pricing.feeEscalation += 1;
+  assert.notEqual(resultHash(moved, null), resultHash(p, null));
 });

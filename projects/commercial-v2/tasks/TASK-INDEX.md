@@ -38,7 +38,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 | [084](084-plan-contract-balances.md) | Contract assets and liabilities in the statements | 075, 083 | done |
 | [085](085-plan-commercial-ui.md) | Commercial assumptions in the Lab | 083 | done |
 | [086](086-plan-exports-publication.md) | Exports and the publication allowlist | 084, 085 | done |
-| [087](087-release-1-acceptance.md) | Release 1 acceptance and isolation | all of 070 to 086 | not-started |
+| [087](087-release-1-acceptance.md) | Release 1 acceptance and isolation | all of 070 to 086 | done |
 
 ## Stage E: Release 2, assurance and realization
 

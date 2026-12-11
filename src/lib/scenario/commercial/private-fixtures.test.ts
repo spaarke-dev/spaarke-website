@@ -350,10 +350,32 @@ test("contract fixture 3: VCP and the Capability Dividend are not revenue (task 
 for (const [name, todo] of [
   ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
-  ["contract fixture 6: balanced statements and exports tie", "plan statements (task 084)"],
-  ["contract fixture 7: approval controls", "release acceptance (tasks 087, 093)"],
+  ["contract fixture 7: a quality or attorney-burden breach blocks claimed savings", "productivity ledger approval (task 093)"],
 ] as const) {
   test(name, { skip, todo }, () => {
     assert.ok(load().contract, "private contract fixtures load");
   });
 }
+
+// Contract fixture 6's balanced statements and tied exports run in the plan suite, on plans seeded
+// from every private v5 set and preset (src/lib/plan/commercial.test.ts); its billing part is above.
+
+/**
+ * Contract fixture 7 lists the approval controls. Each is proven where its code lives; this test
+ * fails if the private list changes, so a new control cannot go unassigned (task 087).
+ */
+const CONTROLS: [RegExp, string][] = [
+  [/quality|attorney/i, "todo above (task 093)"],
+  [/negative cash/i, "plan/commercial.test.ts, fixture 7: a shortfall blocks the liquidity item"],
+  [/missing approved service or cost/i, "plan/commercial.test.ts and commercial-ui.test.ts: illustrative inputs block approval; an unapproved v5 set seeds nothing (engagement check)"],
+  [/snapshot/i, "plan/store.test.ts: plan saves add versions and the reference is locked (assumption set versions: open point in notes/verification.md)"],
+  [/investor cannot retrieve private/i, "plan/publication.test.ts: no investor route or component reads plans, and the allowlist"],
+  [/authori[sz]ed principal/i, "engagement check: approval by another admin is 403"],
+  [/reproducible output hash/i, "plan/commercial.test.ts, fixture 7: same inputs, same result and hash"],
+];
+test("contract fixture 7: every approval control is assigned to a test", { skip }, () => {
+  const behaviors = (load().contract.f7 as { behaviors: string[] }).behaviors;
+  assert.equal(behaviors.length, CONTROLS.length, "the number of controls");
+  behaviors.forEach((b, i) => assert.ok(CONTROLS.some(([re]) => re.test(b)), `control ${i + 1} is assigned`));
+  CONTROLS.forEach(([re], i) => assert.ok(behaviors.some((b) => re.test(b)), `assignment ${i + 1} matches a control`));
+});

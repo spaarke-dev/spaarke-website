@@ -3634,5 +3634,41 @@ async function newContact(local: string) {
   ok("plans in storage: admin without the investor role gets 404 everywhere, stale writes 409, approval 403 for other admins and 409 with reasons while blocked, publishing 423 (BP-01 task 061)");
 }
 
+{
+  // BP-02 task 087: a commercial-mode plan in storage exports its commercial tables and workbook through the routes; publishing stays locked.
+  const store = await import("@/lib/plan/store");
+  const { seedFromV5Set } = await import("@/lib/plan/seed");
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const ExcelJS = (await import("exceljs")).default;
+  const handlers = await planHandlers();
+  const h = (method: string, file: string) => handlers.find((x) => x.method === method && x.file === file)!;
+  const staff = ["admin", "investor"];
+  const seeded = seedFromV5Set({ inputs: syntheticV5, presets: [], reference: undefined, defaultPreset: undefined });
+  const created = await store.createPlan({ name: `Check commercial plan ${run}`, seed: { kind: "assumption-set", program: "check", version: "2026-12-11a", engine: "investor-v5" }, inputs: seeded.inputs, scenarios: seeded.scenarios }, who);
+  const id = created.record.planId;
+  const exp = h("GET", "[planId]/export/route.ts");
+  for (const table of ["schedule-commercial-fees", "schedule-commercial-costs", "schedule-commercial-billing", "schedule-commercial-billing-balances", "schedule-commercial-fee-bridge", "funding-measures"]) {
+    const res = await exp.call(planRequestFor(exp, staff, { id, query: `?table=${table}&format=csv` }), id);
+    assert.equal(res.status, 200, `the ${table} CSV exports`);
+    const text = await res.text();
+    if (table === "funding-measures") assert.ok(/Minimum cash balance/.test(text), "funding measures carry the minimum cash balance");
+  }
+  const xlsx = await exp.call(planRequestFor(exp, staff, { id, query: "?format=xlsx" }), id);
+  assert.equal(xlsx.status, 200, "the commercial workbook exports");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await xlsx.arrayBuffer()) as never);
+  assert.ok(wb.getWorksheet("CommercialFees"), "the workbook has the CommercialFees sheet");
+  // A legacy plan has no commercial tables.
+  const legacy = (await store.listPlans()).find((p) => p.name === `Check plan ${run}`)!;
+  const none = await exp.call(planRequestFor(exp, staff, { id: legacy.planId, query: "?table=schedule-commercial-fees&format=csv" }), legacy.planId);
+  assert.equal(none.status, 404, "a legacy plan has no commercial table");
+  const pubGet = h("GET", "[planId]/publication/route.ts");
+  const preview = (await (await pubGet.call(planRequestFor(pubGet, staff, { id }), id)).json()) as { locked?: boolean; publication?: unknown };
+  assert.deepEqual([preview.locked, preview.publication], [true, null], "an unapproved commercial plan has no publication, and publishing is locked");
+  const pubPost = h("POST", "[planId]/publication/route.ts");
+  assert.equal((await pubPost.call(planRequestFor(pubPost, staff, { id }), id)).status, 423);
+  ok("a commercial-mode plan exports its fee, cost, billing, balance and fee-bridge tables and a workbook with CommercialFees; legacy plans have none; publishing stays locked (BP-02 task 086, 087)");
+}
+
 console.log(`\n${passed} checks passed.`);
 process.exit(0);

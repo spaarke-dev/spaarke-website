@@ -3,14 +3,14 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 087, Release 1 acceptance and isolation |
+| **Task** | 090, Managed Capability Assurance engine |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 087. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
+| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 090 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/087-release-1-acceptance.md
-- **Phase:** 5D, BP-01 commercial mode
+- **Task File:** tasks/090-assurance-engine.md
+- **Phase:** 5E, Release 2
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done
@@ -28,6 +28,7 @@
 - 081: v4 to v5 conversion (`convert.ts`, `scripts/convert-scenarios-v5.mts`); production converted (4 scenarios) on Ralph's go-ahead.
 - 082 to 085: served lab, plan schema v2 and seeding, billing and contract balances in BP-01, commercial assumptions, illustrative flags and the funding choice.
 - 086: commercial tables in the reports and workbook (CommercialFees sheet); v5 aggregates on the publication allowlist, still locked.
+- 087: release 1 verified (`notes/verification.md`): 102 engagement checks, axe clean on both labs, fixture 7 controls assigned.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
