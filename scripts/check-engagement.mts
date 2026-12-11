@@ -752,6 +752,125 @@ process.env.INVESTOR_SESSION_SECRET = randomBytes(32).toString("base64url");
   ok("the sign-in messages, the link request and the request form's checks (FR-28 to FR-30)");
 }
 
+// ----- Business Planning Lab (BP-01 task 061): isolation and confidentiality -----
+
+/** Every plan route handler, with the params its folder names. Discovered, so a new route is covered too. */
+async function planHandlers() {
+  const { readdirSync } = await import("node:fs");
+  const { pathToFileURL, fileURLToPath } = await import("node:url");
+  const root = fileURLToPath(new URL("../src/app/api/admin/plan/", import.meta.url));
+  const files = readdirSync(root, { recursive: true })
+    .map(String)
+    .map((f) => f.replace(/\\/g, "/"))
+    .filter((f) => f.endsWith("route.ts"));
+  const out: { file: string; method: string; call: (r: Request, id?: string) => Promise<Response> }[] = [];
+  for (const f of files) {
+    const mod = (await import(pathToFileURL(root + f).href)) as Record<string, unknown>;
+    const names = [...f.matchAll(/\[(\w+)\]/g)].map((m) => m[1]);
+    for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"]) {
+      const h = mod[method];
+      if (typeof h === "function")
+        out.push({ file: f, method, call: (r, id = "0123456789ab") => (h as (r: Request, c: unknown) => Promise<Response>)(r, { params: Promise.resolve(Object.fromEntries(names.map((n) => [n, id]))) }) });
+    }
+  }
+  return out;
+}
+const planPrincipal = (roles: string[], userId = "u1") =>
+  Buffer.from(JSON.stringify({ identityProvider: "aad", userId, userDetails: "planner@example.test", userRoles: ["anonymous", "authenticated", ...roles] })).toString("base64");
+const planRequestFor = (h: { file: string; method: string }, roles: string[] | null, init: { body?: unknown; ifMatch?: string; userId?: string; id?: string; query?: string } = {}) => {
+  const headers: Record<string, string> = { "sec-fetch-site": "same-origin" };
+  if (roles) headers["x-ms-client-principal"] = planPrincipal(roles, init.userId);
+  if (h.method !== "GET") headers["content-type"] = "application/json";
+  if (init.ifMatch) headers["if-match"] = init.ifMatch;
+  const path = h.file.replace(/route\.ts$/, "").replace(/\[\w+\]/g, init.id ?? "0123456789ab");
+  return new Request(`https://www.spaarke.com/api/admin/plan/${path}${init.query ?? ""}`, { method: h.method, headers, body: h.method === "GET" ? undefined : JSON.stringify(init.body ?? {}) });
+};
+
+{
+  const handlers = await planHandlers();
+  assert.ok(handlers.length >= 10, "every plan route handler is found");
+  for (const h of handlers) {
+    const out = await h.call(planRequestFor(h, null));
+    assert.equal(out.status, 401, `${h.method} ${h.file} signed out`);
+    for (const roles of [["investor"], [], ["member"]]) {
+      const res = await h.call(planRequestFor(h, roles));
+      assert.equal(res.status, 403, `${h.method} ${h.file} as ${roles.join(",") || "no role"}`);
+    }
+  }
+  const { readFileSync, readdirSync } = await import("node:fs");
+  const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
+  // Every route starts with planRequest; every page checks the investor role before it reads.
+  for (const h of handlers) {
+    const text = src(`app/api/admin/plan/${h.file}`);
+    const body = text.slice(text.indexOf(`export async function ${h.method}(`));
+    assert.ok(/^export async function \w+\([^)]*\)[^{]*\{\s*const ctx = await planRequest\(/.test(body), `${h.method} ${h.file} starts with planRequest`);
+  }
+  const pages = readdirSync(new URL("../src/app/admin/plan/", import.meta.url), { recursive: true }).map(String).map((f) => f.replace(/\\/g, "/")).filter((f) => f.endsWith("page.tsx"));
+  assert.ok(pages.length >= 3, "the plan pages are found");
+  for (const p of pages) {
+    const text = src(`app/admin/plan/${p}`);
+    const gate = text.search(/if \(!isMarketConfigured\(\) \|\| !canSeeInvestor\(access\.principal\)\) notFound\(\);/);
+    assert.ok(/await requireAdmin\(/.test(text) && gate > 0, `${p} checks admin and the investor role`);
+    for (const read of ["getPlan(", "listPlans(", "loadResultSet("]) {
+      const at = text.indexOf(read, text.indexOf("export default"));
+      assert.ok(at === -1 || at > gate, `${p} reads plans only after the check`);
+    }
+  }
+  ok(`plan routes refuse signed-out (401) and investor, member or no-role sessions (403): ${handlers.length} handlers; pages gate before reading (BP-01 NFR-42, task 061)`);
+}
+
+{
+  // No plan figures, salaries or reference values in git. The private files stay outside the
+  // repository; the check reads them locally and reports file names and counts, never values.
+  const { readFileSync, existsSync, readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const { spawnSync } = await import("node:child_process");
+  const pkg = process.env.PLAN_REFERENCE_PACKAGE?.trim();
+  const priv = process.env.PLAN_PRIVATE_SOURCE?.trim();
+  const sources: string[] = [];
+  if (pkg && existsSync(join(pkg, "inputs.json"))) sources.push(join(pkg, "inputs.json"), join(pkg, "expected.json"));
+  if (priv && existsSync(priv)) {
+    const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).filter((n) => !n.startsWith(".") && n !== "node_modules").flatMap((n) => walk(join(p, n))) : /\.(json|ts|js|md)$/.test(p) ? [p] : []);
+    sources.push(...walk(priv));
+  }
+  if (!sources.length) {
+    console.log("  --  private-value scan skipped: set PLAN_REFERENCE_PACKAGE and PLAN_PRIVATE_SOURCE to run it");
+  } else {
+    // Distinctive numbers only: five or more significant digits, or at least three decimals.
+    // Round figures (one or two leading digits, then zeros) are too common to scan.
+    const distinctive = new Set<string>();
+    for (const f of sources) {
+      for (const m of readFileSync(f, "utf8").matchAll(/(?<![\w.])-?\d{1,3}(?:[,_]?\d{3})*(?:\.\d+)?(?![\w.])/g)) {
+        const plain = m[0].replace(/[,_-]/g, "");
+        const [int, dec = ""] = plain.split(".");
+        const sig = int.replace(/^0+/, "").replace(/0+$/, "");
+        if (sig.length >= 3 && int.length >= 5) distinctive.add(int.replace(/^0+/, ""));
+        else if (dec.replace(/0+$/, "").length >= 3) distinctive.add(`${int}.${dec.replace(/0+$/, "")}`);
+      }
+    }
+    const tracked = spawnSync("git", ["ls-files", "-z"], { encoding: "utf8" }).stdout.split("\0").filter((f) => f && !/\.(png|jpe?g|gif|webp|avif|ico|pdf|mp4|webm|mov|woff2?|ttf|otf|xlsx|docx|pptx|zip|lock)$/i.test(f) && f !== "package-lock.json");
+    const hits = new Map<string, number>();
+    const forms = (n: string) => {
+      const [int, dec] = n.split(".");
+      const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      return [n, dec ? `${grouped}.${dec}` : grouped];
+    };
+    const patterns = [...distinctive].map((n) => new RegExp(`(?<![\\w.])(?:${forms(n).map((x) => x.replace(/\./g, "\\.")).join("|")})(?![\\w]|\\.\\d)`));
+    for (const f of tracked) {
+      let text: string;
+      try {
+        text = readFileSync(f, "utf8");
+      } catch {
+        continue;
+      }
+      const n = patterns.filter((re) => re.test(text)).length;
+      if (n) hits.set(f, n);
+    }
+    assert.deepEqual([...hits].map(([f, n]) => `${f} (${n})`), [], "no private plan value appears in a tracked file");
+    ok(`no reference, plan or salary value in git: ${distinctive.size} distinctive values from ${sources.length} private files, ${tracked.length} tracked files scanned (task 061)`);
+  }
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -3324,6 +3443,62 @@ async function newContact(local: string) {
   assert.ok(/aria-haspopup="listbox"/.test(chrome) && /role="listbox"/.test(chrome) && /role="option"/.test(chrome) && /aria-activedescendant/.test(chrome), "the model menu is a listbox");
   for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "Escape", "Tab", "Enter"]) assert.ok(chrome.includes(k), `the menu handles ${k}`);
   ok("the staff dashboard: stages, counts and topics only, a summary from those facts, staff only; the lab's model menu (EM FR-42, task 033)");
+}
+
+{
+  // Business Planning Lab in storage (task 061): a synthetic plan, then the refusals that need one.
+  const store = await import("@/lib/plan/store");
+  const { planFixture, scenarioFixtures } = await import("@/lib/plan/test-fixture");
+  const handlers = await planHandlers();
+  const h = (method: string, file: string) => handlers.find((x) => x.method === method && x.file === file)!;
+  const created = await store.createPlan({ name: `Check plan ${run}`, seed: { kind: "assumption-set", program: "check", version: "2026-12-10a" }, inputs: planFixture, scenarios: scenarioFixtures }, who);
+  const id = created.record.planId;
+  const staff = ["admin", "investor"];
+
+  // An admin without the investor role learns nothing: 404 on every plan route, even for a plan that exists.
+  for (const x of handlers) {
+    const res = await x.call(planRequestFor(x, ["admin"], { id, query: x.file.includes("export") ? "?table=summary-headlines&format=csv" : "" }), id);
+    assert.equal(res.status, 404, `${x.method} ${x.file} as admin only`);
+  }
+  const read = await h("GET", "[planId]/route.ts").call(planRequestFor(h("GET", "[planId]/route.ts"), staff, { id }), id);
+  assert.equal(read.status, 200, "staff read the plan");
+
+  // A stale write is refused and names the latest version.
+  const put = h("PUT", "[planId]/route.ts");
+  const body = { baseVersion: 1, inputs: planFixture, scenarios: scenarioFixtures };
+  assert.equal((await put.call(planRequestFor(put, staff, { id, ifMatch: created.headEtag, body }), id)).status, 200, "a current save");
+  const stale = await put.call(planRequestFor(put, staff, { id, ifMatch: created.headEtag, body }), id);
+  const staleBody = (await stale.json()) as { code?: string; latestVersion?: number };
+  assert.equal(stale.status, 409);
+  assert.deepEqual([staleBody.code, staleBody.latestVersion], ["CONFLICT", 2]);
+
+  // Submit as any staff member; approve only as the approver, and never with blockers.
+  const before = process.env.PLAN_APPROVERS;
+  process.env.PLAN_APPROVERS = "aad:plan-approver";
+  try {
+    const review = h("POST", "[planId]/review/route.ts");
+    const etag = async () => (await store.getPlan(id)).headEtag;
+    const submit = await review.call(planRequestFor(review, staff, { id, ifMatch: await etag(), body: { action: "submit", version: 2 } }), id);
+    assert.equal(submit.status, 200, "staff submit");
+    for (const action of ["approve", "reject"]) {
+      const other = await review.call(planRequestFor(review, staff, { id, ifMatch: await etag(), body: { action, version: 2, note: "x" } }), id);
+      assert.equal(other.status, 403, `another admin cannot ${action}`);
+    }
+    const blocked = await review.call(planRequestFor(review, staff, { id, userId: "plan-approver", ifMatch: await etag(), body: { action: "approve", version: 2 } }), id);
+    const blockedBody = (await blocked.json()) as { code?: string; reasons?: string[] };
+    assert.equal(blocked.status, 409);
+    assert.equal(blockedBody.code, "BLOCKED");
+    assert.ok(blockedBody.reasons?.includes("Set the fiscal start month.") && blockedBody.reasons.includes("Enter the opening balances."), "the reasons are listed");
+    assert.equal((await store.getPlan(id)).record.status, "under-review", "nothing was approved");
+  } finally {
+    if (before === undefined) delete process.env.PLAN_APPROVERS;
+    else process.env.PLAN_APPROVERS = before;
+  }
+
+  // Publishing is locked.
+  const pubPost = h("POST", "[planId]/publication/route.ts");
+  assert.equal((await pubPost.call(planRequestFor(pubPost, staff, { id }), id)).status, 423);
+  ok("plans in storage: admin without the investor role gets 404 everywhere, stale writes 409, approval 403 for other admins and 409 with reasons while blocked, publishing 423 (BP-01 task 061)");
 }
 
 console.log(`\n${passed} checks passed.`);

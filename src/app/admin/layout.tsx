@@ -25,6 +25,7 @@ const NAV: { label: string; href: string; ready: boolean }[] = [
 const INVESTOR_NAV = [
   { label: "Engagements", href: "/admin/engagements", ready: true },
   { label: "Investor material", href: "/admin/investor-material", ready: true },
+  { label: "Business plan", href: "/admin/plan", ready: true },
 ];
 
 export default async function AdminLayout({

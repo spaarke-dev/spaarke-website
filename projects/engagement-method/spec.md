@@ -234,6 +234,10 @@ Phases 2 and 3 are specified here at the level needed for the foundations to ser
     - It works on a draft; finishing, or leaving and choosing to keep, writes the investor's working copy (FR-12) after a confirmation if that replaces earlier changes.
     - Acceptance: an investor builds a complete scenario in ten questions without opening the lab's views, at 375 px and by keyboard.
 
+### Functional Requirements: Phase 4, Business Planning Lab (BP-01)
+
+Added 2026-12-10 at Ralph's request. Detail in `projects/business-planning-lab/spec.md` (FR-50 to FR-61, NFR-40 to NFR-44), on branch `feat/business-planning-lab`. An internal management mode of the Scenario Lab at `/admin/plan`: the five-year consolidated plan, the 24-month operating budget, cohort projections, central workforce and expense planning, integrated projected statements, financing requirements, reports and Excel exports, on the same engine as the investor lab. Individual Firm-MSO financials, legal-entity consolidation, accounting integrations and budget-versus-actual stay out of this phase. It depends on Phase 1 only, not on Phase 2.
+
 ### Non-Functional Requirements
 
 - **NFR-01 Server-side authorization** for every resource. The UI is never the boundary.

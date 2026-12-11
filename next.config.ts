@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["@fluentui/react-icons"],
   },
-  serverExternalPackages: ["applicationinsights"],
+  serverExternalPackages: ["applicationinsights", "exceljs"],
   async redirects() {
     return [
       // Permanent redirects: old /blog and intermediate /insights routes

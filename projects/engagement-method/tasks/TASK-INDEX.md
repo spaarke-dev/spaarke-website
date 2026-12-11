@@ -53,6 +53,10 @@ Engagement Method tasks. Status: not-started, in-progress, done. Task 007 belong
 | [034](034-agreement-to-project.md) | Agreement to project | 030 | not-started |
 | [035](035-scenario-walkthrough.md) | Scenario Walkthrough | 030, 019 | built (awaiting Ralph's text approval and presets) |
 
+## Phase 4: Business Planning Lab (BP-01)
+
+Tasks 040 to 061 and the Phase 4 wrap-up, 069, live in [projects/business-planning-lab/tasks/TASK-INDEX.md](../../business-planning-lab/tasks/TASK-INDEX.md), on branch `feat/business-planning-lab` (added 2026-12-10).
+
 ## Wrap-up
 
 | Task | Title | Depends on | Status |

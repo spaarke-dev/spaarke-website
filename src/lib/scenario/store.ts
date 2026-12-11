@@ -6,6 +6,7 @@ import { currentSet } from "@/lib/scenario/assumption-sets";
 import { investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
+import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
 
 /**
  * The scenario store (Engagement Method FR-12, contract C4, task 008).
@@ -60,29 +61,17 @@ function engineModule(engine: EngineId): EngineModule<Inputs, unknown> {
   return (engine === "investor" ? investorEngine : memberEngine) as unknown as EngineModule<Inputs, unknown>;
 }
 
-// ----- JSON in table properties -----
+// ----- JSON in table properties (lib/scenario/pack.ts) -----
 
-/** Azure Table string properties hold 32K UTF-16 characters; longer JSON goes in numbered parts. */
-const PART = 30_000;
-const MAX_PARTS = 24;
+export { unpackJson };
 
-function packJson(name: string, value: unknown): Record<string, string | number> {
-  const s = JSON.stringify(value);
-  const parts = Math.ceil(s.length / PART) || 1;
-  if (parts > MAX_PARTS) throw new StoreError("INVALID", "That scenario is too large to save", 413);
-  const out: Record<string, string | number> = { [`${name}Parts`]: parts };
-  for (let i = 0; i < parts; i++) out[`${name}${i}`] = s.slice(i * PART, (i + 1) * PART);
-  return out;
-}
-
-function unpackJson(name: string, e: Record<string, unknown>): unknown {
-  const parts = typeof e[`${name}Parts`] === "number" ? (e[`${name}Parts`] as number) : 0;
-  let s = "";
-  for (let i = 0; i < parts; i++) s += typeof e[`${name}${i}`] === "string" ? (e[`${name}${i}`] as string) : "";
+/** As pack.ts, with a too-large value refused as this store's 413. */
+export function packJson(name: string, value: unknown): Record<string, string | number> {
   try {
-    return s ? JSON.parse(s) : null;
-  } catch {
-    return null;
+    return pack(name, value);
+  } catch (err) {
+    if (err instanceof PackTooLarge) throw new StoreError("INVALID", "That scenario is too large to save", 413);
+    throw err;
   }
 }
 

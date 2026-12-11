@@ -1,0 +1,281 @@
+   The Imperative to Transform in Intellectual
+                        Property Law
+
+  How AI, pricing pressure, in-sourcing and software-first competition are changing the economics of
+                                  patent practice -- and what IP firms should do next.
+
+Overview
+
+This article is a standalone companion to the broader *The Imperative to Transform* series. It applies the
+same strategic lens to one of the practice areas most exposed to technology-driven change: intellectual
+property law, particularly patent preparation and prosecution.
+
+The central argument is straightforward: the question facing IP firms is no longer whether to adopt AI,
+but how to redesign the practice as a technology-led legal services business. AI does not simply
+make existing workflows faster. It changes how patent work is produced, how clients buy it, how value is
+measured and which parts of the service remain defensible.
+
+IP law is particularly exposed because much of its economics have already been under pressure for years.
+Fixed fees spread through prosecution well before the recent wave of generative AI. Search, vetting and
+drafting support have been unbundled and offshored. Large clients have reduced their outside counsel
+rosters and concentrated work among fewer providers. AI now accelerates these same pressures by driving
+the cost of first-pass production even lower and making in-sourcing more practical.
+
+At the same time, this is not a story of decline. Demand for IP work remains substantial. What is changing is
+the basis on which clients evaluate the service. As technology carries more of the production burden, clients
+increasingly distinguish between three tiers of value: work that can be delivered largely through technology
+with attorney review; work in which attorneys remain central but are augmented by AI; and judgment-heavy
+advisory work that continues to command value based primarily on expertise, strategy and trust.
+
+The resulting imperative is not merely to automate isolated tasks. It is to re-architect the practice around a
+different operating model -- one in which attorneys direct the workflow, technology performs a greater
+share of repeatable production, and value is defined in terms of quality, speed, insight and portfolio impact
+rather than hours alone.
+
+Why IP firms are especially exposed
+
+Many areas of legal practice will be affected by AI. Patent practice is distinctive because the technology
+reaches directly into the core of how the work is produced.
+
+                                                                                                                                                              1
+Patent preparation and prosecution combine structured inputs, recurring document types, repetitive
+workflow steps and a large body of existing legal and technical language. That makes the work unusually
+susceptible to technology-enabled production. Prior-art review, invention vetting, first drafts, office-action
+analysis, rules-based formalities, portfolio reporting and many forms of prosecution support can all be
+improved, and in some cases substantially transformed, by AI-enabled systems.
+That does not mean the lawyer disappears. Claim strategy, technical nuance, prosecution judgment, quality
+review, client counseling, contested matters and portfolio-level advice remain deeply dependent on
+experienced professionals. But it does mean that clients have more reason to ask why large portions of the
+service should continue to be priced as though production were still predominantly manual.
+This is the source of the strategic tension. Technology reaches the core of what IP firms sell: legal and
+technical knowledge, applied to patent work. Once a first draft or a structured analysis can be produced in
+minutes rather than hours, the market begins to separate the value of the work from the time historically
+required to produce it.
+
+The implications are amplified by the market context. Applications filed at the USPTO remain high, and the
+patent backlog remains significant. Client demand has not disappeared. But clients increasingly expect
+outside providers to explain how they are using AI and to justify pricing against the capabilities technology
+now makes possible. In other words, the pressure is not fundamentally about volume. It is about economics,
+delivery and transparency.
+
+The four converging pressures
+
+IP firms are now contending with four mutually reinforcing sources of pressure.
+
+                                                                                                                                                              2
+First, peer firms are using AI to lower their unit costs. Even where the tools are similar across firms,
+those that redesign workflows, codify quality standards and reprice their work can offer more competitive
+economics and more responsive service.
+
+Second, ALSPs and offshore providers continue to unbundle the matter. Searching, invention vetting,
+drafting support and certain forms of prosecution assistance have already moved to alternative delivery
+channels. AI reduces the labor-arbitrage advantage of some of those providers, but it does not reverse the
+underlying unbundling. Instead, it can make the separation of individual workflow steps even easier.
+
+Third, AI-native entrants are changing the reference point for price and service design. Rather than
+starting with an attorney-centric process and inserting tools into it, software-first providers start from a
+drafting or analysis engine and add attorney review where necessary. They often target steady, repeatable
+portfolios where cost predictability matters and where a meaningful portion of the workflow can be
+standardized.
+
+Fourth, clients are better positioned to bring more work in-house. This does not imply wholesale
+insourcing of patent prosecution. But AI makes it more practical for corporate IP teams to perform or
+manage selected portions of the workflow internally, especially where they have repeatable filing patterns,
+internal technical expertise or cost pressure from the wider business.
+
+These pressures converge on the same conclusion: the existing economics of the practice are becoming
+harder to defend.
+
+A different way to think about value
+
+The mistake many firms will make is to interpret this challenge primarily as a cost problem. Cost matters,
+but the larger issue is how value is created and captured in a technology-led IP practice.
+
+A useful starting point is to distinguish among three tiers of IP work.
+
+AI-delivered work includes activities in which technology performs most of the production and attorneys
+review the output. This includes many formalities, certain searches, portfolio reporting and some structured
+drafting or office-action tasks. These services are likely to be priced on fixed unit economics.
+
+AI-augmented work includes matters in which attorneys remain central to the output but rely heavily on AI
+for drafting, analysis or workflow support. First drafts of applications, substantive prosecution work, portfolio
+reviews and certain diligence exercises often fall here. These services are more likely to be priced on unit or
+portfolio terms that reflect both production economics and attorney judgment.
+
+Advisory work remains primarily judgment-led. Claim strategy, contested matters, portfolio architecture,
+risk analysis, high-value counseling and work in deep technical niches continue to derive much of their
+value from expertise, trust and context. These services are less exposed to pure production-cost
+competition and are more amenable to value-based pricing.
+
+                                                                                                                                                              3
+The strategic objective is not simply to push everything into the first tier. That would risk commoditizing the
+practice. Instead, firms need to redesign how the lower tiers are produced while moving a greater share of
+their differentiation and profitability into higher-value advisory and judgment-heavy work.
+
+This is where the broader series concepts are useful.
+
+The Productivity Dividend reflects the ability of technology to reduce the time, effort and unit cost
+associated with repeatable work. The Capability Dividend is broader. It includes faster turnaround,
+improved portfolio insight, greater transparency, the ability to support clients continuously rather than matter
+by matter, and the opportunity to offer services that would have been operationally or economically
+impractical under a traditional delivery model.
+
+The challenge for the firm is to realize both -- while also designing a commercial model that allows it to
+retain an appropriate share of the value it creates.
+
+Why billing efficiency can destroy value
+
+This is clearest when we examine how a single patent matter might be priced.
+
+Consider a hypothetical matter that historically required 100 hours of effort and generated a fee of $50,000,
+producing $20,000 of profit for the firm. Suppose that with AI and redesigned workflows, the same matter
+can be delivered with 40 hours of effort.
+
+If the matter continues to be billed by the hour, the fee falls sharply. The client receives the efficiency
+benefit, but the firm may see its profit collapse.
+
+                                                                                                                                                              4
+If, instead, the matter is repriced on a value basis, the client can still receive a significant price reduction
+while the firm retains stronger economics. The point is not that firms should resist sharing efficiency
+benefits. It is that the commercial model determines whether technology creates a strategic advantage or
+merely accelerates margin erosion.
+
+This is one of the defining management questions of the next several years. Many firms will adopt AI before
+they determine how they intend to price the work that AI changes. That is likely to be a costly sequence.
+The firms that respond most effectively will establish the economic baseline of their existing work, identify
+where production economics are changing, and redesign pricing around units, portfolios and value rather
+than implicit labor inputs.
+
+From law firm to technology-led IP practice
+
+The resulting operating model looks different from the traditional patent practice.
+In the traditional model, attorneys and staff produce each matter, fixed fees are often still derived from an
+underlying estimate of effort, client engagement is matter-by-matter and investment is concentrated in
+people and local operating infrastructure.
+In a technology-led IP practice, attorneys direct the workflow and review the output; technology carries a
+larger share of repeatable production; clients are served through shared workspaces and ongoing portfolio
+support; and the firm invests materially in data, workflow engineering and technology in addition to people.
+The practice begins to look less like a sequence of disconnected matters and more like a managed service
+business built around legal judgment.
+
+                                                                                                                                                              5
+That shift has several implications.
+
+First, the unit of management changes. The firm must know the cost per application, the cost per
+office-action response, the review time left after AI-assisted production, the rate of rework, the quality
+outcomes and the margin by pricing arrangement.
+
+Second, the basis of differentiation changes. Tools alone are unlikely to provide lasting advantage. The
+more durable advantage will come from workflow design, quality systems, domain-specific knowledge,
+portfolio intelligence, technical specialization and the trust to handle the most consequential work.
+
+Third, the talent model changes. Junior professionals and staff cannot be trained exclusively through
+repetitive production work if technology has taken much of that work over. Firms will need to redesign
+training, career paths and supervision so that professionals learn through review, strategy, client counseling
+and exception handling.
+
+Fourth, the client relationship changes. Rather than waiting for price pressure to force work away, firms can
+define offerings that help clients manage a larger share of the portfolio through the firm's platform and
+service model. This is how co-sourcing becomes a strategic response rather than merely a concession to
+insourcing.
+
+The practical risk: losing support while chasing efficiency
+
+One of the most common concerns raised by attorneys in any operating transformation is that efficiency
+initiatives will simply reduce staff support and leave lawyers to do more themselves. In IP practice, that
+concern is particularly salient because filing, docketing, information gathering and prosecution support are
+tightly interwoven with the day-to-day work of attorneys.
+
+The answer cannot be rhetorical. The practice needs an operating solution.
+
+A technology-led model is not successful if it reduces firm expenditure only by transferring administrative
+work to lawyers. Productivity must be judged not only by lower delivery cost but also by maintained or
+improved service levels, attorney experience and accessible specialist support.
+
+That means firms need explicit capability assurance: baseline service measures, quality and review
+standards, defined escalation paths, readiness criteria before old workflows are retired, and clear
+accountability for the support experience attorneys and clients receive.
+
+In other words, becoming technology-led is not the same as buying software. It is redesigning the operating
+system of the practice.
+
+Five strategic responses
+
+                                                                                                                                                              6
+From a leadership perspective, the response set can be described through five strategic moves.
+Rebuild the core with technology. This is the essential starting point. Firms must redesign preparation
+and prosecution workflows so that routine production is technology-enabled, review is explicit and cost per
+unit of work is known.
+Move up the value chain. More of the firm's differentiation and pricing power should come from claim
+strategy, portfolio architecture, counseling, contested work and judgment-heavy services.
+Specialize in technical niches. Scarcity in particular industries or technologies can create more defensible
+economics than generalized patent volume work.
+Co-source with clients. Firms can respond to insourcing pressure by offering shared workflows, managed
+capacity and portfolio support that make the client-firm relationship more integrated.
+Invest in one data and technology foundation. None of the above is sustainable if the practice remains
+fragmented across disconnected systems, weak knowledge reuse and unmeasured workflows.
+These are not mutually exclusive. Together, they amount to a re-architecture of the practice.
+
+A leadership agenda for IP firms
+
+The firms that lead this transition are likely to make five decisions early.
+
+                                                                                                                                                              7
+First, what is the appetite for investment? Technology-led delivery requires spending on tools, data,
+process design, quality systems and training. The relevant comparison is not current administrative
+spending. It is the cost of remaining competitive.
+
+Second, who owns the transformation? Someone with authority over workflow, quality and pricing needs
+to lead the program.
+
+Third, what will be measured first? Cost per application and per response, margin by pricing model,
+review time, rework rates, quality outcomes, share of work performed with AI and profit per partner hour are
+among the most useful early metrics.
+
+Fourth, where should pricing change first? Not all work should move at once. Firms should identify
+matter types where unit or value-based pricing is commercially appropriate and operationally supportable.
+
+Fifth, which clients should be approached first? The right early conversations are often with clients
+under the greatest pricing or insourcing pressure and with enough volume to make a redesigned service
+model meaningful.
+
+Leadership teams should also recognize the timing challenge. This transition is still early enough that firms
+can shape client expectations and establish differentiated operating models. But the window may not
+remain open for long. Once clients recalibrate their expectations and a new reference point for price and
+service has been established, catching up becomes substantially more difficult.
+
+Conclusion: the next model of IP practice
+
+The future of the IP firm is unlikely to be defined by whether it has access to AI tools. Those tools are
+increasingly available to everyone. The more important distinction will be whether the firm continues to
+operate as a labor-led producer of patent work or redesigns itself as a technology-led legal services
+business.
+
+For patent practice, the implications are especially immediate. The work is structured enough for technology
+to change its economics, but strategic enough that judgment, quality and trust still matter profoundly. That
+combination creates both risk and opportunity.
+
+Firms that treat AI simply as a way to draft faster may lower their costs yet still lose pricing power. Firms that
+redesign the practice -- its workflows, pricing, talent model, client relationships and data foundation -- have
+the opportunity to do more. They can improve the economics of repeatable work, strengthen their position in
+higher-value services and define a more durable role in a market where clients increasingly separate value
+from effort.
+
+The imperative, then, is not just to automate patent practice.
+
+It is to build the technology-led IP practice.
+
+                                                                                                                                                              8
+Notes and sources
+
+This article draws on the author's strategic framework together with the following sources and briefings
+referenced in the supporting discussion materials: USPTO FY2025 Annual Financial Report;
+GAO-27-108491; KPMG *Global General Counsel Outlook 2026*; ACC and Everlaw *GenAI Strategic
+Value for Corporate Law Departments*; Thomson Reuters Institute *Future of Professionals 2026* and
+*State of the Corporate Law Department*; BCG 2026 legal AI research; and the December 2026 strategic
+discussion briefing on the future of the intellectual property law firm.
+All numeric matter-level economics and workflow illustrations are analytical examples rather than forecasts
+or observed client results.
+
+                                                                                                                                                              9
+

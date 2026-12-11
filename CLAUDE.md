@@ -8,6 +8,11 @@ kind of work the session is about and route to the right place.
 > on, and the conventions that apply to it. Read it before picking that
 > work up. Delete it when the series closes.
 >
+> **Also in progress:** The Imperative to Transform, a four-article series
+> for law firm leaders plus an IP companion, publishing 2026-12-11 to
+> 2027-01-01. Schedule, release procedure and open questions are in
+> [`content-platform/articles/imperative-to-transform/README.md`](content-platform/articles/imperative-to-transform/README.md).
+>
 > **Also in progress:** the paid LinkedIn program, run as two standing
 > tracks (brand and lead gen). Its state, launch order, and the next
 > Campaign Manager steps are in
