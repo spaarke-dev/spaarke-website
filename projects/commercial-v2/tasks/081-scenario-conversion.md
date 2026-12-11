@@ -1,7 +1,7 @@
 # Task 081: Saved scenario conversion
 
 **Phase:** 5C, Investor lab
-**Status:** done (2026-12-11); production run waits for Ralph
+**Status:** done (2026-12-11), production converted
 **Estimated:** 1 day
 **Dependencies:** 080
 **Tags:** typescript, storage
@@ -48,4 +48,4 @@ Spec: `projects/commercial-v2/spec.md`. No prices, costs, seed amounts or plan f
 - **Tests:**
   - `convert.test.ts`: every key set; the C4 arithmetic; with no decline, 500 random scenarios reproduce their v4 network and funding within 1e-6 K; a decline is dropped, never turned into an escalation; the shared id is fixed and keeps the order;
   - `check-engagement.mts` on Azurite: a dry run writes nothing; `--write` converts the working copy, five named and the shared scenarios; they open on v5; the v4 originals still open unchanged; a rerun converts nothing; output shows no values, ids or names. 99 checks pass.
-- **Production dry run** (read only, 2026-12-11): 1 working copy, 1 named and 2 shared scenarios would convert, each with a fee decline dropped; none skipped. The `--write` run waits for Ralph's go-ahead.
+- **Production dry run** (read only, 2026-12-11): 1 working copy, 1 named and 2 shared scenarios would convert, each with a fee decline dropped; none skipped. On Ralph's go-ahead the `--write` run converted all four (2026-12-11); a dry rerun found all four already converted. All four v5 rows open on the v5 set, and all four v4 originals still open on v4.
