@@ -1,0 +1,753 @@
+"""Exhibits for The Imperative to Transform series, drawn as light SVG diagrams.
+
+The style follows content-platform/voice/visual-identity.md, section 5, and
+public/articles/features-are-not-a-product/exhibit-4.svg: a white card with a
+faint border, nodes in #EDF1FB with a #C9D6F5 edge, interface blue #5078DC for
+the element the exhibit is about, navy #1A1E2A for weight, slate for the
+comparison series, Inter Tight, solid lines only.
+
+Every quantitative exhibit is attributed survey data or an explicitly
+hypothetical model. The model's assumptions are printed in the note line at
+the foot of each chart and the arithmetic is done here, from the inputs, so
+the chart and the article cannot drift apart (series overview, "Exhibit
+methodology and provenance"). Tables (Exhibit 2 of the first article, Exhibit
+3 of the financing article) are markdown in the MDX, not drawn here.
+
+Run from the repo root:
+  python scripts/generate-imperative-exhibits.py            # all exhibits
+  python scripts/generate-imperative-exhibits.py dividend   # slugs containing "dividend"
+Writes public/articles/<slug>/exhibit-N.svg.
+"""
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+BLUE, PALE, EDGE, NAVY = "#5078DC", "#EDF1FB", "#C9D6F5", "#1A1E2A"
+SLATE, MUTED, GRID, MID = "#8A94A6", "#5B6475", "#E6E9F0", "#9DB3EA"
+FONT = "'Inter Tight', Inter, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+
+W_, H_ = 1200, 640  # default canvas
+
+
+# ------------------------------------------------------------------ primitives
+def esc(s):
+    return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def text(x, y, s, size=18, fill=NAVY, anchor="start", weight=400, extra=""):
+    return (f'<text x="{x:.1f}" y="{y:.1f}" font-size="{size}" fill="{fill}" text-anchor="{anchor}" '
+            f'font-weight="{weight}"{extra}>{esc(s)}</text>')
+
+
+def lines(x, y, rows, size=18, fill=NAVY, anchor="start", weight=400, lh=None):
+    lh = lh or size * 1.35
+    return "".join(text(x, y + i * lh, r, size, fill, anchor, weight) for i, r in enumerate(rows))
+
+
+def rect(x, y, w, h, fill, rx=0, stroke=None, sw=2):
+    s = f' stroke="{stroke}" stroke-width="{sw}"' if stroke else ""
+    return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{rx}" fill="{fill}"{s}/>'
+
+
+def line(x1, y1, x2, y2, stroke=GRID, sw=1.5, arrow=False):
+    m = ' marker-end="url(#head)"' if arrow else ""
+    return (f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" stroke="{stroke}" '
+            f'stroke-width="{sw}"{m}/>')
+
+
+def poly(pts, stroke, sw=4, fill="none"):
+    p = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    return (f'<polyline points="{p}" fill="{fill}" stroke="{stroke}" stroke-width="{sw}" '
+            f'stroke-linejoin="round" stroke-linecap="round"/>')
+
+
+def dot(x, y, fill, r=7):
+    return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill}" stroke="#FFFFFF" stroke-width="2"/>'
+
+
+def svg(slug, n, title, desc, body, w=W_, h=H_):
+    sid = f"ex{n}"
+    out = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" role="img" '
+        f'aria-labelledby="{sid}-title {sid}-desc" font-family="{FONT}">\n'
+        f'  <title id="{sid}-title">{esc(title)}</title>\n'
+        f'  <desc id="{sid}-desc">{esc(desc)}</desc>\n'
+        '  <defs><marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" '
+        f'orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{BLUE}"/></marker></defs>\n'
+        f'  <rect x="1" y="1" width="{w - 2}" height="{h - 2}" rx="16" fill="#FFFFFF" stroke="#0A0A0A" '
+        'stroke-opacity="0.08" stroke-width="2"/>\n'
+        f"  {body}\n</svg>\n"
+    )
+    assert chr(0x2014) not in out and chr(0x2013) not in out, (slug, n)
+    path = os.path.join(ROOT, "public", "articles", slug, f"exhibit-{n}.svg")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w", encoding="utf-8", newline="\n").write(out)
+    return path
+
+
+def note(s, w=W_, h=H_):
+    return text(60, h - 28, s, 15, MUTED)
+
+
+def legend(x, y, items, size=17):
+    out, cx = [], x
+    for label, color, kind in items:
+        if kind == "line":
+            out.append(line(cx, y - 6, cx + 34, y - 6, color, 4))
+        else:
+            out.append(rect(cx, y - 15, 22, 16, color, 3))
+        tx = cx + (44 if kind == "line" else 32)
+        out.append(text(tx, y, label, size))
+        cx = tx + len(label) * size * 0.52 + 34
+    return "".join(out)
+
+
+def money(v, unit=""):
+    return f"${v:,.0f}{unit}"
+
+
+# ------------------------------------------------------------------ chart kits
+class Axes:
+    """Linear axes inside a plot box. y grows upward."""
+
+    def __init__(self, x0, y0, x1, y1, xmin, xmax, ymin, ymax):
+        self.x0, self.y0, self.x1, self.y1 = x0, y0, x1, y1
+        self.xmin, self.xmax, self.ymin, self.ymax = xmin, xmax, ymin, ymax
+
+    def X(self, v):
+        return self.x0 + (v - self.xmin) / (self.xmax - self.xmin) * (self.x1 - self.x0)
+
+    def Y(self, v):
+        return self.y1 - (v - self.ymin) / (self.ymax - self.ymin) * (self.y1 - self.y0)
+
+    def ygrid(self, ticks, fmt, label=None):
+        out = []
+        for t in ticks:
+            y = self.Y(t)
+            out.append(line(self.x0, y, self.x1, y, GRID, 1.5))
+            out.append(text(self.x0 - 14, y + 6, fmt(t), 16, MUTED, "end"))
+        if label:
+            cx, cy = self.x0 - 78, (self.y0 + self.y1) / 2
+            out.append(f'<text x="{cx}" y="{cy}" font-size="16" fill="{MUTED}" text-anchor="middle" '
+                       f'transform="rotate(-90 {cx} {cy})">{esc(label)}</text>')
+        return "".join(out)
+
+    def xticks(self, ticks, fmt, label=None):
+        out = [line(self.x0, self.y1, self.x1, self.y1, SLATE, 1.5)]
+        for t in ticks:
+            out.append(text(self.X(t), self.y1 + 28, fmt(t), 16, MUTED, "middle"))
+        if label:
+            out.append(text((self.x0 + self.x1) / 2, self.y1 + 58, label, 16, MUTED, "middle"))
+        return "".join(out)
+
+
+def stacked_bars(ax, cats, series, bar_w, totals_fmt, cat_size=17):
+    """cats: list of (label_lines); series: list of (name, color, values)."""
+    out = []
+    n = len(cats)
+    step = (ax.x1 - ax.x0) / n
+    for i, cat in enumerate(cats):
+        cx = ax.x0 + step * (i + 0.5)
+        base = 0
+        for _, color, vals in series:
+            v = vals[i]
+            if v:
+                y_top, y_bot = ax.Y(base + v), ax.Y(base)
+                out.append(rect(cx - bar_w / 2, y_top, bar_w, y_bot - y_top, color))
+            base += v
+        if totals_fmt:
+            out.append(text(cx, ax.Y(base) - 12, totals_fmt(base, i), 19, NAVY, "middle", 600))
+        out.append(lines(cx, ax.y1 + 30, cat, cat_size, NAVY, "middle"))
+    return "".join(out)
+
+
+def flow(boxes, y=150, h=300, x0=60, x1=1140, gap=46, focus=None, head_y=None):
+    """Left-to-right boxes joined by arrows. boxes: (title, [rows])."""
+    n = len(boxes)
+    w = (x1 - x0 - gap * (n - 1)) / n
+    out = []
+    for i, (title, rows) in enumerate(boxes):
+        x = x0 + i * (w + gap)
+        hot = i == focus
+        out.append(rect(x, y, w, h, BLUE if hot else PALE, 12, None if hot else EDGE))
+        fg = "#FFFFFF" if hot else NAVY
+        out.append(lines(x + w / 2, y + 58, title if isinstance(title, list) else [title], 23, fg, "middle", 600, 30))
+        ty = y + (118 if isinstance(title, list) and len(title) > 1 else 104)
+        out.append(lines(x + w / 2, ty, rows, 18, fg, "middle", 400, 28))
+        if i < n - 1:
+            ay = head_y or (y + h / 2)
+            out.append(line(x + w + 8, ay, x + w + gap - 8, ay, BLUE, 2.5, True))
+    return "".join(out)
+
+
+# ------------------------------------------------------------------ registry
+EXHIBITS = []
+
+
+def exhibit(slug, n):
+    def deco(fn):
+        EXHIBITS.append((slug, n, fn))
+        return fn
+    return deco
+
+
+# ================================================================== Article I
+S1 = "building-a-technology-led-legal-practice"
+
+
+@exhibit(S1, 1)
+def _():
+    data = [(["In-house legal professionals who expect outside", "firms to change commercial models as AI use grows"], 71, BLUE),
+            (["Law firm professionals reporting no change", "to pricing structures in response to AI"], 62, SLATE)]
+    ax = Axes(560, 70, 1110, 500, 0, 100, 0, 1)
+    out = []
+    for t in range(0, 101, 20):
+        x = ax.X(t)
+        out.append(line(x, 70, x, 500, GRID, 1.5))
+        out.append(text(x, 530, f"{t}%", 16, MUTED, "middle"))
+    out.append(text((ax.x0 + ax.x1) / 2, 562, "Share of respondents", 16, MUTED, "middle"))
+    for i, (lab, v, c) in enumerate(data):
+        y = 120 + i * 200
+        out.append(rect(ax.x0, y, ax.X(v) - ax.x0, 110, c, 4))
+        out.append(text(ax.X(v) + 14, y + 64, f"{v}%", 26, NAVY, "start", 700))
+        out.append(lines(530, y + 46, lab, 18, NAVY, "end", 400, 26))
+    out.append(note("Source: Thomson Reuters Institute, Future of Professionals Report 2026: Legal. "
+                    "Different respondent groups and survey questions; not a matched comparison."))
+    return ("In-house legal professionals expect outside firms to change their commercial models, while most law "
+            "firm professionals report no change to pricing",
+            "Two horizontal bars. 71% of in-house legal professionals expect outside firms to change their commercial "
+            "models as AI use increases. 62% of law firm professionals report no change to pricing structures in "
+            "response to AI. The two figures come from different respondent groups and survey questions.",
+            "".join(out))
+
+
+def cost_index_lines(ax, fixed_share):
+    xs = [1, 2, 3, 4, 5]
+    prop = [100 * x for x in xs]
+    tech = [100 * (fixed_share + (1 - fixed_share) * x) for x in xs]
+    area = [(ax.X(x), ax.Y(v)) for x, v in zip(xs, prop)] + [(ax.X(x), ax.Y(v)) for x, v in zip(xs[::-1], tech[::-1])]
+    out = [f'<polygon points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in area)}" fill="{PALE}"/>']
+    out.append(poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, prop)], SLATE))
+    out.append(poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, tech)], BLUE))
+    for x, a, b in zip(xs, prop, tech):
+        out.append(dot(ax.X(x), ax.Y(a), SLATE))
+        out.append(dot(ax.X(x), ax.Y(b), BLUE))
+    out.append(text(ax.X(5) + 14, ax.Y(500) + 6, "500", 17, SLATE, "start", 600))
+    out.append(text(ax.X(5) + 14, ax.Y(tech[-1]) + 6, f"{tech[-1]:.0f}", 17, BLUE, "start", 600))
+    return "".join(out)
+
+
+@exhibit(S1, 3)
+def _():
+    ax = Axes(170, 90, 1080, 500, 1, 5, 0, 500)
+    body = (ax.ygrid(range(0, 501, 100), lambda t: f"{t}", "Delivery cost index (current workload = 100)")
+            + ax.xticks([1, 2, 3, 4, 5], lambda t: f"{t}x", "Workload, as a multiple of today")
+            + cost_index_lines(ax, 0.6)
+            + legend(190, 58, [("Cost proportional to workload", SLATE, "line"),
+                               ("60% fixed, 40% variable", BLUE, "line")])
+            + note("Illustrative cost index. Assumes no added fixed-capacity step and no change in quality over "
+                   "the modeled range."))
+    return ("When most delivery cost is fixed, the cost of additional output rises far more slowly than workload",
+            "Line chart of a delivery cost index against workload from one to five times today's level. Where cost "
+            "is proportional to workload the index rises from 100 to 500. Where 60% of cost is fixed and 40% "
+            "variable it rises from 100 to 140, 180, 220 and 260. The shaded gap between the lines widens as "
+            "workload grows.",
+            body)
+
+
+@exhibit(S1, 4)
+def _():
+    body = flow([("Operational", ["Quality", "Throughput", "Unit costs"]),
+                 ("Economic", ["Scalability", "Service margin", "Value capture"]),
+                 ("Strategic", ["New capabilities", "Differentiation", "Business models"])],
+                y=60, h=230, focus=2)
+    body += lines(600, 340, ["Operational results supply the evidence. Economic and strategic value require the "
+                             "firm to commercialize them,",
+                             "and the levels are not automatically additive."], 17, MUTED, "middle", 400, 26)
+    return ("Operational gains supply the evidence for economic and strategic value, which depends on commercial "
+            "realization",
+            "Three boxes joined by arrows from left to right. Operational: quality, throughput and unit costs. "
+            "Economic: scalability, service margin and value capture. Strategic, highlighted: new capabilities, "
+            "differentiation and business models.",
+            body, 1200, 400)
+
+
+# ================================================================== Article II
+S2 = "from-human-capital-to-operating-capability"
+
+
+@exhibit(S2, 1)
+def _():
+    items, rate, mins_before, mins_after, ai = 20000, 45, 12, 4, 0.75
+    before = rate * mins_before / 60
+    labor_after = rate * mins_after / 60
+    ax = Axes(200, 110, 1080, 500, 0, 10, 0, 10)
+    body = ax.ygrid(range(0, 11, 2), lambda t: f"${t}", "Modeled variable cost per accepted item")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    body += stacked_bars(ax, [["Conventional workflow"], ["Technology-led workflow"]],
+                         [("Allocated labor", SLATE, [before, labor_after]),
+                          ("Incremental AI", BLUE, [0, ai])],
+                         230, lambda v, i: f"${v:,.2f}")
+    body += legend(760, 70, [("Allocated labor", SLATE, "box"), ("Incremental AI", BLUE, "box")])
+    body += note(f"Hypothetical: {items:,} items a year; ${rate}/hour fully loaded; {mins_before} vs {mins_after} "
+                 f"minutes of human effort; ${ai:.2f} AI consumption per item. Excludes platform overhead and transition.")
+    return ("A redesigned workflow reduces the modeled variable cost of each accepted item from $9.00 to $3.75",
+            "Two bars. The conventional workflow costs $9.00 of allocated labor per accepted item. The technology-led "
+            "workflow costs $3.75: $3.00 of allocated labor and $0.75 of incremental AI consumption.",
+            body)
+
+
+@exhibit(S2, 2)
+def _():
+    body = flow([("Resources", ["People", "and hours"]),
+                 ("Activities", ["Accepted", "completed work"]),
+                 ("Capacity", ["Scope and", "service levels"]),
+                 ("Value", ["Strategic and", "economic benefit"])],
+                y=60, h=230, focus=2, gap=40)
+    body += lines(600, 340, ["The levels coexist: different kinds of work suit different arrangements. Value informs "
+                             "pricing; fees", "need not be contingent on legal outcomes."], 17, MUTED, "middle", 400, 26)
+    return ("Legal services can be bought at four levels of commercial abstraction, from resources to value",
+            "Four boxes joined by arrows. Resources: people and hours. Activities: accepted completed work. "
+            "Capacity, highlighted: scope and service levels. Value: strategic and economic benefit.",
+            body, 1200, 400)
+
+
+@exhibit(S2, 3)
+def _():
+    inhouse, markup = 150, 0.30
+    tech, human, other = 50, 45, 10
+    ax = Axes(200, 110, 1080, 500, 0, 220, 0, 220)
+    body = ax.ygrid(range(0, 201, 50), lambda t: f"${t}K", "Annual cost or fee")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    body += stacked_bars(ax, [["In-house role"], ["Dedicated", "contracted role"], ["Technology-led", "configuration"]],
+                         [("Human capacity and support", SLATE, [inhouse, inhouse * (1 + markup), human]),
+                          ("Technology capability", BLUE, [0, 0, tech]),
+                          ("Other service charges", NAVY, [0, 0, other])],
+                         210, lambda v, i: f"${v:,.0f}K")
+    body += legend(330, 70, [("Human capacity and support", SLATE, "box"), ("Technology capability", BLUE, "box"),
+                             ("Other service charges", NAVY, "box")])
+    body += note("Hypothetical fees and costs for the same accepted workload. Equivalent scope, quality and "
+                 "availability must be validated; supplier cost is not shown.")
+    return ("Comparing service configurations for an equivalent accepted workload, rather than job titles, changes "
+            "the cost comparison",
+            "Three bars. An in-house role costs $150,000 a year. A dedicated contracted role priced at cost plus 30% "
+            "costs $195,000. A technology-led configuration costs $105,000: $45,000 of residual human support, "
+            "$50,000 of technology capability and $10,000 of other service charges.",
+            body)
+
+
+@exhibit(S2, 4)
+def _():
+    body = flow([("Baseline", ["Volume, quality,", "response, support"]),
+                 ("Pilot", ["Parallel delivery", "with fallback"]),
+                 ("Accept", ["Test capacity,", "quality and access"]),
+                 ("Operate", ["Monitor, and restore", "if below standard"])],
+                y=60, h=230, focus=2, gap=40)
+    # restore loop from Operate back to Pilot
+    w = (1140 - 60 - 40 * 3) / 4
+    xo = 60 + 3 * (w + 40) + w / 2
+    xp = 60 + 1 * (w + 40) + w / 2
+    body += (f'<path d="M {xo:.1f} 298 L {xo:.1f} 346 L {xp:.1f} 346 L {xp:.1f} 304" fill="none" '
+             f'stroke="{BLUE}" stroke-width="2.5" marker-end="url(#head)"/>')
+    body += text((xo + xp) / 2, 376, "Restore capacity and remediate when performance falls below the agreed threshold",
+                 17, NAVY, "middle")
+    body += note("Staff retirement or redeployment follows acceptance. Fallback and the period of overlap must be "
+                 "funded.", h=460)
+    return ("Resources are retired or redeployed only after the replacement capability has been accepted",
+            "Four gates joined by arrows: Baseline (volume, quality, response and support), Pilot (parallel delivery "
+            "with fallback), Accept, highlighted (test capacity, quality and access) and Operate (monitor, and "
+            "restore if below standard). A return arrow from Operate to Pilot shows capacity being restored when "
+            "performance falls below the agreed threshold.",
+            body, 1200, 460)
+
+
+# ================================================================== Article III
+S3 = "the-capability-dividend"
+
+
+@exhibit(S3, 1)
+def _():
+    body = flow([("Scalability", ["Growth without", "proportionate", "resource growth"]),
+                 (["Competitive", "capability"], ["New services and", "capabilities"]),
+                 ("Service economics", ["Better delivery", "economics and", "pricing flexibility"])],
+                y=60, h=250, focus=1)
+    body += lines(600, 360, ["Capability value depends on market demand, operational execution and commercial "
+                             "realization."], 17, MUTED, "middle")
+    return ("Technology creates capability value through scalability, competitive capability and service economics",
+            "Three boxes joined by arrows. Scalability: growth without proportionate resource growth. Competitive "
+            "capability, highlighted: new services and capabilities. Service economics: better delivery economics "
+            "and pricing flexibility.",
+            body, 1200, 400)
+
+
+@exhibit(S3, 2)
+def _():
+    base, fixed = 1.0, 0.6
+    var = base - fixed
+    ax = Axes(200, 110, 900, 500, 0, 2.4, 0, 2.4)
+    body = ax.ygrid([0, 0.5, 1.0, 1.5, 2.0], lambda t: f"${t:.1f}M", "Annual delivery cost")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    groups = [("Current workload", 1), ("Double the workload", 2)]
+    step = (ax.x1 - ax.x0) / 2
+    bw = 150
+    for gi, (lab, mult) in enumerate(groups):
+        cx = ax.x0 + step * (gi + 0.5)
+        # labor-led
+        xl = cx - bw - 14
+        v = base * mult
+        body += rect(xl, ax.Y(v), bw, ax.Y(0) - ax.Y(v), SLATE)
+        body += text(xl + bw / 2, ax.Y(v) - 12, f"${v:.1f}M", 19, NAVY, "middle", 600)
+        # technology-led
+        xt = cx + 14
+        fv, vv = fixed, var * mult
+        body += rect(xt, ax.Y(fv), bw, ax.Y(0) - ax.Y(fv), NAVY)
+        body += rect(xt, ax.Y(fv + vv), bw, ax.Y(fv) - ax.Y(fv + vv), BLUE)
+        body += text(xt + bw / 2, ax.Y(fv + vv) - 12, f"${fv + vv:.1f}M", 19, NAVY, "middle", 600)
+        body += text(cx, ax.y1 + 32, lab, 18, NAVY, "middle", 600)
+        if mult == 2:
+            y2, y1 = ax.Y(base * mult), ax.Y(fv + vv)
+            bx = xt + bw + 26
+            body += line(bx, y2, bx, y1, BLUE, 2)
+            body += line(bx - 8, y2, bx + 8, y2, BLUE, 2) + line(bx - 8, y1, bx + 8, y1, BLUE, 2)
+            body += lines(bx + 14, (y1 + y2) / 2 - 4, ["$0.6M scale saving", "against the counterfactual"], 16, BLUE,
+                          "start", 600, 22)
+    body += legend(240, 70, [("Labor-led (cost proportional to volume)", SLATE, "box"),
+                             ("Fixed infrastructure", NAVY, "box"), ("Volume-dependent cost", BLUE, "box")], 16)
+    body += note("Hypothetical $1 million baseline. Assumes the fixed infrastructure has capacity for double the "
+                 "workload at unchanged service standards.")
+    return ("At double the workload, a cost structure that is 60% fixed costs $1.4 million, against $2.0 million for a "
+            "labor-led model",
+            "Paired bars at the current workload and at double the workload. At the current workload both models cost "
+            "$1.0 million. At double the workload the labor-led model costs $2.0 million, while the technology-led "
+            "model costs $1.4 million: $0.6 million of fixed infrastructure and $0.8 million of volume-dependent "
+            "cost. The $0.6 million gap is a scale saving against the counterfactual, not a cut in today's spending.",
+            body)
+
+
+@exhibit(S3, 3)
+def _():
+    rate_cost, hours0, other0, hours1, other1, fee0 = 200, 15, 500, 9, 700, 5000
+    cost0 = hours0 * rate_cost + other0
+    cost1 = hours1 * rate_cost + other1
+    hourly_rate = fee0 / hours0
+    fees = [fee0, round(hourly_rate * hours1), fee0, 4500]
+    costs = [cost0, cost1, cost1, cost1]
+    contrib = [f - c for f, c in zip(fees, costs)]
+    ax = Axes(200, 110, 1100, 490, 0, 6000, 0, 6000)
+    body = ax.ygrid(range(0, 6001, 1000), lambda t: f"${t:,}", "Per service")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    body += stacked_bars(ax, [["Traditional", "delivery"], ["Technology-led,", "billed hourly"],
+                              ["Technology-led,", "unchanged fixed fee"], ["Technology-led,", "fixed fee of $4,500"]],
+                         [("Allocated delivery cost", SLATE, costs), ("Contribution", BLUE, contrib)],
+                         150, lambda v, i: f"${contrib[i]:,} ({contrib[i] / fees[i]:.0%})", 16)
+    body += legend(700, 70, [("Allocated delivery cost", SLATE, "box"), ("Contribution", BLUE, "box")])
+    body += note(f"Hypothetical: {hours0} vs {hours1} attorney hours at ${rate_cost}/hour allocated cost; other costs "
+                 f"${other0} vs ${other1}. Allocated cost is not necessarily avoidable cash cost.", h=H_)
+    return ("The same productivity gain produces different contribution under hourly billing, an unchanged fixed fee "
+            "and a reduced fixed fee",
+            "Four stacked bars of allocated cost and contribution per service. Traditional delivery: $5,000 price, "
+            "$3,500 cost, $1,500 contribution. Technology-led, billed hourly: $3,000 price, $2,500 cost, $500 "
+            "contribution. Technology-led at an unchanged fixed fee: $5,000 price, $2,500 cost, $2,500 contribution. "
+            "Technology-led at a fixed fee of $4,500: $2,500 cost, $2,000 contribution.",
+            body)
+
+
+@exhibit(S3, 4)
+def _():
+    lawyers, hours, rev, margin, premium = 12, 170, 350, 0.65, 257000
+    full = lawyers * hours * rev * margin
+    be = premium / full
+    ax = Axes(200, 100, 1080, 490, 0, 100, 0, 500000)
+    body = ax.ygrid(range(0, 500001, 100000), lambda t: f"${t // 1000}K", "Annual incremental contribution")
+    body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of released capacity converted to paid work")
+    body += line(ax.X(0), ax.Y(premium), ax.X(100), ax.Y(premium), SLATE, 3)
+    body += text(ax.X(100), ax.Y(premium) + 26, f"Annual premium {money(premium)}", 16, MUTED, "end", 600)
+    body += poly([(ax.X(0), ax.Y(0)), (ax.X(100), ax.Y(full))], BLUE, 5)
+    body += text(ax.X(100) - 6, ax.Y(full) - 16, money(full), 17, BLUE, "end", 700)
+    for p in (30, 60):
+        v = full * p / 100
+        body += dot(ax.X(p), ax.Y(v), BLUE, 6)
+        if p == 30:
+            body += text(ax.X(p) + 12, ax.Y(v) + 24, money(v), 16, NAVY, "start", 600)
+        else:
+            body += text(ax.X(p) + 16, ax.Y(v) + 42, money(v), 16, NAVY, "start", 600)
+    body += dot(ax.X(be * 100), ax.Y(premium), NAVY, 9)
+    body += text(ax.X(be * 100) - 18, ax.Y(premium) - 18, f"Break-even at {be:.1%}", 18, NAVY, "end", 700)
+    body += legend(220, 64, [("Incremental contribution", BLUE, "line"), ("Annual fee premium", SLATE, "line")])
+    body += note(f"Hypothetical: {lawyers} attorneys x {hours} hours released x ${rev} realized revenue per hour x "
+                 f"{margin:.0%} incremental margin = {money(full)} at full realization. Demand is not assured.")
+    return (f"The firm would need to monetize {be:.1%} of released attorney capacity to offset a {money(premium)} "
+            "annual premium",
+            f"A rising line shows incremental contribution from $0 at 0% realization to {money(full)} at 100%. A flat "
+            f"line marks the {money(premium)} annual premium. The lines cross at {be:.1%}. At 30% realization "
+            f"contribution is {money(full * 0.3)}; at 60% it is {money(full * 0.6)}.",
+            body)
+
+
+# ================================================================== Article IV
+S4 = "financing-the-transformation"
+
+
+@exhibit(S4, 1)
+def _():
+    core, extra = 500, 100
+    xs = [1, 2, 3, 4, 5]
+    sep = [core * n for n in xs]
+    shared = [core + extra * (n - 1) for n in xs]
+    ax = Axes(200, 100, 1060, 490, 1, 5, 0, 2600)
+    body = ax.ygrid(range(0, 2501, 500), lambda t: f"${t:,}K", "Cumulative fixed investment")
+    body += ax.xticks(xs, lambda t: f"{t}", "Participating practices")
+    body += poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, sep)], SLATE)
+    body += poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, shared)], BLUE)
+    for x, a, b in zip(xs, sep, shared):
+        body += dot(ax.X(x), ax.Y(a), SLATE) + dot(ax.X(x), ax.Y(b), BLUE)
+    body += text(ax.X(5) + 14, ax.Y(sep[-1]) + 6, f"${sep[-1]:,}K", 17, SLATE, "start", 600)
+    body += text(ax.X(5) + 14, ax.Y(shared[-1]) + 6, f"${shared[-1]:,}K", 17, BLUE, "start", 600)
+    body += legend(220, 64, [("Each practice builds its own", SLATE, "line"),
+                             ("Shared core plus incremental deployment", BLUE, "line")])
+    body += note(f"Conceptual example: ${core}K core investment; ${extra}K additional deployment per added practice. "
+                 "No claim of actual costs.")
+    return ("Shared infrastructure spreads one fixed investment across participating practices",
+            f"Two lines against the number of participating practices, one to five. If each practice builds its own "
+            f"infrastructure, cumulative investment rises from ${sep[0]:,}K to ${sep[-1]:,}K. With a shared core and "
+            f"incremental deployment it rises from ${shared[0]:,}K to ${shared[-1]:,}K.",
+            body)
+
+
+@exhibit(S4, 2)
+def _():
+    baseline, years, upfront, added, fee = 2.57, 5, 0.5, 0.4, 2.827
+    b5 = baseline * years
+    indep = b5 + added * years + upfront
+    managed = fee * years
+    ax = Axes(200, 110, 1080, 490, 0, 18, 0, 18)
+    body = ax.ygrid(range(0, 19, 3), lambda t: f"${t}M", "Five-year expenditure, undiscounted")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    totals = [b5, indep, managed]
+    body += stacked_bars(ax, [["Status quo", "(without new capabilities)"], ["Independent", "transformation"],
+                              ["Managed", "arrangement"]],
+                         [("Baseline comparable operations", SLATE, [b5, b5, b5]),
+                          ("Additional recurring expenditure", BLUE, [0, added * years, managed - b5]),
+                          ("Upfront expenditure", NAVY, [0, upfront, 0])],
+                         210, lambda v, i: f"${totals[i]:.3f}M".replace("0M", "M") if i == 2 else f"${totals[i]:.2f}M",
+                         16)
+    body += legend(240, 70, [("Baseline comparable operations", SLATE, "box"),
+                             ("Additional recurring expenditure", BLUE, "box"), ("Upfront expenditure", NAVY, "box")],
+                   16)
+    body += lines(60, H_ - 50, [f"Hypothetical, undiscounted: ${baseline}M a year baseline; ${upfront}M upfront and "
+                                f"${added}M a year added (independent); ${fee}M a year fee (managed).",
+                                "The status quo lacks the new capabilities. Excludes inflation, tax, transition "
+                                "disruption and residual asset value."], 15, MUTED, "start", 400, 22)
+    return ("Over five years, the relevant comparison is between alternatives that deliver equivalent future "
+            "capabilities",
+            f"Three stacked bars of five-year expenditure. The status quo costs ${b5:.2f} million but lacks the new "
+            f"capabilities. Independent transformation costs ${indep:.2f} million: the ${b5:.2f} million baseline, "
+            f"${added * years:.1f} million of additional recurring expenditure and ${upfront:.1f} million upfront. "
+            f"The managed arrangement costs ${managed:.3f} million: the baseline plus ${managed - b5:.3f} million.",
+            body)
+
+
+@exhibit(S4, 4)
+def _():
+    gx, gy, gw, gh = 60, 70, 640, 400
+    body = rect(gx, gy, gw, gh, PALE, 14, EDGE)
+    body += text(gx + 28, gy + 42, "Service group (consolidated)", 19, BLUE, "start", 700)
+    body += rect(gx + 40, gy + 70, gw - 80, 120, "#FFFFFF", 12, EDGE)
+    body += text(gx + gw / 2, gy + 120, "Parent service company", 22, NAVY, "middle", 600)
+    body += text(gx + gw / 2, gy + 156, "Technology, engineering, shared resources, capital", 17, NAVY, "middle")
+    body += line(gx + gw / 2, gy + 196, gx + gw / 2, gy + 236, BLUE, 2.5, True)
+    body += rect(gx + 40, gy + 244, gw - 80, 120, NAVY, 12)
+    body += text(gx + gw / 2, gy + 294, "Operating subsidiary", 22, "#FFFFFF", "middle", 600)
+    body += text(gx + gw / 2, gy + 330, "Delivers the agreed business services", 17, "#FFFFFF", "middle")
+    fx, fy, fw, fh = 830, gy + 70, 310, 330
+    body += rect(fx, fy, fw, fh, BLUE, 14)
+    body += lines(fx + fw / 2, fy + 52, ["Independent", "law firm"], 22, "#FFFFFF", "middle", 600, 28)
+    body += lines(fx + fw / 2, fy + 132, ["Lawyer-owned", "Professional judgment", "Client relationships",
+                                          "Legal fees", "Practice of law"], 17, "#FFFFFF", "middle", 400, 27)
+    ay = gy + 304
+    body += f'<line x1="{gx + gw - 32}" y1="{ay}" x2="{fx - 8}" y2="{ay}" stroke="{BLUE}" stroke-width="2.5" ' \
+            'marker-start="url(#head)" marker-end="url(#head)"/>'
+    body += lines((gx + gw - 32 + fx) / 2, ay - 40, ["Services", "agreement"], 17, NAVY, "middle", 600, 22)
+    body += text(gx + gw / 2, gy + gh + 40, "Intercompany charges eliminate on consolidation", 17, MUTED, "middle")
+    body += text(fx + fw / 2, gy + gh + 40, "Outside the group", 17, MUTED, "middle")
+    body += note("Conceptual structure. Consolidation depends on control and accounting rules; professional "
+                 "compliance requires jurisdiction-specific review.", h=600)
+    return ("In an illustrative MSO arrangement, the law firm stays outside the service group and retains the "
+            "practice of law",
+            "A consolidated service group on the left contains a parent service company (technology, engineering, "
+            "shared resources and capital) that owns an operating subsidiary delivering the agreed business "
+            "services. Intercompany charges eliminate on consolidation. On the right, outside the group, an "
+            "independent lawyer-owned law firm retains professional judgment, client relationships, legal fees and "
+            "the practice of law. A services agreement joins the subsidiary and the firm.",
+            body, 1200, 600)
+
+
+# ================================================================== IP companion
+S5 = "the-imperative-to-transform-ip-law"
+
+
+@exhibit(S5, 1)
+def _():
+    cells = [("Peer firms using AI", ["Lower unit costs", "Repricing of routine work", "Faster routine delivery"]),
+             ("ALSPs and offshore providers", ["Unbundling of the matter", "Competition step by step",
+                                               "Search, vetting and drafting support"]),
+             ("AI-native entrants", ["Software-first production", "Attorney review layered on top",
+                                     "Price set against production cost"]),
+             ("In-sourcing by clients", ["Selected drafting and workflow", "moved in-house",
+                                         "Portfolio control closer to the client"])]
+    out = []
+    bw, bh = 470, 190
+    pos = [(60, 50), (670, 50), (60, 420), (670, 420)]
+    for (t, rows), (x, y) in zip(cells, pos):
+        out.append(rect(x, y, bw, bh, PALE, 12, EDGE))
+        out.append(text(x + 30, y + 48, t, 22, NAVY, "start", 600))
+        out.append(lines(x + 30, y + 92, rows, 18, NAVY, "start", 400, 28))
+    cx, cy, cw, ch = 300, 262, 600, 136
+    out.append(rect(cx, cy, cw, ch, BLUE, 14))
+    out.append(lines(600, cy + 44, ["All four push IP work toward lower unit pricing", "and a clearer separation of production",
+                                    "economics, attorney judgment and client value"], 18, "#FFFFFF", "middle", 600, 27))
+    for (x, y) in pos:
+        tx = x + bw / 2
+        if y < 200:
+            out.append(line(tx, y + bh + 6, tx, cy - 8, BLUE, 2.5, True))
+        else:
+            out.append(line(tx, y - 6, tx, cy + ch + 8, BLUE, 2.5, True))
+    out.append(note("Author's analysis of market developments in patent preparation and prosecution.", h=680))
+    return ("Four sources of pressure are converging on the same patent work",
+            "Four boxes around a central statement. Peer firms using AI: lower unit costs, repricing of routine work "
+            "and faster routine delivery. ALSPs and offshore providers: unbundling of the matter, competition step "
+            "by step, and search, vetting and drafting support. AI-native entrants: software-first production, "
+            "attorney review layered on top and price set against production cost. In-sourcing by clients: selected "
+            "drafting and workflow moved in-house and portfolio control closer to the client. At the center: all "
+            "four push IP work toward lower unit pricing and a clearer separation of production economics, attorney "
+            "judgment and client value.",
+            "".join(out), 1200, 680)
+
+
+@exhibit(S5, 2)
+def _():
+    tiers = [("AI-delivered", ["Technology performs most", "of the work; attorneys review"],
+              ["Formalities and filings", "Portfolio reporting", "Certain searches", "Rules-based tasks"],
+              "Fixed unit prices", PALE, NAVY),
+             ("AI-augmented", ["Attorneys lead, with AI", "drafting and analysis"],
+              ["First drafts of applications", "Substantive office-action work", "Portfolio reviews", "Diligence"],
+              "Unit and portfolio prices", MID, NAVY),
+             ("Advisory", ["Judgment, strategy and", "counsel remain central"],
+              ["Claim strategy", "Portfolio architecture", "Contested matters and appeals", "Deep technical niches"],
+              "Priced on value", BLUE, "#FFFFFF")]
+    out = []
+    bw, gap, x0, y0, h = 340, 30, 60, 50, 500
+    for i, (t, sub, rows, price, fill, fg) in enumerate(tiers):
+        x = x0 + i * (bw + gap)
+        out.append(rect(x, y0, bw, h, fill, 12, EDGE if fill == PALE else None))
+        out.append(text(x + 28, y0 + 50, t, 24, fg, "start", 700))
+        out.append(lines(x + 28, y0 + 88, sub, 17, fg, "start", 400, 24))
+        out.append(line(x + 28, y0 + 142, x + bw - 28, y0 + 142, fg if fg != NAVY else EDGE, 1.5))
+        out.append(lines(x + 28, y0 + 180, rows, 18, fg, "start", 400, 30))
+        out.append(rect(x + 20, y0 + h - 82, bw - 40, 60, "#FFFFFF" if fill != PALE else BLUE, 10))
+        out.append(text(x + bw / 2, y0 + h - 45, price, 19, BLUE if fill != PALE else "#FFFFFF", "middle", 700))
+    out.append(line(x0, y0 + h + 34, x0 + 3 * bw + 2 * gap, y0 + h + 34, BLUE, 2.5, True))
+    out.append(text(x0, y0 + h + 62, "Greater reliance on professional judgment, less exposure to production-cost "
+                    "competition", 16, MUTED))
+    out.append(note("Conceptual tiering. Categories overlap and are illustrative rather than exhaustive.", h=680))
+    return ("Clients increasingly price three tiers of IP work differently",
+            "Three columns, deepening in color from left to right. AI-delivered: technology performs most of the "
+            "work and attorneys review; formalities and filings, portfolio reporting, certain searches and "
+            "rules-based tasks; fixed unit prices. AI-augmented: attorneys lead with AI drafting and analysis; first "
+            "drafts of applications, substantive office-action work, portfolio reviews and diligence; unit and "
+            "portfolio prices. Advisory: judgment, strategy and counsel remain central; claim strategy, portfolio "
+            "architecture, contested matters and appeals, and deep technical niches; priced on value.",
+            "".join(out), 1200, 680)
+
+
+@exhibit(S5, 3)
+def _():
+    rate, cost_hr, h0, h1, tech, value_fee = 500, 300, 100, 40, 4000, 30000
+    fee = [rate * h0, rate * h1, value_fee]
+    cost = [cost_hr * h0, cost_hr * h1 + tech, cost_hr * h1 + tech]
+    profit = [f - c for f, c in zip(fee, cost)]
+    ax = Axes(200, 110, 1080, 490, 0, 55000, 0, 55000)
+    body = ax.ygrid(range(0, 50001, 10000), lambda t: f"${t // 1000}K", "Per matter")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    cats = [["Today", f"{h0} hours, billed hourly"], ["With AI", f"{h1} hours, billed hourly"],
+            ["With AI", f"{h1} hours, priced on value"]]
+    step = (ax.x1 - ax.x0) / 3
+    bw = 120
+    for i, c in enumerate(cats):
+        cx = ax.x0 + step * (i + 0.5)
+        for j, (v, col) in enumerate([(fee[i], SLATE), (profit[i], BLUE)]):
+            x = cx - bw - 6 if j == 0 else cx + 6
+            body += rect(x, ax.Y(v), bw, ax.Y(0) - ax.Y(v), col)
+            body += text(x + bw / 2, ax.Y(v) - 12, f"${v:,}", 18, NAVY, "middle", 600)
+        body += text(cx, ax.y1 + 30, c[0], 18, NAVY, "middle", 600)
+        body += text(cx, ax.y1 + 54, c[1], 16, MUTED, "middle")
+    body += legend(700, 70, [("Fee to client", SLATE, "box"), ("Profit to firm", BLUE, "box")])
+    body += note(f"Hypothetical: ${rate}/hour billing rate; ${cost_hr}/hour delivery cost; ${tech:,} of technology, "
+                 f"review and quality assurance per matter with AI. Not a forecast or observed result.")
+    return ("The same productivity gain produces very different outcomes under hourly and value-based pricing",
+            "Paired bars of fee to client and profit to firm for one patent matter. Today, 100 hours billed hourly: "
+            "$50,000 fee and $20,000 profit. With AI, 40 hours billed hourly: $20,000 fee and $4,000 profit. With "
+            "AI, 40 hours priced on value: $30,000 fee and $14,000 profit.",
+            body)
+
+
+@exhibit(S5, 4)
+def _():
+    stages = [("Months 0 to 3", "Diagnose and protect",
+               ["Appoint a lead partner", "Set the unit-cost baseline", "Rank clients by pricing and",
+                "in-sourcing risk", "Select tools and define the pilot"],
+               ["Baseline set and", "priority clients mapped"]),
+              ("Months 3 to 12", "Redesign the core",
+               ["Pilot AI-assisted workflows", "Set review and quality", "standards", "Build the data foundation",
+                "Start unit and value pricing"],
+               ["Quality held and", "unit cost falling"]),
+              ("Months 12 to 36", "Reposition",
+               ["Extend workflows across", "practice groups", "Offer co-sourcing to", "priority clients",
+                "Expand claim strategy and", "portfolio counsel", "Launch new roles and", "career paths"],
+               ["Value-based pricing in", "place with top clients"])]
+    out = []
+    bw, gap, x0, y0, h = 330, 45, 60, 40, 470
+    for i, (when, what, rows, gate) in enumerate(stages):
+        x = x0 + i * (bw + gap)
+        out.append(rect(x, y0, bw, h, PALE, 12, EDGE))
+        out.append(text(x + 26, y0 + 40, when, 17, BLUE, "start", 700))
+        out.append(text(x + 26, y0 + 74, what, 22, NAVY, "start", 700))
+        out.append(lines(x + 26, y0 + 120, rows, 17, NAVY, "start", 400, 27))
+        out.append(rect(x + 18, y0 + h - 104, bw - 36, 86, NAVY if i < 2 else BLUE, 10))
+        out.append(text(x + 34, y0 + h - 74, "Gate", 15, "#FFFFFF", "start", 700))
+        out.append(lines(x + 34, y0 + h - 50, gate, 17, "#FFFFFF", "start", 600, 23))
+        if i < 2:
+            ay = y0 + h / 2
+            out.append(line(x + bw + 6, ay, x + bw + gap - 6, ay, BLUE, 2.5, True))
+    out.append(note("Illustrative staging. Durations depend on the practice, its clients and the evidence at each gate.",
+                    h=580))
+    return ("Re-architecting an IP practice proceeds in three stages, each closed by a gate",
+            "Three stages joined by arrows. Months 0 to 3, diagnose and protect: appoint a lead partner, set the "
+            "unit-cost baseline, rank clients by pricing and in-sourcing risk, and select tools and define the "
+            "pilot; gate: baseline set and priority clients mapped. Months 3 to 12, redesign the core: pilot "
+            "AI-assisted workflows, set review and quality standards, build the data foundation and start unit and "
+            "value pricing; gate: quality held and unit cost falling. Months 12 to 36, reposition: extend workflows "
+            "across practice groups, offer co-sourcing to priority clients, expand claim strategy and portfolio "
+            "counsel, and launch new roles and career paths; gate: value-based pricing in place with top clients.",
+            "".join(out), 1200, 580)
+
+
+# ------------------------------------------------------------------ main
+def main():
+    filt = sys.argv[1] if len(sys.argv) > 1 else ""
+    n = 0
+    for slug, num, fn in EXHIBITS:
+        if filt and filt not in slug:
+            continue
+        res = fn()
+        title, desc, body = res[:3]
+        size = res[3:] if len(res) > 3 else (W_, H_)
+        svg(slug, num, title, desc, body, *size)
+        n += 1
+    print(f"wrote {n} exhibits")
+
+
+if __name__ == "__main__":
+    main()

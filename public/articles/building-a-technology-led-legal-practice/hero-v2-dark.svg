@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">The Imperative to Transform: Building a Technology-Led Legal Practice</title><desc id="hero-desc">An arch of cut-paper blocks in white, pale cyan and light violet rises from a navy base, closed at the top by a keystone in a cyan to violet to magenta to orange gradient. Shown on a dark navy ground.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#1A1E2A"/><stop offset="100%" stop-color="#12141B"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.42"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.16"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.42"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#000000" flood-opacity="0.47"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#000000" flood-opacity="0.52"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.05 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><circle cx="800.0" cy="360.0" r="230.0" fill="url(#glow)"/><path d="M 440.1 679.9 A 360 360 0 0 1 458.4 576.4 L 600.7 623.7 A 210 210 0 0 0 590.1 684.1 Z" fill="#24587A" filter="url(#p)"/><path d="M 465.3 557.5 A 360 360 0 0 1 517.9 466.4 L 635.4 559.6 A 210 210 0 0 0 604.7 612.7 Z" fill="#282346" filter="url(#p)"/><path d="M 530.8 451.0 A 360 360 0 0 1 611.4 383.4 L 690.0 511.1 A 210 210 0 0 0 643.0 550.6 Z" fill="#2B3145" filter="url(#p)"/><path d="M 628.8 373.3 A 360 360 0 0 1 727.6 337.4 L 757.8 484.3 A 210 210 0 0 0 700.1 505.3 Z" fill="#4B3FA0" filter="url(#p)"/><path d="M 747.4 333.9 A 360 360 0 0 1 852.6 333.9 L 830.7 482.3 A 210 210 0 0 0 769.3 482.3 Z" fill="url(#ai)" filter="url(#s)"/><path d="M 872.4 337.4 A 360 360 0 0 1 971.2 373.3 L 899.9 505.3 A 210 210 0 0 0 842.2 484.3 Z" fill="#4B3FA0" filter="url(#p)"/><path d="M 988.6 383.4 A 360 360 0 0 1 1069.2 451.0 L 957.0 550.6 A 210 210 0 0 0 910.0 511.1 Z" fill="#2B3145" filter="url(#p)"/><path d="M 1082.1 466.4 A 360 360 0 0 1 1134.7 557.5 L 995.3 612.7 A 210 210 0 0 0 964.6 559.6 Z" fill="#282346" filter="url(#p)"/><path d="M 1141.6 576.4 A 360 360 0 0 1 1159.9 679.9 L 1009.9 684.1 A 210 210 0 0 0 999.3 623.7 Z" fill="#24587A" filter="url(#p)"/><rect x="380.0" y="690.0" width="840.0" height="74.0" rx="18" fill="#343B52" filter="url(#l)"/><rect x="430.0" y="664.0" width="740.0" height="30.0" rx="12" fill="#2B3145" filter="url(#p)"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

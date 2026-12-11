@@ -4,33 +4,85 @@
  * highlights and The Investment Opportunity. Pure, so the checks can test them.
  */
 
-export const BRIEF_ICONS = ["market", "firms", "model", "technology", "economics", "scale", "plan"] as const;
+export const BRIEF_ICONS = ["market", "firms", "technology", "model", "scale", "economics", "plan"] as const;
 export type BriefIcon = (typeof BRIEF_ICONS)[number];
-export type BriefPoint = { icon: BriefIcon; headline: string; text: string };
 
 /**
- * The Thesis TL;DR: one point per paragraph, the first line its headline and
- * the rest the sentence under it. Icons follow the order unless a headline
- * starts with one in brackets, such as "[plan]".
+ * Where a card's link goes: only existing workspace destinations. "deck" is
+ * The Pitch Deck on Our Pitch, "diligence" the Diligence view, and
+ * "lab:<view>" a Scenario Lab view (the page checks the view exists and falls
+ * back to the deck when the lab is not published).
  */
-export function parseThesisBrief(text: string): BriefPoint[] {
-  return text
+export type PitchLink = { kind: "deck" } | { kind: "diligence" } | { kind: "lab"; view: string };
+export type BriefPoint = { icon: BriefIcon; headline: string; text: string; link?: PitchLink };
+export type ThesisBrief = { heading?: string; intro?: string; footer?: { label: string; link?: PitchLink }; points: BriefPoint[] };
+
+/** "deck", "diligence" or "lab:<view>"; anything else is no link, never a made-up address. */
+export function parsePitchLink(value: string | undefined): PitchLink | undefined {
+  const v = (value ?? "").trim().toLowerCase();
+  if (v === "deck") return { kind: "deck" };
+  if (v === "diligence") return { kind: "diligence" };
+  const m = /^lab\s*:\s*([a-z]+)$/.exec(v);
+  return m ? { kind: "lab", view: m[1] } : undefined;
+}
+
+const META = /^(heading|intro|footer)\s*:\s*(.*)$/i;
+const LINK_LINE = /^link\s*:\s*(.*)$/i;
+
+/**
+ * The Investment Opportunity on Our Pitch (the Thesis TL;DR material): one
+ * card per paragraph, the first line its headline and the rest the text
+ * under it; a "link: deck" line (or diligence, or lab:<view>) sets where the
+ * card goes. Icons follow the order unless a headline starts with one in
+ * brackets, such as "[plan]". Optional "heading:", "intro:" and
+ * "footer: label | link" lines, in a paragraph of their own, frame the grid.
+ */
+export function parseThesisBriefDoc(text: string): ThesisBrief {
+  const out: ThesisBrief = { points: [] };
+  const blocks = text
     .replace(/\r\n/g, "\n")
     .split(/\n\s*\n/)
     .map((block) => block.split("\n").map((l) => l.trim()).filter(Boolean))
-    .filter((lines) => lines.length > 0)
-    .slice(0, 12)
-    .map((lines, i) => {
-      let headline = lines[0].replace(/^[-*]\s+/, "").replace(/\*\*/g, "");
-      let icon: BriefIcon = BRIEF_ICONS[i % BRIEF_ICONS.length];
-      const m = /^\[([a-z]+)\]\s*/.exec(headline);
-      if (m) {
-        if ((BRIEF_ICONS as readonly string[]).includes(m[1])) icon = m[1] as BriefIcon;
-        headline = headline.slice(m[0].length);
+    .filter((lines) => lines.length > 0);
+  for (const lines of blocks) {
+    if (META.test(lines[0])) {
+      for (const line of lines) {
+        const m = META.exec(line);
+        if (!m || !m[2].trim()) continue;
+        const key = m[1].toLowerCase();
+        if (key === "heading") out.heading = m[2].trim();
+        else if (key === "intro") out.intro = m[2].trim();
+        else {
+          const [label, link] = m[2].split("|").map((x) => x.trim());
+          if (label) out.footer = { label, link: parsePitchLink(link) };
+        }
       }
-      return { icon, headline, text: lines.slice(1).join(" ") };
-    })
-    .filter((p) => p.headline);
+      continue;
+    }
+    if (out.points.length >= 12) continue;
+    let headline = lines[0].replace(/^[-*]\s+/, "").replace(/\*\*/g, "");
+    let icon: BriefIcon = BRIEF_ICONS[out.points.length % BRIEF_ICONS.length];
+    const m = /^\[([a-z]+)\]\s*/.exec(headline);
+    if (m) {
+      if ((BRIEF_ICONS as readonly string[]).includes(m[1])) icon = m[1] as BriefIcon;
+      headline = headline.slice(m[0].length);
+    }
+    if (!headline) continue;
+    const body: string[] = [];
+    let link: PitchLink | undefined;
+    for (const line of lines.slice(1)) {
+      const l = LINK_LINE.exec(line);
+      if (l) link = parsePitchLink(l[1]);
+      else body.push(line);
+    }
+    out.points.push(link ? { icon, headline, text: body.join(" "), link } : { icon, headline, text: body.join(" ") });
+  }
+  return out;
+}
+
+/** The cards alone: what decides whether Our Pitch shows the section. */
+export function parseThesisBrief(text: string): BriefPoint[] {
+  return parseThesisBriefDoc(text).points;
 }
 
 /** Career highlights: one per line, list markers dropped. */
@@ -42,54 +94,91 @@ export function parseHighlights(text: string): string[] {
     .slice(0, 8);
 }
 
+/**
+ * How a figure stands (the data contract): approved material by default,
+ * "illustrative" (a stated case, not a forecast) or "pending" (no approved
+ * figure yet). The page labels the last two and never mixes them silently.
+ */
+export type FigureStatus = "approved" | "illustrative" | "pending";
+
 export type Opportunity = {
   raise?: string;
+  /** The dark tile's label, for example The seed round. */
+  raiseLabel?: string;
+  /** The line under the raise. */
   round?: string;
   /** The line under the heading. */
   lead?: string;
-  /** Up to three figure cards beside the round: label, figure and the line under it. */
-  metrics: { label: string; value: string; caption: string }[];
+  /** Up to three figure tiles beside the round: label, figure, the line under it, and how the figure stands. */
+  metrics: { label: string; value: string; caption: string; status?: Exclude<FigureStatus, "approved"> }[];
   terms: string[];
-  /** Use of funds, as given; the chart draws each as its share of the total. */
-  uses: { label: string; pct: number }[];
-  /** Building enterprise value: a headline and the line under it. */
+  /** Capital deployment, as given; the chart draws each as its share of the total. */
+  uses: { label: string; pct: number; amount?: string }[];
+  usesTitle?: string;
+  /** The line under the legend, for example how the allocation stands. */
+  usesNote?: string;
+  /** Enterprise value creation: a headline and the line under it. */
   values: { headline: string; text: string }[];
+  valuesTitle?: string;
   goals: { when: string; what: string }[];
+  /** The capitalization strategy: a title, a line, its phases and the qualification under them. */
+  strategy: { title?: string; text?: string; phases: { name: string; text: string }[]; note?: string };
   /** The qualification under the cards. */
   note?: string;
 };
 
+const OPPORTUNITY_KEYS =
+  "raise|raise_label|round|lead|metric|term|use|uses_title|uses_note|value|values_title|goal|strategy_title|strategy|phase|strategy_note|note";
+
 /**
- * The Investment Opportunity, from `key: value` lines: raise, round, lead,
- * metric ("label | figure | caption", repeated), term (repeated), use
- * ("category | percentage", repeated), value ("headline | line", repeated),
- * goal ("when | what", repeated) and note. Unknown keys and malformed lines
- * are skipped; nothing is invented.
+ * At a glance (the `opportunity` material), from `key: value` lines: raise,
+ * raise_label, round, lead, metric ("label | figure | caption | status",
+ * repeated; status is illustrative or pending, and a figure of "pending"
+ * means pending), term (repeated), use ("category | percentage | amount",
+ * repeated), uses_title, uses_note, value ("headline | line", repeated),
+ * values_title, goal ("when | what", repeated), strategy_title, strategy,
+ * phase ("name | line", repeated), strategy_note and note. Unknown keys and
+ * malformed lines are skipped; nothing is invented.
  */
 export function parseOpportunity(text: string): Opportunity {
-  const out: Opportunity = { metrics: [], terms: [], uses: [], values: [], goals: [] };
-  for (const line of text.split(/\r?\n/)) {
-    const m = /^\s*(raise|round|lead|metric|term|use|value|goal|note)\s*:\s*(.+?)\s*$/i.exec(line);
+  const out: Opportunity = { metrics: [], terms: [], uses: [], values: [], goals: [], strategy: { phases: [] } };
+  const line = new RegExp(`^\\s*(${OPPORTUNITY_KEYS})\\s*:\\s*(.+?)\\s*$`, "i");
+  for (const raw of text.split(/\r?\n/)) {
+    const m = line.exec(raw);
     if (!m) continue;
     const key = m[1].toLowerCase();
     const value = m[2];
+    const parts = value.split("|").map((x) => x.trim());
     if (key === "raise") out.raise = value;
+    else if (key === "raise_label") out.raiseLabel = value;
     else if (key === "round") out.round = value;
     else if (key === "lead") out.lead = value;
     else if (key === "note") out.note = value;
-    else if (key === "metric") {
-      const [label, figure, ...rest] = value.split("|").map((x) => x.trim());
-      if (label && figure) out.metrics.push({ label, value: figure, caption: rest.join(" ").trim() });
+    else if (key === "uses_title") out.usesTitle = value;
+    else if (key === "uses_note") out.usesNote = value;
+    else if (key === "values_title") out.valuesTitle = value;
+    else if (key === "strategy_title") out.strategy.title = value;
+    else if (key === "strategy") out.strategy.text = value;
+    else if (key === "strategy_note") out.strategy.note = value;
+    else if (key === "phase") {
+      const [name, ...rest] = parts;
+      if (name) out.strategy.phases.push({ name, text: rest.join(" ").trim() });
+    } else if (key === "metric") {
+      const [label, figure, caption = "", flag = ""] = parts;
+      if (!label || !figure) continue;
+      const status = /^pending$/i.test(figure) || /^pending$/i.test(flag) ? "pending" : /^illustrative$/i.test(flag) ? "illustrative" : undefined;
+      const metric = { label, value: status === "pending" ? "" : figure, caption };
+      out.metrics.push(status ? { ...metric, status } : metric);
     } else if (key === "value") {
-      const [headline, ...rest] = value.split("|").map((x) => x.trim());
+      const [headline, ...rest] = parts;
       if (headline) out.values.push({ headline, text: rest.join(" ").trim() });
     } else if (key === "term") out.terms.push(value);
     else if (key === "use") {
-      const [label, pct] = value.split("|").map((x) => x.trim());
+      const [label, pct, amount] = parts;
       const n = Number((pct ?? "").replace(/%$/, ""));
-      if (label && Number.isFinite(n) && n > 0 && n <= 100) out.uses.push({ label, pct: n });
+      if (label && Number.isFinite(n) && n > 0 && n <= 100) out.uses.push(amount ? { label, pct: n, amount } : { label, pct: n });
     } else if (key === "goal") {
-      const [when, ...rest] = value.split("|").map((x) => x.trim());
+      const [when, ...rest] = parts;
       const what = rest.join(" ").trim();
       if (when && what) out.goals.push({ when, what });
       else if (when) out.goals.push({ when: "", what: when });
@@ -98,7 +187,8 @@ export function parseOpportunity(text: string): Opportunity {
   out.metrics = out.metrics.slice(0, 3);
   out.values = out.values.slice(0, 6);
   out.terms = out.terms.slice(0, 8);
-  // At most six slices: the chart's palette has six validated hues; the rest fold into Other.
+  out.strategy.phases = out.strategy.phases.slice(0, 4);
+  // At most six slices: the chart's palette has six validated hues; the rest fold into Other (amounts dropped, they no longer add up).
   if (out.uses.length > 6) {
     const rest = out.uses.slice(5).reduce((n, u) => n + u.pct, 0);
     out.uses = [...out.uses.slice(0, 5), { label: "Other", pct: rest }];
@@ -107,6 +197,10 @@ export function parseOpportunity(text: string): Opportunity {
   return out;
 }
 
+export function hasStrategy(o: Opportunity): boolean {
+  return Boolean(o.strategy.title || o.strategy.text || o.strategy.phases.length);
+}
+
 export function hasOpportunity(o: Opportunity): boolean {
-  return Boolean(o.raise || o.round || o.metrics.length || o.terms.length || o.uses.length || o.values.length || o.goals.length);
+  return Boolean(o.raise || o.round || o.metrics.length || o.terms.length || o.uses.length || o.values.length || o.goals.length || hasStrategy(o));
 }
