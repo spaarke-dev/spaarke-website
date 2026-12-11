@@ -253,12 +253,33 @@ The plan record gains an optional `commercial` section (schema version 2 of the 
 
 `toTerms(section)` and `toTermsFromInvestor(inputs)` are the two adapters to `CommercialTerms`. Duplicate component or cost IDs are refused by both.
 
+## C7a. Managed Capability Assurance (task 090)
+
+`src/lib/scenario/commercial/assurance.ts` holds one `ServiceAssurance` record per cohort and service, and each record carries the following:
+
+- the planned monthly resource cost, the reduction once retired, and the required floor;
+- the fallback cost, with a flag for when the planned cost already includes it;
+- the parallel-run overlap cost;
+- the pilot, acceptance and scheduled exit months (cohort months from launch, 1-based);
+- the suspensions;
+- the required and provided capacity;
+- whether readiness is projected (hypothetical).
+
+The rules:
+
+- **Retirement:** only once readiness is accepted, an exit is scheduled and capacity is adequate.
+- **Suspension:** a suspension restores the full cost for its months.
+- **Floor:** the resource cost is max(planned after any retirement, floor).
+- **Added cost:** fallback is added once, only when the planned cost does not already include it. Overlap runs from the pilot until retirement, never during a suspension.
+- **Approval:** a capacity shortfall is an approval blocker (`assuranceBlockers`).
+
+Task 092 brings it into the labs, the plan and the exports, in place of the release 1 readiness proxy.
+
 ## C8. What stays out of this contract
 
 - The MLO lab (`mlo-v3`).
 - Per-entity accounting and the parent and local allocation diagnostic.
-- Service-level assurance states and the productivity ledger (tasks 090 and 091 extend this file).
-- The publication allowlist keys (task 086).
+- The productivity ledger (task 091 extends this file).
 
 ## C9. Defaults Ralph may change
 

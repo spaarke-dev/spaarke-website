@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import * as investor from "../investor";
 import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
+import { assuranceBlockers, assuranceMonth, assuranceSchedule, type ServiceAssurance } from "./assurance";
 import { billingSchedule } from "./billing";
 import { costProvider } from "./costs";
 import { feeBridge, feeProvider, overageMonthly } from "./fees";
@@ -346,9 +347,33 @@ test("contract fixture 3: VCP and the Capability Dividend are not revenue (task 
   // The parent and local allocation part of this fixture is out of scope (spec).
 });
 
+test("contract fixture 4: readiness, retirement, floors, fallback, suspension (task 090)", { skip }, () => {
+  const f = load().contract.f4 as { readinessMonth: number; retirementMonth: number; plannedReduction: number; requiredFloor: number; plannedCost: number; floorResult: number; fallback: number; withFallback: number; suspendMonth: number };
+  const svc = (over: Partial<ServiceAssurance>): ServiceAssurance => ({
+    id: "f4", label: "Fixture 4", plannedCost: 0, plannedReduction: 0, requiredFloor: 0, fallbackCost: 0, fallbackIncluded: false, overlapCost: 0,
+    pilotMonth: null, acceptanceMonth: null, scheduledExitMonth: null, suspensions: [], requiredCapacity: 1, providedCapacity: 1, projected: false, ...over,
+  });
+  // Timing: no reduction before both acceptance and the scheduled exit; a suspension restores the cost.
+  const full = f.plannedCost + f.plannedReduction;
+  const timing = svc({ plannedCost: full, plannedReduction: f.plannedReduction, acceptanceMonth: f.readinessMonth, scheduledExitMonth: f.retirementMonth, suspensions: [{ from: f.suspendMonth }] });
+  for (let m = 1; m < f.retirementMonth; m++) close(assuranceMonth(timing, m).total, full, `month ${m}: no reduction`);
+  for (let m = f.retirementMonth; m < f.suspendMonth; m++) close(full - assuranceMonth(timing, m).total, f.plannedReduction, `month ${m}: the planned reduction`);
+  close(assuranceMonth(timing, f.suspendMonth).total, full, "suspension restores the required cost");
+  assert.ok(!assuranceMonth(svc({ ...timing, providedCapacity: 0 }), f.retirementMonth).retired, "no retirement while coverage is inadequate");
+  assert.ok(!assuranceMonth(svc({ ...timing, scheduledExitMonth: null }), f.retirementMonth).retired, "no retirement unless an exit is actually scheduled");
+  // Floor and fallback, each once.
+  const floor = svc({ plannedCost: f.plannedCost, requiredFloor: f.requiredFloor, fallbackCost: f.fallback });
+  close(assuranceMonth(svc({ ...floor, fallbackCost: 0 }), 1).total, f.floorResult, "the floor binds");
+  close(assuranceMonth(floor, 1).total, f.withFallback, "separate fallback added once");
+  close(assuranceMonth(svc({ ...floor, fallbackIncluded: true }), 1).total, f.floorResult, "fallback already included is not added again");
+  // Insufficient throughput blocks approval; delayed readiness costs more than an otherwise identical case.
+  assert.equal(assuranceBlockers([svc({ requiredCapacity: 2, providedCapacity: 1 })]).length, 1, "insufficient throughput blocks approval");
+  const sum = (s: ServiceAssurance) => assuranceSchedule([s], 24).reduce((a, b) => a + b, 0);
+  assert.ok(sum(svc({ ...timing, suspensions: [], acceptanceMonth: f.readinessMonth + 3, scheduledExitMonth: f.retirementMonth + 3 })) > sum(svc({ ...timing, suspensions: [] })), "delayed readiness raises cost");
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
-  ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
   ["contract fixture 7: a quality or attorney-burden breach blocks claimed savings", "productivity ledger approval (task 093)"],
 ] as const) {
