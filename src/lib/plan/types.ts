@@ -635,6 +635,13 @@ export type FundingSummary = {
   firstBreachMonth: number | null;
   restoreZero: number;
   restoreReserve: number;
+  /**
+   * Commercial mode (BP-02): the minimum cash balance from the funding
+   * choice, a policy separate from the reserve, and what the schedule still
+   * lacks to keep it, max(0, minimum - trough cash). Absent in legacy mode.
+   */
+  minimumCash?: number;
+  restoreMinimum?: number;
   requirement24: number;
   requirement60: number;
   /** First month after which operating cash stays positive through month 60; null if not reached. */

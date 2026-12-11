@@ -47,6 +47,8 @@ function setComponent(section: CommercialSection, kind: FeeComponentKind, key: s
     const base = section.components.find((x) => x.kind === "base");
     const billing = kind === "overage" || kind === "reimbursable" ? "arrears" : (base?.billing ?? "sameMonth");
     c = { id: ADDED[kind] ?? kind, kind, billing, ...(billing === "advance" && base?.advanceMonths ? { advanceMonths: base.advanceMonths } : {}) };
+    // An overage component needs all three of its volume terms; one a patch does not set starts at zero, as the lab reads it.
+    if (kind === "overage") Object.assign(c, { includedUnits: 0, expectedUnits: 0, unitRate: 0 });
     section.components.push(c);
   }
   apply(c);

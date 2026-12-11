@@ -65,7 +65,7 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : "");
 
 /** Whether cash falls below zero or below the reserve over the 60 months. */
 export function hasShortfall(result: PlanView): boolean {
-  return result.funding.firstBreachMonth !== null || result.funding.restoreReserve > 0;
+  return result.funding.firstBreachMonth !== null || result.funding.restoreReserve > 0 || (result.funding.restoreMinimum ?? 0) > 0;
 }
 
 export function reviewChecklist({ record, inputs, result, reference }: ReviewInput): ChecklistItem[] {
@@ -140,6 +140,7 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
   const shortfall: string[] = [];
   if (f.firstBreachMonth !== null) shortfall.push(`Cash falls below zero in month ${f.firstBreachMonth}.`);
   else if (f.restoreReserve > 0) shortfall.push("Cash falls below the reserve.");
+  if (f.firstBreachMonth === null && (f.restoreMinimum ?? 0) > 0) shortfall.push("Cash falls below the minimum cash balance.");
   const planned = Boolean(record.correctivePlan);
   const proposed = inputs.financing.events.some((e) => e.included && e.month <= 60 && e.status === "proposed");
   const liquidity = item(

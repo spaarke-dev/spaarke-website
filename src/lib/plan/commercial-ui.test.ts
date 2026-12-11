@@ -9,13 +9,14 @@ import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fix
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { assumptionGroups, groupPaths, type FieldDef } from "../../components/plan/assumptions/groups";
 import { eventsFor } from "../../components/plan/funding/FundingChoice";
-import { reviewChecklist } from "./approval";
+import { hasShortfall, reviewChecklist } from "./approval";
 import { CommercialPatchError, patchSection } from "./commercial";
 import { applyEdits, getAt, missingForApproval } from "./edit";
 import { calculatePlan } from "./engine";
 import { seedFromV5Set } from "./seed";
 import { AUTO_EVENT_ID, SEED_EVENT_ID, SECTION_KEYS, type PlanInputsV2, type PlanRecord } from "./types";
-import { PlanInputError, validatePlanInputs } from "./validate";
+import { PlanInputError, validatePlanInputs, validateScenarios } from "./validate";
+import { planFixture } from "./test-fixture";
 
 const seeded = (a: InvestorV5Inputs = syntheticV5) => seedFromV5Set({ inputs: a, presets: [], reference: undefined, defaultPreset: undefined }).inputs as PlanInputsV2;
 const fields = (p: PlanInputsV2): FieldDef[] => assumptionGroups(p).flatMap((g) => g.fields);
@@ -142,4 +143,40 @@ test("an input flagged illustrative blocks approval until it is confirmed", () =
   }
   const cleared = applyEdits(f, [["illustrative", []]]);
   assert.ok(cleared.ok && !missingForApproval(cleared.inputs).some((r) => r.path === "illustrative"));
+});
+
+test("a catalog patch that sets one overage term adds a complete overage component", () => {
+  const cat = seeded({ ...syntheticV5Catalogue, overageRate: 0, expectedUnits: 0, includedUnits: 0 });
+  assert.ok(!cat.commercial.components.some((c) => c.kind === "overage"), "the fixture starts without overage");
+  for (const key of ["includedUnits", "expectedUnits", "overageRate"] as const) {
+    const patched = patchSection(cat.commercial, { [key]: 100 });
+    const o = patched.components.find((c) => c.kind === "overage")!;
+    assert.ok([o.includedUnits, o.expectedUnits, o.unitRate].every((v) => typeof v === "number"), `${key}: every volume term is set`);
+    const scenarios = [
+      { id: "base", label: "B", kind: "base" as const, drivers: {} },
+      { id: "x", label: "X", kind: "custom" as const, drivers: { [key]: 100 } },
+    ];
+    assert.equal(validateScenarios(scenarios, cat).length, 2, `${key}: the scenario validates`);
+  }
+});
+
+test("the minimum cash balance is enforced apart from the reserve", () => {
+  const p = seeded();
+  const r = calculatePlan(p, undefined, "x");
+  const f = r.funding;
+  assert.equal(f.minimumCash, p.commercial.funding.minimumLiquidity);
+  assert.equal(f.restoreMinimum, Math.max(0, p.commercial.funding.minimumLiquidity - f.troughCash));
+  // A minimum above the trough leaves a gap, a warning and a liquidity shortfall, whatever the reserve.
+  const high = structuredClone(p);
+  high.commercial.funding.minimumLiquidity = Math.max(0, f.troughCash) + 1000;
+  high.reserve = { kind: "fixed", amount: 0 };
+  const h = calculatePlan(high, undefined, "x");
+  assert.ok((h.funding.restoreMinimum ?? 0) > 0 && h.funding.restoreReserve === 0);
+  assert.ok(h.warnings.some((w) => w.code === "funding.minimum-gap"));
+  assert.equal(hasShortfall(h), true);
+  // A scenario's minimum is the one checked.
+  const s = calculatePlan(high, { id: "s", label: "S", kind: "custom", drivers: { minimumLiquidity: 0 } }, "x");
+  assert.equal(s.funding.restoreMinimum, 0);
+  // Legacy plans carry no minimum.
+  assert.equal(calculatePlan(planFixture, undefined, "x").funding.minimumCash, undefined);
 });

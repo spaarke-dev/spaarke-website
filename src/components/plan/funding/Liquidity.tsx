@@ -42,12 +42,13 @@ export function Liquidity({ inputs, result }: { inputs: PlanInputs; result: Plan
 
   return (
     <div className="space-y-5">
-      {f.restoreReserve > 0 ? (
+      {f.restoreReserve > 0 || (f.restoreMinimum ?? 0) > 0 ? (
         <div role="alert" className="rounded-lg border border-[#e6c891] bg-[#fdf7ec] px-4 py-3 text-[14px]">
           <p className="font-medium">The funding schedule leaves a gap</p>
           <p className="mt-1">
-            {f.firstBreachMonth !== null ? `Cash falls below zero in ${month(f.firstBreachMonth)}. ` : `Cash falls below the reserve target; its lowest point is ${month(f.troughMonth)}. `}
-            It needs {millions(f.restoreZero)} more to stay above zero and {millions(f.restoreReserve)} to keep the reserve. The plan shows the gap; it does not fill it.
+            {f.firstBreachMonth !== null ? `Cash falls below zero in ${month(f.firstBreachMonth)}. ` : `Cash falls below the ${f.restoreReserve > 0 ? "reserve target" : "minimum cash balance"}; its lowest point is ${month(f.troughMonth)}. `}
+            It needs {millions(f.restoreZero)} more to stay above zero and {millions(f.restoreReserve)} to keep the reserve
+            {f.restoreMinimum !== undefined ? `, and ${millions(f.restoreMinimum)} to keep the minimum cash balance` : ""}. The plan shows the gap; it does not fill it.
           </p>
         </div>
       ) : null}
@@ -59,6 +60,7 @@ export function Liquidity({ inputs, result }: { inputs: PlanInputs; result: Plan
           ["Reserve target", millions(f.reserveTarget)],
           [`Lowest cash, ${month(f.troughMonth)}`, millions(f.troughCash)],
           ["Still to fund to keep the reserve", millions(f.restoreReserve)],
+          ...(f.minimumCash !== undefined ? ([["Minimum cash balance", millions(f.minimumCash)], ["Still to fund to keep the minimum", millions(f.restoreMinimum ?? 0)]] as [string, string][]) : []),
           ["Peak deficit before funding", millions(f.peakDeficit)],
           ["Operating cash positive from", f.sustainedPositiveCfoMonth === null ? "Not within 60 months" : month(f.sustainedPositiveCfoMonth)],
         ]}

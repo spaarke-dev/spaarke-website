@@ -30,7 +30,8 @@ export default async function InvestorThesis() {
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}
       {/* The tiles drawn from the plan read the set the Scenario Lab shows, so the two always agree. */}
-      {shown.opportunity && <OpportunitySection view={view} shown={shown} plan={planSeries(lab)} />}
+      {/* A v5 lab opens on the set's default case, so the tiles read the same opening inputs. */}
+      {shown.opportunity && <OpportunitySection view={view} shown={shown} plan={planSeries(lab ? (lab.edition === "v5" ? { ...lab.set, inputs: lab.opening } : lab.set) : null)} />}
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>
   );
