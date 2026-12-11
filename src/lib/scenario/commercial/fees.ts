@@ -126,6 +126,7 @@ export function feeProvider(t: CommercialTerms): FeeProvider {
   };
 }
 
+// v4-only: the legacy fee path with its fee decline, kept for the v4 parity checks (contract C4).
 /** Legacy configuration (C5): the v4 fee with its anniversary decline, earned over the ramp. Exactly v4's arithmetic. */
 export function legacyFeeProvider(terms: { fee: number; feeDecline: number }): FeeProvider {
   return (ctx: CohortMonthContext): FeeMonth => {

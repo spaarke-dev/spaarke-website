@@ -17,6 +17,8 @@
  *
  * With no fee decline, the converted scenario reproduces its v4 network and
  * funding within 1e-6 K. Pure; no I/O; never logs a value.
+ *
+ * v4-only: reads investor-v4 inputs to convert them (BP-02 task 081).
  */
 import type { InvestorInputs } from "../investor";
 import { INVESTOR_V5_KEYS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";

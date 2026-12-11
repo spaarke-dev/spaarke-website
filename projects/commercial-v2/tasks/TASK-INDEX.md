@@ -28,7 +28,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 | [079](079-network-funding-views.md) | Network, funding and sensitivity views | 076 | done |
 | [080](080-lab-wiring.md) | Lab wiring: v5 registry, staff-only until approved, premium default | 077, 078, 079 | done (staff); investors with 081 |
 | [081](081-scenario-conversion.md) | Saved scenario conversion | 080 | done |
-| [082](082-downstream-bindings.md) | AI, MCP, walkthrough and headline bindings | 080 | not-started |
+| [082](082-downstream-bindings.md) | AI, MCP, walkthrough and headline bindings | 080 | done (v5 on approval) |
 
 ## Stage D: BP-01 commercial mode
 

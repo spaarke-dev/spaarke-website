@@ -12,7 +12,8 @@ const LEAD_TEXT =
 
 /**
  * The Scenario Lab (Engagement Method FR-27): the investor lab on the
- * program's published assumption set, the same views for every investor.
+ * program's published assumption set, the same views for every investor: the
+ * investor-v4 set, or the investor-v5 set once Ralph approves it (BP-02).
  * The participant's own scenario autosaves privately; sharing with colleagues
  * is one confirmed step. The set comes from the workspace load, under the
  * same authorize as the page; the staff-only dilution view is not here and
@@ -26,7 +27,7 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
   const { view, actor, lab } = gate.ws;
   // A change the assistant modeled (FR-40, task 031): the link carries an id only; the
   // participant's own held change, under 24 hours old, opens as unsaved changes.
-  const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open) : null;
+  const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open, lab) : null;
   return (
     <>
       {lab ? (
@@ -35,12 +36,15 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             headingId="lab-h"
             title={TITLE}
             lead={LEAD_TEXT}
-            baseline={lab.inputs}
-            status={lab.status}
+            // The model served (BP-02 FR-80): v5 only once its set is approved, with the presets marked for investors.
+            edition={lab.edition}
+            initialPreset={lab.edition === "v5" ? lab.set.defaultPreset : undefined}
+            baseline={lab.set.inputs as unknown as Record<string, number>}
+            status={lab.set.status}
             // The set's own words; without them the lab shows a generic line when activation is phased.
-            disclosure={lab.disclosure}
-            presets={lab.presets}
-            reference={lab.reference}
+            disclosure={lab.set.disclosure}
+            presets={lab.set.presets as { id: string; label: string; inputs: Record<string, number> }[] | undefined}
+            reference={lab.set.reference}
             startGuided={guide && !held}
             held={held ?? undefined}
             heldMissing={Boolean(lab && params.open && !held)}

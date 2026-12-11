@@ -69,10 +69,17 @@ test("the investor workspace's lab view does not import the dilution illustratio
   assert.deepEqual(page.filter((f) => /InvestorDilution|AdminLabPreview/.test(f)), [], "the dilution view in the lab page's graph");
 });
 
-test("investor routes read only the investor-v4 set until a v5 set is approved and scenarios convert (BP-02 task 080)", async () => {
+test("investor routes reach a set only through the served lab, so v5 shows only once approved (BP-02 tasks 080, 082)", async () => {
   const { readFileSync, readdirSync, statSync } = await import("node:fs");
-  // Every investor-facing file: the workspace, its pages and API routes, and the assistant's tools.
-  const roots = [join(src, "app", "investor"), join(src, "app", "api", "investor"), join(src, "components", "engagement"), join(src, "lib", "mcp")];
+  // Every investor-facing file: the workspace, its pages and API routes, the scenario routes, and the assistant's tools.
+  const roots = [
+    join(src, "app", "investor"),
+    join(src, "app", "api", "investor"),
+    join(src, "app", "api", "engagement"),
+    join(src, "components", "engagement"),
+    join(src, "lib", "mcp"),
+    join(src, "lib", "insights"),
+  ];
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
       const p = join(dir, n);
@@ -82,6 +89,15 @@ test("investor routes read only the investor-v4 set until a v5 set is approved a
   assert.ok(files.length > 10, "the investor routes were found");
   for (const f of files) {
     const text = readFileSync(f, "utf8");
-    assert.doesNotMatch(text, /["']investor-v5["']|AdminLabPreviewV5|edition="v5"/, `${f} reads the investor-v5 set or lab`);
+    // Never an investor set read directly: servedInvestorLab (lib/scenario/served.ts) applies the approval gate.
+    assert.doesNotMatch(text, /currentSet\s*(<[^>]*>)?\s*\([^)]*["']investor(-v5)?["']/, `${f} reads an investor set directly`);
+    assert.doesNotMatch(text, /servedInvestorSet\s*\(/, `${f} bypasses servedInvestorLab`);
+    assert.doesNotMatch(text, /AdminLabPreviewV5|edition="v5"/, `${f} hard-codes the v5 lab`);
   }
+  // The pages and the assistant take the edition from the served lab.
+  const read = (...p: string[]) => readFileSync(join(src, ...p), "utf8");
+  assert.match(read("app", "investor", "lab", "page.tsx"), /edition=\{lab\.edition\}/);
+  assert.match(read("app", "api", "investor", "chat", "route.ts"), /servedInvestorLab\(/);
+  assert.match(read("lib", "mcp", "investor.ts"), /servedInvestorLab\(/);
+  assert.match(read("components", "engagement", "investor-workspace.ts"), /servedInvestorLab\(/);
 });

@@ -2,9 +2,10 @@ import { authorize, ownDraft, type ParticipantActor } from "@/lib/engagement/aut
 import { countersAvailable, countInWindow } from "@/lib/insights/rate-limit-durable";
 import { scenarioRunner, WHAT_IFS_PER_HOUR, type ScenarioData } from "@/lib/insights/scenario-tools";
 import { sha256 } from "@/lib/market/keys";
-import type { AssumptionSet } from "./assumption-sets";
+import type { InvestorV5Inputs } from "./commercial/types";
 import type { InvestorInputs } from "./investor";
-import { engineForProgram, getWork, heldChange, holdChange, type ScenarioOwner } from "./store";
+import { servedInvestorLab, type ServedLab } from "./served";
+import { getWork, heldChange, holdChange, type ScenarioOwner } from "./store";
 import { ownerOf } from "./route-context";
 import { trackEvent } from "@/lib/logger";
 
@@ -13,7 +14,8 @@ import { trackEvent } from "@/lib/logger";
  * the investor chat and the personal connector. It runs only for an investor
  * program with a published set, and only for a participant who may read
  * their own working copy (the same authorize as the lab, FR-04). The copy is
- * their saved scenario, or the plan before their first save.
+ * their saved scenario, or the plan before their first save, on the model the
+ * program is served (BP-02 FR-81: investor-v5 once its set is approved).
  *
  * Telemetry gets counts and lever ids only, never values or figures.
  */
@@ -39,18 +41,25 @@ async function allowWhatIf(owner: ScenarioOwner): Promise<boolean> {
 export async function participantScenarioRunner(
   actor: ParticipantActor,
   owner: ScenarioOwner,
-  set: AssumptionSet<InvestorInputs> | null,
+  lab: ServedLab | null,
 ): Promise<ReturnType<typeof scenarioRunner> | null> {
-  if (!set) return null;
-  const engine = engineForProgram(actor.access.campaign);
-  if (engine?.engine !== "investor") return null;
+  if (!lab) return null;
   if (!authorize(actor, "read", ownDraft(actor))) return null;
+  const engine = lab.engine;
   const work = await getWork(owner, engine).catch(() => null);
-  const data: ScenarioData = {
-    current: (work?.inputs as InvestorInputs | undefined) ?? set.inputs,
-    plan: set.inputs,
-    presets: set.presets,
-  };
+  const data: ScenarioData =
+    lab.edition === "v5"
+      ? {
+          edition: "v5",
+          current: (work?.inputs as InvestorV5Inputs | undefined) ?? lab.opening,
+          plan: lab.set.inputs,
+          presets: (lab.set.presets ?? []).map((p) => ({ id: p.id, label: p.label, inputs: p.inputs as Partial<InvestorV5Inputs> })),
+        }
+      : {
+          current: (work?.inputs as InvestorInputs | undefined) ?? lab.set.inputs,
+          plan: lab.set.inputs,
+          presets: lab.set.presets as { id: string; inputs: Partial<InvestorInputs> }[] | undefined,
+        };
   return scenarioRunner(data, {
     allow: () => allowWhatIf(owner),
     hold: (patch) => holdChange(owner, engine, patch).catch(() => null),
@@ -62,8 +71,10 @@ export async function participantScenarioRunner(
  * lab's authorize; null when it is unknown, expired, another participant's,
  * or the program has no investor lab.
  */
-export async function heldChangeFor(actor: ParticipantActor, id: string): Promise<Partial<InvestorInputs> | null> {
-  const engine = engineForProgram(actor.access.campaign);
-  if (engine?.engine !== "investor" || !authorize(actor, "read", ownDraft(actor))) return null;
-  return (await heldChange(ownerOf({ access: actor.access, actor, body: null }), engine, id).catch(() => null)) as Partial<InvestorInputs> | null;
+export async function heldChangeFor(actor: ParticipantActor, id: string, lab?: ServedLab | null): Promise<Record<string, number> | null> {
+  if (!authorize(actor, "read", ownDraft(actor))) return null;
+  const served = lab === undefined ? await servedInvestorLab(actor.access.campaign).catch(() => null) : lab;
+  if (!served) return null;
+  // A change held on the other model (before the switch) no longer opens: heldChange checks the engine and its version.
+  return heldChange(ownerOf({ access: actor.access, actor, body: null }), served.engine, id).catch(() => null);
 }

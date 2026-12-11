@@ -7,6 +7,11 @@
  * come from here, in a card for the page and a text block for the model and
  * the connector.
  *
+ * v4-only: this catalog reads investor-v4 fields (transferable, discount,
+ * feeDecline, initialMargin). It serves programs still on the investor-v4
+ * set; programs served investor-v5 use what-if-v5.ts. The card types and
+ * cardText below are shared by both.
+ *
  * Nothing here logs inputs or figures.
  */
 import { investorViews } from "@/components/scenario/investor/views";
@@ -217,7 +222,7 @@ export function viewTitle(id: string): string {
 // ----- Results -----
 
 export type CardRow = { label: string; before?: string; after: string };
-export type WhatIfCard = {
+export type WhatIfCard<T extends object = InvestorInputs> = {
   kind: "what-if" | "current" | "risks" | "approach";
   title: string;
   changes: CardRow[];
@@ -225,11 +230,11 @@ export type WhatIfCard = {
   /** The lab view to open, by id. */
   view: string;
   /** The changed assumptions, to open in the lab as unsaved changes. Absent for reading cards. */
-  patch?: Partial<InvestorInputs>;
+  patch?: Partial<T>;
 };
 
 export const ILLUSTRATIVE = "Illustrative figures from the Spaarke model, not a forecast.";
-export type WhatIfOutcome = { ok: true; card: WhatIfCard } | { ok: false; reason: string };
+export type WhatIfOutcome<T extends object = InvestorInputs> = { ok: true; card: WhatIfCard<T> } | { ok: false; reason: string };
 
 function readFigures(keys: FigureKey[], a: InvestorInputs): (string | null)[] {
   const e: Engine = {};
@@ -360,7 +365,7 @@ export function approachCase(approach: Approach, current: InvestorInputs, plan: 
 }
 
 /** The card as text: the tool result the model reads, and what the connector returns. */
-export function cardText(card: WhatIfCard): string {
+export function cardText(card: WhatIfCard<object>): string {
   const lines = [card.title];
   if (card.changes.length) {
     lines.push("Changed assumptions:");

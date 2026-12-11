@@ -15,7 +15,8 @@ import { campaignResults, type ResultRow } from "@/lib/market/results";
 import { getTable, statusOf } from "@/lib/market/tables";
 import type { Activity } from "@/lib/market/types";
 import { scenarioUse, type ScenarioUse } from "@/lib/scenario/store";
-import { LEVERS, type LeverId } from "@/lib/scenario/what-if";
+import { LEVERS } from "@/lib/scenario/what-if";
+import { LEVERS_V5 } from "@/lib/scenario/what-if-v5";
 
 /**
  * The staff dashboard (Engagement Method FR-42, task 033): every engagement of
@@ -66,8 +67,8 @@ const READING_LABELS: Record<string, string> = {
 /** A chat topic id as staff read it. Unknown ids are "Other". */
 export function topicLabel(id: string): string {
   if (id.startsWith("what-if:")) {
-    const lever = id.slice(8) as LeverId;
-    return lever in LEVERS ? `What-if: ${lever.replace(/-/g, " ")}` : "What-if";
+    const lever = id.slice(8);
+    return lever in LEVERS || lever in LEVERS_V5 ? `What-if: ${lever.replace(/-/g, " ")}` : "What-if";
   }
   return READING_LABELS[id] ?? { refused: "Out of the model's range or scope", ralph: "Handed to Ralph", material: "The material", general: "General" }[id] ?? "Other";
 }

@@ -69,9 +69,9 @@ export default async function InvestorDiligence() {
       />
 
       {/* FR-27: the activation case is disclosed in the diligence area as well as the lab. */}
-      {lab?.activationCase === "phased" && (
+      {lab?.set.activationCase === "phased" && (
         <p role="note" className="border-line mt-8 max-w-3xl rounded-xl border bg-[#f6f6f4] px-4 py-3 text-[14px] leading-relaxed">
-          {lab.disclosure ??
+          {lab.set.disclosure ??
             "The Scenario Lab's figures phase services in over the months after each launch, rather than activating them in full at launch. Figures will differ from materials that assumed immediate activation."}{" "}
           <Link href={INVESTOR_ROUTES.lab} className={LINK}>
             Open the Scenario Lab

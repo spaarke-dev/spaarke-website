@@ -108,6 +108,7 @@ export function fundingFromInvestor(a: InvestorV5Inputs): FundingTerms {
  * decline. Saved scenarios convert by contract C4 instead, which drops the decline.
  */
 export function legacyEquivalentTerms(a: {
+  // v4-only: the investor-v4 fields, named here only to map or drop them (contract C4).
   transferable: number;
   discount: number;
   feeDecline: number;

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const ctx = await investorRequest(request, { body: false, bucket: "scn-named", perMinute: 60, action: "read", resource: (a) => ownDraft(a) });
   if (ctx instanceof NextResponse) return ctx;
-  const engine = requestedEngine(ctx.access.campaign, new URL(request.url).searchParams.get("engine"));
+  const engine = await requestedEngine(ctx.access.campaign, new URL(request.url).searchParams.get("engine"));
   if (!engine) return investorFail(404, "Not found");
   try {
     return investorJson({ scenarios: await listNamed(ownerOf(ctx), engine) });
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "scn-named", perMinute: 30, action: "write", resource: (a) => ownDraft(a) });
   if (ctx instanceof NextResponse) return ctx;
   const body = (ctx.body ?? {}) as { engine?: unknown; name?: unknown; inputs?: unknown };
-  const engine = requestedEngine(ctx.access.campaign, body.engine);
+  const engine = await requestedEngine(ctx.access.campaign, body.engine);
   if (!engine) return investorFail(404, "Not found");
   try {
     return investorJson({ ok: true, scenario: await createNamed(ownerOf(ctx), engine, body.name, body.inputs) });
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "scn-named", perMinute: 60, action: "write", resource: (a) => ownDraft(a) });
   if (ctx instanceof NextResponse) return ctx;
   const body = (ctx.body ?? {}) as { engine?: unknown; id?: unknown; name?: unknown; inputs?: unknown };
-  const engine = requestedEngine(ctx.access.campaign, body.engine);
+  const engine = await requestedEngine(ctx.access.campaign, body.engine);
   if (!engine || typeof body.id !== "string") return investorFail(404, "Not found");
   if (body.name === undefined && body.inputs === undefined) return investorFail(400, "Nothing to change");
   try {
@@ -57,7 +57,7 @@ export async function DELETE(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "scn-named", perMinute: 30, action: "write", resource: (a) => ownDraft(a) });
   if (ctx instanceof NextResponse) return ctx;
   const body = (ctx.body ?? {}) as { engine?: unknown; id?: unknown };
-  const engine = requestedEngine(ctx.access.campaign, body.engine);
+  const engine = await requestedEngine(ctx.access.campaign, body.engine);
   if (!engine || typeof body.id !== "string") return investorFail(404, "Not found");
   try {
     await deleteNamed(ownerOf(ctx), engine, body.id);

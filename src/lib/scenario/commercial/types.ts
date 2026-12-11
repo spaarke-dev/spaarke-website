@@ -70,6 +70,7 @@ export const V5_KEPT_KEYS = [
 
 /** v4 keys that are converted or replaced, never read by v5 (7). */
 export const V4_ONLY_KEYS = [
+  // v4-only: the investor-v4 fields, named here only to map or drop them (contract C4).
   "transferable",
   "discount",
   "feeDecline",

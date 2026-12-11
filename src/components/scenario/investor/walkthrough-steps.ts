@@ -4,6 +4,9 @@
  * model, each explained, each starting at the approach's value. Draft text
  * for Ralph's approval before release (FR-10). No figures here: every value
  * comes from the approved set and the engine.
+ *
+ * v4-only: these questions read investor-v4 fields (transferable, discount,
+ * feeDecline, initialMargin). The v5 lab uses walkthrough-steps-v5.ts.
  */
 import type { InvestorKey } from "@/lib/scenario/investor";
 import type { HeadlineKey } from "@/lib/scenario/headlines";

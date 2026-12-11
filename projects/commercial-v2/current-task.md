@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 082, AI, MCP, walkthrough and headline bindings |
+| **Task** | 083, Plan record schema v2 and seeding from v5 sets |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 082 (bindings), then switch investor routes to servedInvestorSet |
+| **Next Action** | Begin task 083. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/082-downstream-bindings.md
+- **Task File:** tasks/083-plan-schema-v2.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
