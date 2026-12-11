@@ -455,14 +455,19 @@ function MemberGrowth({ live }: { live: number[] }) {
         <div className="flex items-end justify-between" style={{ ["--sq" as string]: size }}>
           {live.map((n, i) => {
             const count = Math.ceil(Math.max(0, n) / per);
-            const { cols } = shapes[i];
+            const { rows, cols } = shapes[i];
+            // The short columns stand on the left (Ralph, 2026-12-11): the gaps lead the top row.
+            const gaps = rows * cols - count;
             return (
               <div key={i} className="flex flex-col items-center">
                 <span className="mb-[calc(var(--sq)*0.6)] text-[clamp(15px,4.2cqw,34px)] leading-none font-bold tabular-nums">{n}</span>
                 <span
                   className="grid gap-[calc(var(--sq)*0.25)]"
-                  style={{ gridTemplateColumns: `repeat(${cols}, var(--sq))`, direction: "ltr", transform: "scaleY(-1)" }}
+                  style={{ gridTemplateColumns: `repeat(${cols}, var(--sq))` }}
                 >
+                  {Array.from({ length: gaps }, (_, g) => (
+                    <span key={`gap-${g}`} className="block h-[var(--sq)] w-[var(--sq)]" />
+                  ))}
                   {Array.from({ length: count }, (_, q) => (
                     <span key={q} className="block h-[var(--sq)] w-[var(--sq)] rounded-[calc(var(--sq)*0.22)]" style={{ background: YEAR_SHADES[i] }} />
                   ))}
