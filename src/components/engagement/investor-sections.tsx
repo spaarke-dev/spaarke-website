@@ -404,7 +404,7 @@ function RevenueBars({ revenueK }: { revenueK: number[] }) {
           {revenueK.map((k, i) => (
             <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
               <span className="mb-1 text-[12px] font-semibold whitespace-nowrap tabular-nums sm:text-[13px]">{formatRevenueK(k)}</span>
-              <span className="block w-full max-w-[44px] rounded-t" style={{ height: `${Math.max(2, (Math.max(0, k) / max) * 100)}px`, background: PLAN_BLUE }} />
+              <span className="block w-full max-w-[72px] rounded-t" style={{ height: `${Math.max(2, (Math.max(0, k) / max) * 100)}px`, background: PLAN_BLUE }} />
             </div>
           ))}
         </div>
@@ -420,57 +420,60 @@ function RevenueBars({ revenueK }: { revenueK: number[] }) {
   );
 }
 
-// Each year's additions in their own blue, oldest darkest (Ralph, 2026-12-11).
-const YEAR_SHADES = ["#1e3a8a", "#3557c4", "#5b7fe0", "#8fa8e8", "#b7c7f2"];
+// One blue per year, Y1 darkest (Ralph's drawing, 2026-12-11).
+const YEAR_SHADES = ["#1e3a8a", "#3557c4", "#5079d6", "#7d9be3", "#b3c5f1"];
+
+/** A near-square cluster for n squares: rows grow with the count, so the clusters step up year by year. */
+function clusterShape(n: number): { rows: number; cols: number } {
+  const rows = n <= 2 ? 1 : Math.max(1, Math.round(Math.sqrt(n / 1.6)));
+  return { rows, cols: Math.max(1, Math.ceil(n / rows)) };
+}
 
 /**
- * Firm-MSOs live at each year end as one block of squares filling left to
- * right, Y1 to Y5 (Ralph, 2026-12-11): one square per Firm-MSO, each year's
- * additions in their own shade, and under each year's span the year and the
- * total live by its end. A larger network groups Firm-MSOs per square and
+ * Firm-MSO network growth (Ralph's drawing, 2026-12-11): for each year from
+ * Y1 to Y5, a cluster of squares for the Firm-MSOs live at its end, the count
+ * over it and the year under it, each year in its own blue. The squares size
+ * with the chart's own width (a container query), so the clusters fit from a
+ * phone to the full panel. A larger network groups Firm-MSOs per square and
  * says so. The list beside it is the screen reader's version.
  */
-function MemberBlocks({ live }: { live: number[] }) {
+function MemberGrowth({ live }: { live: number[] }) {
   const max = Math.max(...live, 1);
-  const per = Math.max(1, Math.ceil(max / 96));
-  const total = Math.ceil(max / per);
-  const rows = Math.min(6, Math.max(2, Math.ceil(total / 12)));
-  const cols = Math.ceil(total / rows);
-  const ends = live.map((n) => Math.ceil(Math.max(0, n) / per));
-  const yearOf = (square: number) => ends.findIndex((e) => square < e);
+  const per = Math.max(1, Math.ceil(max / 60));
+  const shapes = live.map((n) => clusterShape(Math.ceil(Math.max(0, n) / per)));
+  // Width in squares: every cluster, the gaps inside them (a quarter square) and two squares between clusters.
+  const units = shapes.reduce((w, c) => w + c.cols + (c.cols - 1) * 0.25, 0) + (live.length - 1) * 2;
+  const size = `calc(100cqw / ${units.toFixed(2)})`;
   return (
-    <div className="mt-4">
+    <div className="mt-6">
       <ul className="sr-only">
         {live.map((n, i) => (
-          <li key={i}>{`Year ${i + 1}: ${n} Firm-MSOs live, ${Math.max(0, n - (live[i - 1] ?? 0))} added`}</li>
+          <li key={i}>{`Year ${i + 1}: ${n} Firm-MSOs live`}</li>
         ))}
       </ul>
-      <div aria-hidden="true">
-        <div className="grid grid-flow-col gap-[3px]" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`, gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
-          {Array.from({ length: total }, (_, q) => (
-            <span key={q} className="block aspect-square rounded-[3px]" style={{ background: YEAR_SHADES[Math.max(0, yearOf(q))] }} />
-          ))}
-        </div>
-        {/* Each year under the middle of its own span of columns. */}
-        <div className="relative mt-2 h-9 text-center">
+      <div aria-hidden="true" className="@container">
+        <div className="flex items-end justify-between" style={{ ["--sq" as string]: size }}>
           {live.map((n, i) => {
-            const start = (i ? ends[i - 1] : 0) / rows;
-            const end = ends[i] / rows;
-            const mid = (((start + end) / 2) / cols) * 100;
+            const count = Math.ceil(Math.max(0, n) / per);
+            const { cols } = shapes[i];
             return (
-              <span
-                key={i}
-                className="absolute top-0 leading-tight"
-                style={{ left: `${mid}%`, transform: mid < 4 ? "translateX(-25%)" : mid > 96 ? "translateX(-75%)" : "translateX(-50%)" }}
-              >
-                <span className="block text-[13px] font-semibold tabular-nums">{n}</span>
-                <span className="text-fg-mid block text-[12px]">{YEARS[i]}</span>
-              </span>
+              <div key={i} className="flex flex-col items-center">
+                <span className="mb-[calc(var(--sq)*0.6)] text-[clamp(15px,4.2cqw,34px)] leading-none font-bold tabular-nums">{n}</span>
+                <span
+                  className="grid gap-[calc(var(--sq)*0.25)]"
+                  style={{ gridTemplateColumns: `repeat(${cols}, var(--sq))`, direction: "ltr", transform: "scaleY(-1)" }}
+                >
+                  {Array.from({ length: count }, (_, q) => (
+                    <span key={q} className="block h-[var(--sq)] w-[var(--sq)] rounded-[calc(var(--sq)*0.22)]" style={{ background: YEAR_SHADES[i] }} />
+                  ))}
+                </span>
+                <span className="text-fg-mid mt-[calc(var(--sq)*0.6)] text-[clamp(12px,2.6cqw,20px)] leading-none">{YEARS[i]}</span>
+              </div>
             );
           })}
         </div>
-        {per > 1 && <p className="text-fg-mid mt-1 text-[12px]">One square is {per} Firm-MSOs.</p>}
       </div>
+      {per > 1 && <p className="text-fg-mid mt-2 text-[12px]">One square is {per} Firm-MSOs.</p>}
     </div>
   );
 }
@@ -524,7 +527,8 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
               </div>
             )}
             {o.metrics.map((m) => (
-              <div key={m.label} className={TILE}>
+              // A chart drawn from the plan spans the panel, as in Ralph's drawing; the figure tiles stay side by side.
+              <div key={m.label} className={m.plan && plan ? `${TILE} @min-[600px]:col-span-2 sm:p-6` : TILE}>
                 <h3 className={CARD_H}>{m.label}</h3>
                 {m.plan ? (
                   plan ? (
@@ -536,9 +540,11 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
                       </>
                     ) : (
                       <>
-                        <p className={FIGURE}>{`${plan.live[4]} Firm-MSOs`}</p>
-                        <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption || `By year 5, ${plan.live[1]} by month 24`}</p>
-                        <MemberBlocks live={plan.live} />
+                        <p className="mt-3 text-[28px] leading-tight font-semibold tracking-tight sm:text-[36px]">{`From ${plan.live[0]} to ${plan.live[4]} `}
+                          <span className="whitespace-nowrap">Firm-MSOs</span>
+                        </p>
+                        {m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
+                        <MemberGrowth live={plan.live} />
                       </>
                     )
                   ) : (
