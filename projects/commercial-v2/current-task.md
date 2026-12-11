@@ -18,5 +18,5 @@
 - 070: contract in `notes/contracts.md`, types in `src/lib/scenario/commercial/types.ts`.
 
 ## Notes
-- Private package and assessment: `C:\code_files\spaarke-research6-12-commercial-v2\`.
+- Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
 - No prices, costs or seed amounts in git; synthetic fixtures only.
