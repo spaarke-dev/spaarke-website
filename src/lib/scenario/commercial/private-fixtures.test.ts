@@ -329,9 +329,25 @@ test("contract fixture 6: advance and arrears billing (task 075)", { skip }, () 
   close(arr.rows[r.month - 1].revenue, r.earned, "arrears: revenue unchanged");
 });
 
+test("contract fixture 3: VCP and the Capability Dividend are not revenue (task 076)", { skip }, async () => {
+  const { contract } = load();
+  const f = contract.f2 as Any;
+  const v5 = (await import(pathToFileURL(v5Path).href)) as Any;
+  const a = { ...syntheticV5, pricingBasis: 0, comparableBaseline: f.comparable, priceAdjustment: f.vcpPercent };
+  const out = v5.calculate(a);
+  close(out.bridge.vcp, f.vcp, "VCP of the quote case");
+  const withDividend = v5.calculate({ ...a, avoidedInvestment: a.avoidedInvestment + f.vcp });
+  (out.network.rows as NetworkMonthV5[]).forEach((r, i) => close(withDividend.network.rows[i].revenue, r.revenue, `month ${r.month}: revenue unchanged by the Capability Dividend`));
+  close(
+    (out.network.rows as NetworkMonthV5[]).reduce((s, r) => s + r.revenue, 0),
+    (out.network.rows as NetworkMonthV5[]).reduce((s, r) => s + r.fees.total, 0),
+    "revenue is the fees earned, with no VCP added",
+  );
+  // The parent and local allocation part of this fixture is out of scope (spec).
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
-  ["contract fixture 3: VCP and the Capability Dividend are not revenue", "investor-v5 engine (task 076)"],
   ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
   ["contract fixture 6: balanced statements and exports tie", "plan statements (task 084)"],

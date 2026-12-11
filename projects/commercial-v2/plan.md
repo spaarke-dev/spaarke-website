@@ -114,8 +114,8 @@ Task 099.
 
 | Milestone | Done when |
 |---|---|
-| M5.0 Contract | 070 and 071 done |
-| M5.1 Engine | Stage B exit gate |
+| M5.0 Contract | 070 and 071 done (2026-12-11) |
+| M5.1 Engine | Stage B exit gate (met 2026-12-11) |
 | M5.2 Investor lab (staff) | Stage C exit gate |
 | M5.3 Release 1 | Stage D exit gate; Ralph approves a v5 set for investors |
 | M5.4 Release 2 | Stage E exit gate |
