@@ -1,7 +1,7 @@
 # Task 072: Fee provider
 
 **Phase:** 5B, Providers and kernel
-**Status:** not-started
+**Status:** done (2026-12-11)
 **Estimated:** 2 days
 **Dependencies:** 070, 071
 **Tags:** typescript
@@ -27,10 +27,24 @@ Fees come from components with a signed price adjustment, explicit escalation an
 
 ## Acceptance Criteria
 
-- [ ] Changing price alone never changes cost.
-- [ ] Fees change only at explicit events in v5.
-- [ ] Legacy configuration equals `annualFee` and the v4 decline.
+- [x] Changing price alone never changes cost.
+- [x] Fees change only at explicit events in v5.
+- [x] Legacy configuration equals `annualFee` and the v4 decline.
 
 ## Notes
 
 Spec: `projects/commercial-v2/spec.md`. No prices, costs, seed amounts or plan figures in git, logs or telemetry; synthetic fixtures in tests, private fixtures through `COMMERCIAL_V2_PACKAGE`.
+
+## Outcome (2026-12-11)
+
+- **Fee provider** (`src/lib/scenario/commercial/fees.ts`):
+  - `feeProvider(terms)`: per cohort and month, components earned over activation; explicit escalation on committed fees only; no decline;
+  - `feeBridge(terms)`: year one at full scope, with VCP and a null percentage at a zero baseline;
+  - `validateFeeTerms`: IDs unique, kinds, billing terms, advance months, offsets, one base, a single component in the relative basis, overage billed in arrears;
+  - `legacyFeeProvider`: v4's fee and decline, bit for bit.
+- **Terms adapter** (`terms.ts`): `toTermsFromInvestor`, `fundingFromInvestor`, and the code helpers for basis, billing and funding mode. Cost lines take the v4 cost decline as a negative annual change; dedicated capacity becomes its own cost line only when not already in personnel. `CostLine` gained an optional `dedicated` flag.
+- **Contract:** C5 now states the overage, escalation and contracted-fee rules and the relative-basis rule.
+- **Tests:**
+  - `fees.test.ts`: 12 tests, among them the B2 bridge, price cases with unchanged cost lines, overage, no decline over 60 months, anniversary escalation, credits, offsets and validation;
+  - legacy revenue and contracted fees equal the v4 kernel exactly (`assert.equal`), over two scenarios;
+  - private contract fixture 2 (fee side) passes; the gross-profit side waits for task 073.

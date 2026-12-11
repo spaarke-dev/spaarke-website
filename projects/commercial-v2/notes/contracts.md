@@ -174,7 +174,16 @@ These are v4's formulas exactly. `network()` and the BP-01 plan engine pass them
 3. receipts by collection lag;
 4. contract balances roll forward.
 
-Overage is computed per cohort as `max(0, expectedUnits − includedUnits × activation) × overageRate / 1000` K per month. It is earned only while the cohort is live.
+**Overage** (task 072):
+- Demand and included capacity both follow activation. Overage per cohort is `activation × max(0, expectedUnits − includedUnits) × overageRate / 1000` K per month, so a ramping cohort does not bill overage on demand it cannot yet serve.
+- It is earned only while the cohort is live.
+- Expected units are a forecast of unique accepted work, net of rework and duplicates.
+
+**Escalation** applies to the committed fees only: base, options and dedicated capacity. Overage, reimbursables and credits do not escalate.
+
+**Contracted annual fee** is committed fees less credits. Expected variable fees (overage, reimbursables) are not contracted minimums.
+
+**Relative basis:** the fee sits in a single base component. Catalogue components are ignored, and validation refuses a relative terms object with more than one component.
 
 ## C6. Outputs
 

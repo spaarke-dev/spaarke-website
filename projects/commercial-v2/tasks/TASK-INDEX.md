@@ -13,7 +13,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [072](072-fee-provider.md) | Fee provider | 070, 071 | not-started |
+| [072](072-fee-provider.md) | Fee provider | 070, 071 | done |
 | [073](073-cost-provider.md) | Delivery cost provider | 070, 071 | not-started |
 | [074](074-kernel-providers.md) | Kernel with providers and legacy parity | 072, 073 | not-started |
 | [075](075-billing-terms.md) | Billing terms, contract assets and liabilities | 074 | not-started |

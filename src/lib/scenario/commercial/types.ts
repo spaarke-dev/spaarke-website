@@ -207,12 +207,14 @@ export type CostLine = {
   driver: CostDriver;
   /** K per year at full scope. */
   annual: number;
-  /** Signed annual change in percent, applied on each cost anniversary; the v4 cost decline. */
+  /** Signed annual change in percent, applied on each cost anniversary; negative falls. The v4 cost decline enters as its negative. */
   annualChange: number;
   /** Months after launch before the line starts; 0 by default. */
   startOffset?: number;
   /** Disclosed classification note, e.g. that a legacy cost includes technology and shared services. */
   note?: string;
+  /** The loaded cost of dedicated capacity, reported apart from personnel (C2.6). */
+  dedicated?: boolean;
 };
 
 export type CostFloors = {

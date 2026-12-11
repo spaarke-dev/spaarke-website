@@ -19,7 +19,9 @@ import { pathToFileURL } from "node:url";
 import * as investor from "../investor";
 import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
+import { feeBridge, overageMonthly } from "./fees";
 import { syntheticV5 } from "./fixtures";
+import { toTermsFromInvestor } from "./terms";
 import type { FundingSummary, InvestorV5Inputs, NetworkMonthV5 } from "./types";
 
 const root = process.env.COMMERCIAL_V2_PACKAGE?.trim();
@@ -230,9 +232,39 @@ test("v5 script cases reproduce on investor-v5 within 1e-7 K", { skip, todo: v5T
   }
 });
 
+test("contract fixture 2: fee bridge, VCP, price cases, dedicated capacity and overage (task 072)", { skip }, () => {
+  const { contract } = load();
+  const f = contract.f2 as Any;
+  const q = f.quote;
+  const bridge = feeBridge({
+    ...toTermsFromInvestor(syntheticV5),
+    basis: "catalogue",
+    comparableBaseline: f.comparable,
+    components: [
+      { id: "base", kind: "base", annual: q.base, billing: "sameMonth" },
+      { id: "option", kind: "option", annual: q.option, billing: "sameMonth" },
+      // The expected overage as a forecast: one unit above capacity a month at the annual amount's rate.
+      { id: "overage", kind: "overage", includedUnits: 0, expectedUnits: 1, unitRate: (q.overage * 1000) / 12, billing: "arrears" },
+      { id: "dedicated", kind: "dedicated", loadedCost: f.dedicated.loadedCost, markup: f.dedicated.markup, billing: "sameMonth" },
+    ],
+  });
+  close(bridge.dedicated, f.dedicated.fee, "dedicated capacity at loaded cost plus markup");
+  close(bridge.total, q.total, "quote total");
+  close(bridge.vcp, f.vcp, "VCP");
+  close(bridge.vcpPercent, f.vcpPercent, "VCP percent", 1e-6);
+  for (const [i, p] of (f.priceCases as Any[]).entries()) {
+    const adjustment = (p.fee / f.comparable - 1) * 100;
+    const t = toTermsFromInvestor({ ...syntheticV5, pricingBasis: 0, comparableBaseline: f.comparable, priceAdjustment: adjustment });
+    close(feeBridge(t).total, p.fee, `price case ${i + 1}: fee`);
+  }
+  const o = f.overage;
+  close(overageMonthly({ includedUnits: o.included, expectedUnits: o.accepted, unitRate: o.rate }), o.dollars / 1000, "overage above included");
+  for (const u of o.atOrBelow as number[]) close(overageMonthly({ includedUnits: o.included, expectedUnits: u, unitRate: o.rate }), 0, "no overage at or below included");
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
-  ["contract fixture 2: fee bridge, price sensitivity at fixed cost, dedicated capacity, overage", "fee and cost providers (tasks 072, 073)"],
+  ["contract fixture 2: gross profit at fixed cost as price changes", "delivery cost provider (task 073)"],
   ["contract fixture 3: VCP and the Capability Dividend are not revenue", "investor-v5 engine (task 076)"],
   ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
