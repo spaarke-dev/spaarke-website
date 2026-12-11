@@ -1,6 +1,6 @@
 # Business Planning Lab (BP-01)
 
-**Status:** In progress. Spec approved by Ralph 2026-12-10; task 040 next.
+**Status:** Built and verified 2026-12-10 (tasks 040 to 069; see [notes/verification.md](notes/verification.md)). Waiting on Ralph: the `PLAN_APPROVERS` production setting, the production reference upload, a PR and its preview (Lighthouse), and approving a first plan in the Lab.
 **Master plan:** Phase 4 of the [Engagement Method](../engagement-method/README.md).
 **Branch:** `feat/business-planning-lab`, worktree `C:\code_files\spaarke-website-wt-business-planning`.
 

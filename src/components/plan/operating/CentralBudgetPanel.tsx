@@ -90,8 +90,8 @@ export function CentralBudgetPanel({ inputs, run, period, labels, context, onCha
           <thead>
             <tr>
               {["Expense", "Function", "Category", "Start", "End", "Y1, $K", "Y2", "Y3", "Y4", "Y5", "Growth after, %", "Paid after, months", ""].map((h, i) => (
-                <th key={i} scope="col" className={headClass}>
-                  {h}
+                <th key={i} scope="col" className={h ? headClass : `${headClass} relative`}>
+                  {h || <span className="sr-only">Remove</span>}
                 </th>
               ))}
             </tr>

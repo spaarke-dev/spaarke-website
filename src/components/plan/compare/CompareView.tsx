@@ -33,6 +33,8 @@ export function CompareView({
   scenario,
   inputs,
   hasReference,
+  latestVersion = null,
+  dirty = false,
   onClose,
 }: {
   planId: string;
@@ -41,10 +43,14 @@ export function CompareView({
   scenario: PlanScenario | undefined;
   inputs: PlanInputs;
   hasReference: boolean;
+  /** A version saved by someone else while this one was being edited (a refused save). */
+  latestVersion?: number | null;
+  /** This plan has unsaved changes, which the comparison includes. */
+  dirty?: boolean;
   onClose: () => void;
 }) {
   const [plans, setPlans] = useState<PlanListItem[]>([]);
-  const [target, setTarget] = useState<string>(parentVersion ? "parent" : hasReference && planId !== "reference" ? "reference" : "");
+  const [target, setTarget] = useState<string>(latestVersion ? "latest" : parentVersion ? "parent" : hasReference && planId !== "reference" ? "reference" : "");
   const [side, setSide] = useState<Side | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -60,6 +66,7 @@ export function CompareView({
   }, [planId]);
 
   const targets: Target[] = [
+    ...(latestVersion ? [{ id: "latest", label: `Version ${latestVersion} of this plan, saved meanwhile` }] : []),
     ...(parentVersion ? [{ id: "parent", label: `Version ${parentVersion} of this plan` }] : []),
     ...(hasReference && planId !== "reference" ? [{ id: "reference", label: "The locked reference" }] : []),
     ...scenarios.filter((s) => s.id !== (scenario?.id ?? scenarios.find((x) => x.kind === "base")?.id)).map((s) => ({ id: `scenario:${s.id}`, label: `This plan, ${s.label} scenario` })),
@@ -77,7 +84,7 @@ export function CompareView({
       if (s) setSide({ inputs: effectiveInputs(inputs, s), name: `${s.label} scenario` });
       return;
     }
-    const [id, v, name] = target === "parent" ? [planId, parentVersion, `Version ${parentVersion}`] : target === "reference" ? ["reference", undefined, "The reference"] : [target.slice(5), undefined, "That plan"];
+    const [id, v, name] = target === "latest" ? [planId, latestVersion, `Version ${latestVersion}`] : target === "parent" ? [planId, parentVersion, `Version ${parentVersion}`] : target === "reference" ? ["reference", undefined, "The reference"] : [target.slice(5), undefined, "That plan"];
     setLoading(true);
     fetch(`/api/admin/plan/${encodeURIComponent(id)}${v ? `?version=${v}` : ""}`)
       .then(async (r) => {
@@ -87,7 +94,7 @@ export function CompareView({
       .then((d) => {
         if (!live) return;
         assertCurrentEngine(d.record, name);
-        setSide({ inputs: d.inputs, name: target === "parent" ? `Version ${parentVersion}` : d.record.name });
+        setSide({ inputs: d.inputs, name: target === "parent" || target === "latest" ? name : d.record.name });
       })
       .catch((err: Error) => live && setError(err.message))
       .finally(() => live && setLoading(false));
@@ -96,7 +103,7 @@ export function CompareView({
     };
     // The current inputs matter only for scenario targets, handled above without a fetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, planId, parentVersion, scenarios]);
+  }, [target, planId, parentVersion, latestVersion, scenarios]);
 
   const mine = useMemo(() => effectiveInputs(inputs, scenario), [inputs, scenario]);
   const results = useMemo(() => {
@@ -150,7 +157,7 @@ export function CompareView({
           Close comparison
         </button>
       </div>
-      <p className="text-[13px] text-fg-mid">Both sides are recalculated on the current engine. Differences are this plan less the compared one; this plan includes unsaved changes.</p>
+      <p className="text-[13px] text-fg-mid">Both sides are recalculated on the current engine. Differences are this plan less the compared one{dirty ? "; this plan includes your unsaved changes" : ""}.</p>
 
       {loading ? <p className="text-sm text-fg-mid">Loading…</p> : null}
       {error ? <ErrorAlert message="This comparison is not available" hint={error} /> : null}
@@ -162,11 +169,11 @@ export function CompareView({
             <h3 id="cmp-head" className="mb-3 text-[15px] font-medium">
               Headline figures
             </h3>
-            <div className="-mx-1 overflow-x-auto px-1">
+            <div role="region" aria-label="Headline figures, scrolls sideways" tabIndex={0} className="-mx-1 overflow-x-auto px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
               <table className={`${tableClass} min-w-[560px]`}>
                 <thead>
                   <tr>
-                    {["", "This plan", side.name, "Difference"].map((h, i) => (
+                    {["Measure", "This plan", side.name, "Difference"].map((h, i) => (
                       <th key={i} scope="col" className={`${headClass} ${i ? "text-right" : ""}`}>
                         {h}
                       </th>

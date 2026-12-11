@@ -90,6 +90,8 @@ Added by Ralph on 2026-12-10. An internal management mode of the Scenario Lab at
 
 **Exit gate:** Ralph approves a business plan in the Lab, with all integrity checks passing.
 
+**Status (2026-12-10):** tasks 040 to 069 done and verified on `feat/business-planning-lab` ([verification](../business-planning-lab/notes/verification.md)). The exit gate waits for Ralph: the production approver setting, the reference upload, the PR preview and a first approved plan.
+
 ### Wrap-up
 
 Task 090.

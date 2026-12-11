@@ -53,4 +53,4 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [069](069-phase-4-wrap-up.md) | Phase 4 wrap-up | all | not-started |
+| [069](069-phase-4-wrap-up.md) | Phase 4 wrap-up | all | done; Ralph's gates open |

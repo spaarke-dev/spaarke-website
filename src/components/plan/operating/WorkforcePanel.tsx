@@ -69,8 +69,8 @@ export function WorkforcePanel({ inputs, run, period, labels, context, onChange 
           <thead>
             <tr>
               {["Position", "Function", "Start month", "End month", "FTE", "Base salary, $K a year", "Annual increase, %", "Burden, %", ""].map((h, i) => (
-                <th key={i} scope="col" className={headClass}>
-                  {h}
+                <th key={i} scope="col" className={h ? headClass : `${headClass} relative`}>
+                  {h || <span className="sr-only">Remove</span>}
                 </th>
               ))}
             </tr>

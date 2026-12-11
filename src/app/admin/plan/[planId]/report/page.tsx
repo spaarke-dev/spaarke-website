@@ -115,7 +115,7 @@ function ReportTableView({ table }: { table: PrintTable }) {
     <div className={`${keep} space-y-1.5`}>
       <h3 className="text-[14px] font-medium">{table.title}</h3>
       {table.note ? <p className="text-[12px] text-fg-mid">{table.note}</p> : null}
-      <div className="wrap -mx-1 overflow-x-auto px-1">
+      <div role="region" aria-label={`${table.title}, scrolls sideways`} tabIndex={0} className="wrap -mx-1 overflow-x-auto px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
         <table className={wide ? "min-w-[900px] tabular-nums" : "tabular-nums"}>
           <thead>
             <tr>

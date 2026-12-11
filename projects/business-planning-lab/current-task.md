@@ -3,19 +3,19 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 069 - Phase 4 wrap-up |
-| **Step** | not started |
-| **Status** | not-started |
-| **Next Action** | Begin task 069: verify FR-50 to FR-61 and the success criteria; Lighthouse on the PR preview (needs a PR); views at four widths |
+| **Task** | none; Phase 4 built and verified |
+| **Step** | - |
+| **Status** | waiting on Ralph's gates |
+| **Next Action** | Ralph's gates: open a PR to main for the preview (Lighthouse on /admin/plan), set `PLAN_APPROVERS` in production, upload the reference, approve a first plan. See notes/verification.md |
 
 ## Details
-- **Task File:** tasks/069-phase-4-wrap-up.md
+- **Task File:** tasks/069-phase-4-wrap-up.md (done)
 - **Phase:** 4E - Reports and governance
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
 - 040 contracts; 041 cohort kernel (PR 303, merged to main e3d59d3, main merged here); 043 plans and storage.
-- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`); 052 Operating plan view (`PeriodGrid`, `periods.ts`); 053 Statements view with drill-down (`drill.ts`); 054 Funding view (capital schedule, liquidity, sensitivities); 055 Compare (`compare.ts`, variance bridge); 056 result set, report catalogue and CSV (`results.ts`, `reports.ts`, `csv.ts`, export routes); 057 values-only workbook (`xlsx.ts`, exceljs; this worktree now has its own node_modules); 058 printable report at /admin/plan/[planId]/report (`print.ts`, print stylesheet); 059 review and approval (`approval.ts`, `review.ts`, `reviewPlan`, review route, Review & reports tab); 060 locked investor publication adapter (`publication.ts`, preview route, Locked card); 061 plan section of `engagement:check` (route isolation, storage refusals, private-value scan) and `lib/scenario/pack.ts`.
+- 044 network provider; 045 workforce and central budget; 046 working capital, capex and tax; 047 financing; 042 locked reference; 048 three statements and checks; 049 funding and sensitivities (engine entry point `calculatePlan` in engine.ts); 050 lab shell and Overview at /admin/plan; 051 Assumptions view (edits validated by `applyEdits`); 052 Operating plan view (`PeriodGrid`, `periods.ts`); 053 Statements view with drill-down (`drill.ts`); 054 Funding view (capital schedule, liquidity, sensitivities); 055 Compare (`compare.ts`, variance bridge); 056 result set, report catalogue and CSV (`results.ts`, `reports.ts`, `csv.ts`, export routes); 057 values-only workbook (`xlsx.ts`, exceljs; this worktree now has its own node_modules); 058 printable report at /admin/plan/[planId]/report (`print.ts`, print stylesheet); 059 review and approval (`approval.ts`, `review.ts`, `reviewPlan`, review route, Review & reports tab); 060 locked investor publication adapter (`publication.ts`, preview route, Locked card); 061 plan section of `engagement:check` (route isolation, storage refusals, private-value scan) and `lib/scenario/pack.ts`; 069 wrap-up (stale-save compare or clone, axe-clean at four widths, notes/verification.md and notes/lessons.md).
 
 ## Conventions the schedules follow (for 048)
 - Line values are positive in the account's direction; negative reverses.

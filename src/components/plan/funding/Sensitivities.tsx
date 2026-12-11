@@ -32,7 +32,7 @@ export function Sensitivities({ inputs, result, scenario }: { inputs: PlanInputs
   return (
     <div className="space-y-3">
       <p className="text-[13px] text-fg-mid">Each line moves one lever against the plan and recalculates it in full. The figures are changes from the plan above them.</p>
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div role="region" aria-label="Sensitivities, scrolls sideways" tabIndex={0} className="-mx-1 overflow-x-auto px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
         <table className={`${tableClass} min-w-[760px]`}>
           <caption className="sr-only">Sensitivities, changes from the plan</caption>
           <thead>

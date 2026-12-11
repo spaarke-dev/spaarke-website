@@ -56,7 +56,7 @@ export function Overview({ inputs, result }: { inputs: PlanInputs; result: PlanV
         />
         <DataTable
           title="Five-year plan, USD K"
-          headers={["", ...labels]}
+          headers={["Measure", ...labels]}
           rows={rows.map(([name, f]) => [name, ...o.annual.map((y) => money(f(y)))])}
           raw={rows.map(([name, f]) => [name, ...o.annual.map((y) => Math.round(f(y) * 1000) / 1000)])}
           file="plan-five-year.csv"

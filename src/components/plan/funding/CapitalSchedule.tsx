@@ -77,8 +77,8 @@ export function CapitalSchedule({ inputs, context, onChange }: { inputs: PlanInp
           <thead>
             <tr>
               {["Event", "Instrument", "Month", "Proceeds, $K", "Issuance costs, $K", "Status", "In cash", "Rate, %", "Interest paid after, months", "Repayments (month: $K)", ""].map((h, i) => (
-                <th key={i} scope="col" className={headClass}>
-                  {h}
+                <th key={i} scope="col" className={h ? headClass : `${headClass} relative`}>
+                  {h || <span className="sr-only">Remove</span>}
                 </th>
               ))}
             </tr>
@@ -178,8 +178,8 @@ export function CapitalSchedule({ inputs, context, onChange }: { inputs: PlanInp
             <thead>
               <tr>
                 {["Month", "Amount, $K", ""].map((h, i) => (
-                  <th key={i} scope="col" className={headClass}>
-                    {h}
+                  <th key={i} scope="col" className={h ? headClass : `${headClass} relative`}>
+                    {h || <span className="sr-only">Remove</span>}
                   </th>
                 ))}
               </tr>

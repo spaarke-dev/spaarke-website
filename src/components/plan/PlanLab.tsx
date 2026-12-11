@@ -9,6 +9,7 @@ import type { PlanInputs, PlanScenario, PlanStatus, Seed } from "@/lib/plan/type
 import { Badge } from "@/components/admin/Badge";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
 import { ErrorAlert, pill, pillOff, pillOn } from "@/components/scenario/chrome";
+import { BlockHeadingLevel } from "@/components/scenario/parts";
 import { Overview } from "./Overview";
 import { AssumptionsView, type AssumptionsContext } from "./assumptions/AssumptionsView";
 import { OperatingView } from "./operating/OperatingView";
@@ -81,6 +82,9 @@ export function PlanLab({
   const comparing = panel === "compare";
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // A save refused because another version was saved meanwhile: compare with it, or keep these changes as a new plan.
+  const [conflict, setConflict] = useState<number | null>(null);
+  const [cloning, setCloning] = useState(false);
   const scenario = record.scenarios.find((s) => s.id === scenarioId);
   const isServer = !dirty && scenarioId === base?.id && serverView !== null;
 
@@ -108,6 +112,7 @@ export function PlanLab({
   async function save() {
     setSaving(true);
     setSaveError(null);
+    setConflict(null);
     try {
       const res = await fetch(`/api/admin/plan/${record.planId}`, {
         method: "PUT",
@@ -116,12 +121,40 @@ export function PlanLab({
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string; latestVersion?: number };
       if (!res.ok) {
-        setSaveError(data.code === "CONFLICT" ? `Version ${data.latestVersion} was saved meanwhile. Reload to see it; your changes are still here.` : (data.error ?? `Saving failed (${res.status})`));
+        if (data.code === "CONFLICT" && typeof data.latestVersion === "number") setConflict(data.latestVersion);
+        else setSaveError(data.error ?? `Saving failed (${res.status})`);
         return;
       }
       router.refresh();
     } finally {
       setSaving(false);
+    }
+  }
+
+  // Keeps the unsaved changes as a new plan, cloned from the version they were made on.
+  async function saveAsNewPlan() {
+    setCloning(true);
+    setSaveError(null);
+    try {
+      const made = await fetch("/api/admin/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: `${record.name.slice(0, 67)} (my changes)`, source: { kind: "plan", planId: record.planId, version: record.version } }),
+      });
+      const created = (await made.json().catch(() => ({}))) as { record?: { planId: string; version: number }; headEtag?: string; error?: string };
+      if (!made.ok || !created.record || !created.headEtag) throw new Error(created.error ?? `The new plan could not be made (${made.status})`);
+      const saved = await fetch(`/api/admin/plan/${created.record.planId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "If-Match": created.headEtag },
+        body: JSON.stringify({ baseVersion: created.record.version, inputs, scenarios: record.scenarios }),
+      });
+      if (!saved.ok) throw new Error(`The new plan was made, but your changes could not be saved to it (${saved.status})`);
+      setConflict(null);
+      router.push(`/admin/plan/${created.record.planId}`);
+    } catch (err) {
+      setSaveError((err as Error).message);
+    } finally {
+      setCloning(false);
     }
   }
 
@@ -183,6 +216,18 @@ export function PlanLab({
             </button>
           </div>
         </div>
+        {conflict !== null ? (
+          <ErrorAlert message={`Version ${conflict} was saved while you were editing, so your save was refused`} hint="Nothing was overwritten, and your changes are still here.">
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" className={action} onClick={() => setPanel("compare")}>
+                Compare with version {conflict}
+              </button>
+              <button type="button" className={action} disabled={cloning} onClick={saveAsNewPlan}>
+                {cloning ? "Saving…" : "Save my changes as a new plan"}
+              </button>
+            </div>
+          </ErrorAlert>
+        ) : null}
         {saveError ? <ErrorAlert message={saveError} hint="Nothing was overwritten." /> : null}
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-sm">
@@ -228,18 +273,24 @@ export function PlanLab({
         </section>
       ) : comparing ? (
         <section aria-label="Compare" className="min-w-0">
+          <h2 className="sr-only">Compare</h2>
           <CompareView
+            key={conflict ?? "none"}
             planId={record.planId}
             parentVersion={record.parentVersion}
             scenarios={record.scenarios}
             scenario={scenario?.kind === "base" ? undefined : scenario}
             inputs={inputs}
             hasReference={referenceHref !== null}
+            latestVersion={conflict}
+            dirty={dirty}
             onClose={() => setPanel(null)}
           />
         </section>
       ) : (
       <section role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`} className="min-w-0">
+        <BlockHeadingLevel.Provider value={3}>
+        {view !== "review" ? <h2 className="sr-only">{VIEWS.find((v) => v.id === view)!.title}</h2> : null}
         {view === "assumptions" ? (
           <AssumptionsView inputs={inputs} onChange={edit} context={editContext} />
         ) : view === "funding" ? (
@@ -261,6 +312,7 @@ export function PlanLab({
             {VIEWS.find((v) => v.id === view)!.title} arrives in a later release.
           </p>
         )}
+        </BlockHeadingLevel.Provider>
       </section>
       )}
     </article>
