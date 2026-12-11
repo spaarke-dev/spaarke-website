@@ -84,6 +84,14 @@ Proposed order (2026-12-09, after Ralph put the investor parts first): the inves
 
 **Exit gate:** an auditable end-to-end workflow.
 
+### Phase 4: Business Planning Lab (BP-01)
+
+Added by Ralph on 2026-12-10. An internal management mode of the Scenario Lab at `/admin/plan`, on the same engine. Plan, stages and tasks 040 to 069 in [projects/business-planning-lab/plan.md](../business-planning-lab/plan.md); spec FR-50 to FR-61. It depends on Phase 1 only. Task 041 changes `src/lib/scenario/investor.ts` and lands first, in its own PR.
+
+**Exit gate:** Ralph approves a business plan in the Lab, with all integrity checks passing.
+
+**Status (2026-12-10):** tasks 040 to 069 done and verified on `feat/business-planning-lab` ([verification](../business-planning-lab/notes/verification.md)). The exit gate waits for Ralph: the production approver setting, the reference upload, the PR preview and a first approved plan.
+
 ### Wrap-up
 
 Task 090.
@@ -105,6 +113,7 @@ Task 090.
 | M3 Invitations may go out | Phase 1 exit gate |
 | M4 Prospects | Phase 2 exit gate |
 | M5 Intelligence | Phase 3 exit gate |
+| M6 Business plan | Phase 4 exit gate |
 
 ## Risks
 

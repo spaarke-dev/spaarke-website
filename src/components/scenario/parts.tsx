@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { axisMoney, downloadCsv, money, type Cell } from "./format";
 
 /**
@@ -35,11 +35,19 @@ export function Metrics({ items }: { items: [string, string][] }) {
   );
 }
 
+/**
+ * The heading level of a block's title. The investor and member labs keep the
+ * default, 4; a page with fewer heading levels above its blocks (the planning
+ * lab, 3) provides its own, so headings never skip a level.
+ */
+export const BlockHeadingLevel = createContext<2 | 3 | 4>(4);
+
 export function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  const Heading = `h${useContext(BlockHeadingLevel)}` as "h2" | "h3" | "h4";
   return (
     <section className={`${card} min-w-0 p-4 md:p-5`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h4 className="text-fg text-[15px] font-medium">{title}</h4>
+        <Heading className="text-fg text-[15px] font-medium">{title}</Heading>
         {action && <span className="print:hidden">{action}</span>}
       </div>
       {children}
