@@ -1,0 +1,216 @@
+import { LAUNCH_MAX } from "@/lib/scenario/levers";
+import type { InvestorV5Key } from "@/lib/scenario/commercial/types";
+import type { FieldSpec } from "../parts";
+import { INVESTOR_VIEW_IDS, LAB_GROUPS, type InvestorViewId, type LabGroup, type Unit } from "./views";
+
+/**
+ * The investor lab's views on the commercial-v2 model (investor-v5, BP-02
+ * tasks 078 and 079). The same eleven view ids and four groups as v4, so a
+ * link or a saved view carries over; the assumptions are the v5 ones: a fee
+ * priced against the comparable baseline or built from a catalogue, delivery
+ * cost planned by line and independent of price, billing terms, and a choice
+ * of a fixed seed or the auto-sized raise. There is no fee decline. Network
+ * firms are "members"; "partner" means a member firm's own equity partners.
+ * Ranges are slider bounds only, never set figures.
+ */
+
+export type FieldV5 = FieldSpec & { key: InvestorV5Key; unit: Unit };
+
+const f = (key: InvestorV5Key, label: string, min: number, max: number, step = 1, unit: Unit = ""): FieldV5 => ({
+  key,
+  label,
+  min,
+  max,
+  step,
+  unit,
+});
+
+const feeFields = [
+  f("comparableBaseline", "Comparable baseline spend", 100, 10000, 10, "$K"),
+  f("pricingBasis", "Pricing basis (0 relative to the baseline, 1 catalogue)", 0, 1),
+  f("priceAdjustment", "Price against the comparable baseline", -40, 40, 0.5, "%"),
+  f("feeEscalation", "Annual contractual escalation", -10, 10, 0.5, "%"),
+];
+const catalogueFields = [
+  f("baseFee", "Catalogue base fee", 0, 20000, 10, "$K"),
+  f("optionFees", "Annual option fees", 0, 5000, 10, "$K"),
+  f("includedUnits", "Included units per month", 0, 500000, 100),
+  f("expectedUnits", "Expected units per month", 0, 500000, 100),
+  f("overageRate", "Overage rate per unit above the included units", 0, 100, 0.01, "$"),
+  f("dedicatedLoadedCost", "Dedicated resource loaded cost", 0, 5000, 10, "$K"),
+  f("dedicatedMarkup", "Dedicated resource markup", 0, 100, 1, "%"),
+  f("dedicatedInCost", "Dedicated cost already in the cost lines (1 yes, 0 no)", 0, 1),
+  f("reimbursables", "Annual reimbursables", 0, 2000, 10, "$K"),
+  f("credits", "Annual credits", 0, 2000, 10, "$K"),
+];
+const costFields = [
+  f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
+  f("costTechnology", "Technology and AI cost per year", 0, 5000, 10, "$K"),
+  f("costOther", "Other delivery cost per year", 0, 5000, 10, "$K"),
+  f("costDecline", "Annual delivery cost change from productivity", -10, 25, 0.5, "%"),
+  f("resourceFloor", "Minimum delivery cost per year", 0, 10000, 10, "$K"),
+  f("assuranceCost", "Assurance cost per year", 0, 2000, 10, "$K"),
+  f("readinessLag", "Months before productivity savings start", 0, 36, 1, "months"),
+  f("retirementLag", "Months before legacy cost retires", 0, 36, 1, "months"),
+];
+const memberFields = [
+  f("firmRevenue", "Firm annual revenue", 1000, 50000, 250, "$K"),
+  f("partnerProfit", "Current annual partner profit", 0, 20000, 50, "$K"),
+  f("partners", "Equity partners", 1, 50),
+  ...feeFields,
+  f("baselineGrowth", "Annual growth of the comparable baseline", 0, 10, 0.5, "%"),
+  f("avoidedInvestment", "Capability Dividend (analysis): avoided annual investment", 0, 5000, 10, "$K"),
+];
+const budgetFields = [
+  f("direct1", "Year 1 direct budget", 500, 5000, 25, "$K"),
+  f("direct2", "Year 2 direct budget", 500, 8000, 25, "$K"),
+  f("indirectShare", "Indirect expenses as a share of total", 0, 65, 1, "%"),
+  f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
+];
+const launchFields = [
+  f("launches1", "New Firm-MSOs in Year 1", 0, LAUNCH_MAX[0]),
+  f("launches2", "New Firm-MSOs in Year 2", 0, LAUNCH_MAX[1]),
+  f("launches3", "New Firm-MSOs in Year 3", 0, LAUNCH_MAX[2]),
+  f("launches4", "New Firm-MSOs in Year 4", 0, LAUNCH_MAX[3]),
+  f("launches5", "New Firm-MSOs in Year 5", 0, LAUNCH_MAX[4]),
+];
+const billingFields = [
+  f("baseBilling", "Base fee billing (0 in the month, 1 in advance, 2 in arrears)", 0, 2),
+  f("optionBilling", "Option fee billing (0 in the month, 1 in advance, 2 in arrears)", 0, 2),
+  f("advanceMonths", "Months billed per advance invoice", 1, 12, 1, "months"),
+  f("collectionLag", "Collection lag", 0, 4, 1, "months"),
+];
+const fundingFields = [
+  f("fundingMode", "Funding (0 fixed seed, 1 auto-sized raise)", 0, 1),
+  f("seedAmount", "Seed amount", 0, 30000, 100, "$K"),
+  f("seedMonth", "Month the seed arrives", 1, 24, 1, "months"),
+  f("minimumLiquidity", "Minimum cash balance", 0, 5000, 50, "$K"),
+  f("reserve", "Reserve on peak cash need (auto-sized raise)", 0, 40, 1, "%"),
+  f("openingCash", "Available opening cash", 0, 10000, 100, "$K"),
+  f("launchExpense", "Incremental launch expense per MSO", 0, 750, 25, "$K"),
+  f("otherWorkingCapital", "Other working capital per MSO (excluding receivables)", 0, 500, 25, "$K"),
+];
+const capacityFields = [
+  f("baseCapacity", "Firm-MSOs the base central budget supports", 1, 30),
+  f("capacityIncrement", "Firm-MSOs added per capacity step", 1, 30),
+  f("capacityCost", "Annual cost per capacity step", 0, 5000, 50, "$K"),
+];
+const rampFields = [
+  f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
+  f("launchDelay", "Delay to every launch", 0, 24, 1, "months"),
+  f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
+  f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
+  ...capacityFields,
+];
+const networkFields = [...launchFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields];
+
+export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
+
+const VIEWS: Record<InvestorViewId, Omit<InvestorViewV5, "id" | "group">> = {
+  member: {
+    title: "Member economics",
+    description: "A member firm's comparable baseline against the contracted fee, with the capability it no longer has to build itself.",
+    fields: memberFields,
+  },
+  acquisition: {
+    title: "Member acquisition economics",
+    description: "The expected funnel from qualified opportunity to signed member. The spend is an allocation of central cost, not an added charge.",
+    fields: [
+      ...feeFields.slice(0, 3),
+      f("qualified", "Qualified opportunities", 0, 200),
+      f("designRate", "Share that advance to design", 0, 100, 1, "%"),
+      f("signRate", "Share of designs that sign", 0, 100, 1, "%"),
+      f("acquisitionSpend", "Allocated acquisition spend", 0, 5000, 25, "$K"),
+    ],
+  },
+  maturity: {
+    title: "Firm-MSO economics",
+    description: "One Firm-MSO at constant volume: the contracted fee, delivery cost planned by line, and the margin that follows from them.",
+    fields: [
+      ...feeFields,
+      ...catalogueFields,
+      ...costFields,
+      f("incrementalOverhead", "Illustrative annual allocated overhead", 0, 1000, 25, "$K"),
+      f("initialCapital", "Illustrative initial capital", 0, 1500, 25, "$K"),
+    ],
+  },
+  workflow: {
+    title: "Workflow productivity",
+    description: "Human effort, technology cost and potential realized savings for one repeatable process.",
+    fields: [
+      f("workflowVolume", "Annual transactions", 1000, 100000, 1000),
+      f("beforeMinutes", "Current minutes per transaction", 1, 60, 1, "min"),
+      f("afterMinutes", "Minutes per transaction with MLO, including review", 0, 60, 1, "min"),
+      f("hourly", "Fully loaded hourly labor cost", 20, 200, 5, "$"),
+      f("techPerUnit", "Incremental technology cost per transaction", 0, 10, 0.25, "$"),
+      f("realization", "Share of positive labor savings realized", 0, 100, 5, "%"),
+    ],
+  },
+  portfolio: {
+    title: "Member portfolio",
+    description: "A diversified steady-state portfolio, each segment with its own fee and delivery cost. The mid-sized segment uses the shared member economics.",
+    fields: [
+      f("small", "Small member firms", 0, 500),
+      f("smallFee", "Small firm annual contract", 100, 5000, 100, "$K"),
+      f("smallCost", "Small firm annual delivery cost", 0, 5000, 50, "$K"),
+      f("mid", "Mid-sized member firms", 0, 500),
+      ...feeFields.slice(0, 3),
+      f("large", "Larger member firms", 0, 500),
+      f("largeFee", "Larger firm annual contract", 100, 20000, 100, "$K"),
+      f("largeCost", "Larger firm annual delivery cost", 0, 20000, 50, "$K"),
+      f("targetFirms", "Target firms (planning estimate)", 1, 50000, 1),
+    ],
+  },
+  network: {
+    title: "Five-year network",
+    description: "A monthly cohort model of launches, activation, fees earned, billed and collected, delivery cost, central expense and cash.",
+    fields: networkFields,
+  },
+  scale: {
+    title: "Central operating leverage",
+    description: "Central infrastructure cost per Firm-MSO at different network sizes, with delivery cost from the cost lines.",
+    fields: [...feeFields.slice(0, 3), ...costFields.slice(0, 3), f("scaleMembers", "Operating Firm-MSOs", 0, 500), f("scaleBudget", "Annual central operating budget", 0, 20000, 125, "$K")],
+  },
+  budget: {
+    title: "Central budget detail",
+    description: "The detail behind central operating leverage: the two-year Spaarke operating plan, and its sensitivity to indirect costs.",
+    fields: budgetFields,
+  },
+  capacity: {
+    title: "Capacity-based scale",
+    description: "Central staffing and infrastructure that grow in steps as the network grows.",
+    fields: [
+      ...feeFields.slice(0, 3),
+      ...costFields.slice(0, 3),
+      f("scaleMembers", "Operating Firm-MSOs", 0, 500),
+      f("scaleBudget", "Base central budget", 0, 20000, 125, "$K"),
+      ...capacityFields,
+    ],
+  },
+  funding: {
+    title: "Funding",
+    description: "Cash under a fixed seed or the auto-sized raise, with the trough, any shortfall and the first sustained positive month.",
+    fields: networkFields,
+  },
+  sensitivity: {
+    title: "Risk and sensitivities",
+    description: "The cash trough and the auto-sized raise when one assumption at a time moves against the plan, with the same seed in every case.",
+    fields: networkFields,
+  },
+};
+
+export const investorViewsV5: InvestorViewV5[] = INVESTOR_VIEW_IDS.map((id) => ({ id, ...VIEWS[id], group: groupOf(id) }));
+
+function groupOf(id: InvestorViewId): LabGroup {
+  if (id === "member" || id === "acquisition") return "member";
+  if (id === "maturity" || id === "workflow" || id === "portfolio") return "mso";
+  if (id === "funding" || id === "sensitivity") return "capital";
+  return "scale";
+}
+
+export { LAB_GROUPS };
+
+/** Every field once, in view order, for readable error messages. */
+export const allInvestorFieldsV5: FieldV5[] = investorViewsV5
+  .flatMap((v) => v.fields)
+  .filter((fl, i, list) => list.findIndex((x) => x.key === fl.key) === i);

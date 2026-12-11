@@ -92,6 +92,12 @@ Added by Ralph on 2026-12-10. An internal management mode of the Scenario Lab at
 
 **Status (2026-12-10):** tasks 040 to 069 done and verified on `feat/business-planning-lab` ([verification](../business-planning-lab/notes/verification.md)). The exit gate waits for Ralph: the production approver setting, the reference upload, the PR preview and a first approved plan.
 
+### Phase 5: Commercial model v2 (BP-02)
+
+Added by Ralph on 2026-12-10, from the revision 02 commercial package. The investor Scenario Lab and the Business Planning Lab move to the revised commercial model on a new `investor-v5` engine beside the frozen `investor-v4`: independent price and cost, no automatic fee decline, billing terms, a choice of fixed seed or auto-sized funding, then assurance and the productivity ledger. Plan, stages and tasks 070 to 099 in [projects/commercial-v2/plan.md](../commercial-v2/plan.md); spec FR-70 to FR-82. It builds on Phase 4, merged to main on 2026-12-10 (PR 304).
+
+**Exit gate:** Ralph approves a v5 assumption set for investors, and the release 2 fixtures pass.
+
 ### Wrap-up
 
 Task 090.
@@ -114,6 +120,7 @@ Task 090.
 | M4 Prospects | Phase 2 exit gate |
 | M5 Intelligence | Phase 3 exit gate |
 | M6 Business plan | Phase 4 exit gate |
+| M7 Commercial model v2 | Phase 5 exit gate |
 
 ## Risks
 

@@ -15,6 +15,9 @@
  */
 
 import { mergeNumbers, previewPatch, type EngineModule } from "./types";
+import { legacyCostProvider } from "./commercial/costs";
+import { legacyFeeProvider } from "./commercial/fees";
+import { providerKernel } from "./commercial/kernel";
 
 export const INVESTOR_ENGINE_VERSION = "investor-v4";
 
@@ -425,39 +428,28 @@ export function cohortMonths(a: InvestorInputs, schedules?: CohortSchedules): Co
 }
 
 function kernel(a: InvestorInputs, list: Cohort[]): CohortMonth[] {
-  const rows: CohortMonth[] = [];
-  const revenueBy: number[][] = [];
-  for (let month = 1; month <= 60; month++) {
-    const live = list.filter((c) => c.launchMonth <= month && (c.terms.stopMonth === null || month <= c.terms.stopMonth));
-    const added = list.filter((c) => c.launchMonth === month).length;
-    let revenue = 0;
-    let delivery = 0;
-    let exitFees = 0;
-    let contractedFees = 0;
-    let fullScope = 0;
-    const byCohort: number[] = [];
-    for (const { cohort, launchMonth: start, terms: t } of live) {
-      const age = Math.floor((month - start) / 12);
-      const f = t.fee * (1 - t.feeDecline / 100) ** age;
-      const activation = Math.min(1, (month - start + 1) / t.activationRamp);
-      if (activation >= 1) fullScope++;
-      contractedFees += f;
-      revenue += (f / 12) * activation;
-      byCohort[cohort] = (f / 12) * activation;
-      exitFees += f * activation;
-      delivery +=
-        ((t.fee * (1 - t.initialMargin / 100) * (1 - t.costDecline / 100) ** age) / 12) *
-        Math.max(activation, a.deliveryFloor / 100);
-    }
-    revenueBy.push(byCohort);
-    let collected = 0;
-    for (const c of list) {
-      const from = month - c.terms.collectionLag;
-      if (from >= 1) collected += revenueBy[from - 1][c.cohort] ?? 0;
-    }
-    rows.push({ month, launches: added, live: live.length, fullScope, revenue, delivery, collected, exitFees, contractedFees });
-  }
-  return rows;
+  // The shared provider kernel (BP-02 task 074) with the legacy providers: v4's arithmetic exactly.
+  return providerKernel(
+    list.map(({ cohort, launchMonth, terms }) => ({
+      cohort,
+      launchMonth,
+      stopMonth: terms.stopMonth,
+      activationRamp: terms.activationRamp,
+      collectionLag: terms.collectionLag,
+      fee: legacyFeeProvider(terms),
+      cost: legacyCostProvider(terms, a.deliveryFloor),
+    })),
+  ).map(({ month, launches, live, fullScope, revenue, delivery, collected, exitFees, contractedFees }) => ({
+    month,
+    launches,
+    live,
+    fullScope,
+    revenue,
+    delivery,
+    collected,
+    exitFees,
+    contractedFees,
+  }));
 }
 
 /**

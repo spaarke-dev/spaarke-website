@@ -1,0 +1,494 @@
+/**
+ * Investor scenario engine, investor-v5 (schema "commercial-v2"; BP-02 task 076).
+ *
+ * The revised commercial model: fees priced relative to the comparable
+ * baseline or built from a catalogue, no automatic fee decline, delivery cost
+ * planned independently of price, billing terms with contract balances, and a
+ * choice of a fixed seed or the auto-sized raise. The contract is
+ * projects/commercial-v2/notes/contracts.md. investor-v4 is unchanged beside it.
+ *
+ * Pure functions, no I/O and no default figures: approved sets come from
+ * private storage. Units: USD thousands (K) unless a field says otherwise;
+ * rates are percentage points. VCP and the Capability Dividend are analysis,
+ * never revenue. Sustainability is never asserted beyond month 60.
+ */
+import { central as v4Central, launchSchedule as v4LaunchSchedule, workflow as v4Workflow, type InvestorInputs } from "./investor";
+import { billingSchedule } from "./commercial/billing";
+import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } from "./commercial/costs";
+import { feeBridge, feeProvider, validateFeeTerms } from "./commercial/fees";
+import { HORIZON, providerKernel, type ProviderCohort } from "./commercial/kernel";
+import { fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
+import {
+  COMMERCIAL_SCHEMA,
+  INVESTOR_V5_ENGINE_VERSION,
+  INVESTOR_V5_KEYS,
+  V5_BILLING_KEYS,
+  V5_FLAG_KEYS,
+  V5_NEW_INTEGER_KEYS,
+  V5_SIGNED_KEYS,
+  type CohortMonthContext,
+  type CommercialTerms,
+  type CostMonth,
+  type FeeMonth,
+  type FundingSummary,
+  type InvestorV5Inputs,
+  type InvestorV5Key,
+  type MaturityYearV5,
+  type MemberYearV5,
+  type NetworkMonthV5,
+  type SensitivityRowV5,
+} from "./commercial/types";
+import { mergeNumbers, previewPatch, type EngineModule } from "./types";
+
+export { COMMERCIAL_SCHEMA, INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, type InvestorV5Inputs, type InvestorV5Key };
+
+/** v4 integer keys kept in v5, plus the new ones. */
+export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
+  "partners",
+  "small",
+  "mid",
+  "large",
+  "scaleMembers",
+  "launches1",
+  "launches2",
+  "launches3",
+  "launches4",
+  "launches5",
+  "collectionLag",
+  "qualified",
+  "baseCapacity",
+  "capacityIncrement",
+  "capacityMode",
+  "activationRamp",
+  "launchDelay",
+  ...V5_NEW_INTEGER_KEYS,
+];
+
+/** Percentages capped at 100. */
+const RATE_KEYS: readonly InvestorV5Key[] = ["baselineGrowth", "realization", "reserve", "designRate", "signRate", "deliveryFloor"];
+
+const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
+
+/** The kept v4 helpers read only kept keys; this view of the inputs is for them alone. */
+const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
+
+/** Throws an Error naming the first invalid assumption (contract C3). */
+export function validate(a: InvestorV5Inputs): void {
+  for (const key of INVESTOR_V5_KEYS) {
+    const v = a[key];
+    if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid input: ${key}`);
+    if (v < 0 && !V5_SIGNED_KEYS.includes(key)) throw new Error(`Invalid input: ${key}`);
+  }
+  for (const key of INVESTOR_V5_INTEGER_KEYS) if (!Number.isInteger(a[key])) throw new Error(`${key} must be a whole number`);
+  for (const key of RATE_KEYS) if (a[key] > 100) throw new Error(`${key} exceeds 100%`);
+  for (const key of V5_FLAG_KEYS) if (a[key] !== 0 && a[key] !== 1) throw new Error(`${key} must be 0 or 1`);
+  for (const key of V5_BILLING_KEYS) if (a[key] > 2) throw new Error(`${key} must be 0, 1 or 2`);
+  if (LAUNCH_KEYS.some((k) => a[k] > 1000)) throw new Error("Launch count exceeds the reference model limit");
+  if (a.priceAdjustment <= -100 || a.feeEscalation <= -100) throw new Error("Price adjustment and escalation must be above -100%");
+  if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
+  if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
+  if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
+  if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
+  if (
+    a.activationRamp < 1 ||
+    a.activationRamp > 60 ||
+    a.launchDelay > 60 ||
+    a.baseCapacity < 1 ||
+    a.capacityIncrement < 1 ||
+    a.capacityMode > 1
+  ) {
+    throw new Error("Invalid capacity or activation schedule");
+  }
+  if (a.indirectShare >= 100 || a.partners < 1 || a.targetFirms < 1 || a.firmRevenue <= 0 || a.comparableBaseline <= 0) {
+    throw new Error("Positive denominators and valid rates required");
+  }
+  if (a.partnerProfit + a.comparableBaseline > a.firmRevenue) {
+    throw new Error("Partner profit plus the comparable baseline exceeds firm revenue");
+  }
+  const terms = toTermsFromInvestor(a);
+  validateFeeTerms(terms);
+  validateCostTerms(terms);
+  if (feeBridge(terms).total <= 0) throw new Error("The contracted fee must be positive");
+}
+
+const full = (monthsLive: number): CohortMonthContext => ({ month: monthsLive + 1, launchMonth: 1, monthsLive, contractYear: Math.floor(monthsLive / 12), activation: 1 });
+
+/** One Firm-MSO's fees and cost at full scope over contract year `year` (0-based), summed over its twelve months. */
+function representativeYear(terms: CommercialTerms, year: number) {
+  const fee = feeProvider(terms);
+  const cost = costProvider(terms);
+  const f = { base: 0, options: 0, overage: 0, dedicated: 0, reimbursables: 0, credits: 0, total: 0 };
+  const k = { personnel: 0, technology: 0, other: 0, dedicated: 0, assurance: 0, total: 0 };
+  for (let m = 12 * year; m < 12 * year + 12; m++) {
+    const x = fee(full(m));
+    const y = cost(full(m));
+    for (const key of Object.keys(f) as (keyof typeof f)[]) f[key] += x[key];
+    for (const key of Object.keys(k) as (keyof typeof k)[]) k[key] += y[key];
+  }
+  return { fee: f, cost: k };
+}
+
+/** The year-one contracted fee at full scope (the fee bridge total). */
+export const contractedFee = (a: InvestorV5Inputs) => feeBridge(toTermsFromInvestor(a)).total;
+
+/** Year-one cost of one Firm-MSO at full scope. */
+const representativeCost = (a: InvestorV5Inputs) => representativeYear(toTermsFromInvestor(a), 0).cost.total;
+
+/** The member firm over five years: the comparable baseline against the fee; VCP and the Capability Dividend as analysis. */
+export function member(a: InvestorV5Inputs): MemberYearV5[] {
+  const terms = toTermsFromInvestor(a);
+  const retained = a.firmRevenue - a.partnerProfit - a.comparableBaseline;
+  return Array.from({ length: 5 }, (_, i) => {
+    const baseline = a.comparableBaseline * (1 + a.baselineGrowth / 100) ** i;
+    const fee = representativeYear(terms, i).fee.total;
+    const profitBefore = a.firmRevenue - retained - baseline;
+    const profitAfter = a.firmRevenue - retained - fee;
+    return {
+      year: i + 1,
+      baseline,
+      fee,
+      retained,
+      vcp: fee - baseline,
+      capabilityDividend: a.avoidedInvestment,
+      profitBefore,
+      profitAfter,
+      partnerBefore: profitBefore / a.partners,
+      partnerAfter: profitAfter / a.partners,
+      margin: (profitAfter / a.firmRevenue) * 100,
+    };
+  });
+}
+
+/** One Firm-MSO at constant volume: the contracted fee (flat unless escalated), cost by line, derived margin. */
+export function maturity(a: InvestorV5Inputs): MaturityYearV5[] {
+  const terms = toTermsFromInvestor(a);
+  return Array.from({ length: 5 }, (_, i) => {
+    const { fee, cost } = representativeYear(terms, i);
+    const gross = fee.total - cost.total;
+    return {
+      year: i + 1,
+      revenue: fee.total,
+      cost: cost.total,
+      costByClass: { personnel: cost.personnel, technology: cost.technology, other: cost.other, dedicated: cost.dedicated, assurance: cost.assurance },
+      gross,
+      margin: margin(fee.total, cost.total),
+      contribution: gross - a.incrementalOverhead,
+    };
+  });
+}
+
+/** A steady-state portfolio with explicit cost per segment: a price and capacity sensitivity, not booked revenue. */
+export function portfolio(a: InvestorV5Inputs) {
+  const rows = [
+    { segment: "Small", count: a.small, fee: a.smallFee, cost: a.smallCost },
+    { segment: "Mid-sized", count: a.mid, fee: contractedFee(a), cost: representativeCost(a) },
+    { segment: "Large", count: a.large, fee: a.largeFee, cost: a.largeCost },
+  ].map((r) => ({ ...r, revenue: r.count * r.fee, gross: r.count * (r.fee - r.cost), margin: margin(r.fee, r.cost) }));
+  const count = rows.reduce((s, r) => s + r.count, 0);
+  const revenue = rows.reduce((s, r) => s + r.revenue, 0);
+  const gross = rows.reduce((s, r) => s + r.gross, 0);
+  return { rows, count, revenue, gross, margin: margin(revenue, revenue - gross), penetration: targetShare(count, a.targetFirms) };
+}
+
+const targetShare = (n: number, d: number) => (d === 0 ? null : (n / d) * 100);
+
+/** Lean operator: a fixed central budget spread across a network; gross from explicit cost. */
+export function scale(a: InvestorV5Inputs, members = a.scaleMembers) {
+  const fee = contractedFee(a);
+  const perMsoGross = fee - representativeCost(a);
+  const revenue = members * fee;
+  const gross = members * perMsoGross;
+  return {
+    members,
+    revenue,
+    gross,
+    centralPerMso: members ? a.scaleBudget / members : null,
+    centralShare: revenue ? (a.scaleBudget / revenue) * 100 : null,
+    afterCentral: gross - a.scaleBudget,
+    revenuePerCentralDollar: a.scaleBudget ? revenue / a.scaleBudget : null,
+    breakEven: perMsoGross > 0 ? Math.ceil(a.scaleBudget / perMsoGross) : null,
+  };
+}
+
+/** Central capacity steps for n Firm-MSOs: a base budget plus a cost per added step (v4's rule). */
+export function centralCapacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
+  const steps = Math.ceil(Math.max(0, n - a.baseCapacity) / a.capacityIncrement);
+  return { steps, cost: base + steps * a.capacityCost };
+}
+
+/** Stepped central capacity for n Firm-MSOs; gross from explicit cost. */
+export function capacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
+  const { steps, cost } = centralCapacity(a, n, base);
+  const revenue = n * contractedFee(a);
+  const gross = n * (contractedFee(a) - representativeCost(a));
+  return { n, steps, cost, revenue, gross, contribution: gross - cost, share: revenue ? (cost / revenue) * 100 : null };
+}
+
+/** The expected acquisition funnel at the v5 contracted fee. Spend is an allocation of central cost, not an added charge. */
+export function acquisition(a: InvestorV5Inputs) {
+  const designed = (a.qualified * a.designRate) / 100;
+  const signed = (designed * a.signRate) / 100;
+  return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a) };
+}
+
+export const central = (a: InvestorV5Inputs) => v4Central(kept(a));
+export const workflow = (a: InvestorV5Inputs) => v4Workflow(kept(a));
+export const launchSchedule = (a: InvestorV5Inputs) => v4LaunchSchedule(kept(a));
+
+/** First month from which monthly operating cash flow stays at or above zero through month 60; null if none. */
+export function firstSustainedPositive(flows: readonly number[]): number | null {
+  let from: number | null = null;
+  for (let i = flows.length - 1; i >= 0; i--) {
+    if (flows[i] < 0) break;
+    from = i + 1;
+  }
+  return from;
+}
+
+export const HORIZON_NOTE = "Through month 60 only";
+
+/**
+ * The 60-month network on the provider kernel. External revenue only; the
+ * central budget is deducted once. Cash follows the funding mode: a fixed
+ * seed in its month, or the auto-sized raise in month 1. Negative cash is a
+ * shortfall and is never filled.
+ */
+export function network(a: InvestorV5Inputs) {
+  validate(a);
+  const terms = toTermsFromInvestor(a);
+  const funding = fundingFromInvestor(a);
+  const fee = feeProvider(terms);
+  const cost = costProvider(terms);
+  const list: ProviderCohort[] = launchSchedule(a).map((launchMonth, i) => ({
+    cohort: i + 1,
+    launchMonth,
+    stopMonth: null,
+    activationRamp: a.activationRamp,
+    collectionLag: a.collectionLag,
+    fee,
+    cost,
+  }));
+  const months = providerKernel(list, { detail: true });
+  const bill = billingSchedule(months, () => ({ components: terms.components, collectionLag: a.collectionLag })).months;
+  const bud = central(a);
+
+  let otherWC = 0;
+  let cumulative = 0;
+  const operating: Omit<NetworkMonthV5, "financing" | "cash">[] = months.map((k, i) => {
+    const b = bill[i];
+    const centralCost =
+      (a.capacityMode === 1 && k.month > 24
+        ? Math.max(bud[1].total, centralCapacity(a, k.live, bud[1].total).cost)
+        : bud[Math.floor((k.month - 1) / 12)].total) / 12;
+    const launchExpense = k.launches * a.launchExpense;
+    const gross = k.revenue - k.delivery;
+    const ebitda = gross - centralCost - launchExpense;
+    const wc = k.launches * a.otherWorkingCapital;
+    otherWC += wc;
+    const operatingCashFlow = b.collected - k.delivery - centralCost - launchExpense - wc;
+    cumulative += operatingCashFlow;
+    const { byComponent: _omit, ...fees } = k.fees as FeeMonth;
+    void _omit;
+    return {
+      month: k.month,
+      launches: k.launches,
+      live: k.live,
+      fullScope: k.fullScope,
+      fees,
+      revenue: k.revenue,
+      costs: k.costs as CostMonth,
+      delivery: k.delivery,
+      gross,
+      central: centralCost,
+      launchExpense,
+      ebitda,
+      ebita: ebitda,
+      billed: b.billed,
+      collected: b.collected,
+      receivables: b.receivables,
+      contractAssets: b.contractAssets,
+      contractLiabilities: b.contractLiabilities,
+      otherWC,
+      operatingCashFlow,
+      freeCashFlow: operatingCashFlow,
+      cumulative,
+      exitFees: k.exitFees,
+      contractedFees: k.contractedFees,
+    };
+  });
+
+  const peakOver = (n: number) => Math.max(0, ...operating.slice(0, n).map((r) => -r.cumulative));
+  const peak24 = peakOver(24);
+  const peak60 = peakOver(HORIZON);
+  const autoRaise24 = Math.max(0, peak24 + (peak24 * a.reserve) / 100 - a.openingCash);
+  const autoRaise60 = Math.max(0, peak60 * (1 + a.reserve / 100) - a.openingCash);
+
+  const rows: NetworkMonthV5[] = operating.map((r) => {
+    const financing =
+      funding.mode === "fixedSeed" ? (r.month === funding.seedMonth ? funding.seedAmount : 0) : r.month === 1 ? autoRaise24 : 0;
+    return { ...r, financing, cash: 0 };
+  });
+  let raised = 0;
+  for (const r of rows) {
+    raised += r.financing;
+    r.cash = a.openingCash + raised + r.cumulative;
+  }
+
+  const trough = rows.reduce((x, y) => (y.cash < x.cash ? y : x));
+  const breach = rows.find((r) => r.cash < 0);
+  const summary: FundingSummary = {
+    mode: funding.mode,
+    seedAmount: funding.seedAmount,
+    seedMonth: funding.seedMonth,
+    autoRaise24,
+    autoRaise60,
+    peak24,
+    peak60,
+    troughMonth: trough.month,
+    troughCash: trough.cash,
+    firstBreachMonth: breach ? breach.month : null,
+    gapToZero: Math.max(0, -trough.cash),
+    gapToMinimum: Math.max(0, funding.minimumLiquidity - trough.cash),
+    minimumBreaches: rows.filter((r) => r.cash < funding.minimumLiquidity).length,
+    firstSustainedPositiveMonth: firstSustainedPositive(rows.map((r) => r.operatingCashFlow)),
+    cash24: rows[23].cash,
+    horizonNote: HORIZON_NOTE,
+  };
+
+  const annual = Array.from({ length: 5 }, (_, i) => {
+    const ms = rows.slice(i * 12, i * 12 + 12);
+    const last = ms[11];
+    const sum = (f: (r: NetworkMonthV5) => number) => ms.reduce((s, r) => s + f(r), 0);
+    const revenue = sum((r) => r.revenue);
+    const delivery = sum((r) => r.delivery);
+    return {
+      year: i + 1,
+      launches: sum((r) => r.launches),
+      live: last.live,
+      revenue,
+      fees: {
+        base: sum((r) => r.fees.base),
+        options: sum((r) => r.fees.options),
+        overage: sum((r) => r.fees.overage),
+        dedicated: sum((r) => r.fees.dedicated),
+        reimbursables: sum((r) => r.fees.reimbursables),
+        credits: sum((r) => r.fees.credits),
+      },
+      delivery,
+      costs: {
+        personnel: sum((r) => r.costs.personnel),
+        technology: sum((r) => r.costs.technology),
+        other: sum((r) => r.costs.other),
+        dedicated: sum((r) => r.costs.dedicated),
+        assurance: sum((r) => r.costs.assurance),
+      },
+      gross: revenue - delivery,
+      margin: margin(revenue, delivery),
+      central: sum((r) => r.central),
+      launchExpense: sum((r) => r.launchExpense),
+      ebitda: sum((r) => r.ebitda),
+      ebita: sum((r) => r.ebita),
+      billed: sum((r) => r.billed),
+      collected: sum((r) => r.collected),
+      operatingCashFlow: sum((r) => r.operatingCashFlow),
+      freeCashFlow: sum((r) => r.freeCashFlow),
+      financing: sum((r) => r.financing),
+      cashEnd: last.cash,
+      receivables: last.receivables,
+      contractAssets: last.contractAssets,
+      contractLiabilities: last.contractLiabilities,
+      otherWC: last.otherWC,
+      exitFees: last.exitFees,
+      contractedFees: last.contractedFees,
+    };
+  });
+
+  return {
+    rows,
+    annual,
+    funding: summary,
+    central24: annual[0].central + annual[1].central,
+    launch24: annual[0].launchExpense + annual[1].launchExpense,
+  };
+}
+
+export type SensitivityCase = [label: string, patch: Partial<InvestorV5Inputs>];
+
+/** The standard v5 cases (contract C6): a label naming the change and a patch. */
+export function sensitivityCases(a: InvestorV5Inputs): SensitivityCase[] {
+  return [
+    ["Price at the comparable baseline", a.pricingBasis === 0 ? { priceAdjustment: Math.min(0, a.priceAdjustment) } : { pricingBasis: 0, priceAdjustment: 0 }],
+    ["Staffing and AI cost +15%", { costPersonnel: a.costPersonnel * 1.15, costTechnology: a.costTechnology * 1.15 }],
+    ["Collection lag +1 month", { collectionLag: a.collectionLag + 1 }],
+    ["Launch delay +3 months", { launchDelay: Math.min(60, a.launchDelay + 3) }],
+    ["Activation ramp +3 months", { activationRamp: Math.min(60, a.activationRamp + 3) }],
+    ["Central direct budget +15%", { direct1: a.direct1 * 1.15, direct2: a.direct2 * 1.15 }],
+    ["Launch expense +$100K", { launchExpense: a.launchExpense + 100 }],
+  ];
+}
+
+/** Runs each case against the baseline. In fixed-seed mode every case keeps the same seed. */
+export function sensitivityRows(a: InvestorV5Inputs, cases: readonly SensitivityCase[]): SensitivityRowV5[] {
+  const baseline = network(a).funding;
+  return cases.map(([label, patch]) => {
+    const f = network({ ...a, ...patch, fundingMode: a.fundingMode, seedAmount: a.seedAmount, seedMonth: a.seedMonth }).funding;
+    return {
+      label,
+      troughCash: f.troughCash,
+      firstBreachMonth: f.firstBreachMonth,
+      gapToZero: f.gapToZero,
+      autoRaise24: f.autoRaise24,
+      autoRaiseDelta: f.autoRaise24 - baseline.autoRaise24,
+      firstSustainedPositiveMonth: f.firstSustainedPositiveMonth,
+    };
+  });
+}
+
+export const sensitivities = (a: InvestorV5Inputs) => sensitivityRows(a, sensitivityCases(a));
+
+export function calculate(a: InvestorV5Inputs) {
+  validate(a);
+  return {
+    engineVersion: INVESTOR_V5_ENGINE_VERSION,
+    schema: COMMERCIAL_SCHEMA,
+    bridge: feeBridge(toTermsFromInvestor(a)),
+    member: member(a),
+    workflow: workflow(a),
+    maturity: maturity(a),
+    portfolio: portfolio(a),
+    scale: scale(a),
+    central: central(a),
+    network: network(a),
+    acquisition: acquisition(a),
+    capacity: capacity(a, a.scaleMembers),
+    sensitivities: sensitivities(a),
+    costNote: COST_CLASSIFICATION_NOTE,
+  };
+}
+
+export type InvestorV5Outputs = ReturnType<typeof calculate>;
+
+/**
+ * Merges a stored v5 scenario over the current v5 baseline. A v4 scenario is
+ * never merged silently: it converts by the explicit mapping (task 081).
+ */
+export function migrate(fromVersion: string, inputs: unknown, baseline: InvestorV5Inputs): InvestorV5Inputs {
+  if (fromVersion !== INVESTOR_V5_ENGINE_VERSION) {
+    throw new Error(
+      fromVersion.startsWith("investor-") ? `A ${fromVersion} scenario converts to investor-v5 explicitly` : `Unknown investor engine version: ${fromVersion}`,
+    );
+  }
+  const next = mergeNumbers(inputs, baseline);
+  validate(next);
+  return next;
+}
+
+/** A validated preview of a proposed change; applied only after the user confirms. */
+export const previewInvestorV5Patch = (current: InvestorV5Inputs, patch: unknown) => previewPatch(current, patch, validate);
+
+export const investorV5Engine: EngineModule<InvestorV5Inputs, InvestorV5Outputs> = {
+  ENGINE_VERSION: INVESTOR_V5_ENGINE_VERSION,
+  validate,
+  calculate,
+  migrate,
+};

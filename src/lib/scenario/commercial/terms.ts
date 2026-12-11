@@ -1,0 +1,133 @@
+/**
+ * Adapters to the normalized CommercialTerms the providers read (contract C2.1, C7).
+ * Pure; no figures. The investor adapter assumes inputs already validated by the
+ * v5 engine; validateTerms checks the terms object itself.
+ */
+import type { BillingTerm, CommercialTerms, CostLine, FeeComponent, FundingMode, FundingTerms, InvestorV5Inputs, PricingBasis } from "./types";
+
+const BILLING: readonly BillingTerm[] = ["sameMonth", "advance", "arrears"];
+
+export const billingTerm = (code: number): BillingTerm => {
+  const t = BILLING[code];
+  if (!t || !Number.isInteger(code)) throw new Error("Billing term must be 0 (same month), 1 (advance) or 2 (arrears)");
+  return t;
+};
+
+export const pricingBasis = (code: number): PricingBasis => {
+  if (code === 0) return "relative";
+  if (code === 1) return "catalogue";
+  throw new Error("Pricing basis must be 0 (relative) or 1 (catalogue)");
+};
+
+export const fundingMode = (code: number): FundingMode => {
+  if (code === 0) return "fixedSeed";
+  if (code === 1) return "autoSized";
+  throw new Error("Funding mode must be 0 (fixed seed) or 1 (auto-sized)");
+};
+
+/** The relative basis: a single base component at the baseline times one plus the adjustment. */
+export const relativeFee = (comparableBaseline: number, priceAdjustment: number) => comparableBaseline * (1 + priceAdjustment / 100);
+
+/** Fee components from flat investor inputs. In the relative basis only the base carries the fee (C2.2). */
+export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
+  const baseTerm = billingTerm(a.baseBilling);
+  const advance = { advanceMonths: a.advanceMonths };
+  if (pricingBasis(a.pricingBasis) === "relative") {
+    return [{ id: "base", kind: "base", annual: relativeFee(a.comparableBaseline, a.priceAdjustment), billing: baseTerm, ...advance }];
+  }
+  const list: FeeComponent[] = [{ id: "base", kind: "base", annual: a.baseFee, billing: baseTerm, ...advance }];
+  if (a.optionFees > 0) list.push({ id: "options", kind: "option", annual: a.optionFees, billing: billingTerm(a.optionBilling), ...advance });
+  if (a.overageRate > 0 && a.expectedUnits > 0) {
+    list.push({ id: "overage", kind: "overage", includedUnits: a.includedUnits, expectedUnits: a.expectedUnits, unitRate: a.overageRate, billing: "arrears" });
+  }
+  if (a.dedicatedLoadedCost > 0) {
+    list.push({ id: "dedicated", kind: "dedicated", loadedCost: a.dedicatedLoadedCost, markup: a.dedicatedMarkup, billing: baseTerm, ...advance });
+  }
+  if (a.reimbursables > 0) list.push({ id: "reimbursables", kind: "reimbursable", annual: a.reimbursables, billing: "arrears" });
+  if (a.credits > 0) list.push({ id: "credits", kind: "credit", annual: a.credits, billing: baseTerm, ...advance });
+  return list;
+}
+
+/** Cost lines from flat investor inputs: three planned lines, plus dedicated capacity when not already in personnel (C2.5, C2.6). */
+export function investorCostLines(a: InvestorV5Inputs): CostLine[] {
+  const change = -a.costDecline;
+  const lines: CostLine[] = [
+    { id: "personnel", label: "Personnel", classification: "personnel", driver: "activation", annual: a.costPersonnel, annualChange: change },
+    { id: "technology", label: "Technology", classification: "technology", driver: "activation", annual: a.costTechnology, annualChange: change },
+    { id: "other", label: "Other direct", classification: "other", driver: "activation", annual: a.costOther, annualChange: change },
+  ];
+  if (a.dedicatedInCost === 0 && a.dedicatedLoadedCost > 0 && pricingBasis(a.pricingBasis) === "catalogue") {
+    lines.push({
+      id: "dedicated",
+      label: "Dedicated capacity",
+      classification: "personnel",
+      driver: "activation",
+      annual: a.dedicatedLoadedCost,
+      annualChange: 0,
+      dedicated: true,
+    });
+  }
+  return lines;
+}
+
+export function toTermsFromInvestor(a: InvestorV5Inputs): CommercialTerms {
+  return {
+    basis: pricingBasis(a.pricingBasis),
+    comparableBaseline: a.comparableBaseline,
+    priceAdjustment: a.priceAdjustment,
+    feeEscalation: a.feeEscalation,
+    components: investorComponents(a),
+    costLines: investorCostLines(a),
+    floors: {
+      deliveryFloor: a.deliveryFloor,
+      resourceFloor: a.resourceFloor,
+      assuranceCost: a.assuranceCost,
+      readinessLag: a.readinessLag,
+      retirementLag: a.retirementLag,
+    },
+    collectionLag: a.collectionLag,
+    avoidedInvestment: a.avoidedInvestment,
+  };
+}
+
+export function fundingFromInvestor(a: InvestorV5Inputs): FundingTerms {
+  return {
+    mode: fundingMode(a.fundingMode),
+    seedAmount: a.seedAmount,
+    seedMonth: a.seedMonth,
+    minimumLiquidity: a.minimumLiquidity,
+    reserve: a.reserve,
+    openingCash: a.openingCash,
+  };
+}
+
+/**
+ * Legacy-equivalent v5 terms for a v4 scenario, for parity checks only (FR-70):
+ * the relative basis at the v4 discount, the v4 fee decline as a negative
+ * explicit escalation, and one cost line at the v4 margin with the v4 cost
+ * decline. Saved scenarios convert by contract C4 instead, which drops the decline.
+ */
+export function legacyEquivalentTerms(a: {
+  transferable: number;
+  discount: number;
+  feeDecline: number;
+  initialMargin: number;
+  costDecline: number;
+  deliveryFloor: number;
+  collectionLag: number;
+}): CommercialTerms {
+  const fee = relativeFee(a.transferable, -a.discount);
+  return {
+    basis: "relative",
+    comparableBaseline: a.transferable,
+    priceAdjustment: -a.discount,
+    feeEscalation: -a.feeDecline,
+    components: [{ id: "base", kind: "base", annual: fee, billing: "sameMonth" }],
+    costLines: [
+      { id: "delivery", label: "Delivery", classification: "personnel", driver: "activation", annual: fee * (1 - a.initialMargin / 100), annualChange: -a.costDecline },
+    ],
+    floors: { deliveryFloor: a.deliveryFloor, resourceFloor: 0, assuranceCost: 0, readinessLag: 0, retirementLag: 0 },
+    collectionLag: a.collectionLag,
+    avoidedInvestment: 0,
+  };
+}

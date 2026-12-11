@@ -1,13 +1,9 @@
 "use client";
 
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  INVESTOR_ENGINE_VERSION,
-  INVESTOR_INTEGER_KEYS,
-  validate,
-  type InvestorInputs,
-  type InvestorKey,
-} from "@/lib/scenario/investor";
+import { INVESTOR_ENGINE_VERSION, INVESTOR_INTEGER_KEYS, validate, type InvestorInputs } from "@/lib/scenario/investor";
+import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_INTEGER_KEYS, validate as validateV5 } from "@/lib/scenario/investor-v5";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { snapshot, type Snapshot } from "@/lib/scenario/types";
 import {
   AssumptionsPanel,
@@ -29,12 +25,16 @@ import {
   type PrintPage,
 } from "../chrome";
 import { InvestorResults, type InvestorReference } from "./Results";
+import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
+import { allInvestorFieldsV5, investorViewsV5 } from "./views-v5";
 
 /**
- * The investor scenario lab (investor-v4), a controlled component (contract
- * C4). The host owns the assumptions: it passes the working copy as `value`
+ * The investor scenario lab, a controlled component (contract C4), in two
+ * editions on one set of chrome: investor-v4 (the default) and investor-v5,
+ * the commercial-v2 model (BP-02, `edition="v5"`). The edition picks the
+ * engine, the views and the results; everything else is shared. The host owns the assumptions: it passes the working copy as `value`
  * and the approved set as `baseline`, and saves what `onChange` returns.
  * Nothing here stores, sends or logs assumptions; the PDF is made in the
  * browser. Which views show is the host's choice (`views`); there is no UI to
@@ -46,11 +46,50 @@ import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_
 export type ExtraView = { id: string; title: string; description: string; content: ReactNode };
 
 export type InvestorPreset = { id: string; label: string; inputs: Partial<InvestorInputs> };
+export type InvestorPresetV5 = { id: string; label: string; inputs: Partial<InvestorV5Inputs> };
 
-export type InvestorLabProps = {
-  value: InvestorInputs;
-  baseline: InvestorInputs;
-  onChange: (next: InvestorInputs) => void;
+/** The engine-specific props: investor-v4 unless `edition` is "v5". */
+type EditionProps =
+  | {
+      edition?: "v4";
+      value: InvestorInputs;
+      baseline: InvestorInputs;
+      onChange: (next: InvestorInputs) => void;
+      onShareRequest?: (s: Snapshot<InvestorInputs>) => void;
+      presets?: InvestorPreset[];
+    }
+  | {
+      edition: "v5";
+      value: InvestorV5Inputs;
+      baseline: InvestorV5Inputs;
+      onChange: (next: InvestorV5Inputs) => void;
+      onShareRequest?: (s: Snapshot<InvestorV5Inputs>) => void;
+      presets?: InvestorPresetV5[];
+    };
+
+type Values = Record<string, number>;
+
+const EDITIONS = {
+  v4: {
+    version: INVESTOR_ENGINE_VERSION,
+    validate: (a: Values) => validate(a as InvestorInputs),
+    views: investorViews,
+    fields: allInvestorFields,
+    integer: INVESTOR_INTEGER_KEYS as readonly string[],
+    walkthrough: true,
+  },
+  v5: {
+    version: INVESTOR_V5_ENGINE_VERSION,
+    validate: (a: Values) => validateV5(a as InvestorV5Inputs),
+    views: investorViewsV5,
+    fields: allInvestorFieldsV5,
+    integer: INVESTOR_V5_INTEGER_KEYS as readonly string[],
+    // The guided walkthrough explains the v4 assumptions; it returns for v5 in release 2.
+    walkthrough: false,
+  },
+} as const;
+
+export type InvestorLabProps = EditionProps & {
   /** An (i) note beside each view's title while the approved set is "unreconciled". */
   status: LabStatus;
   /** Shown when the activation case is phased; a generic line shows if the case is phased and this is absent. */
@@ -60,13 +99,11 @@ export type InvestorLabProps = {
   /** Staff-only views, e.g. the dilution illustration in the admin preview. */
   extraViews?: ExtraView[];
   readOnly?: boolean;
-  /** Opens the host's sharing confirmation; the button is hidden when absent. */
-  onShareRequest?: (s: Snapshot<InvestorInputs>) => void;
   /** Controlled view, for links from the assistant (contract C5). */
   view?: string;
   onViewChange?: (id: string) => void;
-  /** Approved presets from the assumption set, applied over the baseline. Hidden when absent. */
-  presets?: InvestorPreset[];
+  /** The preset the value was opened on (e.g. the set's default), shown as selected until an assumption changes. */
+  initialPreset?: string;
   /** Show the presets as buttons above the assumptions. Off where a Presets menu holds them. */
   presetPills?: boolean;
   /** Reference staffing and indirect lines for the central budget view. Hidden when absent. */
@@ -75,26 +112,29 @@ export type InvestorLabProps = {
   startGuided?: boolean;
 };
 
-const isInteger = (key: string) => (INVESTOR_INTEGER_KEYS as readonly string[]).includes(key);
-
-export function InvestorLab({
-  value: a,
-  baseline,
-  onChange,
+export function InvestorLab(props: InvestorLabProps) {
+  const {
   status,
   disclosure,
   views: allowed,
   extraViews = [],
   readOnly = false,
-  onShareRequest,
   view: controlledView,
   onViewChange,
-  presets,
   presetPills = true,
+  initialPreset,
   reference,
   startGuided = false,
-}: InvestorLabProps) {
-  const [guided, setGuided] = useState(startGuided && !readOnly);
+  } = props;
+  const ed = EDITIONS[props.edition ?? "v4"];
+  // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
+  const a = props.value as unknown as Values;
+  const baseline = props.baseline as unknown as Values;
+  const onChange = props.onChange as unknown as (next: Values) => void;
+  const onShareRequest = props.onShareRequest as ((s: Snapshot<Values>) => void) | undefined;
+  const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
+  const isInteger = (key: string) => ed.integer.includes(key);
+  const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
     setGuided(false);
@@ -108,8 +148,8 @@ export function InvestorLab({
   };
   const shown = useMemo(() => {
     const ids = allowed ?? [...INVESTOR_VIEW_IDS];
-    return ids.map((id) => investorViews.find((v) => v.id === id)).filter((v) => v !== undefined);
-  }, [allowed]);
+    return ids.map((id) => (ed.views as readonly { id: string; title: string; description: string; group: keyof typeof LAB_GROUPS; fields: (typeof allInvestorFields)[number][] | (typeof allInvestorFieldsV5)[number][] }[]).find((v) => v.id === id)).filter((v) => v !== undefined);
+  }, [allowed, ed]);
   const nav = [
     ...shown.map((v) => ({ id: v.id, title: v.title, description: v.description, group: LAB_GROUPS[v.group] })),
     ...extraViews.map((v) => ({ id: v.id, title: v.title, description: v.description, group: { title: "Staff only" } })),
@@ -121,24 +161,30 @@ export function InvestorLab({
     setLocalView(id);
     onViewChange?.(id);
   };
-  const [preset, setPreset] = useState<string | null>(null);
+  const [preset, setPreset] = useState<string | null>(initialPreset ?? null);
   const [panel] = usePanelState();
 
   const error = useMemo(() => {
     try {
-      validate(a);
+      ed.validate(a);
       return "";
     } catch (e) {
-      return humanize(e instanceof Error ? e.message : "Invalid assumptions", allInvestorFields);
+      return humanize(e instanceof Error ? e.message : "Invalid assumptions", ed.fields);
     }
-  }, [a]);
+  }, [a, ed]);
 
-  const set = (patch: Partial<InvestorInputs>) => {
-    onChange({ ...a, ...patch });
+  const set = (patch: Partial<Values>) => {
+    onChange({ ...a, ...patch } as Values);
     setPreset(null);
   };
 
   const phased = a.activationRamp > 1;
+  const results = (id: string) =>
+    props.edition === "v5" ? (
+      <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} />
+    ) : (
+      <InvestorResults view={id as InvestorViewId} a={props.value} reference={reference} />
+    );
   const disclosureText =
     disclosure ??
     (phased
@@ -156,19 +202,19 @@ export function InvestorLab({
   // The PDF's pages: this model or every model, each followed by its assumptions when asked for.
   const pdfPages = (c: PdfChoice): PrintPage[] =>
     (c.all ? shown : builtIn ? [builtIn] : []).flatMap((v) => [
-      { key: v.id, title: v.title, body: <InvestorResults view={v.id} a={a} reference={reference} /> },
+      { key: v.id, title: v.title, body: results(v.id) },
       ...(c.assumptions
-        ? [{ key: `${v.id}-assumptions`, title: `${v.title}: assumptions`, body: <AssumptionsTable fields={v.fields} value={(k) => a[k as InvestorKey]} /> }]
+        ? [{ key: `${v.id}-assumptions`, title: `${v.title}: assumptions`, body: <AssumptionsTable fields={v.fields} value={(k) => a[k]} /> }]
         : []),
     ]);
 
   return (
     <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
-      {guided ? (
+      {guided && props.edition !== "v5" ? (
         <Walkthrough
-          baseline={baseline}
-          presets={presets}
-          current={a}
+          baseline={props.baseline}
+          presets={props.presets}
+          current={props.value}
           onUse={(next) => {
             onChange(next);
             setPreset(null);
@@ -186,7 +232,7 @@ export function InvestorLab({
           description={current.description}
           actions={
             <>
-              {!readOnly && (
+              {!readOnly && ed.walkthrough && (
                 <button
                   type="button"
                   title="Build a scenario step by step, with each assumption explained"
@@ -201,7 +247,7 @@ export function InvestorLab({
                   type="button"
                   disabled={error !== ""}
                   title="Share this scenario with colleagues in your workspace"
-                  onClick={() => onShareRequest(snapshot("investor", INVESTOR_ENGINE_VERSION, a))}
+                  onClick={() => onShareRequest(snapshot("investor", ed.version, a))}
                   className={action}
                 >
                   Share
@@ -234,7 +280,7 @@ export function InvestorLab({
               type="button"
               aria-pressed={preset === p.id}
               onClick={() => {
-                onChange({ ...baseline, ...p.inputs });
+                onChange({ ...baseline, ...p.inputs } as Values);
                 setPreset(p.id);
               }}
               className={`${pill} ${preset === p.id ? pillAccent : pillOff}`}
@@ -258,7 +304,7 @@ export function InvestorLab({
             key={builtIn.id}
             title={investorCopy.assumptions}
             fields={builtIn.fields}
-            value={(key) => a[key as InvestorKey]}
+            value={(key) => a[key]}
             integer={isInteger}
             readOnly={readOnly}
             onChange={(key, n) => set({ [key]: n })}
@@ -266,8 +312,8 @@ export function InvestorLab({
             resetLabel={investorCopy.resetVisible}
           />
           <div className="grid min-w-0 gap-2">
-            <ReportFrame title={builtIn.title} version={INVESTOR_ENGINE_VERSION} notes={notes} pages={error ? undefined : pdfPages}>
-              {error ? <ErrorAlert message={error} hint={investorCopy.invalid} /> : <InvestorResults view={builtIn.id} a={a} reference={reference} />}
+            <ReportFrame title={builtIn.title} version={ed.version} notes={notes} pages={error ? undefined : pdfPages}>
+              {error ? <ErrorAlert message={error} hint={investorCopy.invalid} /> : results(builtIn.id)}
             </ReportFrame>
           </div>
         </div>
