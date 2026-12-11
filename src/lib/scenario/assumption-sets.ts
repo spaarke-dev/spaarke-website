@@ -1,6 +1,8 @@
 import { BlobServiceClient } from "@azure/storage-blob";
 import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
+import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import { V5_MATERIAL_KEYS } from "@/lib/scenario/commercial/types";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId } from "@/lib/scenario/types";
 
@@ -16,13 +18,19 @@ import type { Audience, EngineId } from "@/lib/scenario/types";
  *   private-investor/<program>/assumptions/<set>/current.json   { "version": "<version>" }
  *
  * `<set>` is `investor`, `investor-dilution` (staff only, never shown to a
- * participant) or `member-law` / `member-corporate` (one set per audience).
+ * participant), `investor-v5` (the commercial-v2 model, BP-02 task 077) or
+ * `member-law` / `member-corporate` (one set per audience).
+ *
+ * An investor-v5 set is served to investors only once Ralph has approved it
+ * (status "reconciled", with an approval date and no material input flagged
+ * illustrative); until then investors keep the investor-v4 set and staff see
+ * the v5 set with illustrative labels.
  * A set is read again at most every five minutes, as the slides are. A set
  * written for another engine version does not load: upload it again for the
  * current engine. Figures are never logged.
  */
 
-export type SetEngine = EngineId | "investor-dilution";
+export type SetEngine = EngineId | "investor-dilution" | "investor-v5";
 export type SetStatus = "unreconciled" | "reconciled";
 
 /** Same shape as the lab's InvestorReference (components/scenario/investor/Results.tsx). */
@@ -30,7 +38,13 @@ export type ReferenceTables = {
   roles: [role: string, team: string, year1: number, year2: number][];
   indirect: [expense: string, year1: number, year2: number][];
 };
-export type SetPreset = { id: string; label: string; inputs: Partial<InvestorInputs> };
+export type SetPreset = {
+  id: string;
+  label: string;
+  inputs: Partial<InvestorInputs> | Partial<InvestorV5Inputs>;
+  /** investor-v5 sets: whether investors see this preset (staff see every preset). */
+  investors?: boolean;
+};
 
 export type AssumptionSet<I> = {
   engine: SetEngine;
@@ -44,6 +58,12 @@ export type AssumptionSet<I> = {
   disclosure?: string;
   presets?: SetPreset[];
   reference?: ReferenceTables;
+  /** investor-v5 sets: the preset the lab opens on (FR-75). */
+  defaultPreset?: string;
+  /** investor-v5 sets: material inputs still flagged illustrative; approval waits until none remain (FR-76). */
+  illustrative?: string[];
+  /** investor-v5 sets: the date Ralph approved the set; required when reconciled. */
+  approvedAt?: string;
   inputs: I;
 };
 
@@ -70,6 +90,7 @@ export function setFolder(engine: SetEngine, audience?: Audience): string {
 }
 
 export function currentEngineVersion(engine: SetEngine): string {
+  if (engine === "investor-v5") return INVESTOR_V5_ENGINE_VERSION;
   return engine === "investor" ? INVESTOR_ENGINE_VERSION : engine === "member" ? MEMBER_ENGINE_VERSION : DILUTION_ENGINE_VERSION;
 }
 
@@ -82,7 +103,7 @@ function text(v: unknown, field: string): string | undefined {
   return v.trim() || undefined;
 }
 
-function presetsOf(raw: unknown, baseline: InvestorInputs): SetPreset[] | undefined {
+function presetsOf(raw: unknown, baseline: InvestorInputs | InvestorV5Inputs, v5 = false): SetPreset[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw) || raw.length > 12) throw new SetError("presets must be a list of at most 12");
   const ids = new Set<string>();
@@ -92,17 +113,24 @@ function presetsOf(raw: unknown, baseline: InvestorInputs): SetPreset[] | undefi
     const label = text(p.label, `preset ${p.id} label`);
     if (!label || label.length > 80) throw new SetError(`preset ${p.id} needs a short label`);
     if (!isRecord(p.inputs)) throw new SetError(`preset ${p.id} needs inputs`);
-    const inputs: Partial<InvestorInputs> = {};
+    const keys: readonly string[] = v5 ? INVESTOR_V5_KEYS : INVESTOR_KEYS;
+    const inputs: Record<string, number> = {};
     for (const [k, v] of Object.entries(p.inputs)) {
-      if (!(INVESTOR_KEYS as readonly string[]).includes(k) || !isNumber(v)) throw new SetError(`preset ${p.id}: unknown or invalid ${k}`);
-      inputs[k as keyof InvestorInputs] = v;
+      if (!keys.includes(k) || !isNumber(v)) throw new SetError(`preset ${p.id}: unknown or invalid ${k}`);
+      inputs[k] = v;
     }
     try {
-      investorEngine.validate({ ...baseline, ...inputs });
+      if (v5) investorV5Engine.validate({ ...(baseline as InvestorV5Inputs), ...inputs });
+      else investorEngine.validate({ ...(baseline as InvestorInputs), ...inputs });
     } catch (err) {
       throw new SetError(`preset ${p.id}: ${(err as Error).message}`);
     }
-    return { id: p.id, label, inputs };
+    if (!v5) {
+      if (p.investors !== undefined) throw new SetError(`preset ${p.id}: investors is for investor-v5 sets only`);
+      return { id: p.id, label, inputs };
+    }
+    if (p.investors !== undefined && typeof p.investors !== "boolean") throw new SetError(`preset ${p.id}: investors must be true or false`);
+    return { id: p.id, label, inputs, investors: p.investors === true };
   });
 }
 
@@ -152,6 +180,10 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
   }
 
   if (raw.audience !== undefined) throw new SetError("audience is for member sets only");
+  if (engine !== "investor-v5") {
+    for (const f of ["defaultPreset", "illustrative", "approvedAt"]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor-v5 sets only`);
+  }
+  if (engine === "investor-v5") return parseV5Set(raw, base);
   if (engine === "investor-dilution") {
     for (const f of ["activationCase", "disclosure", "presets", "reference"]) if (raw[f] !== undefined) throw new SetError(`${f} is not used by the dilution set`);
     const { validateDilution } = await import("@/lib/scenario/investor-dilution");
@@ -183,6 +215,67 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
     reference: referenceOf(raw.reference),
     inputs,
   };
+}
+
+const DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+/** An investor-v5 set (FR-76): every input present, presets with investor visibility, approval rules. */
+function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unknown>, "engine" | "engineVersion" | "version" | "status">): AssumptionSet<unknown> {
+  if (raw.activationCase !== undefined) throw new SetError("activationCase is not used by investor-v5 sets; the ramp is an input");
+  const inputs = raw.inputs as InvestorV5Inputs;
+  if (!isRecord(inputs)) throw new SetError("inputs must be an object");
+  const extra = Object.keys(inputs).filter((k) => !(INVESTOR_V5_KEYS as readonly string[]).includes(k));
+  if (extra.length) throw new SetError(`inputs has unknown fields: ${extra.join(", ")}`);
+  // No silent fallbacks (contract C1): every v5 input is stated.
+  const missing = INVESTOR_V5_KEYS.filter((k) => !(k in inputs));
+  if (missing.length) throw new SetError(`inputs is missing: ${missing.join(", ")}`);
+  try {
+    investorV5Engine.validate(inputs);
+  } catch (err) {
+    throw new SetError(`inputs: ${(err as Error).message}`);
+  }
+  const presets = presetsOf(raw.presets, inputs, true);
+  let defaultPreset: string | undefined;
+  if (raw.defaultPreset !== undefined) {
+    if (typeof raw.defaultPreset !== "string" || !presets?.some((p) => p.id === raw.defaultPreset)) throw new SetError("defaultPreset must name one of the presets");
+    defaultPreset = raw.defaultPreset;
+  }
+  let illustrative: string[] | undefined;
+  if (raw.illustrative !== undefined) {
+    if (!Array.isArray(raw.illustrative) || raw.illustrative.some((k) => typeof k !== "string" || !(V5_MATERIAL_KEYS as readonly string[]).includes(k))) {
+      throw new SetError(`illustrative must list material inputs only: ${V5_MATERIAL_KEYS.join(", ")}`);
+    }
+    illustrative = [...new Set(raw.illustrative as string[])];
+  }
+  const approvedAt = raw.approvedAt === undefined ? undefined : typeof raw.approvedAt === "string" && DATE_RE.test(raw.approvedAt) ? raw.approvedAt : null;
+  if (approvedAt === null) throw new SetError('approvedAt must look like "2026-12-11"');
+  if (base.status === "reconciled") {
+    if (illustrative?.length) throw new SetError(`A set cannot be approved while inputs are flagged illustrative: ${illustrative.join(", ")}`);
+    if (!approvedAt) throw new SetError("An approved (reconciled) set needs approvedAt");
+  } else if (approvedAt) {
+    throw new SetError("approvedAt is for reconciled sets only");
+  }
+  return {
+    ...base,
+    disclosure: text(raw.disclosure, "disclosure"),
+    presets,
+    reference: referenceOf(raw.reference),
+    ...(defaultPreset ? { defaultPreset } : {}),
+    ...(illustrative ? { illustrative } : {}),
+    ...(approvedAt ? { approvedAt } : {}),
+    inputs,
+  };
+}
+
+/** Whether a v5 set may be served to investors: approved, with nothing flagged illustrative. */
+export const isApprovedV5 = (set: AssumptionSet<unknown> | null): boolean =>
+  !!set && set.engine === "investor-v5" && set.status === "reconciled" && !!set.approvedAt && !set.illustrative?.length;
+
+/** The presets a viewer sees: staff see all; investors only those marked for them (v5) or all (v4). */
+export function presetsFor(set: AssumptionSet<unknown>, viewer: "investor" | "staff"): SetPreset[] {
+  const all = set.presets ?? [];
+  if (viewer === "staff" || set.engine !== "investor-v5") return all;
+  return all.filter((p) => p.investors);
 }
 
 // ----- Storage -----
@@ -239,6 +332,19 @@ export async function currentSet<I>(programSlug: string, engine: SetEngine, audi
   }
   cache.set(key, { at: now.getTime(), set });
   return set as AssumptionSet<I> | null;
+}
+
+/**
+ * The investor set a participant is served (FR-76): the v5 set once it is
+ * approved, otherwise the investor-v4 set. Staff read either with currentSet.
+ */
+export async function servedInvestorSet(
+  programSlug: string,
+  now = new Date(),
+): Promise<{ engine: "investor-v5"; set: AssumptionSet<InvestorV5Inputs> } | { engine: "investor"; set: AssumptionSet<InvestorInputs> | null }> {
+  const v5 = await currentSet<InvestorV5Inputs>(programSlug, "investor-v5", undefined, now);
+  if (v5 && isApprovedV5(v5)) return { engine: "investor-v5", set: v5 };
+  return { engine: "investor", set: await currentSet<InvestorInputs>(programSlug, "investor", undefined, now) };
 }
 
 /**

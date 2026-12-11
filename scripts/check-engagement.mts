@@ -2314,6 +2314,36 @@ async function newContact(local: string) {
   assert.equal(current.inputs.firmRevenue, 12345);
   ok("an assumption set is checked with the engine, refused with a reason that shows no figure, and loads from private storage (EM FR-11)");
 
+  // BP-02 task 077: an investor-v5 set is served to investors only once approved (FR-76).
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const v5File = {
+    engine: "investor-v5",
+    engineVersion: "investor-v5",
+    version: "2026-12-11",
+    status: "unreconciled",
+    illustrative: ["costPersonnel"],
+    defaultPreset: "premium",
+    presets: [
+      { id: "neutral", label: "Neutral", inputs: { priceAdjustment: 0 } },
+      { id: "premium", label: "Premium", inputs: { priceAdjustment: 8 }, investors: true },
+    ],
+    inputs: syntheticV5,
+  };
+  await sets.putAssumptionSet(program, v5File, "investor-v5");
+  sets.clearSetCache();
+  const staffV5 = await sets.currentSet(program, "investor-v5");
+  assert.equal(staffV5?.engineVersion, "investor-v5", "staff read the unapproved v5 set");
+  let served = await sets.servedInvestorSet(program);
+  assert.equal(served.engine, "investor", "an unapproved v5 set is never served to an investor");
+  assert.equal(served.set?.engineVersion, "investor-v4", "investors keep the v4 set");
+  await sets.putAssumptionSet(program, { ...v5File, version: "2026-12-11b", status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5");
+  sets.clearSetCache();
+  served = await sets.servedInvestorSet(program);
+  assert.equal(served.engine, "investor-v5", "an approved v5 set is served");
+  assert.deepEqual(sets.presetsFor(served.set!, "investor").map((p) => p.id), ["premium"]);
+  assert.equal((await sets.currentSet(program, "investor"))?.version, "2026-12-08", "the v4 set is unchanged");
+  ok("an investor-v5 set uploads and validates; investors are served it only once approved, and keep v4 until then (BP-02 FR-76)");
+
   // The store, with console output watched: inputs and outputs must never be logged.
   const logged: string[] = [];
   const keep = { log: console.log, warn: console.warn, error: console.error };

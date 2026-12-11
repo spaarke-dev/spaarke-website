@@ -11,7 +11,8 @@
 //     "status": "unreconciled", "activationCase": "phased", "disclosure": "...",
 //     "presets": [...], "reference": { "roles": [...], "indirect": [...] }, "inputs": { ... } }
 //
-// "engine" is investor, investor-dilution (staff only) or member; a member set
+// "engine" is investor, investor-dilution (staff only), investor-v5 (served to
+// investors only once "status" is "reconciled" with "approvedAt") or member; a member set
 // also names "audience": law or corporate. The set is checked with the
 // engine before anything is written: every input present and in range, the
 // engine version the site runs, presets that stay valid. It goes to
@@ -32,7 +33,7 @@ import type { Audience } from "../src/lib/scenario/types";
 const { parseAssumptionSet, putAssumptionSet, SetError } = await import("../src/lib/scenario/assumption-sets");
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
-const ENGINES: readonly SetEngine[] = ["investor", "investor-dilution", "member"];
+const ENGINES: readonly SetEngine[] = ["investor", "investor-dilution", "investor-v5", "member"];
 
 function fail(message: string, code = 2): never {
   console.error(`engagement-upload: ${message}`);
