@@ -3,7 +3,7 @@ import type { TableTransactionEntityResponse, TransactionAction } from "@azure/d
 import { audit } from "@/lib/market/audit";
 import { cleanNote, reviewAuditFields, type ReviewAction } from "./approval";
 import { getTable, statusOf } from "@/lib/market/tables";
-import { packJson, unpackJson } from "@/lib/scenario/store";
+import { packJson, unpackJson } from "@/lib/scenario/pack";
 import { inputHash } from "./hash";
 import { PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type PlanInputs, type PlanRecord, type PlanScenario, type PlanStatus, type Seed } from "./types";
 import { validatePlanInputs, validateScenarios, PlanInputError } from "./validate";

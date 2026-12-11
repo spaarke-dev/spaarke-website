@@ -47,7 +47,7 @@ Business Planning Lab (BP-01), Phase 4 of the Engagement Method master plan. Sta
 | [058](058-pdf-report.md) | PDF report | 056 | done |
 | [059](059-review-and-approval.md) | Review, approval and audit (U6) | 043, 048 | done |
 | [060](060-publication-adapter.md) | Investor publication adapter, locked | 059 | done |
-| [061](061-acceptance-and-isolation.md) | Plan acceptance suite and isolation | all of 040 to 060 | not-started |
+| [061](061-acceptance-and-isolation.md) | Plan acceptance suite and isolation | all of 040 to 060 | done |
 
 ## Wrap-up
 
