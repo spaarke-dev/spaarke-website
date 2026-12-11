@@ -1,6 +1,6 @@
-# Commercial model v2 (BP-02) - AI Implementation Specification
+# Commercial model v2 (BP-02): AI implementation specification
 
-> **Status**: Draft for Ralph's review
+> **Status**: Approved by Ralph 2026-12-10
 > **Created**: 2026-12-10
 > **Source**: the revision 02 package (commercial model, financial calculation contract, BP-01 design revision 02, sensitivity script), archived privately in `C:\code_files\spaarke-research\2026-12-commercial-v2\source\`. The assessment is `...\2026-12-commercial-v2\assessment.md`.
 > **Master plan**: Phase 5 of the Engagement Method. Requirements continue at FR-70; tasks start at 070.
@@ -244,9 +244,12 @@ Saved scenarios convert to the new engine. Investors see revised figures only fr
 - **Approved set status:** until Ralph approves a v5 set, investors keep the v4 lab, and the v5 lab is staff-only on `/admin/campaigns/[slug]/lab`.
 
 ## Unresolved Questions
-- [ ] Should investors see the VCP percentage, or only the fee bridge and the Capability Dividend? Blocks: the FR-75 member view copy.
-- [ ] Should the auto-sized raise keep the 24-month peak plus reserve (today's lab), or use the 60-month peak (the script)? Blocks: the FR-74 auto mode definition.
-- [ ] Which presets do investors see: all four, or the premium case plus a downside? Blocks: the FR-76 set content.
+
+Ralph approved the spec with these three open. Each has a default the tasks build to; any answer from Ralph replaces it.
+
+- [ ] **VCP for investors.** Default: the member view shows the fee bridge and the Capability Dividend first, with VCP as a labeled analytical line, never revenue. Decided in task 078.
+- [ ] **Auto-sized raise definition.** Default: today's definition (24-month peak plus reserve, less opening cash), with the 60-month requirement beside it as today. Decided in task 076.
+- [ ] **Presets for investors.** Default: investors see the premium case and premium stress; staff see all four. Decided in task 077.
 
 ---
 
