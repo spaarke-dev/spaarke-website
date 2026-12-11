@@ -24,8 +24,8 @@ export const metadata: Metadata = { title: "Scenario Lab preview" };
  * Nothing here saves: changes last until the page is left.
  *
  * `?edition=v5` shows the commercial-v2 lab (investor-v5, BP-02) on the v5
- * set, approved or not, with every preset. Investors are served it only once
- * the set is approved; until then they keep the current model.
+ * set, approved or not, with every preset. Investors keep the current model
+ * until the set is approved and their saved scenarios are converted (task 081).
  */
 export default async function LabPreviewPage({
   params,
@@ -72,8 +72,8 @@ export default async function LabPreviewPage({
                 {v5Set
                   ? `The commercial-v2 lab on the v5 set (version ${v5Set.version}, ${v5Approved ? `approved ${v5Set.approvedAt}` : "not yet approved"}). ${
                       v5Approved
-                        ? "Investors in this campaign are served this set."
-                        : "Investors in this campaign keep the current model until the set is approved, and the figures here are illustrative."
+                        ? "Investors in this campaign still see the current model: they move to v5 only once their saved scenarios are converted."
+                        : "Investors in this campaign keep the current model, and the figures here are illustrative until the set is approved."
                     } Changes here are not saved.`
                   : "No investor-v5 set is uploaded for this campaign. Upload one with npm run engagement:upload (engine investor-v5); investors keep the current model until it is approved."}
               </p>

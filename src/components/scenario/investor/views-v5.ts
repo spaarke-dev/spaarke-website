@@ -34,9 +34,9 @@ const feeFields = [
 const catalogueFields = [
   f("baseFee", "Catalogue base fee", 0, 20000, 10, "$K"),
   f("optionFees", "Annual option fees", 0, 5000, 10, "$K"),
-  f("includedUnits", "Included units per month (thousands)", 0, 5000, 5),
-  f("expectedUnits", "Expected units per month (thousands)", 0, 5000, 5),
-  f("overageRate", "Overage rate per unit", 0, 100, 0.5, "$"),
+  f("includedUnits", "Included units per month", 0, 500000, 100),
+  f("expectedUnits", "Expected units per month", 0, 500000, 100),
+  f("overageRate", "Overage rate per unit above the included units", 0, 100, 0.01, "$"),
   f("dedicatedLoadedCost", "Dedicated resource loaded cost", 0, 5000, 10, "$K"),
   f("dedicatedMarkup", "Dedicated resource markup", 0, 100, 1, "%"),
   f("dedicatedInCost", "Dedicated cost already in the cost lines (1 yes, 0 no)", 0, 1),
