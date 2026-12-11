@@ -35,7 +35,7 @@ export function ArticleHeader({ post, readingTimeMin, backLink = true }: Props) 
       {backLink ? (
       <Link
         href="/why-spaarke"
-        className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue inline-flex items-center gap-1.5 rounded-sm text-sm transition-colors focus-visible:outline-none focus-visible:ring-2"
+        className="text-fg-mid hover:text-fg focus-visible:ring-spaarke-blue inline-flex items-center gap-1.5 rounded-sm text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 print:hidden"
       >
         <svg
           aria-hidden="true"
@@ -78,6 +78,7 @@ export function ArticleHeader({ post, readingTimeMin, backLink = true }: Props) 
 
       {/* Hero image / brand gradient — small, not dominant */}
       <div
+        data-article-hero
         className="border-line relative mt-10 aspect-[16/9] w-full overflow-hidden rounded-xl border md:aspect-[21/9]"
         style={{
           background: post.heroImage

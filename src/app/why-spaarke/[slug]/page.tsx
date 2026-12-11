@@ -23,6 +23,8 @@ import {
 } from "@/lib/blog";
 import { generateBlogPostMetadata, generateBlogJsonLd } from "@/lib/seo";
 import { articleNextStep } from "@/content/why-spaarke/interests";
+import { footerContent } from "@/content/footer";
+import "./article-print.css";
 
 const siteUrl = process.env.SITE_URL ?? "https://www.spaarke.com";
 
@@ -119,6 +121,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
                 actually looks like. */}
             <article
               data-article-full
+              data-article-print
               className="mx-auto w-full max-w-[720px]"
               itemScope
               itemType="https://schema.org/Article"
@@ -127,6 +130,13 @@ export default async function WhySpaarkeArticle({ params }: Props) {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
               />
+
+              {/* Print only: the document's letterhead. */}
+              <div data-print-masthead className="hidden print:flex">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/logos/spaarke-logo-black.svg" alt="Spaarke" />
+                <span>Why Spaarke</span>
+              </div>
 
               <ArticleHeader post={post} readingTimeMin={readingTime} />
 
@@ -138,7 +148,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
 
               {/* Tags: small subtle row at the bottom */}
               {allTags.length > 0 && (
-                <div className="border-line mt-12 flex flex-wrap gap-2 border-t pt-8">
+                <div className="border-line mt-12 flex flex-wrap gap-2 border-t pt-8 print:hidden">
                   {allTags.map((tag) => (
                     <span
                       key={tag}
@@ -152,16 +162,26 @@ export default async function WhySpaarkeArticle({ params }: Props) {
 
               {/* Mobile/tablet share: only shown on screens < lg.
                   On lg+ the share lives in the sticky aside. */}
-              <div className="mt-10 lg:hidden">
+              <div className="mt-10 lg:hidden print:hidden">
                 <ArticleShare url={articleUrl} title={post.title} />
               </div>
 
+              {/* Print only: where the document came from. */}
+              <div data-print-source className="hidden print:block">
+                <p>
+                  Read online at <span>{articleUrl.replace(/^https?:\/\//, "")}</span>
+                </p>
+                <p>{footerContent.copyright}</p>
+              </div>
+
               {/* Related */}
-              <ArticleRelated posts={related} />
+              <div className="print:hidden">
+                <ArticleRelated posts={related} />
+              </div>
 
               {/* Footer: one related next step for this article (2026-12-08),
                   in place of the universal "Get access". */}
-              <div className="border-line mt-16 flex flex-col items-start gap-3 border-t pt-10 md:flex-row md:items-center md:justify-between">
+              <div className="border-line mt-16 flex flex-col items-start gap-3 border-t pt-10 md:flex-row md:items-center md:justify-between print:hidden">
                 <p className="text-fg-mid text-sm">{next.lead}</p>
                 <Button variant="primary" href={next.href} arrow>
                   {next.label}
@@ -172,7 +192,7 @@ export default async function WhySpaarkeArticle({ params }: Props) {
             {/* Right: TOC + Share: sticky together so both follow the scroll.
                 Hidden < lg; on smaller screens the share row appears at the
                 bottom of the article instead. */}
-            <aside className="hidden lg:block">
+            <aside className="hidden lg:block print:hidden">
               {/* Scrollable, because the rail now carries the table of contents,
                   the share row and the assistant entry card, which together run
                   past the fold on a laptop-height viewport. A sticky column taller
