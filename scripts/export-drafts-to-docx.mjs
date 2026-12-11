@@ -2,7 +2,8 @@
 // exhibits embedded as images. Word is the review surface: track changes and
 // comments survive the round trip, and the marked-up file reads straight back.
 //
-//   node scripts/export-drafts-to-docx.mjs
+//   node scripts/export-drafts-to-docx.mjs              # Legal Operations Intelligence
+//   node scripts/export-drafts-to-docx.mjs imperative   # The Imperative to Transform
 //
 // Output: review/<n>-<slug>.docx  (the review folder is git ignored)
 // Requires pandoc on PATH and sharp from the project's dependencies.
@@ -24,6 +25,32 @@ const SLUGS = [
   "knowledge-management-legal-operations-intelligence",
 ];
 
+const IMPERATIVE = [
+  "2026-12-11-building-a-technology-led-legal-practice",
+  "2026-12-18-from-human-capital-to-operating-capability",
+  "2026-12-22-the-imperative-to-transform-ip-law",
+  "2026-12-25-the-capability-dividend",
+  "2027-01-01-financing-the-transformation",
+];
+
+const SERIES = {
+  loi: {
+    label: "Legal Operations Intelligence series",
+    hero: "hero.svg",
+    items: SLUGS.map((slug) => ({ slug, file: A + slug + "/draft.mdx" })),
+  },
+  imperative: {
+    label: "The Imperative to Transform series",
+    hero: "hero-v2.svg",
+    items: IMPERATIVE.map((f) => ({
+      slug: f.replace(/^\d{4}-\d{2}-\d{2}-/, ""),
+      file: `content/blog/${f}.mdx`,
+    })),
+  },
+};
+const series = SERIES[process.argv[2] || "loi"];
+if (!series) throw new Error(`Unknown series; use one of: ${Object.keys(SERIES).join(", ")}`);
+
 mkdirSync(REVIEW, { recursive: true });
 mkdirSync(TMP, { recursive: true });
 
@@ -34,12 +61,12 @@ async function png(svgPath, outPath, width) {
 }
 
 let n = 0;
-for (const slug of SLUGS) {
+for (const { slug, file } of series.items) {
   n++;
-  const { data, content } = matter(readFileSync(A + slug + "/draft.mdx", "utf8"));
+  const { data, content } = matter(readFileSync(file, "utf8"));
   const words = content.split(/\s+/).filter(Boolean).length;
 
-  const heroSrc = `public/articles/${slug}/hero.svg`;
+  const heroSrc = `public/articles/${slug}/${series.hero}`;
   const heroPng = await png(heroSrc, `${TMP}/${slug}-hero.png`, 1400);
 
   let body = content;
@@ -62,6 +89,12 @@ for (const slug of SLUGS) {
     );
   }
 
+  // A table exhibit: keep the markdown table and set the caption under it.
+  body = body.replace(
+    /<figure>\s*\n([\s\S]*?)\n\s*<figcaption>([\s\S]*?)<\/figcaption>\s*<\/figure>/g,
+    (_, table, cap) => `\n${table.trim()}\n\n*${cap.trim()}*\n`
+  );
+
   const takeaways = (data.keyTakeaways || [])
     .map((t) => `- ${t}`)
     .join("\n");
@@ -72,9 +105,9 @@ title: "${String(data.title).replace(/"/g, "'")}"
 
 # ${data.title}
 
-*Article ${n} of 5, Legal Operations Intelligence series. Display date ${data.date}. About ${words.toLocaleString()} words.*
+*Article ${n} of ${series.items.length}, ${series.label}. Display date ${data.date}. About ${words.toLocaleString()} words.*
 
-*This file is for review. Use Word's track changes and comments; the marked-up file reads straight back into the draft. The source of truth stays \`content-platform/articles/${slug}/draft.mdx\`.*
+*This file is for review. Use Word's track changes and comments; the marked-up file reads straight back into the draft. The source of truth stays \`${file}\`.*
 
 ![Hero](${heroPng.replace(/\\/g, "/")})
 
