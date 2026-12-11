@@ -168,6 +168,8 @@ The cohort kernel (task 041) keeps its schedule handling (launch months, overrid
 
 These are v4's formulas exactly. `network()` and the BP-01 plan engine pass them, so v4 output is unchanged. They are also the parity check (task 074): v5 code paths, given legacy providers, equal v4.
 
+**One kernel** (task 074): `providerKernel` in `src/lib/scenario/commercial/kernel.ts` is the only cohort loop. The investor-v4 `kernel()` now builds legacy providers per cohort and delegates to it, so `network()`, `cohortMonths()` and the BP-01 plan engine run on the same loop. Their output is unchanged, verified by the 6,000-scenario guard in `cohort.test.ts`, the private v07 parity suite and the BP-01 reference tests. `legacyEquivalentTerms` builds v5 terms that reproduce a v4 scenario: the decline becomes a negative explicit escalation. It is used for parity checks only.
+
 **Cost provider details** (task 073):
 - **Resource floor:** compared with the total planned annual cost of the live lines. The shortfall is reported in `assurance` and follows the ramp like the planned lines.
 - **Assurance cost:** added in full each live month, not scaled by the ramp, as in the script's proxy.

@@ -100,3 +100,34 @@ export function fundingFromInvestor(a: InvestorV5Inputs): FundingTerms {
     openingCash: a.openingCash,
   };
 }
+
+/**
+ * Legacy-equivalent v5 terms for a v4 scenario, for parity checks only (FR-70):
+ * the relative basis at the v4 discount, the v4 fee decline as a negative
+ * explicit escalation, and one cost line at the v4 margin with the v4 cost
+ * decline. Saved scenarios convert by contract C4 instead, which drops the decline.
+ */
+export function legacyEquivalentTerms(a: {
+  transferable: number;
+  discount: number;
+  feeDecline: number;
+  initialMargin: number;
+  costDecline: number;
+  deliveryFloor: number;
+  collectionLag: number;
+}): CommercialTerms {
+  const fee = relativeFee(a.transferable, -a.discount);
+  return {
+    basis: "relative",
+    comparableBaseline: a.transferable,
+    priceAdjustment: -a.discount,
+    feeEscalation: -a.feeDecline,
+    components: [{ id: "base", kind: "base", annual: fee, billing: "sameMonth" }],
+    costLines: [
+      { id: "delivery", label: "Delivery", classification: "personnel", driver: "activation", annual: fee * (1 - a.initialMargin / 100), annualChange: -a.costDecline },
+    ],
+    floors: { deliveryFloor: a.deliveryFloor, resourceFloor: 0, assuranceCost: 0, readinessLag: 0, retirementLag: 0 },
+    collectionLag: a.collectionLag,
+    avoidedInvestment: 0,
+  };
+}
