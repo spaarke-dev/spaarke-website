@@ -21,6 +21,7 @@ import { ReadTracker } from "@/components/investor/ReadTracker";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { hasOpportunity, hasStrategy, parseHighlights, parseOpportunity, parseThesisBriefDoc, type BriefIcon, type Opportunity, type PitchLink } from "@/lib/engagement/pitch";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
+import { formatRevenueK, type PlanSeries } from "@/lib/engagement/plan-series";
 
 /**
  * The investor workspace's sections (Engagement Method FR-20 to FR-22). Each
@@ -381,6 +382,107 @@ function EnterpriseDiagram() {
   );
 }
 
+const YEARS = ["Y1", "Y2", "Y3", "Y4", "Y5"];
+const PLAN_BLUE = "#3557c4";
+
+/**
+ * Annual revenue, Y1 to Y5, as labeled bars (Ralph, 2026-12-11). The labels
+ * carry the values, so there is no axis; the list beside it is the screen
+ * reader's version.
+ */
+function RevenueBars({ revenueK }: { revenueK: number[] }) {
+  const max = Math.max(...revenueK, 1);
+  return (
+    <div className="mt-4">
+      <ul className="sr-only">
+        {revenueK.map((k, i) => (
+          <li key={i}>{`Year ${i + 1}: ${formatRevenueK(k)}`}</li>
+        ))}
+      </ul>
+      <div aria-hidden="true">
+        <div className="flex h-[132px] items-end gap-2 border-b border-black/15 sm:gap-3">
+          {revenueK.map((k, i) => (
+            <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+              <span className="mb-1 text-[12px] font-semibold whitespace-nowrap tabular-nums sm:text-[13px]">{formatRevenueK(k)}</span>
+              <span className="block w-full max-w-[72px] rounded-t" style={{ height: `${Math.max(2, (Math.max(0, k) / max) * 100)}px`, background: PLAN_BLUE }} />
+            </div>
+          ))}
+        </div>
+        <div className="text-fg-mid mt-1.5 flex gap-2 text-[13px] sm:gap-3">
+          {YEARS.map((y) => (
+            <span key={y} className="flex-1 text-center">
+              {y}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// One blue per year, Y1 darkest (Ralph's drawing, 2026-12-11).
+const YEAR_SHADES = ["#1e3a8a", "#3557c4", "#5079d6", "#7d9be3", "#b3c5f1"];
+
+/** A near-square cluster for n squares: rows grow with the count, so the clusters step up year by year. */
+function clusterShape(n: number): { rows: number; cols: number } {
+  const rows = n <= 2 ? 1 : Math.max(1, Math.round(Math.sqrt(n / 1.6)));
+  return { rows, cols: Math.max(1, Math.ceil(n / rows)) };
+}
+
+/**
+ * Firm-MSO network growth (Ralph's drawing, 2026-12-11): for each year from
+ * Y1 to Y5, a cluster of squares for the Firm-MSOs live at its end, the count
+ * over it and the year under it, each year in its own blue. The squares size
+ * with the chart's own width (a container query), so the clusters fit from a
+ * phone to the full panel. A larger network groups Firm-MSOs per square and
+ * says so. The list beside it is the screen reader's version.
+ */
+function MemberGrowth({ live }: { live: number[] }) {
+  const max = Math.max(...live, 1);
+  const per = Math.max(1, Math.ceil(max / 60));
+  const shapes = live.map((n) => clusterShape(Math.ceil(Math.max(0, n) / per)));
+  // Width in squares: every cluster, the gaps inside them (a quarter square) and two squares between clusters.
+  const units = shapes.reduce((w, c) => w + c.cols + (c.cols - 1) * 0.25, 0) + (live.length - 1) * 2;
+  const size = `calc(100cqw / ${units.toFixed(2)})`;
+  return (
+    <div className="mt-6">
+      <ul className="sr-only">
+        {live.map((n, i) => (
+          <li key={i}>{`Year ${i + 1}: ${n} Firm-MSOs live`}</li>
+        ))}
+      </ul>
+      <div aria-hidden="true" className="@container">
+        <div className="flex items-end justify-between" style={{ ["--sq" as string]: size }}>
+          {live.map((n, i) => {
+            const count = Math.ceil(Math.max(0, n) / per);
+            const { rows, cols } = shapes[i];
+            // The short columns stand on the left (Ralph, 2026-12-11): the gaps lead the top row.
+            const gaps = rows * cols - count;
+            return (
+              <div key={i} className="flex flex-col items-center">
+                <span className="mb-[calc(var(--sq)*0.6)] text-[clamp(15px,4.2cqw,34px)] leading-none font-bold tabular-nums">{n}</span>
+                <span
+                  className="grid gap-[calc(var(--sq)*0.25)]"
+                  style={{ gridTemplateColumns: `repeat(${cols}, var(--sq))` }}
+                >
+                  {Array.from({ length: gaps }, (_, g) => (
+                    <span key={`gap-${g}`} className="block h-[var(--sq)] w-[var(--sq)]" />
+                  ))}
+                  {Array.from({ length: count }, (_, q) => (
+                    <span key={q} className="block h-[var(--sq)] w-[var(--sq)] rounded-[calc(var(--sq)*0.22)]" style={{ background: YEAR_SHADES[i] }} />
+                  ))}
+                </span>
+                <span className="text-fg-mid mt-[calc(var(--sq)*0.6)] text-[clamp(12px,2.6cqw,20px)] leading-none">{YEARS[i]}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {per > 1 && <p className="text-fg-mid mt-2 text-[12px]">One square is {per} Firm-MSOs.</p>}
+    </div>
+  );
+}
+
 const TILE = "min-w-0 rounded-2xl bg-white p-5";
 const CARD_LG = "flex min-w-0 flex-col rounded-2xl bg-white p-5 sm:p-6";
 const CARD_H = "text-fg-mid text-[14px] tracking-[0.04em] uppercase sm:text-[15px]";
@@ -399,7 +501,7 @@ const MORE = `${LINK_BLUE} mt-auto block border-t border-black/15 pt-4 text-[16p
  * asterisk and footnote. Nothing here is a default or an estimate. The links
  * open the lab's existing views on the published case.
  */
-export function OpportunitySection({ view, shown }: { view: InvestorView; shown: Shown }) {
+export function OpportunitySection({ view, shown, plan = null }: { view: InvestorView; shown: Shown; plan?: PlanSeries | null }) {
   const o = parseOpportunity(view.material.opportunity.text);
   if (!hasOpportunity(o)) return null;
   const lab = (v: string) => pitchHref({ kind: "lab", view: v }, shown);
@@ -430,14 +532,38 @@ export function OpportunitySection({ view, shown }: { view: InvestorView; shown:
               </div>
             )}
             {o.metrics.map((m) => (
-              <div key={m.label} className={TILE}>
+              // A chart drawn from the plan spans the panel, as in Ralph's drawing; the figure tiles stay side by side.
+              <div key={m.label} className={m.plan && plan ? `${TILE} @min-[600px]:col-span-2 sm:p-6` : TILE}>
                 <h3 className={CARD_H}>{m.label}</h3>
-                {m.status === "pending" ? (
+                {m.plan ? (
+                  plan ? (
+                    m.plan === "revenue" ? (
+                      <>
+                        <p className={FIGURE}>{formatRevenueK(plan.revenueK[4])}</p>
+                        <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption || "Year 5 annual revenue"}</p>
+                        <RevenueBars revenueK={plan.revenueK} />
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-3 text-[28px] leading-tight font-semibold tracking-tight sm:text-[36px]">{`From ${plan.live[0]} to ${plan.live[4]} `}
+                          <span className="whitespace-nowrap">Firm-MSOs</span>
+                        </p>
+                        {m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
+                        <MemberGrowth live={plan.live} />
+                      </>
+                    )
+                  ) : (
+                    <>
+                      <p className="text-fg-mid mt-3 text-[22px] leading-tight font-semibold">Pending financial plan</p>
+                      {m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
+                    </>
+                  )
+                ) : m.status === "pending" ? (
                   <p className="text-fg-mid mt-3 text-[22px] leading-tight font-semibold">Pending financial plan</p>
                 ) : (
                   <p className={FIGURE}>{m.value}</p>
                 )}
-                {m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
+                {!m.plan && m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
               </div>
             ))}
             {o.uses.length > 0 && (
@@ -481,6 +607,12 @@ export function OpportunitySection({ view, shown }: { view: InvestorView; shown:
               </div>
             )}
           </div>
+          {plan && o.metrics.some((m) => m.plan) && (
+            <p className="text-fg-mid mt-4 text-[14px] leading-relaxed sm:text-[15px]">
+              Annual revenue and Firm-MSOs live at each year end, from the standard plan in the Scenario Lab
+              {plan.status === "reconciled" ? "" : ", illustrative"}. Not a forecast.
+            </p>
+          )}
           {o.note && <p className="text-fg-mid mt-4 text-[14px] leading-relaxed sm:text-[15px]">{o.note}</p>}
         </div>
       )}
