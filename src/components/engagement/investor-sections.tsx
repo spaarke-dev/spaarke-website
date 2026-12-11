@@ -94,17 +94,19 @@ export function pitchHref(link: PitchLink, shown: Shown): string | null {
   return shown.lab && (INVESTOR_VIEW_IDS as readonly string[]).includes(link.view) ? `${INVESTOR_ROUTES.lab}?view=${link.view}` : deck;
 }
 
-const PANEL = "@container rounded-3xl bg-black/[0.035] p-4 sm:p-6";
-const FOOT_LINK =
-  "inline-flex min-h-11 items-center gap-1.5 text-[17px] font-semibold text-[#2f4bc0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]";
+const PANEL = "@container rounded-3xl bg-black/[0.04] p-4 sm:p-6";
+// Ralph's visuals (2026-12-10): a plain blue eyebrow, semibold sans headings, gray body text.
+const PANEL_EYEBROW = "text-[14px] tracking-[0.02em] text-[#2f4bc0] uppercase sm:text-[15px]";
+const LINK_BLUE =
+  "font-medium text-[#2f4bc0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]";
 
 /**
- * The Investment Opportunity (Ralph's directive, 2026-12-10): a heading, a
- * line under it, and the approved points as a 2 x 3 grid of cards, each
- * linking to where the point is made in full. Two columns when the content
- * pane is 600px or wider (a container query, so the Ask Spaarke pane counts),
- * one below; the reading order is the material's order either way. Text and
- * figures come from the approved Thesis TL;DR material.
+ * The Investment Opportunity (Ralph's directive and visual, 2026-12-10): a
+ * heading, a line under it, and the approved points as a 2 x 3 grid of cards,
+ * each linking to where the point is made in full. Two columns when the
+ * content pane is 600px or wider (a container query, so the Ask Spaarke pane
+ * counts), one below; the reading order is the material's order either way.
+ * Text and figures come from the approved Thesis TL;DR material.
  */
 export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown: Shown }) {
   const brief = parseThesisBriefDoc(view.material.thesis_brief.text);
@@ -115,20 +117,20 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
       <div className={PANEL}>
         {brief.heading ? (
           <>
-            <p className={EYEBROW}>The investment opportunity</p>
-            <h2 id="tldr-h" className="font-display mt-3 text-[24px] leading-tight font-medium tracking-tight sm:text-[30px]">
+            <p className={PANEL_EYEBROW}>The investment opportunity</p>
+            <h2 id="tldr-h" className="mt-3 text-[24px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[32px]">
               {brief.heading}
             </h2>
           </>
         ) : (
-          <h2 id="tldr-h" className={EYEBROW}>
+          <h2 id="tldr-h" className={PANEL_EYEBROW}>
             The investment opportunity
           </h2>
         )}
-        {brief.intro && <p className="text-fg-mid mt-3 text-[16px] leading-relaxed">{brief.intro}</p>}
+        {brief.intro && <p className="text-fg-mid mt-3 text-[16px] leading-relaxed sm:text-[17px]">{brief.intro}</p>}
         {/* Reading the points counts as reading the overview (investor raise FR-08). */}
         <ReadTracker>
-          <ul className="mt-5 grid gap-3.5 @min-[600px]:grid-cols-2">
+          <ul className="mt-5 grid gap-4 @min-[600px]:grid-cols-2">
             {brief.points.map((p, i) => {
               const href = pitchHref(p.link ?? DEFAULT_LINKS[p.icon], shown);
               return (
@@ -139,7 +141,7 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 24 24"
-                    className="h-8 w-8 text-[#2f4bc0]"
+                    className="h-9 w-9 text-[#2f4bc0]"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.7"
@@ -148,7 +150,7 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
                   >
                     <path d={BRIEF_ICON_PATHS[p.icon]} />
                   </svg>
-                  <h3 className="mt-4 text-[19px] leading-snug font-semibold sm:text-[20px]">
+                  <h3 className="mt-4 text-[20px] leading-snug font-semibold sm:text-[24px]">
                     {href ? (
                       // The whole card is the link's target area; the heading is its name.
                       <a href={href} className="after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none">
@@ -158,16 +160,16 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
                       p.headline
                     )}
                   </h3>
-                  {p.text && <p className="text-fg-mid mt-2 text-[15px] leading-relaxed sm:text-[16px]">{p.text}</p>}
+                  {p.text && <p className="text-fg-mid mt-2.5 text-[16px] leading-relaxed sm:text-[17px]">{p.text}</p>}
                 </li>
               );
             })}
           </ul>
         </ReadTracker>
         {((brief.footer && footerHref) || shown.chat) && (
-          <div className="border-line mt-6 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-black/15 pt-5">
             {brief.footer && footerHref ? (
-              <a href={footerHref} className={FOOT_LINK}>
+              <a href={footerHref} className={`${LINK_BLUE} inline-flex min-h-11 items-center gap-1.5 text-[20px] sm:text-[24px]`}>
                 {brief.footer.label} <span aria-hidden="true">→</span>
               </a>
             ) : (
@@ -258,13 +260,13 @@ export function PitchDeckSection({ view }: { view: InvestorView }) {
   );
 }
 
-// The capital deployment chart's hues: the validated categorical order (dataviz reference palette, light), never cycled.
-// Restrained, after Ralph’s mockup; validated (lightness, chroma, CVD and normal-vision separation pass; the legend carries the labels).
-const SLICE_COLORS = ["#3f63d8", "#109c82", "#d69400", "#9b74e0", "#e06c8c", "#5f8f1a"];
+// The capital deployment chart's hues, after Ralph's visual (2026-12-10): a restrained gray, blue and gold set.
+// The table under the chart carries every label, share and amount, so color is never the only key.
+const SLICE_COLORS = ["#8b949c", "#3557c4", "#c49340", "#8fa8e8", "#b9c4d6", "#5f6b7a"];
 
 /**
- * A donut of capital deployment, with a 2px surface gap between slices and
- * the raise in the middle; the table under it carries the labels, shares and,
+ * A donut of capital deployment, with a white gap between slices and the
+ * raise in the middle; the table under it carries the labels, shares and,
  * where the material gives them, amounts.
  */
 function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: string }) {
@@ -276,7 +278,7 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
   const amounts = uses.some((u) => u.amount);
   return (
     <>
-      <div className="relative mx-auto mt-5 h-[180px] w-[180px] shrink-0">
+      <div className="relative mx-auto mt-6 aspect-square w-full max-w-[300px] shrink-0">
         <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
           {uses.map((u, i) => (
             <circle
@@ -286,8 +288,8 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
               r={R}
               fill="none"
               stroke={SLICE_COLORS[i]}
-              strokeWidth="16"
-              strokeDasharray={`${Math.max(0, lens[i] - 1.2)} ${C}`}
+              strokeWidth="18"
+              strokeDasharray={`${Math.max(0, lens[i] - 0.8)} ${C}`}
               strokeDashoffset={-starts[i]}
             >
               <title>{`${u.label}: ${u.pct}%${u.amount ? `, ${u.amount}` : ""}`}</title>
@@ -296,13 +298,13 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
         </svg>
         {center && (
           <div aria-hidden="true" className="absolute inset-0 grid place-content-center text-center">
-            <p className="text-[24px] leading-none font-semibold tabular-nums">{center}</p>
-            <p className="text-fg-mid mx-auto mt-1.5 max-w-[84px] text-center text-[11px] leading-tight">Pursued Seed Funding</p>
+            <p className="text-[30px] leading-none font-bold tabular-nums sm:text-[36px]">{center}</p>
+            <p className="text-fg-mid mx-auto mt-2 max-w-[120px] text-center text-[14px] leading-tight sm:text-[15px]">Pursued Seed Funding</p>
           </div>
         )}
       </div>
       {/* The chart's data as a table: the screen reader's version and the legend in one. */}
-      <table className="mt-5 w-full text-[15px]">
+      <table className="mt-6 w-full text-[16px] sm:text-[17px]">
         <caption className="sr-only">Capital deployment{center ? ` of ${center}` : ""}</caption>
         <thead className="sr-only">
           <tr>
@@ -314,14 +316,14 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
         <tbody>
           {uses.map((u, i) => (
             <tr key={u.label}>
-              <th scope="row" className="py-1.5 text-left font-normal">
-                <span className="flex items-baseline gap-3">
-                  <span aria-hidden="true" className="h-3 w-3 shrink-0 translate-y-[1px] rounded-full" style={{ background: SLICE_COLORS[i] }} />
+              <th scope="row" className="py-2 text-left font-normal">
+                <span className="flex items-center gap-3">
+                  <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: SLICE_COLORS[i] }} />
                   <span className="min-w-0">{u.label}</span>
                 </span>
               </th>
-              {amounts && <td className="text-fg-mid py-1.5 pl-3 text-right tabular-nums">{u.amount ?? ""}</td>}
-              <td className="w-12 py-1.5 pl-3 text-right font-semibold tabular-nums">{u.pct}%</td>
+              {amounts && <td className="text-fg-mid py-2 pl-3 text-right tabular-nums">{u.amount ?? ""}</td>}
+              <td className="w-14 py-2 pl-3 text-right tabular-nums">{u.pct}%</td>
             </tr>
           ))}
         </tbody>
@@ -330,74 +332,66 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
   );
 }
 
-const BOX = "rounded-lg px-1 py-2 text-center leading-tight @min-[340px]:px-2";
+const BOX = "rounded-md px-1 py-2 text-center leading-tight @min-[340px]:px-2";
 
 /**
- * Build once, monetize across the network: proprietary technology over three
- * Spaarke-owned Firm-MSOs, each with its own management and P&L, converging
- * to consolidated group economics. The dashed line is the ownership boundary;
- * member law firms sit outside it. Conceptual: three boxes, not the count.
+ * Build once, monetize across the network (Ralph's visual, 2026-12-10):
+ * proprietary technology branching to three Spaarke-owned Firm-MSOs, each
+ * with its own P&L, converging to consolidated group economics. Three boxes
+ * for illustration, not the count.
  */
 function EnterpriseDiagram() {
   const msos = [1, 2, 3];
   return (
-    <figure className="@container mt-5" aria-labelledby="enterprise-cap">
-      <div className="rounded-xl border border-dashed border-[#2f4bc0]/60 p-2 pt-0 @min-[340px]:p-3 @min-[340px]:pt-0">
-        <p className="-mx-0.5 -translate-y-1/2">
-          <span className="bg-white px-1.5 text-[11px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Spaarke group</span>
-        </p>
-        <div className={`${BOX} bg-[#3557c4] py-2.5 text-white`}>
-          <p className="text-[15px] font-semibold">Proprietary technology</p>
-          <p className="mt-0.5 text-[12px] text-white/85">Legal Operations Intelligence · AI · Center of Excellence</p>
-        </div>
-        {/* Branch: one stem from the technology to the three Firm-MSOs. */}
-        <svg aria-hidden="true" viewBox="0 0 300 20" preserveAspectRatio="none" className="block h-4 w-full text-black/35">
-          <path d="M150 0V10M50 10H250M50 10V20M150 10V20M250 10V20" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <ul className="grid grid-cols-3 gap-1.5 @min-[340px]:gap-2">
-          {msos.map((n) => (
-            <li key={n} className={`${BOX} border border-[#9fb3ee] bg-[#eef2fd]`}>
-              <p className="text-[12px] font-semibold whitespace-nowrap @min-[340px]:text-[13px]">Firm-MSO {n}</p>
-              <p className="text-fg-mid mt-0.5 text-[11px]">Own P&amp;L</p>
-            </li>
-          ))}
-        </ul>
-        {/* Converge: the three P&Ls roll up into the group. */}
-        <svg aria-hidden="true" viewBox="0 0 300 20" preserveAspectRatio="none" className="block h-4 w-full text-black/35">
-          <path d="M50 0V10M150 0V10M250 0V10M50 10H250M150 10V20" fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className={`${BOX} bg-[#111] py-2.5 text-white`}>
-          <p className="text-[15px] font-semibold">Consolidated group economics</p>
-          <p className="mt-0.5 text-[12px] text-white/80">Recurring external revenue · Operating leverage</p>
-        </div>
+    <figure className="@container mx-auto mt-6 w-full max-w-[480px]">
+      <div className={`${BOX} bg-[#3557c4] py-3 text-white`}>
+        <p className="text-[16px] font-bold @min-[340px]:text-[18px]">Proprietary technology</p>
+        <p className="mt-0.5 text-[13px] text-white/90 @min-[340px]:text-[14px]">LOI · AI · Center of Excellence</p>
       </div>
-      <div className="mt-2.5 rounded-xl border border-black/15 bg-[#f6f6f4] px-3 py-2.5 text-center">
-        <p className="text-[13px] font-semibold">Member law firms, outside the group</p>
-        <p className="text-fg-mid mt-0.5 text-[12px] leading-snug">Lawyer-owned, with professional control retained. Each works with its Firm-MSO.</p>
+      {/* Branch: one stem from the technology to the three Firm-MSOs. */}
+      <svg aria-hidden="true" viewBox="0 0 300 30" preserveAspectRatio="none" className="block h-7 w-full text-[#8b949c]">
+        <path d="M150 0V14M50 14H250M50 14V30M150 14V30M250 14V30" fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <ul className="grid grid-cols-3 gap-2 @min-[340px]:gap-3">
+        {msos.map((n) => (
+          <li key={n} className={`${BOX} border border-[#9fb3ee] bg-[#e8edfb]`}>
+            <p className="text-[12px] font-bold whitespace-nowrap @min-[340px]:text-[14px]">Firm-MSO {n}</p>
+            <p className="text-fg-mid mt-0.5 text-[12px] @min-[340px]:text-[13px]">Own P&amp;L</p>
+          </li>
+        ))}
+      </ul>
+      {/* Converge: the three P&Ls roll up into the group. */}
+      <svg aria-hidden="true" viewBox="0 0 300 30" preserveAspectRatio="none" className="block h-7 w-full text-[#8b949c]">
+        <path d="M50 0V16M150 0V30M250 0V16M50 16H250" fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <div className={`${BOX} bg-[#111] py-3 text-white`}>
+        <p className="text-[16px] font-bold @min-[340px]:text-[18px]">Consolidated group economics</p>
+        <p className="mt-0.5 text-[13px] text-white/85 @min-[340px]:text-[14px]">Recurring revenue · Operating leverage</p>
       </div>
-      <figcaption id="enterprise-cap" className="text-fg-mid mt-2 text-[12px]">
-        Each Firm-MSO has its own management and P&amp;L. Conceptual structure, not the number of Firm-MSOs; the dashed line marks what Spaarke owns.
+      <figcaption className="sr-only">
+        Proprietary technology supports three illustrative Spaarke-owned Firm-MSOs, each with its own P&amp;L, which roll up into consolidated group economics.
       </figcaption>
     </figure>
   );
 }
 
-const CARD_SM = "border-line min-w-0 rounded-2xl border bg-white p-5";
-const CARD_LG = "border-line flex min-w-0 flex-col rounded-2xl border bg-white p-5 sm:p-6";
-const CARD_H = "text-fg-mid text-[12px] font-semibold tracking-[0.08em] uppercase";
-const CARD_TITLE = "mt-3 text-[20px] leading-snug font-semibold";
-const FIGURE = "font-display mt-2 text-[34px] leading-none font-medium tracking-tight tabular-nums sm:text-[38px]";
-const MORE = "mt-auto border-line block border-t pt-4 text-[15px] font-semibold text-[#2f4bc0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]";
-const STATUS_PILL = "shrink-0 rounded-full border border-[#b78a1e]/50 bg-[#fdf6e3] px-2 py-0.5 text-[11px] font-semibold tracking-[0.04em] text-[#6b4f0a] uppercase";
+const TILE = "min-w-0 rounded-2xl bg-white p-5";
+const CARD_LG = "flex min-w-0 flex-col rounded-2xl bg-white p-5 sm:p-6";
+const CARD_H = "text-fg-mid text-[14px] tracking-[0.04em] uppercase sm:text-[15px]";
+const CARD_TITLE = "mt-4 text-[20px] leading-snug font-semibold sm:text-[22px]";
+const FIGURE = "mt-3 text-[30px] leading-none font-semibold tracking-tight tabular-nums sm:text-[34px]";
+const TILE_CAPTION = "mt-3 text-[15px] sm:text-[16px]";
+const MORE = `${LINK_BLUE} mt-auto block border-t border-black/15 pt-4 text-[16px] sm:text-[17px]`;
 
 /**
- * At a glance (Ralph's directive, 2026-12-10), from the approved
- * `opportunity` material: the round (the one dark tile) and three figure
- * tiles, the capitalization strategy, then Capital deployment and Enterprise
- * value creation. Two columns whenever the content pane is 600px or wider,
- * one below. A figure the material marks illustrative carries the label, and
- * a pending one says so instead of a number; nothing here is a default or an
- * estimate. The links open the lab's existing views on the published case.
+ * At a glance and The capitalization strategy (Ralph's directive and visuals,
+ * 2026-12-10), from the approved `opportunity` material: the round (the one
+ * dark tile) and three figure tiles, Capital deployment and Enterprise value
+ * creation, the footnote, then the strategy as its own panel. Two columns
+ * whenever the content pane is 600px or wider, one below. A pending figure
+ * says so instead of a number; an illustrative one carries the material's
+ * asterisk and footnote. Nothing here is a default or an estimate. The links
+ * open the lab's existing views on the published case.
  */
 export function OpportunitySection({ view, shown }: { view: InvestorView; shown: Shown }) {
   const o = parseOpportunity(view.material.opportunity.text);
@@ -407,105 +401,106 @@ export function OpportunitySection({ view, shown }: { view: InvestorView; shown:
   const enterprise = shown.lab ? lab("scale") : null;
   const sustainability = shown.lab ? lab("network") : null;
   const s = o.strategy;
+  const glance = Boolean(o.raise || o.round || o.metrics.length || o.uses.length || o.values.length || o.goals.length);
   return (
     <section id="opportunity" aria-labelledby="opportunity-h" className={SECTION}>
-      <div className={PANEL}>
-        <h2 id="opportunity-h" className={H2}>
-          At a glance
-        </h2>
-        {o.lead && <p className="text-fg-mid mt-1.5 text-[16px]">{o.lead}</p>}
-        <div className="mt-5 grid gap-3.5 @min-[600px]:grid-cols-2">
-          {(o.raise || o.round) && (
-            <div className="min-w-0 rounded-2xl bg-[#111] p-5 text-white">
-              <h3 className="text-[12px] font-semibold tracking-[0.08em] text-white/70 uppercase">{o.raiseLabel ?? "The round"}</h3>
-              {o.raise && <p className={FIGURE}>{o.raise}</p>}
-              {o.round && <p className="mt-2 text-[14px] text-white/75">{o.round}</p>}
-            </div>
-          )}
-          {o.metrics.map((m) => (
-            <div key={m.label} className={CARD_SM}>
-              <div className="flex items-start justify-between gap-2">
-                <h3 className={CARD_H}>{m.label}</h3>
-                {m.status === "illustrative" && <span className={STATUS_PILL}>Illustrative</span>}
+      {/* The visual has no visible heading over the tiles; the section keeps one for screen readers. */}
+      <h2 id="opportunity-h" className="sr-only">
+        At a glance
+      </h2>
+      {glance && (
+        <div className={PANEL}>
+          {o.lead && <p className="text-fg-mid mb-4 text-[16px]">{o.lead}</p>}
+          <div className="grid gap-3.5 @min-[600px]:grid-cols-2">
+            {(o.raise || o.round) && (
+              <div className="min-w-0 rounded-2xl bg-[#111] p-5 text-white">
+                <h3 className="text-[14px] tracking-[0.04em] text-white/85 uppercase sm:text-[15px]">{o.raiseLabel ?? "The round"}</h3>
+                {o.raise && <p className={FIGURE}>{o.raise}</p>}
+                {o.round && <p className={`${TILE_CAPTION} text-white/80`}>{o.round}</p>}
               </div>
-              {m.status === "pending" ? (
-                <p className="font-display text-fg-mid mt-3 text-[22px] leading-tight font-medium">Pending financial plan</p>
-              ) : (
-                <p className={FIGURE}>{m.value}</p>
-              )}
-              {m.caption && <p className="text-fg-mid mt-2 text-[14px]">{m.caption}</p>}
-            </div>
-          ))}
-          {hasStrategy(o) && (
-            <div className={`${CARD_LG} @min-[600px]:col-span-2`}>
-              <h3 className={EYEBROW}>The capitalization strategy</h3>
-              {s.title && <p className={CARD_TITLE}>{s.title}</p>}
-              {s.text && <p className="text-fg-mid mt-2 max-w-3xl text-[16px] leading-relaxed">{s.text}</p>}
-              {s.phases.length > 0 && (
-                <ol className="border-line mt-5 grid gap-5 border-t pt-5 @min-[600px]:grid-cols-3">
-                  {s.phases.map((p) => (
-                    <li key={p.name} className="min-w-0">
-                      <p className="text-[16px] font-semibold text-[#2f4bc0]">{p.name}</p>
-                      {p.text && <p className="text-fg-mid mt-1.5 text-[15px] leading-relaxed">{p.text}</p>}
-                    </li>
-                  ))}
-                </ol>
-              )}
-              {(sustainability || s.note) && (
-                <div className="border-line mt-5 border-t pt-4">
-                  {sustainability && (
-                    <a href={sustainability} className="text-[15px] font-semibold text-[#2f4bc0] underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]">
-                      Explore the path to financial sustainability <span aria-hidden="true">→</span>
+            )}
+            {o.metrics.map((m) => (
+              <div key={m.label} className={TILE}>
+                <h3 className={CARD_H}>{m.label}</h3>
+                {m.status === "pending" ? (
+                  <p className="text-fg-mid mt-3 text-[22px] leading-tight font-semibold">Pending financial plan</p>
+                ) : (
+                  <p className={FIGURE}>{m.value}</p>
+                )}
+                {m.caption && <p className={`${TILE_CAPTION} text-fg-mid`}>{m.caption}</p>}
+              </div>
+            ))}
+            {o.uses.length > 0 && (
+              <div className={CARD_LG}>
+                <h3 className={CARD_H}>Capital deployment</h3>
+                {o.usesTitle && <p className={CARD_TITLE}>{o.usesTitle}</p>}
+                <UseOfFunds uses={o.uses} center={o.raise} />
+                {o.usesNote && <p className="text-fg-mid mt-3 text-[15px] leading-relaxed sm:text-[16px]">{o.usesNote}</p>}
+                <div className="mt-6 flex flex-1 flex-col">
+                  {funding && (
+                    <a href={funding} className={MORE}>
+                      Explore capital deployment <span aria-hidden="true">→</span>
                     </a>
                   )}
-                  {s.note && <p className={`text-fg-mid text-[14px] ${sustainability ? "mt-2" : ""}`}>{s.note}</p>}
                 </div>
+              </div>
+            )}
+            {(o.values.length > 0 || o.goals.length > 0) && (
+              <div className={CARD_LG}>
+                <h3 className={CARD_H}>{o.values.length ? "Enterprise value creation" : "Two-year goals"}</h3>
+                {o.values.length > 0 && o.valuesTitle && <p className={CARD_TITLE}>{o.valuesTitle}</p>}
+                {o.values.length > 0 && <EnterpriseDiagram />}
+                <ul className="mt-6 grid gap-4">
+                  {(o.values.length ? o.values : o.goals.map((g) => ({ headline: g.when || g.what, text: g.when ? g.what : "" }))).map((v, i) => (
+                    <li key={i} className="grid grid-cols-[1.25rem_1fr] gap-x-2">
+                      <span aria-hidden="true" className="text-[18px] leading-snug text-[#2f4bc0]">+</span>
+                      <div className="min-w-0">
+                        <p className="text-[16px] leading-snug font-medium sm:text-[17px]">{v.headline}</p>
+                        {v.text && <p className="text-fg-mid mt-1 text-[14px] leading-snug sm:text-[15px]">{v.text}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-6 flex flex-1 flex-col">
+                  {enterprise && (
+                    <a href={enterprise} className={MORE}>
+                      Explore enterprise economics <span aria-hidden="true">→</span>
+                    </a>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          {o.note && <p className="text-fg-mid mt-4 text-[14px] leading-relaxed sm:text-[15px]">{o.note}</p>}
+        </div>
+      )}
+      {hasStrategy(o) && (
+        <div className={`${PANEL} ${glance ? "mt-6" : ""}`}>
+          <h3 className={PANEL_EYEBROW}>The capitalization strategy</h3>
+          {s.title && <p className="mt-3 text-[21px] leading-snug font-semibold sm:text-[24px]">{s.title}</p>}
+          {s.text && <p className="text-fg-mid mt-3 text-[16px] leading-relaxed sm:text-[18px]">{s.text}</p>}
+          {s.phases.length > 0 && (
+            <ol className="mt-5 grid gap-5 border-t border-black/15 pt-5 @min-[600px]:grid-cols-3">
+              {s.phases.map((p) => (
+                <li key={p.name} className="min-w-0">
+                  <p className="text-[17px] font-semibold text-[#2f4bc0] sm:text-[18px]">{p.name}</p>
+                  {p.text && <p className="text-fg-mid mt-2 text-[15px] leading-relaxed sm:text-[16px]">{p.text}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+          {(sustainability || s.note) && (
+            <div className="mt-5 border-t border-black/15 pt-4">
+              {sustainability && (
+                <a href={sustainability} className={`${LINK_BLUE} text-[16px] font-semibold sm:text-[17px]`}>
+                  Explore the path to financial sustainability <span aria-hidden="true">→</span>
+                </a>
               )}
-            </div>
-          )}
-          {o.uses.length > 0 && (
-            <div className={CARD_LG}>
-              <h3 className={CARD_H}>Capital deployment</h3>
-              {o.usesTitle && <p className={CARD_TITLE}>{o.usesTitle}</p>}
-              <UseOfFunds uses={o.uses} center={o.raise} />
-              {o.usesNote && <p className="text-fg-mid mt-4 text-[14px] leading-relaxed">{o.usesNote}</p>}
-              <div className="mt-6 flex flex-1 flex-col">
-                {funding && (
-                  <a href={funding} className={MORE}>
-                    Explore capital deployment <span aria-hidden="true">→</span>
-                  </a>
-                )}
-              </div>
-            </div>
-          )}
-          {(o.values.length > 0 || o.goals.length > 0) && (
-            <div className={CARD_LG}>
-              <h3 className={CARD_H}>{o.values.length ? "Enterprise value creation" : "Two-year goals"}</h3>
-              {o.values.length > 0 && o.valuesTitle && <p className={CARD_TITLE}>{o.valuesTitle}</p>}
-              {o.values.length > 0 && <EnterpriseDiagram />}
-              <ul className="mt-5 grid gap-3">
-                {(o.values.length ? o.values : o.goals.map((g) => ({ headline: g.when || g.what, text: g.when ? g.what : "" }))).map((v, i) => (
-                  <li key={i} className="grid grid-cols-[1rem_1fr] gap-x-2">
-                    <span aria-hidden="true" className="text-[16px] leading-snug font-semibold text-[#2f4bc0]">+</span>
-                    <div className="min-w-0">
-                      <p className="text-[15px] leading-snug font-semibold">{v.headline}</p>
-                      {v.text && <p className="text-fg-mid mt-0.5 text-[14px] leading-snug">{v.text}</p>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-6 flex flex-1 flex-col">
-                {enterprise && (
-                  <a href={enterprise} className={MORE}>
-                    Explore enterprise economics <span aria-hidden="true">→</span>
-                  </a>
-                )}
-              </div>
+              {s.note && <p className={`text-fg-mid text-[15px] sm:text-[16px] ${sustainability ? "mt-2" : ""}`}>{s.note}</p>}
             </div>
           )}
         </div>
-        {o.note && <p className="text-fg-mid mt-4 text-[13px] leading-relaxed">{o.note}</p>}
-      </div>
+      )}
     </section>
   );
 }
