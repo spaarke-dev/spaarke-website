@@ -63,7 +63,7 @@ next-env.d.ts
 *.lnk
 
 # Word exports for content review (scripts/export-drafts-to-docx.mjs)
-review/
+/review/
 
 # generated at build time by scripts/build-corpus-manifest.mjs
 src/generated/

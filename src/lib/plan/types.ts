@@ -569,6 +569,12 @@ export type PlanRecord = {
   submittedAt?: string;
   approvedBy?: string;
   approvedAt?: string;
+  /** Who returned the version to draft, and why (task 059). */
+  rejectedBy?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
+  /** The corrective plan for a funding shortfall, written when the version was submitted. */
+  correctivePlan?: string;
   /** Storage ETag, for optimistic concurrency. */
   etag?: string;
   /** Reserved for actual-versus-budget; always absent in BP-01. */

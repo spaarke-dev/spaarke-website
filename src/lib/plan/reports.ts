@@ -304,6 +304,8 @@ const BUILDERS: Record<ReportId, (set: PlanResultSet) => ReportTable[]> = {
           ["Last saved", `${p.updatedAt} by ${p.updatedBy}`],
           ["Submitted", p.submittedAt ? `${p.submittedAt} by ${p.submittedBy}` : "Not submitted"],
           ["Approved", p.approvedAt ? `${p.approvedAt} by ${p.approvedBy}` : "Not approved"],
+          ...(p.rejectedBy ? [["Returned", `${p.rejectedAt} by ${p.rejectedBy}`] as Cell[], ["Reason given", p.rejectionReason ?? ""] as Cell[]] : []),
+          ...(p.correctivePlan ? [["Corrective plan", p.correctivePlan] as Cell[]] : []),
           ["Failing checks", failing],
         ],
       },

@@ -16,6 +16,7 @@ import { StatementsView } from "./statements/StatementsView";
 import { FundingView } from "./funding/FundingView";
 import { CompareView } from "./compare/CompareView";
 import { ExportPanel } from "./reports/ExportPanel";
+import { ReviewView } from "./review/ReviewView";
 
 /**
  * The Business Planning Lab (BP-01 FR-61, U1): header, scenario, view tabs
@@ -48,7 +49,6 @@ const VIEWS = [
 type ViewId = (typeof VIEWS)[number]["id"];
 
 const STATUS: Record<PlanStatus, string> = { draft: "Draft", "under-review": "Under review", approved: "Approved", superseded: "Superseded" };
-const LATER = "Coming in a later release";
 
 export function PlanLab({
   record,
@@ -166,8 +166,17 @@ export function PlanLab({
             <button type="button" className={action} disabled={!dirty || saving || record.locked} onClick={save} title={record.locked ? "The reference is locked. Start a plan from it to edit." : undefined}>
               {saving ? "Saving…" : "Save draft"}
             </button>
-            <button type="button" className={action} disabled title={LATER}>
-              Submit for review
+            <button
+              type="button"
+              className={action}
+              disabled={record.locked}
+              title={record.locked ? "The locked reference is never submitted or approved." : undefined}
+              onClick={() => {
+                setPanel(null);
+                setView("review");
+              }}
+            >
+              {record.status === "draft" ? "Submit for review" : "Review"}
             </button>
             <button type="button" className={action} aria-pressed={panel === "export"} onClick={() => setPanel((p) => (p === "export" ? null : "export"))}>
               Export
@@ -235,6 +244,8 @@ export function PlanLab({
           <AssumptionsView inputs={inputs} onChange={edit} context={editContext} />
         ) : view === "funding" ? (
           <FundingView inputs={inputs} result={failure && isServer ? null : computed.view} error={failure && isServer ? failure : computed.error} scenario={scenario?.kind === "base" ? undefined : scenario} context={editContext} onChange={edit} />
+        ) : view === "review" ? (
+          <ReviewView planId={record.planId} version={record.version} dirty={dirty} scenarioId={scenario && scenario.kind !== "base" ? scenario.id : null} />
         ) : view === "operating" ? (
           <OperatingView inputs={inputs} scenario={scenario?.kind === "base" ? undefined : scenario} context={editContext} onChange={edit} />
         ) : failure && isServer ? (

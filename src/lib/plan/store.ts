@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import type { TableTransactionEntityResponse } from "@azure/data-tables";
+import type { TableTransactionEntityResponse, TransactionAction } from "@azure/data-tables";
 import { audit } from "@/lib/market/audit";
+import { cleanNote, reviewAuditFields, type ReviewAction } from "./approval";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { packJson, unpackJson } from "@/lib/scenario/store";
 import { inputHash } from "./hash";
@@ -16,8 +17,10 @@ import { validatePlanInputs, validateScenarios, PlanInputError } from "./validat
  *
  * Every save writes a new version row and moves the head in one table
  * transaction, so a save made from an older version fails as a CONFLICT
- * instead of overwriting. Versions are never rewritten, except their status
- * (task 059). The locked reference (`reference`, task 042) refuses saves.
+ * instead of overwriting. Versions are never rewritten, except their review
+ * fields (task 059): status, who submitted, approved or returned them, and
+ * the notes given. The locked reference (`reference`, task 042) refuses
+ * saves and reviews.
  * Results are stored by input hash in private blobs from task 048.
  *
  * Inputs hold salaries and plan figures: they are never logged, and audit
@@ -28,7 +31,7 @@ export const REFERENCE_PLAN_ID = "reference";
 const PLAN_ID_RE = /^(reference|[0-9a-f]{12})$/;
 const MAX_VERSION = 999_999;
 
-export type PlanStoreErrorCode = "INVALID" | "CONFLICT" | "NOT_FOUND" | "LOCKED" | "UNAVAILABLE" | "NO_SOURCE";
+export type PlanStoreErrorCode = "INVALID" | "CONFLICT" | "NOT_FOUND" | "LOCKED" | "UNAVAILABLE" | "NO_SOURCE" | "STATE";
 
 export class PlanStoreError extends Error {
   constructor(
@@ -76,6 +79,10 @@ type VersionEntity = {
   submittedAt?: string;
   approvedBy?: string;
   approvedAt?: string;
+  rejectedBy?: string;
+  rejectedAt?: string;
+  rejectionReason?: string;
+  correctivePlan?: string;
 } & Record<string, unknown>;
 
 export type PlanSummary = {
@@ -90,7 +97,7 @@ export type PlanSummary = {
   updatedAt: string;
 };
 
-export type StoredPlan = { record: PlanRecord; inputs: PlanInputs; latestVersion: number; headEtag: string };
+export type StoredPlan = { record: PlanRecord; inputs: PlanInputs; latestVersion: number; headEtag: string; approvedVersion: number | null };
 
 const partition = (planId: string) => {
   if (!PLAN_ID_RE.test(planId)) throw new PlanStoreError("NOT_FOUND", "No such plan", 404);
@@ -141,6 +148,8 @@ function toRecord(planId: string, head: HeadEntity, v: VersionEntity, etag: stri
     updatedAt: head.updatedAt,
     ...(v.submittedBy ? { submittedBy: v.submittedBy, submittedAt: v.submittedAt } : {}),
     ...(v.approvedBy ? { approvedBy: v.approvedBy, approvedAt: v.approvedAt } : {}),
+    ...(v.rejectedBy ? { rejectedBy: v.rejectedBy, rejectedAt: v.rejectedAt, rejectionReason: v.rejectionReason ?? "" } : {}),
+    ...(v.correctivePlan ? { correctivePlan: v.correctivePlan } : {}),
     etag,
   };
 }
@@ -169,7 +178,12 @@ function versionEntity(planId: string, version: number, parentVersion: number, s
   };
 }
 
-const headEtagOf = (subs: TableTransactionEntityResponse[]) => subs.find((s) => s.rowKey === "head")?.etag ?? "";
+/**
+ * The head's new ETag from a transaction's responses, which come back in the
+ * order of its actions. Update responses carry no row key, so the head is
+ * found by its position, not by name.
+ */
+const headEtagOf = (subs: TableTransactionEntityResponse[], index: number) => subs[index]?.etag ?? "";
 
 function conflict(err: unknown, latestVersion?: number): never {
   const s = statusOf(err);
@@ -225,7 +239,7 @@ export async function getPlan(planId: string, version?: number): Promise<StoredP
   }
   const inputs = unpackJson("inputs", row) as PlanInputs | null;
   if (!inputs) throw new PlanStoreError("NOT_FOUND", "That version cannot be read", 404);
-  return { record: toRecord(planId, head, row, etag), inputs, latestVersion: head.latestVersion, headEtag: etag };
+  return { record: toRecord(planId, head, row, etag), inputs, latestVersion: head.latestVersion, headEtag: etag, approvedVersion: head.approvedVersion || null };
 }
 
 export type NewPlan = { name: unknown; seed: Seed; inputs: unknown; scenarios: unknown };
@@ -261,13 +275,13 @@ export async function createPlan(p: NewPlan, who: string, options: { planId?: st
       ["create", head],
       ["create", v],
     ]);
-    etag = headEtagOf(res.subResponses);
+    etag = headEtagOf(res.subResponses, 0);
   } catch (err) {
     if (statusOf(err) === 409) throw new PlanStoreError("CONFLICT", "That plan already exists", 409);
     throw err;
   }
   await audit({ who, action: "plan.create", entity: "plan", entityId: `${planId}:v1`, after: { version: 1, status: "draft", seed: p.seed.kind, inputHash: v.inputHash } }, now);
-  return { record: toRecord(planId, head, v, etag), inputs, latestVersion: 1, headEtag: etag };
+  return { record: toRecord(planId, head, v, etag), inputs, latestVersion: 1, headEtag: etag, approvedVersion: null };
 }
 
 export type SavePlan = { baseVersion: number; headEtag: string; inputs: unknown; scenarios: unknown; name?: unknown };
@@ -275,7 +289,8 @@ export type SavePlan = { baseVersion: number; headEtag: string; inputs: unknown;
 /**
  * Save as a new draft version on top of `baseVersion`, which must still be
  * the latest. Saving over an approved version leaves it as it was and starts
- * a new draft whose parent it is.
+ * a new draft whose parent it is. Saving over a version under review
+ * withdraws it from review: it goes back to draft in the same transaction.
  */
 export async function savePlan(planId: string, s: SavePlan, who: string, now = new Date()): Promise<StoredPlan> {
   const t = await table();
@@ -304,19 +319,109 @@ export async function savePlan(planId: string, s: SavePlan, who: string, now = n
     updatedBy: who,
     updatedAt: at,
   };
+  const withdrawn = base.status === "under-review";
   let newEtag = "";
   try {
-    const res = await t.submitTransaction([
-      ["create", v],
-      ["update", next, "Replace", { etag }],
-    ]);
-    newEtag = headEtagOf(res.subResponses);
+    const actions: TransactionAction[] = [["create", v]];
+    if (withdrawn) actions.push(["update", { partitionKey: base.partitionKey, rowKey: base.rowKey, status: "draft" }, "Merge"]);
+    actions.push(["update", next, "Replace", { etag }]);
+    const res = await t.submitTransaction(actions);
+    newEtag = headEtagOf(res.subResponses, actions.length - 1);
   } catch (err) {
     conflict(err, head.latestVersion);
   }
   await audit(
-    { who, action: "plan.save", entity: "plan", entityId: `${planId}:v${version}`, before: { version: s.baseVersion, inputHash: base.inputHash }, after: { version, status: "draft", inputHash: v.inputHash } },
+    {
+      who,
+      action: "plan.save",
+      entity: "plan",
+      entityId: `${planId}:v${version}`,
+      before: { version: s.baseVersion, inputHash: base.inputHash, ...(withdrawn ? { baseStatus: "under-review" } : {}) },
+      after: { version, status: "draft", inputHash: v.inputHash, ...(withdrawn ? { baseStatus: "draft" } : {}) },
+    },
     now,
   );
-  return { record: toRecord(planId, next, v, newEtag), inputs, latestVersion: version, headEtag: newEtag };
+  return { record: toRecord(planId, next, v, newEtag), inputs, latestVersion: version, headEtag: newEtag, approvedVersion: head.approvedVersion || null };
+}
+
+export type ReviewRequest = { action: ReviewAction; version: number; headEtag: string; note?: unknown };
+
+const NEEDS: Record<ReviewAction, PlanStatus> = { submit: "draft", approve: "under-review", reject: "under-review" };
+const STATE_TEXT: Record<ReviewAction, string> = {
+  submit: "Only a draft can be submitted for review.",
+  approve: "Only a version under review can be approved.",
+  reject: "Only a version under review can be returned.",
+};
+
+/**
+ * Submit the latest version for review, approve it or return it to draft
+ * (task 059). The caller checks who may approve and what blocks approval;
+ * this checks the version is the latest, unchanged since the caller read it
+ * (the head ETag), and in the status the action needs, then moves it in one
+ * transaction. Approving supersedes the previously approved version.
+ */
+export async function reviewPlan(planId: string, r: ReviewRequest, who: string, now = new Date()): Promise<StoredPlan> {
+  const t = await table();
+  const { head, etag } = await readHead(planId);
+  if (head.locked) throw new PlanStoreError("LOCKED", "The historical reference is locked. It is never submitted or approved.", 403);
+  if (!Number.isInteger(r.version) || r.version !== head.latestVersion || !r.headEtag || r.headEtag !== etag) {
+    throw new PlanStoreError("CONFLICT", "This plan changed since you opened it. Reload to review the latest version.", 409, head.latestVersion);
+  }
+  const row = await t.getEntity<VersionEntity>(partition(planId), versionRow(r.version));
+  if (row.status !== NEEDS[r.action]) throw new PlanStoreError("STATE", STATE_TEXT[r.action], 409);
+
+  let note = "";
+  try {
+    note = cleanNote(r.note, r.action === "reject" ? "the reason for returning the plan" : "the corrective plan", r.action === "reject");
+  } catch (err) {
+    throw new PlanStoreError("INVALID", (err as Error).message, 400);
+  }
+  const at = now.toISOString();
+  const key = { partitionKey: row.partitionKey, rowKey: row.rowKey };
+  const superseded = r.action === "approve" && head.approvedVersion > 0 && head.approvedVersion !== r.version ? head.approvedVersion : null;
+  const status: PlanStatus = r.action === "submit" ? "under-review" : r.action === "approve" ? "approved" : "draft";
+  const fields: Record<string, string> =
+    r.action === "submit"
+      ? { status, submittedBy: who, submittedAt: at, correctivePlan: note, rejectedBy: "", rejectedAt: "", rejectionReason: "" }
+      : r.action === "approve"
+        ? { status, approvedBy: who, approvedAt: at }
+        : { status, rejectedBy: who, rejectedAt: at, rejectionReason: note };
+  const headPatch = { partitionKey: head.partitionKey, rowKey: "head", latestStatus: status, ...(r.action === "approve" ? { approvedVersion: r.version } : {}) };
+  try {
+    const actions: TransactionAction[] = [["update", { ...key, ...fields }, "Merge"]];
+    if (superseded) actions.push(["update", { partitionKey: row.partitionKey, rowKey: versionRow(superseded), status: "superseded" }, "Merge"]);
+    actions.push(["update", headPatch, "Merge", { etag }]);
+    await t.submitTransaction(actions);
+  } catch (err) {
+    conflict(err, head.latestVersion);
+  }
+
+  const notes = r.action === "submit" ? { correctivePlan: Boolean(note) } : r.action === "reject" ? { reason: true } : {};
+  await audit(
+    {
+      who,
+      action: `plan.${r.action}`,
+      entity: "plan",
+      entityId: `${planId}:v${r.version}`,
+      // Only the old status before, so the entry records the version and input hash too.
+      before: { status: row.status },
+      after: reviewAuditFields(r.version, status, row.inputHash, notes),
+    },
+    now,
+  );
+  if (superseded) {
+    const old = await t.getEntity<VersionEntity>(partition(planId), versionRow(superseded));
+    await audit(
+      {
+        who,
+        action: "plan.supersede",
+        entity: "plan",
+        entityId: `${planId}:v${superseded}`,
+        before: { status: "approved" },
+        after: reviewAuditFields(superseded, "superseded", old.inputHash),
+      },
+      now,
+    );
+  }
+  return getPlan(planId, r.version);
 }

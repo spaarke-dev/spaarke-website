@@ -130,3 +130,57 @@ test("audit entries carry versions and hashes, never figures", { skip }, async (
   const text = JSON.stringify(entries);
   for (const r of planFixture.centralBudget.roles) assert.ok(!text.includes(r.title));
 });
+
+test("submit, return, approve and supersede move only the latest version, guarded by the head ETag", { skip }, async () => {
+  const { store, audit } = await load();
+  const v1 = await store.createPlan({ name: "Reviewed", seed, inputs: planFixture, scenarios: scenarioFixtures }, who);
+  const id = v1.record.planId;
+  const act = (action: "submit" | "approve" | "reject", s: { record: { version: number }; headEtag: string }, note?: string) =>
+    store.reviewPlan(id, { action, version: s.record.version, headEtag: s.headEtag, note }, who);
+
+  await assert.rejects(act("approve", v1), (e: { code?: string }) => e.code === "STATE", "a draft is not approved");
+  await assert.rejects(act("submit", { record: { version: 1 }, headEtag: "W/\"stale\"" }), (e: { code?: string }) => e.code === "CONFLICT");
+  const sub = await act("submit", v1, "Raise a bridge in month 10.");
+  assert.equal(sub.record.status, "under-review");
+  assert.equal(sub.record.submittedBy, who);
+  assert.equal(sub.record.correctivePlan, "Raise a bridge in month 10.");
+  await assert.rejects(act("submit", sub), (e: { code?: string }) => e.code === "STATE");
+  await assert.rejects(act("reject", sub), (e: { code?: string }) => e.code === "INVALID", "a return needs a reason");
+
+  const back = await act("reject", sub, "Opening balances need the audited figures.");
+  assert.equal(back.record.status, "draft");
+  assert.equal(back.record.rejectionReason, "Opening balances need the audited figures.");
+  const again = await act("submit", back);
+  assert.equal(again.record.rejectedBy, undefined, "a new submission clears the return");
+  assert.equal(again.record.correctivePlan, undefined);
+  const ok1 = await act("approve", again);
+  assert.equal(ok1.record.status, "approved");
+  assert.equal(ok1.approvedVersion, 1);
+
+  // A new version over the approved one, submitted, saved over (withdrawn), submitted and approved.
+  const changed = structuredClone(planFixture);
+  changed.centralBudget.burdenPct = 25;
+  const v2 = await store.savePlan(id, { baseVersion: 1, headEtag: ok1.headEtag, inputs: changed, scenarios: scenarioFixtures }, who);
+  assert.equal((await store.getPlan(id, 1)).record.status, "approved", "saving over an approved version leaves it approved");
+  const sub2 = await act("submit", v2);
+  changed.centralBudget.burdenPct = 26;
+  const v3 = await store.savePlan(id, { baseVersion: 2, headEtag: sub2.headEtag, inputs: changed, scenarios: scenarioFixtures }, who);
+  assert.equal((await store.getPlan(id, 2)).record.status, "draft", "saving over a version under review withdraws it");
+  const ok3 = await act("approve", await act("submit", v3));
+  assert.equal(ok3.approvedVersion, 3);
+  assert.equal((await store.getPlan(id, 1)).record.status, "superseded");
+  const row = (await store.listPlans()).find((p) => p.planId === id);
+  assert.equal(row?.approvedVersion, 3);
+  assert.equal(row?.status, "approved");
+
+  const entries = (await audit.listAudit(new Date().toISOString().slice(0, 7))).filter((e) => e.entityId.startsWith(id));
+  const actions = entries.map((e) => e.action);
+  for (const a of ["plan.submit", "plan.reject", "plan.approve", "plan.supersede", "plan.save"]) assert.ok(actions.includes(a), a);
+  const text = JSON.stringify(entries);
+  assert.ok(!text.includes("bridge") && !text.includes("audited figures"), "notes never reach the audit log");
+  for (const e of entries.filter((x) => x.action !== "plan.create" && x.action !== "plan.save")) {
+    const fields = e.changes.map((c) => c.field);
+    for (const f of fields) assert.ok(["version", "status", "inputHash", "correctivePlan", "reason"].includes(f), `${e.action}: ${f}`);
+    for (const f of ["version", "status", "inputHash"]) assert.ok(fields.includes(f), `${e.action} records ${f}`);
+  }
+});

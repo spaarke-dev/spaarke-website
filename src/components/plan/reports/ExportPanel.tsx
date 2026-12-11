@@ -16,7 +16,7 @@ type Catalogue = {
   reports: { id: string; title: string; description: string; tables: { id: string; title: string; rows: number; columns: number }[] }[];
 };
 
-export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { planId: string; version: number; scenarioId: string | null; dirty: boolean; onClose: () => void }) {
+export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { planId: string; version: number; scenarioId: string | null; dirty: boolean; onClose?: () => void }) {
   const query = `version=${version}${scenarioId ? `&scenario=${encodeURIComponent(scenarioId)}` : ""}`;
   // What the last request answered, for the query it was asked with.
   const [loaded, setLoaded] = useState<{ query: string; catalogue: Catalogue | null; error: string | null } | null>(null);
@@ -49,9 +49,11 @@ export function ExportPanel({ planId, version, scenarioId, dirty, onClose }: { p
             {scenarioId ? `, ${scenarioId} scenario` : ", base scenario"}, recalculated on the server. Each table downloads as a CSV in USD thousands, with costs and cash outflows negative.
           </p>
         </div>
-        <button type="button" className={`${pill} ${pillOff} min-h-9 px-3.5 text-[13px]`} onClick={onClose}>
-          Close exports
-        </button>
+        {onClose ? (
+          <button type="button" className={`${pill} ${pillOff} min-h-9 px-3.5 text-[13px]`} onClick={onClose}>
+            Close exports
+          </button>
+        ) : null}
       </div>
       {dirty ? (
         <div role="status" className="rounded-lg border border-[#e6c891] bg-[#fdf7ec] px-4 py-3 text-[14px]">
