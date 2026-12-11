@@ -350,6 +350,11 @@ export async function servedInvestorSet(
 /**
  * Store a set and point current.json at it: for the upload script and the
  * checks. The set is parsed first, so nothing invalid is ever stored.
+ *
+ * A version, once uploaded, never changes (Ralph, 2026-12-11; BP-02 contract
+ * fixture 7, historical snapshots are immutable). A changed set, approval
+ * included, needs a new version string. Uploading the same set again is
+ * allowed and only moves current.json, so a failed upload can be retried.
  */
 export async function putAssumptionSet(programSlug: string, raw: unknown, engine: SetEngine, audience?: Audience): Promise<AssumptionSet<unknown>> {
   if (!PROGRAM_RE.test(programSlug)) throw new SetError("Invalid program");
@@ -365,7 +370,18 @@ export async function putAssumptionSet(programSlug: string, raw: unknown, engine
       blobHTTPHeaders: { blobContentType: "application/json", blobCacheControl: "no-store" },
     });
   };
-  await put(`${set.version}.json`, set);
+  const versionBody = JSON.stringify(set);
+  const versionBlob = container.getBlockBlobClient(`${programSlug}/assumptions/${folder}/${set.version}.json`);
+  try {
+    await versionBlob.upload(versionBody, Buffer.byteLength(versionBody), {
+      blobHTTPHeaders: { blobContentType: "application/json", blobCacheControl: "no-store" },
+      conditions: { ifNoneMatch: "*" },
+    });
+  } catch (err) {
+    if ((err as { statusCode?: number }).statusCode !== 409) throw err;
+    const stored = (await versionBlob.downloadToBuffer()).toString("utf8");
+    if (stored !== versionBody) throw new SetError(`Version ${set.version} is already uploaded and cannot change. Give the set a new version, such as ${set.version}b.`);
+  }
   await put("current.json", { version: set.version });
   cache.delete(`${programSlug}/${folder}`);
   return set;

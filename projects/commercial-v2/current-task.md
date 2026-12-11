@@ -6,7 +6,7 @@
 | **Task** | 090, Managed Capability Assurance engine |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 090 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
+| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 090 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
 
 ## Details
 - **Task File:** tasks/090-assurance-engine.md

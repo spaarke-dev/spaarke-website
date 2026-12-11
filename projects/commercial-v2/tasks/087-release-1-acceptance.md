@@ -43,6 +43,6 @@ Spec: `projects/commercial-v2/spec.md`. No prices, costs, seed amounts or plan f
 - **Accessibility:** axe and layout are clean on the staff v5 lab (11 views) and the Business Planning Lab on a commercial plan, at four widths.
 - **PR:** the release is on PR 311 (opened 2026-12-11) rather than a new draft PR.
 - **Verification notes:** `notes/verification.md`, with three open points for Ralph:
-  - assumption set versions can be replaced by re-uploading the same version;
+  - assumption set versions could be replaced by re-uploading the same version (Ralph chose to lock them, 2026-12-11; done);
   - what the investor lab receives from the approved set;
   - Lighthouse performance on the preview.

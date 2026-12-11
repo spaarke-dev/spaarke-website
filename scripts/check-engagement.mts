@@ -2344,6 +2344,15 @@ async function newContact(local: string) {
   // BP-02 task 083: a commercial-mode plan seeds only from an approved v5 set.
   const seeding = await import("@/lib/plan/seeding");
   await assert.rejects(seeding.seedPlan({ kind: "assumption-set", program, engine: "investor-v5" }), (e: { status?: number }) => e.status === 409, "an unapproved v5 set seeds no plan");
+  // A version never changes once uploaded: approving in place is refused, the same set again is accepted (Ralph, 2026-12-11).
+  await assert.rejects(
+    sets.putAssumptionSet(program, { ...v5File, status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5"),
+    (e: Error) => e instanceof sets.SetError && /already uploaded and cannot change/.test(e.message),
+    "a version cannot be replaced",
+  );
+  await sets.putAssumptionSet(program, v5File, "investor-v5");
+  sets.clearSetCache();
+  assert.equal((await sets.currentSet(program, "investor-v5"))?.status, "unreconciled", "the refused upload changed nothing; the same set again is accepted");
   await sets.putAssumptionSet(program, { ...v5File, version: "2026-12-11b", status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5");
   sets.clearSetCache();
   served = await sets.servedInvestorSet(program);
@@ -2363,6 +2372,7 @@ async function newContact(local: string) {
   const { validatePlanInputs } = await import("@/lib/plan/validate");
   assert.deepEqual(validatePlanInputs(plan5.inputs), plan5.inputs, "the seeded plan validates");
   assert.equal((await seeding.seedPlan({ kind: "assumption-set", program })).inputs.schemaVersion, 1, "the v4 set still seeds a legacy-mode plan");
+  ok("an assumption set version cannot change once uploaded; the same set can be uploaded again, and approval takes a new version (BP-02 fixture 7)");
   ok("an approved v5 set seeds a commercial-mode plan and an unapproved one seeds none; the v4 set still seeds legacy mode (BP-02 FR-78)");
   ok("an investor-v5 set uploads and validates; investors, the scenario routes and the assistant are served it only once approved, and keep v4 until then (BP-02 FR-76, FR-80)");
 

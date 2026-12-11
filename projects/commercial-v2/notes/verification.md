@@ -13,7 +13,7 @@ tasks 090 to 093.
 
 | Check | Result on 2026-12-11 |
 |---|---|
-| `scripts/check-engagement.mts`, storage on Azurite, private packages set | 102 checks pass |
+| `scripts/check-engagement.mts`, storage on Azurite, private packages set | 103 checks pass |
 | `npm run test:plan`, private package set | 149 pass, 6 skipped (store tests skip without storage) |
 | `src/lib/plan/store.test.ts` on Azurite | 6 pass |
 | `npm run test:scenario`, private packages set | 142 pass, 3 todo (tasks 090, 091, 093) |
@@ -53,7 +53,7 @@ for that part. Lighthouse performance on the PR preview is left for Ralph.
 | A quality or attorney-burden breach blocks claimed savings | Release 2, task 093 (todo in the private runner). |
 | Negative cash flags review | A commercial plan without funding in cash shows a shortfall and the liquidity item blocks approval (`plan/commercial.test.ts`). Since PR 311 a gap to the minimum cash balance does too. |
 | Missing approved service or cost assumptions flag review | Illustrative inputs block approval (`commercial-ui.test.ts`, `commercial.test.ts`); an unapproved v5 set seeds no plan and is never served (engagement check). |
-| Historical snapshots immutable | Plan saves add versions; approved versions and the reference cannot be overwritten (`store.test.ts`). See the open point on assumption sets below. |
+| Historical snapshots immutable | Plan saves add versions; approved versions and the reference cannot be overwritten (`store.test.ts`). An assumption set version cannot change once uploaded (engagement check). |
 | Investor cannot retrieve private costs or records | No investor route or component reads plans (`publication.test.ts`); the publication allowlist carries ratios only. |
 | Approval only by an authorized principal | Another admin's approval is 403; a blocked approval is 409 with reasons (engagement check). |
 | Reproducible output hash | The same inputs give the same result and hash; a change gives another (`commercial.test.ts`). |
@@ -63,12 +63,11 @@ cannot go unassigned.
 
 ## Open points for Ralph
 
-1. **Assumption set versions can be replaced.** Uploading a set with a version
-   string that already exists overwrites that version's file. Plans keep every
-   version, but a set's history does not. Refusing a second upload of a
-   version would make it immutable; approving a set would then need a new
-   version string (for example `2026-12-11b`) rather than a re-upload of the
-   same one.
+1. **Assumption set versions are locked (decided 2026-12-11).** Ralph chose
+   to lock them: an uploaded version never changes, and approving a set
+   takes a new version string (for example `2026-12-11b`). Uploading the same
+   set again is accepted and changes nothing, so a failed upload can be
+   retried. The engagement check covers both.
 2. **What the investor lab receives.** The design contract gives the investor
    lab "approved aggregate inputs". The v5 lab, like v4, runs in the browser
    on the approved set, so the set's per-Firm-MSO delivery cost lines reach
