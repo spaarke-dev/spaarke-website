@@ -43,7 +43,7 @@ import { mergeNumbers, previewPatch, type EngineModule } from "./types";
 export { COMMERCIAL_SCHEMA, INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, type InvestorV5Inputs, type InvestorV5Key };
 
 /** v4 integer keys kept in v5, plus the new ones. */
-const INTEGER_KEYS: readonly InvestorV5Key[] = [
+export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "partners",
   "small",
   "mid",
@@ -79,7 +79,7 @@ export function validate(a: InvestorV5Inputs): void {
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid input: ${key}`);
     if (v < 0 && !V5_SIGNED_KEYS.includes(key)) throw new Error(`Invalid input: ${key}`);
   }
-  for (const key of INTEGER_KEYS) if (!Number.isInteger(a[key])) throw new Error(`${key} must be a whole number`);
+  for (const key of INVESTOR_V5_INTEGER_KEYS) if (!Number.isInteger(a[key])) throw new Error(`${key} must be a whole number`);
   for (const key of RATE_KEYS) if (a[key] > 100) throw new Error(`${key} exceeds 100%`);
   for (const key of V5_FLAG_KEYS) if (a[key] !== 0 && a[key] !== 1) throw new Error(`${key} must be 0 or 1`);
   for (const key of V5_BILLING_KEYS) if (a[key] > 2) throw new Error(`${key} must be 0, 1 or 2`);

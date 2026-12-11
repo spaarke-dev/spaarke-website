@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 078, member economics and Firm-MSO views |
+| **Task** | 080, lab wiring: v5 registry, staff-only until approved, premium default |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 078: member economics and Firm-MSO views (VCP as a labeled analytical line) |
+| **Next Action** | Task 080: investor routes use servedInvestorSet; v5 store registry and share/save; investor presets only; staff preview already on /admin/campaigns/[slug]/lab?edition=v5 |
 
 ## Details
-- **Task File:** tasks/078-member-and-mso-views.md
+- **Task File:** tasks/080-lab-wiring.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -23,6 +23,7 @@
 - 075: billing terms and contract balances (`billing.ts`).
 - 076: investor-v5 engine (`investor-v5.ts`), funding modes, sensitivities, stamp; stage B exit gate met.
 - 077: investor-v5 assumption sets, presets for investors, approval and the serving gate.
+- 078, 079: v5 views and results (`views-v5.ts`, `ResultsV5.tsx`), the lab's v5 edition, the staff v5 preview; axe clean at four widths.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
