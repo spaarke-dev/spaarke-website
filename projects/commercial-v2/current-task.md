@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 085, Commercial assumptions in the Lab |
+| **Task** | 086, Exports and the publication allowlist |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 085. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
+| **Next Action** | Begin task 086. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/085-plan-commercial-ui.md
+- **Task File:** tasks/086-plan-exports-publication.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 

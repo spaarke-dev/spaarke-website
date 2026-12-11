@@ -431,7 +431,16 @@ export type PlanInputsV2 = PlanInputsCommon & {
   schemaVersion: typeof PLAN_SCHEMA_V2;
   operating: OperatingPlanV5;
   commercial: CommercialSection;
+  /**
+   * Input paths staff have flagged illustrative (BP-02 task 085): figures
+   * still to be confirmed. Approval is blocked while any remain.
+   */
+  illustrative: string[];
 };
+
+/** Funding event IDs the commercial funding choice drives (BP-02 task 085). */
+export const SEED_EVENT_ID = "seed";
+export const AUTO_EVENT_ID = "initial-equity";
 
 export type PlanInputs = PlanInputsV1 | PlanInputsV2;
 

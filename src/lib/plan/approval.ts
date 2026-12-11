@@ -17,7 +17,7 @@ import type { Principal } from "@/lib/market/principal";
 import { unconfirmedLines } from "./drill";
 import { missingForApproval } from "./edit";
 import { CHECK_LABELS, type PlanView } from "./overview";
-import type { PlanInputs, PlanRecord, PlanStatus } from "./types";
+import { isCommercial, type PlanInputs, type PlanRecord, type PlanStatus } from "./types";
 
 /** `provider:userId` entries, comma separated, as Static Web Apps reports the principal. */
 export const APPROVERS_SETTING = "PLAN_APPROVERS";
@@ -41,7 +41,7 @@ export function canApprove(principal: Principal, raw?: string): boolean {
 // The checklist
 // ---------------------------------------------------------------------------
 
-export type ChecklistId = "checks" | "reference" | "opening" | "policy" | "launch" | "liquidity" | "status";
+export type ChecklistId = "checks" | "reference" | "opening" | "policy" | "commercial" | "launch" | "liquidity" | "status";
 export type ChecklistState = "pass" | "attention" | "blocked";
 /** `reasons` is everything shown; `blocking` is the part of it that stops approval. */
 export type ChecklistItem = { id: ChecklistId; label: string; state: ChecklistState; reasons: string[]; blocking: string[] };
@@ -122,6 +122,11 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
     "Finance has reviewed the tax approach and the revenue basis is decided.",
   );
 
+  // Commercial mode: material inputs flagged illustrative block approval (BP-02 task 085).
+  const commercial = isCommercial(inputs)
+    ? [item("commercial", "Commercial assumptions", missingFor("illustrative"), [], "No commercial input is flagged illustrative.")]
+    : [];
+
   const c = inputs.launchCosts.categories;
   const launch = item(
     "launch",
@@ -146,7 +151,7 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
   );
 
   const status = statusItem(record);
-  return [checks, ref, opening, policy, launch, liquidity, status];
+  return [checks, ref, opening, policy, ...commercial, launch, liquidity, status];
 }
 
 function statusItem(r: ReviewInput["record"]): ChecklistItem {

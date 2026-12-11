@@ -4,15 +4,19 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useAdminRequest } from "@/components/admin/useAdminRequest";
 
-type Choice = "assumption-set" | "reference" | "plan";
+type Choice = "assumption-set" | "commercial-set" | "reference" | "plan";
 
-/** Starts a plan from the approved assumptions, the locked reference or another plan (FR-51). */
+/**
+ * Starts a plan from the approved assumptions, the approved commercial v2
+ * assumptions (commercial mode, BP-02 task 085), the locked reference or
+ * another plan (FR-51).
+ */
 export function NewPlanForm({
   programs,
   plans,
   hasReference,
 }: {
-  programs: { slug: string; name: string }[];
+  programs: { slug: string; name: string; commercial: boolean }[];
   plans: { planId: string; name: string; latestVersion: number }[];
   hasReference: boolean;
 }) {
@@ -22,11 +26,21 @@ export function NewPlanForm({
   const [name, setName] = useState("");
   const [kind, setKind] = useState<Choice>(programs.length ? "assumption-set" : hasReference ? "reference" : "plan");
   const [program, setProgram] = useState(programs[0]?.slug ?? "");
+  const commercialPrograms = programs.filter((p) => p.commercial);
+  const [commercialProgram, setCommercialProgram] = useState(commercialPrograms[0]?.slug ?? "");
   const [planId, setPlanId] = useState(plans[0]?.planId ?? "");
   const [notes, setNotes] = useState<string[]>([]);
 
-  const source = kind === "assumption-set" ? { kind, program } : kind === "reference" ? { kind } : { kind, planId };
-  const ready = name.trim().length > 0 && (kind === "assumption-set" ? Boolean(program) : kind === "plan" ? Boolean(planId) : hasReference);
+  const source =
+    kind === "assumption-set"
+      ? { kind, program }
+      : kind === "commercial-set"
+        ? { kind: "assumption-set", program: commercialProgram, engine: "investor-v5" }
+        : kind === "reference"
+          ? { kind }
+          : { kind, planId };
+  const ready =
+    name.trim().length > 0 && (kind === "assumption-set" ? Boolean(program) : kind === "commercial-set" ? Boolean(commercialProgram) : kind === "plan" ? Boolean(planId) : hasReference);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -60,6 +74,22 @@ export function NewPlanForm({
                 </select>
               ) : null}
               {!programs.length ? <span className="block text-fg-mid">No raise campaign is visible to you.</span> : null}
+            </span>
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="radio" name={`${id}-kind`} checked={kind === "commercial-set"} disabled={!commercialPrograms.length} onChange={() => setKind("commercial-set")} />
+            <span>
+              The approved commercial v2 assumptions (fee bridge, cost lines and billing terms)
+              {kind === "commercial-set" && commercialPrograms.length > 1 ? (
+                <select aria-label="Program for the commercial plan" className={field} value={commercialProgram} onChange={(e) => setCommercialProgram(e.target.value)}>
+                  {commercialPrograms.map((p) => (
+                    <option key={p.slug} value={p.slug}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              {!commercialPrograms.length ? <span className="block text-fg-mid">Available once a commercial v2 set is approved.</span> : null}
             </span>
           </label>
           <label className="flex items-start gap-2">

@@ -18,6 +18,7 @@
  */
 
 import { capexSchedule } from "./capex";
+import { boundEvents, effectiveCommercial } from "./commercial";
 import { runChecks } from "./checks";
 import { expensesSchedule } from "./expenses";
 import { financingSchedule } from "./financing";
@@ -29,6 +30,7 @@ import {
   ACCOUNTS,
   emptySeries,
   HORIZON_MONTHS,
+  isCommercial,
   type AccountId,
   type OperatingMonth,
   type OperatingProvider,
@@ -57,7 +59,10 @@ export function runSchedules(inputs: PlanInputs, scenario?: PlanScenario, provid
   ctx.results.workforce = workforceSchedule(inputs);
   ctx.results.expenses = expensesSchedule(inputs, ctx);
   ctx.results.capex = capexSchedule(inputs);
-  ctx.results.financing = financingSchedule(inputs);
+  // The shared seed: a scenario that changes the seed moves the seed event with it (BP-02 task 085).
+  ctx.results.financing = financingSchedule(
+    isCommercial(inputs) ? { ...inputs, financing: { ...inputs.financing, events: boundEvents(inputs.financing.events, effectiveCommercial(inputs, scenario).commercial.funding) } } : inputs,
+  );
   ctx.results.workingCapital = workingCapitalSchedule(inputs, ctx);
   ctx.results.tax = taxSchedule(inputs, ctx);
   return { drivers, operating: op.months, results: ctx.results };

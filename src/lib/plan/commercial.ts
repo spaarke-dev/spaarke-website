@@ -9,7 +9,7 @@ import { feeBridge, validateFeeTerms } from "@/lib/scenario/commercial/fees";
 import { validateCostTerms } from "@/lib/scenario/commercial/costs";
 import { sectionFromInvestor, toTerms } from "@/lib/scenario/commercial/terms";
 import type { CommercialSection, CommercialTerms, FeeComponent, FeeComponentKind, InvestorV5Inputs } from "@/lib/scenario/commercial/types";
-import { SECTION_KEYS, type DriverPatch, type PlanDriversV5, type PlanInputsV2, type PlanScenario, type SectionKey } from "./types";
+import { AUTO_EVENT_ID, SEED_EVENT_ID, SECTION_KEYS, type DriverPatch, type FundingEvent, type PlanDriversV5, type PlanInputsV2, type PlanScenario, type SectionKey } from "./types";
 
 const SECTION = new Set<string>(SECTION_KEYS);
 export const isSectionKey = (k: string): k is SectionKey => SECTION.has(k);
@@ -116,10 +116,6 @@ export function patchSection(section: CommercialSection, patch: Partial<Record<S
       case "retirementLag":
         s.floors[key] = value;
         break;
-      case "fundingMode":
-        if (value !== 0 && value !== 1) throw new CommercialPatchError(key, "fundingMode must be 0 (fixed seed) or 1 (auto-sized)");
-        s.funding.mode = value === 0 ? "fixedSeed" : "autoSized";
-        break;
       case "seedAmount":
       case "seedMonth":
       case "minimumLiquidity":
@@ -130,6 +126,32 @@ export function patchSection(section: CommercialSection, patch: Partial<Record<S
     }
   }
   return s;
+}
+
+/**
+ * The shared seed (BP-02 task 085). With a fixed seed, the seed funding event
+ * takes its amount and month from the commercial funding choice, so a
+ * scenario that changes the seed moves cash too; the saved plan keeps the two
+ * equal (validated). The funding mode is switched in the Funding view, never
+ * by a scenario.
+ */
+export function boundEvents(events: readonly FundingEvent[], funding: CommercialSection["funding"]): FundingEvent[] {
+  if (funding.mode !== "fixedSeed") return [...events];
+  return events.map((e) => (e.id === SEED_EVENT_ID ? { ...e, proceeds: funding.seedAmount, month: funding.seedMonth } : e));
+}
+
+/** Why the funding events disagree with the funding choice, or null; [event index, field, rule]. */
+export function seedMismatch(events: readonly FundingEvent[], funding: CommercialSection["funding"]): [number, string, string] | null {
+  for (const [i, e] of events.entries()) {
+    if (funding.mode === "fixedSeed" && e.id === SEED_EVENT_ID) {
+      if (e.proceeds !== funding.seedAmount) return [i, "proceeds", "must equal the seed amount in the funding choice; the seed is entered once"];
+      if (e.month !== funding.seedMonth) return [i, "month", "must equal the seed month in the funding choice; the seed is entered once"];
+      if (!e.included) return [i, "included", "must be in cash while the plan uses a fixed seed"];
+    }
+    if (funding.mode === "fixedSeed" && e.id === AUTO_EVENT_ID && e.included) return [i, "included", "is the auto-sized raise; leave it out of cash while the plan uses a fixed seed"];
+    if (funding.mode === "autoSized" && e.id === SEED_EVENT_ID && e.included) return [i, "included", "is the fixed seed; leave it out of cash while the plan uses the auto-sized raise"];
+  }
+  return null;
 }
 
 /** Splits a scenario's patch into driver keys and section keys. */

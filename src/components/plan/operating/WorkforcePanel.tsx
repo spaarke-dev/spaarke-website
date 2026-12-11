@@ -63,7 +63,7 @@ export function WorkforcePanel({ inputs, run, period, labels, context, onChange 
         </p>
       ) : null}
       <AssumptionFields groupId="central" paths={["centralBudget.burdenPct"]} inputs={inputs} context={context} onChange={onChange} />
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div role="region" aria-label="Positions, scrolls sideways" tabIndex={0} className="-mx-1 overflow-x-auto px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
         <table className={`${tableClass} min-w-[900px]`}>
           <caption className="sr-only">Positions</caption>
           <thead>

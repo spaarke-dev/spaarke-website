@@ -7,7 +7,7 @@
 import { cohorts, INVESTOR_KEYS, validate as validateDrivers, type InvestorInputs } from "@/lib/scenario/investor";
 import { INVESTOR_V5_INTEGER_KEYS, INVESTOR_V5_KEYS } from "@/lib/scenario/investor-v5";
 import type { BillingTerm, CommercialSection, CostLine, FeeComponent } from "@/lib/scenario/commercial/types";
-import { CommercialPatchError, isSectionKey, patchSection, splitPatch, validateCommercial } from "./commercial";
+import { CommercialPatchError, isSectionKey, patchSection, seedMismatch, splitPatch, validateCommercial } from "./commercial";
 import { cohortSchedules, commercialMonths } from "./network";
 import {
   HORIZON_MONTHS,
@@ -399,6 +399,17 @@ function opening(v: unknown, path: string): OpeningBalances | null {
   return out;
 }
 
+/** Whether a dotted path names a number, string or boolean input of the plan. */
+function inputAt(inputs: unknown, path: string): boolean {
+  if (path.length === 0 || path.length > 200) return false;
+  let v: unknown = inputs;
+  for (const key of path.split(".")) {
+    if (v === null || typeof v !== "object" || !Object.prototype.hasOwnProperty.call(v, key)) return false;
+    v = (v as Record<string, unknown>)[key];
+  }
+  return typeof v === "number" || typeof v === "string" || typeof v === "boolean";
+}
+
 /** The plan inputs, checked and cleaned. */
 export function validatePlanInputs(raw: unknown): PlanInputs {
   const r = rec(raw, "plan");
@@ -543,7 +554,16 @@ export function validatePlanInputs(raw: unknown): PlanInputs {
     policies,
   };
   if (!commercialMode) return { schemaVersion: PLAN_SCHEMA_VERSION, operating: operating!, ...common };
-  const v2: PlanInputsV2 = { schemaVersion: PLAN_SCHEMA_V2, operating: operatingV5!, commercial: commercial!, ...common };
+  const v2: PlanInputsV2 = { schemaVersion: PLAN_SCHEMA_V2, operating: operatingV5!, commercial: commercial!, ...common, illustrative: [] };
+  const mismatch = seedMismatch(financing.events, commercial!.funding);
+  if (mismatch) throw new PlanInputError(`financing.events[${mismatch[0]}].${mismatch[1]}`, mismatch[2]);
+  // Illustrative flags name inputs of this plan, once each.
+  const flagged = arr(r.illustrative, "illustrative", 200).map((x, i) => {
+    if (typeof x !== "string" || !inputAt(v2, x)) throw new PlanInputError(`illustrative[${i}]`, "must name an input of this plan");
+    return x;
+  });
+  if (new Set(flagged).size !== flagged.length) throw new PlanInputError("illustrative", "names an input twice");
+  v2.illustrative = flagged;
   // Overrides must name launched cohorts and keep their timing in range.
   try {
     commercialMonths(v2);

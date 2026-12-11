@@ -11,7 +11,9 @@ import { network as networkV5, type InvestorV5Inputs } from "@/lib/scenario/inve
 import type { AssumptionSet, ReferenceTables } from "@/lib/scenario/assumption-sets";
 import { CommercialPatchError, patchSection, splitPatch, splitV5Inputs } from "./commercial";
 import {
+  AUTO_EVENT_ID,
   HORIZON_MONTHS,
+  SEED_EVENT_ID,
   PLAN_SCHEMA_V2,
   PLAN_SCHEMA_VERSION,
   type ExpenseLine,
@@ -187,8 +189,8 @@ export function seedFromV5Set(set: Pick<AssumptionSet<InvestorV5Inputs>, "inputs
   const funding = networkV5(a).funding;
   const event =
     commercial.funding.mode === "fixedSeed"
-      ? { id: "seed", label: "Seed (proposed)", month: commercial.funding.seedMonth, proceeds: commercial.funding.seedAmount }
-      : { id: "initial-equity", label: "Initial equity (proposed)", month: 1, proceeds: funding.autoRaise24 };
+      ? { id: SEED_EVENT_ID, label: "Seed (proposed)", month: commercial.funding.seedMonth, proceeds: commercial.funding.seedAmount }
+      : { id: AUTO_EVENT_ID, label: "Initial equity (proposed)", month: 1, proceeds: funding.autoRaise24 };
   const inputs: PlanInputsV2 = {
     schemaVersion: PLAN_SCHEMA_V2,
     currency: "USD",
@@ -206,6 +208,7 @@ export function seedFromV5Set(set: Pick<AssumptionSet<InvestorV5Inputs>, "inputs
     openingBalances: null,
     reserve: { kind: "percent-of-peak", pct: drivers.reserve },
     policies: { revenueBasis: "unresolved", issuanceCosts: "reduce-paid-in" },
+    illustrative: [],
   };
   warnings.push(
     { code: "seed.opening-balances", message: "Opening balances are not set; the plan uses zeros until finance supplies them." },

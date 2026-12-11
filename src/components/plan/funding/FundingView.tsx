@@ -49,7 +49,7 @@ export function FundingView({
       </div>
       <section role="tabpanel" id={`fd-panel-${sub}`} aria-labelledby={`fd-tab-${sub}`} className="min-w-0">
         {sub === "capital" ? (
-          <CapitalSchedule inputs={inputs} context={context} onChange={onChange} />
+          <CapitalSchedule inputs={inputs} context={context} onChange={onChange} requirement24={scenario || !result ? null : result.funding.requirement24} />
         ) : !result ? (
           <ErrorAlert message="This scenario cannot be calculated" hint={error ?? "Check its inputs."} />
         ) : sub === "liquidity" ? (
