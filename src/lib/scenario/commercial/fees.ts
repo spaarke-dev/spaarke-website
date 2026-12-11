@@ -103,9 +103,12 @@ export function feeProvider(t: CommercialTerms): FeeProvider {
   const components = t.components.map((c) => ({ c, annual: componentAnnual(c), escalates: ESCALATES.has(c.kind), offset: c.startOffset ?? 0 }));
   return (ctx: CohortMonthContext): FeeMonth => {
     const e = (1 + t.feeEscalation / 100) ** ctx.contractYear;
-    const out: FeeMonth = { base: 0, options: 0, overage: 0, dedicated: 0, reimbursables: 0, credits: 0, total: 0, contractedAnnual: 0 };
+    const out: FeeMonth = { base: 0, options: 0, overage: 0, dedicated: 0, reimbursables: 0, credits: 0, total: 0, contractedAnnual: 0, byComponent: {} };
     for (const { c, annual, escalates, offset } of components) {
-      if (ctx.monthsLive < offset) continue;
+      if (ctx.monthsLive < offset) {
+        out.byComponent![c.id] = 0;
+        continue;
+      }
       const full = escalates ? annual * e : annual;
       const earned = (full / 12) * ctx.activation;
       if (c.kind === "base") out.base += earned;
@@ -114,6 +117,7 @@ export function feeProvider(t: CommercialTerms): FeeProvider {
       else if (c.kind === "dedicated") out.dedicated += earned;
       else if (c.kind === "reimbursable") out.reimbursables += earned;
       else out.credits += earned;
+      out.byComponent![c.id] = c.kind === "credit" ? -earned : earned;
       if (escalates) out.contractedAnnual += full;
       else if (c.kind === "credit") out.contractedAnnual -= full;
     }

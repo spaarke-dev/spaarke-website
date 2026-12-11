@@ -298,6 +298,8 @@ export type FeeMonth = {
   total: number;
   /** Annualized contracted fee at full scope this contract year. */
   contractedAnnual: number;
+  /** Earned this month by component ID, signed (credits negative); for billing (task 075). */
+  byComponent?: Record<string, number>;
 };
 
 export type CostMonth = {

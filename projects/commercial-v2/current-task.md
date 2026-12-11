@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 075, Billing terms, contract assets and liabilities |
+| **Task** | 076, investor-v5 engine: network, funding modes, sensitivities |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 075: `billing.ts` from kernel detail; advance, same month, arrears; receivables, contract assets and liabilities; fixture B6 and private fixture 6 |
+| **Next Action** | Begin task 076: `src/lib/scenario/investor-v5.ts` engine module; funding modes; sensitivities; six script cases privately |
 
 ## Details
-- **Task File:** tasks/075-billing-terms.md
+- **Task File:** tasks/076-v5-engine.md
 - **Phase:** 5B, Providers and kernel
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -20,6 +20,7 @@
 - 072: fee provider, bridge, validation and terms adapter (`fees.ts`, `terms.ts`).
 - 073: delivery cost provider (`costs.ts`).
 - 074: provider kernel (`kernel.ts`); v4 kernel delegates to it; legacy parity over 5,000 scenarios.
+- 075: billing terms and contract balances (`billing.ts`).
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.

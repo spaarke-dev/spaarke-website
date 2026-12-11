@@ -177,6 +177,14 @@ These are v4's formulas exactly. `network()` and the BP-01 plan engine pass them
 - **Dedicated capacity:** a dedicated cost line is reported in `dedicated`, apart from personnel.
 - **Disclosure:** every v5 result carries `COST_CLASSIFICATION_NOTE`.
 
+**Billing** (task 075, `billing.ts`):
+- The fee provider reports earned amounts by component ID (`FeeMonth.byComponent`, credits negative), and billing streams follow each component's term.
+- **Same month and arrears:** invoiced in the month earned. At monthly granularity they coincide, which is what the contract's arrears fixture describes: billed in month 1, collected in month 2.
+- **Advance:** one invoice per block of `advanceMonths`, for what the plan earns in the block, issued the month before the block starts (month 1 at the earliest). Blocks are cut at month 60.
+- **Collection:** receipts follow invoices by the cohort's lag.
+- **Contract balances:** per cohort (one contract), billed less earned to date is a liability when positive and an asset when negative. Cohorts are never netted. Under the current terms no invoice lags its earnings, so contract assets stay zero; the field is kept for later terms.
+- **Legacy cohorts:** they report no components and bill one same-month stream, so receipts and receivables equal v4's.
+
 **Ordering within a month:**
 1. earned revenue and cost from the providers;
 2. invoices by billing term;

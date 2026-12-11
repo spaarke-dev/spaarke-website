@@ -19,8 +19,10 @@ import { pathToFileURL } from "node:url";
 import * as investor from "../investor";
 import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
+import { billingSchedule } from "./billing";
 import { costProvider } from "./costs";
-import { feeBridge, overageMonthly } from "./fees";
+import { feeBridge, feeProvider, overageMonthly } from "./fees";
+import { providerKernel } from "./kernel";
 import { syntheticV5 } from "./fixtures";
 import { toTermsFromInvestor } from "./terms";
 import type { FundingSummary, InvestorV5Inputs, NetworkMonthV5 } from "./types";
@@ -302,12 +304,37 @@ test("contract fixture 2: gross profit at fixed cost as price changes; dedicated
   close(catalogue(0) - catalogue(1), f.dedicated.loadedCost, "dedicated cost not included: added once");
 });
 
+test("contract fixture 6: advance and arrears billing (task 075)", { skip }, () => {
+  const { contract } = load();
+  const f = contract.f6 as Any;
+  const run = (annual: number, billing: "advance" | "arrears", launchMonth: number, stopMonth: number, lag: number, advanceMonths = 1) => {
+    const terms = { ...toTermsFromInvestor(syntheticV5), basis: "catalogue" as const, components: [{ id: "fee", kind: "base" as const, annual, billing, advanceMonths }] };
+    const rows = providerKernel([{ cohort: 1, launchMonth, stopMonth, activationRamp: 1, collectionLag: lag, fee: feeProvider(terms), cost: () => ({ personnel: 0, technology: 0, other: 0, dedicated: 0, assurance: 0, total: 0 }) }], { detail: true });
+    return { rows, bill: billingSchedule(rows, () => ({ components: terms.components, collectionLag: lag })) };
+  };
+  const a = f.advance;
+  const adv = run(a.monthlyEarned * 12, "advance", a.firstEarnMonth, a.firstEarnMonth + a.months - 1, 0, a.months);
+  const m1 = adv.bill.months[a.billMonth - 1];
+  close(adv.rows[a.billMonth - 1].revenue, 0, "advance: no revenue in the billing month");
+  close(m1.billed, a.billed, "advance: billed");
+  close(m1.collected, a.billed, "advance: cash received");
+  close(m1.contractLiabilities, a.billed, "advance: liability after billing");
+  close(adv.rows[a.firstEarnMonth - 1].revenue, a.monthlyEarned, "advance: first month earned");
+  close(adv.bill.months[a.firstEarnMonth - 1].contractLiabilities, a.liabilityAfterM2, "advance: liability after the first month earned");
+  const r = f.arrears;
+  const arr = run(r.earned * 12, "arrears", r.month, r.month, r.collectMonth - r.month);
+  close(arr.bill.months[r.month - 1].receivables, r.earned, "arrears: receivable when billed");
+  close(arr.bill.months[r.collectMonth - 1].receivables, 0, "arrears: receivable cleared when collected");
+  close(arr.bill.months[r.collectMonth - 1].collected, r.earned, "arrears: collected");
+  close(arr.rows[r.month - 1].revenue, r.earned, "arrears: revenue unchanged");
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
   ["contract fixture 3: VCP and the Capability Dividend are not revenue", "investor-v5 engine (task 076)"],
   ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
-  ["contract fixture 6: advance and arrears billing, statements tie", "billing terms and statements (tasks 075, 084)"],
+  ["contract fixture 6: balanced statements and exports tie", "plan statements (task 084)"],
   ["contract fixture 7: approval controls", "release acceptance (tasks 087, 093)"],
 ] as const) {
   test(name, { skip, todo }, () => {
