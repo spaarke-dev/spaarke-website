@@ -617,6 +617,94 @@ def _():
     return f'<g transform="translate(-95 0)">{"".join(out)}</g>'
 
 
+# ------------------------------------------------------------------ The Imperative to Transform series
+@hero("building-a-technology-led-legal-practice",
+      "An arch of cut-paper blocks in white, pale cyan and light violet rises from a navy base, closed at the top by "
+      "a keystone in a cyan to violet to magenta to orange gradient.")
+def _():
+    cx, cy, r0, r1, n = 800, 690, 210, 360, 9
+    fills = [CYL, VIP, W, VIL, AI, VIL, W, VIP, CYL]
+    out = [glow(800, 360, 230)]
+    span = 180 / n
+    for i in range(n):
+        a0, a1 = 180 + i * span + 1.6, 180 + (i + 1) * span - 1.6
+        out.append(pth(sector(cx, cy, r0, r1, a0, a1), fills[i], "s" if fills[i] == AI else "p"))
+    out.append(rr(380, 690, 840, 74, 18, NV, "l"))
+    out.append(rr(430, 664, 740, 30, 12, W))
+    return "".join(out)
+
+
+@hero("from-human-capital-to-operating-capability",
+      "A grid of small paper discs in white, pale cyan and light violet on the left, joined by fine violet lines to "
+      "a large ring in a cyan to violet to magenta to orange gradient on the right.")
+def _():
+    out = []
+    ring = (1010, 450)
+    fills = [W, CYL, VIP, W, VIL, CYP, W, CYL, VIL, W, CYP, VIP, CYL, W, VIL, W]
+    for k in range(16):
+        r, c = divmod(k, 4)
+        x, y = 400 + c * 78, 330 + r * 78
+        out.append(fine(f"M {x + 30:.0f} {y:.0f} C {760:.0f} {y:.0f} {820:.0f} {ring[1]:.0f} {ring[0] - 175:.0f} "
+                        f"{ring[1]:.0f}", 0.28, 1.6))
+    for k in range(16):
+        r, c = divmod(k, 4)
+        out.append(circ(400 + c * 78, 330 + r * 78, 26, fills[k]))
+    out.append(glow(*ring, 260))
+    out.append(circ(*ring, 190, AI, "l"))
+    out.append(circ(*ring, 112, W))
+    out.append(circ(*ring, 70, CYP, None))
+    return "".join(out)
+
+
+@hero("the-capability-dividend",
+      "Quarter-circle bands of cut paper fan outward from a lower corner, growing in size from pale cyan to light "
+      "violet to cyan, with the largest outer band in a cyan to violet to magenta to orange gradient.")
+def _():
+    cx, cy = 470, 790
+    bands = [(0, 130, VIP), (150, 240, CYP), (260, 350, VIL), (370, 460, CY), (480, 580, AI)]
+    out = [glow(800, 380, 260)]
+    for r0, r1, fl in bands:
+        if r0 == 0:
+            out.append(pth(f"M {cx} {cy} L {cx} {cy - r1} A {r1} {r1} 0 0 1 {cx + r1} {cy} Z", fl))
+        else:
+            out.append(pth(sector(cx, cy, r0, r1, 270, 360), fl, "s" if fl == AI else "p"))
+    out.append(rr(380, 780, 860, 40, 14, NV, "l"))
+    return "".join(out)
+
+
+@hero("financing-the-transformation",
+      "Three paper pillars in white, pale cyan and light violet stand on a navy foundation and carry a long beam in "
+      "a cyan to violet to magenta to orange gradient across their tops.")
+def _():
+    out = [glow(800, 300, 240)]
+    out.append(rr(360, 700, 880, 70, 20, NV, "l"))
+    for x, h, fl in [(450, 360, W), (735, 360, CYL), (1020, 360, VIL)]:
+        out.append(rr(x, 700 - h, 130, h, 14, fl))
+        out.append(rr(x - 18, 700 - h - 26, 166, 30, 10, VIP if fl != VIP else W))
+    out.append(rr(400, 268, 800, 62, 20, AI, "s"))
+    return "".join(out)
+
+
+@hero("the-imperative-to-transform-ip-law",
+      "A faceted paper crystal in the cyan to violet to magenta to orange gradient, framed by pale cyan and violet "
+      "facets, rests on a fanned stack of white and pale cyan sheets.")
+def _():
+    out = []
+    for a, fl in [(-10, CYP), (-4, W), (3, VIP), (9, W)]:
+        out.append(rot(rr(560, 360, 480, 400, 20, fl), a, 800, 760))
+    out.append(glow(800, 420, 240))
+    cx, cy = 800, 430
+    top, left, right, bot = (cx, cy - 230), (cx - 190, cy - 40), (cx + 190, cy - 40), (cx, cy + 230)
+    ml, mr = (cx - 70, cy - 40), (cx + 70, cy - 40)
+    facet = lambda *p: "M " + " L ".join(f"{x:.0f} {y:.0f}" for x, y in p) + " Z"
+    out.append(pth(facet(top, left, ml), CYL))
+    out.append(pth(facet(top, mr, right), VIL))
+    out.append(pth(facet(left, ml, bot), CYP))
+    out.append(pth(facet(mr, right, bot), VI))
+    out.append(pth(facet(top, ml, bot, mr), AI, "s"))
+    return "".join(out)
+
+
 # ------------------------------------------------------------------ output
 def titles():
     t = {}

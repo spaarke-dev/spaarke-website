@@ -1,0 +1,70 @@
+# The Imperative to Transform: series workspace
+
+*Opened 2026-12-10. Delete or archive this file when the series closes.*
+
+Four independent articles for managing partners and practice leaders in
+independent, corporate-facing law firms, plus a standalone companion on
+intellectual property practice. The writer supplied finished drafts and an
+editorial framework, so the series skipped `idea-to-brief` and
+`content-pipeline`: the framework in `series-overview.md` serves as the
+brief, and the drafts in `source/` are the writer's text. Claude did a
+house-voice edit of each draft (style guide, AI-tells sweep, voice lint at
+zero errors) and rebuilt every exhibit in the house style.
+
+## Schedule
+
+| Publish | Title | Slug | Ships as |
+|---|---|---|---|
+| Fri 2026-12-11 | The Imperative to Transform: Building a Technology-Led Legal Practice | `building-a-technology-led-legal-practice` | `draft: false` |
+| Fri 2026-12-18 | From Human Capital to Operating Capability: The New Economics of Legal Services | `from-human-capital-to-operating-capability` | `draft: true` |
+| Week of 2026-12-21 (placeholder Tue 2026-12-22) | The Imperative to Transform in Intellectual Property Law | `the-imperative-to-transform-ip-law` | `draft: true` |
+| Fri 2026-12-25 | The Capability Dividend: Creating and Capturing Value in Technology-Led Legal Services | `the-capability-dividend` | `draft: true` |
+| Fri 2027-01-01 | Financing the Transformation: A New Operating Architecture for Independent Law Firms | `financing-the-transformation` | `draft: true` |
+
+All five merge together once reviewed. The site lists only posts with
+`draft: false`, so each later article goes live by flipping `draft` to
+`false` in a one-line PR on its day. If the IP date or either holiday
+Friday moves, change `date`, `posted` and the file name together, and
+check that no article links to a piece with a later display date.
+
+## Files
+
+- Articles: `content/blog/<date>-<slug>.mdx`.
+- Exhibits: `public/articles/<slug>/exhibit-N.svg`, drawn by
+  `scripts/generate-imperative-exhibits.py` (the reproducible source the
+  framework asks for; every figure is computed there from the stated
+  inputs). Two exhibits are markdown tables in the MDX: Exhibit 2 of the
+  first article and Exhibit 3 of the financing article.
+- Heroes: cut paper, `public/articles/<slug>/hero-v2.svg` and
+  `hero-v2-dark.svg`, drawn by functions in
+  `scripts/generate-cut-paper-heroes.py`.
+- Writer's drafts and framework: `source/`, `series-overview.md`.
+
+## Decisions taken in the edit (for the writer to confirm)
+
+- **Byline** is `Ralph Schroeder`, as on the two most recent articles. The
+  framework leaves final attribution open.
+- **Exhibit 3 of the IP article was reconciled.** The draft's chart showed a
+  $24,000 hourly fee for 40 hours against a $50,000 fee for 100 hours,
+  which no single rate produces. The rebuilt example uses a $500 billing
+  rate and $300 hourly delivery cost: today $50,000 fee and $20,000 profit;
+  with AI and hourly billing $20,000 and $4,000 (after $4,000 of
+  technology, review and quality assurance); priced on value $30,000 and
+  $14,000.
+- **The IP article's notes paragraph** cited a private December 2026
+  strategy briefing. That reference was removed; the public article cites
+  only public sources.
+- **No series numbering** in the text (writer's rule for companion pieces);
+  articles link back only to pieces with earlier display dates.
+
+## Open questions
+
+- Holiday Fridays: 2026-12-25 and 2027-01-01 are Christmas and New Year's
+  Day. Keep, or move to the following Monday or Tuesday?
+- The exact day for the IP article in the week of 2026-12-21.
+- The financing article keeps the draft's MSO section and its paragraph on
+  equity participation (framed as separate and uncertain). Earlier rulings
+  said not to emphasize MSO structure and took member equity off the public
+  site. Keep both?
+- Bot-blocked source links (ABA, McKinsey, OECD, the QJE and AEJ DOIs)
+  return 403 to automated checks and need a click-test in a browser.
