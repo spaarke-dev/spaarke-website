@@ -115,19 +115,17 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
   return (
     <section id="tldr" aria-labelledby="tldr-h" className="scroll-mt-6 pt-8">
       <div className={PANEL}>
+        {/* No eyebrow (Ralph, 2026-12-11): the page's own heading, Thesis in Brief, names the section. */}
         {brief.heading ? (
-          <>
-            <p className={PANEL_EYEBROW}>The investment opportunity</p>
-            <h2 id="tldr-h" className="mt-3 text-[24px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[32px]">
-              {brief.heading}
-            </h2>
-          </>
+          <h2 id="tldr-h" className="text-[24px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[32px]">
+            {brief.heading}
+          </h2>
         ) : (
-          <h2 id="tldr-h" className={PANEL_EYEBROW}>
-            The investment opportunity
+          <h2 id="tldr-h" className="sr-only">
+            Thesis in Brief
           </h2>
         )}
-        {brief.intro && <p className="text-fg-mid mt-3 text-[16px] leading-relaxed sm:text-[17px]">{brief.intro}</p>}
+        {brief.intro && <p className={`text-fg-mid ${brief.heading ? "mt-3" : ""} text-[16px] leading-relaxed sm:text-[17px]`}>{brief.intro}</p>}
         {/* Reading the points counts as reading the overview (investor raise FR-08). */}
         <ReadTracker>
           <ul className="mt-5 grid gap-4 @min-[600px]:grid-cols-2">
@@ -332,45 +330,53 @@ function UseOfFunds({ uses, center }: { uses: Opportunity["uses"]; center?: stri
   );
 }
 
-const BOX = "rounded-md px-1 py-2 text-center leading-tight @min-[340px]:px-2";
-
 /**
- * Build once, monetize across the network (Ralph's visual, 2026-12-10):
+ * Build once, monetize across the network (Ralph's drawing, 2026-12-11):
  * proprietary technology branching to three Spaarke-owned Firm-MSOs, each
- * with its own P&L, converging to consolidated group economics. Three boxes
- * for illustration, not the count.
+ * with its own P&L, converging to consolidated group economics. Drawn as
+ * given, scaled to the card. Three boxes for illustration, not the count.
  */
 function EnterpriseDiagram() {
-  const msos = [1, 2, 3];
+  const msos = [
+    { n: 1, x: 5 },
+    { n: 2, x: 90 },
+    { n: 3, x: 175 },
+  ];
   return (
-    <figure className="@container mx-auto mt-6 w-full max-w-[480px]">
-      <div className={`${BOX} bg-[#3557c4] py-3 text-white`}>
-        <p className="text-[16px] font-bold @min-[340px]:text-[18px]">Proprietary technology</p>
-        <p className="mt-0.5 text-[13px] text-white/90 @min-[340px]:text-[14px]">LOI · AI · Center of Excellence</p>
-      </div>
-      {/* Branch: one stem from the technology to the three Firm-MSOs. */}
-      <svg aria-hidden="true" viewBox="0 0 300 30" preserveAspectRatio="none" className="block h-7 w-full text-[#8b949c]">
-        <path d="M150 0V14M50 14H250M50 14V30M150 14V30M250 14V30" fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <ul className="grid grid-cols-3 gap-2 @min-[340px]:gap-3">
-        {msos.map((n) => (
-          <li key={n} className={`${BOX} border border-[#9fb3ee] bg-[#e8edfb]`}>
-            <p className="text-[12px] font-bold whitespace-nowrap @min-[340px]:text-[14px]">Firm-MSO {n}</p>
-            <p className="text-fg-mid mt-0.5 text-[12px] @min-[340px]:text-[13px]">Own P&amp;L</p>
-          </li>
+    <figure className="mx-auto mt-6 w-full max-w-[480px]">
+      <svg viewBox="0 0 260 190" className="block h-auto w-full" role="img" aria-labelledby="enterprise-diagram-t">
+        <title id="enterprise-diagram-t">
+          Proprietary technology (LOI, AI and engineering) supports three illustrative Spaarke-owned Firm-MSOs, each with its own P&amp;L, which roll up into
+          consolidated group economics: revenue, margins and scale.
+        </title>
+        <rect x="5" y="7" width="250" height="36" rx="4" fill="#3657B6" />
+        <text x="130" y="22" textAnchor="middle" fill="#ffffff" fontWeight="bold" fontSize="12">
+          Proprietary technology
+        </text>
+        <text x="130" y="35" textAnchor="middle" fill="#DCE5FF" fontSize="10">
+          LOI · AI · Engineering
+        </text>
+        <path d="M130 43V59H45V72M130 59V72M130 59H215V72" fill="none" stroke="#89939E" />
+        {msos.map(({ n, x }) => (
+          <g key={n}>
+            <rect x={x} y="72" width="80" height="35" rx="3" fill="#E4EAF8" stroke="#AFC2EE" />
+            <text x={x + 40} y="87" textAnchor="middle" fill="#172342" fontSize="10" fontWeight="bold">
+              Firm-MSO {n}
+            </text>
+            <text x={x + 40} y="99" textAnchor="middle" fill="#455575" fontSize="9">
+              Own P&amp;L
+            </text>
+          </g>
         ))}
-      </ul>
-      {/* Converge: the three P&Ls roll up into the group. */}
-      <svg aria-hidden="true" viewBox="0 0 300 30" preserveAspectRatio="none" className="block h-7 w-full text-[#8b949c]">
-        <path d="M50 0V16M150 0V30M250 0V16M50 16H250" fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <path d="M45 107V124H215V107M130 107V139" fill="none" stroke="#89939E" />
+        <rect x="5" y="139" width="250" height="43" rx="4" fill="#111111" />
+        <text x="130" y="156" textAnchor="middle" fill="#ffffff" fontSize="11" fontWeight="bold">
+          Consolidated group economics
+        </text>
+        <text x="130" y="171" textAnchor="middle" fill="#BBBBBB" fontSize="10">
+          Revenue · Margins · Scale
+        </text>
       </svg>
-      <div className={`${BOX} bg-[#111] py-3 text-white`}>
-        <p className="text-[16px] font-bold @min-[340px]:text-[18px]">Consolidated group economics</p>
-        <p className="mt-0.5 text-[13px] text-white/85 @min-[340px]:text-[14px]">Recurring revenue · Operating leverage</p>
-      </div>
-      <figcaption className="sr-only">
-        Proprietary technology supports three illustrative Spaarke-owned Firm-MSOs, each with its own P&amp;L, which roll up into consolidated group economics.
-      </figcaption>
     </figure>
   );
 }
@@ -384,8 +390,8 @@ const TILE_CAPTION = "mt-3 text-[15px] sm:text-[16px]";
 const MORE = `${LINK_BLUE} mt-auto block border-t border-black/15 pt-4 text-[16px] sm:text-[17px]`;
 
 /**
- * At a glance and The capitalization strategy (Ralph's directive and visuals,
- * 2026-12-10), from the approved `opportunity` material: the round (the one
+ * Investment Proposition (formerly At a glance) and The capitalization strategy
+ * (Ralph's directive and visuals, 2026-12-10 and 2026-12-11), from the approved `opportunity` material: the round (the one
  * dark tile) and three figure tiles, Capital deployment and Enterprise value
  * creation, the footnote, then the strategy as its own panel. Two columns
  * whenever the content pane is 600px or wider, one below. A pending figure
@@ -404,14 +410,18 @@ export function OpportunitySection({ view, shown }: { view: InvestorView; shown:
   const glance = Boolean(o.raise || o.round || o.metrics.length || o.uses.length || o.values.length || o.goals.length);
   return (
     <section id="opportunity" aria-labelledby="opportunity-h" className={SECTION}>
-      {/* The visual has no visible heading over the tiles; the section keeps one for screen readers. */}
-      <h2 id="opportunity-h" className="sr-only">
-        At a glance
+      {/* The section's title, like A Word from Ralph above it (Ralph, 2026-12-11). */}
+      <h2 id="opportunity-h" className={H2}>
+        Investment Proposition
       </h2>
       {glance && (
-        <div className={PANEL}>
-          {o.lead && <p className="text-fg-mid mb-4 text-[16px]">{o.lead}</p>}
-          <div className="grid gap-3.5 @min-[600px]:grid-cols-2">
+        <div className={`${PANEL} mt-6`}>
+          {/* The panel's title and line (Ralph, 2026-12-11); the material's lead, when there is one, replaces the line. */}
+          <h3 className="text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[28px]">Invest in the next operating model for the business of law</h3>
+          <p className="text-fg-mid mt-3 text-[16px] leading-relaxed sm:text-[17px]">
+            {o.lead ?? "Initial capitalization, commercial scale and enterprise value creation."}
+          </p>
+          <div className="mt-5 grid gap-3.5 @min-[600px]:grid-cols-2">
             {(o.raise || o.round) && (
               <div className="min-w-0 rounded-2xl bg-[#111] p-5 text-white">
                 <h3 className="text-[14px] tracking-[0.04em] text-white/85 uppercase sm:text-[15px]">{o.raiseLabel ?? "The round"}</h3>
@@ -475,7 +485,7 @@ export function OpportunitySection({ view, shown }: { view: InvestorView; shown:
         </div>
       )}
       {hasStrategy(o) && (
-        <div className={`${PANEL} ${glance ? "mt-6" : ""}`}>
+        <div className={`${PANEL} mt-6`}>
           <h3 className={PANEL_EYEBROW}>The capitalization strategy</h3>
           {s.title && <p className="mt-3 text-[21px] leading-snug font-semibold sm:text-[24px]">{s.title}</p>}
           {s.text && <p className="text-fg-mid mt-3 text-[16px] leading-relaxed sm:text-[18px]">{s.text}</p>}

@@ -19,11 +19,11 @@ export default async function InvestorThesis() {
   if (!hasThesis(shown)) notFound();
   return (
     <>
-      {/* The view opens on the TL;DR, so its heading is the TL;DR's (Ralph, 2026-12-09). */}
+      {/* The view opens on the brief, so its heading is the brief's (Ralph, 2026-12-11: "Thesis in Brief", no line under it). */}
       <ViewHeader
         id="thesis-h"
-        title={shown.brief ? "Thesis TL;DR" : "Our Pitch"}
-        lead={shown.brief ? "A 60-second overview" : "Why Spaarke, why now, and who is building it."}
+        title={shown.brief ? "Thesis in Brief" : "Our Pitch"}
+        lead={shown.brief ? undefined : "Why Spaarke, why now, and who is building it."}
       />
       {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
       {shown.deck && <PitchDeckSection view={view} />}
