@@ -14,8 +14,9 @@
  * approves the publication contract; unlocking is a reviewed code change to
  * PUBLICATION_LOCKED, not a setting.
  */
+import type { InvestorInputs } from "@/lib/scenario/investor";
 import { MEASURES } from "./compare";
-import { PLAN_ENGINE_VERSION, type ApprovedPublication, type PlanInputs, type PlanRecord, type PlanResult } from "./types";
+import { PLAN_ENGINE_VERSION, isCommercial, type ApprovedPublication, type PlanInputs, type PlanRecord, type PlanResult, type SharedDriverKey } from "./types";
 
 export const PUBLICATION_LOCKED = true;
 export const LOCKED_REASON = "Publishing is locked until the publication contract is approved. The investor site keeps using the uploaded assumption sets.";
@@ -47,15 +48,17 @@ export const ALLOWED_METRICS: readonly Metric[] = [
   { id: "requirement.m60", label: measure("req60").label, unit: "USD_K", value: measure("req60").value },
 ];
 
-const driver = (k: keyof PlanInputs["operating"]["drivers"]) => (p: PlanInputs) => p.operating.drivers[k];
+const driver = (k: SharedDriverKey) => (p: PlanInputs) => p.operating.drivers[k];
+// v4-only: the investor-v4 fee and margin keys, published for legacy-mode plans only; task 086 adds the v5 aggregates.
+const legacyDriver = (k: keyof InvestorInputs) => (p: PlanInputs) => (isCommercial(p) ? null : p.operating.drivers[k]);
 
 /** Network and fee assumptions the investor material already discusses; never cost structure or people. */
 export const ALLOWED_ASSUMPTIONS: readonly Assumption[] = [
   ...YEARS.map((y): Assumption => ({ id: `launches.y${y}`, label: `New Firm-MSOs in Year ${y}`, unit: "count", value: driver(`launches${y}`) })),
-  { id: "discount", label: "Initial fee discount", unit: "percent", value: driver("discount") },
-  { id: "feeDecline", label: "Annual fee reduction", unit: "percent", value: driver("feeDecline") },
-  { id: "initialMargin", label: "Initial gross margin", unit: "percent", value: driver("initialMargin") },
-  { id: "costDecline", label: "Annual delivery cost reduction", unit: "percent", value: driver("costDecline") },
+  { id: "discount", label: "Initial fee discount", unit: "percent", value: legacyDriver("discount") },
+  { id: "feeDecline", label: "Annual fee reduction", unit: "percent", value: legacyDriver("feeDecline") },
+  { id: "initialMargin", label: "Initial gross margin", unit: "percent", value: legacyDriver("initialMargin") },
+  { id: "costDecline", label: "Annual delivery cost reduction", unit: "percent", value: legacyDriver("costDecline") },
   { id: "activationRamp", label: "Months for services to reach full scope", unit: "months", value: driver("activationRamp") },
   { id: "collectionLag", label: "Collection lag (receivables)", unit: "months", value: driver("collectionLag") },
   { id: "revenueBasis", label: "Revenue reported", unit: "text", value: (p) => (p.policies.revenueBasis === "unresolved" ? null : p.policies.revenueBasis) },

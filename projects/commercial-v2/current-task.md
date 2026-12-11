@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 083, Plan record schema v2 and seeding from v5 sets |
+| **Task** | 084, Contract assets and liabilities in the statements |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 083. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
+| **Next Action** | Begin task 084. Investors move to v5 when Ralph approves inv-1's v5 set (reconciled, approvedAt, illustrative cleared) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/083-plan-schema-v2.md
+- **Task File:** tasks/084-plan-contract-balances.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 

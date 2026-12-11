@@ -22,7 +22,7 @@ import { runChecks } from "./checks";
 import { expensesSchedule } from "./expenses";
 import { financingSchedule } from "./financing";
 import { cumulative } from "./lines";
-import { aggregateProvider, scenarioDrivers } from "./network";
+import { providerFor, sharedDrivers } from "./network";
 import { rollUp } from "./rollup";
 import { taxSchedule } from "./tax";
 import {
@@ -50,8 +50,8 @@ type Results = Partial<Record<ScheduleId, ScheduleResult>>;
 export type ScheduleRun = { drivers: ScheduleContext["drivers"]; operating: OperatingMonth[]; results: Results };
 
 /** Runs every schedule in SCHEDULE_ORDER; each reads only those before it. */
-export function runSchedules(inputs: PlanInputs, scenario?: PlanScenario, provider: OperatingProvider = aggregateProvider): ScheduleRun {
-  const drivers = scenarioDrivers(inputs, scenario);
+export function runSchedules(inputs: PlanInputs, scenario?: PlanScenario, provider: OperatingProvider = providerFor(inputs)): ScheduleRun {
+  const drivers = sharedDrivers(inputs, scenario);
   const op = provider.calculate(inputs, scenario);
   const ctx: ScheduleContext = { drivers, operating: op.months, results: { operating: op.schedule } };
   ctx.results.workforce = workforceSchedule(inputs);

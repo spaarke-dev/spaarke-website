@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planFixture, scenarioFixtures } from "./test-fixture";
 import { openingGap, validatePlanInputs, validateScenarios, PlanInputError } from "./validate";
-import type { PlanInputs } from "./types";
+import type { PlanInputsV1 as PlanInputs } from "./types";
 
 const clone = (): PlanInputs => structuredClone(planFixture);
 const refused = (mutate: (p: PlanInputs & Record<string, unknown>) => void, path: RegExp) => {
@@ -25,7 +25,7 @@ test("unknown fields are dropped", () => {
 });
 
 test("each group refuses what it should, naming the field", () => {
-  refused((p) => (p.schemaVersion = 2 as 1), /^schemaVersion$/);
+  refused((p) => (p.schemaVersion = 3 as 1), /^schemaVersion$/);
   refused((p) => (p.fiscalStart = "2027-13"), /^fiscalStart$/);
   refused((p) => (p.operating.drivers.launches1 = -1), /^operating\.drivers/);
   refused((p) => (p.operating.drivers.activationRamp = 0), /^operating\.drivers$/);

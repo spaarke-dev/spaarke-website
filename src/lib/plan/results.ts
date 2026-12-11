@@ -18,12 +18,12 @@
  * reference), so every report on one export reads the same object.
  */
 import { BlobServiceClient } from "@azure/storage-blob";
-import { assertCurrentEngine, effectiveInputs, MEASURES, varianceBridge, type Bridge } from "./compare";
+import { assertCurrentEngine, effectiveInputs, MEASURES, sameMode, varianceBridge, type Bridge } from "./compare";
 import { calculatePlan } from "./engine";
 import { inputHash } from "./hash";
 import { planSensitivities, type PlanSensitivity } from "./sensitivities";
 import { getPlan, PlanStoreError, REFERENCE_PLAN_ID } from "./store";
-import { PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type PlanInputs, type PlanRecord, type PlanResult, type PlanScenario } from "./types";
+import { PLAN_ENGINE_VERSION, operatingEngineOf, type PlanInputs, type PlanRecord, type PlanResult, type PlanScenario } from "./types";
 
 export const PLAN_CONTAINER = "private-plans";
 
@@ -56,7 +56,7 @@ function client(): BlobServiceClient | null {
 }
 
 export function resultHash(inputs: PlanInputs, scenario: PlanScenario | null): string {
-  return inputHash(`${PLAN_ENGINE_VERSION}|${PLAN_OPERATING_ENGINE}`, { inputs, drivers: scenario?.drivers ?? {} });
+  return inputHash(`${PLAN_ENGINE_VERSION}|${operatingEngineOf(inputs)}`, { inputs, drivers: scenario?.drivers ?? {} });
 }
 
 /** The stored result for these inputs and scenario, or a fresh one, stored for next time. */
@@ -67,7 +67,7 @@ export async function planResult(planId: string, inputs: PlanInputs, scenario: P
   if (blob) {
     try {
       const stored = JSON.parse((await blob.downloadToBuffer()).toString("utf8")) as PlanResult & { resultHash?: string };
-      if (stored.engineVersion === PLAN_ENGINE_VERSION && stored.operatingEngineVersion === PLAN_OPERATING_ENGINE && stored.resultHash === hash && stored.inputHash === savedHash) {
+      if (stored.engineVersion === PLAN_ENGINE_VERSION && stored.operatingEngineVersion === operatingEngineOf(inputs) && stored.resultHash === hash && stored.inputHash === savedHash) {
         delete stored.resultHash;
         return { hash, result: deepFreeze(stored) };
       }
@@ -147,6 +147,8 @@ async function referenceBridge(planId: string, mine: PlanInputs): Promise<PlanRe
   } catch {
     return null;
   }
+  // The reference is a legacy-mode plan; a commercial-mode plan is never bridged to it (BP-02 FR-78).
+  if (!sameMode(ref.inputs, mine)) return null;
   const result = calculatePlan(ref.inputs, undefined, ref.record.inputHash);
   const bridges = BRIDGE_MEASURES.map((id) => ({ measure: id, bridge: varianceBridge(ref.inputs, mine, MEASURES.find((m) => m.id === id)!) }));
   return { name: ref.record.name, version: ref.record.version, result, bridges };

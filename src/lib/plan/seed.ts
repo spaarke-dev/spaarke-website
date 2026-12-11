@@ -7,12 +7,19 @@
  */
 
 import { central, network, type InvestorInputs } from "@/lib/scenario/investor";
+import { network as networkV5, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import type { AssumptionSet, ReferenceTables } from "@/lib/scenario/assumption-sets";
+import { CommercialPatchError, patchSection, splitPatch, splitV5Inputs } from "./commercial";
 import {
   HORIZON_MONTHS,
+  PLAN_SCHEMA_V2,
   PLAN_SCHEMA_VERSION,
   type ExpenseLine,
+  type OperatingPlan,
   type PlanInputs,
+  type PlanInputsV1,
+  type PlanInputsV2,
+  type SharedDrivers,
   type PlanScenario,
   type PlanningWarning,
   type Role,
@@ -40,7 +47,7 @@ function uniqueId(base: string, used: Set<string>): string {
 }
 
 /** Delivery cost split from the drivers: labor and technology as shares of total delivery cost. */
-export function deliverySplitFrom(a: InvestorInputs): PlanInputs["operating"]["deliverySplit"] {
+export function deliverySplitFrom(a: InvestorInputs): OperatingPlan["deliverySplit"] {
   const delivery = 100 - a.initialMargin;
   if (delivery <= 0) return { personnel: 0, technology: 0, other: 100 };
   const personnel = (a.directLaborShare / delivery) * 100;
@@ -48,8 +55,8 @@ export function deliverySplitFrom(a: InvestorInputs): PlanInputs["operating"]["d
   return { personnel, technology, other: 100 - personnel - technology };
 }
 
-function seedBudget(a: InvestorInputs, reference: ReferenceTables | undefined, warnings: PlanningWarning[]): PlanInputs["centralBudget"] {
-  const legacy = central(a);
+function seedBudget(a: SharedDrivers, reference: ReferenceTables | undefined, warnings: PlanningWarning[]): PlanInputs["centralBudget"] {
+  const legacy = central(a as InvestorInputs); // central() reads the shared budget keys only
   if (!reference || (reference.roles.length === 0 && reference.indirect.length === 0)) {
     warnings.push({ code: "seed.no-reference", message: "The set has no role or expense tables, so the plan starts on the legacy aggregate budget." });
     return { mode: "legacy-aggregate", burdenPct: 0, roles: [], expenses: [], unallocatedGrowth: a.centralGrowth, referenceAdjustment: [0, 0, 0, 0, 0] };
@@ -129,7 +136,7 @@ function scenarioKind(id: string, label: string): PlanScenario["kind"] {
 export function seedFromSet(set: Pick<AssumptionSet<InvestorInputs>, "inputs" | "presets" | "reference">): Seeded {
   const a = set.inputs;
   const warnings: PlanningWarning[] = [];
-  const inputs: PlanInputs = {
+  const inputs: PlanInputsV1 = {
     schemaVersion: PLAN_SCHEMA_VERSION,
     currency: "USD",
     unit: "USD_K",
@@ -162,6 +169,67 @@ export function seedFromSet(set: Pick<AssumptionSet<InvestorInputs>, "inputs" | 
   for (const p of set.presets ?? []) {
     if (p.id === "base") continue;
     scenarios.push({ id: uniqueId(slug(p.id, "scenario"), used), label: p.label, kind: scenarioKind(p.id, p.label), drivers: { ...p.inputs } });
+  }
+  return { inputs, scenarios, warnings };
+}
+
+/**
+ * A commercial-mode plan seeded from an approved investor-v5 set (BP-02
+ * FR-78, task 083): the set's inputs split into drivers and the commercial
+ * section, the same budget seeding as legacy mode, and one proposed funding
+ * event from the set's funding choice. Presets become scenarios; a preset the
+ * section cannot take as a patch is left out with a warning.
+ */
+export function seedFromV5Set(set: Pick<AssumptionSet<InvestorV5Inputs>, "inputs" | "presets" | "reference" | "defaultPreset">): Seeded {
+  const a = set.inputs;
+  const { drivers, commercial } = splitV5Inputs(a);
+  const warnings: PlanningWarning[] = [];
+  const funding = networkV5(a).funding;
+  const event =
+    commercial.funding.mode === "fixedSeed"
+      ? { id: "seed", label: "Seed (proposed)", month: commercial.funding.seedMonth, proceeds: commercial.funding.seedAmount }
+      : { id: "initial-equity", label: "Initial equity (proposed)", month: 1, proceeds: funding.autoRaise24 };
+  const inputs: PlanInputsV2 = {
+    schemaVersion: PLAN_SCHEMA_V2,
+    currency: "USD",
+    unit: "USD_K",
+    horizonMonths: HORIZON_MONTHS,
+    fiscalStart: null,
+    operating: { drivers, launches: { mode: "annual" }, cohortOverrides: [] },
+    commercial,
+    centralBudget: seedBudget(drivers, set.reference, warnings),
+    launchCosts: { categories: { setup: 100, transition: 0, migration: 0 } },
+    workingCapital: { payableLag: { delivery: 0, nonpayroll: 0, launch: 0 }, otherWCRelease: { mode: "permanent" } },
+    capex: { policyApproved: false, events: [] },
+    tax: { enabled: false, reviewed: false, ratePct: 0, lossCarryforward: true, paymentMonths: [] },
+    financing: { events: [{ ...event, instrument: "equity", issuanceCosts: 0, status: "proposed", included: true }], distributions: [] },
+    openingBalances: null,
+    reserve: { kind: "percent-of-peak", pct: drivers.reserve },
+    policies: { revenueBasis: "unresolved", issuanceCosts: "reduce-paid-in" },
+  };
+  warnings.push(
+    { code: "seed.opening-balances", message: "Opening balances are not set; the plan uses zeros until finance supplies them." },
+    {
+      code: "seed.financing",
+      message:
+        commercial.funding.mode === "fixedSeed"
+          ? "The seed is a proposed event at the set's fixed seed. Confirm its amount, month and status against the decided round before approval."
+          : "The initial equity is a proposed event at the auto-sized 24-month raise. Confirm its amount and status against the decided round before approval.",
+    },
+  );
+  const used = new Set<string>(["base"]);
+  const scenarios: PlanScenario[] = [{ id: "base", label: "Standard", kind: "base", drivers: {} }];
+  for (const p of set.presets ?? []) {
+    if (p.id === "base") continue;
+    const patch = { ...p.inputs } as PlanScenario["drivers"];
+    try {
+      patchSection(commercial, splitPatch(patch).section);
+    } catch (err) {
+      if (!(err instanceof CommercialPatchError)) throw err;
+      warnings.push({ code: "seed.preset-skipped", message: `A preset changes ${err.key}, which a plan scenario cannot patch; edit the commercial section for it instead.` });
+      continue;
+    }
+    scenarios.push({ id: uniqueId(slug(p.id, "scenario"), used), label: p.label, kind: scenarioKind(p.id, p.label), drivers: patch });
   }
   return { inputs, scenarios, warnings };
 }

@@ -2341,6 +2341,9 @@ async function newContact(local: string) {
   assert.equal(await store.requestedEngine(campaign, "investor-v5"), null, "a crafted request never reaches an unapproved v5 set");
   assert.deepEqual(await store.requestedEngine(campaign, "investor"), { engine: "investor" });
   assert.equal((await servedMod.servedInvestorLab(campaign))?.edition, "v4");
+  // BP-02 task 083: a commercial-mode plan seeds only from an approved v5 set.
+  const seeding = await import("@/lib/plan/seeding");
+  await assert.rejects(seeding.seedPlan({ kind: "assumption-set", program, engine: "investor-v5" }), (e: { status?: number }) => e.status === 409, "an unapproved v5 set seeds no plan");
   await sets.putAssumptionSet(program, { ...v5File, version: "2026-12-11b", status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5");
   sets.clearSetCache();
   served = await sets.servedInvestorSet(program);
@@ -2353,6 +2356,14 @@ async function newContact(local: string) {
   assert.deepEqual(lab5.cases.map((c) => c.id), ["premium"], "investors see only the presets marked for them");
   assert.equal(lab5.edition === "v5" && lab5.opening.priceAdjustment, 8, "the lab opens on the set's default case");
   assert.equal((await sets.currentSet(program, "investor"))?.version, "2026-12-08", "the v4 set is unchanged");
+  const plan5 = await seeding.seedPlan(seeding.parseSource({ kind: "assumption-set", program, engine: "investor-v5" }));
+  assert.equal(plan5.inputs.schemaVersion, 2, "the approved v5 set seeds a commercial-mode plan");
+  assert.equal(plan5.seed.kind === "assumption-set" && plan5.seed.engine, "investor-v5");
+  assert.deepEqual(plan5.scenarios.map((x) => x.id), ["base", "neutral", "premium"]);
+  const { validatePlanInputs } = await import("@/lib/plan/validate");
+  assert.deepEqual(validatePlanInputs(plan5.inputs), plan5.inputs, "the seeded plan validates");
+  assert.equal((await seeding.seedPlan({ kind: "assumption-set", program })).inputs.schemaVersion, 1, "the v4 set still seeds a legacy-mode plan");
+  ok("an approved v5 set seeds a commercial-mode plan and an unapproved one seeds none; the v4 set still seeds legacy mode (BP-02 FR-78)");
   ok("an investor-v5 set uploads and validates; investors, the scenario routes and the assistant are served it only once approved, and keep v4 until then (BP-02 FR-76, FR-80)");
 
   // The store, with console output watched: inputs and outputs must never be logged.

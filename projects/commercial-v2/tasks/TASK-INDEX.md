@@ -34,7 +34,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [083](083-plan-schema-v2.md) | Plan record schema v2 and seeding from v5 sets | 076 | not-started |
+| [083](083-plan-schema-v2.md) | Plan record schema v2 and seeding from v5 sets | 076 | done |
 | [084](084-plan-contract-balances.md) | Contract assets and liabilities in the statements | 075, 083 | not-started |
 | [085](085-plan-commercial-ui.md) | Commercial assumptions in the Lab | 083 | not-started |
 | [086](086-plan-exports-publication.md) | Exports and the publication allowlist | 084, 085 | not-started |

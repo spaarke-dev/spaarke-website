@@ -13,9 +13,19 @@
  * investor lab: nothing here reads them.
  */
 
-import { cohortMonths, INVESTOR_ENGINE_VERSION, type CohortSchedules, type InvestorInputs } from "@/lib/scenario/investor";
+import { cohortMonths, INVESTOR_ENGINE_VERSION, launchSchedule, type CohortSchedules, type InvestorInputs } from "@/lib/scenario/investor";
+import { costProvider } from "@/lib/scenario/commercial/costs";
+import { feeProvider } from "@/lib/scenario/commercial/fees";
+import { providerKernel, type ProviderCohort } from "@/lib/scenario/commercial/kernel";
+import { commercialTerms, effectiveCommercial } from "./commercial";
 import {
   HORIZON_MONTHS,
+  PLAN_COMMERCIAL_ENGINE,
+  isCommercial,
+  type PlanDriversV5,
+  type PlanInputsV1,
+  type PlanInputsV2,
+  type SharedDrivers,
   type OperatingMonth,
   type OperatingProvider,
   type PlanInputs,
@@ -26,13 +36,18 @@ import {
   type Series,
 } from "./types";
 
-/** The drivers a scenario runs on: its patch over the plan's. */
-export function scenarioDrivers(inputs: PlanInputs, scenario?: PlanScenario): InvestorInputs {
-  return { ...inputs.operating.drivers, ...(scenario?.drivers ?? {}) };
+/** The drivers a legacy-mode scenario runs on: its patch over the plan's. */
+export function scenarioDrivers(inputs: PlanInputsV1, scenario?: PlanScenario): InvestorInputs {
+  return { ...inputs.operating.drivers, ...(scenario?.drivers ?? {}) } as InvestorInputs;
+}
+
+/** The drivers the later schedules read, in either mode. */
+export function sharedDrivers(inputs: PlanInputs, scenario?: PlanScenario): SharedDrivers {
+  return isCommercial(inputs) ? effectiveCommercial(inputs, scenario).drivers : scenarioDrivers(inputs, scenario);
 }
 
 /** The plan's launch and cohort inputs as kernel schedules. */
-export function cohortSchedules(inputs: PlanInputs): CohortSchedules {
+export function cohortSchedules(inputs: PlanInputsV1): CohortSchedules {
   const op = inputs.operating;
   return {
     ...(op.launches.mode === "monthly" ? { launchMonths: op.launches.months } : {}),
@@ -49,7 +64,7 @@ const line = (id: string, label: string, account: ScheduleLine["account"], value
   dims: { group: "delivery" },
 });
 
-export function operatingMonths(inputs: PlanInputs, scenario?: PlanScenario): { months: OperatingMonth[]; warnings: PlanningWarning[] } {
+export function operatingMonths(inputs: PlanInputsV1, scenario?: PlanScenario): { months: OperatingMonth[]; warnings: PlanningWarning[] } {
   const drivers = scenarioDrivers(inputs, scenario);
   const schedules = cohortSchedules(inputs);
   let kernel;
@@ -81,8 +96,13 @@ export function operatingMonths(inputs: PlanInputs, scenario?: PlanScenario): { 
     };
   });
 
+  return { months, warnings: timingWarnings(inputs) };
+}
+
+/** Churn and horizon warnings, the same in both modes. */
+function timingWarnings(inputs: PlanInputs): PlanningWarning[] {
   const warnings: PlanningWarning[] = [];
-  const overrides = inputs.operating.cohortOverrides;
+  const overrides: { stopMonth?: number }[] = inputs.operating.cohortOverrides;
   if (!overrides.some((o) => o.stopMonth !== undefined)) {
     warnings.push({ code: "network.no-churn", message: "No cohort has a stop month: churn is not modeled, and every launched firm stays for the whole plan." });
   }
@@ -92,6 +112,95 @@ export function operatingMonths(inputs: PlanInputs, scenario?: PlanScenario): { 
   }
   const late = overrides.filter((o) => o.stopMonth !== undefined && o.stopMonth > HORIZON_MONTHS);
   if (late.length) warnings.push({ code: "network.stop-beyond-horizon", message: "Some cohort stop months fall after month 60.", months: late.map((o) => o.stopMonth!) });
+  return warnings;
+}
+
+/** Commercial-mode launch months: the explicit months, or the annual counts and delay as the investor lab schedules them. */
+function launchMonthsV5(inputs: PlanInputsV2, drivers: PlanDriversV5): number[] {
+  const op = inputs.operating;
+  if (op.launches.mode === "annual") return launchSchedule(drivers as unknown as InvestorInputs); // reads launches1 to 5 and the delay only
+  const months = [...op.launches.months];
+  if (months.length > 5000) throw new Error("Network schedule: too many launches");
+  if (months.some((m) => !Number.isInteger(m) || m < 1)) throw new Error("Network schedule: launch months must be whole months from 1");
+  return months.sort((x, y) => x - y);
+}
+
+/**
+ * Commercial-mode operating months (BP-02 FR-78): the investor-v5 fee and
+ * cost providers on the shared cohort kernel, read from the plan's commercial
+ * section. With annual launches and no overrides they equal the investor
+ * lab's network rows for the same inputs. Cash is collected on earned revenue
+ * after each cohort's lag; billing terms and contract balances enter the
+ * statements in task 084.
+ */
+export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario): { months: OperatingMonth[]; warnings: PlanningWarning[] } {
+  const { drivers, commercial } = effectiveCommercial(inputs, scenario);
+  let kernel;
+  try {
+    const terms = commercialTerms(drivers, commercial);
+    const fee = feeProvider(terms);
+    const cost = costProvider(terms);
+    const list: ProviderCohort[] = launchMonthsV5(inputs, drivers).map((launchMonth, i) => ({
+      cohort: i + 1,
+      launchMonth,
+      stopMonth: null,
+      activationRamp: drivers.activationRamp,
+      collectionLag: drivers.collectionLag,
+      fee,
+      cost,
+    }));
+    for (const o of inputs.operating.cohortOverrides) {
+      const c = list[o.cohort - 1];
+      if (!Number.isInteger(o.cohort) || !c) throw new Error(`No cohort ${o.cohort}`);
+      if (o.activationRamp !== undefined) {
+        if (!Number.isInteger(o.activationRamp) || o.activationRamp < 1 || o.activationRamp > 60) throw new Error("Invalid cohort ramp");
+        c.activationRamp = o.activationRamp;
+      }
+      if (o.collectionLag !== undefined) {
+        if (!Number.isInteger(o.collectionLag) || o.collectionLag < 0) throw new Error("Cohort collection lag must be whole months");
+        c.collectionLag = o.collectionLag;
+      }
+      if (o.stopMonth !== undefined) {
+        if (!Number.isInteger(o.stopMonth) || o.stopMonth < c.launchMonth) throw new Error("A cohort stops on or after its launch month");
+        c.stopMonth = o.stopMonth;
+      }
+    }
+    kernel = providerKernel(list);
+  } catch (err) {
+    // The messages name a rule, a component or a cohort number, never a figure.
+    throw new Error(`Network schedule: ${(err as Error).message.replace(/^Network schedule: /, "")}`);
+  }
+  const { setup, transition, migration } = inputs.launchCosts.categories;
+  const signed = inputs.operating.signedValue;
+  const months: OperatingMonth[] = kernel.map((k, i) => {
+    const launch = k.launches * drivers.launchExpense;
+    const { byComponent: _omit, ...fees } = k.fees;
+    void _omit;
+    return {
+      month: k.month,
+      launched: k.launches,
+      active: k.live,
+      fullScope: k.fullScope,
+      contractedFees: k.contractedFees,
+      activatedFees: k.exitFees,
+      revenue: k.revenue,
+      collected: k.collected,
+      // Three delivery accounts: dedicated capacity is personnel, the assurance top-up is other; the detail stays in `commercial`.
+      delivery: { personnel: k.costs.personnel + k.costs.dedicated, technology: k.costs.technology, other: k.costs.other + k.costs.assurance },
+      launchExpense: { setup: (launch * setup) / 100, transition: (launch * transition) / 100, migration: (launch * migration) / 100 },
+      otherWCAdded: k.launches * drivers.otherWorkingCapital,
+      ...(signed ? { signedValue: signed[i] } : {}),
+      commercial: { fees, costs: { ...k.costs } },
+      dims: { group: "delivery" },
+    };
+  });
+  const warnings = timingWarnings(inputs);
+  if (commercial.components.some((c) => c.billing !== "sameMonth")) {
+    warnings.push({
+      code: "network.billing-pending",
+      message: "Advance and arrears billing are not in the statements yet: cash is collected on earned revenue after the collection lag.",
+    });
+  }
   return { months, warnings };
 }
 
@@ -122,9 +231,24 @@ export const aggregateProvider: OperatingProvider = {
   id: "aggregate",
   engineVersion: INVESTOR_ENGINE_VERSION,
   calculate(inputs, scenario) {
+    if (isCommercial(inputs)) throw new Error("Network schedule: a commercial-mode plan runs on the commercial provider");
     const { months, warnings } = operatingMonths(inputs, scenario);
     return { months, schedule: operatingSchedule(months, warnings) };
   },
 };
 
-export const OPERATING_PROVIDERS: Record<string, OperatingProvider> = { [aggregateProvider.id]: aggregateProvider };
+/** Commercial mode: the same aggregate view on the investor-v5 providers (BP-02 FR-78). */
+export const commercialProvider: OperatingProvider = {
+  id: "commercial",
+  engineVersion: PLAN_COMMERCIAL_ENGINE,
+  calculate(inputs, scenario) {
+    if (!isCommercial(inputs)) throw new Error("Network schedule: a legacy-mode plan runs on the legacy provider");
+    const { months, warnings } = commercialMonths(inputs, scenario);
+    return { months, schedule: operatingSchedule(months, warnings) };
+  },
+};
+
+/** The provider a plan's inputs run on: the schema decides, never the caller. */
+export const providerFor = (inputs: PlanInputs): OperatingProvider => (isCommercial(inputs) ? commercialProvider : aggregateProvider);
+
+export const OPERATING_PROVIDERS: Record<string, OperatingProvider> = { [aggregateProvider.id]: aggregateProvider, [commercialProvider.id]: commercialProvider };

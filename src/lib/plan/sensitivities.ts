@@ -6,10 +6,11 @@
  * detailed budget the central-budget case raises the positions' base
  * salaries, since the legacy direct budget is not used there.
  */
-import { INVESTOR_ENGINE_VERSION, sensitivityCases } from "@/lib/scenario/investor";
+import { sensitivityCases } from "@/lib/scenario/investor";
+import { commercialCases, effectiveCommercial } from "./commercial";
 import { calculatePlan } from "./engine";
 import { scenarioDrivers } from "./network";
-import { PLAN_ENGINE_VERSION, type PlanInputs, type PlanResult, type PlanScenario } from "./types";
+import { PLAN_ENGINE_VERSION, isCommercial, operatingEngineOf, type PlanInputs, type PlanInputsV2, type PlanResult, type PlanScenario } from "./types";
 
 export class ComparabilityError extends Error {
   constructor(message: string) {
@@ -50,7 +51,8 @@ export type PlanSensitivity = {
 export type SensitivityBase = Pick<PlanResult, "engineVersion" | "operatingEngineVersion" | "inputHash" | "funding">;
 
 export function planSensitivities(inputs: PlanInputs, scenario: PlanScenario | undefined, base: SensitivityBase): PlanSensitivity[] {
-  assertComparable([base, { engineVersion: PLAN_ENGINE_VERSION, operatingEngineVersion: INVESTOR_ENGINE_VERSION }]);
+  assertComparable([base, { engineVersion: PLAN_ENGINE_VERSION, operatingEngineVersion: operatingEngineOf(inputs) }]);
+  if (isCommercial(inputs)) return commercialSensitivities(inputs, scenario, base);
   const drivers = scenarioDrivers(inputs, scenario);
   const detailed = inputs.centralBudget.mode === "detailed";
   return sensitivityCases(drivers).map(([label, patch]) => {
@@ -68,22 +70,51 @@ export function planSensitivities(inputs: PlanInputs, scenario: PlanScenario | u
     } catch {
       return { label, result: null, note: "The patched inputs fall outside the engine's ranges." };
     }
-    const f = x.funding;
-    const b = base.funding;
-    return {
-      label,
-      result: {
-        requirement24: f.requirement24,
-        requirement60: f.requirement60,
-        troughCash: f.troughCash,
-        troughMonth: f.troughMonth,
-        restoreReserve: f.restoreReserve,
-        delta24: f.requirement24 - b.requirement24,
-        delta60: f.requirement60 - b.requirement60,
-        deltaTrough: f.troughCash - b.troughCash,
-        deltaRestore: f.restoreReserve - b.restoreReserve,
-      },
-      ...(note ? { note } : {}),
-    };
+    return { label, ...delta(x, base, note) };
+  });
+}
+
+function delta(x: PlanResult, base: SensitivityBase, note?: string): Omit<PlanSensitivity, "label"> {
+  const f = x.funding;
+  const b = base.funding;
+  return {
+    result: {
+      requirement24: f.requirement24,
+      requirement60: f.requirement60,
+      troughCash: f.troughCash,
+      troughMonth: f.troughMonth,
+      restoreReserve: f.restoreReserve,
+      delta24: f.requirement24 - b.requirement24,
+      delta60: f.requirement60 - b.requirement60,
+      deltaTrough: f.troughCash - b.troughCash,
+      deltaRestore: f.restoreReserve - b.restoreReserve,
+    },
+    ...(note ? { note } : {}),
+  };
+}
+
+/**
+ * Commercial mode: the investor-v5 cases (contract C6) applied to the run's
+ * drivers and commercial section, each a full recompute. Funding events are
+ * the plan's own, so a case never changes the seed.
+ */
+function commercialSensitivities(inputs: PlanInputsV2, scenario: PlanScenario | undefined, base: SensitivityBase): PlanSensitivity[] {
+  const run = effectiveCommercial(inputs, scenario);
+  const detailed = inputs.centralBudget.mode === "detailed";
+  return commercialCases().map(([label, apply]) => {
+    const next = apply(run);
+    let note: string | undefined;
+    const plan: PlanInputsV2 = structuredClone({ ...inputs, operating: { ...inputs.operating, drivers: next.drivers }, commercial: next.commercial });
+    if (detailed && (next.drivers.direct1 !== run.drivers.direct1 || next.drivers.direct2 !== run.drivers.direct2)) {
+      for (const r of plan.centralBudget.roles) r.baseSalary *= 1.15;
+      note = "In the detailed budget this raises every position's base salary by 15%; burden follows.";
+    }
+    let x: PlanResult;
+    try {
+      x = calculatePlan(plan, undefined, base.inputHash);
+    } catch {
+      return { label, result: null, note: "The changed inputs fall outside the engine's ranges." };
+    }
+    return { label, ...delta(x, base, note) };
   });
 }

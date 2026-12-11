@@ -32,7 +32,7 @@ const set = {
 test("the seed validates, with its scenarios", () => {
   const s = seedFromSet(set);
   assert.deepStrictEqual(validatePlanInputs(s.inputs), s.inputs);
-  const scenarios = validateScenarios(s.scenarios, s.inputs.operating.drivers);
+  const scenarios = validateScenarios(s.scenarios, s.inputs);
   assert.deepStrictEqual(
     scenarios.map((x) => [x.id, x.label, x.kind]),
     [

@@ -33,7 +33,7 @@ test("the reference plan reproduces the legacy monthly operating figures and rai
   const ref = parseReference(read("inputs.json"));
   const plan = referencePlan(ref);
   const inputs = validatePlanInputs(plan.inputs);
-  validateScenarios(plan.scenarios, inputs.operating.drivers);
+  validateScenarios(plan.scenarios, inputs);
   const n = network(ref.inputs);
   const op = aggregateProvider.calculate(inputs);
   const central = expensesSchedule(inputs, { drivers: inputs.operating.drivers, operating: op.months }).lines[0].values;

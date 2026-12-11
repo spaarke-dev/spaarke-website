@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { assertCurrentEngine, effectiveInputs, headlines, MEASURES, varianceBridge, type Bridge } from "@/lib/plan/compare";
+import { assertCurrentEngine, assertSameMode, effectiveInputs, headlines, MEASURES, varianceBridge, type Bridge } from "@/lib/plan/compare";
 import { displayValue } from "@/lib/plan/drill";
 import { calculatePlan } from "@/lib/plan/engine";
 import { periodLabels } from "@/lib/plan/periods";
@@ -94,6 +94,7 @@ export function CompareView({
       .then((d) => {
         if (!live) return;
         assertCurrentEngine(d.record, name);
+        assertSameMode(inputs, d.inputs, name);
         setSide({ inputs: d.inputs, name: target === "parent" || target === "latest" ? name : d.record.name });
       })
       .catch((err: Error) => live && setError(err.message))

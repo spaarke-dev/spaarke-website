@@ -3,9 +3,9 @@
  * an approved assumption, salary or reference value, none of which enter git.
  */
 import { fixture as drivers } from "@/lib/scenario/test-fixture";
-import { HORIZON_MONTHS, PLAN_SCHEMA_VERSION, type PlanInputs, type PlanScenario } from "./types";
+import { HORIZON_MONTHS, PLAN_SCHEMA_VERSION, type PlanInputsV1, type PlanScenario } from "./types";
 
-export const planFixture: PlanInputs = {
+export const planFixture: PlanInputsV1 = {
   schemaVersion: PLAN_SCHEMA_VERSION,
   currency: "USD",
   unit: "USD_K",

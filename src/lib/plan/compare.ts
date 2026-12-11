@@ -13,9 +13,10 @@
 import { INVESTOR_KEYS } from "@/lib/scenario/investor";
 import { calculatePlan } from "./engine";
 import { getAt, setAt } from "./edit";
+import { effectiveCommercial } from "./commercial";
 import { scenarioDrivers } from "./network";
 import { assertComparable, ComparabilityError } from "./sensitivities";
-import { PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type AccountId, type PlanInputs, type PlanResult, type PlanScenario } from "./types";
+import { PLAN_COMMERCIAL_ENGINE, PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, PLAN_SCHEMA_V2, operatingEngineOf, type AccountId, type PlanInputs, type PlanResult, type PlanScenario } from "./types";
 
 export { ComparabilityError };
 
@@ -25,18 +26,36 @@ type Result = Pick<PlanResult, "statements" | "funding">;
 export function effectiveInputs(inputs: PlanInputs, scenario?: PlanScenario): PlanInputs {
   if (!scenario || Object.keys(scenario.drivers).length === 0) return inputs;
   const copy = structuredClone(inputs);
-  copy.operating.drivers = scenarioDrivers(inputs, scenario);
+  if (copy.schemaVersion === PLAN_SCHEMA_V2) {
+    const run = effectiveCommercial(copy, scenario);
+    copy.operating.drivers = run.drivers;
+    copy.commercial = run.commercial;
+  } else {
+    copy.operating.drivers = scenarioDrivers(copy, scenario);
+  }
   return copy;
 }
 
-/** A saved version compares only if it was saved on the current plan and operating engines. */
+/** A saved version compares only if it was saved on the current plan engine and a current operating engine (legacy or commercial). */
 export function assertCurrentEngine(saved: { engineVersion: string; operatingEngineVersion: string }, name: string): void {
   try {
-    assertComparable([{ engineVersion: PLAN_ENGINE_VERSION, operatingEngineVersion: PLAN_OPERATING_ENGINE }, saved]);
+    const engine = saved.operatingEngineVersion === PLAN_COMMERCIAL_ENGINE ? PLAN_COMMERCIAL_ENGINE : PLAN_OPERATING_ENGINE;
+    assertComparable([{ engineVersion: PLAN_ENGINE_VERSION, operatingEngineVersion: engine }, saved]);
   } catch {
     throw new ComparabilityError(`${name} was saved on another engine version, so its figures cannot be compared with this plan's. Recalculate it on the current engine by saving it again first.`);
   }
 }
+
+/** True when both plans run on the same operating engine: legacy with legacy, commercial with commercial. */
+export const sameMode = (a: PlanInputs, b: PlanInputs): boolean => operatingEngineOf(a) === operatingEngineOf(b);
+
+/** Comparisons and bridges refuse plans on different engines (BP-02 FR-78): their figures rest on different commercial models. */
+export function assertSameMode(a: PlanInputs, b: PlanInputs, name: string): void {
+  if (!sameMode(a, b)) {
+    throw new ComparabilityError(`${name} runs on the ${isLegacy(b) ? "legacy" : "commercial"} model and this plan on the ${isLegacy(a) ? "legacy" : "commercial"} model, so their figures cannot be compared.`);
+  }
+}
+const isLegacy = (p: PlanInputs) => operatingEngineOf(p) === PLAN_OPERATING_ENGINE;
 
 const sum = (xs: number[]) => xs.reduce((s, v) => s + v, 0);
 const yearValue = (r: Result, y: number, id: AccountId) => r.statements.years[y].values[id];
@@ -70,7 +89,7 @@ const drivers = (...keys: string[]) => keys.map((k) => `operating.drivers.${k}`)
 /** The bridge's groups, in order. Anything they miss lands in the last step. */
 export const BRIDGE_STEPS: { label: string; paths: string[] }[] = [
   { label: "Launch timing", paths: ["operating.launches", ...drivers("launches1", "launches2", "launches3", "launches4", "launches5", "launchDelay")] },
-  { label: "Fees and service maturity", paths: ["operating.deliverySplit", "operating.cohortOverrides", "operating.signedValue", ...drivers("transferable", "discount", "feeDecline", "initialMargin", "costDecline", "activationRamp", "deliveryFloor")] },
+  { label: "Fees and service maturity", paths: ["commercial", "operating.deliverySplit", "operating.cohortOverrides", "operating.signedValue", ...drivers("transferable", "discount", "feeDecline", "initialMargin", "costDecline", "activationRamp", "deliveryFloor")] },
   { label: "Central budget", paths: ["centralBudget", ...drivers("direct1", "direct2", "indirectShare", "centralGrowth", "capacityMode", "baseCapacity", "capacityIncrement", "capacityCost")] },
   { label: "Launch cost and working capital", paths: ["launchCosts", "workingCapital", ...drivers("launchExpense", "otherWorkingCapital", "collectionLag")] },
   { label: "Capex and tax", paths: ["capex", "tax"] },
@@ -81,6 +100,7 @@ export type BridgeStep = { label: string; delta: number; /** Groups that could n
 export type Bridge = { start: number; end: number; steps: BridgeStep[]; total: number };
 
 export function varianceBridge(from: PlanInputs, to: PlanInputs, measure: Measure): Bridge {
+  assertSameMode(to, from, "The compared plan");
   const calc = (p: PlanInputs) => measure.value(calculatePlan(p, undefined, "compare"));
   const start = calc(from);
   const end = calc(to);

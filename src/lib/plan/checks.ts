@@ -3,9 +3,9 @@
  * check is reported, and nothing is adjusted to make it pass. Tolerance is
  * $0.01 (CHECK_TOLERANCE_K).
  */
-import { network } from "@/lib/scenario/investor";
+import { network, type InvestorInputs } from "@/lib/scenario/investor";
 import type { MonthlyStatements, ScheduleRun } from "./statements";
-import { ACCOUNTS, CHECK_TOLERANCE_K, HORIZON_MONTHS, type AccountId, type CheckId, type PlanInputs, type ReconciliationCheck, type Series } from "./types";
+import { ACCOUNTS, CHECK_TOLERANCE_K, HORIZON_MONTHS, isCommercial, type AccountId, type CheckId, type PlanInputs, type ReconciliationCheck, type Series } from "./types";
 import { openingGap } from "./validate";
 
 const DEF = new Map<string, (typeof ACCOUNTS)[number]>(ACCOUNTS.map((a) => [a.id, a]));
@@ -42,10 +42,13 @@ export function runChecks(inputs: PlanInputs, run: ScheduleRun, st: MonthlyState
   // EBITDA against the legacy operating contribution: every difference must
   // be the central budget's, since revenue, delivery and launch come from the
   // same kernel.
-  if (!legacyOperating(inputs)) {
+  if (isCommercial(inputs)) {
+    // Commercial mode has no legacy contribution; its revenue and delivery match the investor-v5 network (tested in commercial.test.ts).
+    checks.push(skip("ebitda-legacy", "A commercial-mode plan runs on the investor-v5 providers; the legacy contribution does not apply."));
+  } else if (!legacyOperating(inputs)) {
     checks.push(skip("ebitda-legacy", "Launches or cohorts are scheduled beyond the legacy inputs; the legacy contribution does not apply."));
   } else {
-    const n = network(run.drivers).rows;
+    const n = network(run.drivers as InvestorInputs).rows; // a legacy-mode run's drivers are the full v4 inputs
     const central = (i: number) =>
       (["pl.central.aggregate", "pl.central.payroll", "pl.central.burden", "pl.central.nonpayroll", "pl.central.growth", "pl.central.adjustment"] as AccountId[]).reduce((s, id) => s + v(id)[i], 0);
     const detailed = inputs.centralBudget.mode === "detailed";

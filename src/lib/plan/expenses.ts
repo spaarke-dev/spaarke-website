@@ -14,6 +14,7 @@
  */
 
 import { capacity, central, type InvestorInputs } from "@/lib/scenario/investor";
+import type { SharedDrivers } from "./types";
 import { roleSalary, roleBurdenPct } from "./workforce";
 import { emptySeries, HORIZON_MONTHS, type ExpenseLine, type OperatingMonth, type PlanInputs, type PlanningWarning, type ScheduleContext, type ScheduleLine, type ScheduleResult, type Series } from "./types";
 
@@ -37,7 +38,9 @@ export function expenseValues(e: ExpenseLine): Series {
 }
 
 /** The legacy monthly central charge, exactly as network() computes it. */
-export function legacyCentral(a: InvestorInputs, operating: OperatingMonth[], forceCapacity = false): Series {
+export function legacyCentral(drivers: SharedDrivers, operating: OperatingMonth[], forceCapacity = false): Series {
+  // central() and capacity() read shared keys only; capacity's revenue and gross are not used here.
+  const a = drivers as InvestorInputs;
   const bud = central(a);
   return operating.map((o) => {
     const month = o.month;
