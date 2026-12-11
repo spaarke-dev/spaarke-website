@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:services": "node --import tsx --test src/components/services/calculator/model.test.ts src/components/services/estimate/model.test.ts src/components/services/estimate/dept-model.test.ts src/components/mlo/card-figures.test.ts src/lib/nodes.test.ts",
     "test:plan": "node --import tsx --test src/lib/plan/*.test.ts",
-    "test:scenario": "node --import tsx --test src/lib/scenario/investor.test.ts src/lib/scenario/cohort.test.ts src/lib/scenario/levers.test.ts src/lib/scenario/what-if.test.ts src/lib/scenario/member.test.ts src/lib/scenario/parity.test.ts src/components/scenario/import-graph.test.ts",
+    "test:scenario": "node --import tsx --test src/lib/scenario/investor.test.ts src/lib/scenario/cohort.test.ts src/lib/scenario/levers.test.ts src/lib/scenario/what-if.test.ts src/lib/scenario/member.test.ts src/lib/scenario/parity.test.ts src/lib/scenario/commercial/types.test.ts src/components/scenario/import-graph.test.ts",
     "linkedin:auth": "tsx scripts/linkedin-auth.ts",
     "linkedin:publish": "tsx scripts/linkedin-publish.ts",
     "linkedin:refresh": "tsx scripts/linkedin-refresh-token.ts",

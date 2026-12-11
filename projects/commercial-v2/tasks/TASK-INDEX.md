@@ -6,7 +6,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [070](070-v5-contracts.md) | v5 contracts | none | not-started |
+| [070](070-v5-contracts.md) | v5 contracts | none | done |
 | [071](071-fixture-runner.md) | Fixture runner, private and synthetic | 070 | not-started |
 
 ## Stage B: Providers and kernel
