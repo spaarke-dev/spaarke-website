@@ -275,11 +275,22 @@ The rules:
 
 Task 092 brings it into the labs, the plan and the exports, in place of the release 1 readiness proxy.
 
+## C7b. Productivity ledger (task 091)
+
+`src/lib/scenario/commercial/productivity.ts` keeps the ledger per service and period, with these rules:
+
+- **Hours:** baseline and actual human hours for the accepted workload, with review, rework and exception support counted in actual. Released hours are baseline minus actual hours, never below zero.
+- **Allocation:** released hours are allocated once, in the order redeployed, monetized, avoided hiring, retired, with the rest unallocated. An allocation that exceeds the released hours is refused, naming the bucket.
+- **Cash:** savings are the external spend actually removed against the approved counterfactual, less incremental recurring cost, with one-time cost reported apart. Each is marked projected or realized.
+- **Avoided hiring:** it lowers the forecast increment only and never enters cash.
+- **Analysis:** the human equivalent (released hours over one person's productive hours in the same period) and the modeled cost reduction (residual human plus AI cost against the baseline) are never cash.
+
+Task 092 brings the ledger into the labs and exports, and task 093 adds the quality and attorney-burden gate on claimed savings.
+
 ## C8. What stays out of this contract
 
 - The MLO lab (`mlo-v3`).
 - Per-entity accounting and the parent and local allocation diagnostic.
-- The productivity ledger (task 091 extends this file).
 
 ## C9. Defaults Ralph may change
 

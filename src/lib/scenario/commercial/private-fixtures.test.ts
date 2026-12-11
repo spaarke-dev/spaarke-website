@@ -21,6 +21,7 @@ import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
 import { assuranceBlockers, assuranceMonth, assuranceSchedule, type ServiceAssurance } from "./assurance";
 import { billingSchedule } from "./billing";
+import { allocate, available, cashSavings, humanEquivalent, ledgerHours, modeledCost } from "./productivity";
 import { costProvider } from "./costs";
 import { feeBridge, feeProvider, overageMonthly } from "./fees";
 import { providerKernel } from "./kernel";
@@ -372,9 +373,25 @@ test("contract fixture 4: readiness, retirement, floors, fallback, suspension (t
   assert.ok(sum(svc({ ...timing, suspensions: [], acceptanceMonth: f.readinessMonth + 3, scheduledExitMonth: f.retirementMonth + 3 })) > sum(svc({ ...timing, suspensions: [] })), "delayed readiness raises cost");
 });
 
+test("contract fixture 5: productivity ledger (task 091)", { skip }, () => {
+  const f = load().contract.f5 as { items: number; beforeMinutes: number; afterMinutes: number; hours: number; productiveHours: number; fte: number; baselineCost: number; residualHuman: number; ai: number; allocated: number; reductionPercent: number; released: number; redeployed: number; monetized: number; rejectedRetirement: number };
+  const h = ledgerHours([{ id: "f5", volume: f.items, baselineMinutes: f.beforeMinutes, actualMinutes: f.afterMinutes }]);
+  close(h.released, f.hours, "released hours", 1e-4);
+  close(humanEquivalent(h.released, f.productiveHours), f.fte, "human equivalent", 1e-6);
+  const m = modeledCost(f.baselineCost, f.residualHuman, f.ai);
+  close(m.allocated, f.allocated, "allocated cost");
+  close(m.reductionPercent, f.reductionPercent, "modeled reduction", 1e-3);
+  assert.equal(m.cash, false, "the modeled reduction is not cash");
+  assert.equal(cashSavings({ removedSpend: 0, incrementalRecurring: 0, oneTime: 0, avoidedHiring: 0, basis: "projected" }).net, 0, "not cash unless expenditure is retired");
+  const a = allocate(f.released, { redeployed: f.redeployed, monetized: f.monetized });
+  close(available(a), 0, "nothing left for retirement");
+  assert.throws(() => allocate(f.released, { redeployed: f.redeployed, monetized: f.monetized, retired: f.rejectedRetirement }), /retired hours exceed/, "the extra retirement is refused");
+  const s = cashSavings({ removedSpend: 1, incrementalRecurring: 0, oneTime: 0, avoidedHiring: 1, basis: "realized" });
+  assert.equal(s.net, 1, "avoided hiring and cash savings are not double counted");
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
-  ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
   ["contract fixture 7: a quality or attorney-burden breach blocks claimed savings", "productivity ledger approval (task 093)"],
 ] as const) {
   test(name, { skip, todo }, () => {

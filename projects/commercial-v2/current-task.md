@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 091, Productivity ledger |
+| **Task** | 092, Assurance and productivity in both labs and exports |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 091 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
+| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 092 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/091-productivity-ledger.md
+- **Task File:** tasks/092-assurance-in-labs.md
 - **Phase:** 5E, Release 2
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -30,6 +30,7 @@
 - 086: commercial tables in the reports and workbook (CommercialFees sheet); v5 aggregates on the publication allowlist, still locked.
 - 087: release 1 verified (`notes/verification.md`): 102 engagement checks, axe clean on both labs, fixture 7 controls assigned.
 - 090: assurance engine (`assurance.ts`); fixture 4 passes; wiring is task 092.
+- 091: productivity ledger (`productivity.ts`); fixture 5 passes.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
