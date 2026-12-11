@@ -101,6 +101,9 @@ export function parseHighlights(text: string): string[] {
  */
 export type FigureStatus = "approved" | "illustrative" | "pending";
 
+/** A tile drawn from the Scenario Lab's standard plan rather than a typed figure: "plan:revenue" or "plan:members". */
+export type PlanMetric = "revenue" | "members";
+
 export type Opportunity = {
   raise?: string;
   /** The dark tile's label, for example The seed round. */
@@ -110,7 +113,7 @@ export type Opportunity = {
   /** The line under the heading. */
   lead?: string;
   /** Up to three figure tiles beside the round: label, figure, the line under it, and how the figure stands. */
-  metrics: { label: string; value: string; caption: string; status?: Exclude<FigureStatus, "approved"> }[];
+  metrics: { label: string; value: string; caption: string; status?: Exclude<FigureStatus, "approved">; plan?: PlanMetric }[];
   terms: string[];
   /** Capital deployment, as given; the chart draws each as its share of the total. */
   uses: { label: string; pct: number; amount?: string }[];
@@ -133,8 +136,9 @@ const OPPORTUNITY_KEYS =
 /**
  * At a glance (the `opportunity` material), from `key: value` lines: raise,
  * raise_label, round, lead, metric ("label | figure | caption | status",
- * repeated; status is illustrative or pending, and a figure of "pending"
- * means pending), term (repeated), use ("category | percentage | amount",
+ * repeated; status is illustrative or pending, a figure of "pending" means
+ * pending, and "plan:revenue" or "plan:members" draws the tile from the
+ * Scenario Lab's standard plan), term (repeated), use ("category | percentage | amount",
  * repeated), uses_title, uses_note, value ("headline | line", repeated),
  * values_title, goal ("when | what", repeated), strategy_title, strategy,
  * phase ("name | line", repeated), strategy_note and note. Unknown keys and
@@ -166,6 +170,11 @@ export function parseOpportunity(text: string): Opportunity {
     } else if (key === "metric") {
       const [label, figure, caption = "", flag = ""] = parts;
       if (!label || !figure) continue;
+      const plan = /^plan\s*:\s*(revenue|members)$/i.exec(figure);
+      if (plan) {
+        out.metrics.push({ label, value: "", caption, plan: plan[1].toLowerCase() as PlanMetric });
+        continue;
+      }
       const status = /^pending$/i.test(figure) || /^pending$/i.test(flag) ? "pending" : /^illustrative$/i.test(flag) ? "illustrative" : undefined;
       const metric = { label, value: status === "pending" ? "" : figure, caption };
       out.metrics.push(status ? { ...metric, status } : metric);
