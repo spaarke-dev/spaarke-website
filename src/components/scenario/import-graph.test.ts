@@ -68,3 +68,20 @@ test("the investor workspace's lab view does not import the dilution illustratio
   assert.ok(page.includes("components/engagement/InvestorLabWorkspace.tsx"), page.join("\n"));
   assert.deepEqual(page.filter((f) => /InvestorDilution|AdminLabPreview/.test(f)), [], "the dilution view in the lab page's graph");
 });
+
+test("investor routes read only the investor-v4 set until a v5 set is approved and scenarios convert (BP-02 task 080)", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  // Every investor-facing file: the workspace, its pages and API routes, and the assistant's tools.
+  const roots = [join(src, "app", "investor"), join(src, "app", "api", "investor"), join(src, "components", "engagement"), join(src, "lib", "mcp")];
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !n.endsWith(".test.ts") ? [p] : [];
+    });
+  const files = roots.flatMap(walk);
+  assert.ok(files.length > 10, "the investor routes were found");
+  for (const f of files) {
+    const text = readFileSync(f, "utf8");
+    assert.doesNotMatch(text, /["']investor-v5["']|AdminLabPreviewV5|edition="v5"/, `${f} reads the investor-v5 set or lab`);
+  }
+});

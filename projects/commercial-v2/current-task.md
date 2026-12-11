@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 080, lab wiring: v5 registry, staff-only until approved, premium default |
+| **Task** | 081, conversion of saved investor scenarios |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Task 080: investor routes use servedInvestorSet; v5 store registry and share/save; investor presets only; staff preview already on /admin/campaigns/[slug]/lab?edition=v5 |
+| **Next Action** | Begin task 081: v4 to v5 scenario conversion script (production run only on Ralph's go-ahead); then switch investor routes to servedInvestorSet |
 
 ## Details
-- **Task File:** tasks/080-lab-wiring.md
+- **Task File:** tasks/081-scenario-conversion.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -24,6 +24,7 @@
 - 076: investor-v5 engine (`investor-v5.ts`), funding modes, sensitivities, stamp; stage B exit gate met.
 - 077: investor-v5 assumption sets, presets for investors, approval and the serving gate.
 - 078, 079: v5 views and results (`views-v5.ts`, `ResultsV5.tsx`), the lab's v5 edition, the staff v5 preview; axe clean at four widths.
+- 080: staff v5 preview with version switch; investor routes pinned to v4 by a guard test until 081.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
