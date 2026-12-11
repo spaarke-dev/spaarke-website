@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { planSeries } from "@/lib/engagement/plan-series";
 import { hasThesis } from "@/components/engagement/investor-workspace";
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { FounderSection, OpportunitySection, PitchDeckSection, ThesisBriefSection, ViewHeader } from "@/components/engagement/investor-sections";
@@ -15,7 +16,7 @@ export const metadata = investorMetadata("Our Pitch");
 export default async function InvestorThesis() {
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
-  const { view, shown } = gate.ws;
+  const { view, shown, lab } = gate.ws;
   if (!hasThesis(shown)) notFound();
   return (
     <>
@@ -28,7 +29,8 @@ export default async function InvestorThesis() {
       {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}
-      {shown.opportunity && <OpportunitySection view={view} shown={shown} />}
+      {/* The tiles drawn from the plan read the set the Scenario Lab shows, so the two always agree. */}
+      {shown.opportunity && <OpportunitySection view={view} shown={shown} plan={planSeries(lab)} />}
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>
   );
