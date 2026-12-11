@@ -829,12 +829,13 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
   const priv = process.env.PLAN_PRIVATE_SOURCE?.trim();
   const sources: string[] = [];
   if (pkg && existsSync(join(pkg, "inputs.json"))) sources.push(join(pkg, "inputs.json"), join(pkg, "expected.json"));
-  if (priv && existsSync(priv)) {
-    const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).filter((n) => !n.startsWith(".") && n !== "node_modules").flatMap((n) => walk(join(p, n))) : /\.(json|ts|js|md)$/.test(p) ? [p] : []);
-    sources.push(...walk(priv));
-  }
+  const commercial = process.env.COMMERCIAL_V2_PACKAGE?.trim();
+  const walk = (p: string): string[] => (statSync(p).isDirectory() ? readdirSync(p).filter((n) => !n.startsWith(".") && n !== "node_modules" && n !== "__pycache__").flatMap((n) => walk(join(p, n))) : /\.(json|ts|js|md|py|csv)$/.test(p) ? [p] : []);
+  if (priv && existsSync(priv)) sources.push(...walk(priv));
+  // BP-02: the revision 02 package and its private fixtures (task 071).
+  if (commercial && existsSync(commercial)) sources.push(...walk(commercial));
   if (!sources.length) {
-    console.log("  --  private-value scan skipped: set PLAN_REFERENCE_PACKAGE and PLAN_PRIVATE_SOURCE to run it");
+    console.log("  --  private-value scan skipped: set PLAN_REFERENCE_PACKAGE, PLAN_PRIVATE_SOURCE or COMMERCIAL_V2_PACKAGE to run it");
   } else {
     // Distinctive numbers only: five or more significant digits, or at least three decimals.
     // Round figures (one or two leading digits, then zeros) are too common to scan.
@@ -867,7 +868,7 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
       if (n) hits.set(f, n);
     }
     assert.deepEqual([...hits].map(([f, n]) => `${f} (${n})`), [], "no private plan value appears in a tracked file");
-    ok(`no reference, plan or salary value in git: ${distinctive.size} distinctive values from ${sources.length} private files, ${tracked.length} tracked files scanned (task 061)`);
+    ok(`no reference, plan, salary or commercial package value in git: ${distinctive.size} distinctive values from ${sources.length} private files, ${tracked.length} tracked files scanned (tasks 061, 071)`);
   }
 }
 

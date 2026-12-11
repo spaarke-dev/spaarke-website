@@ -26,5 +26,5 @@ Spaarke's revised commercial model, brought into the investor Scenario Lab and t
 
 - Dev server: `npx next dev --webpack -p 3125`. For admin and investor access and local storage, set `MA_DEV_PRINCIPAL=admin,investor`, `STORAGE_ACCOUNT_CONNECTION="UseDevelopmentStorage=true"` and `MA_TABLE_SUFFIX=Lab`. Azurite serves the local storage.
 - Tests: `npm run test:scenario`, `npm run test:plan` and `npm run engagement:check`.
-- Private fixtures: set `COMMERCIAL_V2_PACKAGE` to the private source folder; without it, the private fixtures skip and say why.
+- Private fixtures: set `COMMERCIAL_V2_PACKAGE` to the private BP-02 folder (`C:/code_files/spaarke-research/2026-12-commercial-v2`). Without it, the private fixtures skip and say why. The same variable adds the package to the `engagement:check` private-value scan. Rerun `python -I fixtures/generate.py` there if the package changes.
 - Deploy: a PR to main builds a preview; main deploys production (Azure Static Web Apps).
