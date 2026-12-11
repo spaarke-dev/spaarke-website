@@ -8,6 +8,7 @@ import { Badge } from "@/components/admin/Badge";
 import { ErrorAlert, pill, pillAccent, pillOff } from "@/components/scenario/chrome";
 import { card } from "@/components/scenario/parts";
 import { ExportPanel } from "../reports/ExportPanel";
+import { PublicationCard } from "./PublicationCard";
 
 /**
  * Review & reports (BP-01 FR-59, U6; task 059): the integrity checklist for
@@ -168,6 +169,7 @@ export function ReviewView({ planId, version, dirty, scenarioId }: { planId: str
                 <p className="text-[14px] text-fg-mid">Waiting for the plan approver. Saving a change withdraws this version from review.</p>
               )
             ) : null}
+            {state.locked ? null : <PublicationCard planId={planId} approvedVersion={state.approvedVersion} />}
           </>
         ) : null}
       </section>

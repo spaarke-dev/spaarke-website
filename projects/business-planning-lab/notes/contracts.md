@@ -85,7 +85,7 @@ Checks run every month, within `CHECK_TOLERANCE_K` ($0.01):
 - **Audit:** `PlanAuditEvent` records only ids, hashes and counts.
 - **Access:** plan routes need the admin and investor roles, and answer 404 without the investor role (task 043).
 - **Approval:** blocked until `REQUIRED_FOR_APPROVAL` is met: fiscal start, opening balances, a reviewed tax approach and a revenue basis. Integrity checks must also pass (FR-59). Only Ralph's principal approves.
-- **Publication:** `ApprovedPublication` holds allowlisted metrics, assumptions and disclosures. It stays locked in BP-01 (FR-60).
+- **Publication:** `ApprovedPublication` holds allowlisted metrics, assumptions and disclosures. It stays locked in BP-01 (FR-60). The allowlists and the lock are in `src/lib/plan/publication.ts` (task 060).
 
 ## Extension points (reserved, unused in BP-01)
 
