@@ -168,6 +168,13 @@ The cohort kernel (task 041) keeps its schedule handling (launch months, overrid
 
 These are v4's formulas exactly. `network()` and the BP-01 plan engine pass them, so v4 output is unchanged. They are also the parity check (task 074): v5 code paths, given legacy providers, equal v4.
 
+**Cost provider details** (task 073):
+- **Resource floor:** compared with the total planned annual cost of the live lines. The shortfall is reported in `assurance` and follows the ramp like the planned lines.
+- **Assurance cost:** added in full each live month, not scaled by the ramp, as in the script's proxy.
+- **Fixed lines:** incurred in full from their start offset; activation lines follow `max(activation, deliveryFloor/100)`.
+- **Dedicated capacity:** a dedicated cost line is reported in `dedicated`, apart from personnel.
+- **Disclosure:** every v5 result carries `COST_CLASSIFICATION_NOTE`.
+
 **Ordering within a month:**
 1. earned revenue and cost from the providers;
 2. invoices by billing term;

@@ -19,6 +19,7 @@ import { pathToFileURL } from "node:url";
 import * as investor from "../investor";
 import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
+import { costProvider } from "./costs";
 import { feeBridge, overageMonthly } from "./fees";
 import { syntheticV5 } from "./fixtures";
 import { toTermsFromInvestor } from "./terms";
@@ -262,9 +263,47 @@ test("contract fixture 2: fee bridge, VCP, price cases, dedicated capacity and o
   for (const u of o.atOrBelow as number[]) close(overageMonthly({ includedUnits: o.included, expectedUnits: u, unitRate: o.rate }), 0, "no overage at or below included");
 });
 
+test("contract fixture 2: gross profit at fixed cost as price changes; dedicated cost added once (task 073)", { skip }, () => {
+  const { contract } = load();
+  const f = contract.f2 as Any;
+  const full = { month: 1, launchMonth: 1, monthsLive: 0, contractYear: 0, activation: 1 };
+  const costs: number[] = [];
+  for (const [i, p] of (f.priceCases as Any[]).entries()) {
+    const adjustment = (p.fee / f.comparable - 1) * 100;
+    const t = toTermsFromInvestor({
+      ...syntheticV5,
+      pricingBasis: 0,
+      comparableBaseline: f.comparable,
+      priceAdjustment: adjustment,
+      costPersonnel: f.cost,
+      costTechnology: 0,
+      costOther: 0,
+      deliveryFloor: 0,
+    });
+    const cost = costProvider(t)(full).total * 12;
+    costs.push(cost);
+    close(cost, f.cost, `price case ${i + 1}: cost unchanged`);
+    close(feeBridge(t).total - cost, p.gp, `price case ${i + 1}: gross profit`);
+  }
+  const catalogue = (inCost: number) =>
+    costProvider(
+      toTermsFromInvestor({
+        ...syntheticV5,
+        pricingBasis: 1,
+        costPersonnel: f.cost,
+        costTechnology: 0,
+        costOther: 0,
+        dedicatedLoadedCost: f.dedicated.loadedCost,
+        dedicatedMarkup: f.dedicated.markup,
+        dedicatedInCost: inCost,
+      }),
+    )(full).total * 12;
+  close(catalogue(1), f.cost, "dedicated cost already included: not added again");
+  close(catalogue(0) - catalogue(1), f.dedicated.loadedCost, "dedicated cost not included: added once");
+});
+
 // Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
 for (const [name, todo] of [
-  ["contract fixture 2: gross profit at fixed cost as price changes", "delivery cost provider (task 073)"],
   ["contract fixture 3: VCP and the Capability Dividend are not revenue", "investor-v5 engine (task 076)"],
   ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
   ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],

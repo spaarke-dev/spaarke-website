@@ -1,0 +1,104 @@
+/**
+ * The delivery cost provider (task 073, contract C2.5 to C2.8 and C5).
+ *
+ * Delivery cost is planned from its own lines and never reads the fee; margin
+ * is derived. Floors are absolute amounts, the readiness proxy delays the cost
+ * change, and assurance cost is added once per live cohort. Pure; no figures.
+ */
+import type { CohortMonthContext, CommercialTerms, CostClassification, CostLine, CostMonth, CostProvider } from "./types";
+
+const CLASSES = new Set<CostClassification>(["personnel", "technology", "other"]);
+const DRIVERS = new Set(["fixed", "activation"]);
+
+/** Disclosed with every v5 result (Ralph, 2026-12-10). */
+export const COST_CLASSIFICATION_NOTE =
+  "Delivery cost is treated as external cost in full, including the technology and shared-services share, until finance reconciles the split.";
+
+const finite = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const wholeIn = (x: unknown, lo: number, hi: number) => finite(x) && Number.isInteger(x) && x >= lo && x <= hi;
+
+/** Gross margin in percent; null unless revenue is positive. */
+export const margin = (revenue: number, cost: number): number | null => (revenue > 0 ? ((revenue - cost) / revenue) * 100 : null);
+
+/** Throws an Error naming the first invalid cost line or floor. */
+export function validateCostTerms(t: CommercialTerms): void {
+  const ids = new Set<string>();
+  for (const l of t.costLines) {
+    if (typeof l.id !== "string" || !l.id.trim()) throw new Error("A cost line needs an ID");
+    if (ids.has(l.id)) throw new Error(`Duplicate cost ID: ${l.id}`);
+    ids.add(l.id);
+    if (!CLASSES.has(l.classification)) throw new Error(`Unknown cost classification: ${l.id}`);
+    if (!DRIVERS.has(l.driver)) throw new Error(`Unknown cost driver: ${l.id}`);
+    if (!finite(l.annual) || l.annual < 0) throw new Error(`Invalid annual cost: ${l.id}`);
+    if (!finite(l.annualChange) || l.annualChange <= -100) throw new Error(`Annual cost change must be above -100%: ${l.id}`);
+    if (l.startOffset !== undefined && !wholeIn(l.startOffset, 0, 59)) throw new Error(`Start offset must be whole months from 0 to 59: ${l.id}`);
+  }
+  const f = t.floors;
+  if (!finite(f.deliveryFloor) || f.deliveryFloor < 0 || f.deliveryFloor > 100) throw new Error("Delivery floor must be 0 to 100%");
+  if (!finite(f.resourceFloor) || f.resourceFloor < 0) throw new Error("Invalid resource floor");
+  if (!finite(f.assuranceCost) || f.assuranceCost < 0) throw new Error("Invalid assurance cost");
+  if (!wholeIn(f.readinessLag, 0, 60) || !wholeIn(f.retirementLag, 0, 60)) throw new Error("Readiness and retirement lags must be whole months from 0 to 60");
+}
+
+/**
+ * The year a cohort's cost has reached: the contract year, or, when either
+ * readiness lag is set, whole years since the later of readiness acceptance
+ * and the scheduled resource exit (the release 1 proxy, C2.8).
+ */
+export function costYear(t: CommercialTerms, monthsLive: number): number {
+  const lag = Math.max(t.floors.readinessLag, t.floors.retirementLag);
+  if (!t.floors.readinessLag && !t.floors.retirementLag) return Math.floor(monthsLive / 12);
+  return Math.floor(Math.max(0, monthsLive - lag) / 12);
+}
+
+const lineAnnual = (l: CostLine, year: number) => l.annual * (1 + l.annualChange / 100) ** year;
+
+/**
+ * Planned annual cost at full scope in a given cost year, by line, before the
+ * ramp; the resource floor tops the total up (C2.7). Used by the maturity view.
+ */
+export function plannedAnnual(t: CommercialTerms, year: number, monthsLive = Infinity) {
+  const lines = t.costLines.filter((l) => monthsLive >= (l.startOffset ?? 0)).map((l) => ({ line: l, annual: lineAnnual(l, year) }));
+  const planned = lines.reduce((s, x) => s + x.annual, 0);
+  const topUp = Math.max(0, t.floors.resourceFloor - planned);
+  return { lines, planned, topUp, total: planned + topUp };
+}
+
+/**
+ * The v5 cost provider. Each month: activation lines times
+ * max(activation, delivery floor), fixed lines in full, a resource-floor
+ * top-up when the plan falls short of it (on the ramp), and the assurance cost
+ * once. The fee is never read.
+ */
+export function costProvider(t: CommercialTerms): CostProvider {
+  validateCostTerms(t);
+  const rampFloor = t.floors.deliveryFloor / 100;
+  return (ctx: CohortMonthContext): CostMonth => {
+    const year = costYear(t, ctx.monthsLive);
+    const ramp = Math.max(ctx.activation, rampFloor);
+    const { lines, topUp } = plannedAnnual(t, year, ctx.monthsLive);
+    const out: CostMonth = { personnel: 0, technology: 0, other: 0, dedicated: 0, assurance: 0, total: 0 };
+    for (const { line, annual } of lines) {
+      const monthly = (annual / 12) * (line.driver === "fixed" ? 1 : ramp);
+      if (line.dedicated) out.dedicated += monthly;
+      else out[line.classification] += monthly;
+    }
+    out.assurance = (topUp / 12) * ramp + t.floors.assuranceCost / 12;
+    out.total = out.personnel + out.technology + out.other + out.dedicated + out.assurance;
+    return out;
+  };
+}
+
+/**
+ * Legacy configuration (C5): v4's delivery cost, a margin on the launch fee
+ * stepping down on each anniversary, with the delivery floor on the ramp.
+ * Exactly v4's arithmetic; reported as a single "other" amount.
+ */
+export function legacyCostProvider(terms: { fee: number; initialMargin: number; costDecline: number }, deliveryFloor: number): CostProvider {
+  return (ctx: CohortMonthContext): CostMonth => {
+    const total =
+      ((terms.fee * (1 - terms.initialMargin / 100) * (1 - terms.costDecline / 100) ** ctx.contractYear) / 12) *
+      Math.max(ctx.activation, deliveryFloor / 100);
+    return { personnel: 0, technology: 0, other: total, dedicated: 0, assurance: 0, total };
+  };
+}
