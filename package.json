@@ -36,6 +36,7 @@
     "market:check": "tsx scripts/check-market.mts",
     "engagement:check": "tsx scripts/check-engagement.mts && npm run test:scenario",
     "engagement:upload": "tsx scripts/engagement-upload.mts",
+    "scenarios:convert-v5": "tsx scripts/convert-scenarios-v5.mts",
     "plan:reference-upload": "tsx scripts/plan-reference-upload.mts",
     "investor:check": "tsx scripts/check-engagement.mts",
     "investor:eval": "tsx scripts/eval-investor-chat.mts",

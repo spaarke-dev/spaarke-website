@@ -4,6 +4,8 @@ import { programType } from "@/lib/engagement/records";
 import type { Campaign } from "@/lib/market/campaigns";
 import { currentSet } from "@/lib/scenario/assumption-sets";
 import { investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
+import { investorV5Engine } from "@/lib/scenario/investor-v5";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
 import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
@@ -15,6 +17,10 @@ import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack"
  *     row work:<contactId>:<engine>   the participant's private working copy, saved as they edit, ETag concurrency
  *     row snap:<id>                   a scenario shared with the engagement's colleagues; never changed once written
  *     row named:<contactId>:<engine>:<id>   one of up to five named scenarios the participant keeps (FR-41)
+ *
+ * <engine> is investor, investor-v5 or member. investor-v5 rows are written
+ * beside the investor-v4 ones by scripts/convert-scenarios-v5.mts (BP-02 task
+ * 081); a converted shared scenario carries `convertedFrom`, the v4 id.
  *
  * The browser sends inputs only. They are merged over the program's current
  * assumption set and checked by the engine (`migrate`), and a shared
@@ -55,10 +61,11 @@ export class StoreError extends Error {
   }
 }
 
-type Inputs = InvestorInputs | MemberInputs;
+type Inputs = InvestorInputs | InvestorV5Inputs | MemberInputs;
 
 function engineModule(engine: EngineId): EngineModule<Inputs, unknown> {
-  return (engine === "investor" ? investorEngine : memberEngine) as unknown as EngineModule<Inputs, unknown>;
+  const mod = engine === "investor" ? investorEngine : engine === "investor-v5" ? investorV5Engine : memberEngine;
+  return mod as unknown as EngineModule<Inputs, unknown>;
 }
 
 // ----- JSON in table properties (lib/scenario/pack.ts) -----

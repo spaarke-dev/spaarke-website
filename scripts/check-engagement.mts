@@ -2450,6 +2450,41 @@ async function newContact(local: string) {
     assert.equal((await store.listShared(bob, inv)).find((x) => x.id === titled.id)!.title, "Our base", "sharing a named scenario carries its name");
     assert.equal((await store.scenarioUse(ann, "2000-01-01")).workingCopies, 1, "named scenarios are not working copies");
     ok("named scenarios: five per participant, private to them, renamed, saved and deleted only by them (EM FR-41, task 032)");
+
+    // BP-02 task 081: saved v4 scenarios convert to investor-v5 beside the originals; a rerun writes nothing.
+    {
+      const { spawnSync } = await import("node:child_process");
+      const v5 = { engine: "investor-v5" as const };
+      const sharedV4 = (await store.listShared(ann, inv)).length;
+      const convert = (...extra: string[]) =>
+        spawnSync(process.execPath, ["--import", "tsx", "scripts/convert-scenarios-v5.mts", "--program", program, ...extra], { encoding: "utf8", env: process.env });
+      const dry = convert();
+      assert.equal(dry.status, 0, "the dry run completes");
+      assert.match(dry.stdout, /Dry run \(nothing written\)/);
+      assert.equal(await store.getWork(ann, v5), null, "a dry run writes nothing");
+      const first = convert("--write");
+      assert.equal(first.status, 0, "the conversion completes");
+      assert.match(first.stdout, /work: [^\n]*\b1 converted/);
+      assert.match(first.stdout, /named: [^\n]*\b5 converted/);
+      for (const out of [dry.stdout, first.stdout]) {
+        assert.ok(!out.includes("12345") && !out.includes(`ann${run}`) && !out.includes("Our base"), "the script prints counts only");
+      }
+      const work = (await store.getWork(ann, v5))!;
+      assert.equal(work.engineVersion, "investor-v5");
+      assert.equal(work.inputs.priceAdjustment, -22, "the converted working copy opens on v5 with its price");
+      assert.equal((await store.listNamed(ann, v5)).length, 5, "the named scenarios open on v5");
+      const sharedV5 = await store.listShared(bob, v5);
+      assert.ok(sharedV5.length > 0 && sharedV5.length <= sharedV4, "shared scenarios convert for colleagues too");
+      assert.ok(sharedV5.every((x) => x.engineVersion === "investor-v5" && x.openInputs !== null));
+      assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "the v4 original still opens unchanged");
+      assert.equal((await store.listNamed(ann, inv)).length, 5);
+      assert.equal((await store.listShared(ann, inv)).length, sharedV4);
+      const again = convert("--write");
+      assert.equal(again.status, 0);
+      assert.doesNotMatch(again.stdout, /\d+ converted/, "a rerun converts nothing");
+      assert.match(again.stdout, /work: [^\n]*\b1 already converted/);
+      ok("saved v4 scenarios convert to investor-v5 beside the originals, open on v5, and a rerun writes nothing (BP-02 FR-77)");
+    }
   } finally {
     console.warn = keep.warn;
     console.error = keep.error;

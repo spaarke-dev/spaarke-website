@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 081, conversion of saved investor scenarios |
+| **Task** | 082, AI, MCP, walkthrough and headline bindings |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Begin task 081: v4 to v5 scenario conversion script (production run only on Ralph's go-ahead); then switch investor routes to servedInvestorSet |
+| **Next Action** | Production conversion run (`npm run scenarios:convert-v5 -- --write`) on Ralph's go-ahead; then task 082 and the investor switch to servedInvestorSet |
 
 ## Details
-- **Task File:** tasks/081-scenario-conversion.md
+- **Task File:** tasks/082-downstream-bindings.md
 - **Phase:** 5C, Investor lab
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -25,6 +25,7 @@
 - 077: investor-v5 assumption sets, presets for investors, approval and the serving gate.
 - 078, 079: v5 views and results (`views-v5.ts`, `ResultsV5.tsx`), the lab's v5 edition, the staff v5 preview; axe clean at four widths.
 - 080: staff v5 preview with version switch; investor routes pinned to v4 by a guard test until 081.
+- 081: v4 to v5 conversion (`convert.ts`, `scripts/convert-scenarios-v5.mts`); production dry run counted 4 scenarios; write run pending Ralph.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.
