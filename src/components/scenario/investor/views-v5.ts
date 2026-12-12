@@ -135,15 +135,15 @@ const VIEWS: Record<InvestorViewId, Omit<InvestorViewV5, "id" | "group">> = {
     ],
   },
   workflow: {
-    title: "Workflow productivity",
-    description: "Human effort, technology cost and potential realized savings for one repeatable process.",
+    title: "Productivity ledger",
+    description: "Released hours for one repeatable process, allocated once, and cash savings only where spend is actually removed.",
     fields: [
       f("workflowVolume", "Annual transactions", 1000, 100000, 1000),
       f("beforeMinutes", "Current minutes per transaction", 1, 60, 1, "min"),
       f("afterMinutes", "Minutes per transaction with MLO, including review", 0, 60, 1, "min"),
       f("hourly", "Fully loaded hourly labor cost", 20, 200, 5, "$"),
       f("techPerUnit", "Incremental technology cost per transaction", 0, 10, 0.25, "$"),
-      f("realization", "Share of positive labor savings realized", 0, 100, 5, "%"),
+      f("realization", "Share of released labor spend actually removed", 0, 100, 5, "%"),
     ],
   },
   portfolio: {

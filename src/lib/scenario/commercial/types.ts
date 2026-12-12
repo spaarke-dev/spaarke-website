@@ -270,6 +270,12 @@ export type CommercialSection = {
   floors: CostFloors;
   funding: Omit<FundingTerms, "reserve" | "openingCash">;
   avoidedInvestment: number;
+  /**
+   * Release 2 (task 092): the delivery service's capacity, in the planner's
+   * workload units, and whether its readiness is projected. A shortfall blocks
+   * approval. Absent on plans seeded before it; treated as adequate.
+   */
+  assurance?: { requiredCapacity: number; providedCapacity: number; projected: boolean };
 };
 
 // ---------------------------------------------------------------------------

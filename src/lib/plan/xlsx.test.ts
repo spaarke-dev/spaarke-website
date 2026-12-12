@@ -119,7 +119,7 @@ test("a commercial plan's workbook adds CommercialFees, every cell from the resu
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buildWorkbook(cset)) as unknown as Parameters<typeof wb.xlsx.load>[0]);
   assert.deepEqual(wb.worksheets.map((w) => w.name), sheetsFor(inputs));
-  assert.ok(wb.getWorksheet("CommercialFees"), "the commercial sheet is there");
+  for (const n of ["CommercialFees", "Assurance", "Productivity"]) assert.ok(wb.getWorksheet(n), `the ${n} sheet is there`);
   await matchesTables(cset, wb);
   // The tables read the result: earned revenue is the P&L revenue, collected is the cash in, balances are the BS lines.
   const sheet = workbookSheets(cset).find((x) => x.name === "CommercialFees")!;

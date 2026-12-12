@@ -5,7 +5,9 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocate, available, cashSavings, humanEquivalent, ledgerHours, LedgerError, modeledCost } from "./productivity";
+import { allocate, available, cashSavings, humanEquivalent, ledgerHours, LedgerError, modeledCost, workflowLedger } from "./productivity";
+import { workflow } from "../investor";
+import { fixture } from "../test-fixture";
 
 const near = (a: number | null, b: number, what: string) => assert.ok(a !== null && Math.abs(a - b) < 1e-9, what);
 
@@ -53,4 +55,16 @@ test("the human equivalent and the modeled cost reduction are analysis, apart fr
   near(m.reductionPercent, 50, "modeled reduction");
   assert.equal(m.cash, false, "modeled, never cash");
   assert.equal(modeledCost(0, 1, 1).reductionPercent, null, "undefined without a baseline");
+});
+
+test("the workflow ledger: hours allocated once, cash only from removed spend (task 092)", () => {
+  const l = workflowLedger(fixture);
+  const w = workflow(fixture);
+  near(l.hours.released, w.hours, "released hours match the workflow view");
+  near(l.allocation.retired + l.allocation.unallocated, l.hours.released, "every released hour once");
+  near(l.allocation.retired, (l.hours.released * fixture.realization) / 100, "retired hours are the removed share");
+  near(l.modeled.reductionPercent, w.reduction ?? Number.NaN, "modeled reduction matches");
+  near(l.cash.net, w.realized, "cash matches the realized savings when labor saving is positive");
+  assert.equal(l.cash.basis, "projected");
+  assert.equal(workflowLedger({ ...fixture, realization: 0 }).cash.net, -(fixture.workflowVolume * fixture.techPerUnit) / 1000, "no spend removed: only the technology cost");
 });

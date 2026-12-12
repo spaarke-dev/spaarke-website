@@ -236,6 +236,14 @@ export function commercialSection(v: unknown, collectionLag: number, path = "com
     },
     avoidedInvestment: num(r.avoidedInvestment, `${path}.avoidedInvestment`),
   };
+  if (r.assurance !== undefined) {
+    const as = rec(r.assurance, `${path}.assurance`);
+    section.assurance = {
+      requiredCapacity: num(as.requiredCapacity, `${path}.assurance.requiredCapacity`),
+      providedCapacity: num(as.providedCapacity, `${path}.assurance.providedCapacity`),
+      projected: bool(as.projected, `${path}.assurance.projected`),
+    };
+  }
   try {
     validateCommercial(section, collectionLag);
   } catch (err) {

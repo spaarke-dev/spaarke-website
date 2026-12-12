@@ -26,10 +26,11 @@ const point = () => "point" as const;
 // Network months: counts of live cohorts and annualized fee levels are levels; the rest are flows.
 const NETWORK_POINT = new Set(["Live cohorts", "Cohorts at full scope", "Contracted fees, annualized", "Activated fees, annualized"]);
 
-export const SHEETS = ["Readme", "Inputs", "Launches", "Cohorts", "CommercialFees", "Workforce", "Opex", "WC", "Capex", "Financing", "P&L", "BS", "CF", "Funding", "Scenarios", "Checks"] as const;
+export const SHEETS = ["Readme", "Inputs", "Launches", "Cohorts", "CommercialFees", "Assurance", "Productivity", "Workforce", "Opex", "WC", "Capex", "Financing", "P&L", "BS", "CF", "Funding", "Scenarios", "Checks"] as const;
 
 /** The sheets a plan's workbook has: CommercialFees only in commercial mode (BP-02 task 086). */
-export const sheetsFor = (inputs: PlanInputs) => SHEETS.filter((n) => n !== "CommercialFees" || isCommercial(inputs));
+const COMMERCIAL_SHEETS = new Set<string>(["CommercialFees", "Assurance", "Productivity"]);
+export const sheetsFor = (inputs: PlanInputs) => SHEETS.filter((n) => !COMMERCIAL_SHEETS.has(n) || isCommercial(inputs));
 
 const DEFINITIONS: [string, string][] = [
   ["Units", "USD thousands unless a column says otherwise. Months are M1 to M60 from the plan's start; years are the five 12-month periods."],
@@ -48,6 +49,8 @@ const SHEET_GUIDE: [string, string][] = [
   ["Launches", "Launches, live cohorts and cohorts at full scope by month."],
   ["Cohorts", "Fees, revenue, delivery cost and launch cost by month, and the network schedule."],
   ["CommercialFees", "Commercial mode: fees earned by component, delivery cost by line, billing, contract balances and the year-one fee bridge."],
+  ["Assurance", "Commercial mode: live Firm-MSOs by readiness gate and the floor and assurance cost, by month."],
+  ["Productivity", "Commercial mode: the productivity ledger for one process, annual; analysis, not in the statements."],
   ["Workforce", "Central payroll and burden by position, headcount and FTE."],
   ["Opex", "Central nonpayroll expense lines."],
   ["WC", "Working capital: receivables, payables and their balances."],
@@ -79,6 +82,8 @@ export function workbookSheets(set: PlanResultSet): { name: (typeof SHEETS)[numb
       title: "Commercial fees and costs",
       blocks: only(block("schedule-commercial-fees", flow), block("schedule-commercial-costs", flow), block("schedule-commercial-billing", flow), block("schedule-commercial-billing-balances", point), block("schedule-commercial-fee-bridge")),
     },
+    { name: "Assurance", title: "Readiness gates", blocks: only(block("schedule-commercial-assurance", (row) => (String(row[0]).startsWith("Floor") ? "flow" : "point"))) },
+    { name: "Productivity", title: "Productivity ledger", blocks: only(block("schedule-commercial-productivity")) },
     { name: "Workforce", title: "Workforce", blocks: only(block("schedule-workforce", flow), block("schedule-workforce-metrics", point)) },
     { name: "Opex", title: "Central expenses", blocks: only(block("schedule-expenses", flow)) },
     { name: "WC", title: "Working capital", blocks: only(block("schedule-working-capital", flow), block("schedule-working-capital-balances", point)) },
@@ -188,7 +193,7 @@ function writeReadme(ws: ExcelJS.Worksheet, set: PlanResultSet): void {
   section("Headline figures (USD thousands)", table("summary-headlines")?.rows ?? []);
   section("Open points", table("summary-notes")?.rows ?? []);
   section("Calculation definitions", DEFINITIONS);
-  section("Sheets", SHEET_GUIDE.filter(([name]) => name !== "CommercialFees" || isCommercial(set.inputs)));
+  section("Sheets", SHEET_GUIDE.filter(([name]) => !COMMERCIAL_SHEETS.has(name) || isCommercial(set.inputs)));
   section("Input snapshot", [["The full input snapshot the engine read is on the Inputs sheet, under Input snapshot."]]);
   ws.getColumn(1).width = 34;
   ws.getColumn(2).width = 110;

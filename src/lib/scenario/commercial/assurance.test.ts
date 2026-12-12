@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assuranceBlockers, assuranceMonth, assuranceSchedule, cohortAssurance, projectedServices, readinessAt, validateAssurance, type ServiceAssurance } from "./assurance";
+import { assuranceBlockers, assuranceMonth, assuranceSchedule, cohortAssurance, projectedServices, proxyService, readinessAt, readinessCounts, validateAssurance, type ServiceAssurance } from "./assurance";
 
 const service = (over: Partial<ServiceAssurance> = {}): ServiceAssurance => ({
   id: "intake",
@@ -108,4 +108,17 @@ test("invalid services are refused, naming the service", () => {
   refused({ suspensions: [{ from: 5, to: 3 }] }, /Invalid suspension/);
   assert.throws(() => validateAssurance([service(), service()]), /Duplicate service ID: intake/);
   validateAssurance([service()]);
+});
+
+test("the derived service takes its gates from the lags, and counts cohorts by gate (task 092)", () => {
+  const s = proxyService({ readinessLag: 2, retirementLag: 4 });
+  assert.deepEqual([s.acceptanceMonth, s.scheduledExitMonth, s.projected], [3, 5, true]);
+  assert.deepEqual(assuranceBlockers([s]), [], "no capacity entered: adequate");
+  assert.equal(assuranceBlockers([proxyService({ readinessLag: 0, retirementLag: 0 }, { requiredCapacity: 10, providedCapacity: 8, projected: false })]).length, 1);
+  // Two cohorts in month 1, one in month 3.
+  const c = readinessCounts([2, 0, 1, 0, 0, 0, 0], s);
+  assert.deepEqual(c.notReady, [2, 2, 1, 1, 0, 0, 0]);
+  assert.deepEqual(c.accepted, [0, 0, 2, 2, 1, 1, 0]);
+  assert.deepEqual(c.retired, [0, 0, 0, 0, 2, 2, 3]);
+  c.notReady.forEach((n, i) => assert.equal(n + c.accepted[i] + c.retired[i], [2, 2, 3, 3, 3, 3, 3][i], `month ${i + 1}: every live cohort once`));
 });

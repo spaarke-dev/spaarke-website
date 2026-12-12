@@ -46,7 +46,7 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 |---|---|---|---|
 | [090](090-assurance-engine.md) | Managed Capability Assurance engine | 087 | done |
 | [091](091-productivity-ledger.md) | Productivity ledger | 087 | done |
-| [092](092-assurance-in-labs.md) | Assurance and productivity in both labs and exports | 090, 091 | not-started |
+| [092](092-assurance-in-labs.md) | Assurance and productivity in both labs and exports | 090, 091 | done |
 | [093](093-release-2-acceptance.md) | Release 2 acceptance | 092 | not-started |
 
 ## Wrap-up

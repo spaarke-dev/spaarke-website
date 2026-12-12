@@ -3,13 +3,13 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 092, Assurance and productivity in both labs and exports |
+| **Task** | 093, Release 2 acceptance |
 | **Step** | not started |
 | **Status** | not-started |
-| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 092 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
+| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 093 (release 2). Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
 
 ## Details
-- **Task File:** tasks/092-assurance-in-labs.md
+- **Task File:** tasks/093-release-2-acceptance.md
 - **Phase:** 5E, Release 2
 - **Branch:** feat/commercial-v2 (worktree C:\code_files\spaarke-website-wt-business-planning)
 
@@ -31,6 +31,7 @@
 - 087: release 1 verified (`notes/verification.md`): 102 engagement checks, axe clean on both labs, fixture 7 controls assigned.
 - 090: assurance engine (`assurance.ts`); fixture 4 passes; wiring is task 092.
 - 091: productivity ledger (`productivity.ts`); fixture 5 passes.
+- 092: assurance and the ledger in both labs and the exports, derived from the lags (Ralph, 2026-12-11); capacity shortfall blocks approval.
 
 ## Notes
 - Private package and assessment: `C:\code_files\spaarke-research\2026-12-commercial-v2\`.

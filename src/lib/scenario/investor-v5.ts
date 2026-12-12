@@ -424,6 +424,8 @@ export function sensitivityCases(a: InvestorV5Inputs): SensitivityCase[] {
     ["Activation ramp +3 months", { activationRamp: Math.min(60, a.activationRamp + 3) }],
     ["Central direct budget +15%", { direct1: a.direct1 * 1.15, direct2: a.direct2 * 1.15 }],
     ["Launch expense +$100K", { launchExpense: a.launchExpense + 100 }],
+    // Release 2 (task 092): readiness accepted six months later; cost retirement waits for it.
+    ["Readiness delayed 6 months", { readinessLag: Math.min(60, a.readinessLag + 6) }],
   ];
 }
 

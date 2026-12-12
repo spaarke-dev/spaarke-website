@@ -147,3 +147,42 @@ export function cashSavings(c: CashInputs): CashSavings {
   const recurring = c.removedSpend - c.incrementalRecurring;
   return { recurring, oneTime: c.oneTime, net: recurring - c.oneTime, avoidedForecastIncrement: c.avoidedHiring, basis: c.basis };
 }
+
+/** The workflow inputs the labs keep (investor-v4 and v5 share them). */
+export type WorkflowInputs = {
+  workflowVolume: number;
+  beforeMinutes: number;
+  afterMinutes: number;
+  hourly: number;
+  techPerUnit: number;
+  /** Share of the released labor spend actually removed, percent. */
+  realization: number;
+};
+
+export type WorkflowLedger = {
+  hours: Hours;
+  allocation: Allocated;
+  /** Modeled annual cost, K: baseline labor, residual labor plus technology. Not cash. */
+  modeled: { baselineCost: number; residualHuman: number; ai: number; allocated: number; reductionPercent: number | null };
+  cash: CashSavings;
+};
+
+/**
+ * The annual ledger for one repeatable process, from the workflow inputs
+ * (BP-02 task 092). Released hours whose spend is removed (the realization
+ * share) are allocated to retirement and the rest stays unallocated; cash is
+ * the removed labor spend less the full technology cost, projected. Never
+ * released hours times a rate unless spend is removed.
+ */
+export function workflowLedger(w: WorkflowInputs): WorkflowLedger {
+  const hours = ledgerHours([{ id: "workflow", volume: w.workflowVolume, baselineMinutes: w.beforeMinutes, actualMinutes: w.afterMinutes }]);
+  const share = Math.min(100, Math.max(0, w.realization)) / 100;
+  const allocation = allocate(hours.released, { retired: hours.released * share });
+  const baselineCost = (w.workflowVolume * (w.beforeMinutes / 60) * w.hourly) / 1000;
+  const residualHuman = (w.workflowVolume * (w.afterMinutes / 60) * w.hourly) / 1000;
+  const ai = (w.workflowVolume * w.techPerUnit) / 1000;
+  const m = modeledCost(baselineCost, residualHuman, ai);
+  const releasedSpend = Math.max(0, baselineCost - residualHuman);
+  const cash = cashSavings({ removedSpend: releasedSpend * share, incrementalRecurring: ai, oneTime: 0, avoidedHiring: 0, basis: "projected" });
+  return { hours, allocation, modeled: { baselineCost, residualHuman, ai, allocated: m.allocated, reductionPercent: m.reductionPercent }, cash };
+}

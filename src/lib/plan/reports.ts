@@ -15,6 +15,7 @@ import { getAt, missingForApproval } from "./edit";
 import { CHECK_LABELS, overview } from "./overview";
 import { periodLabels } from "./periods";
 import type { PlanResultSet } from "./results";
+import { planAssurance } from "./assurance";
 import { commercialTerms } from "./commercial";
 import { ACCOUNTS, accountsFor, isCommercial, type AccountId, type OperatingMonth, type ScheduleLine, type Series, type Statement } from "./types";
 import { feeBridge } from "@/lib/scenario/commercial/fees";
@@ -406,6 +407,40 @@ function commercialTables(set: PlanResultSet, m: string[]): ReportTable[] {
       ],
       note: "One Firm-MSO in its first contract year. VCP is analysis, never revenue.",
     });
+    // Release 2 (task 092): readiness gates and the productivity ledger.
+    const as = planAssurance(set.inputs, ops);
+    const l = as.ledger;
+    tables.push(
+      {
+        id: "schedule-commercial-assurance",
+        title: "Readiness gates",
+        columns: ["Line", ...m],
+        rows: [
+          ["Live Firm-MSOs before readiness acceptance", ...as.notReady],
+          ["Accepted, resource exit not yet reached", ...as.accepted],
+          ["Past acceptance and the scheduled exit", ...as.retired],
+          ["Floor top-up and assurance cost (in delivery cost)", ...as.floorAndAssurance],
+        ],
+        note: `Cost retires only after readiness acceptance (cohort month ${as.service.acceptanceMonth}) and the scheduled resource exit (cohort month ${as.service.scheduledExitMonth}), with capacity covering the contracted workload.${as.service.projected ? " Readiness is projected, not evidenced." : ""}${as.blockers.length ? ` ${as.blockers.join(" ")}` : ""}`,
+      },
+      {
+        id: "schedule-commercial-productivity",
+        title: "Productivity ledger, one process, annual (analysis)",
+        columns: ["Measure", "Value"],
+        rows: [
+          ["Baseline human hours", l.hours.baseline],
+          ["Actual human hours, including review", l.hours.actual],
+          ["Released hours", l.hours.released],
+          ["Retired hours: spend removed", l.allocation.retired],
+          ["Unallocated hours", l.allocation.unallocated],
+          ["Baseline labor cost, modeled (USD thousands)", l.modeled.baselineCost],
+          ["Residual labor plus technology, modeled (USD thousands)", l.modeled.allocated],
+          ["Modeled cost reduction, percent (not cash)", l.modeled.reductionPercent ?? "Not defined"],
+          ["Projected cash savings after technology (USD thousands)", l.cash.net],
+        ],
+        note: "Released hours are allocated once. Cash counts only labor spend actually removed, net of technology cost. None of this is in the statements.",
+      },
+    );
   }
   return tables;
 }

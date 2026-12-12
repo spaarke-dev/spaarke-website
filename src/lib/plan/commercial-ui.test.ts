@@ -180,3 +180,29 @@ test("the minimum cash balance is enforced apart from the reserve", () => {
   // Legacy plans carry no minimum.
   assert.equal(calculatePlan(planFixture, undefined, "x").funding.minimumCash, undefined);
 });
+
+test("readiness and capacity: a shortfall blocks approval; older plans without the record still validate (task 092)", () => {
+  const p = seeded();
+  assert.deepEqual(p.commercial.assurance, { requiredCapacity: 0, providedCapacity: 0, projected: true });
+  const required = field(p, "commercial.assurance.requiredCapacity");
+  const provided = field(p, "commercial.assurance.providedCapacity");
+  const first = edit(p, required, 10);
+  assert.ok(first.ok);
+  const short = edit(first.inputs as PlanInputsV2, provided, 8);
+  assert.ok(short.ok);
+  const s = short.inputs as PlanInputsV2;
+  const item = (x: PlanInputsV2) =>
+    reviewChecklist({ record: { status: "under-review", locked: false }, inputs: x, result: calculatePlan(x, undefined, "x"), reference: { kind: "current", failingChecks: [] } }).find((c) => c.id === "commercial")!;
+  assert.equal(item(s).state, "blocked", "a capacity shortfall blocks approval");
+  assert.ok(item(s).blocking.some((r) => /Capacity for Delivery resources is below/.test(r)));
+  assert.ok(item(p).reasons.some((r) => /Readiness is projected/.test(r)), "projected readiness needs attention");
+  // A plan seeded before the record: validates, and an edit creates the record whole.
+  const { assurance: _a, ...older } = p.commercial; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const old = { ...p, commercial: older } as PlanInputsV2;
+  assert.deepStrictEqual(validatePlanInputs(old), old);
+  const r = edit(old, provided, 5);
+  assert.ok(r.ok);
+  assert.deepEqual((r.inputs as PlanInputsV2).commercial.assurance, { requiredCapacity: 0, providedCapacity: 5, projected: true });
+  // The gates cost nothing new: the statements are those of the cost lines.
+  assert.deepStrictEqual(calculatePlan(old, undefined, "x").statements, calculatePlan(p, undefined, "x").statements);
+});

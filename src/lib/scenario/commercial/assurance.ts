@@ -147,3 +147,51 @@ export function assuranceBlockers(services: readonly ServiceAssurance[]): string
 
 /** Services whose readiness is projected, to label the result hypothetical. */
 export const projectedServices = (services: readonly ServiceAssurance[]) => services.filter((s) => s.projected).map((s) => s.label);
+
+/** Capacity for the derived service, entered by the planner; adequate when absent. */
+export type ServiceCapacity = { requiredCapacity: number; providedCapacity: number; projected: boolean };
+
+/**
+ * The one delivery service a set or plan has until operations supplies
+ * service records (Ralph, 2026-12-11): acceptance and the scheduled exit come
+ * from the release 1 readiness and retirement lags, so costs are unchanged;
+ * the cost itself stays with the cost lines, so the record carries no amount.
+ */
+export function proxyService(floors: { readinessLag: number; retirementLag: number }, capacity?: ServiceCapacity): ServiceAssurance {
+  return {
+    id: "delivery",
+    label: "Delivery resources",
+    plannedCost: 0,
+    plannedReduction: 0,
+    requiredFloor: 0,
+    fallbackCost: 0,
+    fallbackIncluded: false,
+    overlapCost: 0,
+    pilotMonth: null,
+    acceptanceMonth: floors.readinessLag + 1,
+    scheduledExitMonth: floors.retirementLag + 1,
+    suspensions: [],
+    requiredCapacity: capacity?.requiredCapacity ?? 0,
+    providedCapacity: capacity?.providedCapacity ?? 0,
+    projected: capacity?.projected ?? true,
+  };
+}
+
+/**
+ * Live cohorts by readiness each month, from the cohorts launched each month:
+ * not yet accepted, accepted and not retired, and retired.
+ */
+export function readinessCounts(launched: readonly number[], s: ServiceAssurance): { notReady: number[]; accepted: number[]; retired: number[] } {
+  const n = launched.length;
+  const out = { notReady: Array(n).fill(0), accepted: Array(n).fill(0), retired: Array(n).fill(0) };
+  launched.forEach((count, l) => {
+    if (!count) return;
+    for (let m = l; m < n; m++) {
+      const r = assuranceMonth(s, m - l + 1);
+      if (r.retired) out.retired[m] += count;
+      else if (r.state === "accepted") out.accepted[m] += count;
+      else out.notReady[m] += count;
+    }
+  });
+  return out;
+}

@@ -14,6 +14,8 @@
  * the version record and are never written to the audit log.
  */
 import type { Principal } from "@/lib/market/principal";
+import { assuranceBlockers, proxyService } from "@/lib/scenario/commercial/assurance";
+import { workflowLedger } from "@/lib/scenario/commercial/productivity";
 import { unconfirmedLines } from "./drill";
 import { missingForApproval } from "./edit";
 import { CHECK_LABELS, type PlanView } from "./overview";
@@ -124,7 +126,19 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
 
   // Commercial mode: material inputs flagged illustrative block approval (BP-02 task 085).
   const commercial = isCommercial(inputs)
-    ? [item("commercial", "Commercial assumptions", missingFor("illustrative"), [], "No commercial input is flagged illustrative.")]
+    ? [
+        item(
+          "commercial",
+          "Commercial assumptions",
+          // Release 2 (task 092): a capacity shortfall blocks approval; projected readiness and projected savings need attention.
+          [...missingFor("illustrative"), ...assuranceBlockers([proxyService(inputs.commercial.floors, inputs.commercial.assurance)])],
+          [
+            ...(inputs.commercial.assurance?.projected !== false ? ["Readiness is projected, not evidenced; results that depend on it are hypothetical."] : []),
+            ...(workflowLedger(inputs.operating.drivers).cash.net > 0 ? ["Productivity savings are projected, not validated, and are not in the plan's costs."] : []),
+          ],
+          "No commercial input is flagged illustrative, capacity covers the contracted workload, and readiness is evidenced.",
+        ),
+      ]
     : [];
 
   const c = inputs.launchCosts.categories;

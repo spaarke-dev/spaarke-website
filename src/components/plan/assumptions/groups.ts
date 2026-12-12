@@ -105,6 +105,14 @@ const driverFieldV5 = (key: InvestorV5Key, label?: string): FieldDef => {
 };
 const material = (f: FieldDef): FieldDef => ({ ...f, material: true });
 
+/** Edits the capacity record whole, so a plan seeded before it gains one (task 092). */
+const assuranceEdit =
+  (key: "requiredCapacity" | "providedCapacity" | "projected") =>
+  (value: unknown, inputs: PlanInputs): [string, unknown][] => {
+    const current = isCommercial(inputs) ? inputs.commercial.assurance : undefined;
+    return [["commercial.assurance", { requiredCapacity: 0, providedCapacity: 0, projected: true, ...current, [key]: value }]];
+  };
+
 const BILLING: Option[] = [
   { value: "sameMonth", label: "In the month earned" },
   { value: "advance", label: "In advance" },
@@ -194,7 +202,21 @@ function commercialGroups(inputs: PlanInputsV2): GroupDef[] {
       id: "costs",
       title: "Delivery cost lines",
       description: "Delivery cost planned line by line. Cost never reads price: a fee change leaves these lines as they are.",
-      fields: [...costs, num("commercial.floors.deliveryFloor", "Delivery cost incurred during the ramp, at minimum", "%"), material(num("commercial.floors.resourceFloor", "Minimum delivery cost per year", "$K")), material(num("commercial.floors.assuranceCost", "Assurance cost per year", "$K")), num("commercial.floors.readinessLag", "Months before productivity savings start", "months"), num("commercial.floors.retirementLag", "Months before legacy cost retires", "months")],
+      fields: [...costs, num("commercial.floors.deliveryFloor", "Delivery cost incurred during the ramp, at minimum", "%"), material(num("commercial.floors.resourceFloor", "Minimum delivery cost per year", "$K")), material(num("commercial.floors.assuranceCost", "Assurance cost per year", "$K"))],
+    },
+    {
+      // Release 2 (task 092): readiness gates and capacity for the delivery service.
+      id: "assurance",
+      title: "Readiness and capacity",
+      description:
+        "Cost retires only once readiness is accepted and a resource exit is scheduled, and only while capacity covers the contracted workload. A capacity shortfall blocks approval.",
+      fields: [
+        num("commercial.floors.readinessLag", "Months from launch to readiness acceptance", "months"),
+        num("commercial.floors.retirementLag", "Months from launch to the scheduled resource exit", "months"),
+        { ...material(num("commercial.assurance.requiredCapacity", "Capacity the contracted workload needs", "", "In workload units per month; leave both at zero until operations supply them.")), edits: assuranceEdit("requiredCapacity") },
+        { ...material(num("commercial.assurance.providedCapacity", "Capacity provided", "")), edits: assuranceEdit("providedCapacity") },
+        { path: "commercial.assurance.projected", label: "Readiness is projected, not evidenced", kind: "boolean", edits: assuranceEdit("projected") },
+      ],
     },
     {
       id: "billing",
