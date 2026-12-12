@@ -82,8 +82,16 @@ function sources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-test("no investor route or component reads plans", () => {
-  const allowed = [/^src\/lib\/plan\//, /^src\/app\/admin\/plan\//, /^src\/app\/api\/admin\/plan\//, /^src\/components\/plan\//];
+test("no investor route or component reads plans, except through Business Plan access", () => {
+  // 2026-12-12: the investor Business Plan page (behind the contact's grant) and the workspace's access check.
+  const allowed = [
+    /^src\/lib\/plan\//,
+    /^src\/app\/admin\/plan\//,
+    /^src\/app\/api\/admin\/plan\//,
+    /^src\/components\/plan\//,
+    /^src\/app\/investor\/plan\/page\.tsx$/,
+    /^src\/components\/engagement\/investor-workspace\.ts$/,
+  ];
   const readsPlans = /from\s+["'](@\/lib\/plan|@\/components\/plan)[/"']|getTable\(\s*["']plans["']\s*\)|["']private-plans["']/;
   const files = sources(join(process.cwd(), "src"));
   const readers = files.filter((f) => readsPlans.test(readFileSync(f, "utf8")));

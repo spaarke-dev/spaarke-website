@@ -50,6 +50,11 @@ export type AssumptionSet<I> = {
   engine: SetEngine;
   engineVersion: string;
   version: string;
+  /**
+   * The model's release as people read it (Ralph, 2026-12-12): "05.01", major
+   * then minor. Optional; without it the lab shows the version string.
+   */
+  modelVersion?: string;
   status: SetStatus;
   /** Member sets only. */
   audience?: Audience;
@@ -164,7 +169,10 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
   if (raw.engineVersion !== want) throw new SetError(`The set is for engine version "${String(raw.engineVersion)}"; this site runs "${want}"`);
   if (typeof raw.version !== "string" || !VERSION_RE.test(raw.version)) throw new SetError('version must look like "2026-12-08" or "2026-12-08b"');
   if (raw.status !== "unreconciled" && raw.status !== "reconciled") throw new SetError('status must be "unreconciled" or "reconciled"');
-  const base = { engine, engineVersion: want, version: raw.version, status: raw.status } as const;
+  if (raw.modelVersion !== undefined && (typeof raw.modelVersion !== "string" || !/^\d{2}\.\d{2}$/.test(raw.modelVersion))) {
+    throw new SetError('modelVersion must look like "05.01"');
+  }
+  const base = { engine, engineVersion: want, version: raw.version, status: raw.status, ...(raw.modelVersion ? { modelVersion: raw.modelVersion as string } : {}) } as const;
 
   if (engine === "member") {
     if (raw.audience !== audience) throw new SetError(`The set's audience must be "${String(audience)}"`);
@@ -220,7 +228,7 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
 const DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
 /** An investor-v5 set (FR-76): every input present, presets with investor visibility, approval rules. */
-function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unknown>, "engine" | "engineVersion" | "version" | "status">): AssumptionSet<unknown> {
+function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unknown>, "engine" | "engineVersion" | "version" | "status" | "modelVersion">): AssumptionSet<unknown> {
   if (raw.activationCase !== undefined) throw new SetError("activationCase is not used by investor-v5 sets; the ramp is an input");
   const inputs = raw.inputs as InvestorV5Inputs;
   if (!isRecord(inputs)) throw new SetError("inputs must be an object");
