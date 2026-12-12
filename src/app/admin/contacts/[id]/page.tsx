@@ -9,6 +9,7 @@ import { Badge } from "@/components/admin/Badge";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ContactEditForm } from "@/components/admin/ContactEditForm";
 import { EmailOptOut } from "@/components/admin/EmailOptOut";
+import { BusinessPlanAccess } from "@/components/admin/BusinessPlanAccess";
 import { LogActivityForm } from "@/components/admin/LogActivityForm";
 import { MergeContact } from "@/components/admin/MergeContact";
 import { DeleteContact } from "@/components/admin/DeleteContact";
@@ -222,6 +223,7 @@ export default async function ContactPage({
               canSetVisibility={canSeeInvestor(access.principal)}
             />
             <EmailOptOut contactId={contact.id} optedOut={Boolean(contact.emailOptOut)} />
+            {canSeeInvestor(access.principal) ? <BusinessPlanAccess contactId={contact.id} granted={Boolean(contact.businessPlanAccess)} /> : null}
           </section>
 
           <section aria-labelledby="campaigns" className="space-y-3">

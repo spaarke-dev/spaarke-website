@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { TableClient } from "@azure/data-tables";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { aliasKeys, contactKeys, emailHash, hashPartition, monthKey } from "@/lib/market/keys";
-import { getContact, setEmailOptOut } from "@/lib/market/contacts";
+import { getContact, setBusinessPlanAccess, setEmailOptOut } from "@/lib/market/contacts";
 import { idempotencyKey, recordActivity, type RecordResult } from "@/lib/market/activity";
 import { audit } from "@/lib/market/audit";
 import { deleteChatsFor, listChats, moveChats } from "@/lib/market/investor-chat-log";
@@ -207,6 +207,26 @@ export async function setContactOptOut(contactId: string, optOut: boolean, who: 
         entityId: contactId,
         before: { emailOptOut: Boolean(r.before.emailOptOut) },
         after: { emailOptOut: optOut },
+      },
+      now,
+    );
+  }
+  return r.after;
+}
+
+/** Grant or withdraw Business Plan access by hand, audited (2026-12-12). */
+export async function setContactPlanAccess(contactId: string, granted: boolean, who: string, now = new Date()): Promise<Contact | null> {
+  const r = await setBusinessPlanAccess(contactId, granted, now);
+  if (!r) return null;
+  if (Boolean(r.before.businessPlanAccess) !== granted) {
+    await audit(
+      {
+        who,
+        action: "contact.business_plan_access",
+        entity: "contact",
+        entityId: contactId,
+        before: { businessPlanAccess: Boolean(r.before.businessPlanAccess) },
+        after: { businessPlanAccess: granted },
       },
       now,
     );

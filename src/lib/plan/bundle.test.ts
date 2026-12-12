@@ -49,17 +49,29 @@ function entries(dir: string): string[] {
 
 const isPlan = (f: string) => /^(lib\/plan|components\/plan)\//.test(rel(f));
 
-test("no page outside the admin area imports the plan engine or the Lab", () => {
+// Business Plan access (Ralph, 2026-12-12): the investor Business Plan page is the one page
+// outside the admin area that opens the Lab, read-only and behind the contact's grant. Every
+// other page outside it reaches plan code only through the access check (lib/plan/access.ts),
+// which the investor workspace uses to decide whether to list the view.
+const INVESTOR_PLAN_PAGE = "app/investor/plan/page.tsx";
+
+test("outside the admin area, only the investor Business Plan page opens the Lab; other pages reach the access check only", () => {
   const app = join(src, "app");
-  const outside = entries(app).filter((f) => !/^app\/(admin|api\/admin)\//.test(rel(f)));
+  const outside = entries(app).filter((f) => !/^app\/(admin|api\/admin)\//.test(rel(f)) && rel(f) !== INVESTOR_PLAN_PAGE);
   assert.ok(outside.some((f) => rel(f).startsWith("app/investor/")), "the investor area is walked");
-  const reached = [...graph(outside)].filter(isPlan).map(rel);
-  assert.deepStrictEqual(reached, []);
+  const viaAccess = graph([join(src, "lib/plan/access.ts")]);
+  const reached = [...graph(outside)].filter(isPlan);
+  assert.deepStrictEqual(reached.filter((f) => !viaAccess.has(f)).map(rel), [], "plan code reached other than through the access check");
+  assert.ok(!reached.some((f) => /^components\/plan\//.test(rel(f))), "the Lab is not reached");
+  // The workspace imports the access check and nothing else from lib/plan.
+  const ws = readFileSync(join(src, "components/engagement/investor-workspace.ts"), "utf8");
+  assert.deepStrictEqual([...ws.matchAll(/from\s+["']@\/lib\/plan\/([^"']+)["']/g)].map((m) => m[1]), ["access"]);
 });
 
-test("the admin pages that do use it are the plan pages and routes", () => {
+test("the pages that open the Lab are the admin plan pages and routes and the investor Business Plan page", () => {
   const app = join(src, "app");
-  const users = entries(app).filter((f) => [...graph([f])].some(isPlan)).map(rel);
-  assert.ok(users.length > 0);
-  for (const f of users) assert.match(f, /^app\/(admin\/plan|api\/admin\/plan)\//);
+  const usesLab = (f: string) => [...graph([f])].some((g) => /^components\/plan\//.test(rel(g)));
+  const users = entries(app).filter(usesLab).map(rel);
+  assert.ok(users.includes(INVESTOR_PLAN_PAGE) && users.some((f) => f.startsWith("app/admin/plan/")));
+  for (const f of users) assert.match(f, /^app\/(admin\/plan\/|api\/admin\/plan\/|investor\/plan\/page\.tsx$)/);
 });

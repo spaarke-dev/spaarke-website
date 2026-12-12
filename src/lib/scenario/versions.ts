@@ -1,0 +1,37 @@
+/**
+ * Version labels people read (Ralph, 2026-12-12): "Engine v05.02 | Model v05.01".
+ *
+ * - The engine is the calculation code. Its major number is the generation
+ *   (investor-v4, investor-v5); its minor number goes up with each release that
+ *   changes how figures are calculated. Raise the minor here in that release.
+ * - The model is the assumption set: the inputs and presets Spaarke approves.
+ *   A set names its own release in `modelVersion`; without one, its version
+ *   string stands in.
+ *
+ * Pure: no figures, safe on the client.
+ */
+export const ENGINE_RELEASES: Record<string, string> = {
+  // Frozen: the model investors used before commercial v2.
+  "investor-v4": "04.00",
+  // Commercial v2: release 1 (independent price and cost, funding modes) and
+  // release 2 (readiness, capacity and the productivity ledger), 2026-12-11.
+  "investor-v5": "05.02",
+  "mlo-v3": "03.00",
+};
+
+export function engineLabel(engineVersion: string): string {
+  const r = ENGINE_RELEASES[engineVersion];
+  return r ? `Engine v${r}` : `Engine ${engineVersion}`;
+}
+
+export function modelLabel(model: { modelVersion?: string; version?: string } | null | undefined): string | null {
+  if (!model) return null;
+  if (model.modelVersion) return `Model v${model.modelVersion}`;
+  return model.version ? `Model ${model.version}` : null;
+}
+
+/** "Engine v05.02 | Model v05.01", or the engine alone when there is no model. */
+export function versionLabel(engineVersion: string, model?: { modelVersion?: string; version?: string } | null): string {
+  const m = modelLabel(model);
+  return m ? `${engineLabel(engineVersion)} | ${m}` : engineLabel(engineVersion);
+}

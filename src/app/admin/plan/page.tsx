@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
+import { requireAdmin } from "@/lib/market/auth";
+import { staffCanReadPlans } from "@/lib/plan/access";
 import { listCampaigns } from "@/lib/market/campaigns";
 import { isMarketConfigured } from "@/lib/market/tables";
 import { isVisibleTo } from "@/lib/market/visibility";
@@ -49,7 +50,7 @@ const columns: Column<PlanSummary>[] = [
 export default async function PlanListPage() {
   const access = await requireAdmin("/admin/plan");
   if (access.status !== "ok") return null;
-  if (!isMarketConfigured() || !canSeeInvestor(access.principal)) notFound();
+  if (!isMarketConfigured() || !(await staffCanReadPlans(access.principal))) notFound();
   const [plans, campaigns] = await Promise.all([listPlans(), listCampaigns()]);
   const raises = campaigns.filter((c) => c.kind === "raise" && isVisibleTo(c, access.principal.roles));
   // Commercial mode seeds only from an approved v5 set (BP-02 task 083); the form offers it only then.

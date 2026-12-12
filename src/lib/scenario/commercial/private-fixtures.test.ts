@@ -412,7 +412,7 @@ const CONTROLS: [RegExp, string][] = [
   [/negative cash/i, "plan/commercial.test.ts, fixture 7: a shortfall blocks the liquidity item"],
   [/missing approved service or cost/i, "plan/commercial.test.ts and commercial-ui.test.ts: illustrative inputs block approval; an unapproved v5 set seeds nothing (engagement check)"],
   [/snapshot/i, "plan/store.test.ts: plan saves add versions and the reference is locked; engagement check: a set version cannot change once uploaded"],
-  [/investor cannot retrieve private/i, "plan/publication.test.ts: no investor route or component reads plans, and the allowlist"],
+  [/investor cannot retrieve private/i, "plan/publication.test.ts and bundle.test.ts: no investor route reads plans except /investor/plan, behind the contact's Business Plan access (2026-12-12; engagement check), and the allowlist"],
   [/authori[sz]ed principal/i, "engagement check: approval by another admin is 403"],
   [/reproducible output hash/i, "plan/commercial.test.ts, fixture 7: same inputs, same result and hash"],
 ];

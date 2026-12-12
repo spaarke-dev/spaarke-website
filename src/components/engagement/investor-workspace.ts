@@ -6,6 +6,16 @@ import { loadInvestorView, type InvestorView } from "@/lib/market/investor-page"
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 import { servedInvestorLab, type ServedLab } from "@/lib/scenario/served";
 import { hasOpportunity, parseOpportunity, parseThesisBrief } from "@/lib/engagement/pitch";
+import { contactHasPlanAccess, hasPublishedPlan } from "@/lib/plan/access";
+
+/** Business Plan access (2026-12-12): granted on the contact, and a plan approved to read. Never throws. */
+async function investorMayReadPlan(contactId: string): Promise<boolean> {
+  try {
+    return (await contactHasPlanAccess(contactId)) && (await hasPublishedPlan());
+  } catch {
+    return false;
+  }
+}
 
 /** Which sections the investor page shows: each appears once its material exists (task 020). */
 export type Shown = {
@@ -27,6 +37,8 @@ export type Shown = {
   informational: boolean;
   /** The Scenario Lab (FR-27): an investor assumption set is published for the program. */
   lab: boolean;
+  /** The business plan (2026-12-12): this participant's contact has Business Plan access and a plan is approved. */
+  plan?: boolean;
 };
 
 export function shownSections(view: InvestorView, informational = false, lab = false): Shown {
@@ -81,12 +93,13 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   if (!access) return null;
   const actor = await actorFor(access).catch(() => null);
   if (!actor || !authorize(actor, "read", introductory(access))) return null;
-  const [view, lab] = await Promise.all([
+  const [view, lab, plan] = await Promise.all([
     loadInvestorView(actor.access),
     servedInvestorLab(access.campaign).catch(() => null),
+    investorMayReadPlan(actor.access.member.contactId),
   ]);
   const informational = isInformational(actor.engagement);
-  return { actor, view, shown: shownSections(view, informational, Boolean(lab)), informational, lab };
+  return { actor, view, shown: { ...shownSections(view, informational, Boolean(lab)), plan }, informational, lab };
 });
 
 /** The investor workspace's views (FR-20, contract C3). */
@@ -94,6 +107,7 @@ export const INVESTOR_ROUTES = {
   overview: "/investor",
   thesis: "/investor/thesis",
   lab: "/investor/lab",
+  plan: "/investor/plan",
   fit: "/investor/fit",
   diligence: "/investor/diligence",
   meet: "/investor/meet",
@@ -118,6 +132,7 @@ export function investorNav(shown: Shown): { id: string; label: string; href: st
     { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
     hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis },
     shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
+    shown.plan === true && { id: "plan", label: "Business Plan", href: INVESTOR_ROUTES.plan },
     shown.round && !shown.informational && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet },

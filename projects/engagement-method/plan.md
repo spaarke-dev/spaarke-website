@@ -84,11 +84,15 @@ Proposed order (2026-12-09, after Ralph put the investor parts first): the inves
 
 **Exit gate:** an auditable end-to-end workflow.
 
+**Status (2026-12-12):** Phase 2 is not built; tasks 020 to 025 have not started. Phase 3 is built and on main except task 034 (agreement to project), which waits for Phase 2: the spec revision (030), the assistant's what-ifs (031), named scenarios (032), the staff dashboard (033) and the Scenario Walkthrough (035). Ralph tests what is built before the remaining design.
+
 ### Phase 4: Business Planning Lab (BP-01)
 
 Added by Ralph on 2026-12-10. An internal management mode of the Scenario Lab at `/admin/plan`, on the same engine. Plan, stages and tasks 040 to 069 in [projects/business-planning-lab/plan.md](../business-planning-lab/plan.md); spec FR-50 to FR-61. It depends on Phase 1 only. Task 041 changes `src/lib/scenario/investor.ts` and lands first, in its own PR.
 
 **Exit gate:** Ralph approves a business plan in the Lab, with all integrity checks passing.
+
+**Business Plan access (Ralph, 2026-12-12):** a per-contact grant, set on the contact page by an admin with the investor role and audited. Staff with the grant open the Lab without the investor role; investors with it read the most recently approved plan, read-only, at /investor/plan. Production setup on 2026-12-12: Ralph is the approver (PLAN_APPROVERS), the locked reference is uploaded, and a working plan is seeded from the approved v5 set. Engine and model labels show under the Scenario Lab title and each plan's name.
 
 **Status (2026-12-10):** tasks 040 to 069 done and verified on `feat/business-planning-lab` ([verification](../business-planning-lab/notes/verification.md)). The exit gate waits for Ralph: the production approver setting, the reference upload, the PR preview and a first approved plan.
 

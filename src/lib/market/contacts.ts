@@ -43,6 +43,8 @@ type ContactEntity = {
   editedFields: string;
   emailOptOut?: boolean;
   emailOptOutAt?: string;
+  businessPlanAccess?: boolean;
+  businessPlanAccessAt?: string;
 };
 
 type AliasEntity = { partitionKey: string; rowKey: string; rowType: "alias"; contactId: string };
@@ -78,6 +80,8 @@ function fromEntity(e: ContactEntity): Contact {
     editedFields: parseList(e.editedFields),
     emailOptOut: e.emailOptOut === true ? true : undefined,
     emailOptOutAt: e.emailOptOut === true ? e.emailOptOutAt || undefined : undefined,
+    businessPlanAccess: e.businessPlanAccess === true ? true : undefined,
+    businessPlanAccessAt: e.businessPlanAccess === true ? e.businessPlanAccessAt || undefined : undefined,
   };
 }
 
@@ -278,6 +282,19 @@ function stripUndefined<T extends object>(o: T): T {
  * Set or clear a contact's email opt-out (investor raise FR-16). Returns the
  * contact before and after, or null when there is none. The caller audits.
  */
+/** Grant or withdraw Business Plan access (2026-12-12). Merge cannot remove a property: false reads back as no access. */
+export async function setBusinessPlanAccess(contactId: string, granted: boolean, now = new Date()): Promise<{ before: Contact; after: Contact } | null> {
+  const table = await getTable("contacts");
+  const before = await getContact(contactId);
+  if (!table || !before) return null;
+  const at = now.toISOString();
+  await table.updateEntity({ ...contactKeys(contactId), businessPlanAccess: granted, businessPlanAccessAt: granted ? (before.businessPlanAccessAt ?? at) : "", updatedAt: at }, "Merge");
+  return {
+    before,
+    after: { ...before, businessPlanAccess: granted || undefined, businessPlanAccessAt: granted ? (before.businessPlanAccessAt ?? at) : undefined, updatedAt: at },
+  };
+}
+
 export async function setEmailOptOut(
   contactId: string,
   optOut: boolean,

@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
+import { requireAdmin } from "@/lib/market/auth";
+import { staffCanReadPlans } from "@/lib/plan/access";
 import { isMarketConfigured } from "@/lib/market/tables";
 import { calculatePlan } from "@/lib/plan/engine";
 import type { PlanView } from "@/lib/plan/overview";
 import { getPlan, PlanStoreError } from "@/lib/plan/store";
 import { PlanLab, type LabRecord } from "@/components/plan/PlanLab";
+import { planVersionLabel } from "@/lib/plan/version-label";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
   const { planId } = await params;
   const access = await requireAdmin(`/admin/plan/${encodeURIComponent(planId)}`);
   if (access.status !== "ok") return null;
-  if (!isMarketConfigured() || !canSeeInvestor(access.principal)) notFound();
+  if (!isMarketConfigured() || !(await staffCanReadPlans(access.principal))) notFound();
 
   let stored;
   try {
@@ -68,5 +70,6 @@ export default async function PlanPage({ params }: { params: Promise<{ planId: s
     scenarios: record.scenarios,
     updatedAt: record.updatedAt,
   };
-  return <PlanLab record={lab} inputs={inputs} serverView={view} failure={failure} headEtag={headEtag} parentInputs={parentInputs} originInputs={originInputs} referenceHref={referenceHref} />;
+  const label = await planVersionLabel(record).catch(() => undefined);
+  return <PlanLab versionLabel={label} record={lab} inputs={inputs} serverView={view} failure={failure} headEtag={headEtag} parentInputs={parentInputs} originInputs={originInputs} referenceHref={referenceHref} />;
 }

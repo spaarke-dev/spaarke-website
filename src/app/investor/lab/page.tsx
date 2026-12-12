@@ -2,6 +2,7 @@ import { investorGate, investorMetadata, PageNote } from "@/components/engagemen
 import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspace";
 import { heldChangeFor } from "@/lib/scenario/what-if-server";
+import { versionLabel } from "@/lib/scenario/versions";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
@@ -35,6 +36,7 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
           <InvestorLabWorkspace
             headingId="lab-h"
             title={TITLE}
+            versionLabel={versionLabel(lab.set.engineVersion, lab.set)}
             lead={LEAD_TEXT}
             // The model served (BP-02 FR-80): v5 only once its set is approved, with the presets marked for investors.
             edition={lab.edition}

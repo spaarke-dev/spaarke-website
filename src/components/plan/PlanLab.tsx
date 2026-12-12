@@ -60,7 +60,16 @@ export function PlanLab({
   parentInputs,
   originInputs,
   referenceHref,
+  viewer = false,
+  versionLabel,
 }: {
+  /**
+   * Read-only, for Business Plan access in the investor workspace (2026-12-12):
+   * no editing, saving, review, compare or exports; the plan's views only.
+   */
+  viewer?: boolean;
+  /** "Engine v05.02 | Model v05.01": what the plan runs on and starts from. */
+  versionLabel?: string;
   record: LabRecord;
   inputs: PlanInputs;
   serverView: PlanView | null;
@@ -164,7 +173,7 @@ export function PlanLab({
     origin: originInputs,
     seedKind: record.seedKind,
     version: record.version,
-    readOnly: record.locked,
+    readOnly: record.locked || viewer,
     referenceHref,
   };
 
@@ -176,9 +185,11 @@ export function PlanLab({
   return (
     <article className="space-y-6">
       <header className="space-y-4">
-        <Link href="/admin/plan" onClick={leave} className="inline-flex items-center gap-1 text-sm text-fg-mid hover:underline">
-          <ArrowLeft20Regular aria-hidden /> All plans
-        </Link>
+        {viewer ? null : (
+          <Link href="/admin/plan" onClick={leave} className="inline-flex items-center gap-1 text-sm text-fg-mid hover:underline">
+            <ArrowLeft20Regular aria-hidden /> All plans
+          </Link>
+        )}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-semibold">{record.name}</h1>
@@ -191,7 +202,9 @@ export function PlanLab({
               {dirty ? <Badge tone="amber">Unsaved changes</Badge> : null}
               <span>USD thousands, monthly, 60 months</span>
             </div>
+            {versionLabel ? <p className="mt-1 text-xs text-fg-mid">{versionLabel}</p> : null}
           </div>
+          {viewer ? null : (
           <div className="flex flex-wrap gap-2">
             <button type="button" className={action} aria-pressed={comparing} onClick={() => setPanel((p) => (p === "compare" ? null : "compare"))}>
               Compare
@@ -215,6 +228,7 @@ export function PlanLab({
               Export
             </button>
           </div>
+          )}
         </div>
         {conflict !== null ? (
           <ErrorAlert message={`Version ${conflict} was saved while you were editing, so your save was refused`} hint="Nothing was overwritten, and your changes are still here.">
@@ -246,7 +260,7 @@ export function PlanLab({
         </div>
         <nav aria-label="Plan views" className="-mx-1 overflow-x-auto px-1">
           <div role="tablist" className="flex min-w-max gap-2 pb-1">
-            {VIEWS.map((v) => (
+            {VIEWS.filter((v) => !viewer || v.id !== "review").map((v) => (
               <button
                 key={v.id}
                 type="button"
