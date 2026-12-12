@@ -94,7 +94,7 @@ Added by Ralph on 2026-12-10. An internal management mode of the Scenario Lab at
 
 **Business Plan access (Ralph, 2026-12-12):** a per-contact grant, set on the contact page by an admin with the investor role and audited. Staff with the grant open the Lab without the investor role; investors with it read the most recently approved plan, read-only, at /investor/plan. Production setup on 2026-12-12: Ralph is the approver (PLAN_APPROVERS), the locked reference is uploaded, and a working plan is seeded from the approved v5 set. Engine and model labels show under the Scenario Lab title and each plan's name.
 
-**Status (2026-12-10):** tasks 040 to 069 done and verified on `feat/business-planning-lab` ([verification](../business-planning-lab/notes/verification.md)). The exit gate waits for Ralph: the production approver setting, the reference upload, the PR preview and a first approved plan.
+**Status (2026-12-12):** live in production (PR 304, then PR 314 for access and version labels). The working plan is seeded and Ralph has access. The exit gate waits for Ralph to set the opening balances, confirm the seed event and approve the plan.
 
 ### Phase 5: Commercial model v2 (BP-02)
 
@@ -102,7 +102,7 @@ Added by Ralph on 2026-12-10, from the revision 02 commercial package. The inves
 
 **Exit gate:** Ralph approves a v5 assumption set for investors, and the release 2 fixtures pass.
 
-**State 2026-12-11:** built and deployed (PR 311). The release 2 fixtures pass. Ralph's approval of a v5 set for investors is the one open part of the gate; until then investors are served the v4 set.
+**State 2026-12-12:** exit gate met. Built and deployed (PR 311), the release 2 fixtures pass, and Ralph approved v5 for investors: inv-1 is served the approved v5 set, now Model v05.01 (set 2026-12-12). Tasks 070 to 099 are done; Lighthouse on the live labs stays with Ralph's signed-in review.
 
 ### Wrap-up
 

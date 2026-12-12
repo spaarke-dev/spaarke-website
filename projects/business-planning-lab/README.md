@@ -1,8 +1,8 @@
 # Business Planning Lab (BP-01)
 
-**Status:** Built and verified 2026-12-10 (tasks 040 to 069; see [notes/verification.md](notes/verification.md)). Waiting on Ralph: the `PLAN_APPROVERS` production setting, the production reference upload, a PR and its preview (Lighthouse), and approving a first plan in the Lab.
+**Status:** Live in production. Built and verified 2026-12-10 (tasks 040 to 069; see [notes/verification.md](notes/verification.md)), merged in PR 304, with Business Plan access and version labels added in PR 314 (2026-12-12). Production setup is done: Ralph is the approver (`PLAN_APPROVERS`), the locked reference is uploaded, and the working plan "Spaarke business plan, v5 baseline" is seeded from the approved inv-1 v5 set. Waiting on Ralph: set the opening balances, confirm the seed financing event, and approve the plan in the Lab. Lighthouse on `/admin/plan` is still to run.
 **Master plan:** Phase 4 of the [Engagement Method](../engagement-method/README.md).
-**Branch:** `feat/business-planning-lab`, worktree `C:\code_files\spaarke-website-wt-business-planning`.
+**Branch:** merged to main; the worktree `C:\code_files\spaarke-website-wt-business-planning` is reused for follow-up branches.
 
 An internal management mode of the Scenario Lab at `/admin/plan`. Spaarke's staff build, review, approve and export the five-year business plan and the 24-month operating budget there, on the same engine as the investor lab:
 

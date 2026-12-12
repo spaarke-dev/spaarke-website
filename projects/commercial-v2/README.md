@@ -1,6 +1,6 @@
 # Commercial model v2 (BP-02)
 
-**Status:** Built and deployed, 2026-12-11 (PR 311). Tasks 070 to 099 are done. Investors stay on the v4 set until Ralph approves a v5 set; the remaining gates are in [notes/lessons.md](notes/lessons.md).
+**Status:** Built and deployed, 2026-12-11 (PR 311). Tasks 070 to 099 are done. Ralph approved v5 for investors on 2026-12-12: inv-1 is served the approved investor-v5 set, now version 2026-12-12 ("Engine v05.02 | Model v05.01"; same figures and approval as 2026-12-11b). Left: Lighthouse on the live labs, which needs Ralph's signed-in session; see [notes/lessons.md](notes/lessons.md).
 **Master plan:** Phase 5 of the [Engagement Method](../engagement-method/README.md).
 **Branch:** `feat/commercial-v2`, worktree `C:\code_files\spaarke-website-wt-business-planning`.
 

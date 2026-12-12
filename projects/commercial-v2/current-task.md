@@ -3,10 +3,10 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | none; Phase 5 done, Ralph's review open |
-| **Step** | not started |
-| **Status** | not-started |
-| **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 099 (wrap-up), which needs Ralph's gates. Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |
+| **Task** | none; Phase 5 complete (099 done 2026-12-11) |
+| **Step** | - |
+| **Status** | exit gate met |
+| **Next Action** | Ralph: Lighthouse on the live labs (needs his signed-in session). PR 311 is merged and deployed; Ralph approved v5 and the walkthrough text on 2026-12-12. inv-1 investors are served set 2026-12-12 (Model v05.01). |
 
 ## Details
 - **Task File:** tasks/099-phase-5-wrap-up.md

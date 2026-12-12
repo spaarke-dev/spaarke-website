@@ -3,14 +3,14 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | none; Phase 4 built and verified |
+| **Task** | none; Phase 4 live in production |
 | **Step** | - |
-| **Status** | waiting on Ralph's gates |
-| **Next Action** | Ralph's gates: open a PR to main for the preview (Lighthouse on /admin/plan), set `PLAN_APPROVERS` in production, upload the reference, approve a first plan. See notes/verification.md |
+| **Status** | waiting on Ralph's approval of the first plan |
+| **Next Action** | Ralph: in /admin/plan, set the opening balances and confirm the seed financing event of "Spaarke business plan, v5 baseline", then approve it (the exit gate). Lighthouse on /admin/plan is still to run. |
 
 ## Details
 - **Task File:** tasks/069-phase-4-wrap-up.md (done)
-- **Phase:** 4E - Reports and governance
+- **Phase:** 4E, Reports and governance
 - **Branch:** feat/business-planning-lab (worktree C:\code_files\spaarke-website-wt-business-planning)
 
 ## Done on 2026-12-10
@@ -24,9 +24,8 @@
 - Distributions are posted as cash only; the statement engine takes them out of retained earnings.
 
 ## Open items
-- Production upload of the reference (`npm run plan:reference-upload`) waits for Ralph's go-ahead.
-- Ralph to confirm the plan routes need the investor role as well as admin.
-- Production approver: add the app setting `PLAN_APPROVERS=aad:<Ralph's userId>` (his userId from `/.auth/me` on the live site). Until then no one can approve in production. Azure change: on Ralph's go-ahead only.
+- Done 2026-12-12: the reference is uploaded, `PLAN_APPROVERS` is set to Ralph in production, PR 314 added a per-contact Business Plan access grant (staff open the Lab with it; investors read the latest approved plan at /investor/plan), and the working plan is seeded from the approved inv-1 v5 set with Ralph's access granted.
+- The seeding left two warnings for Ralph: opening balances are zeros until finance supplies them, and the seed is a proposed event at the set's fixed seed, to confirm against the decided round.
 - Local dev: start the dev server with `PLAN_APPROVERS=dev:dev` to approve as the dev principal.
 - Private package for parity: `PLAN_REFERENCE_PACKAGE=C:/code_files/spaarke-research/2026-12-business-planning-lab/reference`.
 
