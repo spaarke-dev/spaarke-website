@@ -7,7 +7,7 @@ import { INVESTOR_VIEW_IDS, LAB_GROUPS, type InvestorViewId, type LabGroup, type
  * The investor lab's views on the commercial-v2 model (investor-v5, BP-02
  * tasks 078 and 079). The same eleven view ids and four groups as v4, so a
  * link or a saved view carries over; the assumptions are the v5 ones: a fee
- * priced against the comparable baseline or built from a catalogue, delivery
+ * priced against the comparable baseline or built from a catalog, delivery
  * cost planned by line and independent of price, billing terms, and a choice
  * of a fixed seed or the auto-sized raise. There is no fee decline. Network
  * firms are "members"; "partner" means a member firm's own equity partners.
@@ -27,12 +27,12 @@ const f = (key: InvestorV5Key, label: string, min: number, max: number, step = 1
 
 const feeFields = [
   f("comparableBaseline", "Comparable baseline spend", 100, 10000, 10, "$K"),
-  f("pricingBasis", "Pricing basis (0 relative to the baseline, 1 catalogue)", 0, 1),
+  f("pricingBasis", "Pricing basis (0 relative to the baseline, 1 catalog)", 0, 1),
   f("priceAdjustment", "Price against the comparable baseline", -40, 40, 0.5, "%"),
   f("feeEscalation", "Annual contractual escalation", -10, 10, 0.5, "%"),
 ];
-const catalogueFields = [
-  f("baseFee", "Catalogue base fee", 0, 20000, 10, "$K"),
+const catalogFields = [
+  f("baseFee", "Catalog base fee", 0, 20000, 10, "$K"),
   f("optionFees", "Annual option fees", 0, 5000, 10, "$K"),
   f("includedUnits", "Included units per month", 0, 500000, 100),
   f("expectedUnits", "Expected units per month", 0, 500000, 100),
@@ -128,22 +128,22 @@ const VIEWS: Record<InvestorViewId, Omit<InvestorViewV5, "id" | "group">> = {
     description: "One Firm-MSO at constant volume: the contracted fee, delivery cost planned by line, and the margin that follows from them.",
     fields: [
       ...feeFields,
-      ...catalogueFields,
+      ...catalogFields,
       ...costFields,
       f("incrementalOverhead", "Illustrative annual allocated overhead", 0, 1000, 25, "$K"),
       f("initialCapital", "Illustrative initial capital", 0, 1500, 25, "$K"),
     ],
   },
   workflow: {
-    title: "Workflow productivity",
-    description: "Human effort, technology cost and potential realized savings for one repeatable process.",
+    title: "Productivity ledger",
+    description: "Released hours for one repeatable process, allocated once, and cash savings only where spend is actually removed.",
     fields: [
       f("workflowVolume", "Annual transactions", 1000, 100000, 1000),
       f("beforeMinutes", "Current minutes per transaction", 1, 60, 1, "min"),
       f("afterMinutes", "Minutes per transaction with MLO, including review", 0, 60, 1, "min"),
       f("hourly", "Fully loaded hourly labor cost", 20, 200, 5, "$"),
       f("techPerUnit", "Incremental technology cost per transaction", 0, 10, 0.25, "$"),
-      f("realization", "Share of positive labor savings realized", 0, 100, 5, "%"),
+      f("realization", "Share of released labor spend actually removed", 0, 100, 5, "%"),
     ],
   },
   portfolio: {

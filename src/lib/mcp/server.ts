@@ -21,8 +21,13 @@ import {
   RISKS_TOOL,
   WHAT_IF_TOOL,
   type ScenarioToolResult,
+  approachChoices,
+  leverIds,
+  leverList,
+  toolText,
+  type CaseInfo,
+  type ScenarioEdition,
 } from "@/lib/insights/scenario-tools";
-import { LEVER_IDS, LEVERS, type LeverId } from "@/lib/scenario/what-if";
 
 /**
  * The MCP server object for one request. The route is stateless (no session id,
@@ -66,7 +71,13 @@ export type InvestorTools = {
    * has a published lab: the same runner as the page's assistant, on a copy
    * of the investor's own scenario. `labUrl` is the lab's absolute address.
    */
-  scenario?: { run: (tool: string, input: unknown) => Promise<ScenarioToolResult>; labUrl: string };
+  scenario?: {
+    run: (tool: string, input: unknown) => Promise<ScenarioToolResult>;
+    labUrl: string;
+    /** The model the program is served (BP-02 FR-81); absent means v4. */
+    edition?: ScenarioEdition;
+    cases?: CaseInfo[];
+  };
 };
 
 export type ToolGate = (tool: ToolName) => Promise<{ allowed: true } | { allowed: false; message: string }>;
@@ -87,7 +98,7 @@ export function buildMcpServer(opts: {
   const investor = opts.investor;
   const server = new McpServer(
     { name: MCP_SERVER_NAME, title: "Spaarke", version: MCP_SERVER_VERSION },
-    { instructions: investor ? SERVER_INSTRUCTIONS + investorInstructions(investor.pageUrl, Boolean(investor.scenario)) : SERVER_INSTRUCTIONS },
+    { instructions: investor ? SERVER_INSTRUCTIONS + investorInstructions(investor.pageUrl, investor.scenario ? (investor.scenario.edition ?? "v4") : false) : SERVER_INSTRUCTIONS },
   );
 
   async function gated(tool: ToolName): Promise<ReturnType<typeof text> | null> {
@@ -222,6 +233,7 @@ export function buildMcpServer(opts: {
 
   const scenario = investor?.scenario;
   if (scenario) {
+    const edition = scenario.edition ?? "v4";
     /** The engine's result as text, with the lab link: a held change opens as unsaved changes after the investor signs in. */
     const run = async (tool: ToolName, input: unknown) => {
       const refused = await gated(tool);
@@ -236,10 +248,10 @@ export function buildMcpServer(opts: {
       return text(`${r.content}\n${link}`);
     };
     const change = z.object({
-      lever: z.enum(LEVER_IDS as [LeverId, ...LeverId[]]).describe("The lever, from the list in the tool description."),
+      lever: z.enum(leverIds(edition) as [string, ...string[]]).describe("The lever, from the list in the tool description."),
       value: z.number().optional().describe("The lever's main input, in the unit its description gives. Money is in thousands of dollars ($K): $1.2M is 1200."),
       year: z.number().int().min(1).max(5).optional().describe("For network-size (default 5) and launch-year."),
-      fields: z.record(z.string(), z.number()).optional().describe("For firm-profile, firm-mix, workflow-time and funnel: the named assumptions to set."),
+      fields: z.record(z.string(), z.number()).optional().describe("For the levers that take several named assumptions (firm-profile, firm-mix, workflow-time, funnel, and delivery-cost on v5): the names and values."),
     });
     server.registerTool(
       WHAT_IF_TOOL,
@@ -249,7 +261,7 @@ export function buildMcpServer(opts: {
           "Runs Spaarke's model on a copy of this investor's own Scenario Lab scenario with one or two changes, and returns the changed " +
           "assumptions and the headline figures before and after, with a link to open the change in the lab. Their saved scenario is not " +
           "changed. Only these levers exist:\n" +
-          LEVER_IDS.map((id) => `- ${id}: ${LEVERS[id].describe}`).join("\n"),
+          leverList(edition),
         inputSchema: { changes: z.array(change).min(1).max(2) },
         annotations: READ_ONLY,
       },
@@ -263,8 +275,8 @@ export function buildMcpServer(opts: {
     server.registerTool(
       RISKS_TOOL,
       {
-        title: "What moves the financing need",
-        description: "Which single assumptions move the 24-month financing in this investor's scenario most, from the lab's funding sensitivities, largest first.",
+        title: edition === "v5" ? "What moves the lowest cash balance" : "What moves the financing need",
+        description: toolText(edition, scenario.cases).risks,
         inputSchema: {},
         annotations: READ_ONLY,
       },
@@ -274,8 +286,8 @@ export function buildMcpServer(opts: {
       APPROACH_TOOL,
       {
         title: "Spaarke's published cases",
-        description: "Spaarke's published conservative, base or accelerated case, against this investor's own scenario.",
-        inputSchema: { approach: z.enum(["conservative", "base", "accelerated"]) },
+        description: toolText(edition, scenario.cases).approach,
+        inputSchema: { approach: z.enum(approachChoices(edition, scenario.cases) as [string, ...string[]]) },
         annotations: READ_ONLY,
       },
       async ({ approach }) => run(APPROACH_TOOL, { approach }),

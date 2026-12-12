@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { INVESTOR_KEYS, INVESTOR_INTEGER_KEYS, type InvestorInputs, type InvestorKey } from "@/lib/scenario/investor";
-import { headlines, type HeadlineKey, type Headlines } from "@/lib/scenario/headlines";
-import { CENTRAL_BUDGET_RANGE, centralBudgetPct, firmsBy, NETWORK_MAX, setCentralBudget, setNetworkSize } from "@/lib/scenario/levers";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { INVESTOR_KEYS, INVESTOR_INTEGER_KEYS, type InvestorInputs } from "@/lib/scenario/investor";
+import { headlines, type HeadlineKey } from "@/lib/scenario/headlines";
+import { CENTRAL_BUDGET_RANGE, centralBudgetPct, firmsBy, NETWORK_MAX, setCentralBudget, setNetworkSize, type LeverInputs } from "@/lib/scenario/levers";
 import { FieldControl, Metrics, type FieldSpec } from "../parts";
 import { pill, pillOff } from "../chrome";
 import { millions, money, num } from "../format";
 import { investorViews } from "./views";
-import { APPROACH_INTRO, APPROACHES, HEADLINE_LABELS, PART_RESULTS, STEPS, type ApproachId, type Step } from "./walkthrough-steps";
+import { APPROACH_INTRO, APPROACHES, HEADLINE_LABELS, PART_RESULTS, STEPS } from "./walkthrough-steps";
 
 /**
  * The Scenario Walkthrough (FR-44): an approach question, then the
@@ -16,22 +16,43 @@ import { APPROACH_INTRO, APPROACHES, HEADLINE_LABELS, PART_RESULTS, STEPS, type 
  * each starting at the approach's value, each showing its effect on a headline
  * figure. It works on a draft: "Use this scenario", or leaving and keeping,
  * hands the draft to the lab, which saves it as the working copy (FR-12).
- * Every figure comes from the engine (headlines.ts); the levers set
- * assumptions only. No AI and no second store.
+ * Every figure comes from the engine; the levers set assumptions only. No AI
+ * and no second store.
+ *
+ * The questions, figures and wording come from `content`: the v4 content
+ * below by default, or the commercial-v2 content (walkthrough-steps-v5.ts,
+ * BP-02 FR-81) on the v5 lab.
  */
 
-type Screen = { kind: "approach" } | { kind: "step"; step: Step } | { kind: "result"; part: 1 | 2 };
+type Values = Record<string, number>;
 
-const SCREENS: Screen[] = [
-  { kind: "approach" },
-  ...STEPS.filter((s) => s.part === 1).map((step) => ({ kind: "step" as const, step })),
-  { kind: "result", part: 1 },
-  ...STEPS.filter((s) => s.part === 2).map((step) => ({ kind: "step" as const, step })),
-  { kind: "result", part: 2 },
-];
-const LAST = SCREENS.length - 1;
+export type WalkthroughStep = {
+  id: string;
+  part: 1 | 2;
+  title: string;
+  explain: string;
+  why: string;
+  input: { kind: "fields"; keys: readonly string[] } | { kind: "network" } | { kind: "central" };
+  /** The headline figures this question moves. */
+  effect: readonly string[];
+};
 
-const FORMAT: Record<HeadlineKey, (n: number) => string> = {
+export type WalkthroughContent = {
+  approaches: { id: string; label: string; description: string }[];
+  intro: { title: string; explain: string };
+  steps: WalkthroughStep[];
+  partResults: Record<1 | 2, { title: string; explain: string; figures: readonly string[] }>;
+  labels: Record<string, string>;
+  /** The headline figures from the engine, or its message when the assumptions conflict. */
+  headlines: (a: Values) => { ok: true; h: Record<string, number | null> } | { ok: false; error: string };
+  format: Record<string, (n: number) => string>;
+  fields: Map<string, FieldSpec>;
+  integerKeys: readonly string[];
+  keys: readonly string[];
+};
+
+/** v4-only: the investor-v4 walkthrough (walkthrough-steps.ts). */
+const V4_FORMAT: Record<HeadlineKey, (n: number) => string> = {
   fee: millions,
   savings: money,
   partnerProfit: money,
@@ -42,44 +63,74 @@ const FORMAT: Record<HeadlineKey, (n: number) => string> = {
   financing: millions,
 };
 
-const FIELDS = new Map<string, FieldSpec>(investorViews.flatMap((v) => v.fields.map((f) => [f.key, f] as const)));
-const isInteger = (key: InvestorKey) => (INVESTOR_INTEGER_KEYS as readonly string[]).includes(key);
-const same = (x: InvestorInputs, y: InvestorInputs) => INVESTOR_KEYS.every((k) => x[k] === y[k]);
+export const WALKTHROUGH_V4: WalkthroughContent = {
+  approaches: APPROACHES,
+  intro: APPROACH_INTRO,
+  steps: STEPS,
+  partResults: PART_RESULTS,
+  labels: HEADLINE_LABELS,
+  headlines: (a) => headlines(a as InvestorInputs),
+  format: V4_FORMAT,
+  fields: new Map<string, FieldSpec>(investorViews.flatMap((v) => v.fields.map((f) => [f.key, f] as const))),
+  integerKeys: INVESTOR_INTEGER_KEYS,
+  keys: INVESTOR_KEYS,
+};
+
+type Screen = { kind: "approach" } | { kind: "step"; step: WalkthroughStep } | { kind: "result"; part: 1 | 2 };
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
 const NETWORK_FIELD: FieldSpec = { label: "Member firms by the end of Year 5", min: 1, max: NETWORK_MAX, step: 1, unit: "" };
 const CENTRAL_FIELD: FieldSpec = { label: "Central budget against the plan", min: CENTRAL_BUDGET_RANGE.min, max: CENTRAL_BUDGET_RANGE.max, step: 1, unit: "%" };
 
 /** The assumptions a question sets, to put back to the approach's values. */
-const keysOf = (step: Step): InvestorKey[] =>
-  step.input.kind === "fields" ? step.input.keys : step.input.kind === "network" ? [...LAUNCH_KEYS] : ["direct1", "direct2"];
+const keysOf = (step: WalkthroughStep): readonly string[] =>
+  step.input.kind === "fields" ? step.input.keys : step.input.kind === "network" ? LAUNCH_KEYS : ["direct1", "direct2"];
 
-export type WalkthroughPreset = { id: string; label: string; inputs: Partial<InvestorInputs> };
+export type WalkthroughPreset = { id: string; label: string; inputs: Partial<Values> };
 
-export function Walkthrough({
-  baseline,
+export function Walkthrough<I extends object>({
+  baseline: baselineIn,
   presets,
-  current,
+  current: currentIn,
   onUse,
   onClose,
+  content = WALKTHROUGH_V4,
 }: {
   /** The approved set: the Standard approach and the plan the central budget is measured against. */
-  baseline: InvestorInputs;
-  /** The set's presets; `conservative` and `accelerated` are the other approaches. */
-  presets?: WalkthroughPreset[];
+  baseline: I;
+  /** The set's presets; the approaches other than Standard. */
+  presets?: { id: string; label: string; inputs: Partial<I> }[];
   /** The investor's working copy, to warn before replacing changes. */
-  current: InvestorInputs;
-  onUse: (next: InvestorInputs) => void;
+  current: I;
+  onUse: (next: I) => void;
   onClose: () => void;
+  content?: WalkthroughContent;
 }) {
-  const presetFor = (id: ApproachId) => (id === "base" ? { inputs: {} } : presets?.find((p) => p.id === id));
-  const approachInputs = (id: ApproachId): InvestorInputs => ({ ...baseline, ...(presetFor(id)?.inputs ?? {}) });
+  const baseline = baselineIn as unknown as Values & LeverInputs;
+  const current = currentIn as unknown as Values;
+  const { approaches, intro, steps, partResults, labels, format, fields } = content;
+  const screens = useMemo<Screen[]>(
+    () => [
+      { kind: "approach" },
+      ...steps.filter((s) => s.part === 1).map((step) => ({ kind: "step" as const, step })),
+      { kind: "result", part: 1 },
+      ...steps.filter((s) => s.part === 2).map((step) => ({ kind: "step" as const, step })),
+      { kind: "result", part: 2 },
+    ],
+    [steps],
+  );
+  const LAST = screens.length - 1;
+  const isInteger = (key: string) => content.integerKeys.includes(key);
+  const same = (x: Values, y: Values) => content.keys.every((k) => x[k] === y[k]);
+
+  const presetFor = (id: string) => (id === "base" ? { inputs: {} } : presets?.find((p) => p.id === id));
+  const approachInputs = (id: string): Values & LeverInputs => ({ ...baseline, ...((presetFor(id)?.inputs ?? {}) as Values) });
 
   const [at, setAt] = useState(0);
-  const [approach, setApproach] = useState<ApproachId>("base");
-  const [draft, setDraft] = useState<InvestorInputs>(baseline);
+  const [approach, setApproach] = useState<string>("base");
+  const [draft, setDraft] = useState<Values & LeverInputs>(baseline);
   // The draft as this screen opened: the "before" of its effect.
-  const [opened, setOpened] = useState<InvestorInputs>(baseline);
+  const [opened, setOpened] = useState<Values & LeverInputs>(baseline);
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState<null | "leave" | "use">(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -93,10 +144,11 @@ export function Walkthrough({
     heading.current?.focus();
   }, [at]);
 
-  const screen = SCREENS[at];
-  const now = headlines(draft);
-  const before = headlines(opened);
+  const screen = screens[at];
+  const now = content.headlines(draft);
+  const before = content.headlines(opened);
   const changed = !same(current, baseline) && !same(current, draft);
+  const handOver = (d: Values) => onUse(d as unknown as I);
 
   function go(i: number) {
     setOpened(draft);
@@ -104,10 +156,10 @@ export function Walkthrough({
     setConfirm(null);
     setAt(Math.max(0, Math.min(LAST, i)));
   }
-  const set = (patch: Partial<InvestorInputs>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<Values>) => setDraft((d) => ({ ...d, ...(patch as Values) }));
   function use() {
     if (changed && confirm !== "use" && confirm !== "leave") return setConfirm("use");
-    onUse(draft);
+    handOver(draft);
   }
 
   const progress =
@@ -116,11 +168,14 @@ export function Walkthrough({
       : screen.kind === "result"
         ? `Part ${screen.part} of 2 · Result`
         : (() => {
-            const inPart = STEPS.filter((s) => s.part === screen.step.part);
+            const inPart = steps.filter((s) => s.part === screen.step.part);
             return `Part ${screen.step.part} of 2 · Question ${inPart.indexOf(screen.step) + 1} of ${inPart.length}`;
           })();
 
-  const figure = (h: Headlines, k: HeadlineKey) => FORMAT[k](h[k]);
+  const figure = (h: Record<string, number | null>, k: string) => {
+    const v = h[k];
+    return v === null || v === undefined || !Number.isFinite(v) ? "Not reached" : format[k](v);
+  };
 
   return (
     <section aria-labelledby="wt-h" className="border-line mx-auto max-w-3xl rounded-2xl border bg-white p-5 md:p-8">
@@ -139,15 +194,15 @@ export function Walkthrough({
       </div>
 
       <h3 id="wt-h" ref={heading} tabIndex={-1} className="font-display mt-5 text-[clamp(22px,2.4vw,28px)] leading-tight font-medium tracking-[-0.01em] focus:outline-none">
-        {screen.kind === "approach" ? APPROACH_INTRO.title : screen.kind === "result" ? PART_RESULTS[screen.part].title : screen.step.title}
+        {screen.kind === "approach" ? intro.title : screen.kind === "result" ? partResults[screen.part].title : screen.step.title}
       </h3>
 
       {screen.kind === "approach" && (
         <>
-          <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">{APPROACH_INTRO.explain}</p>
+          <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">{intro.explain}</p>
           <fieldset className="mt-5 grid gap-3 sm:grid-cols-3">
             <legend className="sr-only">Starting point</legend>
-            {APPROACHES.map((x) => {
+            {approaches.map((x) => {
               const available = Boolean(presetFor(x.id));
               const chosen = approach === x.id;
               return (
@@ -188,7 +243,7 @@ export function Walkthrough({
           <div className="bg-bg mt-5 grid gap-5 rounded-2xl p-4 sm:grid-cols-2">
             {screen.step.input.kind === "fields" &&
               screen.step.input.keys.map((key) => (
-                <FieldControl key={key} field={FIELDS.get(key)!} integer={isInteger(key)} value={draft[key]} onChange={(n) => set({ [key]: n })} />
+                <FieldControl key={key} field={fields.get(key)!} integer={isInteger(key)} value={draft[key]} onChange={(n) => set({ [key]: n })} />
               ))}
             {screen.step.input.kind === "network" && (
               <div className="sm:col-span-2">
@@ -199,7 +254,7 @@ export function Walkthrough({
                   onChange={(n) => {
                     const r = setNetworkSize(draft, n);
                     if (r.ok) {
-                      set(r.patch);
+                      set(r.patch as Partial<Values>);
                       setNote("");
                     } else setNote(r.reason);
                   }}
@@ -217,7 +272,7 @@ export function Walkthrough({
                   value={centralBudgetPct(draft, baseline)}
                   onChange={(n) => {
                     const r = setCentralBudget(baseline, n);
-                    if (r.ok) set(r.patch);
+                    if (r.ok) set(r.patch as Partial<Values>);
                     else setNote(r.reason);
                   }}
                 />
@@ -233,7 +288,7 @@ export function Walkthrough({
             {now.ok && before.ok ? (
               screen.step.effect.map((k) => (
                 <div key={k} className="border-line rounded-2xl border p-4">
-                  <p className="text-fg-mid text-[13px]">{HEADLINE_LABELS[k]}</p>
+                  <p className="text-fg-mid text-[13px]">{labels[k]}</p>
                   <p className="font-display mt-1 text-[24px] font-semibold tabular-nums">{figure(now.h, k)}</p>
                   <p className="text-fg-mid mt-0.5 text-[13px] tabular-nums">Before this question: {figure(before.h, k)}</p>
                 </div>
@@ -249,10 +304,10 @@ export function Walkthrough({
 
       {screen.kind === "result" && (
         <>
-          <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">{PART_RESULTS[screen.part].explain}</p>
+          <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">{partResults[screen.part].explain}</p>
           <div className="mt-5">
             {now.ok ? (
-              <Metrics items={PART_RESULTS[screen.part].figures.map((k) => [HEADLINE_LABELS[k], figure(now.h, k)])} />
+              <Metrics items={partResults[screen.part].figures.map((k) => [labels[k], figure(now.h, k)])} />
             ) : (
               <p role="alert" className="text-[14px] text-[#b42318]">
                 Some values conflict ({now.error.toLowerCase()}). Go back and adjust them.
@@ -271,7 +326,7 @@ export function Walkthrough({
               : "This replaces your current scenario in the lab."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => onUse(draft)} className={`${pill} border-black bg-black text-white hover:bg-[#333]`}>
+            <button type="button" onClick={() => handOver(draft)} className={`${pill} border-black bg-black text-white hover:bg-[#333]`}>
               {confirm === "leave" ? "Keep what I've set" : "Replace it"}
             </button>
             {confirm === "leave" && (

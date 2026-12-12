@@ -6,7 +6,8 @@
  * fixtures. All money is USD thousands unless a field says otherwise.
  */
 
-export type EngineId = "investor" | "member";
+/** "investor-v5" is the commercial-v2 investor model (BP-02); its rows sit beside the investor-v4 rows. */
+export type EngineId = "investor" | "investor-v5" | "member";
 export type Audience = "law" | "corporate";
 
 export type EngineModule<I, O> = {

@@ -253,12 +253,46 @@ The plan record gains an optional `commercial` section (schema version 2 of the 
 
 `toTerms(section)` and `toTermsFromInvestor(inputs)` are the two adapters to `CommercialTerms`. Duplicate component or cost IDs are refused by both.
 
+## C7a. Managed Capability Assurance (task 090)
+
+`src/lib/scenario/commercial/assurance.ts` holds one `ServiceAssurance` record per cohort and service, and each record carries the following:
+
+- the planned monthly resource cost, the reduction once retired, and the required floor;
+- the fallback cost, with a flag for when the planned cost already includes it;
+- the parallel-run overlap cost;
+- the pilot, acceptance and scheduled exit months (cohort months from launch, 1-based);
+- the suspensions;
+- the required and provided capacity;
+- whether readiness is projected (hypothetical).
+
+The rules:
+
+- **Retirement:** only once readiness is accepted, an exit is scheduled and capacity is adequate.
+- **Suspension:** a suspension restores the full cost for its months.
+- **Floor:** the resource cost is max(planned after any retirement, floor).
+- **Added cost:** fallback is added once, only when the planned cost does not already include it. Overlap runs from the pilot until retirement, never during a suspension.
+- **Approval:** a capacity shortfall is an approval blocker (`assuranceBlockers`).
+
+Task 092 brings it into the labs, the plan and the exports, in place of the release 1 readiness proxy.
+
+## C7b. Productivity ledger (task 091)
+
+`src/lib/scenario/commercial/productivity.ts` keeps the ledger per service and period, with these rules:
+
+- **Hours:** baseline and actual human hours for the accepted workload, with review, rework and exception support counted in actual. Released hours are baseline minus actual hours, never below zero.
+- **Allocation:** released hours are allocated once, in the order redeployed, monetized, avoided hiring, retired, with the rest unallocated. An allocation that exceeds the released hours is refused, naming the bucket.
+- **Cash:** savings are the external spend actually removed against the approved counterfactual, less incremental recurring cost, with one-time cost reported apart. Each is marked projected or realized.
+- **Avoided hiring:** it lowers the forecast increment only and never enters cash.
+- **Analysis:** the human equivalent (released hours over one person's productive hours in the same period) and the modeled cost reduction (residual human plus AI cost against the baseline) are never cash.
+
+- **Quality gate (task 093):** while a service quality or attorney-burden threshold is breached, `claimableSavings` withholds any positive savings claim. The hours and the modeled figures stay as analysis, and a net cost is not withheld. In the Business Planning Lab the breach is a flag in "Readiness and capacity". A plan that both flags a breach and projects savings cannot be approved.
+
+**In the labs (task 092):** each set and plan has one delivery service derived from its readiness and retirement lags (`proxyService`), so delivery cost is unchanged. The plan adds required and provided capacity, and a shortfall blocks approval. The investor lab's workflow view is the ledger, and the plan exports carry Assurance and Productivity sheets read from `src/lib/plan/assurance.ts`.
+
 ## C8. What stays out of this contract
 
 - The MLO lab (`mlo-v3`).
 - Per-entity accounting and the parent and local allocation diagnostic.
-- Service-level assurance states and the productivity ledger (tasks 090 and 091 extend this file).
-- The publication allowlist keys (task 086).
 
 ## C9. Defaults Ralph may change
 

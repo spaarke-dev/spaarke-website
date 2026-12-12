@@ -1,5 +1,7 @@
 "use client";
 
+// v4-only: the investor-v4 lab, served to programs until their v5 set is approved (BP-02 FR-80, FR-81).
+
 import {
   acquisition,
   annualFee,

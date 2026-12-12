@@ -22,7 +22,7 @@ test("the fixture's statements pass every check", () => {
   assert.deepStrictEqual(failed(r), []);
   assert.deepStrictEqual(
     r.checks.map((c) => c.id).sort(),
-    ["bs-balance", "cash-rollforward", "cfo-direct-indirect", "ebitda-legacy", "no-subtotal-postings", "opening-balance", "schedule-rollforward"],
+    ["bs-balance", "cash-rollforward", "cfo-direct-indirect", "contract-balances", "ebitda-legacy", "no-subtotal-postings", "opening-balance", "schedule-rollforward"],
   );
   assert.equal(r.checks.find((c) => c.id === "opening-balance")!.status, "skip");
 });

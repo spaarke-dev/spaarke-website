@@ -22,7 +22,8 @@
  */
 import type { PlanStatements } from "./statements";
 import { cumulative } from "./lines";
-import type { FundingSummary, PlanInputs, PlanningWarning, Series } from "./types";
+import { effectiveCommercial } from "./commercial";
+import { isCommercial, type FundingSummary, type PlanInputs, type PlanningWarning, type PlanScenario, type Series } from "./types";
 
 const peakOf = (s: Series, months: number) => Math.max(0, ...s.slice(0, months).map((v) => -v));
 
@@ -33,7 +34,7 @@ function requirement(pre: Series, months: number, inputs: PlanInputs): number {
   return Math.max(0, peak + reserve - (inputs.openingBalances?.cash ?? 0));
 }
 
-export function fundingSummary(inputs: PlanInputs, st: Pick<PlanStatements, "accounts">): { funding: FundingSummary; warnings: PlanningWarning[] } {
+export function fundingSummary(inputs: PlanInputs, st: Pick<PlanStatements, "accounts">, scenario?: PlanScenario): { funding: FundingSummary; warnings: PlanningWarning[] } {
   const a = st.accounts;
   const pre = cumulative(a["cf.operating"].map((v, i) => v - a["cf.interest"][i] + a["cf.investing"][i]));
   const cash = [...a["bs.cash"]];
@@ -62,8 +63,15 @@ export function fundingSummary(inputs: PlanInputs, st: Pick<PlanStatements, "acc
     sustainedPositiveCfoMonth: sustained,
     legacyEstimate: inputs.legacyEstimate ?? null,
   };
+  // Commercial mode: the minimum cash balance is checked as the investor-v5 lab checks it, apart from the reserve.
+  if (isCommercial(inputs)) {
+    const minimumCash = effectiveCommercial(inputs, scenario).commercial.funding.minimumLiquidity;
+    funding.minimumCash = minimumCash;
+    funding.restoreMinimum = Math.max(0, minimumCash - troughCash);
+  }
   const warnings: PlanningWarning[] = [];
   if (funding.restoreReserve > 0) warnings.push({ code: "funding.reserve-gap", message: "The funding schedule does not keep cash at or above the reserve target in every month." });
+  if ((funding.restoreMinimum ?? 0) > 0) warnings.push({ code: "funding.minimum-gap", message: "The funding schedule does not keep cash at or above the minimum cash balance in every month." });
   if (sustained === null) warnings.push({ code: "funding.no-positive-cfo", message: "Operating cash flow does not stay positive by month 60." });
   if (funding.legacyEstimate !== null) warnings.push({ code: "funding.legacy-estimate", message: "The historical planning estimate is shown for comparison only. It is not the plan's raise." });
   return { funding, warnings };

@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { applyEdits, changedPaths, getAt, missingForApproval, parseNumber, same } from "@/lib/plan/edit";
 import { OPENING_TOLERANCE_K, openingGap } from "@/lib/plan/validate";
-import type { OpeningBalances, PlanInputs, Seed } from "@/lib/plan/types";
+import { isCommercial, type OpeningBalances, type PlanInputs, type Seed } from "@/lib/plan/types";
 import { card } from "@/components/scenario/parts";
 import { pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { assumptionGroups, groupPaths, type FieldDef, type GroupDef } from "./groups";
+import { FeeBridgePanel } from "./FeeBridgePanel";
 
 /**
  * The Assumptions view (BP-01 FR-61, U2; FR-51). Every input in its group,
@@ -77,7 +78,7 @@ export function AssumptionsView({ inputs, context, onChange }: { inputs: PlanInp
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {required.map((r) => (
               <li key={r.path}>
-                <a className="underline" href={`#field-${r.path === "openingBalances" ? "openingBalances.cash" : r.path}`}>
+                <a className="underline" href={`#field-${r.anchor}`}>
                   {r.message}
                 </a>
               </li>
@@ -126,6 +127,7 @@ export function AssumptionsView({ inputs, context, onChange }: { inputs: PlanInp
                 {groupError[g.id]}
               </p>
             ) : null}
+            {g.panel === "fee-bridge" && isCommercial(inputs) && !changesOnly ? <FeeBridgePanel inputs={inputs} /> : null}
             <GroupTable group={g} fields={fields} inputs={inputs} base={base} context={context} changed={changed} requiredPaths={requiredPaths} changesOnly={changesOnly} onChange={onChange} />
             {g.empty && !changesOnly ? <p className="mt-2 text-[13px] text-fg-mid">{g.empty}</p> : null}
           </section>
@@ -217,11 +219,36 @@ function GroupTable({
   );
 }
 
-function StatusCell({ unsaved, changed, required, version }: { unsaved: boolean; changed: boolean; required: boolean; version: number }) {
+function StatusCell({ unsaved, changed, required, version, flag }: { unsaved: boolean; changed: boolean; required: boolean; version: number; flag?: React.ReactNode }) {
   return (
     <td className="py-2 align-top text-[13px]">
       {required ? <span className="font-medium text-[#8b2525]">Required for approval</span> : unsaved ? <span className="font-medium text-[#8a5a12]">Edited, not saved</span> : changed ? <span className="text-[#2f4fa3]">Changed in version {version}</span> : <span className="text-fg-mid">Unchanged</span>}
+      {flag}
     </td>
+  );
+}
+
+/**
+ * Commercial mode: a material input can be flagged illustrative, a figure
+ * still to be confirmed. Any flag blocks approval until it is cleared.
+ */
+function IllustrativeFlag({ path, label, inputs, readOnly, onChange }: { path: string; label: string; inputs: PlanInputs; readOnly: boolean; onChange: (next: PlanInputs) => void }) {
+  if (!isCommercial(inputs)) return null;
+  const flagged = inputs.illustrative.includes(path);
+  const toggle = () => {
+    const next = flagged ? inputs.illustrative.filter((p) => p !== path) : [...inputs.illustrative, path];
+    const result = applyEdits(inputs, [["illustrative", next]]);
+    if (result.ok) onChange(result.inputs);
+  };
+  return (
+    <span className="mt-1 block">
+      {flagged ? <span className="mr-2 font-medium text-[#8b2525]">Illustrative: blocks approval</span> : null}
+      {readOnly ? null : (
+        <button type="button" className="text-[12px] underline" aria-pressed={flagged} aria-label={`${flagged ? "Confirm" : "Flag as illustrative"}: ${label}`} onClick={toggle}>
+          {flagged ? "Mark confirmed" : "Flag illustrative"}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -356,7 +383,13 @@ function FieldRow({
       </td>
       {changesOnly ? <td className="py-2 pr-3 align-top tabular-nums text-fg-mid">{display(f, getAt(base, f.path))}</td> : null}
       <td className="py-2 pr-3 align-top text-[13px] text-fg-mid">{sourceOf(f.path, inputs, context)}</td>
-      <StatusCell unsaved={unsaved} changed={changed} required={required} version={context.version} />
+      <StatusCell
+        unsaved={unsaved}
+        changed={changed}
+        required={required}
+        version={context.version}
+        flag={f.material ? <IllustrativeFlag path={f.path} label={f.label} inputs={inputs} readOnly={context.readOnly} onChange={onChange} /> : null}
+      />
     </tr>
   );
 }

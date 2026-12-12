@@ -42,7 +42,7 @@ try {
   const ref = parseReference(raw);
   const plan = referencePlan(ref);
   const inputs = validatePlanInputs(plan.inputs);
-  const scenarios = validateScenarios(plan.scenarios, inputs.operating.drivers);
+  const scenarios = validateScenarios(plan.scenarios, inputs);
   if (checkOnly) {
     console.log(`ok: ${ref.id} ${ref.version} passes the ${ref.engineVersion} engine with ${scenarios.length} scenarios. Nothing uploaded.`);
   } else {

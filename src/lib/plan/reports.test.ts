@@ -12,7 +12,7 @@ import { buildReports, findTable, REPORT_CATALOGUE, type Cell } from "./reports"
 import { BRIDGE_MEASURES, composeResultSet } from "./results";
 import { MEASURES, varianceBridge } from "./compare";
 import { planFixture, scenarioFixtures } from "./test-fixture";
-import { ACCOUNTS, PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type AccountId, type PlanRecord } from "./types";
+import { accountsFor, PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type AccountId, type PlanRecord } from "./types";
 
 const record: PlanRecord = {
   planId: "0123456789ab",
@@ -96,7 +96,7 @@ test("statement CSVs equal the result object, month by month and year by year", 
     const rows = parseCsv(toCsv(findTable(set, `statement-${st}`)!));
     const [head, ...body] = rows;
     assert.equal(head.length, 2 + 60 + 5);
-    const accounts = ACCOUNTS.filter((a) => a.statement === st);
+    const accounts = accountsFor(planFixture).filter((a) => a.statement === st);
     assert.equal(body.length, accounts.length);
     for (const row of body) {
       const id = row[1] as AccountId;

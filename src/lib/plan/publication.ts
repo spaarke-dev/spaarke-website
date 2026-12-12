@@ -14,8 +14,10 @@
  * approves the publication contract; unlocking is a reviewed code change to
  * PUBLICATION_LOCKED, not a setting.
  */
+import type { InvestorInputs } from "@/lib/scenario/investor";
+import { commercialAggregates } from "./commercial";
 import { MEASURES } from "./compare";
-import { PLAN_ENGINE_VERSION, type ApprovedPublication, type PlanInputs, type PlanRecord, type PlanResult } from "./types";
+import { PLAN_ENGINE_VERSION, isCommercial, type ApprovedPublication, type PlanInputs, type PlanRecord, type PlanResult, type SharedDriverKey } from "./types";
 
 export const PUBLICATION_LOCKED = true;
 export const LOCKED_REASON = "Publishing is locked until the publication contract is approved. The investor site keeps using the uploaded assumption sets.";
@@ -47,15 +49,23 @@ export const ALLOWED_METRICS: readonly Metric[] = [
   { id: "requirement.m60", label: measure("req60").label, unit: "USD_K", value: measure("req60").value },
 ];
 
-const driver = (k: keyof PlanInputs["operating"]["drivers"]) => (p: PlanInputs) => p.operating.drivers[k];
+const driver = (k: SharedDriverKey) => (p: PlanInputs) => p.operating.drivers[k];
+// v4-only: the investor-v4 fee and margin keys, published for legacy-mode plans only.
+const legacyDriver = (k: keyof InvestorInputs) => (p: PlanInputs) => (isCommercial(p) ? null : p.operating.drivers[k]);
+// Commercial mode (BP-02 task 086): the v5 aggregates replace them; ratios only, never a price or a cost line.
+const aggregate = (k: keyof ReturnType<typeof commercialAggregates>) => (p: PlanInputs) => (isCommercial(p) ? commercialAggregates(p)[k] : null);
 
 /** Network and fee assumptions the investor material already discusses; never cost structure or people. */
 export const ALLOWED_ASSUMPTIONS: readonly Assumption[] = [
   ...YEARS.map((y): Assumption => ({ id: `launches.y${y}`, label: `New Firm-MSOs in Year ${y}`, unit: "count", value: driver(`launches${y}`) })),
-  { id: "discount", label: "Initial fee discount", unit: "percent", value: driver("discount") },
-  { id: "feeDecline", label: "Annual fee reduction", unit: "percent", value: driver("feeDecline") },
-  { id: "initialMargin", label: "Initial gross margin", unit: "percent", value: driver("initialMargin") },
-  { id: "costDecline", label: "Annual delivery cost reduction", unit: "percent", value: driver("costDecline") },
+  { id: "discount", label: "Initial fee discount", unit: "percent", value: legacyDriver("discount") },
+  { id: "feeDecline", label: "Annual fee reduction", unit: "percent", value: legacyDriver("feeDecline") },
+  { id: "initialMargin", label: "Initial gross margin", unit: "percent", value: legacyDriver("initialMargin") },
+  { id: "costDecline", label: "Annual delivery cost reduction", unit: "percent", value: legacyDriver("costDecline") },
+  { id: "feeVsBaseline", label: "Contracted fee against the comparable baseline", unit: "percent", value: aggregate("feeVsBaseline") },
+  { id: "feeEscalation", label: "Annual contractual fee escalation", unit: "percent", value: aggregate("feeEscalation") },
+  { id: "fullScopeMargin", label: "Gross margin at full scope, first contract year", unit: "percent", value: aggregate("fullScopeMargin") },
+  { id: "deliveryCostChange", label: "Annual delivery cost change (negative falls)", unit: "percent", value: aggregate("deliveryCostChange") },
   { id: "activationRamp", label: "Months for services to reach full scope", unit: "months", value: driver("activationRamp") },
   { id: "collectionLag", label: "Collection lag (receivables)", unit: "months", value: driver("collectionLag") },
   { id: "revenueBasis", label: "Revenue reported", unit: "text", value: (p) => (p.policies.revenueBasis === "unresolved" ? null : p.policies.revenueBasis) },
@@ -84,6 +94,7 @@ export function disclosures(record: Pick<PlanRecord, "version">, inputs: PlanInp
   ];
   if (inputs.policies.revenueBasis !== "unresolved") out.push(`Revenue is reported ${inputs.policies.revenueBasis}.`);
   if (!inputs.tax.enabled) out.push("Income tax is not modeled.");
+  if (isCommercial(inputs)) out.push("Fee and margin ratios are for one Firm-MSO at full scope in its first contract year; the annual figures include the ramp to full scope. Value against the comparable baseline is analysis, not revenue.");
   if (inputs.financing.events.some((e) => e.included && e.status === "proposed")) out.push("The plan includes proposed funding that is not committed.");
   return out;
 }

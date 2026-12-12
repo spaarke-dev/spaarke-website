@@ -1,6 +1,8 @@
 "use client";
 
+import { planAssurance } from "@/lib/plan/assurance";
 import { applyEdits } from "@/lib/plan/edit";
+import { isCommercial } from "@/lib/plan/types";
 import { launchCounts, launchMonths } from "@/lib/plan/periods";
 import { pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { PeriodGrid, type GridRow } from "./PeriodGrid";
@@ -41,6 +43,7 @@ export function NetworkPanel({ inputs, run, period, labels, onChange, context }:
     return null;
   };
 
+  const assurance = isCommercial(inputs) ? planAssurance(inputs, op) : null;
   const revenue = lineOf(run, "operating", "revenue");
   const delivery = [lineOf(run, "operating", "delivery-personnel"), lineOf(run, "operating", "delivery-technology"), lineOf(run, "operating", "delivery-other")];
   const deliveryTotal = add(...delivery);
@@ -59,6 +62,15 @@ export function NetworkPanel({ inputs, run, period, labels, onChange, context }:
     { id: "receipts", label: "Receipts from clients", values: lineOf(run, "operating", "receipts"), rule: "flow" },
     { id: "ar", label: "Accounts receivable (closing)", values: lineOf(run, "operating", "ar", "balances"), rule: "point" },
     ...(op.some((m) => m.signedValue !== undefined) ? [{ id: "signed", label: "Signed full-scope value (not ARR)", values: s((m) => m.signedValue ?? 0), rule: "point" as const }] : []),
+    // Release 2 (task 092): readiness gates and the floor in delivery cost.
+    ...(assurance
+      ? ([
+          { id: "r-not-ready", label: "Live Firm-MSOs before readiness acceptance", values: assurance.notReady, rule: "point", format: "count" },
+          { id: "r-accepted", label: "Accepted, resource exit not yet reached", values: assurance.accepted, rule: "point", format: "count" },
+          { id: "r-retired", label: "Past acceptance and the scheduled exit", values: assurance.retired, rule: "point", format: "count" },
+          { id: "r-floor", label: "Floor top-up and assurance cost (in delivery cost)", values: assurance.floorAndAssurance, rule: "flow" },
+        ] satisfies GridRow[])
+      : []),
   ];
   const warnings = run.results.operating?.warnings ?? [];
   const overrides = inputs.operating.cohortOverrides;

@@ -70,6 +70,7 @@ export const V5_KEPT_KEYS = [
 
 /** v4 keys that are converted or replaced, never read by v5 (7). */
 export const V4_ONLY_KEYS = [
+  // v4-only: the investor-v4 fields, named here only to map or drop them (contract C4).
   "transferable",
   "discount",
   "feeDecline",
@@ -269,6 +270,18 @@ export type CommercialSection = {
   floors: CostFloors;
   funding: Omit<FundingTerms, "reserve" | "openingCash">;
   avoidedInvestment: number;
+  /**
+   * Release 2 (task 092): the delivery service's capacity, in the planner's
+   * workload units, and whether its readiness is projected. A shortfall blocks
+   * approval. Absent on plans seeded before it; treated as adequate.
+   */
+  assurance?: {
+    requiredCapacity: number;
+    providedCapacity: number;
+    projected: boolean;
+    /** Task 093: a service quality or attorney-burden threshold is breached; claimed savings cannot be approved. */
+    qualityBreach?: boolean;
+  };
 };
 
 // ---------------------------------------------------------------------------

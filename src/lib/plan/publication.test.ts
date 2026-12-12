@@ -10,6 +10,10 @@ import { join, relative, sep } from "node:path";
 import { calculatePlan } from "./engine";
 import { ALLOWED_ASSUMPTIONS, ALLOWED_METRICS, assertAllowlisted, buildPublication, publish, PUBLICATION_LOCKED, PublicationError } from "./publication";
 import { planFixture } from "./test-fixture";
+import { seedFromV5Set } from "./seed";
+import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
+import { commercialAggregates } from "./commercial";
+import type { PlanInputsV2 } from "./types";
 import type { ApprovedPublication } from "./types";
 
 const record = { planId: "0123456789ab", version: 4, status: "approved" as const, engineVersion: "plan-v1" };
@@ -17,6 +21,9 @@ const inputs = structuredClone(planFixture);
 inputs.policies.revenueBasis = "gross";
 const result = calculatePlan(inputs, undefined, "h");
 const pub = buildPublication(record, inputs, result, new Date("2026-12-10T00:00:00Z"));
+
+const V5_AGGREGATES = ["feeVsBaseline", "feeEscalation", "fullScopeMargin", "deliveryCostChange"];
+const V4_KEYS = ["discount", "feeDecline", "initialMargin", "costDecline"];
 
 const refused = (p: unknown, what: RegExp) =>
   assert.throws(
@@ -26,7 +33,8 @@ const refused = (p: unknown, what: RegExp) =>
 
 test("a publication holds exactly the allowlisted metrics and assumptions, from the result", () => {
   assert.deepStrictEqual(Object.keys(pub.allowedMetrics), ALLOWED_METRICS.map((m) => m.id));
-  assert.deepStrictEqual(Object.keys(pub.allowedAssumptions), ALLOWED_ASSUMPTIONS.map((a) => a.id));
+  // A legacy plan publishes the v4 fee and margin keys, never the v5 aggregates.
+  assert.deepStrictEqual(Object.keys(pub.allowedAssumptions), ALLOWED_ASSUMPTIONS.map((a) => a.id).filter((id) => !V5_AGGREGATES.includes(id)));
   assert.equal(pub.allowedMetrics["revenue.y5"], result.statements.years[4].values["pl.revenue.external"]);
   assert.equal(pub.allowedMetrics["requirement.m24"], result.funding.requirement24);
   assert.equal(pub.allowedAssumptions["launches.y3"], inputs.operating.drivers.launches3);
@@ -84,4 +92,25 @@ test("no investor route or component reads plans", () => {
     readers.filter((f) => !allowed.some((a) => a.test(f))),
     [],
   );
+});
+
+test("a commercial plan publishes the v5 aggregates in place of the v4 fee and margin keys", () => {
+  const c = seedFromV5Set({ inputs: syntheticV5, presets: [], reference: undefined, defaultPreset: undefined }).inputs as PlanInputsV2;
+  c.policies.revenueBasis = "gross";
+  const r = calculatePlan(c, undefined, "h");
+  const p = buildPublication(record, c, r, new Date("2026-12-10T00:00:00Z"));
+  const agg = commercialAggregates(c);
+  for (const k of V4_KEYS) assert.ok(!(k in p.allowedAssumptions), `no v4 key ${k}`);
+  for (const k of V5_AGGREGATES) {
+    const v = agg[k as keyof typeof agg];
+    if (v === null) assert.ok(!(k in p.allowedAssumptions), `${k} left out when undefined`);
+    else assert.equal(p.allowedAssumptions[k], v, `${k} equals the aggregate`);
+  }
+  assert.equal(p.allowedMetrics["revenue.y5"], r.statements.years[4].values["pl.revenue.external"]);
+  // Ratios only: nothing that reads as a price, a cost line or a seed amount.
+  for (const k of Object.keys(p.allowedAssumptions)) assert.ok(!/price|cost(Personnel|Technology|Other)|seed|baseline$/i.test(k) || k === "feeVsBaseline", `key ${k}`);
+  assert.ok(p.disclosures.some((d) => /full scope in its first contract year/.test(d)));
+  assert.ok(p.disclosures.every((d) => !/\d{3,}/.test(d)), "no figures in the disclosures");
+  assert.throws(() => publish(p), (e: unknown) => e instanceof PublicationError && e.code === "LOCKED");
+  assert.equal(PUBLICATION_LOCKED, true);
 });

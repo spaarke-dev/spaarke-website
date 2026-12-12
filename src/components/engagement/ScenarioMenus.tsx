@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import type { InvestorPreset } from "@/components/scenario/investor/InvestorLab";
-import type { InvestorInputs } from "@/lib/scenario/investor";
+/** Assumptions by key: both editions (investor-v4, investor-v5) read and write by key. */
+type InvestorInputs = Record<string, number>;
+type InvestorPreset = { id: string; label: string; inputs: InvestorInputs };
 
 /**
  * The lab's Presets and Save buttons (Engagement Method FR-41, task 032; as
@@ -42,7 +43,7 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 }
 
 function same(a: InvestorInputs, b: InvestorInputs): boolean {
-  return (Object.keys(a) as (keyof InvestorInputs)[]).every((k) => a[k] === b[k]);
+  return Object.keys(a).every((k) => a[k] === b[k]);
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -135,12 +136,15 @@ function MenuButton({
 }
 
 export function ScenarioMenus({
+  engine = "investor",
   value,
   baseline,
   presets,
   locked,
   onOpen,
 }: {
+  /** The served engine the named-scenario routes take: "investor" or "investor-v5". */
+  engine?: string;
   value: InvestorInputs;
   baseline: InvestorInputs;
   presets?: InvestorPreset[];
@@ -172,7 +176,7 @@ export function ScenarioMenus({
 
   const load = useCallback(async () => {
     try {
-      const res = await fetch(`${API}?engine=investor`, { cache: "no-store" });
+      const res = await fetch(`${API}?engine=${engine}`, { cache: "no-store" });
       const body = await readJson(res);
       setNamed(res.ok && Array.isArray(body.scenarios) ? (body.scenarios as Named[]) : []);
       if (!res.ok) setNote(typeof body.error === "string" ? body.error : "Your scenarios could not be loaded.");
@@ -180,7 +184,7 @@ export function ScenarioMenus({
       setNamed([]);
       setNote("Your scenarios could not be loaded. Check your connection.");
     }
-  }, []);
+  }, [engine]);
 
   useEffect(() => {
     void load();
@@ -212,7 +216,7 @@ export function ScenarioMenus({
     setBusy(true);
     setNote("");
     try {
-      const res = await fetch(API, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ engine: "investor", ...body }) });
+      const res = await fetch(API, { method, headers: { "content-type": "application/json" }, body: JSON.stringify({ engine, ...body }) });
       const out = await readJson(res);
       if (!res.ok) {
         setNote(typeof out.error === "string" ? out.error : "That did not work. Please try again.");

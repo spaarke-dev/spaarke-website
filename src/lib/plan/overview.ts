@@ -14,6 +14,7 @@ export const CHECK_LABELS: Record<string, string> = {
   "ebitda-legacy": "EBITDA reconciles to the legacy contribution",
   "opening-balance": "Opening balances tie",
   "schedule-rollforward": "Receivables and debt roll forward",
+  "contract-balances": "Contract assets and liabilities roll forward",
   "no-subtotal-postings": "No postings to totals",
 };
 

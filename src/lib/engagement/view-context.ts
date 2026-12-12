@@ -1,3 +1,4 @@
+import { investorViewsV5 } from "@/components/scenario/investor/views-v5";
 import { INVESTOR_VIEW_IDS, investorViews, type InvestorViewId } from "@/components/scenario/investor/views";
 
 /**
@@ -56,8 +57,9 @@ export function parseViewContext(raw: unknown, allow: ViewAllowance): ViewContex
 }
 
 /** The lab views as the assistant may name and cite them: titles and descriptions, no figures. */
-export function labViewList(): { id: InvestorViewId; title: string; description: string }[] {
-  return investorViews.map((v) => ({ id: v.id, title: v.title, description: v.description }));
+export function labViewList(edition: "v4" | "v5" = "v4"): { id: InvestorViewId; title: string; description: string }[] {
+  // The same view ids in both editions; the v5 descriptions use the commercial-v2 wording (BP-02 FR-81).
+  return (edition === "v5" ? investorViewsV5 : investorViews).map((v) => ({ id: v.id, title: v.title, description: v.description }));
 }
 
 /** One line for the reader's turn: where they are. */

@@ -5,7 +5,7 @@ import { displayValue, drillDown, SCHEDULE_NAMES, unconfirmedLines, type Drill }
 import type { PlanView } from "@/lib/plan/overview";
 import { periodLabels, type Period } from "@/lib/plan/periods";
 import { runSchedules } from "@/lib/plan/statements";
-import { ACCOUNTS, type AccountId, type PlanInputs, type PlanScenario } from "@/lib/plan/types";
+import { ACCOUNTS, accountsFor, type AccountId, type PlanInputs, type PlanScenario } from "@/lib/plan/types";
 import { pill, pillOff, pillOn } from "@/components/scenario/chrome";
 import { card } from "@/components/scenario/parts";
 import { CHECK_LABELS } from "../Overview";
@@ -63,7 +63,7 @@ export function StatementsView({ inputs, result, scenario }: { inputs: PlanInput
   };
   // Totals and unconfirmed lines always show, even at zero.
   const keep = (r: GridRow) => showEmpty || r.total || r.note !== undefined || r.values.some((v) => Math.abs(v) > 1e-9);
-  const accounts = ACCOUNTS.filter((a) => a.statement === tab);
+  const accounts = accountsFor(inputs).filter((a) => a.statement === tab);
   const direct = accounts.filter((a) => !("bridge" in a)).map((a) => rowFor(a.id)).filter(keep);
   const bridge = tab === "cf" ? accounts.filter((a) => "bridge" in a).map((a) => rowFor(a.id)).filter(keep) : [];
   const hidden = accounts.length - direct.length - bridge.length;

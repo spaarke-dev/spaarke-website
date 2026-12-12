@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const ctx = await investorRequest(request, { body: false, bucket: "scn-shared", perMinute: 30, action: "read", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
-  const engine = requestedEngine(ctx.access.campaign, new URL(request.url).searchParams.get("engine"));
+  const engine = await requestedEngine(ctx.access.campaign, new URL(request.url).searchParams.get("engine"));
   if (!engine) return investorFail(404, "Not found");
   try {
     const list = await listShared({ programSlug: ctx.access.campaign.slug, engagementId: ctx.actor.engagement.id }, engine);

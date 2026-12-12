@@ -8,9 +8,14 @@
  */
 import type { InvestorInputs } from "./investor";
 
-export type LeverResult = { ok: true; patch: Partial<InvestorInputs> } | { ok: false; reason: string };
-
+/**
+ * The inputs the shared levers read. Both engines (investor-v4 and
+ * investor-v5) keep them under the same names, so one library serves both.
+ */
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
+export type LeverInputs = Record<(typeof LAUNCH_KEYS)[number] | "direct1" | "direct2", number>;
+
+export type LeverResult<T extends object = InvestorInputs> = { ok: true; patch: Partial<T> } | { ok: false; reason: string };
 
 /**
  * The most new Firm-MSOs the lab allows in each year (Ralph, 2026-12-09:
@@ -22,7 +27,7 @@ export const LAUNCH_MAX = [25, 50, 100, 150, 250] as const;
 export const NETWORK_MAX = 500;
 
 /** Member firms (one member firm is one Firm-MSO) launched by the end of Year `year`. */
-export function firmsBy(a: InvestorInputs, year = 5): number {
+export function firmsBy(a: LeverInputs, year = 5): number {
   return LAUNCH_KEYS.slice(0, year).reduce((s, k) => s + a[k], 0);
 }
 
@@ -46,7 +51,7 @@ function apportion(weights: number[], total: number): number[] {
  * to `year` are scaled from the current schedule so they add up exactly;
  * later years keep the same proportion. An empty schedule is spread evenly.
  */
-export function setNetworkSize(a: InvestorInputs, firms: number, year = 5): LeverResult {
+export function setNetworkSize<T extends LeverInputs>(a: T, firms: number, year = 5): LeverResult<T> {
   if (!Number.isInteger(year) || year < 1 || year > 5) return { ok: false, reason: "The year must be between 1 and 5." };
   const limit = year === 5 ? NETWORK_MAX : LAUNCH_MAX.slice(0, year).reduce((s, n) => s + n, 0);
   if (!Number.isInteger(firms) || firms < 1 || firms > limit) {
@@ -66,22 +71,22 @@ export function setNetworkSize(a: InvestorInputs, firms: number, year = 5): Leve
     const most = Math.min(limit, Math.floor(weights.reduce((s, w) => s + w, 0) * factor));
     return { ok: false, reason: `With this launch pattern the lab reaches at most ${most} member firms by Year ${year}; set the years one by one in the Scenario Lab to go further.` };
   }
-  return { ok: true, patch: Object.fromEntries(LAUNCH_KEYS.map((key, i) => [key, next[i]])) as Partial<InvestorInputs> };
+  return { ok: true, patch: Object.fromEntries(LAUNCH_KEYS.map((key, i) => [key, next[i]])) as Partial<T> };
 }
 
 /** The central budget range, in percent against the plan. */
 export const CENTRAL_BUDGET_RANGE = { min: -30, max: 50 } as const;
 
 /** The central direct budget against the plan (the approved baseline), in whole percent. */
-export function centralBudgetPct(a: InvestorInputs, plan: InvestorInputs): number {
+export function centralBudgetPct(a: LeverInputs, plan: LeverInputs): number {
   if (plan.direct1 <= 0) return 0;
   return Math.round((a.direct1 / plan.direct1 - 1) * 100);
 }
 
 /** `central-budget`: both years' direct budget at `pct` percent against the plan. */
-export function setCentralBudget(plan: InvestorInputs, pct: number): LeverResult {
+export function setCentralBudget<T extends LeverInputs>(plan: T, pct: number): LeverResult<T> {
   if (!Number.isFinite(pct) || pct < CENTRAL_BUDGET_RANGE.min || pct > CENTRAL_BUDGET_RANGE.max) {
     return { ok: false, reason: `The model runs from ${CENTRAL_BUDGET_RANGE.min}% to +${CENTRAL_BUDGET_RANGE.max}% against the plan.` };
   }
-  return { ok: true, patch: { direct1: Math.round(plan.direct1 * (1 + pct / 100)), direct2: Math.round(plan.direct2 * (1 + pct / 100)) } };
+  return { ok: true, patch: { direct1: Math.round(plan.direct1 * (1 + pct / 100)), direct2: Math.round(plan.direct2 * (1 + pct / 100)) } as Partial<T> };
 }

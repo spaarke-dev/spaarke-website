@@ -277,3 +277,13 @@ test("calculate returns every view under the v4 names, plus the bridge and the c
   assert.equal(out.network.rows.length, 60);
   assert.equal(out.network.annual.length, 5);
 });
+
+test("delayed readiness raises delivery cost against an otherwise identical case (task 092)", () => {
+  const a = { ...syntheticV5, costDecline: 6, readinessLag: 0, retirementLag: 0 };
+  const label = "Readiness delayed 6 months";
+  const patch = sensitivityCases(a).find(([l]) => l === label)?.[1];
+  assert.ok(patch, "the case is in the list");
+  const cost = (x: typeof a) => network(x).rows.reduce((t, r) => t + r.delivery, 0);
+  assert.ok(cost({ ...a, ...patch }) > cost(a), "more delivery cost when readiness comes later");
+  assert.ok(sensitivities(a).some((r) => r.label === label));
+});

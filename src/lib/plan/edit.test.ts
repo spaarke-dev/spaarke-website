@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { applyEdits, changedPaths, getAt, missingForApproval, parseNumber, setAt } from "./edit";
 import { planFixture } from "./test-fixture";
-import type { PlanInputs } from "./types";
+import type { PlanInputs, PlanInputsV1 } from "./types";
 import { assumptionGroups, groupPaths } from "../../components/plan/assumptions/groups";
 
 const balanced = { cash: 500, ar: 0, otherWC: 0, fixedGross: 100, accumDep: 40, otherAssets: 0, ap: 60, taxPayable: 0, interestPayable: 0, debt: 0, otherLiabilities: 0, paidIn: 1000, retained: -500 };
@@ -44,7 +44,7 @@ test("a share edit rebalances the last share of its set", () => {
     .find((f) => f.path === "operating.deliverySplit.personnel")!;
   const r = applyEdits(planFixture, field.edits!(50, planFixture));
   assert.ok(r.ok);
-  const s = r.inputs.operating.deliverySplit;
+  const s = (r.inputs as PlanInputsV1).operating.deliverySplit;
   assert.equal(s.personnel + s.technology + s.other, 100);
   assert.equal(s.technology, planFixture.operating.deliverySplit.technology);
 });

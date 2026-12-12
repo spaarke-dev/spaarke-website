@@ -5,6 +5,7 @@ import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { COST_CLASSIFICATION_NOTE } from "@/lib/scenario/commercial/costs";
 import { feeBridge } from "@/lib/scenario/commercial/fees";
 import { toTermsFromInvestor } from "@/lib/scenario/commercial/terms";
+import { workflowLedger } from "@/lib/scenario/commercial/productivity";
 import {
   acquisition,
   capacity,
@@ -41,8 +42,58 @@ export function InvestorResultsV5({
   /** Lets the funding view switch the funding mode in place; read-only without it. */
   onPatch?: (patch: Partial<InvestorV5Inputs>) => void;
 }) {
-  // Workflow and the central budget read only inputs v5 keeps unchanged, so the v4 view renders them as they were.
-  if (view === "workflow" || view === "budget") return <InvestorResults view={view} a={a as unknown as InvestorInputs} reference={reference} />;
+  // The central budget reads only inputs v5 keeps unchanged, so the v4 view renders it as it was.
+  if (view === "budget") return <InvestorResults view={view} a={a as unknown as InvestorInputs} reference={reference} />;
+
+  if (view === "workflow") {
+    // Release 2 (task 092): the productivity ledger. Released hours are allocated once; cash only where spend is removed.
+    const l = workflowLedger(a);
+    return (
+      <>
+        <Metrics
+          items={[
+            ["Released hours a year", num(l.hours.released)],
+            ["Modeled cost reduction (not cash)", l.modeled.reductionPercent === null ? "Not defined" : pct(l.modeled.reductionPercent)],
+            ["Projected cash savings, after technology", money(l.cash.net)],
+            ["Released hours left unallocated", num(l.allocation.unallocated)],
+          ]}
+        />
+        <DataTable
+          title="Hours"
+          headers={["Measure", "Annual hours"]}
+          rows={[
+            ["Baseline human hours for the same accepted work", num(l.hours.baseline)],
+            ["Actual human hours, including review", num(l.hours.actual)],
+            ["Released hours", num(l.hours.released)],
+          ]}
+        />
+        <DataTable
+          title="Released hours, allocated once"
+          headers={["Use", "Annual hours"]}
+          rows={[
+            ["Retired: spend removed", num(l.allocation.retired)],
+            ["Redeployed, monetized or avoided hiring", num(l.allocation.redeployed + l.allocation.monetized + l.allocation.avoidedHiring)],
+            ["Unallocated capacity", num(l.allocation.unallocated)],
+            ["Total, never above the released hours", num(l.hours.released)],
+          ]}
+        />
+        <DataTable
+          title="Modeled annual cost and projected cash ($K)"
+          headers={["Measure", "Value"]}
+          rows={[
+            ["Baseline labor cost (modeled)", money(l.modeled.baselineCost)],
+            ["Residual labor plus technology (modeled)", money(l.modeled.allocated)],
+            ["Labor spend removed (projected)", money(l.cash.recurring + l.modeled.ai)],
+            ["Less the full technology cost", money(-l.modeled.ai)],
+            ["Projected cash savings", money(l.cash.net)],
+          ]}
+        />
+        <Note>
+          The modeled reduction compares costs; it is not cash. Cash savings count only the labor spend actually removed, net of the technology cost. Hours that are not retired stay capacity, not savings, and none of this is revenue.
+        </Note>
+      </>
+    );
+  }
 
   const bridge = feeBridge(toTermsFromInvestor(a));
   const vcpText = `${money(bridge.vcp)}${bridge.vcpPercent === null ? "" : ` (${bridge.vcpPercent.toFixed(1)}%)`}`;

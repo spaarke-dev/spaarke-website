@@ -6,6 +6,7 @@ import { listCampaigns } from "@/lib/market/campaigns";
 import { isMarketConfigured } from "@/lib/market/tables";
 import { isVisibleTo } from "@/lib/market/visibility";
 import { listPlans, type PlanSummary } from "@/lib/plan/store";
+import { currentSet, isApprovedV5 } from "@/lib/scenario/assumption-sets";
 import { Badge } from "@/components/admin/Badge";
 import { DataTable, type Column } from "@/components/admin/DataTable";
 import { EmptyState } from "@/components/admin/EmptyState";
@@ -50,7 +51,10 @@ export default async function PlanListPage() {
   if (access.status !== "ok") return null;
   if (!isMarketConfigured() || !canSeeInvestor(access.principal)) notFound();
   const [plans, campaigns] = await Promise.all([listPlans(), listCampaigns()]);
-  const programs = campaigns.filter((c) => c.kind === "raise" && isVisibleTo(c, access.principal.roles)).map((c) => ({ slug: c.slug, name: c.name }));
+  const raises = campaigns.filter((c) => c.kind === "raise" && isVisibleTo(c, access.principal.roles));
+  // Commercial mode seeds only from an approved v5 set (BP-02 task 083); the form offers it only then.
+  const approvedV5 = await Promise.all(raises.map(async (c) => isApprovedV5(await currentSet(c.slug, "investor-v5").catch(() => null))));
+  const programs = raises.map((c, i) => ({ slug: c.slug, name: c.name, commercial: approvedV5[i] }));
   const sources = plans.filter((p) => !p.locked).map((p) => ({ planId: p.planId, name: p.name, latestVersion: p.latestVersion }));
   const hasReference = plans.some((p) => p.locked);
 

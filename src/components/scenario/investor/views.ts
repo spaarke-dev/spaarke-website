@@ -1,3 +1,4 @@
+// v4-only: the investor-v4 lab, served to programs until their v5 set is approved (BP-02 FR-80, FR-81).
 import { LAUNCH_MAX } from "@/lib/scenario/levers";
 import type { FieldSpec } from "../parts";
 import type { InvestorKey } from "@/lib/scenario/investor";

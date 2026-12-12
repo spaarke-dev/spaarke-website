@@ -10,12 +10,19 @@
  * percentage points; months run 1 to 60 from the plan's first month.
  */
 
-import { INVESTOR_ENGINE_VERSION, type InvestorInputs } from "@/lib/scenario/investor";
+import { INVESTOR_ENGINE_VERSION, type InvestorInputs, type InvestorKey } from "@/lib/scenario/investor";
+import { INVESTOR_V5_ENGINE_VERSION, type CommercialSection, type CostMonth, type FeeMonth, type InvestorV5Inputs, type InvestorV5Key } from "@/lib/scenario/commercial/types";
 
 export const PLAN_ENGINE_VERSION = "plan-v1";
-/** The cohort kernel the plan runs on. A plan saved on another version is recomputed only by an explicit migration. */
+/** The cohort kernel a legacy-mode plan runs on. A plan saved on another version is recomputed only by an explicit migration. */
 export const PLAN_OPERATING_ENGINE = INVESTOR_ENGINE_VERSION;
+/** The kernel and providers a commercial-mode plan runs on (BP-02 FR-78). */
+export const PLAN_COMMERCIAL_ENGINE = INVESTOR_V5_ENGINE_VERSION;
+/** Legacy mode: the investor-v4 drivers, no commercial section. */
 export const PLAN_SCHEMA_VERSION = 1;
+/** Commercial mode (BP-02 task 083, contract C7): the investor-v5 drivers and a commercial section. */
+export const PLAN_SCHEMA_V2 = 2;
+export type PlanSchemaVersion = typeof PLAN_SCHEMA_VERSION | typeof PLAN_SCHEMA_V2;
 export const HORIZON_MONTHS = 60;
 
 /** A value for each month 1 to 60, index 0 is month 1. */
@@ -60,12 +67,16 @@ export const ACCOUNTS = [
   // Balance sheet
   { id: "bs.cash", statement: "bs", label: "Cash", sign: 1 },
   { id: "bs.ar", statement: "bs", label: "Accounts receivable", sign: 1 },
+  // Commercial mode (BP-02 task 084): earned and not yet billed. Always zero in legacy mode, where billed equals earned.
+  { id: "bs.contractAssets", statement: "bs", label: "Contract assets (unbilled revenue)", sign: 1 },
   { id: "bs.otherWC", statement: "bs", label: "Other working capital", sign: 1 },
   { id: "bs.fixedGross", statement: "bs", label: "Fixed assets at cost", sign: 1 },
   { id: "bs.accumDep", statement: "bs", label: "Accumulated depreciation", sign: -1 },
   { id: "bs.otherAssets", statement: "bs", label: "Other assets", sign: 1 },
   { id: "bs.totalAssets", statement: "bs", label: "Total assets", sign: 1, subtotal: true },
   { id: "bs.ap", statement: "bs", label: "Accounts payable", sign: 1 },
+  // Commercial mode: billed and not yet earned. Always zero in legacy mode.
+  { id: "bs.contractLiabilities", statement: "bs", label: "Contract liabilities (billed in advance)", sign: 1 },
   { id: "bs.taxPayable", statement: "bs", label: "Accrued tax", sign: 1 },
   { id: "bs.interestPayable", statement: "bs", label: "Accrued interest", sign: 1 },
   { id: "bs.debt", statement: "bs", label: "Debt", sign: 1 },
@@ -94,6 +105,8 @@ export const ACCOUNTS = [
   { id: "cf.ind.netIncome", statement: "cf", label: "Net income", sign: 1, bridge: true },
   { id: "cf.ind.da", statement: "cf", label: "Add back depreciation", sign: 1, bridge: true },
   { id: "cf.ind.ar", statement: "cf", label: "Change in receivables", sign: 1, bridge: true },
+  { id: "cf.ind.contractAssets", statement: "cf", label: "Change in contract assets", sign: 1, bridge: true },
+  { id: "cf.ind.contractLiabilities", statement: "cf", label: "Change in contract liabilities", sign: 1, bridge: true },
   { id: "cf.ind.otherWC", statement: "cf", label: "Change in other working capital", sign: 1, bridge: true },
   { id: "cf.ind.ap", statement: "cf", label: "Change in payables", sign: 1, bridge: true },
   { id: "cf.ind.accruals", statement: "cf", label: "Change in accrued tax and interest", sign: 1, bridge: true },
@@ -113,6 +126,11 @@ export type AccountDef = {
   bridge?: true;
 };
 export type AccountId = (typeof ACCOUNTS)[number]["id"];
+
+/** Accounts only a commercial-mode plan can move (BP-02 task 084); legacy views and exports leave them out. */
+export const COMMERCIAL_ACCOUNTS: ReadonlySet<string> = new Set(["bs.contractAssets", "bs.contractLiabilities", "cf.ind.contractAssets", "cf.ind.contractLiabilities"]);
+/** The accounts a plan's statements show: every account in commercial mode, all but the contract balances in legacy mode. */
+export const accountsFor = (p: { schemaVersion: number }) => ACCOUNTS.filter((a) => p.schemaVersion === PLAN_SCHEMA_V2 || !COMMERCIAL_ACCOUNTS.has(a.id));
 
 export const rollupOf = (id: AccountId): Rollup => (id.startsWith("bs.") ? "balance" : "flow");
 
@@ -149,7 +167,7 @@ export type SourceRef = { kind: "input" | "schedule" | "reference" | "seed"; pat
 
 export type Seed =
   | { kind: "reference"; id: string; version: string }
-  | { kind: "assumption-set"; program: string; version: string }
+  | { kind: "assumption-set"; program: string; version: string; /** Commercial mode: the v5 set's engine. Absent on legacy seeds. */ engine?: string }
   | { kind: "plan"; planId: string; version: number };
 
 /** Network and cohort drivers (BP-R03). */
@@ -169,6 +187,69 @@ export type OperatingPlan = {
   /** Optional signed full-scope value, only from an explicit schedule; never called ARR. */
   signedValue?: Series;
 };
+
+/**
+ * The flat investor-v5 keys a commercial-mode plan holds in its commercial
+ * section instead of its drivers (C7): pricing, fee components, cost lines,
+ * floors, billing and the funding choice. One place for each term.
+ */
+export const SECTION_KEYS = [
+  "comparableBaseline",
+  "pricingBasis",
+  "priceAdjustment",
+  "baseFee",
+  "optionFees",
+  "includedUnits",
+  "expectedUnits",
+  "overageRate",
+  "dedicatedLoadedCost",
+  "dedicatedMarkup",
+  "dedicatedInCost",
+  "reimbursables",
+  "credits",
+  "feeEscalation",
+  "avoidedInvestment",
+  "costPersonnel",
+  "costTechnology",
+  "costOther",
+  "costDecline",
+  "deliveryFloor",
+  "resourceFloor",
+  "assuranceCost",
+  "readinessLag",
+  "retirementLag",
+  "baseBilling",
+  "optionBilling",
+  "advanceMonths",
+  "fundingMode",
+  "seedAmount",
+  "seedMonth",
+  "minimumLiquidity",
+] as const satisfies readonly InvestorV5Key[];
+export type SectionKey = (typeof SECTION_KEYS)[number];
+
+/** A commercial-mode plan's drivers: the v5 inputs less those its commercial section holds. */
+export type PlanDriversV5 = Omit<InvestorV5Inputs, SectionKey>;
+
+/**
+ * The drivers both modes share: launches, ramp, central budget, capacity,
+ * launch expense, working capital, collections, reserve. The schedules after
+ * the operating one read only these.
+ */
+export type SharedDriverKey = Extract<keyof PlanDriversV5, InvestorKey>;
+export type SharedDrivers = Pick<InvestorInputs, SharedDriverKey>;
+
+/** A scenario's patch: v4 keys on a legacy-mode plan, v5 keys on a commercial-mode plan. */
+export type DriverPatch = Partial<Record<InvestorKey | InvestorV5Key, number>>;
+
+/** Commercial mode: the same network inputs, with v5 drivers and per-cohort timing only. */
+export type OperatingPlanV5 = Omit<OperatingPlan, "drivers" | "cohortOverrides" | "deliverySplit"> & {
+  drivers: PlanDriversV5;
+  /** Price and cost belong to the commercial section; a cohort may change its timing only. */
+  cohortOverrides: CohortOverrideV5[];
+};
+
+export type CohortOverrideV5 = Pick<CohortOverride, "cohort" | "activationRamp" | "collectionLag" | "stopMonth">;
 
 export type CohortOverride = {
   cohort: number;
@@ -314,14 +395,12 @@ export type OpeningBalances = {
 
 export type ReservePolicy = { kind: "percent-of-peak"; pct: number } | { kind: "fixed"; amount: number };
 
-export type PlanInputs = {
-  schemaVersion: typeof PLAN_SCHEMA_VERSION;
+type PlanInputsCommon = {
   currency: "USD";
   unit: "USD_K";
   horizonMonths: typeof HORIZON_MONTHS;
   /** "YYYY-MM" of month 1; null until finance sets it (blocks approval). */
   fiscalStart: string | null;
-  operating: OperatingPlan;
   centralBudget: CentralBudgetPlan;
   launchCosts: LaunchCostPlan;
   workingCapital: WorkingCapitalPlan;
@@ -340,12 +419,42 @@ export type PlanInputs = {
   legacyEstimate?: number;
 };
 
+/** Legacy mode (schema 1): the investor-v4 drivers. Unchanged by BP-02. */
+export type PlanInputsV1 = PlanInputsCommon & {
+  schemaVersion: typeof PLAN_SCHEMA_VERSION;
+  operating: OperatingPlan;
+  commercial?: undefined;
+};
+
+/** Commercial mode (schema 2, contract C7): v5 drivers and the commercial section the v5 providers read. */
+export type PlanInputsV2 = PlanInputsCommon & {
+  schemaVersion: typeof PLAN_SCHEMA_V2;
+  operating: OperatingPlanV5;
+  commercial: CommercialSection;
+  /**
+   * Input paths staff have flagged illustrative (BP-02 task 085): figures
+   * still to be confirmed. Approval is blocked while any remain.
+   */
+  illustrative: string[];
+};
+
+/** Funding event IDs the commercial funding choice drives (BP-02 task 085). */
+export const SEED_EVENT_ID = "seed";
+export const AUTO_EVENT_ID = "initial-equity";
+
+export type PlanInputs = PlanInputsV1 | PlanInputsV2;
+
+export const isCommercial = (p: PlanInputs): p is PlanInputsV2 => p.schemaVersion === PLAN_SCHEMA_V2;
+/** The operating engine a plan's inputs run on; results from different engines never compare. */
+export const operatingEngineOf = (p: PlanInputs): string => (isCommercial(p) ? PLAN_COMMERCIAL_ENGINE : PLAN_OPERATING_ENGINE);
+
 /** A named variant of a plan: a patch over its drivers, recomputed on the same engine. */
 export type PlanScenario = {
   id: string;
   label: string;
   kind: "base" | "downside" | "accelerated" | "custom";
-  drivers: Partial<InvestorInputs>;
+  /** v4 keys on a legacy-mode plan; v5 keys, section keys included, on a commercial-mode plan. */
+  drivers: DriverPatch;
 };
 
 // ---------------------------------------------------------------------------
@@ -423,14 +532,22 @@ export type OperatingMonth = {
   contractedFees: number;
   /** Annualized fees at the activated share of scope. */
   activatedFees: number;
-  /** Recognized external revenue; billed equals earned in BP-01. */
+  /** Recognized (earned) external revenue. */
   revenue: number;
+  /**
+   * Commercial mode: invoiced this month under each component's billing term,
+   * and the closing contract balances, per cohort and never netted across
+   * cohorts. Absent in legacy mode, where billed equals earned.
+   */
+  billing?: { billed: number; contractAssets: number; contractLiabilities: number };
   collected: number;
   delivery: { personnel: number; technology: number; other: number };
   launchExpense: { setup: number; transition: number; migration: number };
   otherWCAdded: number;
   /** Signed full-scope value, only when the plan gives an explicit schedule; never called ARR. */
   signedValue?: number;
+  /** Commercial mode: earned fees by component and delivery cost by line, for the fee and assurance reports. */
+  commercial?: { fees: FeeMonth; costs: CostMonth };
   dims?: Dimensions;
 };
 
@@ -461,8 +578,8 @@ export const SCHEDULE_ORDER: readonly ScheduleId[] = [
 
 /** What a schedule may read from earlier schedules. */
 export type ScheduleContext = {
-  /** The drivers the run uses: the plan's, patched by the scenario. */
-  drivers: InvestorInputs;
+  /** The drivers the run uses: the plan's, patched by the scenario. Both modes share these. */
+  drivers: SharedDrivers;
   operating: OperatingMonth[];
   /** Earlier schedules, run in the fixed order of SCHEDULE_ORDER. */
   results: Partial<Record<ScheduleId, ScheduleResult>>;
@@ -490,6 +607,7 @@ export type CheckId =
   | "ebitda-legacy"
   | "opening-balance"
   | "schedule-rollforward"
+  | "contract-balances"
   | "no-subtotal-postings";
 
 export type ReconciliationCheck = {
@@ -517,6 +635,13 @@ export type FundingSummary = {
   firstBreachMonth: number | null;
   restoreZero: number;
   restoreReserve: number;
+  /**
+   * Commercial mode (BP-02): the minimum cash balance from the funding
+   * choice, a policy separate from the reserve, and what the schedule still
+   * lacks to keep it, max(0, minimum - trough cash). Absent in legacy mode.
+   */
+  minimumCash?: number;
+  restoreMinimum?: number;
   requirement24: number;
   requirement60: number;
   /** First month after which operating cash stays positive through month 60; null if not reached. */

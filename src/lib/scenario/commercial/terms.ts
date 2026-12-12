@@ -3,7 +3,7 @@
  * Pure; no figures. The investor adapter assumes inputs already validated by the
  * v5 engine; validateTerms checks the terms object itself.
  */
-import type { BillingTerm, CommercialTerms, CostLine, FeeComponent, FundingMode, FundingTerms, InvestorV5Inputs, PricingBasis } from "./types";
+import type { BillingTerm, CommercialSection, CommercialTerms, CostLine, FeeComponent, FundingMode, FundingTerms, InvestorV5Inputs, PricingBasis } from "./types";
 
 const BILLING: readonly BillingTerm[] = ["sameMonth", "advance", "arrears"];
 
@@ -102,12 +102,55 @@ export function fundingFromInvestor(a: InvestorV5Inputs): FundingTerms {
 }
 
 /**
+ * The BP-01 commercial section seeded from flat investor inputs (C7): the same
+ * components, cost lines, floors and funding choice the investor lab runs.
+ */
+export function sectionFromInvestor(a: InvestorV5Inputs): CommercialSection {
+  const t = toTermsFromInvestor(a);
+  const f = fundingFromInvestor(a);
+  return {
+    pricing: { basis: t.basis, comparableBaseline: t.comparableBaseline, priceAdjustment: t.priceAdjustment, feeEscalation: t.feeEscalation },
+    components: t.components.map((c) => ({ ...c })),
+    costLines: t.costLines.map((l) => ({ ...l })),
+    floors: { ...t.floors },
+    funding: { mode: f.mode, seedAmount: f.seedAmount, seedMonth: f.seedMonth, minimumLiquidity: f.minimumLiquidity },
+    avoidedInvestment: t.avoidedInvestment,
+  };
+}
+
+/**
+ * A plan's commercial section as the terms the providers read (C7). In the
+ * relative basis the base fee is always the baseline times one plus the
+ * adjustment, so a change to either flows to the fee. The fee and cost
+ * validators refuse duplicate IDs.
+ */
+export function toTerms(section: CommercialSection, collectionLag: number): CommercialTerms {
+  const p = section.pricing;
+  const components =
+    p.basis === "relative"
+      ? section.components.map((c) => (c.kind === "base" ? { ...c, annual: relativeFee(p.comparableBaseline, p.priceAdjustment) } : { ...c }))
+      : section.components.map((c) => ({ ...c }));
+  return {
+    basis: p.basis,
+    comparableBaseline: p.comparableBaseline,
+    priceAdjustment: p.priceAdjustment,
+    feeEscalation: p.feeEscalation,
+    components,
+    costLines: section.costLines.map((l) => ({ ...l })),
+    floors: { ...section.floors },
+    collectionLag,
+    avoidedInvestment: section.avoidedInvestment,
+  };
+}
+
+/**
  * Legacy-equivalent v5 terms for a v4 scenario, for parity checks only (FR-70):
  * the relative basis at the v4 discount, the v4 fee decline as a negative
  * explicit escalation, and one cost line at the v4 margin with the v4 cost
  * decline. Saved scenarios convert by contract C4 instead, which drops the decline.
  */
 export function legacyEquivalentTerms(a: {
+  // v4-only: the investor-v4 fields, named here only to map or drop them (contract C4).
   transferable: number;
   discount: number;
   feeDecline: number;

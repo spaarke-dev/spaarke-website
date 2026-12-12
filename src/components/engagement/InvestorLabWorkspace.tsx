@@ -2,13 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { InvestorLab, type InvestorPreset } from "@/components/scenario/investor/InvestorLab";
+import { InvestorLab } from "@/components/scenario/investor/InvestorLab";
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
 import { INVESTOR_VIEW_IDS, investorViews } from "@/components/scenario/investor/views";
+import { investorViewsV5 } from "@/components/scenario/investor/views-v5";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
 import type { InvestorInputs } from "@/lib/scenario/investor";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { Snapshot } from "@/lib/scenario/types";
 
 /**
@@ -19,12 +21,20 @@ import type { Snapshot } from "@/lib/scenario/types";
  * confirmed step. Every investor sees the same views: there is no setting to
  * choose them, and the staff-only dilution view is never part of this bundle.
  * Nothing here logs or sends assumptions anywhere but those routes.
+ *
+ * The edition is the model the program is served (BP-02 FR-80): investor-v4,
+ * or investor-v5 once its set is approved. The routes accept only the served
+ * engine, so the page and the routes cannot disagree.
  */
+
+/** Assumptions by key: both editions' inputs, read and written by key. */
+type Values = Record<string, number>;
+type Preset = { id: string; label: string; inputs: Values };
 
 type Shared = {
   id: string;
   engineVersion: string;
-  openInputs: InvestorInputs | null;
+  openInputs: Values | null;
   olderEngine: boolean;
   author: { contactId: string; name: string };
   title?: string;
@@ -52,6 +62,8 @@ function when(iso: string): string {
 }
 
 export function InvestorLabWorkspace({
+  edition = "v4",
+  initialPreset,
   baseline,
   status,
   disclosure,
@@ -66,15 +78,19 @@ export function InvestorLabWorkspace({
   lead,
   headingId,
 }: {
-  baseline: InvestorInputs;
+  /** The model the program is served; v4 until the v5 set is approved. */
+  edition?: "v4" | "v5";
+  /** v5: the preset the published assumptions match (the set's default). */
+  initialPreset?: string;
+  baseline: Values;
   status: LabStatus;
   disclosure?: string;
-  presets?: InvestorPreset[];
+  presets?: Preset[];
   reference?: InvestorReference;
   /** Open the guided walkthrough on load (from Overview's link). */
   startGuided?: boolean;
   /** A change the assistant modeled (FR-40): applied over the working copy, unsaved until kept. */
-  held?: Partial<InvestorInputs>;
+  held?: Values;
   /** The link named a change that has expired or is not theirs. */
   heldMissing?: boolean;
   engagementName: string;
@@ -84,19 +100,23 @@ export function InvestorLabWorkspace({
   lead: string;
   headingId: string;
 }) {
-  const [value, setValue] = useState<InvestorInputs>(baseline);
+  const engine = edition === "v5" ? "investor-v5" : "investor";
+  const views = edition === "v5" ? investorViewsV5 : investorViews;
+  // Before the first save the lab opens on the set's default case, if it names one (v5: premium).
+  const opening = { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
+  const [value, setValue] = useState<Values>(opening);
   const [save, setSave] = useState<SaveState>("loading");
   const [message, setMessage] = useState("");
   // A change waits a moment before it is saved; until then it is unsaved.
   const [dirty, setDirty] = useState(false);
   const [shared, setShared] = useState<Shared[] | null>(null);
-  const [pending, setPending] = useState<Snapshot<InvestorInputs> | null>(null);
+  const [pending, setPending] = useState<Snapshot<Values> | null>(null);
   // Sharing one of the investor's named scenarios carries its name (FR-41).
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState("");
   // The assistant's change, applied but not saved: what to go back to on Discard.
-  const [review, setReview] = useState<InvestorInputs | null>(null);
+  const [review, setReview] = useState<Values | null>(null);
   const [heldNote, setHeldNote] = useState(heldMissing ? "That change from the assistant has expired. Ask again to model it." : "");
   const etag = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,24 +139,24 @@ export function InvestorLabWorkspace({
 
   const loadShared = useCallback(async () => {
     try {
-      const res = await fetch(`${API}/shared?engine=investor`, { cache: "no-store" });
+      const res = await fetch(`${API}/shared?engine=${engine}`, { cache: "no-store" });
       const body = await readJson(res);
       setShared(res.ok && Array.isArray(body.scenarios) ? (body.scenarios as Shared[]) : []);
     } catch {
       setShared([]);
     }
-  }, []);
+  }, [engine]);
 
   // The working copy, once, then the colleagues' shared scenarios.
   useEffect(() => {
     let live = true;
     (async () => {
       try {
-        const res = await fetch(`${API}/work?engine=investor`, { cache: "no-store" });
+        const res = await fetch(`${API}/work?engine=${engine}`, { cache: "no-store" });
         const body = await readJson(res);
-        const work = body.work as { inputs: InvestorInputs; etag: string } | null | undefined;
+        const work = body.work as { inputs: Values; etag: string } | null | undefined;
         if (!live) return;
-        const saved = res.ok && work ? work.inputs : baseline;
+        const saved = res.ok && work ? work.inputs : opening;
         if (res.ok && work) {
           setValue(work.inputs);
           etag.current = work.etag || null;
@@ -170,13 +190,13 @@ export function InvestorLabWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadShared]);
 
-  const persist = useCallback(async (inputs: InvestorInputs) => {
+  const persist = useCallback(async (inputs: Values) => {
     setSave("saving");
     try {
       const res = await fetch(`${API}/work`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ engine: "investor", inputs, etag: etag.current }),
+        body: JSON.stringify({ engine, inputs, etag: etag.current }),
       });
       const body = await readJson(res);
       if (res.ok) {
@@ -195,9 +215,9 @@ export function InvestorLabWorkspace({
       setSave("error");
       setMessage("That was not saved. Check your connection.");
     }
-  }, []);
+  }, [engine]);
 
-  const change = (next: InvestorInputs) => {
+  const change = (next: Values) => {
     setValue(next);
     // Under review, edits stay unsaved too until the participant keeps them.
     if (!loaded.current || save === "conflict" || review) return;
@@ -224,7 +244,7 @@ export function InvestorLabWorkspace({
       const res = await fetch(`${API}/share`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ engine: "investor", inputs: pending.inputs, ...(pendingName ? { name: pendingName } : {}) }),
+        body: JSON.stringify({ engine, inputs: pending.inputs, ...(pendingName ? { name: pendingName } : {}) }),
       });
       const body = await readJson(res);
       if (res.ok) {
@@ -247,18 +267,18 @@ export function InvestorLabWorkspace({
    * model on screen uses none of them its figures do not move; the note says
    * so and links to the models that do change (Ralph, 2026-12-09).
    */
-  const openScenario = (next: InvestorInputs, name: string) => {
-    const keys = (Object.keys(next) as (keyof InvestorInputs)[]).filter((k) => next[k] !== value[k]);
-    const views = investorViews.filter((v) => v.fields.some((f) => keys.includes(f.key))).map((v) => v.id);
+  const openScenario = (next: Values, name: string) => {
+    const keys = Object.keys(next).filter((k) => next[k] !== value[k]);
+    const reached = views.filter((v) => v.fields.some((f) => keys.includes(f.key))).map((v) => v.id);
     change(next);
-    setOpenedNote({ name, views });
+    setOpenedNote({ name, views: reached });
   };
   const pickView = (id: string) => {
     setLabView(id);
     setOpenedNote(null);
   };
   const unaffected = openedNote !== null && !openedNote.views.includes(labView);
-  const viewTitle = (id: string) => investorViews.find((v) => v.id === id)?.title ?? id;
+  const viewTitle = (id: string) => views.find((v) => v.id === id)?.title ?? id;
 
   const open = (s: Shared) => {
     if (!s.openInputs) return;
@@ -290,7 +310,7 @@ export function InvestorLabWorkspace({
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
             <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
             {/* Save keeps a named version; the working scenario saves as you go (Ralph, 2026-12-09). */}
-            <ScenarioMenus value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />
+            <ScenarioMenus engine={engine} value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />
         {save === "conflict" && (
           <button
             type="button"
@@ -361,21 +381,21 @@ export function InvestorLabWorkspace({
       )}
 
       <InvestorLab
-        value={value}
-        baseline={baseline}
-        onChange={change}
+        {...(edition === "v5"
+          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: baseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
+          : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
+        initialPreset={initialPreset}
         status={status}
         disclosure={disclosure}
-        presets={presets}
         presetPills={false}
         reference={reference}
         startGuided={startGuided}
         view={labView}
         onViewChange={pickView}
-        onShareRequest={(s) => {
+        onShareRequest={(s: Snapshot<object>) => {
           setShareNote("");
           setPendingName(null);
-          setPending(s);
+          setPending(s as unknown as Snapshot<Values>);
         }}
       />
 

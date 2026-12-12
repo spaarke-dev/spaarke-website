@@ -2336,13 +2336,45 @@ async function newContact(local: string) {
   let served = await sets.servedInvestorSet(program);
   assert.equal(served.engine, "investor", "an unapproved v5 set is never served to an investor");
   assert.equal(served.set?.engineVersion, "investor-v4", "investors keep the v4 set");
+  // BP-02 task 082: the routes and the workspace follow the same gate.
+  const servedMod = await import("@/lib/scenario/served");
+  assert.equal(await store.requestedEngine(campaign, "investor-v5"), null, "a crafted request never reaches an unapproved v5 set");
+  assert.deepEqual(await store.requestedEngine(campaign, "investor"), { engine: "investor" });
+  assert.equal((await servedMod.servedInvestorLab(campaign))?.edition, "v4");
+  // BP-02 task 083: a commercial-mode plan seeds only from an approved v5 set.
+  const seeding = await import("@/lib/plan/seeding");
+  await assert.rejects(seeding.seedPlan({ kind: "assumption-set", program, engine: "investor-v5" }), (e: { status?: number }) => e.status === 409, "an unapproved v5 set seeds no plan");
+  // A version never changes once uploaded: approving in place is refused, the same set again is accepted (Ralph, 2026-12-11).
+  await assert.rejects(
+    sets.putAssumptionSet(program, { ...v5File, status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5"),
+    (e: Error) => e instanceof sets.SetError && /already uploaded and cannot change/.test(e.message),
+    "a version cannot be replaced",
+  );
+  await sets.putAssumptionSet(program, v5File, "investor-v5");
+  sets.clearSetCache();
+  assert.equal((await sets.currentSet(program, "investor-v5"))?.status, "unreconciled", "the refused upload changed nothing; the same set again is accepted");
   await sets.putAssumptionSet(program, { ...v5File, version: "2026-12-11b", status: "reconciled", illustrative: [], approvedAt: "2026-12-11" }, "investor-v5");
   sets.clearSetCache();
   served = await sets.servedInvestorSet(program);
   assert.equal(served.engine, "investor-v5", "an approved v5 set is served");
   assert.deepEqual(sets.presetsFor(served.set!, "investor").map((p) => p.id), ["premium"]);
+  assert.deepEqual(await store.requestedEngine(campaign, "investor-v5"), { engine: "investor-v5" }, "once approved the routes take v5");
+  assert.equal(await store.requestedEngine(campaign, "investor"), null, "and no longer the v4 engine");
+  const lab5 = (await servedMod.servedInvestorLab(campaign))!;
+  assert.equal(lab5.edition, "v5");
+  assert.deepEqual(lab5.cases.map((c) => c.id), ["premium"], "investors see only the presets marked for them");
+  assert.equal(lab5.edition === "v5" && lab5.opening.priceAdjustment, 8, "the lab opens on the set's default case");
   assert.equal((await sets.currentSet(program, "investor"))?.version, "2026-12-08", "the v4 set is unchanged");
-  ok("an investor-v5 set uploads and validates; investors are served it only once approved, and keep v4 until then (BP-02 FR-76)");
+  const plan5 = await seeding.seedPlan(seeding.parseSource({ kind: "assumption-set", program, engine: "investor-v5" }));
+  assert.equal(plan5.inputs.schemaVersion, 2, "the approved v5 set seeds a commercial-mode plan");
+  assert.equal(plan5.seed.kind === "assumption-set" && plan5.seed.engine, "investor-v5");
+  assert.deepEqual(plan5.scenarios.map((x) => x.id), ["base", "neutral", "premium"]);
+  const { validatePlanInputs } = await import("@/lib/plan/validate");
+  assert.deepEqual(validatePlanInputs(plan5.inputs), plan5.inputs, "the seeded plan validates");
+  assert.equal((await seeding.seedPlan({ kind: "assumption-set", program })).inputs.schemaVersion, 1, "the v4 set still seeds a legacy-mode plan");
+  ok("an assumption set version cannot change once uploaded; the same set can be uploaded again, and approval takes a new version (BP-02 fixture 7)");
+  ok("an approved v5 set seeds a commercial-mode plan and an unapproved one seeds none; the v4 set still seeds legacy mode (BP-02 FR-78)");
+  ok("an investor-v5 set uploads and validates; investors, the scenario routes and the assistant are served it only once approved, and keep v4 until then (BP-02 FR-76, FR-80)");
 
   // The store, with console output watched: inputs and outputs must never be logged.
   const logged: string[] = [];
@@ -2450,6 +2482,41 @@ async function newContact(local: string) {
     assert.equal((await store.listShared(bob, inv)).find((x) => x.id === titled.id)!.title, "Our base", "sharing a named scenario carries its name");
     assert.equal((await store.scenarioUse(ann, "2000-01-01")).workingCopies, 1, "named scenarios are not working copies");
     ok("named scenarios: five per participant, private to them, renamed, saved and deleted only by them (EM FR-41, task 032)");
+
+    // BP-02 task 081: saved v4 scenarios convert to investor-v5 beside the originals; a rerun writes nothing.
+    {
+      const { spawnSync } = await import("node:child_process");
+      const v5 = { engine: "investor-v5" as const };
+      const sharedV4 = (await store.listShared(ann, inv)).length;
+      const convert = (...extra: string[]) =>
+        spawnSync(process.execPath, ["--import", "tsx", "scripts/convert-scenarios-v5.mts", "--program", program, ...extra], { encoding: "utf8", env: process.env });
+      const dry = convert();
+      assert.equal(dry.status, 0, "the dry run completes");
+      assert.match(dry.stdout, /Dry run \(nothing written\)/);
+      assert.equal(await store.getWork(ann, v5), null, "a dry run writes nothing");
+      const first = convert("--write");
+      assert.equal(first.status, 0, "the conversion completes");
+      assert.match(first.stdout, /work: [^\n]*\b1 converted/);
+      assert.match(first.stdout, /named: [^\n]*\b5 converted/);
+      for (const out of [dry.stdout, first.stdout]) {
+        assert.ok(!out.includes("12345") && !out.includes(`ann${run}`) && !out.includes("Our base"), "the script prints counts only");
+      }
+      const work = (await store.getWork(ann, v5))!;
+      assert.equal(work.engineVersion, "investor-v5");
+      assert.equal(work.inputs.priceAdjustment, -22, "the converted working copy opens on v5 with its price");
+      assert.equal((await store.listNamed(ann, v5)).length, 5, "the named scenarios open on v5");
+      const sharedV5 = await store.listShared(bob, v5);
+      assert.ok(sharedV5.length > 0 && sharedV5.length <= sharedV4, "shared scenarios convert for colleagues too");
+      assert.ok(sharedV5.every((x) => x.engineVersion === "investor-v5" && x.openInputs !== null));
+      assert.equal((await store.getWork(ann, inv))!.inputs.discount, 22, "the v4 original still opens unchanged");
+      assert.equal((await store.listNamed(ann, inv)).length, 5);
+      assert.equal((await store.listShared(ann, inv)).length, sharedV4);
+      const again = convert("--write");
+      assert.equal(again.status, 0);
+      assert.doesNotMatch(again.stdout, /\d+ converted/, "a rerun converts nothing");
+      assert.match(again.stdout, /work: [^\n]*\b1 already converted/);
+      ok("saved v4 scenarios convert to investor-v5 beside the originals, open on v5, and a rerun writes nothing (BP-02 FR-77)");
+    }
   } finally {
     console.warn = keep.warn;
     console.error = keep.error;
@@ -2461,12 +2528,34 @@ async function newContact(local: string) {
   assert.deepEqual(store.engineForProgram({ kind: "member" }), { engine: "member", audience: "law" });
   assert.deepEqual(store.engineForProgram({ kind: "corporate" }), { engine: "member", audience: "corporate" });
   assert.equal(store.engineForProgram({ kind: "event" } as never), null);
-  assert.equal(store.requestedEngine(campaign, "member"), null, "an investor program has no MLO lab without its own permission");
-  assert.equal(store.requestedEngine(campaign, "investor-dilution"), null, "the dilution set is never a participant engine");
+  assert.equal(await store.requestedEngine(campaign, "member"), null, "an investor program has no MLO lab without its own permission");
+  assert.equal(await store.requestedEngine(campaign, "investor-dilution"), null, "the dilution set is never a participant engine");
   const ea = { kind: "participant" as const, access: { campaign, member: { contactId: "ann", engagementId: "aaaaaaaaaaaa" } }, engagement: { id: "aaaaaaaaaaaa", programSlug: program } } as unknown as Parameters<typeof authz.authorize>[0];
   const eb = { ...(ea as object), access: { campaign, member: { contactId: "bob", engagementId: "aaaaaaaaaaaa" } } } as unknown as typeof ea;
   const ec = { ...(ea as object), access: { campaign, member: { contactId: "eve", engagementId: "bbbbbbbbbbbb" } }, engagement: { id: "bbbbbbbbbbbb", programSlug: program } } as unknown as typeof ea;
   const annDraft = authz.ownDraft(ea as never);
+  {
+    // BP-02 task 082: the assistant's tools run the v5 catalog on the participant's converted copy, and a held change opens on v5 only.
+    const servedMod = await import("@/lib/scenario/served");
+    const wis = await import("@/lib/scenario/what-if-server");
+    const lab5 = await servedMod.servedInvestorLab(campaign);
+    const owner = { programSlug: program, engagementId: "aaaaaaaaaaaa", contactId: "ann", authorName: "Ann" };
+    // ownerOf reads the contact's name: the check's actor gets one.
+    const actor = { ...(ea as object), access: { ...(ea as { access: object }).access, contact: { name: "Ann", email: "ann@example.com" } } } as never;
+    const runner = (await wis.participantScenarioRunner(actor, owner, lab5))!;
+    const cur = await runner("current_figures", {});
+    assert.equal(cur.isError, false, cur.content);
+    assert.match(cur.content, /Auto-sized 24-month raise/);
+    const wi = await runner("what_if", { changes: [{ lever: "price-adjustment", value: 5 }] });
+    assert.equal(wi.isError, false, wi.content);
+    assert.ok(wi.holdId, "the change is held for the lab");
+    assert.deepEqual(await wis.heldChangeFor(actor, wi.holdId!, lab5), { priceAdjustment: 5 });
+    const v4Lab = { edition: "v4" as const, engine: { engine: "investor" as const }, set: (await sets.currentSet(program, "investor"))!, cases: [] };
+    assert.equal(await wis.heldChangeFor(actor, wi.holdId!, v4Lab as never), null, "a v5 change never opens on the v4 lab");
+    const old = await runner("what_if", { changes: [{ lever: "initial-discount", value: 5 }] });
+    assert.equal(old.isError, true, "v4 levers are refused on v5");
+    ok("on an approved v5 set the assistant runs the v5 levers on a copy, holds the patch, and the held change opens only on v5 (BP-02 FR-81)");
+  }
   assert.ok(authz.authorize(ea, "write", annDraft));
   assert.ok(!authz.authorize(eb, "read", annDraft), "a colleague cannot read another's working copy");
   assert.ok(authz.authorize(eb, "read", authz.ownOrganization(eb as never)));
@@ -2537,6 +2626,14 @@ async function newContact(local: string) {
   const forged = access.sealSession({ slug: program, contactId: isoAnn.id, key: await isoKey(isoBob) })!;
   assert.equal(((await api.investorRequest(call(forged, "/api/x"), { body: false, bucket: "iso", perMinute: 1000, action: "read", resource: (a) => authz.ownOrganization(a) })) as Response).status, 401, "a session for Ann under Bob's key gets nothing");
 
+  // BP-02 task 082: a newer unapproved v5 set withdraws v5 from investors; the routes below run on v4 again.
+  {
+    const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+    await sets.putAssumptionSet(program, { engine: "investor-v5", engineVersion: "investor-v5", version: "2026-12-11c", status: "unreconciled", inputs: syntheticV5 }, "investor-v5");
+    sets.clearSetCache();
+    assert.deepEqual(await store.requestedEngine(campaign, "investor"), { engine: "investor" }, "withdrawing approval returns investors to v4");
+    assert.equal(await store.requestedEngine(campaign, "investor-v5"), null);
+  }
   // The real routes, by people in and out of the engagement: nothing crosses.
   const workRoute = await import("../src/app/api/engagement/scenarios/work/route");
   const shareRoute = await import("../src/app/api/engagement/scenarios/share/route");
@@ -3237,16 +3334,17 @@ async function newContact(local: string) {
   assert.ok(ids({ ...base, lab: true, informational: true }).includes("lab"), "the informational view keeps the lab");
   assert.equal(wsLib.shownSections({ material: { overview: { text: "" }, bio: { text: "" }, summary: { text: "" }, memo: { text: "" }, qa: { text: "" }, deck_text: { text: "" }, thesis_brief: { text: "" }, founder_highlights: { text: "" }, opportunity: { text: "" } }, hasVideo: false, hasDeck: false, slides: null } as never, false, true).lab, true);
   const ws = src("components/engagement/investor-workspace.ts");
-  assert.ok(/currentSet<InvestorInputs>\(access\.campaign\.slug, "investor"\)/.test(ws), "the workspace reads the investor set only");
-  assert.ok(ws.indexOf('authorize(actor, "read", introductory(access))') < ws.indexOf("currentSet<InvestorInputs>"), "after authorize for the program's introductory material");
+  assert.ok(/servedInvestorLab\(access\.campaign\)/.test(ws) && !/currentSet/.test(ws), "the workspace reads the served investor set only (BP-02: v5 once approved)");
+  assert.ok(ws.indexOf('authorize(actor, "read", introductory(access))') < ws.indexOf("servedInvestorLab(access.campaign)"), "after authorize for the program's introductory material");
   assert.ok(!/investor-dilution/.test(ws));
 
   // The view: the set's status and disclosure, the participant's own copy and sharing through the guarded routes.
   const page = src("app/investor/lab/page.tsx");
-  assert.ok(/status=\{lab\.status\}/.test(page) && /disclosure=\{lab\.disclosure\}/.test(page), "the unreconciled banner and the disclosure come from the set");
+  assert.ok(/status=\{lab\.set\.status\}/.test(page) && /disclosure=\{lab\.set\.disclosure\}/.test(page), "the unreconciled banner and the disclosure come from the set");
   assert.ok(/NOT_YET/.test(page), "before a set, the view says the lab is not open yet");
   const host = src("components/engagement/InvestorLabWorkspace.tsx");
-  for (const r of ["/work?engine=investor", "/shared?engine=investor", "`${API}/share`", "`${API}/work`"]) assert.ok(host.includes(r), `the lab uses ${r}`);
+  for (const r of ["/work?engine=${engine}", "/shared?engine=${engine}", "`${API}/share`", "`${API}/work`"]) assert.ok(host.includes(r), `the lab uses ${r}`);
+  assert.ok(/const engine = edition === "v5" \? "investor-v5" : "investor";/.test(host), "the routes get the served engine (BP-02 FR-80)");
   assert.ok(/etag: etag\.current/.test(host) && /res\.status === 409/.test(host), "autosave sends the etag and handles another device's change");
   assert.ok(/role="dialog"/.test(host) && /Share with colleagues/.test(host), "sharing is a confirmed step");
   assert.ok(!/\bviews=|extraViews/.test(host), "no per-person view settings, no extra views for investors");
@@ -3256,9 +3354,9 @@ async function newContact(local: string) {
   const guide = src("components/scenario/investor/Walkthrough.tsx");
   assert.ok(/from "@\/lib\/scenario\/headlines"/.test(guide) && /from "@\/lib\/scenario\/levers"/.test(guide), "the walkthrough uses the engine's headline figures and the levers");
   assert.ok(!/fetch\(|console\.|localStorage|sessionStorage/.test(guide), "the walkthrough sends, logs and keeps nothing itself");
-  assert.ok(/onUse\(draft\)/.test(guide) && /replaces your current scenario/.test(guide), "the walkthrough hands its draft to the lab, warning before it replaces changes");
+  assert.ok(/handOver\(draft\)/.test(guide) && /replaces your current scenario/.test(guide), "the walkthrough hands its draft to the lab, warning before it replaces changes");
   assert.ok(/startGuided=\{guide && !held\}/.test(src("app/investor/lab/page.tsx")), "the lab opens the walkthrough from ?guide=1");
-  assert.ok(/lab\?\.activationCase === "phased"/.test(src("app/investor/diligence/page.tsx")), "the diligence area discloses a phased activation case");
+  assert.ok(/lab\?\.set\.activationCase === "phased"/.test(src("app/investor/diligence/page.tsx")), "the diligence area discloses a phased activation case");
 
   // The dilution illustration: staff only, by import and by address.
   const importers = all.filter((f) => /from "@\/(lib\/scenario\/investor-dilution|components\/scenario\/investor\/InvestorDilution)"|from "\.\/InvestorDilution"/.test(src(f))).sort();
@@ -3269,7 +3367,7 @@ async function newContact(local: string) {
     const specs = [...src(f).matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
     assert.ok(!specs.some((x) => /dilution/i.test(x)), `${f} imports no dilution code`);
   }
-  assert.equal(store.requestedEngine({ kind: "raise" }, "investor-dilution"), null, "the store never takes the dilution engine from a participant");
+  assert.equal(await store.requestedEngine({ kind: "raise", slug: "none" }, "investor-dilution"), null, "the store never takes the dilution engine from a participant");
   const admin = src("app/admin/campaigns/[slug]/lab/page.tsx");
   assert.ok(/requireAdmin\(/.test(admin) && /canSeeInvestor\(access\.principal\)/.test(admin) && /campaign\.kind !== "raise"/.test(admin), "the preview is the investor role's, for a raise");
   assert.ok(!/scenario\/store/.test(admin + src("components/admin/AdminLabPreview.tsx")), "the preview saves nothing");
@@ -3341,7 +3439,7 @@ async function newContact(local: string) {
   // Wiring: the route checks the context with the participant's own records; the browser sends names only.
   const route = src("app/api/investor/chat/route.ts");
   assert.ok(/lab: Boolean\(labSet\)/.test(route) && /diligence: isDiligenceOpen\(ctx\.actor\.engagement\) && authorize\(ctx\.actor, "read", ownDiligence\(ctx\.actor\)\)/.test(route), "the route decides what the participant may see");
-  assert.ok(/investor: \{ material, workspace, context, scenario: scenario \?\? undefined \}/.test(route));
+  assert.ok(/investor: \{ material, workspace, context, scenario: scenario \?\? undefined, edition: labSet \? \{ edition: labSet\.edition, cases: labSet\.cases \} : undefined \}/.test(route));
   // FR-40 (task 031): the scenario reaches the model only through the server-side runner, never as inputs in the route.
   assert.ok(!/getWork|listShared|saveWork|\binputs\b/.test(route), "the chat route reads no working copy itself");
   const panel = src("components/investor/ChatPanel.tsx");
@@ -3370,8 +3468,16 @@ async function newContact(local: string) {
 
   // The instructions: figures only from the tools, the defaults, the redirects; scenario tools only with a lab.
   const rules = tools.SCENARIO_INSTRUCTIONS;
-  for (const r of [/Every figure about the model comes from these tools/, /one member firm is one Firm-MSO/i, /Guided walkthrough/, /conversation for Ralph/, /not a forecast/, /Never say you changed their scenario/]) assert.ok(r.test(rules), `the rules say ${r}`);
-  assert.ok(!/—/.test(rules) && !/\bmoat\b/i.test(rules) && !/Palantir/.test(rules), "house voice");
+  for (const text of [rules, tools.SCENARIO_INSTRUCTIONS_V5]) {
+    for (const r of [/Every figure about the model comes from these tools/, /one member firm is one Firm-MSO/i, /Guided walkthrough/, /conversation for Ralph/, /not a forecast/, /Never say you changed their scenario/]) assert.ok(r.test(text), `the rules say ${r}`);
+    assert.ok(!/—/.test(text) && !/\bmoat\b/i.test(text) && !/Palantir/.test(text), "house voice");
+  }
+  // BP-02 FR-81: the v5 rules drop the automatic fee decline and keep the funding choice and the seed with Ralph.
+  assert.ok(/no automatic fee decline/.test(tools.SCENARIO_INSTRUCTIONS_V5) && !/after the discount/.test(tools.SCENARIO_INSTRUCTIONS_V5));
+  assert.ok(/The funding view \(a fixed seed or the auto-sized raise\), the seed[\s\S]{0,200}not levers/.test(tools.SCENARIO_INSTRUCTIONS_V5));
+  const v5Req = prompt.buildMessageRequest({ model: "m", request: { question: "q", articleSlug: null, history: [] }, investor: { material: { overview: "O." }, scenario: async () => ({ content: "", isError: false }), edition: { edition: "v5", cases: [{ id: "premium", label: "Premium" }] } } });
+  assert.ok(v5Req.system[2].text.includes(tools.SCENARIO_INSTRUCTIONS_V5), "a v5 program gets the v5 rules");
+  assert.ok(v5Req.tools.some((t) => t.name === "what_if" && /price-adjustment/.test(t.description ?? "") && !/initial-discount/.test(t.description ?? "")), "and the v5 levers");
   const req = { question: "q", articleSlug: null, history: [] };
   const run = async () => ({ content: "", isError: false });
   const withLab = prompt.buildMessageRequest({ model: "m", request: req, investor: { material: { overview: "O." }, scenario: run } });
@@ -3382,8 +3488,8 @@ async function newContact(local: string) {
 
   // The server runs the engine on a copy: the card's figures come from it, telemetry gets counts and lever ids.
   const server = src("lib/scenario/what-if-server.ts");
-  assert.ok(/engine\?\.engine !== "investor"/.test(server) && /authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "investor programs only, under the lab's own authorize");
-  assert.ok(!/saveWork|shareScenario/.test(server + src("lib/scenario/what-if.ts") + src("lib/insights/scenario-tools.ts")), "a what-if never saves the scenario");
+  assert.ok(/if \(!lab\) return null;/.test(server) && /authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "a served investor lab only, under the lab's own authorize");
+  assert.ok(!/saveWork|shareScenario|putAssumptionSet|approvedAt/.test(server + src("lib/scenario/what-if.ts") + src("lib/scenario/what-if-v5.ts") + src("lib/insights/scenario-tools.ts")), "a what-if never saves the scenario, and never approves or publishes a set");
   const route = src("app/api/investor/chat/route.ts");
   assert.ok(/const \{ patch, \.\.\.shown \} = card;/.test(route), "the page gets the card's rows and a hold id, never the raw patch");
   assert.ok(/scenarioCards: String\(cards\.length\), scenarioRefused: String\(refused\), levers:/.test(route), "telemetry: counts and lever ids only");
@@ -3396,7 +3502,7 @@ async function newContact(local: string) {
   const store = src("lib/scenario/store.ts");
   assert.ok(/HELD_HOURS = 24/.test(store) && /held:\$\{contactId\}:\$\{id\}/.test(store), "held under the participant's own row, for 24 hours");
   const page = src("app/investor/lab/page.tsx");
-  assert.ok(/heldChangeFor\(actor, params\.open\)/.test(page) && /export async function heldChangeFor[\s\S]{0,300}authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "the lab reads the held change under the participant's own authorize");
+  assert.ok(/heldChangeFor\(actor, params\.open, lab\)/.test(page) && /export async function heldChangeFor[\s\S]{0,300}authorize\(actor, "read", ownDraft\(actor\)\)/.test(server), "the lab reads the held change under the participant's own authorize");
   const host = src("components/engagement/InvestorLabWorkspace.tsx");
   assert.ok(/Keep this change/.test(host) && /Discard/.test(host) && /searchParams\.delete\("open"\)/.test(host), "keep or discard, and the id leaves the address");
   assert.ok(/save === "conflict" \|\| review\) return;/.test(host), "nothing is saved while the change is under review");
@@ -3536,6 +3642,42 @@ async function newContact(local: string) {
   const pubPost = h("POST", "[planId]/publication/route.ts");
   assert.equal((await pubPost.call(planRequestFor(pubPost, staff, { id }), id)).status, 423);
   ok("plans in storage: admin without the investor role gets 404 everywhere, stale writes 409, approval 403 for other admins and 409 with reasons while blocked, publishing 423 (BP-01 task 061)");
+}
+
+{
+  // BP-02 task 087: a commercial-mode plan in storage exports its commercial tables and workbook through the routes; publishing stays locked.
+  const store = await import("@/lib/plan/store");
+  const { seedFromV5Set } = await import("@/lib/plan/seed");
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const ExcelJS = (await import("exceljs")).default;
+  const handlers = await planHandlers();
+  const h = (method: string, file: string) => handlers.find((x) => x.method === method && x.file === file)!;
+  const staff = ["admin", "investor"];
+  const seeded = seedFromV5Set({ inputs: syntheticV5, presets: [], reference: undefined, defaultPreset: undefined });
+  const created = await store.createPlan({ name: `Check commercial plan ${run}`, seed: { kind: "assumption-set", program: "check", version: "2026-12-11a", engine: "investor-v5" }, inputs: seeded.inputs, scenarios: seeded.scenarios }, who);
+  const id = created.record.planId;
+  const exp = h("GET", "[planId]/export/route.ts");
+  for (const table of ["schedule-commercial-fees", "schedule-commercial-costs", "schedule-commercial-billing", "schedule-commercial-billing-balances", "schedule-commercial-fee-bridge", "funding-measures"]) {
+    const res = await exp.call(planRequestFor(exp, staff, { id, query: `?table=${table}&format=csv` }), id);
+    assert.equal(res.status, 200, `the ${table} CSV exports`);
+    const text = await res.text();
+    if (table === "funding-measures") assert.ok(/Minimum cash balance/.test(text), "funding measures carry the minimum cash balance");
+  }
+  const xlsx = await exp.call(planRequestFor(exp, staff, { id, query: "?format=xlsx" }), id);
+  assert.equal(xlsx.status, 200, "the commercial workbook exports");
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await xlsx.arrayBuffer()) as never);
+  assert.ok(wb.getWorksheet("CommercialFees"), "the workbook has the CommercialFees sheet");
+  // A legacy plan has no commercial tables.
+  const legacy = (await store.listPlans()).find((p) => p.name === `Check plan ${run}`)!;
+  const none = await exp.call(planRequestFor(exp, staff, { id: legacy.planId, query: "?table=schedule-commercial-fees&format=csv" }), legacy.planId);
+  assert.equal(none.status, 404, "a legacy plan has no commercial table");
+  const pubGet = h("GET", "[planId]/publication/route.ts");
+  const preview = (await (await pubGet.call(planRequestFor(pubGet, staff, { id }), id)).json()) as { locked?: boolean; publication?: unknown };
+  assert.deepEqual([preview.locked, preview.publication], [true, null], "an unapproved commercial plan has no publication, and publishing is locked");
+  const pubPost = h("POST", "[planId]/publication/route.ts");
+  assert.equal((await pubPost.call(planRequestFor(pubPost, staff, { id }), id)).status, 423);
+  ok("a commercial-mode plan exports its fee, cost, billing, balance and fee-bridge tables and a workbook with CommercialFees; legacy plans have none; publishing stays locked (BP-02 task 086, 087)");
 }
 
 console.log(`\n${passed} checks passed.`);

@@ -15,7 +15,10 @@ import { getAt, missingForApproval } from "./edit";
 import { CHECK_LABELS, overview } from "./overview";
 import { periodLabels } from "./periods";
 import type { PlanResultSet } from "./results";
-import { ACCOUNTS, type AccountId, type ScheduleLine, type Series, type Statement } from "./types";
+import { planAssurance } from "./assurance";
+import { commercialTerms } from "./commercial";
+import { ACCOUNTS, accountsFor, isCommercial, type AccountId, type OperatingMonth, type ScheduleLine, type Series, type Statement } from "./types";
+import { feeBridge } from "@/lib/scenario/commercial/fees";
 
 export type Cell = string | number | null;
 export type ReportTable = { id: string; title: string; columns: string[]; rows: Cell[][]; note?: string };
@@ -168,6 +171,7 @@ const BUILDERS: Record<ReportId, (set: PlanResultSet) => ReportTable[]> = {
       ["Launch: migration", (i) => ops[i].launchExpense.migration],
     ];
     out.push({ id: "schedule-network-months", title: "Network operating months", columns: ["Line", ...m], rows: opRows.map(([l, f]) => [l, ...ops.map((_, i) => f(i))]), note: "Fees and costs as positive amounts; counts are cohorts." });
+    if (isCommercial(set.inputs)) out.push(...commercialTables(set, m));
     for (const [id, sch] of Object.entries(set.result.schedules)) {
       if (!sch) continue;
       const title = SCHEDULE_TITLES[id] ?? id;
@@ -211,6 +215,12 @@ const BUILDERS: Record<ReportId, (set: PlanResultSet) => ReportTable[]> = {
           ["First month below zero", f.firstBreachMonth ?? "Never"],
           ["Still to fund to stay above zero", f.restoreZero],
           ["Still to fund to keep the reserve", f.restoreReserve],
+          ...(f.minimumCash !== undefined
+            ? ([
+                ["Minimum cash balance", f.minimumCash],
+                ["Still to fund to keep the minimum", f.restoreMinimum ?? 0],
+              ] as Cell[][])
+            : []),
           ["Operating cash positive from month", f.sustainedPositiveCfoMonth ?? "Not within 60 months"],
           ["Historical planning estimate (comparison only)", f.legacyEstimate ?? "None"],
         ],
@@ -323,10 +333,123 @@ const BUILDERS: Record<ReportId, (set: PlanResultSet) => ReportTable[]> = {
   },
 };
 
+/**
+ * Commercial mode (BP-02 task 086): earned fees by component, delivery cost
+ * by line, billing and contract balances by month, and the year-one fee
+ * bridge, all read from the same result as the statements.
+ */
+function commercialTables(set: PlanResultSet, m: string[]): ReportTable[] {
+  const ops = set.result.operating;
+  const fee = (f: (x: NonNullable<OperatingMonth["commercial"]>) => number) => ops.map((o) => (o.commercial ? f(o.commercial) : 0));
+  const bill = (f: (x: NonNullable<OperatingMonth["billing"]>) => number) => ops.map((o) => (o.billing ? f(o.billing) : 0));
+  const row = (label: string, values: number[], withTotal = true): Cell[] => [label, ...values, ...(withTotal ? [total(values)] : [])];
+  const tables: ReportTable[] = [
+    {
+      id: "schedule-commercial-fees",
+      title: "Commercial fees earned",
+      columns: ["Line", ...m, "Total"],
+      rows: [
+        row("Base fee", fee((c) => c.fees.base)),
+        row("Option fees", fee((c) => c.fees.options)),
+        row("Volume above the included units", fee((c) => c.fees.overage)),
+        row("Dedicated capacity", fee((c) => c.fees.dedicated)),
+        row("Reimbursables", fee((c) => c.fees.reimbursables)),
+        row("Credits (deducted)", fee((c) => c.fees.credits)),
+        row("Earned revenue", fee((c) => c.fees.total)),
+      ],
+      note: "Earned as services are delivered, across every live Firm-MSO; credits are shown positive and deducted in earned revenue.",
+    },
+    {
+      id: "schedule-commercial-costs",
+      title: "Delivery cost by line",
+      columns: ["Line", ...m, "Total"],
+      rows: [
+        row("Personnel", fee((c) => c.costs.personnel)),
+        row("Technology", fee((c) => c.costs.technology)),
+        row("Other", fee((c) => c.costs.other)),
+        row("Dedicated capacity", fee((c) => c.costs.dedicated)),
+        row("Assurance", fee((c) => c.costs.assurance)),
+        row("Delivery cost", fee((c) => c.costs.total)),
+      ],
+      note: "Planned by line; cost never reads price.",
+    },
+    {
+      id: "schedule-commercial-billing",
+      title: "Billing and collection",
+      columns: ["Line", ...m, "Total"],
+      rows: [row("Billed", bill((b) => b.billed)), row("Collected", ops.map((o) => o.collected))],
+      note: "Each fee component is invoiced on its own term; billing moves cash and contract balances, never earned revenue.",
+    },
+    {
+      id: "schedule-commercial-billing-balances",
+      title: "Contract balances",
+      columns: ["Balance", ...m],
+      rows: [row("Contract assets (earned, not yet billed)", bill((b) => b.contractAssets), false), row("Contract liabilities (billed in advance)", bill((b) => b.contractLiabilities), false)],
+    },
+  ];
+  if (isCommercial(set.inputs)) {
+    const b = feeBridge(commercialTerms(set.inputs.operating.drivers, set.inputs.commercial));
+    tables.push({
+      id: "schedule-commercial-fee-bridge",
+      title: "Fee bridge, year one at full scope (analysis)",
+      columns: ["Item", "USD thousands"],
+      rows: [
+        ["Base fee", b.base],
+        ["Option fees", b.options],
+        ["Volume above the included units", b.overage],
+        ["Dedicated capacity", b.dedicated],
+        ["Reimbursables", b.reimbursables],
+        ["Credits (deducted)", b.credits],
+        ["Contracted fee", b.total],
+        ["Comparable baseline", b.comparableBaseline],
+        ["VCP against the baseline", b.vcp],
+        ["VCP, percent of the baseline", b.vcpPercent ?? "Not defined"],
+      ],
+      note: "One Firm-MSO in its first contract year. VCP is analysis, never revenue.",
+    });
+    // Release 2 (task 092): readiness gates and the productivity ledger.
+    const as = planAssurance(set.inputs, ops);
+    const l = as.ledger;
+    tables.push(
+      {
+        id: "schedule-commercial-assurance",
+        title: "Readiness gates",
+        columns: ["Line", ...m],
+        rows: [
+          ["Live Firm-MSOs before readiness acceptance", ...as.notReady],
+          ["Accepted, resource exit not yet reached", ...as.accepted],
+          ["Past acceptance and the scheduled exit", ...as.retired],
+          ["Floor top-up and assurance cost (in delivery cost)", ...as.floorAndAssurance],
+        ],
+        note: `Cost retires only after readiness acceptance (cohort month ${as.service.acceptanceMonth}) and the scheduled resource exit (cohort month ${as.service.scheduledExitMonth}), with capacity covering the contracted workload.${as.service.projected ? " Readiness is projected, not evidenced." : ""}${as.blockers.length ? ` ${as.blockers.join(" ")}` : ""}`,
+      },
+      {
+        id: "schedule-commercial-productivity",
+        title: "Productivity ledger, one process, annual (analysis)",
+        columns: ["Measure", "Value"],
+        rows: [
+          ["Baseline human hours", l.hours.baseline],
+          ["Actual human hours, including review", l.hours.actual],
+          ["Released hours", l.hours.released],
+          ["Retired hours: spend removed", l.allocation.retired],
+          ["Unallocated hours", l.allocation.unallocated],
+          ["Baseline labor cost, modeled (USD thousands)", l.modeled.baselineCost],
+          ["Residual labor plus technology, modeled (USD thousands)", l.modeled.allocated],
+          ["Modeled cost reduction, percent (not cash)", l.modeled.reductionPercent ?? "Not defined"],
+          ["Projected cash savings after technology (USD thousands)", l.cash.net],
+          ["Savings claim withheld for a quality or attorney-burden breach", l.cash.withheld ? "Yes" : "No"],
+        ],
+        note: "Released hours are allocated once. Cash counts only labor spend actually removed, net of technology cost. None of this is in the statements.",
+      },
+    );
+  }
+  return tables;
+}
+
 function statementTable(set: PlanResultSet, st: Statement): ReportTable {
   const titles: Record<Statement, string> = { pl: "Income statement", bs: "Balance sheet", cf: "Cash flow" };
   const res = set.result.statements;
-  const rows = ACCOUNTS.filter((a) => a.statement === st).map((a) => {
+  const rows = accountsFor(set.inputs).filter((a) => a.statement === st).map((a) => {
     const id = a.id as AccountId;
     return [a.label, id, ...res.months.map((p) => displayValue(id, p.values[id])), ...res.years.map((p) => displayValue(id, p.values[id]))];
   });

@@ -27,30 +27,30 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 | [078](078-member-and-mso-views.md) | Member economics and Firm-MSO views | 076 | done |
 | [079](079-network-funding-views.md) | Network, funding and sensitivity views | 076 | done |
 | [080](080-lab-wiring.md) | Lab wiring: v5 registry, staff-only until approved, premium default | 077, 078, 079 | done (staff); investors with 081 |
-| [081](081-scenario-conversion.md) | Saved scenario conversion | 080 | not-started |
-| [082](082-downstream-bindings.md) | AI, MCP, walkthrough and headline bindings | 080 | not-started |
+| [081](081-scenario-conversion.md) | Saved scenario conversion | 080 | done |
+| [082](082-downstream-bindings.md) | AI, MCP, walkthrough and headline bindings | 080 | done (v5 on approval) |
 
 ## Stage D: BP-01 commercial mode
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [083](083-plan-schema-v2.md) | Plan record schema v2 and seeding from v5 sets | 076 | not-started |
-| [084](084-plan-contract-balances.md) | Contract assets and liabilities in the statements | 075, 083 | not-started |
-| [085](085-plan-commercial-ui.md) | Commercial assumptions in the Lab | 083 | not-started |
-| [086](086-plan-exports-publication.md) | Exports and the publication allowlist | 084, 085 | not-started |
-| [087](087-release-1-acceptance.md) | Release 1 acceptance and isolation | all of 070 to 086 | not-started |
+| [083](083-plan-schema-v2.md) | Plan record schema v2 and seeding from v5 sets | 076 | done |
+| [084](084-plan-contract-balances.md) | Contract assets and liabilities in the statements | 075, 083 | done |
+| [085](085-plan-commercial-ui.md) | Commercial assumptions in the Lab | 083 | done |
+| [086](086-plan-exports-publication.md) | Exports and the publication allowlist | 084, 085 | done |
+| [087](087-release-1-acceptance.md) | Release 1 acceptance and isolation | all of 070 to 086 | done |
 
 ## Stage E: Release 2, assurance and realization
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [090](090-assurance-engine.md) | Managed Capability Assurance engine | 087 | not-started |
-| [091](091-productivity-ledger.md) | Productivity ledger | 087 | not-started |
-| [092](092-assurance-in-labs.md) | Assurance and productivity in both labs and exports | 090, 091 | not-started |
-| [093](093-release-2-acceptance.md) | Release 2 acceptance | 092 | not-started |
+| [090](090-assurance-engine.md) | Managed Capability Assurance engine | 087 | done |
+| [091](091-productivity-ledger.md) | Productivity ledger | 087 | done |
+| [092](092-assurance-in-labs.md) | Assurance and productivity in both labs and exports | 090, 091 | done |
+| [093](093-release-2-acceptance.md) | Release 2 acceptance | 092 | done |
 
 ## Wrap-up
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [099](099-phase-5-wrap-up.md) | Phase 5 wrap-up | all | not-started |
+| [099](099-phase-5-wrap-up.md) | Phase 5 wrap-up | all | done |

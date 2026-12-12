@@ -15,7 +15,7 @@ export async function POST(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "scn-share", perMinute: 10, action: "share", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
   const body = (ctx.body ?? {}) as { engine?: unknown; inputs?: unknown; name?: unknown };
-  const engine = requestedEngine(ctx.access.campaign, body.engine);
+  const engine = await requestedEngine(ctx.access.campaign, body.engine);
   if (!engine) return investorFail(404, "Not found");
   try {
     const s = await shareScenario(ownerOf(ctx), engine, body.inputs, new Date(), body.name);

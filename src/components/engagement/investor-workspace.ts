@@ -4,8 +4,7 @@ import { actorFor, authorize, introductory, type ParticipantActor } from "@/lib/
 import { initialsFor, isInformational, participantsOf, type Participant } from "@/lib/engagement/records";
 import { loadInvestorView, type InvestorView } from "@/lib/market/investor-page";
 import { investorChatEnabled } from "@/lib/market/investor-chat-log";
-import { currentSet, type AssumptionSet } from "@/lib/scenario/assumption-sets";
-import type { InvestorInputs } from "@/lib/scenario/investor";
+import { servedInvestorLab, type ServedLab } from "@/lib/scenario/served";
 import { hasOpportunity, parseOpportunity, parseThesisBrief } from "@/lib/engagement/pitch";
 
 /** Which sections the investor page shows: each appears once its material exists (task 020). */
@@ -65,8 +64,10 @@ export type InvestorWorkspace = {
    * The program's published investor assumption set, the same for every
    * participant (FR-27), or null before one is uploaded. Introductory: read
    * under the same authorize as the page. Never the staff-only dilution set.
+   * The model served (BP-02 FR-80): investor-v4, or investor-v5 once its set
+   * is approved, with only the presets marked for investors.
    */
-  lab: AssumptionSet<InvestorInputs> | null;
+  lab: ServedLab | null;
 };
 
 /**
@@ -82,7 +83,7 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   if (!actor || !authorize(actor, "read", introductory(access))) return null;
   const [view, lab] = await Promise.all([
     loadInvestorView(actor.access),
-    currentSet<InvestorInputs>(access.campaign.slug, "investor").catch(() => null),
+    servedInvestorLab(access.campaign).catch(() => null),
   ]);
   const informational = isInformational(actor.engagement);
   return { actor, view, shown: shownSections(view, informational, Boolean(lab)), informational, lab };

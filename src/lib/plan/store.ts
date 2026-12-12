@@ -5,7 +5,7 @@ import { cleanNote, reviewAuditFields, type ReviewAction } from "./approval";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { packJson, unpackJson } from "@/lib/scenario/pack";
 import { inputHash } from "./hash";
-import { PLAN_ENGINE_VERSION, PLAN_OPERATING_ENGINE, type PlanInputs, type PlanRecord, type PlanScenario, type PlanStatus, type Seed } from "./types";
+import { PLAN_ENGINE_VERSION, operatingEngineOf, type PlanInputs, type PlanRecord, type PlanScenario, type PlanStatus, type Seed } from "./types";
 import { validatePlanInputs, validateScenarios, PlanInputError } from "./validate";
 
 /**
@@ -122,7 +122,7 @@ function cleanName(raw: unknown): string {
 function checked(rawInputs: unknown, rawScenarios: unknown): { inputs: PlanInputs; scenarios: PlanScenario[] } {
   try {
     const inputs = validatePlanInputs(rawInputs);
-    return { inputs, scenarios: validateScenarios(rawScenarios, inputs.operating.drivers) };
+    return { inputs, scenarios: validateScenarios(rawScenarios, inputs) };
   } catch (err) {
     if (err instanceof PlanInputError) throw new PlanStoreError("INVALID", err.message, 400);
     throw err;
@@ -169,7 +169,7 @@ function versionEntity(planId: string, version: number, parentVersion: number, s
     status: "draft",
     seed: JSON.stringify(seed),
     engineVersion: PLAN_ENGINE_VERSION,
-    operatingEngineVersion: PLAN_OPERATING_ENGINE,
+    operatingEngineVersion: operatingEngineOf(inputs),
     inputHash: inputHash(PLAN_ENGINE_VERSION, inputs),
     scenarios: JSON.stringify(scenarios),
     createdBy: who,

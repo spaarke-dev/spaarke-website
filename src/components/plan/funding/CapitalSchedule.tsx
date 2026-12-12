@@ -1,11 +1,12 @@
 "use client";
 
 import { applyEdits, parseNumber } from "@/lib/plan/edit";
-import type { FundingEvent, PlanInputs } from "@/lib/plan/types";
+import { isCommercial, SEED_EVENT_ID, type FundingEvent, type PlanInputs } from "@/lib/plan/types";
 import { pill, pillOff } from "@/components/scenario/chrome";
 import { AssumptionFields, type AssumptionsContext } from "../assumptions/AssumptionsView";
 import { Inline } from "../operating/Inline";
 import { cellClass, headClass, tableClass, unique } from "../operating/shared";
+import { FundingChoice } from "./FundingChoice";
 
 /**
  * Capital schedule (FR-55, FR-61 U5): funding events with their status and
@@ -28,7 +29,7 @@ const parseRepayments = (text: string): { month: number; amount: number }[] | nu
   return out.some((x) => x === null) ? null : (out as { month: number; amount: number }[]);
 };
 
-export function CapitalSchedule({ inputs, context, onChange }: { inputs: PlanInputs; context: AssumptionsContext; onChange: (next: PlanInputs) => void }) {
+export function CapitalSchedule({ inputs, context, onChange, requirement24 = null }: { inputs: PlanInputs; context: AssumptionsContext; onChange: (next: PlanInputs) => void; requirement24?: number | null }) {
   const events = inputs.financing.events;
   const distributions = inputs.financing.distributions;
   const ro = context.readOnly;
@@ -40,9 +41,13 @@ export function CapitalSchedule({ inputs, context, onChange }: { inputs: PlanInp
     return null;
   };
   const at = (i: number, key: string) => `financing.events.${i}.${key}`;
+  // Commercial mode with a fixed seed: the seed event's amount and month are the funding choice's, entered once.
+  const shared = (i: number) => isCommercial(inputs) && inputs.commercial.funding.mode === "fixedSeed" && events[i].id === SEED_EVENT_ID;
   const numberAt = (i: number, key: string) => (text: string) => {
     const n = parseNumber(text);
-    return n === null ? "Enter a number" : commit([[at(i, key), n]]);
+    if (n === null) return "Enter a number";
+    const also: [string, unknown][] = shared(i) && key === "proceeds" ? [["commercial.funding.seedAmount", n]] : shared(i) && key === "month" ? [["commercial.funding.seedMonth", n]] : [];
+    return commit([[at(i, key), n], ...also]);
   };
   const setInstrument = (i: number, instrument: FundingEvent["instrument"]) => {
     const e = events[i];
@@ -71,6 +76,7 @@ export function CapitalSchedule({ inputs, context, onChange }: { inputs: PlanInp
   const select = "rounded-md border border-line-strong bg-white px-2 py-1 text-[13px] disabled:bg-[#f6f6f4]";
   return (
     <div className="space-y-5">
+      {isCommercial(inputs) ? <FundingChoice inputs={inputs} requirement24={requirement24} context={context} onChange={onChange} /> : null}
       <div className="-mx-1 overflow-x-auto px-1">
         <table className={`${tableClass} min-w-[1120px]`}>
           <caption className="sr-only">Funding events</caption>

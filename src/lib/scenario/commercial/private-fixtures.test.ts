@@ -19,7 +19,9 @@ import { pathToFileURL } from "node:url";
 import * as investor from "../investor";
 import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
+import { assuranceBlockers, assuranceMonth, assuranceSchedule, type ServiceAssurance } from "./assurance";
 import { billingSchedule } from "./billing";
+import { allocate, available, cashSavings, claimableSavings, humanEquivalent, ledgerHours, modeledCost } from "./productivity";
 import { costProvider } from "./costs";
 import { feeBridge, feeProvider, overageMonthly } from "./fees";
 import { providerKernel } from "./kernel";
@@ -346,14 +348,77 @@ test("contract fixture 3: VCP and the Capability Dividend are not revenue (task 
   // The parent and local allocation part of this fixture is out of scope (spec).
 });
 
-// Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
-for (const [name, todo] of [
-  ["contract fixture 4: readiness, retirement, floors, fallback, suspension", "assurance engine (task 090)"],
-  ["contract fixture 5: productivity ledger", "productivity ledger (task 091)"],
-  ["contract fixture 6: balanced statements and exports tie", "plan statements (task 084)"],
-  ["contract fixture 7: approval controls", "release acceptance (tasks 087, 093)"],
-] as const) {
-  test(name, { skip, todo }, () => {
-    assert.ok(load().contract, "private contract fixtures load");
+test("contract fixture 4: readiness, retirement, floors, fallback, suspension (task 090)", { skip }, () => {
+  const f = load().contract.f4 as { readinessMonth: number; retirementMonth: number; plannedReduction: number; requiredFloor: number; plannedCost: number; floorResult: number; fallback: number; withFallback: number; suspendMonth: number };
+  const svc = (over: Partial<ServiceAssurance>): ServiceAssurance => ({
+    id: "f4", label: "Fixture 4", plannedCost: 0, plannedReduction: 0, requiredFloor: 0, fallbackCost: 0, fallbackIncluded: false, overlapCost: 0,
+    pilotMonth: null, acceptanceMonth: null, scheduledExitMonth: null, suspensions: [], requiredCapacity: 1, providedCapacity: 1, projected: false, ...over,
   });
-}
+  // Timing: no reduction before both acceptance and the scheduled exit; a suspension restores the cost.
+  const full = f.plannedCost + f.plannedReduction;
+  const timing = svc({ plannedCost: full, plannedReduction: f.plannedReduction, acceptanceMonth: f.readinessMonth, scheduledExitMonth: f.retirementMonth, suspensions: [{ from: f.suspendMonth }] });
+  for (let m = 1; m < f.retirementMonth; m++) close(assuranceMonth(timing, m).total, full, `month ${m}: no reduction`);
+  for (let m = f.retirementMonth; m < f.suspendMonth; m++) close(full - assuranceMonth(timing, m).total, f.plannedReduction, `month ${m}: the planned reduction`);
+  close(assuranceMonth(timing, f.suspendMonth).total, full, "suspension restores the required cost");
+  assert.ok(!assuranceMonth(svc({ ...timing, providedCapacity: 0 }), f.retirementMonth).retired, "no retirement while coverage is inadequate");
+  assert.ok(!assuranceMonth(svc({ ...timing, scheduledExitMonth: null }), f.retirementMonth).retired, "no retirement unless an exit is actually scheduled");
+  // Floor and fallback, each once.
+  const floor = svc({ plannedCost: f.plannedCost, requiredFloor: f.requiredFloor, fallbackCost: f.fallback });
+  close(assuranceMonth(svc({ ...floor, fallbackCost: 0 }), 1).total, f.floorResult, "the floor binds");
+  close(assuranceMonth(floor, 1).total, f.withFallback, "separate fallback added once");
+  close(assuranceMonth(svc({ ...floor, fallbackIncluded: true }), 1).total, f.floorResult, "fallback already included is not added again");
+  // Insufficient throughput blocks approval; delayed readiness costs more than an otherwise identical case.
+  assert.equal(assuranceBlockers([svc({ requiredCapacity: 2, providedCapacity: 1 })]).length, 1, "insufficient throughput blocks approval");
+  const sum = (s: ServiceAssurance) => assuranceSchedule([s], 24).reduce((a, b) => a + b, 0);
+  assert.ok(sum(svc({ ...timing, suspensions: [], acceptanceMonth: f.readinessMonth + 3, scheduledExitMonth: f.retirementMonth + 3 })) > sum(svc({ ...timing, suspensions: [] })), "delayed readiness raises cost");
+});
+
+test("contract fixture 5: productivity ledger (task 091)", { skip }, () => {
+  const f = load().contract.f5 as { items: number; beforeMinutes: number; afterMinutes: number; hours: number; productiveHours: number; fte: number; baselineCost: number; residualHuman: number; ai: number; allocated: number; reductionPercent: number; released: number; redeployed: number; monetized: number; rejectedRetirement: number };
+  const h = ledgerHours([{ id: "f5", volume: f.items, baselineMinutes: f.beforeMinutes, actualMinutes: f.afterMinutes }]);
+  close(h.released, f.hours, "released hours", 1e-4);
+  close(humanEquivalent(h.released, f.productiveHours), f.fte, "human equivalent", 1e-6);
+  const m = modeledCost(f.baselineCost, f.residualHuman, f.ai);
+  close(m.allocated, f.allocated, "allocated cost");
+  close(m.reductionPercent, f.reductionPercent, "modeled reduction", 1e-3);
+  assert.equal(m.cash, false, "the modeled reduction is not cash");
+  assert.equal(cashSavings({ removedSpend: 0, incrementalRecurring: 0, oneTime: 0, avoidedHiring: 0, basis: "projected" }).net, 0, "not cash unless expenditure is retired");
+  const a = allocate(f.released, { redeployed: f.redeployed, monetized: f.monetized });
+  close(available(a), 0, "nothing left for retirement");
+  assert.throws(() => allocate(f.released, { redeployed: f.redeployed, monetized: f.monetized, retired: f.rejectedRetirement }), /retired hours exceed/, "the extra retirement is refused");
+  const s = cashSavings({ removedSpend: 1, incrementalRecurring: 0, oneTime: 0, avoidedHiring: 1, basis: "realized" });
+  assert.equal(s.net, 1, "avoided hiring and cash savings are not double counted");
+});
+
+test("contract fixture 7: a quality or attorney-burden breach blocks claimed savings (task 093)", { skip }, () => {
+  const behaviors = (load().contract.f7 as { behaviors: string[] }).behaviors;
+  assert.equal(behaviors.filter((b) => /quality|attorney/i.test(b)).length, 1, "the control is in the fixture");
+  const claim = cashSavings({ removedSpend: 2, incrementalRecurring: 1, oneTime: 0, avoidedHiring: 0, basis: "projected" });
+  assert.ok(claim.net > 0);
+  assert.deepEqual([claimableSavings(claim, true).net, claimableSavings(claim, true).withheld], [0, true], "a breach withholds the claim");
+  assert.equal(claimableSavings(claim, false).net, claim.net, "no breach, the claim stands");
+  // The approval block itself: plan/commercial-ui.test.ts, "a quality or attorney-burden breach withholds claimed savings and blocks approval".
+});
+
+// Contract fixture 6's balanced statements and tied exports run in the plan suite, on plans seeded
+// from every private v5 set and preset (src/lib/plan/commercial.test.ts); its billing part is above.
+
+/**
+ * Contract fixture 7 lists the approval controls. Each is proven where its code lives; this test
+ * fails if the private list changes, so a new control cannot go unassigned (task 087).
+ */
+const CONTROLS: [RegExp, string][] = [
+  [/quality|attorney/i, "the test above; plan/commercial-ui.test.ts: a breach withholds claimed savings and blocks approval (task 093)"],
+  [/negative cash/i, "plan/commercial.test.ts, fixture 7: a shortfall blocks the liquidity item"],
+  [/missing approved service or cost/i, "plan/commercial.test.ts and commercial-ui.test.ts: illustrative inputs block approval; an unapproved v5 set seeds nothing (engagement check)"],
+  [/snapshot/i, "plan/store.test.ts: plan saves add versions and the reference is locked; engagement check: a set version cannot change once uploaded"],
+  [/investor cannot retrieve private/i, "plan/publication.test.ts: no investor route or component reads plans, and the allowlist"],
+  [/authori[sz]ed principal/i, "engagement check: approval by another admin is 403"],
+  [/reproducible output hash/i, "plan/commercial.test.ts, fixture 7: same inputs, same result and hash"],
+];
+test("contract fixture 7: every approval control is assigned to a test", { skip }, () => {
+  const behaviors = (load().contract.f7 as { behaviors: string[] }).behaviors;
+  assert.equal(behaviors.length, CONTROLS.length, "the number of controls");
+  behaviors.forEach((b, i) => assert.ok(CONTROLS.some(([re]) => re.test(b)), `control ${i + 1} is assigned`));
+  CONTROLS.forEach(([re], i) => assert.ok(behaviors.some((b) => re.test(b)), `assignment ${i + 1} matches a control`));
+});

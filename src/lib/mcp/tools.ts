@@ -296,16 +296,16 @@ export function investorMaterialText(
 }
 
 /** Added to SERVER_INSTRUCTIONS on the personal address. */
-export function investorInstructions(pageUrl: string, scenario = false): string {
+export function investorInstructions(pageUrl: string, scenario: false | "v4" | "v5" | boolean = false): string {
   return `
 
 This is a personal address for an invited investor, so it also has read_investor_material: Spaarke's own investor material (overview, founder background, the round, prepared questions and answers, the deck as text).
 - For questions about Spaarke as an investment, call read_investor_material first and answer from it, citing the page URL each part carries. It is Spaarke's own account, so say so when it matters.
 - Do not give investment, legal or tax advice. Valuation expectations, returns, exit plans, whether the investment suits the reader, tax treatment, eligibility to invest, who else has committed, and any change to terms are for Ralph Schroeder, the founder: say so plainly and point the reader to ${pageUrl}#book to talk with him.
-- Never estimate a figure the material does not state.${scenario ? SCENARIO_CONNECTOR_RULES : ""}`;
+- Never estimate a figure the material does not state.${scenario === "v5" ? SCENARIO_CONNECTOR_RULES_V5 : scenario ? SCENARIO_CONNECTOR_RULES : ""}`;
 }
 
-/** The scenario tools' rules on the personal address (Engagement Method FR-40): the same limits as the page's assistant. */
+/** The scenario tools' rules on the personal address (Engagement Method FR-40): the same limits as the page's assistant. v4-only wording. */
 const SCENARIO_CONNECTOR_RULES = `
 
 It also has Spaarke's model, run on a copy of this investor's own Scenario Lab scenario: what_if (one or two changes from its list of levers), current_figures, funding_risks and approach_case.
@@ -313,4 +313,14 @@ It also has Spaarke's model, run on a copy of this investor's own Scenario Lab s
 - One member firm is one Firm-MSO. A number of firms with no year means by the end of Year 5. A fee with no qualifier is the year-one service fee after the discount. Money in the tools is in thousands of dollars.
 - Three or more changes at once, or a full scenario: point the investor to the Guided walkthrough in the Scenario Lab rather than chaining calls. An assumption that is not a lever is in the Scenario Lab; do not estimate its effect.
 - Valuation, returns, ownership, dilution and the round's terms are for Ralph, as above. The model shows what assumptions imply; it is not a forecast or a likelihood.
+- When a result carries a Scenario Lab link, give it: the change opens there unsaved, for the investor to keep or discard.`;
+
+/** The connector's scenario rules on the commercial-v2 model (BP-02 FR-81): the v5 wording, the same limits. */
+const SCENARIO_CONNECTOR_RULES_V5 = `
+
+It also has Spaarke's model, run on a copy of this investor's own Scenario Lab scenario: what_if (one or two changes from its list of levers), current_figures, funding_risks and approach_case.
+- Every figure about the model comes from these tools, stated as the tool gives it, with the tool's line that the figures are illustrative and not a forecast. Never calculate, extrapolate or combine figures yourself.
+- One member firm is one Firm-MSO. A number of firms with no year means by the end of Year 5. A fee with no qualifier is the year-one base fee for one member firm, priced against its comparable baseline spend. The fee changes only by a contractual escalation; there is no automatic fee decline. Money in the tools is in thousands of dollars.
+- Three or more changes at once, or a full scenario: point the investor to the Guided walkthrough in the Scenario Lab rather than chaining calls. An assumption that is not a lever is in the Scenario Lab; do not estimate its effect.
+- The funding view (a fixed seed or the auto-sized raise), the seed, valuation, returns, ownership, dilution and the round's terms are for Ralph, as above. The model shows what assumptions imply; it is not a forecast or a likelihood.
 - When a result carries a Scenario Lab link, give it: the change opens there unsaved, for the investor to keep or discard.`;

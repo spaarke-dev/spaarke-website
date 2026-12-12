@@ -10,12 +10,10 @@ import { flushTelemetry, trackEvent, trackException } from "@/lib/logger";
 import { authorize, introductory, isDiligenceOpen, ownDiligence } from "@/lib/engagement/authorize";
 import { describeViewContext, labViewList, parseViewContext } from "@/lib/engagement/view-context";
 import { deckSlides } from "@/lib/market/investor-files";
-import { currentSet } from "@/lib/scenario/assumption-sets";
+import { servedInvestorLab } from "@/lib/scenario/served";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
 import { approvedMaterial } from "@/lib/market/investor-material";
-import type { AssumptionSet } from "@/lib/scenario/assumption-sets";
-import type { InvestorInputs } from "@/lib/scenario/investor";
 import { ownerOf } from "@/lib/scenario/route-context";
 import type { WhatIfCard } from "@/lib/scenario/what-if";
 import { participantScenarioRunner } from "@/lib/scenario/what-if-server";
@@ -80,7 +78,7 @@ export async function POST(request: Request) {
   const [m, slides, labSet] = await Promise.all([
     approvedMaterial(access.campaign.slug),
     deckSlides(access.campaign.slug).catch(() => null),
-    currentSet(access.campaign.slug, "investor").catch(() => null),
+    servedInvestorLab(access.campaign).catch(() => null),
   ]);
   const material: InvestorMaterialTexts = {
     overview: m.overview.text,
@@ -100,18 +98,18 @@ export async function POST(request: Request) {
     diligence: isDiligenceOpen(ctx.actor.engagement) && authorize(ctx.actor, "read", ownDiligence(ctx.actor)),
     slides: deck.length,
   });
-  const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList() : [] };
+  const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList(labSet.edition) : [] };
   const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined) : undefined;
 
   // The scenario tools (FR-40, task 031): on a copy of the participant's own scenario, never their saved one.
   const scenario = labSet
-    ? await participantScenarioRunner(ctx.actor, ownerOf(ctx), labSet as AssumptionSet<InvestorInputs>).catch((err) => {
+    ? await participantScenarioRunner(ctx.actor, ownerOf(ctx), labSet).catch((err) => {
         console.error("[investor] scenario tools unavailable:", (err as Error).name);
         return null;
       })
     : null;
   /** Cards for the page: the rows the engine produced and the hold id, never the raw patch. */
-  const cards: (Omit<WhatIfCard, "patch"> & { open?: string })[] = [];
+  const cards: (Omit<WhatIfCard<object>, "patch"> & { open?: string })[] = [];
   const levers: string[] = [];
   /** Topic ids for the staff dashboard (FR-42): never the question. */
   const topics: string[] = [];
@@ -144,7 +142,7 @@ export async function POST(request: Request) {
       client: foundryClient(config),
       model: config.deployment,
       request: { question: input.question, articleSlug: null, history: input.history },
-      investor: { material, workspace, context, scenario: scenario ?? undefined },
+      investor: { material, workspace, context, scenario: scenario ?? undefined, edition: labSet ? { edition: labSet.edition, cases: labSet.cases } : undefined },
       signal: abort.signal,
       callbacks: {
         onText: (d) => take(assembler.push(d)),

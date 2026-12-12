@@ -7,7 +7,7 @@
  */
 
 import { PlanInputError, validatePlanInputs } from "./validate";
-import { REQUIRED_FOR_APPROVAL, type PlanInputs } from "./types";
+import { isCommercial, REQUIRED_FOR_APPROVAL, type PlanInputs } from "./types";
 
 export type EditResult = { ok: true; inputs: PlanInputs } | { ok: false; error: string };
 
@@ -83,18 +83,26 @@ export function changedPaths(paths: string[], a: PlanInputs, b: PlanInputs): str
   return paths.filter((p) => !same(getAt(a, p), getAt(b, p)));
 }
 
-export type Requirement = { path: (typeof REQUIRED_FOR_APPROVAL)[number]; message: string };
+/** What blocks approval: a required input, or (commercial mode) the inputs flagged illustrative. */
+export type Requirement = { path: (typeof REQUIRED_FOR_APPROVAL)[number] | "illustrative"; message: string; anchor: string };
 
-const REQUIREMENT_TEXT: Record<Requirement["path"], string> = {
+const REQUIREMENT_TEXT: Record<(typeof REQUIRED_FOR_APPROVAL)[number], string> = {
   fiscalStart: "Set the fiscal start month.",
   openingBalances: "Enter the opening balances.",
   "tax.reviewed": "Finance must review the tax approach, on or off.",
   "policies.revenueBasis": "Decide whether revenue is reported gross or net.",
 };
 
+const ANCHOR: Record<(typeof REQUIRED_FOR_APPROVAL)[number], string> = {
+  fiscalStart: "fiscalStart",
+  openingBalances: "openingBalances.cash",
+  "tax.reviewed": "tax.reviewed",
+  "policies.revenueBasis": "policies.revenueBasis",
+};
+
 /** What still blocks approval (FR-59), in the order the plan's contract lists it. */
 export function missingForApproval(inputs: PlanInputs): Requirement[] {
-  const missing = (path: Requirement["path"]): boolean => {
+  const missing = (path: (typeof REQUIRED_FOR_APPROVAL)[number]): boolean => {
     switch (path) {
       case "fiscalStart":
         return inputs.fiscalStart === null;
@@ -106,5 +114,11 @@ export function missingForApproval(inputs: PlanInputs): Requirement[] {
         return inputs.policies.revenueBasis === "unresolved";
     }
   };
-  return REQUIRED_FOR_APPROVAL.filter(missing).map((path) => ({ path, message: REQUIREMENT_TEXT[path] }));
+  const out: Requirement[] = REQUIRED_FOR_APPROVAL.filter(missing).map((path) => ({ path, message: REQUIREMENT_TEXT[path], anchor: ANCHOR[path] }));
+  // Material inputs flagged illustrative block approval until each is confirmed (BP-02 task 085).
+  if (isCommercial(inputs) && inputs.illustrative.length) {
+    const n = inputs.illustrative.length;
+    out.push({ path: "illustrative", message: `Confirm ${n === 1 ? "the input" : `the ${n} inputs`} flagged illustrative, or replace ${n === 1 ? "it" : "them"} with confirmed figures.`, anchor: inputs.illustrative[0] });
+  }
+  return out;
 }

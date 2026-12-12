@@ -84,7 +84,7 @@ export function CentralBudgetPanel({ inputs, run, period, labels, context, onCha
           The {budget.mode === "stepped-capacity" ? "stepped capacity" : "aggregate"} mode takes the central budget from the Scenario Lab drivers in Assumptions. Expense lines below count once the mode is detailed.
         </p>
       ) : null}
-      <div className="-mx-1 overflow-x-auto px-1">
+      <div role="region" aria-label="Nonpayroll expense lines, scrolls sideways" tabIndex={0} className="-mx-1 overflow-x-auto px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
         <table className={`${tableClass} min-w-[1080px]`}>
           <caption className="sr-only">Nonpayroll expense lines</caption>
           <thead>

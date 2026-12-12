@@ -14,10 +14,12 @@
  * the version record and are never written to the audit log.
  */
 import type { Principal } from "@/lib/market/principal";
+import { assuranceBlockers, proxyService } from "@/lib/scenario/commercial/assurance";
+import { claimableSavings, workflowLedger } from "@/lib/scenario/commercial/productivity";
 import { unconfirmedLines } from "./drill";
 import { missingForApproval } from "./edit";
 import { CHECK_LABELS, type PlanView } from "./overview";
-import type { PlanInputs, PlanRecord, PlanStatus } from "./types";
+import { isCommercial, type PlanInputs, type PlanRecord, type PlanStatus } from "./types";
 
 /** `provider:userId` entries, comma separated, as Static Web Apps reports the principal. */
 export const APPROVERS_SETTING = "PLAN_APPROVERS";
@@ -41,7 +43,7 @@ export function canApprove(principal: Principal, raw?: string): boolean {
 // The checklist
 // ---------------------------------------------------------------------------
 
-export type ChecklistId = "checks" | "reference" | "opening" | "policy" | "launch" | "liquidity" | "status";
+export type ChecklistId = "checks" | "reference" | "opening" | "policy" | "commercial" | "launch" | "liquidity" | "status";
 export type ChecklistState = "pass" | "attention" | "blocked";
 /** `reasons` is everything shown; `blocking` is the part of it that stops approval. */
 export type ChecklistItem = { id: ChecklistId; label: string; state: ChecklistState; reasons: string[]; blocking: string[] };
@@ -65,7 +67,7 @@ const day = (iso?: string) => (iso ? iso.slice(0, 10) : "");
 
 /** Whether cash falls below zero or below the reserve over the 60 months. */
 export function hasShortfall(result: PlanView): boolean {
-  return result.funding.firstBreachMonth !== null || result.funding.restoreReserve > 0;
+  return result.funding.firstBreachMonth !== null || result.funding.restoreReserve > 0 || (result.funding.restoreMinimum ?? 0) > 0;
 }
 
 export function reviewChecklist({ record, inputs, result, reference }: ReviewInput): ChecklistItem[] {
@@ -122,6 +124,30 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
     "Finance has reviewed the tax approach and the revenue basis is decided.",
   );
 
+  // Commercial mode: material inputs flagged illustrative block approval (BP-02 task 085).
+  const commercial = isCommercial(inputs)
+    ? [
+        item(
+          "commercial",
+          "Commercial assumptions",
+          // Release 2 (task 092): a capacity shortfall blocks approval; projected readiness and projected savings need attention.
+          [
+            ...missingFor("illustrative"),
+            ...assuranceBlockers([proxyService(inputs.commercial.floors, inputs.commercial.assurance)]),
+            // Task 093: a quality or attorney-burden breach withholds the savings claim, and a plan that claims them cannot be approved.
+            ...(claimableSavings(workflowLedger(inputs.operating.drivers).cash, inputs.commercial.assurance?.qualityBreach === true).withheld
+              ? ["A service quality or attorney-burden threshold is breached, so the projected productivity savings cannot be approved. Resolve the breach or remove the savings claim."]
+              : []),
+          ],
+          [
+            ...(inputs.commercial.assurance?.projected !== false ? ["Readiness is projected, not evidenced; results that depend on it are hypothetical."] : []),
+            ...(workflowLedger(inputs.operating.drivers).cash.net > 0 ? ["Productivity savings are projected, not validated, and are not in the plan's costs."] : []),
+          ],
+          "No commercial input is flagged illustrative, capacity covers the contracted workload, and readiness is evidenced.",
+        ),
+      ]
+    : [];
+
   const c = inputs.launchCosts.categories;
   const launch = item(
     "launch",
@@ -135,6 +161,7 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
   const shortfall: string[] = [];
   if (f.firstBreachMonth !== null) shortfall.push(`Cash falls below zero in month ${f.firstBreachMonth}.`);
   else if (f.restoreReserve > 0) shortfall.push("Cash falls below the reserve.");
+  if (f.firstBreachMonth === null && (f.restoreMinimum ?? 0) > 0) shortfall.push("Cash falls below the minimum cash balance.");
   const planned = Boolean(record.correctivePlan);
   const proposed = inputs.financing.events.some((e) => e.included && e.month <= 60 && e.status === "proposed");
   const liquidity = item(
@@ -146,7 +173,7 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
   );
 
   const status = statusItem(record);
-  return [checks, ref, opening, policy, launch, liquidity, status];
+  return [checks, ref, opening, policy, ...commercial, launch, liquidity, status];
 }
 
 function statusItem(r: ReviewInput["record"]): ChecklistItem {

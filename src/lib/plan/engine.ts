@@ -4,13 +4,13 @@
  * reads. Pure; the caller supplies the input hash (hash.ts is server only).
  */
 import { fundingSummary } from "./funding";
-import { aggregateProvider } from "./network";
+import { providerFor } from "./network";
 import { calculateStatements } from "./statements";
 import { PLAN_ENGINE_VERSION, type OperatingProvider, type PlanInputs, type PlanResult, type PlanScenario } from "./types";
 
-export function calculatePlan(inputs: PlanInputs, scenario: PlanScenario | undefined, inputHash: string, provider: OperatingProvider = aggregateProvider): PlanResult {
+export function calculatePlan(inputs: PlanInputs, scenario: PlanScenario | undefined, inputHash: string, provider: OperatingProvider = providerFor(inputs)): PlanResult {
   const st = calculateStatements(inputs, scenario, provider);
-  const { funding, warnings } = fundingSummary(inputs, st);
+  const { funding, warnings } = fundingSummary(inputs, st, scenario);
   const result: PlanResult = {
     engineVersion: PLAN_ENGINE_VERSION,
     operatingEngineVersion: provider.engineVersion,

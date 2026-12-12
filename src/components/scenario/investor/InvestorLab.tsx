@@ -27,6 +27,7 @@ import {
 import { InvestorResults, type InvestorReference } from "./Results";
 import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
+import { walkthroughV5 } from "./walkthrough-steps-v5";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
 import { allInvestorFieldsV5, investorViewsV5 } from "./views-v5";
 
@@ -84,8 +85,8 @@ const EDITIONS = {
     views: investorViewsV5,
     fields: allInvestorFieldsV5,
     integer: INVESTOR_V5_INTEGER_KEYS as readonly string[],
-    // The guided walkthrough explains the v4 assumptions; it returns for v5 in release 2.
-    walkthrough: false,
+    // The v5 walkthrough (walkthrough-steps-v5.ts, BP-02 FR-81).
+    walkthrough: true,
   },
 } as const;
 
@@ -210,11 +211,12 @@ export function InvestorLab(props: InvestorLabProps) {
 
   return (
     <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
-      {guided && props.edition !== "v5" ? (
+      {guided ? (
         <Walkthrough
-          baseline={props.baseline}
-          presets={props.presets}
-          current={props.value}
+          baseline={baseline}
+          presets={presets}
+          current={a}
+          content={props.edition === "v5" ? walkthroughV5((presets ?? []).map((p) => ({ id: p.id, label: p.label }))) : undefined}
           onUse={(next) => {
             onChange(next);
             setPreset(null);

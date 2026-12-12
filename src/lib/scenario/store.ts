@@ -2,8 +2,10 @@ import { randomBytes } from "node:crypto";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { programType } from "@/lib/engagement/records";
 import type { Campaign } from "@/lib/market/campaigns";
-import { currentSet } from "@/lib/scenario/assumption-sets";
+import { currentSet, servedInvestorSet } from "@/lib/scenario/assumption-sets";
 import { investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
+import { investorV5Engine } from "@/lib/scenario/investor-v5";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
 import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
@@ -15,6 +17,10 @@ import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack"
  *     row work:<contactId>:<engine>   the participant's private working copy, saved as they edit, ETag concurrency
  *     row snap:<id>                   a scenario shared with the engagement's colleagues; never changed once written
  *     row named:<contactId>:<engine>:<id>   one of up to five named scenarios the participant keeps (FR-41)
+ *
+ * <engine> is investor, investor-v5 or member. investor-v5 rows are written
+ * beside the investor-v4 ones by scripts/convert-scenarios-v5.mts (BP-02 task
+ * 081); a converted shared scenario carries `convertedFrom`, the v4 id.
  *
  * The browser sends inputs only. They are merged over the program's current
  * assumption set and checked by the engine (`migrate`), and a shared
@@ -55,10 +61,11 @@ export class StoreError extends Error {
   }
 }
 
-type Inputs = InvestorInputs | MemberInputs;
+type Inputs = InvestorInputs | InvestorV5Inputs | MemberInputs;
 
 function engineModule(engine: EngineId): EngineModule<Inputs, unknown> {
-  return (engine === "investor" ? investorEngine : memberEngine) as unknown as EngineModule<Inputs, unknown>;
+  const mod = engine === "investor" ? investorEngine : engine === "investor-v5" ? investorV5Engine : memberEngine;
+  return mod as unknown as EngineModule<Inputs, unknown>;
 }
 
 // ----- JSON in table properties (lib/scenario/pack.ts) -----
@@ -293,9 +300,23 @@ export async function listShared(owner: Pick<ScenarioOwner, "programSlug" | "eng
 }
 
 /** Parse the `engine` a request names: it must be the program's own. Null otherwise (the route answers 404). */
-export function requestedEngine(campaign: Pick<Campaign, "kind">, value: unknown): ScenarioEngine | null {
+/**
+ * The engine a participant's request names, when it is the one their program
+ * is served; null otherwise. An investor program is served investor-v5 only
+ * once its v5 set is approved (BP-02 FR-80): before that only "investor"
+ * passes, after it only "investor-v5", so a crafted request never reaches an
+ * unapproved set. Member programs are unchanged.
+ */
+export async function requestedEngine(campaign: Pick<Campaign, "kind" | "slug">, value: unknown): Promise<ScenarioEngine | null> {
   const own = engineForProgram(campaign);
-  return own && value === own.engine ? own : null;
+  if (!own) return null;
+  if (own.engine === "investor") {
+    if (value !== "investor" && value !== "investor-v5") return null;
+    const served = await servedInvestorSet(campaign.slug).catch(() => null);
+    const engine = served?.engine ?? "investor";
+    return value === engine ? { engine } : null;
+  }
+  return value === own.engine ? own : null;
 }
 
 // ----- Held changes (FR-40, task 031) -----

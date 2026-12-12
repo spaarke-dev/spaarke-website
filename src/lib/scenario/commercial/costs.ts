@@ -89,6 +89,7 @@ export function costProvider(t: CommercialTerms): CostProvider {
   };
 }
 
+// v4-only: the legacy cost path, kept for the v4 parity checks (contract C4).
 /**
  * Legacy configuration (C5): v4's delivery cost, a margin on the launch fee
  * stepping down on each anniversary, with the delivery floor on the ramp.

@@ -1,3 +1,4 @@
+// v4-only: the synthetic investor-v4 fixture; v5 tests convert it (BP-02 task 081).
 /**
  * A synthetic investor scenario for tests. Its figures are invented and are
  * not the approved assumptions, which never enter git (contract C4).
