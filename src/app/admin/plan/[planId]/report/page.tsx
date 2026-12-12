@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
+import { requireAdmin } from "@/lib/market/auth";
+import { staffCanReadPlans } from "@/lib/plan/access";
 import { isMarketConfigured } from "@/lib/market/tables";
 import { ComparabilityError } from "@/lib/plan/compare";
 import { printSections, type PrintTable } from "@/lib/plan/print";
@@ -26,7 +27,7 @@ export default async function PlanReportPage({ params, searchParams }: { params:
   const q = await searchParams;
   const access = await requireAdmin(`/admin/plan/${encodeURIComponent(planId)}/report`);
   if (access.status !== "ok") return null;
-  if (!isMarketConfigured() || !canSeeInvestor(access.principal)) notFound();
+  if (!isMarketConfigured() || !(await staffCanReadPlans(access.principal))) notFound();
   const version = q.version === undefined ? undefined : Number(q.version);
   if (version !== undefined && !Number.isInteger(version)) notFound();
 

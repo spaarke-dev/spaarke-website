@@ -75,6 +75,7 @@ export function InvestorLabWorkspace({
   engagementName,
   ownContactId,
   title,
+  versionLabel,
   lead,
   headingId,
 }: {
@@ -97,6 +98,8 @@ export function InvestorLabWorkspace({
   ownContactId: string;
   /** The page's title and lead: the title row also carries the save line. */
   title: string;
+  /** "Engine v05.02 | Model v05.01", shown small under the title (Ralph, 2026-12-12). */
+  versionLabel?: string;
   lead: string;
   headingId: string;
 }) {
@@ -304,9 +307,12 @@ export function InvestorLabWorkspace({
     <div className="grid gap-6">
       <header className="pt-8">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <h1 id={headingId} className={H1}>
-            {title}
-          </h1>
+          <div>
+            <h1 id={headingId} className={H1}>
+              {title}
+            </h1>
+            {versionLabel ? <p className="text-fg-mid mt-1 text-[13px]">{versionLabel}</p> : null}
+          </div>
           <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
             <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
             {/* Save keeps a named version; the working scenario saves as you go (Ralph, 2026-12-09). */}

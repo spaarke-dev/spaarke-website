@@ -129,6 +129,13 @@ export type Contact = {
   /** The person asked for no more email from the site (investor raise FR-16). */
   emailOptOut?: boolean;
   emailOptOutAt?: string;
+  /**
+   * Business Plan access (Ralph, 2026-12-12): this person may read the
+   * business plan, in the Lab if they sign in as staff, or read-only in the
+   * investor workspace. Granted by hand on the contact page, and audited.
+   */
+  businessPlanAccess?: boolean;
+  businessPlanAccessAt?: string;
 };
 
 export type Organization = {

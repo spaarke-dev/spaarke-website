@@ -799,7 +799,7 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
   }
   const { readFileSync, readdirSync } = await import("node:fs");
   const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
-  // Every route starts with planRequest; every page checks the investor role before it reads.
+  // Every route starts with planRequest; every page checks plan access (the investor role or the contact's grant) before it reads.
   for (const h of handlers) {
     const text = src(`app/api/admin/plan/${h.file}`);
     const body = text.slice(text.indexOf(`export async function ${h.method}(`));
@@ -809,8 +809,8 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
   assert.ok(pages.length >= 3, "the plan pages are found");
   for (const p of pages) {
     const text = src(`app/admin/plan/${p}`);
-    const gate = text.search(/if \(!isMarketConfigured\(\) \|\| !canSeeInvestor\(access\.principal\)\) notFound\(\);/);
-    assert.ok(/await requireAdmin\(/.test(text) && gate > 0, `${p} checks admin and the investor role`);
+    const gate = text.search(/if \(!isMarketConfigured\(\) \|\| !\(await staffCanReadPlans\(access\.principal\)\)\) notFound\(\);/);
+    assert.ok(/await requireAdmin\(/.test(text) && gate > 0, `${p} checks admin and plan access`);
     for (const read of ["getPlan(", "listPlans(", "loadResultSet("]) {
       const at = text.indexOf(read, text.indexOf("export default"));
       assert.ok(at === -1 || at > gate, `${p} reads plans only after the check`);
@@ -2691,6 +2691,7 @@ async function newContact(local: string) {
     "lib/private-brief.ts": "the /brief/<key> link: the key is the member's personal key, checked against the member",
     "lib/market/share.ts": "the invitation email, sent only from /api/investor/share, which goes through investorRequest",
     "lib/engagement/dashboard.ts": "the staff dashboard: material status only, loaded only by /admin/engagements after requireAdmin and the investor role (task 033 block)",
+    "lib/plan/version-label.ts": "a plan's version line: the current set's version strings only, never inputs; used by the admin plan page after requireAdmin and plan access, and by /investor/plan after the gate and the contact's grant (checked below)",
   };
   const unguarded: string[] = [];
   for (const f of files) {
@@ -2714,6 +2715,13 @@ async function newContact(local: string) {
     const dir = f.split("/")[3];
     if (f.startsWith("app/api/investor/") && ENTRY.has(dir)) continue;
     assert.ok(/investorRequest\(request, \{[^}]*action: "(read|write|share)"[^}]*resource: /.test(rd(new URL(f, root), "utf8")), `${f} goes through investorRequest with an action and a resource`);
+  }
+  // The investor Business Plan page (2026-12-12): the gate, then the contact's own grant, before any plan is read.
+  const planPage = rd(new URL("app/investor/plan/page.tsx", root), "utf8");
+  const at = (s: string) => planPage.indexOf(s, planPage.indexOf("export default"));
+  assert.ok(at("investorGate(") > 0 && at("investorGate(") < at("contactHasPlanAccess(") && at("contactHasPlanAccess(") < at("publishedPlan("), "/investor/plan checks the gate and the grant before it reads a plan");
+  for (const f of files.filter((x) => /from "@\/lib\/plan\/version-label"/.test(rd(new URL(x, root), "utf8")))) {
+    assert.ok(["app/admin/plan/[planId]/page.tsx", "app/investor/plan/page.tsx"].includes(f), `${f} uses the plan version line`);
   }
   ok("every reader of private material, file links, the page or figures asks authorize or is admin-only (task 009)");
 }
@@ -3606,6 +3614,17 @@ async function newContact(local: string) {
   const read = await h("GET", "[planId]/route.ts").call(planRequestFor(h("GET", "[planId]/route.ts"), staff, { id }), id);
   assert.equal(read.status, 200, "staff read the plan");
 
+  // Business Plan access (2026-12-12): the same admin, without the investor role, once their own contact is granted.
+  const get = h("GET", "[planId]/route.ts");
+  const planner = await contacts.resolveContact({ email: "planner@example.test", name: "Check planner" }, { source: "contact.added" });
+  await contactAdmin.setContactPlanAccess(planner.contact.id, true, who);
+  assert.equal((await get.call(planRequestFor(get, ["admin"], { id }), id)).status, 200, "a granted admin reads the plan");
+  await contactAdmin.setContactPlanAccess(planner.contact.id, false, who);
+  assert.equal((await get.call(planRequestFor(get, ["admin"], { id }), id)).status, 404, "withdrawn, 404 again");
+  const access = await import("@/lib/plan/access");
+  assert.equal(await access.contactHasPlanAccess(planner.contact.id), false);
+  assert.ok(!(await access.publishedPlan())?.record.planId.includes(id), "a plan that is not approved is never the published one");
+
   // A stale write is refused and names the latest version.
   const put = h("PUT", "[planId]/route.ts");
   const body = { baseVersion: 1, inputs: planFixture, scenarios: scenarioFixtures };
@@ -3641,7 +3660,7 @@ async function newContact(local: string) {
   // Publishing is locked.
   const pubPost = h("POST", "[planId]/publication/route.ts");
   assert.equal((await pubPost.call(planRequestFor(pubPost, staff, { id }), id)).status, 423);
-  ok("plans in storage: admin without the investor role gets 404 everywhere, stale writes 409, approval 403 for other admins and 409 with reasons while blocked, publishing 423 (BP-01 task 061)");
+  ok("plans in storage: admin without the investor role gets 404 everywhere unless their contact has Business Plan access, stale writes 409, approval 403 for other admins and 409 with reasons while blocked, publishing 423 (BP-01 task 061)");
 }
 
 {

@@ -13,6 +13,7 @@ import { AdminLabPreview, AdminLabPreviewV5 } from "@/components/admin/AdminLabP
 import type { InvestorPresetV5 } from "@/components/scenario/investor/InvestorLab";
 import { ArrowLeft20Regular } from "@/components/admin/icons";
 
+import { versionLabel } from "@/lib/scenario/versions";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Scenario Lab preview" };
@@ -57,6 +58,7 @@ export default async function LabPreviewPage({
           <ArrowLeft20Regular aria-hidden /> {campaign.name}
         </Link>
         <h1 className="mt-3 text-2xl font-semibold">Scenario Lab preview</h1>
+        {(v5 ? v5Set : set) ? <p className="mt-1 text-xs text-fg-mid">{versionLabel(v5 ? v5Set!.engineVersion : set!.engineVersion, v5 ? v5Set : set)}</p> : null}
         <nav aria-label="Model version" className="mt-3 flex flex-wrap gap-2">
           <Link href={`/admin/campaigns/${campaign.slug}/lab`} aria-current={v5 ? undefined : "page"} className={tab(!v5)}>
             Current model (investor-v4)
