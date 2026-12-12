@@ -383,7 +383,6 @@ function EnterpriseDiagram() {
 }
 
 const YEARS = ["Y1", "Y2", "Y3", "Y4", "Y5"];
-const PLAN_BLUE = "#3557c4";
 
 /**
  * Annual revenue, Y1 to Y5, as labeled bars (Ralph, 2026-12-11). The labels
@@ -393,22 +392,26 @@ const PLAN_BLUE = "#3557c4";
 function RevenueBars({ revenueK }: { revenueK: number[] }) {
   const max = Math.max(...revenueK, 1);
   return (
-    <div className="mt-4">
+    <div className="mt-6">
       <ul className="sr-only">
         {revenueK.map((k, i) => (
           <li key={i}>{`Year ${i + 1}: ${formatRevenueK(k)}`}</li>
         ))}
       </ul>
-      <div aria-hidden="true">
-        <div className="flex h-[132px] items-end gap-2 border-b border-black/15 sm:gap-3">
+      {/* Sized to the card like the network chart below it, so the two read at one scale (Ralph, 2026-12-12). */}
+      <div aria-hidden="true" className="@container">
+        <div className="flex items-end gap-[3cqw] border-b border-black/15" style={{ ["--h" as string]: "clamp(130px, 26cqw, 210px)", height: "var(--h)" }}>
           {revenueK.map((k, i) => (
             <div key={i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end">
-              <span className="mb-1 text-[12px] font-semibold whitespace-nowrap tabular-nums sm:text-[13px]">{formatRevenueK(k)}</span>
-              <span className="block w-full max-w-[72px] rounded-t" style={{ height: `${Math.max(2, (Math.max(0, k) / max) * 100)}px`, background: PLAN_BLUE }} />
+              <span className="mb-[0.35em] text-[clamp(12px,4.2cqw,34px)] leading-none font-bold whitespace-nowrap tabular-nums">{formatRevenueK(k)}</span>
+              <span
+                className="block w-[78%] rounded-t-[min(6px,1cqw)]"
+                style={{ height: `max(2px, calc((var(--h) - 46px) * ${(Math.max(0, k) / max).toFixed(4)}))`, background: YEAR_SHADES[i] }}
+              />
             </div>
           ))}
         </div>
-        <div className="text-fg-mid mt-1.5 flex gap-2 text-[13px] sm:gap-3">
+        <div className="text-fg-mid mt-[0.6em] flex gap-[3cqw] text-[clamp(12px,2.6cqw,20px)] leading-none">
           {YEARS.map((y) => (
             <span key={y} className="flex-1 text-center">
               {y}
@@ -420,8 +423,8 @@ function RevenueBars({ revenueK }: { revenueK: number[] }) {
   );
 }
 
-// One blue per year, Y1 darkest (Ralph's drawing, 2026-12-11).
-const YEAR_SHADES = ["#1e3a8a", "#3557c4", "#5079d6", "#7d9be3", "#b3c5f1"];
+// One blue per year, stepping from light in Y1 to dark in Y5 (Ralph, 2026-12-12).
+const YEAR_SHADES = ["#b3c5f1", "#7d9be3", "#5079d6", "#3557c4", "#1e3a8a"];
 
 /** A near-square cluster for n squares: rows grow with the count, so the clusters step up year by year. */
 function clusterShape(n: number): { rows: number; cols: number } {
