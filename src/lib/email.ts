@@ -1,4 +1,5 @@
 import sgMail from "@sendgrid/mail";
+import { NO_CLICK_TRACKING } from "@/lib/email-tracking";
 import type { ContactFormData } from "@/lib/contact";
 import type { DesignPartnerApplication } from "@/lib/design-partners";
 import { devMockEnabled } from "@/lib/meet/dev-mock";
@@ -59,6 +60,7 @@ export async function sendContactNotification(
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       replyTo: data.email,
@@ -122,6 +124,7 @@ export async function sendTourFeedbackNotification(
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       subject: `Tour feedback: ${data.stepId}`,
@@ -175,6 +178,7 @@ export async function sendEarlyReleaseNotification(data: {
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       subject: `[Spaarke] New ${label} - ${data.name}`,
@@ -230,6 +234,7 @@ export async function sendDesignPartnerNotification(
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       replyTo: data.email,
@@ -307,6 +312,7 @@ export async function sendDemoRequestFallbackNotification(data: {
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       subject: `[Spaarke] ACTION NEEDED: evaluation request not forwarded - ${data.firstName} ${data.lastName}`,
@@ -350,7 +356,7 @@ export async function sendDailyReport(data: {
     : `[Spaarke] ${data.date}: daily report`;
 
   try {
-    await sgMail.send({ to, from, subject, text: data.text });
+    await sgMail.send({ to, from, subject, text: data.text, trackingSettings: NO_CLICK_TRACKING });
     return { sent: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -388,7 +394,7 @@ export async function sendSyncAlert(data: {
   ].join("\n");
   const subject = `[Spaarke] Mail sync failing: ${data.label}`;
   try {
-    await sgMail.send({ to, from, subject, text });
+    await sgMail.send({ to, from, subject, text, trackingSettings: NO_CLICK_TRACKING });
     return { sent: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -430,7 +436,7 @@ export async function sendSmsCapAlert(data: {
   const subject = `[Spaarke] Text MEET: ${data.kind === "hour" ? "hourly" : "daily"} reply cap reached`;
 
   try {
-    await sgMail.send({ to, from, subject, text });
+    await sgMail.send({ to, from, subject, text, trackingSettings: NO_CLICK_TRACKING });
     return { sent: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -505,6 +511,7 @@ async function sendMeetingNotificationUnsafe(data: MeetingNotification): Promise
 
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from,
       replyTo: data.email,
