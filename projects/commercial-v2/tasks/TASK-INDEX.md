@@ -53,4 +53,4 @@ Commercial model v2 (BP-02), Phase 5 of the Engagement Method master plan. Statu
 
 | Task | Title | Depends on | Status |
 |---|---|---|---|
-| [099](099-phase-5-wrap-up.md) | Phase 5 wrap-up | all | not-started |
+| [099](099-phase-5-wrap-up.md) | Phase 5 wrap-up | all | done |

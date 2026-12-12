@@ -3,7 +3,7 @@
 ## Quick Recovery
 | Field | Value |
 |-------|-------|
-| **Task** | 099, Wrap-up |
+| **Task** | none; Phase 5 done, Ralph's review open |
 | **Step** | not started |
 | **Status** | not-started |
 | **Next Action** | Release 1 is verified on PR 311; Ralph decides the open points in notes/verification.md and the merge. Then task 099 (wrap-up), which needs Ralph's gates. Investors move to v5 when Ralph approves inv-1's v5 set by uploading it under a new version (reconciled, approvedAt, illustrative cleared; versions are locked since 2026-12-11) and the v5 walkthrough text |

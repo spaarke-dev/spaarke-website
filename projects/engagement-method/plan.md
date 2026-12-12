@@ -98,6 +98,8 @@ Added by Ralph on 2026-12-10, from the revision 02 commercial package. The inves
 
 **Exit gate:** Ralph approves a v5 assumption set for investors, and the release 2 fixtures pass.
 
+**State 2026-12-11:** built and deployed (PR 311). The release 2 fixtures pass. Ralph's approval of a v5 set for investors is the one open part of the gate; until then investors are served the v4 set.
+
 ### Wrap-up
 
 Task 090.

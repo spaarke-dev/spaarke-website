@@ -1,6 +1,6 @@
 # Commercial model v2 (BP-02)
 
-**Status:** In progress. Spec approved by Ralph 2026-12-10; task 070 next.
+**Status:** Built and deployed, 2026-12-11 (PR 311). Tasks 070 to 099 are done. Investors stay on the v4 set until Ralph approves a v5 set; the remaining gates are in [notes/lessons.md](notes/lessons.md).
 **Master plan:** Phase 5 of the [Engagement Method](../engagement-method/README.md).
 **Branch:** `feat/commercial-v2`, worktree `C:\code_files\spaarke-website-wt-business-planning`.
 
