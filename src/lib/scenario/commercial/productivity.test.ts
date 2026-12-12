@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { allocate, available, cashSavings, humanEquivalent, ledgerHours, LedgerError, modeledCost, workflowLedger } from "./productivity";
+import { allocate, available, cashSavings, humanEquivalent, ledgerHours, LedgerError, modeledCost, workflowLedger, claimableSavings } from "./productivity";
 import { workflow } from "../investor";
 import { fixture } from "../test-fixture";
 
@@ -67,4 +67,13 @@ test("the workflow ledger: hours allocated once, cash only from removed spend (t
   near(l.cash.net, w.realized, "cash matches the realized savings when labor saving is positive");
   assert.equal(l.cash.basis, "projected");
   assert.equal(workflowLedger({ ...fixture, realization: 0 }).cash.net, -(fixture.workflowVolume * fixture.techPerUnit) / 1000, "no spend removed: only the technology cost");
+});
+
+test("a breach withholds a savings claim, and only a claim (task 093)", () => {
+  const c = cashSavings({ removedSpend: 30, incrementalRecurring: 8, oneTime: 5, avoidedHiring: 0, basis: "projected" });
+  const w = claimableSavings(c, true);
+  assert.deepEqual([w.net, w.recurring, w.withheld], [0, 0, true]);
+  assert.deepEqual([claimableSavings(c, false).net, claimableSavings(c, false).withheld], [17, false]);
+  const loss = cashSavings({ removedSpend: 0, incrementalRecurring: 8, oneTime: 0, avoidedHiring: 0, basis: "projected" });
+  assert.equal(claimableSavings(loss, true).withheld, false, "a net cost is not a claim to withhold");
 });

@@ -15,7 +15,7 @@
  */
 import type { Principal } from "@/lib/market/principal";
 import { assuranceBlockers, proxyService } from "@/lib/scenario/commercial/assurance";
-import { workflowLedger } from "@/lib/scenario/commercial/productivity";
+import { claimableSavings, workflowLedger } from "@/lib/scenario/commercial/productivity";
 import { unconfirmedLines } from "./drill";
 import { missingForApproval } from "./edit";
 import { CHECK_LABELS, type PlanView } from "./overview";
@@ -131,7 +131,14 @@ export function reviewChecklist({ record, inputs, result, reference }: ReviewInp
           "commercial",
           "Commercial assumptions",
           // Release 2 (task 092): a capacity shortfall blocks approval; projected readiness and projected savings need attention.
-          [...missingFor("illustrative"), ...assuranceBlockers([proxyService(inputs.commercial.floors, inputs.commercial.assurance)])],
+          [
+            ...missingFor("illustrative"),
+            ...assuranceBlockers([proxyService(inputs.commercial.floors, inputs.commercial.assurance)]),
+            // Task 093: a quality or attorney-burden breach withholds the savings claim, and a plan that claims them cannot be approved.
+            ...(claimableSavings(workflowLedger(inputs.operating.drivers).cash, inputs.commercial.assurance?.qualityBreach === true).withheld
+              ? ["A service quality or attorney-burden threshold is breached, so the projected productivity savings cannot be approved. Resolve the breach or remove the savings claim."]
+              : []),
+          ],
           [
             ...(inputs.commercial.assurance?.projected !== false ? ["Readiness is projected, not evidenced; results that depend on it are hypothetical."] : []),
             ...(workflowLedger(inputs.operating.drivers).cash.net > 0 ? ["Productivity savings are projected, not validated, and are not in the plan's costs."] : []),

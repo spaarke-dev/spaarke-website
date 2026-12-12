@@ -242,6 +242,7 @@ export function commercialSection(v: unknown, collectionLag: number, path = "com
       requiredCapacity: num(as.requiredCapacity, `${path}.assurance.requiredCapacity`),
       providedCapacity: num(as.providedCapacity, `${path}.assurance.providedCapacity`),
       projected: bool(as.projected, `${path}.assurance.projected`),
+      ...(as.qualityBreach !== undefined ? { qualityBreach: bool(as.qualityBreach, `${path}.assurance.qualityBreach`) } : {}),
     };
   }
   try {

@@ -275,7 +275,13 @@ export type CommercialSection = {
    * workload units, and whether its readiness is projected. A shortfall blocks
    * approval. Absent on plans seeded before it; treated as adequate.
    */
-  assurance?: { requiredCapacity: number; providedCapacity: number; projected: boolean };
+  assurance?: {
+    requiredCapacity: number;
+    providedCapacity: number;
+    projected: boolean;
+    /** Task 093: a service quality or attorney-burden threshold is breached; claimed savings cannot be approved. */
+    qualityBreach?: boolean;
+  };
 };
 
 // ---------------------------------------------------------------------------

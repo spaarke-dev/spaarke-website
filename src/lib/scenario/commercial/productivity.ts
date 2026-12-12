@@ -148,6 +148,15 @@ export function cashSavings(c: CashInputs): CashSavings {
   return { recurring, oneTime: c.oneTime, net: recurring - c.oneTime, avoidedForecastIncrement: c.avoidedHiring, basis: c.basis };
 }
 
+/**
+ * Savings that may be claimed (contract fixture 7, task 093): none while a
+ * service quality or attorney-burden threshold is breached. The hours and the
+ * modeled figures stay as analysis; only the claim is withheld.
+ */
+export function claimableSavings(c: CashSavings, breach: boolean): CashSavings & { withheld: boolean } {
+  return breach && c.net > 0 ? { ...c, recurring: 0, oneTime: 0, net: 0, withheld: true } : { ...c, withheld: false };
+}
+
 /** The workflow inputs the labs keep (investor-v4 and v5 share them). */
 export type WorkflowInputs = {
   workflowVolume: number;

@@ -50,7 +50,7 @@ for that part. Lighthouse performance on the PR preview is left for Ralph.
 
 | Control | Proven by |
 |---|---|
-| A quality or attorney-burden breach blocks claimed savings | Release 2, task 093 (todo in the private runner). |
+| A quality or attorney-burden breach blocks claimed savings | A breach withholds a positive savings claim (`productivity.test.ts`, private runner), and a plan that projects savings under a breach cannot be approved (`commercial-ui.test.ts`). |
 | Negative cash flags review | A commercial plan without funding in cash shows a shortfall and the liquidity item blocks approval (`plan/commercial.test.ts`). Since PR 311 a gap to the minimum cash balance does too. |
 | Missing approved service or cost assumptions flag review | Illustrative inputs block approval (`commercial-ui.test.ts`, `commercial.test.ts`); an unapproved v5 set seeds no plan and is never served (engagement check). |
 | Historical snapshots immutable | Plan saves add versions; approved versions and the reference cannot be overwritten (`store.test.ts`). An assumption set version cannot change once uploaded (engagement check). |
@@ -60,6 +60,21 @@ for that part. Lighthouse performance on the PR preview is left for Ralph.
 
 The private runner fails if fixture 7's list changes, so a new control
 cannot go unassigned.
+
+## Release 2 (tasks 090 to 093, 2026-12-11)
+
+| Check | Result |
+|---|---|
+| Contract fixture 4, assurance | Passes in the private runner and in `assurance.test.ts` (synthetic). |
+| Contract fixture 5, productivity ledger | Passes in the private runner and in `productivity.test.ts`. |
+| Contract fixture 7, approval controls | All seven assigned and proven; no todo remains. |
+| test:plan / test:scenario / test:services | 151 / 161 / 46 pass, no todo. |
+| Engagement check | 103 checks pass. |
+| Axe, four widths | v5 lab 11 views and Business Planning Lab 64 runs, no violations (task 092). |
+| Webpack build | Compiles. |
+
+Deriving the service from the lags keeps every release 1 figure the same:
+a plan without the capacity record gives the same statements as one with it.
 
 ## Open points for Ralph
 

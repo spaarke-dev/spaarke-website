@@ -187,7 +187,7 @@ export function seedFromV5Set(set: Pick<AssumptionSet<InvestorV5Inputs>, "inputs
   const split = splitV5Inputs(a);
   const drivers = split.drivers;
   // Release 2 (task 092): capacity starts unset (adequate) and readiness projected until operations supply evidence.
-  const commercial = { ...split.commercial, assurance: { requiredCapacity: 0, providedCapacity: 0, projected: true } };
+  const commercial = { ...split.commercial, assurance: { requiredCapacity: 0, providedCapacity: 0, projected: true, qualityBreach: false } };
   const warnings: PlanningWarning[] = [];
   const funding = networkV5(a).funding;
   const event =

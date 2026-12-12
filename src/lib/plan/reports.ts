@@ -437,6 +437,7 @@ function commercialTables(set: PlanResultSet, m: string[]): ReportTable[] {
           ["Residual labor plus technology, modeled (USD thousands)", l.modeled.allocated],
           ["Modeled cost reduction, percent (not cash)", l.modeled.reductionPercent ?? "Not defined"],
           ["Projected cash savings after technology (USD thousands)", l.cash.net],
+          ["Savings claim withheld for a quality or attorney-burden breach", l.cash.withheld ? "Yes" : "No"],
         ],
         note: "Released hours are allocated once. Cash counts only labor spend actually removed, net of technology cost. None of this is in the statements.",
       },

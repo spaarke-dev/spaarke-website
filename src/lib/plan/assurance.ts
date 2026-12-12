@@ -9,7 +9,7 @@
  * inputs and is analysis: nothing in it reaches the statements. Pure.
  */
 import { assuranceBlockers, proxyService, readinessCounts, type ServiceAssurance } from "@/lib/scenario/commercial/assurance";
-import { workflowLedger, type WorkflowLedger } from "@/lib/scenario/commercial/productivity";
+import { claimableSavings, workflowLedger, type WorkflowLedger } from "@/lib/scenario/commercial/productivity";
 import type { OperatingMonth, PlanInputsV2 } from "./types";
 
 export type PlanAssurance = {
@@ -21,7 +21,8 @@ export type PlanAssurance = {
   /** Resource-floor top-up and assurance cost in delivery cost, each month (already in the statements). */
   floorAndAssurance: number[];
   blockers: string[];
-  ledger: WorkflowLedger;
+  /** The ledger, with the savings claim withheld while a quality or attorney-burden threshold is breached (task 093). */
+  ledger: Omit<WorkflowLedger, "cash"> & { cash: ReturnType<typeof claimableSavings> };
 };
 
 export function planAssurance(inputs: PlanInputsV2, operating: readonly OperatingMonth[]): PlanAssurance {
@@ -35,6 +36,9 @@ export function planAssurance(inputs: PlanInputsV2, operating: readonly Operatin
     ...counts,
     floorAndAssurance: operating.map((m) => m.commercial?.costs.assurance ?? 0),
     blockers: assuranceBlockers([service]),
-    ledger: workflowLedger(inputs.operating.drivers),
+    ledger: (() => {
+      const l = workflowLedger(inputs.operating.drivers);
+      return { ...l, cash: claimableSavings(l.cash, inputs.commercial.assurance?.qualityBreach === true) };
+    })(),
   };
 }

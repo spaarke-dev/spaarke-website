@@ -285,7 +285,9 @@ Task 092 brings it into the labs, the plan and the exports, in place of the rele
 - **Avoided hiring:** it lowers the forecast increment only and never enters cash.
 - **Analysis:** the human equivalent (released hours over one person's productive hours in the same period) and the modeled cost reduction (residual human plus AI cost against the baseline) are never cash.
 
-Task 092 brings the ledger into the labs and exports, and task 093 adds the quality and attorney-burden gate on claimed savings.
+- **Quality gate (task 093):** while a service quality or attorney-burden threshold is breached, `claimableSavings` withholds any positive savings claim. The hours and the modeled figures stay as analysis, and a net cost is not withheld. In the Business Planning Lab the breach is a flag in "Readiness and capacity". A plan that both flags a breach and projects savings cannot be approved.
+
+**In the labs (task 092):** each set and plan has one delivery service derived from its readiness and retirement lags (`proxyService`), so delivery cost is unchanged. The plan adds required and provided capacity, and a shortfall blocks approval. The investor lab's workflow view is the ledger, and the plan exports carry Assurance and Productivity sheets read from `src/lib/plan/assurance.ts`.
 
 ## C8. What stays out of this contract
 

@@ -21,7 +21,7 @@ import type { InvestorInputs } from "../investor";
 import { fixture as v4Fixture } from "../test-fixture";
 import { assuranceBlockers, assuranceMonth, assuranceSchedule, type ServiceAssurance } from "./assurance";
 import { billingSchedule } from "./billing";
-import { allocate, available, cashSavings, humanEquivalent, ledgerHours, modeledCost } from "./productivity";
+import { allocate, available, cashSavings, claimableSavings, humanEquivalent, ledgerHours, modeledCost } from "./productivity";
 import { costProvider } from "./costs";
 import { feeBridge, feeProvider, overageMonthly } from "./fees";
 import { providerKernel } from "./kernel";
@@ -390,14 +390,15 @@ test("contract fixture 5: productivity ledger (task 091)", { skip }, () => {
   assert.equal(s.net, 1, "avoided hiring and cash savings are not double counted");
 });
 
-// Contract fixtures 2 to 7. Each task adds its private assertions here when its module lands.
-for (const [name, todo] of [
-  ["contract fixture 7: a quality or attorney-burden breach blocks claimed savings", "productivity ledger approval (task 093)"],
-] as const) {
-  test(name, { skip, todo }, () => {
-    assert.ok(load().contract, "private contract fixtures load");
-  });
-}
+test("contract fixture 7: a quality or attorney-burden breach blocks claimed savings (task 093)", { skip }, () => {
+  const behaviors = (load().contract.f7 as { behaviors: string[] }).behaviors;
+  assert.equal(behaviors.filter((b) => /quality|attorney/i.test(b)).length, 1, "the control is in the fixture");
+  const claim = cashSavings({ removedSpend: 2, incrementalRecurring: 1, oneTime: 0, avoidedHiring: 0, basis: "projected" });
+  assert.ok(claim.net > 0);
+  assert.deepEqual([claimableSavings(claim, true).net, claimableSavings(claim, true).withheld], [0, true], "a breach withholds the claim");
+  assert.equal(claimableSavings(claim, false).net, claim.net, "no breach, the claim stands");
+  // The approval block itself: plan/commercial-ui.test.ts, "a quality or attorney-burden breach withholds claimed savings and blocks approval".
+});
 
 // Contract fixture 6's balanced statements and tied exports run in the plan suite, on plans seeded
 // from every private v5 set and preset (src/lib/plan/commercial.test.ts); its billing part is above.
@@ -407,7 +408,7 @@ for (const [name, todo] of [
  * fails if the private list changes, so a new control cannot go unassigned (task 087).
  */
 const CONTROLS: [RegExp, string][] = [
-  [/quality|attorney/i, "todo above (task 093)"],
+  [/quality|attorney/i, "the test above; plan/commercial-ui.test.ts: a breach withholds claimed savings and blocks approval (task 093)"],
   [/negative cash/i, "plan/commercial.test.ts, fixture 7: a shortfall blocks the liquidity item"],
   [/missing approved service or cost/i, "plan/commercial.test.ts and commercial-ui.test.ts: illustrative inputs block approval; an unapproved v5 set seeds nothing (engagement check)"],
   [/snapshot/i, "plan/store.test.ts: plan saves add versions and the reference is locked; engagement check: a set version cannot change once uploaded"],

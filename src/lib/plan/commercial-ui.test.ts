@@ -10,6 +10,8 @@ import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { assumptionGroups, groupPaths, type FieldDef } from "../../components/plan/assumptions/groups";
 import { eventsFor } from "../../components/plan/funding/FundingChoice";
 import { hasShortfall, reviewChecklist } from "./approval";
+import { planAssurance } from "./assurance";
+import { workflowLedger } from "@/lib/scenario/commercial/productivity";
 import { CommercialPatchError, patchSection } from "./commercial";
 import { applyEdits, getAt, missingForApproval } from "./edit";
 import { calculatePlan } from "./engine";
@@ -183,7 +185,7 @@ test("the minimum cash balance is enforced apart from the reserve", () => {
 
 test("readiness and capacity: a shortfall blocks approval; older plans without the record still validate (task 092)", () => {
   const p = seeded();
-  assert.deepEqual(p.commercial.assurance, { requiredCapacity: 0, providedCapacity: 0, projected: true });
+  assert.deepEqual(p.commercial.assurance, { requiredCapacity: 0, providedCapacity: 0, projected: true, qualityBreach: false });
   const required = field(p, "commercial.assurance.requiredCapacity");
   const provided = field(p, "commercial.assurance.providedCapacity");
   const first = edit(p, required, 10);
@@ -202,7 +204,29 @@ test("readiness and capacity: a shortfall blocks approval; older plans without t
   assert.deepStrictEqual(validatePlanInputs(old), old);
   const r = edit(old, provided, 5);
   assert.ok(r.ok);
-  assert.deepEqual((r.inputs as PlanInputsV2).commercial.assurance, { requiredCapacity: 0, providedCapacity: 5, projected: true });
+  assert.deepEqual((r.inputs as PlanInputsV2).commercial.assurance, { requiredCapacity: 0, providedCapacity: 5, projected: true, qualityBreach: false });
   // The gates cost nothing new: the statements are those of the cost lines.
   assert.deepStrictEqual(calculatePlan(old, undefined, "x").statements, calculatePlan(p, undefined, "x").statements);
+});
+
+test("a quality or attorney-burden breach withholds claimed savings and blocks approval (task 093, fixture 7)", () => {
+  const p = seeded();
+  p.operating.drivers.realization = 50;
+  const breach = field(p, "commercial.assurance.qualityBreach");
+  const r = edit(p, breach, true);
+  assert.ok(r.ok);
+  const b = r.inputs as PlanInputsV2;
+  const item = (x: PlanInputsV2) =>
+    reviewChecklist({ record: { status: "under-review", locked: false }, inputs: x, result: calculatePlan(x, undefined, "x"), reference: { kind: "current", failingChecks: [] } }).find((c) => c.id === "commercial")!;
+  assert.ok(workflowLedger(p.operating.drivers).cash.net > 0, "the synthetic plan projects savings");
+  assert.ok(item(b).blocking.some((m) => /quality or attorney-burden threshold is breached/.test(m)), "the breach blocks approval");
+  assert.ok(!item(p).blocking.some((m) => /breached/.test(m)), "no breach, no block");
+  const a = planAssurance(b, calculatePlan(b, undefined, "x").operating);
+  assert.equal(a.ledger.cash.net, 0, "the claim is withheld");
+  assert.equal(a.ledger.cash.withheld, true);
+  assert.ok(a.ledger.hours.released > 0, "the hours stay as analysis");
+  // No savings claimed: a breach withholds nothing and blocks nothing.
+  const none = structuredClone(b);
+  none.operating.drivers.realization = 0;
+  assert.ok(!item(none).blocking.some((m) => /breached/.test(m)));
 });

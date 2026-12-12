@@ -107,10 +107,10 @@ const material = (f: FieldDef): FieldDef => ({ ...f, material: true });
 
 /** Edits the capacity record whole, so a plan seeded before it gains one (task 092). */
 const assuranceEdit =
-  (key: "requiredCapacity" | "providedCapacity" | "projected") =>
+  (key: "requiredCapacity" | "providedCapacity" | "projected" | "qualityBreach") =>
   (value: unknown, inputs: PlanInputs): [string, unknown][] => {
     const current = isCommercial(inputs) ? inputs.commercial.assurance : undefined;
-    return [["commercial.assurance", { requiredCapacity: 0, providedCapacity: 0, projected: true, ...current, [key]: value }]];
+    return [["commercial.assurance", { requiredCapacity: 0, providedCapacity: 0, projected: true, qualityBreach: false, ...current, [key]: value }]];
   };
 
 const BILLING: Option[] = [
@@ -216,6 +216,7 @@ function commercialGroups(inputs: PlanInputsV2): GroupDef[] {
         { ...material(num("commercial.assurance.requiredCapacity", "Capacity the contracted workload needs", "", "In workload units per month; leave both at zero until operations supply them.")), edits: assuranceEdit("requiredCapacity") },
         { ...material(num("commercial.assurance.providedCapacity", "Capacity provided", "")), edits: assuranceEdit("providedCapacity") },
         { path: "commercial.assurance.projected", label: "Readiness is projected, not evidenced", kind: "boolean", edits: assuranceEdit("projected") },
+        { path: "commercial.assurance.qualityBreach", label: "A service quality or attorney-burden threshold is breached", kind: "boolean", edits: assuranceEdit("qualityBreach") },
       ],
     },
     {
