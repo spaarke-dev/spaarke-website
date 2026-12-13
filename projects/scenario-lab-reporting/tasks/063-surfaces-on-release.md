@@ -1,7 +1,7 @@
 # Task 063: Investor surfaces read the release pointer
 
 **Phase:** 6, Publication
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 062
 **Tags:** nextjs, testing

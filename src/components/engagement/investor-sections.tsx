@@ -21,9 +21,7 @@ import { ReadTracker } from "@/components/investor/ReadTracker";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { hasOpportunity, hasStrategy, parseHighlights, parseOpportunity, parseThesisBriefDoc, type BriefIcon, type Opportunity, type PitchLink } from "@/lib/engagement/pitch";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
-import type { PlanResult } from "@/lib/engagement/plan-series";
-import { exhibitById } from "@/lib/reports/registry";
-import type { ExhibitDef, Variant } from "@/lib/reports/types";
+import { pitchTile, type PitchExhibits } from "@/lib/engagement/pitch-source";
 import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
 
 /**
@@ -385,6 +383,9 @@ function EnterpriseDiagram() {
   );
 }
 
+/** What Our Pitch's exhibit tiles read; defined beside the source rule in lib/engagement/pitch-source.ts (task 063). */
+export type { PitchExhibits };
+
 const TILE = "min-w-0 rounded-2xl bg-white p-5";
 const CARD_LG = "flex min-w-0 flex-col rounded-2xl bg-white p-5 sm:p-6";
 const CARD_H = "text-fg-mid text-[14px] tracking-[0.04em] uppercase sm:text-[15px]";
@@ -403,26 +404,9 @@ const MORE = `${LINK_BLUE} mt-auto block border-t border-black/15 pt-4 text-[16p
  * asterisk and footnote. Nothing here is a default or an estimate. The links
  * open the lab's existing views on the published case.
  */
-/**
- * What Our Pitch's exhibit tiles read (BP-03 task 012, spec FR-19): the
- * result of the set the Scenario Lab shows, the identity printed with each
- * exhibit, and the participant's audiences, decided on the server (contract L5).
- */
-export type PitchExhibits = {
-  plan: PlanResult;
-  scenarioLabel: string;
-  asOf: string;
-  versionLine: string;
-  visible: (exhibit: ExhibitDef<unknown>, variant: Variant) => boolean;
-};
-
-/** A tile's exhibit when it can render: registered, readable by this participant and computable from the served set. */
 function tileExhibit(ref: Opportunity["metrics"][number]["exhibit"], plan: PitchExhibits | null) {
-  if (!ref || !plan) return null;
-  const exhibit = exhibitById(ref.id) as ExhibitDef<unknown> | null;
-  if (!exhibit || !plan.visible(exhibit, ref.variant)) return null;
-  const result = plan.plan.resultFor(exhibit);
-  return result === null ? null : { exhibit, result, variant: ref.variant };
+  const t = pitchTile(ref, plan);
+  return t === "pending-release" ? null : t;
 }
 
 export function OpportunitySection({ view, shown, plan = null }: { view: InvestorView; shown: Shown; plan?: PitchExhibits | null }) {
@@ -469,7 +453,12 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
                         result={shownExhibit.result}
                         variant={shownExhibit.variant}
                         headingLevel={4}
-                        identity={exhibitIdentity(shownExhibit.exhibit, { scenarioLabel: plan!.scenarioLabel, asOf: plan!.asOf, versionLine: plan!.versionLine })}
+                        identity={exhibitIdentity(shownExhibit.exhibit, {
+                          scenarioLabel: plan!.scenarioLabel,
+                          asOf: plan!.asOf,
+                          versionLine: plan!.versionLine,
+                          ...(plan!.snapshotId ? { snapshotId: plan!.snapshotId } : {}),
+                        })}
                       />
                     </div>
                   </div>
@@ -478,7 +467,9 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
               return (
                 <div key={m.label} className={TILE}>
                   <h3 className={CARD_H}>{m.label}</h3>
-                  {m.exhibit || m.status === "pending" ? (
+                  {pitchTile(m.exhibit, plan) === "pending-release" ? (
+                    <p className="text-fg-mid mt-3 text-[22px] leading-tight font-semibold">Pending release</p>
+                  ) : m.exhibit || m.status === "pending" ? (
                     <p className="text-fg-mid mt-3 text-[22px] leading-tight font-semibold">Pending financial plan</p>
                   ) : (
                     <p className={FIGURE}>{m.value}</p>
@@ -530,7 +521,9 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
           </div>
           {plan && o.metrics.some((m) => tileExhibit(m.exhibit, plan)) && (
             <p className="text-fg-mid mt-4 text-[14px] leading-relaxed sm:text-[15px]">
-              Figures from the standard plan in the Scenario Lab
+              {plan.release
+                ? `Figures from release ${plan.release.releaseId}, approved ${plan.release.approvedAt.slice(0, 10)}`
+                : "Figures from the standard plan in the Scenario Lab"}
               {plan.plan.status === "reconciled" ? "" : ", illustrative"}. Not a forecast.
             </p>
           )}

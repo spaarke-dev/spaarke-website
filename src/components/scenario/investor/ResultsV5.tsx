@@ -24,6 +24,7 @@ import { InvestorResults, type InvestorReference } from "./Results";
 import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
 import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
 import { ENGINE_RELEASES } from "@/lib/scenario/versions";
+import { isReleasedScenario, pinKey, releasedIdentity, type LabRelease } from "@/lib/reports/release-identity";
 import type { InvestorViewId } from "./views";
 
 /**
@@ -38,12 +39,15 @@ export function InvestorResultsV5({
   a,
   reference,
   onPatch,
+  released,
 }: {
   view: InvestorViewId;
   a: InvestorV5Inputs;
   reference?: InvestorReference;
   /** Lets the funding view switch the funding mode in place; read-only without it. */
   onPatch?: (patch: Partial<InvestorV5Inputs>) => void;
+  /** The investor release (task 063): while the inputs are the released snapshot's, a pinned exhibit prints the release's identity. */
+  released?: LabRelease;
 }) {
   // The central budget reads only inputs v5 keeps unchanged, so the v4 view renders it as it was.
   if (view === "budget") return <InvestorResults view={view} a={a as unknown as InvestorInputs} reference={reference} />;
@@ -379,11 +383,11 @@ export function InvestorResultsV5({
     );
   }
 
-  return <NetworkResults view={view} a={a} onPatch={onPatch} />;
+  return <NetworkResults view={view} a={a} onPatch={onPatch} released={released} />;
 }
 
 /** Network, funding and sensitivities (task 079). */
-function NetworkResults({ view, a, onPatch }: { view: InvestorViewId; a: InvestorV5Inputs; onPatch?: (patch: Partial<InvestorV5Inputs>) => void }) {
+function NetworkResults({ view, a, onPatch, released }: { view: InvestorViewId; a: InvestorV5Inputs; onPatch?: (patch: Partial<InvestorV5Inputs>) => void; released?: LabRelease }) {
   const n = network(a);
   const f = n.funding;
   const yr = n.annual;
@@ -515,9 +519,13 @@ function NetworkResults({ view, a, onPatch }: { view: InvestorViewId; a: Investo
 
   const last = yr[4];
   // Shared library exhibit (BP-03 task 011): the same definition Our Pitch, the plan and exports render.
+  // The opening scenario of a published release (task 063) names the release; any edit makes it the investor's own.
+  const releasedNow =
+    released && released.pinned.includes(pinKey(networkAnnualRevenue.exhibitId, networkAnnualRevenue.version, "interactive")) && isReleasedScenario(a, released)
+      ? releasedIdentity(released)
+      : null;
   const growth = exhibitIdentity(networkAnnualRevenue, {
-    scenarioLabel: "Your scenario",
-    asOf: "Current inputs",
+    ...(releasedNow ?? { scenarioLabel: "Your scenario", asOf: "Current inputs" }),
     versionLine: `Model ${ENGINE_RELEASES["investor-v5"] ?? "investor-v5"}`,
   });
   return (

@@ -3,6 +3,8 @@ import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspace";
 import { heldChangeFor } from "@/lib/scenario/what-if-server";
 import { versionLabel } from "@/lib/scenario/versions";
+import { releasedResult } from "@/lib/reports/released";
+import { pinnedFor, type LabRelease } from "@/lib/reports/release-identity";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
@@ -29,6 +31,20 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
   // A change the assistant modeled (FR-40, task 031): the link carries an id only; the
   // participant's own held change, under 24 hours old, opens as unsaved changes.
   const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open, lab) : null;
+  // The investor release (task 063): a v5 lab opens on the released snapshot and names it on its pinned exhibits.
+  // Without a release, or when it cannot be verified, the lab opens on the served set as before; it calculates live either way.
+  const released = lab?.edition === "v5" ? await releasedResult(actor.access.campaign.slug, "investor") : null;
+  if (released && !released.ok) console.error(`Scenario Lab: the investor release cannot be served: ${released.reason}`);
+  const labRelease: LabRelease | undefined =
+    released?.ok
+      ? {
+          releaseId: released.release.releaseId,
+          snapshotId: released.snapshot.snapshotId,
+          approvedAt: released.release.approvedAt,
+          pinned: pinnedFor(released.release, "lab"),
+          inputs: released.snapshot.inputs as unknown as Record<string, number>,
+        }
+      : undefined;
   return (
     <>
       {lab ? (
@@ -58,6 +74,7 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             heldMissing={Boolean(lab && params.open && !held)}
             engagementName={actor.engagement.name}
             ownContactId={actor.access.member.contactId}
+            released={labRelease}
           />
         </div>
       ) : (

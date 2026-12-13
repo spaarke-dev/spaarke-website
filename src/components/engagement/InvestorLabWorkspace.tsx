@@ -24,6 +24,7 @@ import {
 import { axisDefaults } from "@/lib/scenario/state";
 import { sanitizeSelection, type AxisOption, type AxisSet } from "@/lib/scenario/axis-options";
 import { reportForModel } from "@/lib/reports/reports";
+import type { LabRelease } from "@/lib/reports/release-identity";
 import type { OptionAxis } from "@/lib/scenario/catalog";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
@@ -106,6 +107,7 @@ export function InvestorLabWorkspace({
   lead,
   headingId,
   axes,
+  released,
 }: {
   /** The model the program is served; v4 until the v5 set is approved. */
   edition?: "v4" | "v5";
@@ -132,13 +134,20 @@ export function InvestorLabWorkspace({
   headingId: string;
   /** v5: the scenario bar's options as served to investors (hidden options are already removed on the server). */
   axes?: { profiles: AxisOption[]; scenarios: AxisOption[]; investmentCases: AxisOption[] };
+  /**
+   * v5: the investor release, once one is published and verified (task 063).
+   * The lab opens on its snapshot's inputs, and while they are unchanged its
+   * pinned exhibits print the release's identity. The lab still calculates live.
+   */
+  released?: LabRelease;
 }) {
   // Investors only: the staff lab is a separate admin surface (R6 stays out, decision M6).
   const viewer = "investor" as const;
   const engine = edition === "v5" ? "investor-v5" : "investor";
   const views = edition === "v5" ? investorViewsV5 : investorViews;
-  // Before the first save the lab opens on the set's default case, if it names one (v5: premium).
-  const opening = { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
+  // Before the first save the lab opens on the released snapshot when there is one (task 063),
+  // otherwise on the set's default case, if it names one (v5: premium).
+  const opening = released ? { ...released.inputs } : { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
   const [value, setValue] = useState<Values>(opening);
   // The scenario bar (v5): the set's options, the selections and an axis change waiting for an answer.
   const axisSet = useMemo<AxisSet | null>(
@@ -496,6 +505,7 @@ export function InvestorLabWorkspace({
           ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: labBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
+        released={edition === "v5" ? released : undefined}
         status={status}
         disclosure={disclosure}
         presetPills={false}
