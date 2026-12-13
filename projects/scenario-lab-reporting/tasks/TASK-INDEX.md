@@ -26,9 +26,9 @@
 | [033](033-executive-summary.md) | Executive Financial Summary (R0) | 3 Investor reports | 2 | 031, 032 | completed |
 | [034](034-lab-shell.md) | Lab shell: report selector, scenario bar, links and assistant context | 3 Investor reports | 4 | 030, 005 | completed |
 | [035](035-report-screens.md) | Report screens R0 to R5 | 3 Investor reports | 4 | 033, 034 | completed |
-| [040](040-wizard-engine.md) | Generalize the Walkthrough to N steps | 4 Wizard | 3 | 035 | not-started |
-| [041](041-wizard-steps.md) | Six Wizard steps and wording | 4 Wizard | 3 | 040 | not-started |
-| [042](042-wizard-strip-review.md) | Outcome strip, review and generate | 4 Wizard | 3 | 041 | not-started |
+| [040](040-wizard-engine.md) | Generalize the Walkthrough to N steps | 4 Wizard | 3 | 035 | completed |
+| [041](041-wizard-steps.md) | Six Wizard steps and wording | 4 Wizard | 3 | 040 | completed |
+| [042](042-wizard-strip-review.md) | Outcome strip, review and generate | 4 Wizard | 3 | 041 | completed |
 | [050](050-print-composition.md) | Print Analysis composition and modes | 5 Print Analysis | 4 | 035 | not-started |
 | [051](051-print-snapshots.md) | Stored print snapshots | 5 Print Analysis | 2 | 050, 002 | not-started |
 | [052](052-print-reconcile.md) | Print reconciliation tests | 5 Print Analysis | 2 | 051 | not-started |
