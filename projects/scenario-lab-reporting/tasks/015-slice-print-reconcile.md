@@ -1,7 +1,7 @@
 # Task 015: Slice in print and cross-surface reconciliation
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 011, 012, 013, 014
 **Tags:** testing
@@ -28,8 +28,8 @@ Milestone M1.
 
 ## Acceptance Criteria
 
-- [ ] One exhibit reconciles on five surfaces
-- [ ] M1 recorded in plan.md
+- [x] One exhibit reconciles on five surfaces
+- [x] M1 recorded in plan.md
 
 ## Notes
 

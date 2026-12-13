@@ -11,7 +11,7 @@ The library comes first, then one figure end to end, then the remaining exhibits
 | Phase | Tasks | Deliverable | Milestone |
 |---|---|---|---|
 | 0 Library foundations | 001 to 006 | registry, metrics, snapshot shape, audience policy, parameter catalog and axes, renderer base | M0: contracts in code with tests; no visible change |
-| 1 Vertical slice | 010 to 015 | `network.annual-revenue` on the lab, Our Pitch, Business Plan, print and a deck export | M1: the L6 suite passes for one exhibit on five surfaces |
+| 1 Vertical slice | 010 to 015 | `network.annual-revenue` on the lab, Our Pitch, Business Plan, print and a deck export | M1: the L6 suite passes for one exhibit on five surfaces. Reached 2026-12-13 (`src/lib/reports/reconcile.test.ts`). |
 | 2 Engine 05.03 | 020 to 025 | profiles, catalog pricing, attrition, funnel feasibility, tornado, member alternatives; draft private set | M2: parity and legacy tests unchanged; Medium with Standard equals today's case |
 | 3 Investor reports | 030 to 035 | R0 to R5 exhibits and screens, report selector, scenario bar, axis selection | M3: every model reachable; all reports update from one state |
 | 4 Wizard | 040 to 042 | six-step Wizard replacing the Walkthrough | M4: a scenario built and printed by keyboard |
