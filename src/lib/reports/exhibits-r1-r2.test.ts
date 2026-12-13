@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
-import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fixtures";
+import { syntheticV5, syntheticV5Catalogue, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import { catalogEntry } from "@/lib/scenario/catalog";
 import { exhibitById, reportById } from "./registry";
 import type { ExhibitDef } from "./types";
@@ -23,6 +23,8 @@ const RESULTS: [string, R][] = [
   ["relative", relative],
   ["catalogue", catalogue],
   ["alternatives entered", entered],
+  // Engine 05.04: a firm mix, so every exhibit also carries rows by size.
+  ["firm mix", calculate({ ...syntheticV5Mix, buildUpfront: 400, buildIncremental: 150, transitionCost: 120, newServiceRevenue: 600, newServiceMargin: 30, realizedMarginGain: 90, variableShareBaseline: 60, variableShareMlo: 20 })],
 ];
 
 /** Resolves an output path such as `maturity.costByClass.personnel`; arrays resolve through their first row. */
@@ -36,10 +38,11 @@ function resolves(r: R, path: string): boolean {
   return true;
 }
 
-test("the six exhibits are registered at version 1 and listed in their reports", () => {
+test("the six exhibits are registered at version 2 (engine 05.04 firm mix), version 1 still resolvable, and listed in their reports", () => {
   for (const e of EXHIBITS) {
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
-    assert.equal(e.version, 1);
+    assert.equal(e.version, 2);
+    assert.equal(exhibitById(e.exhibitId, 1)?.version, 1, `${e.exhibitId} v1`);
     assert.equal(e.engine, "investor-v5");
     assert.equal(e.status, "approved");
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
@@ -81,7 +84,7 @@ test("member.fee-bridge reads the engine's bridge", () => {
     assert.equal(memberFeeBridge.metrics[0].read(r), b.total);
     assert.equal(memberFeeBridge.metrics[1].read(r), b.comparableBaseline);
     const rows = memberFeeBridge.table.rows(r);
-    assert.equal(rows.at(-1)?.cells[0], b.total);
+    assert.equal(rows[7].cells[0], b.total, "the contracted fee row (rows by size follow it with a firm mix)");
     assert.equal(rows[0].cells[0], b.comparableBaseline);
   }
   assert.equal(memberFeeBridge.table.rows(relative)[1].label, "Fee priced against the baseline");
@@ -162,7 +165,7 @@ test("member.alternatives reads the engine's alternatives", () => {
       memberFiveYearAlternatives.metrics.map((m) => m.read(r)),
       [x.totals.mlo, x.totals.statusQuo, x.totals.internalBuild, x.crossoverGrowth, x.netCapabilityBenefit[0].net],
     );
-    assert.deepEqual(memberFiveYearAlternatives.table.rows(r).at(-1)?.cells, x.netCapabilityBenefit.map((y) => y.net));
+    assert.deepEqual(memberFiveYearAlternatives.table.rows(r)[7].cells, x.netCapabilityBenefit.map((y) => y.net));
   }
 });
 

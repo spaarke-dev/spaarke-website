@@ -26,6 +26,8 @@ import {
   wizardAxes,
   wizardChanges,
   wizardReducer,
+  mixError,
+  mixSizesAvailable,
   type WizardDraft,
 } from "./wizard-model";
 
@@ -184,4 +186,41 @@ test("step 1 says what an option changes, by catalog name", () => {
   assert.match(optionSummary(set.profiles![0]), /^Sets /);
   assert.equal(optionSummary(set.profiles![1]), "Keeps the published values.");
   assert.match(optionSummary(undefined), /published values/);
+});
+
+// ----- Engine 05.04: the firm mix and the launch driver -----
+
+test("step 1 asks the firm mix; step 4 asks the launch driver and the revenue target", () => {
+  const start = WIZARD_STEPS_V5.find((s) => s.id === "start")!;
+  assert.deepEqual(primaryKeys(start), ["mixSmall", "mixMedium", "mixLarge"]);
+  const scale = WIZARD_STEPS_V5.find((s) => s.id === "scale")!;
+  assert.ok(primaryKeys(scale).includes("launchDriver") && primaryKeys(scale).includes("revenueTarget5"));
+  assert.ok(!advancedKeys(scale).includes("revenueTarget5"), "the target is shown open, usable as the cross-check with any driver");
+});
+
+test("the custom firm mix: the three shares must add up to 100, and a size needs its terms", () => {
+  const terms = { ...base, firmSizes: { small: { costOther: 1 }, large: { costOther: 2 } } } as unknown as Values;
+  assert.deepEqual(mixSizesAvailable(terms), { small: true, large: true });
+  assert.deepEqual(mixSizesAvailable(base), { small: false, large: false });
+  assert.equal(mixError({ ...terms, mixSmall: 70, mixMedium: 25, mixLarge: 5 }), null);
+  assert.equal(mixError({ ...terms, mixSmall: 70, mixMedium: 25, mixLarge: 10 }), "The three shares must add up to 100%; they add up to 105%.");
+  assert.equal(mixError({ ...terms, mixSmall: Number.NaN, mixMedium: 25, mixLarge: 5 }), "Enter each share as a percentage from 0 to 100.");
+  assert.equal(mixError({ ...base, mixSmall: 30, mixMedium: 70, mixLarge: 0 }), "This scenario has no small firm terms, so small firms cannot have a share.");
+  assert.equal(mixError({ ...base, mixSmall: 0, mixMedium: 100, mixLarge: 0 }), null);
+});
+
+test("a firm mix option on step 1 sets the mix; the review lists it under Firm mix", () => {
+  const mixSet: AxisSet = {
+    ...set,
+    firmSizes: { small: { costOther: (syntheticV5.costOther ?? 0) + 1 }, large: { costOther: (syntheticV5.costOther ?? 0) + 2 } },
+    profiles: [{ id: "small-focus", label: "Small focus", inputs: { mixSmall: 70, mixMedium: 25, mixLarge: 5 } }],
+  };
+  const start = openDraft(base, NONE);
+  const next = wizardReducer(mixSet, start, { type: "axis", axis: "profile", id: "small-focus" });
+  assert.equal(next.inputs.mixSmall, 70);
+  assert.deepEqual((next.inputs as unknown as { firmSizes: unknown }).firmSizes, mixSet.firmSizes, "the set's terms travel with the draft");
+  assert.ok(canGenerate(runReport(next.inputs as never)));
+  assert.deepEqual(selectionChanges(mixSet, NONE, next.selection).map((x) => x.label), ["Firm mix"]);
+  const bad = wizardReducer(mixSet, next, { type: "set", patch: { mixLarge: 10 } });
+  assert.equal(canGenerate(runReport(bad.inputs as never)), false, "the engine refuses a mix that does not add up to 100");
 });

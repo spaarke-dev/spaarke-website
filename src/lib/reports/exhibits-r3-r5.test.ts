@@ -2,19 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "@/lib/scenario/investor-v5";
 import { catalogEntry } from "@/lib/scenario/catalog";
-import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fixtures";
+import { syntheticV5, syntheticV5Catalogue, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import { readExhibit } from "@/components/reports/ExhibitView";
 import { exhibitById, reportById } from "./registry";
 import { scaleOperatingLeverage } from "./exhibits/scale-operating-leverage";
 import { scaleLaunchFeasibility } from "./exhibits/scale-launch-feasibility";
+import { scaleTopDown } from "./exhibits/scale-top-down";
 import { financeFiveYearSummary, NOT_MODELED } from "./exhibits/finance-five-year-summary";
 import { financeRevenueToCash } from "./exhibits/finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./exhibits/capital-monthly-cash";
 import { capitalFundingSummary } from "./exhibits/capital-funding-summary";
 import { capitalTornado } from "./exhibits/capital-tornado";
 
-const EXHIBITS = [scaleOperatingLeverage, scaleLaunchFeasibility, financeFiveYearSummary, financeRevenueToCash, capitalMonthlyCash, capitalFundingSummary, capitalTornado];
-const FIXTURES = { syntheticV5, syntheticV5Catalogue };
+const EXHIBITS = [scaleOperatingLeverage, scaleLaunchFeasibility, scaleTopDown, financeFiveYearSummary, financeRevenueToCash, capitalMonthlyCash, capitalFundingSummary, capitalTornado];
+const FIXTURES = { syntheticV5, syntheticV5Catalogue, syntheticV5Mix };
 
 /** Resolves a dotted output path on a result; arrays resolve through their first element. */
 function resolve(root: unknown, path: string): unknown {
@@ -30,13 +31,15 @@ function resolve(root: unknown, path: string): unknown {
 test("R3 to R5 exhibits are registered, version 1, approved, and listed in their reports", () => {
   for (const e of EXHIBITS) {
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
-    assert.equal(e.version, 1);
+    // Engine 05.04: the launch feasibility names the launch driver (version 2); version 1 stays resolvable.
+    assert.equal(e.version, e === scaleLaunchFeasibility ? 2 : 1);
+    if (e === scaleLaunchFeasibility) assert.equal(exhibitById(e.exhibitId, 1)?.version, 1);
     assert.equal(e.engine, "investor-v5");
     assert.equal(e.status, "approved");
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility"]);
+  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"]);
   assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.revenue-to-cash"]);
   assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.monthly-cash", "capital.funding-summary", "capital.tornado"]);
 });
