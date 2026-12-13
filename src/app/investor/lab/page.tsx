@@ -9,7 +9,7 @@ export const metadata = investorMetadata("Scenario Lab");
 
 const TITLE = "Scenario Lab";
 const LEAD_TEXT =
-  "Explore the economics from the individual member firm to the Spaarke enterprise. Change any assumption and the results follow; share a scenario with colleagues in your workspace when you choose.";
+  "Explore Spaarke’s business model, test your own assumptions and understand the economics of member value, enterprise growth and investment potential.";
 
 /**
  * The Scenario Lab (Engagement Method FR-27): the investor lab on the

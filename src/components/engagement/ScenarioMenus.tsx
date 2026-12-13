@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
+import { LAB_ACTION, LAB_ACTION_OFF, LAB_ACTION_PRIMARY } from "@/components/scenario/investor/InvestorLab";
 /** Assumptions by key: both editions (investor-v4, investor-v5) read and write by key. */
 type InvestorInputs = Record<string, number>;
 type InvestorPreset = { id: string; label: string; inputs: InvestorInputs };
@@ -31,7 +32,7 @@ const FOCUS = "focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:r
 const quiet = `min-h-8 rounded-full px-2.5 text-[13px] font-medium text-fg-mid hover:bg-[#f1f1ee] hover:text-fg disabled:opacity-40 ${FOCUS}`;
 const icon = `inline-flex h-8 w-8 items-center justify-center rounded-full text-fg-mid hover:bg-[#f1f1ee] hover:text-fg disabled:opacity-40 ${FOCUS}`;
 const panel =
-  "border-line absolute right-0 z-30 mt-2 max-h-[min(80vh,40rem)] overflow-y-auto rounded-2xl border bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)]";
+  "border-line absolute z-30 mt-2 max-h-[min(80vh,40rem)] overflow-y-auto rounded-2xl border bg-white p-4 shadow-[0_12px_40px_rgba(0,0,0,0.14)]";
 const heading = "text-fg-mid px-2 text-[12px] font-semibold tracking-[0.06em] uppercase";
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {
@@ -106,6 +107,7 @@ function MenuButton({
   label,
   open,
   primary,
+  compact,
   controls,
   buttonRef,
   onClick,
@@ -113,13 +115,17 @@ function MenuButton({
   label: string;
   open: boolean;
   primary?: boolean;
+  /** The lab's action row: the row's size and width (LAB_ACTION). */
+  compact?: boolean;
   controls: string;
   buttonRef: RefObject<HTMLButtonElement | null>;
   onClick: () => void;
 }) {
-  const look = primary
-    ? "bg-[#4060DC] text-white hover:bg-[#3550c4]"
-    : "border border-black bg-white text-fg hover:bg-black hover:text-white";
+  const look = compact
+    ? `${LAB_ACTION} ${primary ? LAB_ACTION_PRIMARY : LAB_ACTION_OFF}`
+    : `inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium ${FOCUS} ${
+        primary ? "bg-[#4060DC] text-white hover:bg-[#3550c4]" : "border border-black bg-white text-fg hover:bg-black hover:text-white"
+      }`;
   return (
     <button
       ref={buttonRef}
@@ -127,7 +133,7 @@ function MenuButton({
       aria-expanded={open}
       aria-controls={controls}
       onClick={onClick}
-      className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium ${look} ${FOCUS}`}
+      className={look}
     >
       {label}
       <Chevron open={open} />
@@ -142,7 +148,10 @@ export function ScenarioMenus({
   presets,
   locked,
   onOpen,
+  compact = false,
 }: {
+  /** Sized for the lab's action row; the menus open to the left, under their buttons. */
+  compact?: boolean;
   /** The served engine the named-scenario routes take: "investor" or "investor-v5". */
   engine?: string;
   value: InvestorInputs;
@@ -298,11 +307,11 @@ export function ScenarioMenus({
   };
 
   return (
-    <div className="flex items-center gap-2 print:hidden">
-      <div ref={presetsWrap} className="relative">
-        <MenuButton label="Presets" open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
+    <div className={compact ? "contents print:hidden" : "flex items-center gap-2 print:hidden"}>
+      <div ref={presetsWrap} className={compact ? "sm:relative" : "relative"}>
+        <MenuButton label="Presets" compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
-          <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} w-[min(22rem,calc(100vw-2rem))]`}>
+          <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
             <h3 className={heading}>Spaarke&rsquo;s presets</h3>
             <ul className="mt-1">{cases.map((c) => item(`case-${c.key}`, c.name, c.inputs, null))}</ul>
 
@@ -396,10 +405,10 @@ export function ScenarioMenus({
         )}
       </div>
 
-      <div ref={saveWrap} className="relative">
-        <MenuButton label="Save" primary open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
+      <div ref={saveWrap} className={compact ? "sm:relative" : "relative"}>
+        <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (
-          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} w-[min(24rem,calc(100vw-2rem))]`}>
+          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
