@@ -73,6 +73,16 @@ function Bin() {
   );
 }
 
+/** The usual reset (circular arrow) icon. */
+function ResetIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <path d="M2.5 8a5.5 5.5 0 1 0 1.7-4" strokeLinecap="round" />
+      <path d="M2.5 2.5v3.2h3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Check({ on }: { on: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 ${on ? "text-[#2f4bc0]" : "invisible"}`} fill="none" stroke="currentColor" strokeWidth="2">
@@ -151,11 +161,14 @@ export function ScenarioMenus({
   presets,
   locked,
   onOpen,
+  onReset,
   groups,
   compact = false,
 }: {
   /** In place of the set's presets: the host's groups, each item applied by the host (Ralph's UAT, 2026-12-13). */
   groups?: PresetGroup[];
+  /** Reset, as an icon at the top right of the Presets menu (Ralph's UAT, 2026-12-13). */
+  onReset?: () => void;
   /** Sized for the lab's action row; the menus open to the left, under their buttons. */
   compact?: boolean;
   /** The served engine the named-scenario routes take: "investor" or "investor-v5". */
@@ -318,6 +331,22 @@ export function ScenarioMenus({
         <MenuButton label="Presets" compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
           <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
+            {onReset && (
+              <button
+                type="button"
+                disabled={busy || locked}
+                aria-label="Reset: put every assumption back to the selected scenario's values"
+                title="Reset"
+                onClick={() => {
+                  close();
+                  presetsButton.current?.focus();
+                  onReset();
+                }}
+                className={`${icon} absolute top-3 right-3`}
+              >
+                <ResetIcon />
+              </button>
+            )}
             {groups ? (
               groups.map((g, gi) => (
                 <div key={g.heading} className={gi > 0 ? "mt-4" : ""}>

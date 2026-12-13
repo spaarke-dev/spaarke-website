@@ -582,6 +582,11 @@ export function InvestorLabWorkspace({
     pickView(id);
     requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
+  // Reset (the Presets menu's icon): back to what the segment, method and business scenario set.
+  const resetScenario = () => {
+    setPendingAxis(null);
+    change(withGrowth({ ...(labBaseline as Values) }, activeSegment ? segmentGrowth(activeSegment, driverNow) : null));
+  };
   // Reset and "reset these" go back to the selections' values, not past them (T7).
   const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
 
@@ -703,7 +708,7 @@ export function InvestorLabWorkspace({
         // Segment and Method, before Wizard (Ralph's UAT, 2026-12-13).
         rowStart={axisSet ? <BaselineChips chips={chips} locked={review !== null} /> : undefined}
         menus={
-          <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} locked={review !== null} onOpen={openScenario} />
+          <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />
         }
         rowEnd={
           <>

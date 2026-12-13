@@ -311,18 +311,8 @@ export function InvestorLab(props: InvestorLabProps) {
             </button>
           )}
           {menus}
-          {/* Share is in the host's "Shared in your workspace" section (Ralph's UAT, 2026-12-13). */}
-          <button
-            type="button"
-            title="Put every assumption back to its starting value"
-            onClick={() => {
-              onChange({ ...baseline });
-              setPreset(null);
-            }}
-            className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
-          >
-            Reset
-          </button>
+          {/* Share is in the host's "Shared in your workspace" section, and Reset is an icon in its
+              Presets menu (Ralph's UAT, 2026-12-13). */}
           {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
         </div>
       )}
