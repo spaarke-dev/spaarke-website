@@ -9,6 +9,7 @@ import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
 import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
+import { outputHash, readLineage, snapshotInputHash, type SnapshotLineage } from "@/lib/reports/snapshot";
 
 /**
  * The scenario store (Engagement Method FR-12, contract C4, task 008).
@@ -16,6 +17,7 @@ import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack"
  *   MaScenarios  partition: <program>:<engagement>
  *     row work:<contactId>:<engine>   the participant's private working copy, saved as they edit, ETag concurrency
  *     row snap:<id>                   a scenario shared with the engagement's colleagues; never changed once written
+ *                                     (BP-03 L2: also carries snapshotId, lifecycle, parentId, hashes, set and as-of)
  *     row named:<contactId>:<engine>:<id>   one of up to five named scenarios the participant keeps (FR-41)
  *
  * <engine> is investor, investor-v5 or member. investor-v5 rows are written
@@ -98,11 +100,16 @@ async function table() {
   return t;
 }
 
-/** The current set's inputs, the baseline every scenario is merged over. */
-async function baselineFor(programSlug: string, e: ScenarioEngine): Promise<Inputs> {
+/** The current set, whose inputs are the baseline every scenario is merged over. */
+async function baselineSet(programSlug: string, e: ScenarioEngine) {
   const set = await currentSet<Inputs>(programSlug, e.engine, e.audience);
   if (!set) throw new StoreError("NO_SET", "The model's assumptions are not published yet", 409);
-  return set.inputs;
+  return set;
+}
+
+/** The current set's inputs, the baseline every scenario is merged over. */
+async function baselineFor(programSlug: string, e: ScenarioEngine): Promise<Inputs> {
+  return (await baselineSet(programSlug, e)).inputs;
 }
 
 /** Inputs from the browser, merged over the baseline and checked; a readable error otherwise. */
@@ -197,6 +204,8 @@ export type SharedScenario = {
   title?: string;
   visibility: "engagement";
   createdAt: string;
+  /** BP-03 L2 lineage; rows shared before it read as exploratory with no parent. */
+  lineage: SnapshotLineage;
 };
 
 type SnapEntity = {
@@ -210,6 +219,15 @@ type SnapEntity = {
   title?: string;
   visibility: "engagement";
   createdAt: string;
+  /** BP-03 L2 fields, written since task 002; absent on older rows. */
+  snapshotId?: string;
+  lifecycle?: string;
+  parentId?: string;
+  inputHash?: string;
+  outputHash?: string;
+  setId?: string;
+  modelVersion?: string;
+  asOf?: string;
 };
 
 const SNAP_ID_RE = /^[0-9]{13}[0-9a-f]{8}$/;
@@ -219,14 +237,33 @@ function snapId(now: Date): string {
   return `${String(9_999_999_999_999 - now.getTime()).padStart(13, "0")}${randomBytes(4).toString("hex")}`;
 }
 
-/** Share a scenario with the engagement. Outputs are calculated here. */
+/**
+ * Share a scenario with the engagement. Outputs are calculated here.
+ *
+ * Shared snapshots are write-once: the row id is new on every call and the
+ * row is written with createEntity, which refuses a row that already exists.
+ * No path updates, upserts or deletes a `snap:` row, so a later snapshot (a
+ * fork included) can never overwrite its parent's row. The store test checks
+ * this.
+ */
 export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw: unknown, now = new Date(), rawTitle?: unknown): Promise<SharedScenario> {
   const title = rawTitle === undefined || rawTitle === null ? undefined : cleanName(rawTitle);
   const t = await table();
-  const inputs = checked(e, raw, await baselineFor(owner.programSlug, e));
+  const set = await baselineSet(owner.programSlug, e);
+  const inputs = checked(e, raw, set.inputs);
   const mod = engineModule(e.engine);
   const outputs = mod.calculate(inputs);
   const id = snapId(now);
+  const lineage: SnapshotLineage = {
+    snapshotId: id,
+    parentId: null,
+    lifecycle: "exploratory",
+    inputHash: snapshotInputHash(inputs),
+    outputHash: outputHash(outputs),
+    setId: typeof set.version === "string" && set.version ? set.version : null,
+    modelVersion: typeof set.modelVersion === "string" && set.modelVersion ? set.modelVersion : null,
+    asOf: now.toISOString(),
+  };
   const entity: SnapEntity & Record<string, unknown> = {
     partitionKey: partition(owner),
     rowKey: `snap:${id}`,
@@ -238,6 +275,13 @@ export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw
     ...(title ? { title } : {}),
     visibility: "engagement",
     createdAt: now.toISOString(),
+    snapshotId: id,
+    lifecycle: lineage.lifecycle,
+    inputHash: lineage.inputHash!,
+    outputHash: lineage.outputHash!,
+    ...(lineage.setId ? { setId: lineage.setId } : {}),
+    ...(lineage.modelVersion ? { modelVersion: lineage.modelVersion } : {}),
+    asOf: lineage.asOf!,
     ...packJson("inputs", inputs),
     ...packJson("outputs", outputs),
   };
@@ -255,6 +299,7 @@ export async function shareScenario(owner: ScenarioOwner, e: ScenarioEngine, raw
     title,
     visibility: "engagement",
     createdAt: entity.createdAt,
+    lineage,
   };
 }
 
@@ -293,6 +338,7 @@ export async function listShared(owner: Pick<ScenarioOwner, "programSlug" | "eng
       ...(typeof row.title === "string" && row.title ? { title: row.title } : {}),
       visibility: "engagement",
       createdAt: row.createdAt,
+      lineage: { ...readLineage(row), snapshotId: id },
     });
     if (out.length >= max) break;
   }

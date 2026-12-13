@@ -1,7 +1,7 @@
 # Task 002: Snapshot shape with lineage and lifecycle
 
 **Phase:** 0, Library foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 001
 **Tags:** typescript, storage, testing
