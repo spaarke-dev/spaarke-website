@@ -1,7 +1,7 @@
 # Task 113: Builder integration and rename
 
 **Phase:** 11, Scenario Builder
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 111, 112
 **Tags:** nextjs, react, typescript, testing

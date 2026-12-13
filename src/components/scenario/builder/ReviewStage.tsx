@@ -56,6 +56,8 @@ export type ReviewStageProps = {
   /** Applies the draft and stores a Standard Print Analysis from the same snapshot; absent when printing is not offered. */
   onGenerate?: () => void;
   generating?: boolean;
+  /** Inside the Builder, which draws the stage header itself: show only the explanation. */
+  embedded?: boolean;
   /** Staff only: whether investment terms are held, for R6's readiness. Default "absent" (Terms required). */
   investmentTerms?: InvestmentTermsState;
 };
@@ -245,6 +247,9 @@ export function ReviewStage(props: ReviewStageProps) {
     <div data-builder-review="" data-builder-stage={STAGE.number} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
       {/* Left: understand and summarize */}
       <div className="grid min-w-0 gap-4">
+        {props.embedded ? (
+          <p className="text-fg text-[14px] leading-relaxed">{STAGE.understand}</p>
+        ) : (
         <header>
           <p className="text-fg-mid text-[12px] font-medium uppercase tracking-wide">07 / Your Investment Analysis</p>
           <h2 className="text-fg mt-1 text-[24px] font-semibold tracking-tight">What do your assumptions add up to?</h2>
@@ -253,6 +258,7 @@ export function ReviewStage(props: ReviewStageProps) {
             risks it carries and which reports are ready to read.
           </p>
         </header>
+        )}
 
         {blocked && (
           <div role="alert" className="rounded-2xl border border-[#8b2525]/40 bg-[#fdf3f3] p-4" data-review-error="">

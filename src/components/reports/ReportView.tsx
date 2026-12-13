@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
-import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId, type WizardStep } from "@/lib/scenario/catalog";
+import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId } from "@/lib/scenario/catalog";
+import { BUILDER_STAGES } from "@/lib/scenario/builder";
 import { exhibitById } from "@/lib/reports/registry";
 import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
 import { dataTablesFor } from "@/lib/reports/data-tables";
@@ -43,14 +44,8 @@ import { NOT_AVAILABLE } from "./format";
 
 type R = InvestorV5Outputs;
 
-/** Families of assumptions, by the wizard step that asks for them (design: Wizard). */
-const FAMILIES: { step: WizardStep; title: string }[] = [
-  { step: 2, title: "Member economics and the quote" },
-  { step: 3, title: "Delivery economics" },
-  { step: 4, title: "Scale and execution" },
-  { step: 5, title: "Capital, billing and funding" },
-  { step: "advanced", title: "Further assumptions" },
-];
+/** Families of assumptions: the Scenario Builder stages that ask for them, so the Builder and this view share one structure. */
+const FAMILIES: { stage: number; title: string }[] = BUILDER_STAGES.filter((s) => s.number <= 6).map((s) => ({ stage: s.number, title: s.title }));
 
 const FIELD_BY_KEY = new Map<string, FieldV5>(allInvestorFieldsV5.map((f) => [f.key, f]));
 
@@ -63,7 +58,7 @@ export function assumptionFamilies(reportId: string, exhibit: Pick<ExhibitDef<un
   const ofReport = CATALOG.filter((e) => e.reports.includes(reportId as CatalogReportId) && FIELD_BY_KEY.has(e.id));
   const used = ofReport.filter((e) => exhibit.dependsOn.parameters.includes(e.id));
   const entries = used.length ? used : ofReport;
-  return FAMILIES.map((fam) => ({ title: fam.title, fields: entries.filter((e) => e.wizardStep === fam.step).map((e) => FIELD_BY_KEY.get(e.id)!) })).filter((g) => g.fields.length > 0);
+  return FAMILIES.map((fam) => ({ title: fam.title, fields: entries.filter((e) => e.builder.stage === fam.stage).map((e) => FIELD_BY_KEY.get(e.id)!) })).filter((g) => g.fields.length > 0);
 }
 
 function Assumptions({
@@ -116,7 +111,7 @@ const FIELD_ENTRIES = CATALOG.filter((e) => FIELD_BY_KEY.has(e.id));
  */
 export function reportParameters(reportId: string): { title: string; entries: CatalogEntry[] }[] {
   const entries = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
-  return FAMILIES.map((fam) => ({ title: fam.title, entries: entries.filter((e) => e.wizardStep === fam.step) })).filter((g) => g.entries.length > 0);
+  return FAMILIES.map((fam) => ({ title: fam.title, entries: entries.filter((e) => e.builder.stage === fam.stage) })).filter((g) => g.entries.length > 0);
 }
 
 /** A parameter's value in its field unit, for the current and preset columns. */

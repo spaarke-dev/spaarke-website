@@ -41,3 +41,7 @@
 - Workers start from `origin/feat/report-library-foundations`; push before launching one.
 - Worker worktrees lack some optional modules; point them at this worktree's `node_modules` with a junction.
 - The plan print report and the lab network model render `network.annual-revenue` through `ExhibitView`; parity is tested in `src/lib/plan/exhibit-sources.test.ts` and `src/components/scenario/investor/results-exhibit.test.tsx`.
+
+## Phase 11, Scenario Builder (2026-12-13)
+
+110 to 113 completed: catalogue Builder metadata (lib/scenario/builder.ts), the seven-stage Builder (components/scenario/builder) replacing the v5 Wizard (button 'Builder'; v4 keeps the walkthrough), stage 7 review with readiness, and report Assumptions grouped by Builder stage. The lab's v5 baseline is now the selection baseline (segment plus presets), so 'published scenario' means the chosen published segment. Running: 114 (verification, axe at four widths).

@@ -291,6 +291,7 @@ export function ScenarioBuilder({
                 onViewAnalysis={() => handOver()}
                 onGenerate={onPrint ? () => handOver(true) : undefined}
                 generating={generating}
+                embedded
               />
             </div>
           ) : (

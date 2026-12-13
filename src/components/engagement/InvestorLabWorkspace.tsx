@@ -669,7 +669,7 @@ export function InvestorLabWorkspace({
 
       <InvestorLab
         {...(edition === "v5"
-          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: labBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
+          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: selectionBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}

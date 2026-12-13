@@ -1,7 +1,7 @@
 # Task 110: Builder metadata in the parameter catalogue
 
 **Phase:** 11, Scenario Builder
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** none
 **Tags:** nextjs, react, typescript, testing
