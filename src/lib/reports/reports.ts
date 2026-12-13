@@ -20,7 +20,7 @@ export const INVESTOR_REPORTS: ReportDef[] = [
     title: "Executive Financial Summary",
     question: "What does this scenario add up to?",
     description: "The headline results of the scenario, from member value to capital, with a link into each report.",
-    exhibits: [],
+    exhibits: ["summary.headlines"],
     evidence: [],
     methodology: "Every figure on this page is taken from the reports that follow, for the same scenario.",
     disclosures: ["Illustrative scenario, not a forecast or an offer of securities."],

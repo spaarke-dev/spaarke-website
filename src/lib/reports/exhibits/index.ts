@@ -17,6 +17,7 @@ import { financeRevenueToCash } from "./finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./capital-monthly-cash";
 import { capitalFundingSummary } from "./capital-funding-summary";
 import { capitalTornado } from "./capital-tornado";
+import { summaryHeadlines } from "./summary";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
@@ -36,4 +37,6 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   capitalMonthlyCash,
   capitalFundingSummary,
   capitalTornado,
+  // R0 Executive Financial Summary (task 033), composed from the metrics above
+  summaryHeadlines,
 ];

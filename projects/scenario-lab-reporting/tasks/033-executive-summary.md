@@ -1,7 +1,7 @@
 # Task 033: Executive Financial Summary (R0)
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 031, 032
 **Tags:** typescript, react
@@ -27,7 +27,7 @@ M3: default view on Standard and Medium.
 
 ## Acceptance Criteria
 
-- [ ] Values identical to the reports
+- [x] Values identical to the reports (summary.test.ts)
 
 ## Notes
 
