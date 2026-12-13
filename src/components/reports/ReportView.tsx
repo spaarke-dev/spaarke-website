@@ -9,7 +9,7 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import type { ExhibitDef, ExhibitIdentity, ReportDef } from "@/lib/reports/types";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
-import { labLinkSearch } from "@/components/scenario/investor/shell-state";
+import { labLinkSearch, REPORT_TABS_ID } from "@/components/scenario/investor/shell-state";
 import { ExhibitView, IdentityFooter, exhibitIdentity } from "./ExhibitView";
 import { NOT_AVAILABLE } from "./format";
 
@@ -180,7 +180,8 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
   const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
-  // A summary link opens its report at the top, with the heading focused (Ralph's UAT, 2026-12-13).
+  // A summary link opens its report with the report tabs at the top of the screen and the
+  // heading focused (Ralph's UAT, 2026-12-13); without the tabs (a host that has none), the heading.
   const heading = useRef<HTMLHeadingElement | null>(null);
   const jumped = useRef(false);
   const jump = onReport
@@ -192,7 +193,8 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
   useEffect(() => {
     if (!jumped.current) return;
     jumped.current = false;
-    heading.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const target = document.getElementById(REPORT_TABS_ID) ?? heading.current;
+    target?.scrollIntoView({ block: "start", behavior: "smooth" });
     heading.current?.focus({ preventScroll: true });
   }, [report.reportId]);
 

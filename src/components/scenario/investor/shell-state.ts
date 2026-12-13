@@ -87,6 +87,9 @@ export function modelFor(report: ReportDef, requested: string | null): string | 
   return report.evidence[0] ?? null;
 }
 
+/** The report tabs row; a summary link scrolls it to the top of the screen (Ralph's UAT, 2026-12-13). */
+export const REPORT_TABS_ID = "lab-report-tabs";
+
 // ----- The scenario bar -----
 
 export const AXIS_LABELS: Record<OptionAxis, string> = {

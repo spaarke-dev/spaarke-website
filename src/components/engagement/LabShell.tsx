@@ -1,24 +1,20 @@
 "use client";
 
 import { useId, type ReactNode, type RefObject } from "react";
-import { AXIS_LABELS, type AxisChoice, type PendingAxisChange, type Selection } from "@/components/scenario/investor/shell-state";
+import { AXIS_LABELS, REPORT_TABS_ID, type PendingAxisChange } from "@/components/scenario/investor/shell-state";
 import type { ReportDef } from "@/lib/reports/types";
-import type { OptionAxis } from "@/lib/scenario/catalog";
 
 /**
- * The Scenario Lab shell above the models (BP-03 task 034): the scenario bar
- * (firm profile, business scenario, investment case), the inline question
- * when an axis change would replace the investor's own values, the report
- * selector and the selected report: its screen (`view`, the ReportView of
- * task 035) when the host passes one, otherwise its heading alone.
+ * The Scenario Lab shell above the models (BP-03 task 034): the inline
+ * question when a baseline change would replace the investor's own values,
+ * the report selector and the selected report: its screen (`view`, the
+ * ReportView of task 035) when the host passes one, otherwise its heading
+ * alone. The baseline selectors (firm mix, business scenario, method) are
+ * in the action row (BaselineChips, Ralph's UAT 2026-12-13).
  * Presentational: InvestorLabWorkspace owns the state and shell-state.ts the
  * logic. No figures of its own.
  */
 export function LabShell({
-  choices,
-  selection,
-  locked,
-  onAxis,
   pending,
   pendingRef,
   onAnswer,
@@ -28,12 +24,6 @@ export function LabShell({
   view,
   modelsId,
 }: {
-  /** The axes with options this viewer may choose; an axis without any is not passed. */
-  choices: AxisChoice[];
-  selection: Selection;
-  /** A change from the assistant is under review: the selects wait. */
-  locked: boolean;
-  onAxis: (axis: OptionAxis, id: string | null) => void;
   /** An axis change waiting for keep or replace, with the new option's label. */
   pending: (PendingAxisChange & { label: string }) | null;
   pendingRef?: RefObject<HTMLDivElement | null>;
@@ -49,29 +39,6 @@ export function LabShell({
   const uid = useId();
   return (
     <div className="mb-6 grid gap-5 print:hidden">
-      {choices.length > 0 && (
-        <div role="group" aria-label="Scenario" className="flex flex-wrap items-end gap-3">
-          {choices.map((c) => (
-            <label key={c.axis} className="grid min-w-[11rem] flex-1 gap-1 text-[13px] font-medium sm:flex-none">
-              {c.label}
-              <select
-                value={selection[c.axis] ?? ""}
-                disabled={locked}
-                onChange={(e) => onAxis(c.axis, e.target.value === "" ? null : e.target.value)}
-                className="border-line-strong min-h-10 rounded-xl border bg-white px-3 text-[14px] font-normal focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
-              >
-                <option value="">Not selected</option>
-                {c.options.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ))}
-        </div>
-      )}
-
       {pending && (
         <div
           ref={pendingRef}
@@ -118,7 +85,7 @@ export function LabShell({
         </div>
       )}
 
-      <div role="group" aria-label="Reports" className="flex flex-wrap gap-2">
+      <div id={REPORT_TABS_ID} role="group" aria-label="Reports" className="flex scroll-mt-24 flex-wrap gap-2">
         {reports.map((r) => (
           <button
             key={r.reportId}

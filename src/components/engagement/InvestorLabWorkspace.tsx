@@ -5,8 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { InvestorLab } from "@/components/scenario/investor/InvestorLab";
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
-import { investorViews, type InvestorViewId } from "@/components/scenario/investor/views";
-import { investorViewsV5 } from "@/components/scenario/investor/views-v5";
+import type { InvestorViewId } from "@/components/scenario/investor/views";
 import {
   NO_SELECTION,
   axisChoices,
@@ -30,7 +29,9 @@ import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
 import { AboutScenarioLab } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
+import { BaselineChips, methodLabel, type ChoiceFigures, type MethodDriver } from "./BaselineChips";
 import { ReportView } from "@/components/reports/ReportView";
+import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -157,7 +158,6 @@ export function InvestorLabWorkspace({
   // Investors only: the staff lab is a separate admin surface (R6 stays out, decision M6).
   const viewer = "investor" as const;
   const engine = edition === "v5" ? "investor-v5" : "investor";
-  const views = edition === "v5" ? investorViewsV5 : investorViews;
   // Before the first save the lab opens on the released snapshot when there is one (task 063),
   // otherwise on the set's default case, if it names one (v5: premium).
   const opening = released ? { ...released.inputs } : { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
@@ -205,8 +205,6 @@ export function InvestorLabWorkspace({
   const link = useMemo(() => parseLabLink(search, viewer), [search]);
   const [reportId, setReportId] = useState<string>(link.report);
   const [labView, setLabView] = useState<string | null>(link.model);
-  // After a preset or saved scenario is opened: the models its changes reach.
-  const [openedNote, setOpenedNote] = useState<{ name: string; views: string[] } | null>(null);
   useEffect(() => {
     setReportId(link.report);
     setLabView(link.model);
@@ -398,19 +396,14 @@ export function InvestorLabWorkspace({
   };
 
   /**
-   * Opens a preset or saved scenario. A preset changes only some assumptions
-   * (the presets move launches, margins, budgets and funding), so when the
-   * model on screen uses none of them its figures do not move; the note says
-   * so and links to the models that do change (Ralph, 2026-12-09).
+   * Opens a preset or saved scenario. (Its note naming the models the change
+   * reaches was removed in Ralph's UAT, 2026-12-13: the reports show it.)
    */
-  const openScenario = (next: Values, name: string) => {
-    const keys = Object.keys(next).filter((k) => next[k] !== value[k]);
-    const reached = views.filter((v) => v.fields.some((f) => keys.includes(f.key))).map((v) => v.id);
-    // A scenario opened without selections: the bar shows the options that explain it.
+  const openScenario = (next: Values) => {
+    // A scenario opened without selections: the chips show the options that explain it.
     if (axisSet) setSelection(inferSelection(axisSet, next, selectionRef.current, viewer));
     setPendingAxis(null);
     change(next);
-    setOpenedNote({ name, views: reached });
   };
   /** A model: within the report on screen, or by opening the report that owns it. */
   const pickView = (id: string) => {
@@ -419,50 +412,77 @@ export function InvestorLabWorkspace({
     setReportId(owner);
     setLabView(id);
     writeLink(owner, id);
-    setOpenedNote(null);
   };
   const pickReport = (id: string) => {
     setReportId(id);
     setLabView(null);
     writeLink(id, null);
-    setOpenedNote(null);
   };
-  const unaffected = openedNote !== null && activeModel !== null && !openedNote.views.includes(activeModel);
-  const viewTitle = (id: string) => views.find((v) => v.id === id)?.title ?? id;
 
-  // The scenario bar: an axis change applies at once, or asks first when it would replace the investor's own changes.
+  // The baseline chips: an axis change applies at once, or asks first when it would replace the investor's own changes.
+  // The method (launch driver and revenue target) is the investor's own choice beside the axes: an axis change
+  // neither asks about it nor resets it (Ralph's UAT, 2026-12-13).
+  const methodOf = (v: Values) => ({ launchDriver: v.launchDriver ?? 0, revenueTarget5: v.revenueTarget5 ?? 0 });
+  const withoutMethod = (v: Values, sel: Selection): Values => {
+    if (!axisSet) return v;
+    const d = axisDefaults(axisSet, sel) as unknown as Values;
+    return { ...v, launchDriver: d.launchDriver, revenueTarget5: d.revenueTarget5 };
+  };
+  const axisInputs = (axis: OptionAxis, id: string | null, choice: "keep" | "replace", sel: Selection = selection) =>
+    ({
+      ...(resolveAxisChange(axisSet!, withoutMethod(value, sel), sel, { axis, next: id, keys: [], names: [] }, choice).inputs as unknown as Values),
+      ...methodOf(value),
+    }) as Values;
   const chooseAxis = (axis: OptionAxis, id: string | null) => {
     if (!axisSet) return;
-    const step = requestAxisChange(axisSet, value, selection, axis, id);
+    const step = requestAxisChange(axisSet, withoutMethod(value, selection), selection, axis, id);
     if (step.kind === "confirm") {
       setPendingAxis(step.pending);
       return;
     }
     setPendingAxis(null);
     setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
-    change(step.inputs as unknown as Values);
+    change({ ...(step.inputs as unknown as Values), ...methodOf(value) });
   };
   const answerAxis = (choice: "keep" | "replace" | "cancel") => {
     const p = pendingAxis;
     setPendingAxis(null);
     if (!p || !axisSet || choice === "cancel") return;
-    const done = resolveAxisChange(axisSet, value, selection, p, choice);
+    const done = resolveAxisChange(axisSet, withoutMethod(value, selection), selection, p, choice);
     setSelection({ profile: done.state.profile, scenario: done.state.scenario, investment: done.state.investment });
-    change(done.inputs as unknown as Values);
+    change({ ...(done.inputs as unknown as Values), ...methodOf(value) });
   };
+  const chooseMethod = (driver: MethodDriver, target: number) => {
+    setPendingAxis(null);
+    change({ ...value, launchDriver: driver, revenueTarget5: target });
+  };
+  // The Year 5 revenue and EBITDA a choice would give: the summary's own metrics, so they match the reports.
+  const revenue5 = SUMMARY_HEADLINES.find((h) => h.metric.metricId === "revenue5")!.metric;
+  const ebitda5 = SUMMARY_HEADLINES.find((h) => h.metric.metricId === "ebitda5")!.metric;
+  const figuresOf = (inputs: Values): ChoiceFigures => {
+    const run = runReport(inputs as unknown as InvestorV5Inputs);
+    if (!run.result) return null;
+    const r = revenue5.read(run.result);
+    const e = ebitda5.read(run.result);
+    return r === null || e === null ? null : { revenue: revenue5.format(r), ebitda: ebitda5.format(e) };
+  };
+  const axisFigures = (axis: OptionAxis, id: string): ChoiceFigures => (axisSet ? figuresOf(axisInputs(axis, id, "keep")) : null);
+  const methodFigures = (driver: MethodDriver, target: number): ChoiceFigures => figuresOf({ ...value, launchDriver: driver, revenueTarget5: target });
   useEffect(() => {
     if (pendingAxis) axisConfirm.current?.focus();
   }, [pendingAxis]);
   const optionLabel = (axis: OptionAxis, id: string | null) =>
     id === null ? "Not selected" : (choices.find((c) => c.axis === axis)?.options.find((o) => o.id === id)?.label ?? id);
-  // The scenario on each exhibit's identity line: the scenario bar's option labels.
+  // The scenario on each exhibit's identity line: the baseline's labels, method included.
   const scenarioLabel =
-    choices
-      .filter((c) => selection[c.axis] !== null)
-      .map((c) => optionLabel(c.axis, selection[c.axis]))
-      .join(" · ") || "Your scenario";
+    [
+      ...choices.filter((c) => selection[c.axis] !== null).map((c) => optionLabel(c.axis, selection[c.axis])),
+      ...(axisSet ? [methodLabel(value.launchDriver ?? 0)] : []),
+    ].join(" · ") || "Your scenario";
   // The report screens read one engine run per set of inputs (v5 only).
   const reportRun = useMemo(() => (edition === "v5" ? runReport(value as unknown as InvestorV5Inputs) : null), [edition, value]);
+  // The revenue target field's suggestion: this scenario's own Year 5 revenue ($K).
+  const suggestedTarget = reportRun?.result ? (revenue5.read(reportRun.result) ?? 0) : 0;
   const openEvidence = (id: string) => {
     pickView(id);
     requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -502,39 +522,6 @@ export function InvestorLabWorkspace({
         <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
         <AboutScenarioLab />
       </header>
-
-      {unaffected && openedNote && (
-        <div role="status" className="border-line flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
-          <p className="min-w-0 flex-1 text-[15px]">
-            {openedNote.views.length === 0 ? (
-              <>&ldquo;{openedNote.name}&rdquo; is in the lab. It matches what was already there, so nothing changed.</>
-            ) : (
-              <>
-                &ldquo;{openedNote.name}&rdquo; is in the lab. It changes assumptions that {viewTitle(activeModel ?? "")} does not use, so these figures stay the same. See the
-                difference in:
-              </>
-            )}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {(["network", "funding", "maturity", "budget"] as const)
-              .filter((v) => openedNote.views.includes(v))
-              .slice(0, 3)
-              .map((v) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => pickView(v)}
-                  className="min-h-10 rounded-full border border-black bg-white px-4 text-[14px] font-medium hover:bg-black hover:text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
-                >
-                  {viewTitle(v)}
-                </button>
-              ))}
-            <button type="button" onClick={() => setOpenedNote(null)} className="text-fg-mid min-h-10 px-2 text-[14px] underline">
-              Dismiss
-            </button>
-          </div>
-        </div>
-      )}
 
       {(review || heldNote) && (
         <div role="status" className="border-line flex flex-wrap items-center gap-3 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
@@ -591,10 +578,6 @@ export function InvestorLabWorkspace({
         onViewChange={pickView}
         beforeViews={
           <LabShell
-            choices={choices}
-            selection={selection}
-            locked={review !== null}
-            onAxis={chooseAxis}
             pending={pendingAxis ? { ...pendingAxis, label: optionLabel(pendingAxis.axis, pendingAxis.next) } : null}
             pendingRef={axisConfirm}
             onAnswer={answerAxis}
@@ -621,6 +604,23 @@ export function InvestorLabWorkspace({
         }
         // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;
         // the working scenario saves as you go (Ralph, 2026-12-09).
+        // Firm mix, business scenario and method, before Wizard (Ralph's UAT, 2026-12-13).
+        rowStart={
+          axisSet ? (
+            <BaselineChips
+              choices={choices}
+              selection={selection}
+              locked={review !== null}
+              onAxis={chooseAxis}
+              driver={value.launchDriver ?? 0}
+              target={value.revenueTarget5 ?? 0}
+              suggestedTarget={suggestedTarget}
+              onMethod={chooseMethod}
+              axisFigures={axisFigures}
+              methodFigures={methodFigures}
+            />
+          ) : undefined
+        }
         menus={<ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />}
         rowEnd={
           <>

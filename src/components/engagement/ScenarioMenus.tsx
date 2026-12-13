@@ -405,10 +405,11 @@ export function ScenarioMenus({
         )}
       </div>
 
-      <div ref={saveWrap} className={compact ? "sm:relative" : "relative"}>
+      {/* In the lab's row Save is last, at the far right after the save line (Ralph's UAT, 2026-12-13). */}
+      <div ref={saveWrap} className={compact ? "sm:relative sm:order-[100]" : "relative"}>
         <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (
-          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
+          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:left-auto sm:right-0 sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

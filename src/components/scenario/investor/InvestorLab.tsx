@@ -121,8 +121,10 @@ export type InvestorLabProps = EditionProps & {
    * Wizard, Presets, Save, Share, Reset, each the same width.
    */
   menus?: ReactNode;
-  /** The end of the action row: the host's save state. */
+  /** The end of the action row: the host's save state (Save itself sits after it). */
   rowEnd?: ReactNode;
+  /** The start of the action row, before Wizard: the host's baseline selectors (Ralph's UAT, 2026-12-13). */
+  rowStart?: ReactNode;
   /**
    * Between the action row and the model menu: the host's scenario bar,
    * report selector and report (BP-03 task 034). The models below are the
@@ -174,6 +176,7 @@ export function InvestorLab(props: InvestorLabProps) {
   startGuided = false,
   menus,
   rowEnd,
+  rowStart,
   beforeViews,
   released,
   axes,
@@ -295,6 +298,7 @@ export function InvestorLab(props: InvestorLabProps) {
       <>
       {menus && !readOnly && (
         <div role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+          {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
           {ed.walkthrough && (
             <button
               type="button"
@@ -328,7 +332,7 @@ export function InvestorLab(props: InvestorLabProps) {
           >
             Reset
           </button>
-          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:ml-auto">{rowEnd}</div>}
+          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
         </div>
       )}
       {beforeViews}
