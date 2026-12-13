@@ -1,6 +1,6 @@
 # Shared financial report library and investor Scenario Lab reporting (BP-03): AI implementation specification
 
-> **Status:** draft for owner review
+> **Status:** approved for planning 2026-12-13
 > **Created:** 2026-12-13
 > **Source:** [design.md](design.md), from "Investment Economics: Reporting & Scenario Design v02" (canonical; private copy in `spaarke-research/2026-12-scenario-lab-reporting/source/`)
 > **Architecture:** [notes/contracts.md](notes/contracts.md) (L1 to L8)
@@ -125,6 +125,8 @@ Build Spaarke's financial reports once and use them everywhere. A shared report 
 
 ## Assumptions
 
+M16 to M20 were accepted as recommended on 2026-12-13:
+
 - **M16 scope:** release 1 covers the investor surfaces as listed.
 - **M17 publication:** Ralph approves releases; approval of a set keeps publishing at once until the manifest lands.
 - **M18 deck:** the deck places released exhibit exports; Python engine copies retire.
@@ -133,7 +135,6 @@ Build Spaarke's financial reports once and use them everywhere. A shared report 
 
 ## Unresolved questions
 
-- [ ] M16 to M20 confirmed by Ralph. Blocks: plan phases 7 and the later phases' order.
 - [ ] Finance definitions (M8). Blocks: removing the "management planning" and "not modeled" qualifiers.
 - [ ] R6 terms and counsel review (M6). Blocks: R6 for investors.
 

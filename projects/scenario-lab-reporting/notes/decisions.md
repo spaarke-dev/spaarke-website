@@ -1,6 +1,6 @@
 # Decisions
 
-Prepared 2026-12-13. Management decisions are Ralph's (with finance or counsel where noted); each has a recommendation that the design assumes until he answers. **Ralph accepted the recommendations for M1, M2, M4, M5, M6 and M7 on 2026-12-13;** the others stand as recommended until he changes them. Technical decisions are made here and can be changed in review. A blocking decision is one the spec cannot be finished without.
+Prepared 2026-12-13. Management decisions are Ralph's (with finance or counsel where noted); each has a recommendation that the design assumes until he answers. **Ralph accepted the recommendations for M1, M2, M4 to M7 and M16 to M20 on 2026-12-13;** the others stand as recommended until he changes them. Technical decisions are made here and can be changed in review. A blocking decision is one the spec cannot be finished without.
 
 ## Management decisions
 
@@ -28,11 +28,11 @@ Design v02 makes the report library, snapshots, presentation variants and contro
 
 | # | Decision | Recommendation | Status |
 |---|---|---|---|
-| M16 | **First release scope.** v02 names six surfaces. | Release 1 builds the shared library and moves the investor surfaces onto it: the Scenario Lab, Our Pitch, the Business Plan's matching schedules, Print Analysis and exports for the investor deck. Member, corporate, public website and performance follow in that order, built on the same contracts. | Open |
-| M17 | **Who approves a release, and does approval of a set still publish at once?** Today an approved set reaches investors immediately. | Ralph approves releases (finance co-approves changes to finance policy). Once the manifest exists, publishing is a separate, explicit release step; until then the current rule stands. | Open |
-| M18 | **Investor deck figures.** The deck is a claude.ai Slides artifact whose figures come from Python copies of the older engine. | The deck places exhibit exports (image plus data) rendered by the site from a released snapshot; the Python engine copies are retired; slide text that quotes a figure reads it from the export's data. | Open |
-| M19 | **Member engine.** The member lab (mlo-v3) still uses fee-decline logic and sits outside the commercial contract (C8). Member exhibits cannot be canonical until it changes. | Bring the member engine onto the commercial contract before member and corporate exhibits; plan it as its own phase after release 1. | Open |
-| M20 | **Public website estimate.** `/services/estimate`, the financial card and home visuals run a separate public model with constants in git. | Keep it as a labeled illustrative calculator for now; replace it with exhibits from a public-audience release once M19 is done. | Open |
+| M16 | **First release scope.** v02 names six surfaces. | Release 1 builds the shared library and moves the investor surfaces onto it: the Scenario Lab, Our Pitch, the Business Plan's matching schedules, Print Analysis and exports for the investor deck. Member, corporate, public website and performance follow in that order, built on the same contracts. | Accepted 2026-12-13 |
+| M17 | **Who approves a release, and does approval of a set still publish at once?** Today an approved set reaches investors immediately. | Ralph approves releases (finance co-approves changes to finance policy). Once the manifest exists, publishing is a separate, explicit release step; until then the current rule stands. | Accepted 2026-12-13 |
+| M18 | **Investor deck figures.** The deck is a claude.ai Slides artifact whose figures come from Python copies of the older engine. | The deck places exhibit exports (image plus data) rendered by the site from a released snapshot; the Python engine copies are retired; slide text that quotes a figure reads it from the export's data. | Accepted 2026-12-13 |
+| M19 | **Member engine.** The member lab (mlo-v3) still uses fee-decline logic and sits outside the commercial contract (C8). Member exhibits cannot be canonical until it changes. | Bring the member engine onto the commercial contract before member and corporate exhibits; plan it as its own phase after release 1. | Accepted 2026-12-13 |
+| M20 | **Public website estimate.** `/services/estimate`, the financial card and home visuals run a separate public model with constants in git. | Keep it as a labeled illustrative calculator for now; replace it with exhibits from a public-audience release once M19 is done. | Accepted 2026-12-13 |
 
 ## Technical decisions
 
