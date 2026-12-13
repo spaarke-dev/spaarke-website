@@ -1,7 +1,7 @@
 # Task 034: Lab shell: report selector, scenario bar, links and assistant context
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 030, 005
 **Tags:** react, nextjs, accessibility

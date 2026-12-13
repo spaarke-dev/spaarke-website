@@ -9,7 +9,7 @@ export const metadata = investorMetadata("Scenario Lab");
 
 const TITLE = "Scenario Lab";
 const LEAD_TEXT =
-  "Explore the economics from the individual member firm to the Spaarke enterprise. Change any assumption and the results follow; share a scenario with colleagues in your workspace when you choose.";
+  "Explore Spaarke’s business model, test your own assumptions and understand the economics of member value, enterprise growth and investment potential.";
 
 /**
  * The Scenario Lab (Engagement Method FR-27): the investor lab on the
@@ -47,6 +47,12 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             disclosure={lab.set.disclosure}
             presets={lab.set.presets as { id: string; label: string; inputs: Record<string, number> }[] | undefined}
             reference={lab.set.reference}
+            // The scenario bar's options (BP-03 task 034): v5 only, already filtered to those investors see (served.ts).
+            axes={
+              lab.edition === "v5"
+                ? { profiles: lab.set.profiles ?? [], scenarios: lab.set.scenarios ?? [], investmentCases: lab.set.investmentCases ?? [] }
+                : undefined
+            }
             startGuided={guide && !held}
             held={held ?? undefined}
             heldMissing={Boolean(lab && params.open && !held)}

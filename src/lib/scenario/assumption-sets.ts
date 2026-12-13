@@ -4,6 +4,7 @@ import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorIn
 import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import { V5_MATERIAL_KEYS } from "@/lib/scenario/commercial/types";
 import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
+import type { AxisOption } from "@/lib/scenario/axis-options";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId } from "@/lib/scenario/types";
 
@@ -47,19 +48,8 @@ export type SetPreset = {
   investors?: boolean;
 };
 
-/**
- * One option on an axis (BP-03 decision T6): a firm profile, a business
- * scenario or an investment case. Its inputs patch only the fields its axis
- * owns in the parameter catalog, so options on different axes combine freely.
- */
-export type AxisOption = {
-  id: string;
-  label: string;
-  version?: string;
-  inputs: Partial<InvestorV5Inputs>;
-  /** Whether investors see this option (staff see every option). */
-  investors?: boolean;
-};
+// One option on an axis (BP-03 decision T6); defined in the pure axis-options module.
+export type { AxisOption } from "@/lib/scenario/axis-options";
 
 export type AssumptionSet<I> = {
   engine: SetEngine;
@@ -204,20 +194,8 @@ function axisListOf(field: AxisListField, raw: unknown, baseline: InvestorV5Inpu
   });
 }
 
-/**
- * The business scenarios a set offers: its `scenarios` list when it has one,
- * otherwise its presets read as scenarios (same ids, labels, inputs and
- * investor visibility), so sets written before the axes keep working.
- */
-export function scenariosOf(set: AssumptionSet<unknown>): AxisOption[] {
-  if (set.scenarios) return set.scenarios;
-  return (set.presets ?? []).map((p) => ({
-    id: p.id,
-    label: p.label,
-    inputs: p.inputs as Partial<InvestorV5Inputs>,
-    ...(p.investors !== undefined ? { investors: p.investors } : {}),
-  }));
-}
+// The business scenarios a set offers (its scenarios list, or its presets read as scenarios).
+export { scenariosOf } from "@/lib/scenario/axis-options";
 
 function referenceOf(raw: unknown): ReferenceTables | undefined {
   if (raw === undefined) return undefined;
