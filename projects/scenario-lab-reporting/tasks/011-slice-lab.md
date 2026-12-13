@@ -1,7 +1,7 @@
 # Task 011: Slice on the lab: interactive variant in the network model
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 006, 010
 **Tags:** react

@@ -9,7 +9,7 @@
 | [005](005-scenario-state.md) | Scenario state: axis selections plus overrides | 0 Library foundations | 3 | 004 | completed |
 | [006](006-renderer-base.md) | Renderer base for card, exhibit, interactive and detailed | 0 Library foundations | 4 | 001 | completed |
 | [010](010-exhibit-annual-revenue.md) | Exhibit network.annual-revenue | 1 Vertical slice | 2 | 001, 002 | completed |
-| [011](011-slice-lab.md) | Slice on the lab: interactive variant in the network model | 1 Vertical slice | 2 | 006, 010 | not-started |
+| [011](011-slice-lab.md) | Slice on the lab: interactive variant in the network model | 1 Vertical slice | 2 | 006, 010 | completed |
 | [012](012-slice-our-pitch.md) | Slice on Our Pitch: card and exhibit | 1 Vertical slice | 3 | 006, 010 | not-started |
 | [013](013-slice-business-plan.md) | Slice on the Business Plan: detailed variant | 1 Vertical slice | 3 | 006, 010 | completed |
 | [014](014-exhibit-export-route.md) | Static exhibit export (SVG, PNG, JSON) | 1 Vertical slice | 4 | 003, 006, 010 | not-started |
@@ -32,8 +32,8 @@
 | [050](050-print-composition.md) | Print Analysis composition and modes | 5 Print Analysis | 4 | 035 | not-started |
 | [051](051-print-snapshots.md) | Stored print snapshots | 5 Print Analysis | 2 | 050, 002 | not-started |
 | [052](052-print-reconcile.md) | Print reconciliation tests | 5 Print Analysis | 2 | 051 | not-started |
-| [060](060-release-store.md) | Release store and manifest | 6 Publication | 4 | 015 | not-started |
-| [061](061-dependency-index.md) | Dependency index | 6 Publication | 3 | 060 | not-started |
+| [060](060-release-store.md) | Release store and manifest | 6 Publication | 4 | 015 | completed |
+| [061](061-dependency-index.md) | Dependency index | 6 Publication | 3 | 060 | completed |
 | [062](062-release-admin.md) | Propose, stage, approve and roll back (staff UI) | 6 Publication | 4 | 061 | not-started |
 | [063](063-surfaces-on-release.md) | Investor surfaces read the release pointer | 6 Publication | 3 | 062 | not-started |
 | [064](064-deck-exports.md) | Investor deck on released exports | 6 Publication | 3 | 063, 014 | not-started |

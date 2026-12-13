@@ -522,7 +522,7 @@ function NetworkResults({ view, a, onPatch }: { view: InvestorViewId; a: Investo
   });
   return (
     <>
-      <ExhibitView exhibit={networkAnnualRevenue} result={n} variant="interactive" identity={growth} />
+      <ExhibitView exhibit={networkAnnualRevenue} result={{ network: n }} variant="interactive" identity={growth} />
       <Metrics
         items={[
           ["Year 5 EBITDA", millions(last.ebitda)],
