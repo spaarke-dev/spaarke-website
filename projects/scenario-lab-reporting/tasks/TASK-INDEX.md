@@ -24,7 +24,7 @@
 | [031](031-exhibits-member-mso.md) | Exhibits for Member Value and Firm-MSO Profitability | 3 Investor reports | 4 | 030, 024 | not-started |
 | [032](032-exhibits-scale-finance-capital.md) | Exhibits for Enterprise Scale, Financial Performance and Capital | 3 Investor reports | 4 | 030, 022, 023 | not-started |
 | [033](033-executive-summary.md) | Executive Financial Summary (R0) | 3 Investor reports | 2 | 031, 032 | not-started |
-| [034](034-lab-shell.md) | Lab shell: report selector, scenario bar, links and assistant context | 3 Investor reports | 4 | 030, 005 | not-started |
+| [034](034-lab-shell.md) | Lab shell: report selector, scenario bar, links and assistant context | 3 Investor reports | 4 | 030, 005 | completed |
 | [035](035-report-screens.md) | Report screens R0 to R5 | 3 Investor reports | 4 | 033, 034 | not-started |
 | [040](040-wizard-engine.md) | Generalize the Walkthrough to N steps | 4 Wizard | 3 | 035 | not-started |
 | [041](041-wizard-steps.md) | Six Wizard steps and wording | 4 Wizard | 3 | 040 | not-started |
