@@ -9,7 +9,7 @@
  * fixtures.test.ts, so a typo here fails before any engine relies on it.
  */
 import { fixture as v4Fixture } from "../test-fixture";
-import { V5_0503_DEFAULTS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";
+import { V5_0503_DEFAULTS, V5_0504_DEFAULTS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";
 
 const kept = Object.fromEntries(V5_KEPT_KEYS.map((k) => [k, v4Fixture[k]])) as Pick<InvestorV5Inputs, (typeof V5_KEPT_KEYS)[number]>;
 
@@ -53,6 +53,8 @@ export const convertedFromV4Fixture: InvestorV5Inputs = {
   minimumLiquidity: 0,
   // Release 05.03 keys at the defaults that reproduce 05.02.
   ...V5_0503_DEFAULTS,
+  // Release 05.04 keys at the defaults that reproduce 05.03.
+  ...V5_0504_DEFAULTS,
 };
 
 /** A v5-native synthetic scenario: relative pricing at a premium, fixed seed, phased activation. */
@@ -213,3 +215,19 @@ export const behaviorFixtures = {
     ],
   },
 } as const;
+
+/**
+ * Engine 05.04: syntheticV5 with an invented firm mix (70% Small, 25% Medium,
+ * 5% Large) and invented Small and Large terms; Small firms here do not cover
+ * their delivery cost, so the exhibits have a size difference to state.
+ */
+export const syntheticV5Mix: InvestorV5Inputs = {
+  ...syntheticV5,
+  mixSmall: 70,
+  mixMedium: 25,
+  mixLarge: 5,
+  firmSizes: {
+    small: { firmRevenue: 4100, partnerProfit: 1300, partners: 7, comparableBaseline: 950, costPersonnel: 1400, costTechnology: 200, costOther: 150 },
+    large: { firmRevenue: 30000, partnerProfit: 9000, partners: 40, comparableBaseline: 4600, costPersonnel: 2400, costTechnology: 500, costOther: 380 },
+  },
+};

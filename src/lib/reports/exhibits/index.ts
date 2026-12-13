@@ -4,14 +4,15 @@
  */
 import type { ExhibitDef } from "../types";
 import { networkAnnualRevenue } from "./network-annual-revenue";
-import { memberFeeBridge } from "./member-fee-bridge";
-import { memberValueCapture } from "./member-value-capture";
-import { memberFiveYearAlternatives } from "./member-alternatives";
-import { msoUnitEconomics } from "./mso-unit-economics";
-import { msoMaturity } from "./mso-maturity";
-import { msoReleasedHours } from "./mso-released-hours";
+import { memberFeeBridge, memberFeeBridgeV1 } from "./member-fee-bridge";
+import { memberValueCapture, memberValueCaptureV1 } from "./member-value-capture";
+import { memberFiveYearAlternatives, memberFiveYearAlternativesV1 } from "./member-alternatives";
+import { msoUnitEconomics, msoUnitEconomicsV1 } from "./mso-unit-economics";
+import { msoMaturity, msoMaturityV1 } from "./mso-maturity";
+import { msoReleasedHours, msoReleasedHoursV1 } from "./mso-released-hours";
 import { scaleOperatingLeverage } from "./scale-operating-leverage";
-import { scaleLaunchFeasibility } from "./scale-launch-feasibility";
+import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1 } from "./scale-launch-feasibility";
+import { scaleTopDown } from "./scale-top-down";
 import { financeFiveYearSummary } from "./finance-five-year-summary";
 import { financeRevenueToCash } from "./finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./capital-monthly-cash";
@@ -39,4 +40,14 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   capitalTornado,
   // R0 Executive Financial Summary (task 033), composed from the metrics above
   summaryHeadlines,
+  // Engine 05.04: the firm mix and the launch driver (version 2 of each), and the top-down check.
+  // Version 1 of each stays registered so old releases re-render identically.
+  memberFeeBridgeV1,
+  memberValueCaptureV1,
+  memberFiveYearAlternativesV1,
+  msoUnitEconomicsV1,
+  msoMaturityV1,
+  msoReleasedHoursV1,
+  scaleLaunchFeasibilityV1,
+  scaleTopDown,
 ];

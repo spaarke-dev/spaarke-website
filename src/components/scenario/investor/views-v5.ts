@@ -113,7 +113,17 @@ const rampFields = [
   f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
   ...capacityFields,
 ];
-const networkFields = [...launchFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields];
+// Engine 05.04: the firm mix and the launch driver with its revenue target.
+const mixFields = [
+  f("mixSmall", "Small firms in the mix", 0, 100, 1, "%"),
+  f("mixMedium", "Medium firms in the mix", 0, 100, 1, "%"),
+  f("mixLarge", "Large firms in the mix", 0, 100, 1, "%"),
+];
+const driverFields = [
+  f("launchDriver", "What sets the launches (0 launch plan, 1 funnel, 2 revenue target)", 0, 2),
+  f("revenueTarget5", "Year 5 revenue target (0 not set)", 0, 500000, 500, "$K"),
+];
+const networkFields = [...launchFields, ...driverFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
 
 export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
 

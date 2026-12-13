@@ -10,6 +10,7 @@ import { millions, money } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
 import { INVESTOR_METRICS } from "../metrics";
+import { MIX_METHODOLOGY, sizeRows, sizesIn, weightedNote, listOf } from "./firm-sizes";
 
 type R = InvestorV5Outputs;
 
@@ -35,7 +36,8 @@ function conclusion(r: R): string {
   return lead + tail;
 }
 
-export const memberFeeBridge: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): one firm. Kept so old releases re-render identically. */
+export const memberFeeBridgeV1: ExhibitDef<R> = {
   exhibitId: "member.fee-bridge",
   version: 1,
   engine: "investor-v5",
@@ -96,4 +98,33 @@ export const memberFeeBridge: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** Version 2 (engine 05.04): the same quote for the mix-weighted firm, with the contracted fee of each size in the mix. */
+function conclusionV2(r: R): string {
+  const sizes = sizesIn(r);
+  if (!sizes.length) return conclusion(r);
+  const fees = listOf(sizes.map((x) => `${millions(x.out.bridge.total)} for ${x.label} firms`));
+  const above = sizes.filter((x) => x.out.bridge.total > x.out.bridge.comparableBaseline).map((x) => x.label);
+  const pays = above.length && above.length < sizes.length ? ` ${listOf(above)} firms pay more than their comparable baseline spend; the others pay less or the same.` : "";
+  return `${conclusion(r)} By firm size, the year-one contracted fee is ${fees}.${pays}${weightedNote(r)}`;
+}
+
+export const memberFeeBridge: ExhibitDef<R> = {
+  ...memberFeeBridgeV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: memberFeeBridgeV1.table.columns,
+    rows: (r) => [
+      ...memberFeeBridgeV1.table.rows(r),
+      ...sizeRows(r, "Comparable baseline spend", "usd-k", (o) => [o.bridge.comparableBaseline]),
+      ...sizeRows(r, "Contracted fee", "usd-k", (o) => [o.bridge.total]),
+    ],
+  },
+  dependsOn: {
+    outputs: [...memberFeeBridgeV1.dependsOn.outputs, "sizes.allMedium", "sizes.weights", "sizes.bySize"],
+    parameters: [...memberFeeBridgeV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
+  },
+  methodology: memberFeeBridgeV1.methodology + MIX_METHODOLOGY,
 };

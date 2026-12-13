@@ -1,7 +1,7 @@
 "use client";
 
 import type { InvestorInputs } from "@/lib/scenario/investor";
-import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import type { InvestorV5Inputs, InvestorV5Numbers } from "@/lib/scenario/commercial/types";
 import { COST_CLASSIFICATION_NOTE } from "@/lib/scenario/commercial/costs";
 import { feeBridge } from "@/lib/scenario/commercial/fees";
 import { toTermsFromInvestor } from "@/lib/scenario/commercial/terms";
@@ -45,7 +45,7 @@ export function InvestorResultsV5({
   a: InvestorV5Inputs;
   reference?: InvestorReference;
   /** Lets the funding view switch the funding mode in place; read-only without it. */
-  onPatch?: (patch: Partial<InvestorV5Inputs>) => void;
+  onPatch?: (patch: Partial<InvestorV5Numbers>) => void;
   /** The investor release (task 063): while the inputs are the released snapshot's, a pinned exhibit prints the release's identity. */
   released?: LabRelease;
 }) {
@@ -387,7 +387,7 @@ export function InvestorResultsV5({
 }
 
 /** Network, funding and sensitivities (task 079). */
-function NetworkResults({ view, a, onPatch, released }: { view: InvestorViewId; a: InvestorV5Inputs; onPatch?: (patch: Partial<InvestorV5Inputs>) => void; released?: LabRelease }) {
+function NetworkResults({ view, a, onPatch, released }: { view: InvestorViewId; a: InvestorV5Inputs; onPatch?: (patch: Partial<InvestorV5Numbers>) => void; released?: LabRelease }) {
   const n = network(a);
   const f = n.funding;
   const yr = n.annual;

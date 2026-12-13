@@ -1,8 +1,8 @@
 import { BlobServiceClient } from "@azure/storage-blob";
 import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
-import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
-import { V5_MATERIAL_KEYS } from "@/lib/scenario/commercial/types";
+import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, upgradeTo0504, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import { V5_MATERIAL_KEYS, type FirmSizeTerms } from "@/lib/scenario/commercial/types";
 import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
 import type { AxisOption } from "@/lib/scenario/axis-options";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
@@ -72,6 +72,13 @@ export type AssumptionSet<I> = {
   profiles?: AxisOption[];
   scenarios?: AxisOption[];
   investmentCases?: AxisOption[];
+  /**
+   * investor-v5 sets, engine 05.04: the Small and Large firm terms of the firm
+   * mix, each a patch of firm profile inputs over the base (Medium) inputs.
+   * The parsed set also carries it in `inputs.firmSizes`, so every scenario
+   * resolved from the set holds it (resolveInputs copies it too).
+   */
+  firmSizes?: FirmSizeTerms;
   /** investor-v5 sets: the preset the lab opens on (FR-75). */
   defaultPreset?: string;
   /** investor-v5 sets: material inputs still flagged illustrative; approval waits until none remain (FR-76). */
@@ -163,6 +170,7 @@ export function validateAxisPatch(axis: OptionAxis, patch: unknown): Partial<Inv
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(patch)) {
     const owner = axisOf(k);
+    if (k === "firmSizes") throw new SetError("firmSizes belongs to the set (its firmSizes field), not to an axis option");
     if (!owner) throw new SetError(`${k} is not an input`);
     if (owner !== axis) throw new SetError(`${k} belongs to the ${owner} ${owner === "base" ? "set" : "axis"}, not the ${axis} axis`);
     if (!isNumber(v)) throw new SetError(`${k} must be a number`);
@@ -290,13 +298,19 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
   if (raw.activationCase !== undefined) throw new SetError("activationCase is not used by investor-v5 sets; the ramp is an input");
   // Engine 05.03: a set written for 05.02 holds none of the 05.03 keys; they are set
   // to their declared defaults, which reproduce 05.02 (upgradeTo0503). A set with
-  // some 05.03 keys and not others is refused below as missing inputs.
-  const inputs = upgradeTo0503(raw.inputs) as InvestorV5Inputs;
-  if (!isRecord(inputs)) throw new SetError("inputs must be an object");
-  const extra = Object.keys(inputs).filter((k) => !(INVESTOR_V5_KEYS as readonly string[]).includes(k));
+  // some 05.03 keys and not others is refused below as missing inputs. Engine 05.04
+  // does the same for its keys (upgradeTo0504): every cohort Medium, launches from
+  // the plan, no revenue target.
+  const numbers = upgradeTo0504(upgradeTo0503(raw.inputs)) as InvestorV5Inputs;
+  if (!isRecord(numbers)) throw new SetError("inputs must be an object");
+  // Engine 05.04: the Small and Large firm terms, from the set's own field; the engine checks them.
+  if (raw.firmSizes !== undefined && !isRecord(raw.firmSizes)) throw new SetError("firmSizes must be an object with small and large firm terms");
+  const firmSizes = raw.firmSizes as FirmSizeTerms | undefined;
+  const inputs: InvestorV5Inputs = firmSizes ? { ...numbers, firmSizes } : numbers;
+  const extra = Object.keys(numbers).filter((k) => !(INVESTOR_V5_KEYS as readonly string[]).includes(k));
   if (extra.length) throw new SetError(`inputs has unknown fields: ${extra.join(", ")}`);
   // No silent fallbacks (contract C1): every v5 input is stated.
-  const missing = INVESTOR_V5_KEYS.filter((k) => !(k in inputs));
+  const missing = INVESTOR_V5_KEYS.filter((k) => !(k in numbers));
   if (missing.length) throw new SetError(`inputs is missing: ${missing.join(", ")}`);
   try {
     investorV5Engine.validate(inputs);
@@ -338,6 +352,7 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
     ...(defaultPreset ? { defaultPreset } : {}),
     ...(illustrative ? { illustrative } : {}),
     ...(approvedAt ? { approvedAt } : {}),
+    ...(firmSizes ? { firmSizes } : {}),
     inputs,
   };
 }

@@ -1,5 +1,5 @@
 import type { OptionAxis } from "./catalog";
-import type { InvestorV5Inputs } from "./commercial/types";
+import type { FirmSizeTerms, InvestorV5Inputs } from "./commercial/types";
 
 /**
  * The option lists of an investor-v5 set (BP-03 decision T6), as plain data.
@@ -30,6 +30,8 @@ export type AxisSet = {
   profiles?: AxisOption[];
   scenarios?: AxisOption[];
   investmentCases?: AxisOption[];
+  /** Engine 05.04: the Small and Large firm terms; resolveInputs copies them into the inputs. */
+  firmSizes?: FirmSizeTerms;
 };
 
 export type Viewer = "investor" | "staff";

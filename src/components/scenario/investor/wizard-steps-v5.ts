@@ -36,8 +36,8 @@ export const WIZARD_STEPS_V5: readonly WizardStepDef[] = [
     number: 1,
     title: "Starting point",
     explain:
-      "Choose the kind of member firm and the business scenario to start from. Every step that follows begins at their values, so you can keep them and move on; anything you do not change stays at this starting point.",
-    primary: [{ kind: "axes" }],
+      "Choose the firm mix (how the Firm-MSOs in the plan split across small, medium and large member firms) and the business scenario to start from. Every step that follows begins at their values, so you can keep them and move on; anything you do not change stays at this starting point.",
+    primary: [{ kind: "axes" }, { kind: "mix" }],
   },
   {
     id: "member",
@@ -62,8 +62,13 @@ export const WIZARD_STEPS_V5: readonly WizardStepDef[] = [
     number: 4,
     title: "Scale and execution",
     explain:
-      "This step decides how fast the network grows and what the central team costs. Each member firm has its own Firm-MSO, launched over five years; network size drives revenue, and the pace of launches drives how much cash the business needs.",
-    primary: [{ kind: "network" }, { kind: "fields", keys: ["activationRamp", "launchDelay", "exitAfterMonths"] }, { kind: "central" }],
+      "This step decides how fast the network grows and what the central team costs. Launches come from the launch plan, the acquisition funnel or a Year 5 revenue target; network size drives revenue, and the pace of launches drives how much cash the business needs.",
+    primary: [
+      { kind: "network" },
+      { kind: "fields", keys: ["launchDriver", "revenueTarget5"] },
+      { kind: "fields", keys: ["activationRamp", "launchDelay", "exitAfterMonths"] },
+      { kind: "central" },
+    ],
   },
   {
     id: "capital",

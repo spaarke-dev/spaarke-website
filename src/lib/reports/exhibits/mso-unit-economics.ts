@@ -11,6 +11,7 @@ import { millions, money, pct } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
 import { INVESTOR_METRICS } from "../metrics";
+import { MIX_METHODOLOGY, sizeRows, sizesIn, weightedNote, listOf } from "./firm-sizes";
 
 type R = InvestorV5Outputs;
 type Year = R["maturity"][number];
@@ -38,7 +39,8 @@ function conclusion(r: R): string {
   return `One Firm-MSO earns a gross profit of ${money(y.gross)} on a fee of ${money(y.revenue)} in Year 1, a ${pct(y.margin)} gross margin before central cost.${driver}`;
 }
 
-export const msoUnitEconomics: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): one firm. Kept so old releases re-render identically. */
+export const msoUnitEconomicsV1: ExhibitDef<R> = {
   exhibitId: "mso.unit-economics",
   version: 1,
   engine: "investor-v5",
@@ -116,4 +118,37 @@ export const msoUnitEconomics: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** Version 2 (engine 05.04): the mix-weighted Firm-MSO, with each size's gross profit and margin, and a plain statement when a size does not cover its delivery cost. */
+function conclusionV2(r: R): string {
+  const sizes = sizesIn(r);
+  if (!sizes.length) return conclusion(r);
+  const losing = sizes.filter((x) => x.out.maturity[0].gross < 0);
+  const loss = losing.length
+    ? ` ${listOf(losing.map((x) => `${x.label} Firm-MSOs`))} do not cover their delivery cost in Year 1 (gross profit of ${listOf(losing.map((x) => `${money(x.out.maturity[0].gross)} for ${x.label}`))}, before any central cost).`
+    : "";
+  const margins = listOf(sizes.map((x) => `${pct(x.out.maturity[0].margin)} for ${x.label}`));
+  return `${conclusion(r)} By firm size, Year 1 gross margin is ${margins}.${loss}${weightedNote(r)}`;
+}
+
+export const msoUnitEconomics: ExhibitDef<R> = {
+  ...msoUnitEconomicsV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: msoUnitEconomicsV1.table.columns,
+    rows: (r) => [
+      ...msoUnitEconomicsV1.table.rows(r),
+      ...sizeRows(r, "Contracted fee", "usd-k", (o) => [o.maturity[0].revenue]),
+      ...sizeRows(r, "Delivery cost", "usd-k", (o) => [o.maturity[0].cost]),
+      ...sizeRows(r, "Gross profit before central cost", "usd-k", (o) => [o.maturity[0].gross]),
+      ...sizeRows(r, "Gross margin", "percent", (o) => [o.maturity[0].margin]),
+    ],
+  },
+  dependsOn: {
+    outputs: [...msoUnitEconomicsV1.dependsOn.outputs, "sizes.allMedium", "sizes.weights", "sizes.bySize"],
+    parameters: [...msoUnitEconomicsV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
+  },
+  methodology: msoUnitEconomicsV1.methodology + MIX_METHODOLOGY,
 };

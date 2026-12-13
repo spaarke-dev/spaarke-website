@@ -43,6 +43,8 @@ function option(set: V5Set, axis: OptionAxis, id: string | null): AxisOption | n
 export function axisDefaults(set: V5Set, state: Pick<ScenarioState, "profile" | "scenario" | "investment">): InvestorV5Inputs {
   return {
     ...set.inputs,
+    // Engine 05.04: the set's Small and Large firm terms travel with the inputs.
+    ...(set.firmSizes ? { firmSizes: set.firmSizes } : {}),
     ...(option(set, "profile", state.profile)?.inputs ?? {}),
     ...(option(set, "scenario", state.scenario)?.inputs ?? {}),
     ...(option(set, "investment", state.investment)?.inputs ?? {}),
@@ -83,6 +85,10 @@ export function setOverride(set: V5Set, state: ScenarioState, key: InvestorV5Key
 export function stateFromInputs(set: V5Set, inputs: InvestorV5Inputs, selection: Pick<ScenarioState, "profile" | "scenario" | "investment"> = EMPTY_STATE): ScenarioState {
   const base = axisDefaults(set, selection);
   const overrides: Partial<InvestorV5Inputs> = {};
-  for (const k of Object.keys(inputs) as InvestorV5Key[]) if (inputs[k] !== base[k]) overrides[k] = inputs[k];
+  for (const k of Object.keys(inputs) as InvestorV5Key[]) if (k !== ("firmSizes" as string) && inputs[k] !== base[k]) overrides[k] = inputs[k];
+  // Engine 05.04: the firm terms are an object; an equal copy (a saved scenario read back) is not an override,
+  // and inputs without them take the set's.
+  const sizes = (inputs as Partial<InvestorV5Inputs>).firmSizes;
+  if (sizes !== undefined && JSON.stringify(sizes) !== JSON.stringify(base.firmSizes)) overrides.firmSizes = sizes;
   return { ...selection, overrides };
 }

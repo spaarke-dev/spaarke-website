@@ -65,6 +65,8 @@ const BILLING: CatalogReportId[] = ["financial-performance", "capital-requiremen
 const FUNDING: CatalogReportId[] = ["financial-performance", "capital-requirements", "investment-value", "summary"];
 const PORTFOLIO: CatalogReportId[] = ["mso-profitability"];
 const SCALE: CatalogReportId[] = ["enterprise-scale"];
+const MIX: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const DRIVER: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
 
 const K_YEAR = "USD K a year";
 const K_ONCE = "USD K";
@@ -73,6 +75,11 @@ const PCT = "%";
 type Row = [id: InvestorV5Key, name: string, definition: string, type: ParameterType, unit: string, axis: Axis, reports: CatalogReportId[], step: WizardStep];
 
 const ROWS: Row[] = [
+  // Firm mix (profile, release 05.04): the per-size terms come from the set's `firmSizes` (FIRM_SIZES_INPUT)
+  ["mixSmall", "Small firms in the mix", "The share of Firm-MSOs launched for small member firms, on the small firm terms.", "rate", PCT, "profile", MIX, 1],
+  ["mixMedium", "Medium firms in the mix", "The share of Firm-MSOs launched for medium member firms, on the base terms.", "rate", PCT, "profile", MIX, 1],
+  ["mixLarge", "Large firms in the mix", "The share of Firm-MSOs launched for large member firms, on the large firm terms.", "rate", PCT, "profile", MIX, 1],
+
   // Member and scope (profile)
   ["firmRevenue", "Firm annual revenue", "The member firm's total annual revenue.", "money", K_YEAR, "profile", MEMBER, 2],
   ["partnerProfit", "Current annual partner profit", "The profit the firm's equity partners share today, before the MLO.", "money", K_YEAR, "profile", MEMBER, 2],
@@ -139,6 +146,10 @@ const ROWS: Row[] = [
   ["launchDelay", "Delay to every launch", "A delay applied to every launch in the schedule.", "months", "months", "scenario", NETWORK, 4],
   ["exitAfterMonths", "Months before a Firm-MSO exits (attrition)", "How long each Firm-MSO stays live before it exits the network; zero means no exits.", "months", "months", "scenario", NETWORK, 4],
 
+  // Launch driver and the top-down revenue target (scenario, release 05.04)
+  ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1) or the plan scaled to reach the Year 5 revenue target (2).", "choice", "code", "scenario", DRIVER, 4],
+  ["revenueTarget5", "Year 5 revenue target", "The Year 5 recognized revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
+
   // Funnel (scenario)
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -204,6 +215,24 @@ export const catalogEntry = (id: string): CatalogEntry | undefined => BY_ID.get(
 
 /** The axis that owns an input, or undefined for an unknown key. */
 export const axisOf = (id: string): Axis | undefined => BY_ID.get(id)?.axis;
+
+/**
+ * The one structured input (release 05.04), outside the numeric catalog so no
+ * numeric control or change list ever reads it: the Small and Large firm
+ * terms of the firm mix, each a patch of profile-owned inputs over the base
+ * (Medium) inputs. It comes from the set's `firmSizes` field (base: the
+ * approved set owns it), never from an axis option or the investor.
+ */
+export const FIRM_SIZES_INPUT = {
+  id: "firmSizes",
+  name: "Small and large firm terms",
+  definition: "The fee, cost and member terms of small and large member firms, each as changes to the base (medium) terms. Only firm profile inputs may change.",
+  type: "terms",
+  unit: "patches of profile inputs",
+  axis: "base",
+  reports: ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"],
+  wizardStep: "advanced",
+} as const;
 
 /** The inputs an axis owns, in catalog order. */
 export const keysOfAxis = (axis: Axis): InvestorV5Key[] => CATALOG.filter((e) => e.axis === axis).map((e) => e.id);

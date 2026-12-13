@@ -11,7 +11,7 @@
  */
 
 import { INVESTOR_ENGINE_VERSION, type InvestorInputs, type InvestorKey } from "@/lib/scenario/investor";
-import { INVESTOR_V5_ENGINE_VERSION, type CommercialSection, type CostMonth, type FeeMonth, type InvestorV5Inputs, type InvestorV5Key, type V50503Key } from "@/lib/scenario/commercial/types";
+import { INVESTOR_V5_ENGINE_VERSION, type CommercialSection, type CostMonth, type FeeMonth, type InvestorV5Key, type InvestorV5Numbers, type V50503Key, type V50504Key } from "@/lib/scenario/commercial/types";
 
 export const PLAN_ENGINE_VERSION = "plan-v1";
 /** The cohort kernel a legacy-mode plan runs on. A plan saved on another version is recomputed only by an explicit migration. */
@@ -231,10 +231,11 @@ export type SectionKey = (typeof SECTION_KEYS)[number];
 /**
  * A commercial-mode plan's drivers: the v5 inputs less those its commercial
  * section holds, and less the engine 05.03 investor-analysis keys (target VCP,
- * attrition, member alternatives), which plans do not carry in release 1. A
- * plan seeded from a set with a target VCP holds the resulting base fee.
+ * attrition, member alternatives) and 05.04 keys (firm mix, launch driver,
+ * revenue target), which plans do not carry in release 1. A plan seeded from
+ * a set with a target VCP holds the resulting base fee.
  */
-export type PlanDriversV5 = Omit<InvestorV5Inputs, SectionKey | V50503Key>;
+export type PlanDriversV5 = Omit<InvestorV5Numbers, SectionKey | V50503Key | V50504Key>;
 
 /**
  * The drivers both modes share: launches, ramp, central budget, capacity,

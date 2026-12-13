@@ -10,6 +10,7 @@ import { pct } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
 import { INVESTOR_METRICS } from "../metrics";
+import { MIX_METHODOLOGY, sizeRows, sizesIn, weightedNote, listOf } from "./firm-sizes";
 
 type R = InvestorV5Outputs;
 
@@ -32,7 +33,8 @@ function conclusion(r: R): string {
   return `Gross margin stays at ${pct(first)} from Year 1 to Year 5: this scenario assumes no margin expansion.${lossText}`;
 }
 
-export const msoMaturity: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): one firm. Kept so old releases re-render identically. */
+export const msoMaturityV1: ExhibitDef<R> = {
   exhibitId: "mso.maturity",
   version: 1,
   engine: "investor-v5",
@@ -95,4 +97,33 @@ export const msoMaturity: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** Version 2 (engine 05.04): the mix-weighted Firm-MSO, with each size's margin path. */
+function conclusionV2(r: R): string {
+  const sizes = sizesIn(r);
+  if (!sizes.length) return conclusion(r);
+  const path = listOf(sizes.map((x) => `${pct(x.out.maturity[0].margin)} to ${pct(x.out.maturity[4].margin)} for ${x.label}`));
+  const losing = sizes.filter((x) => x.out.maturity.some((y) => y.gross < 0)).map((x) => `${x.label} Firm-MSOs`);
+  const loss = losing.length ? ` ${listOf(losing)} run a gross loss in at least one year.` : "";
+  return `${conclusion(r)} By firm size, gross margin moves from ${path} (a target, not a result).${loss}${weightedNote(r)}`;
+}
+
+export const msoMaturity: ExhibitDef<R> = {
+  ...msoMaturityV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: msoMaturityV1.table.columns,
+    rows: (r) => [
+      ...msoMaturityV1.table.rows(r),
+      ...sizeRows(r, "Gross profit", "usd-k", (o) => o.maturity.map((y) => y.gross)),
+      ...sizeRows(r, "Gross margin", "percent", (o) => o.maturity.map((y) => y.margin)),
+    ],
+  },
+  dependsOn: {
+    outputs: [...msoMaturityV1.dependsOn.outputs, "sizes.allMedium", "sizes.weights", "sizes.bySize"],
+    parameters: [...msoMaturityV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
+  },
+  methodology: msoMaturityV1.methodology + MIX_METHODOLOGY,
 };

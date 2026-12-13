@@ -18,6 +18,9 @@ import {
   formatValue,
   generate,
   LAUNCH_KEYS,
+  MIX_KEYS,
+  mixError,
+  mixSizesAvailable,
   openDraft,
   optionSummary,
   ownChanges,
@@ -51,7 +54,7 @@ import {
 type Values = Record<string, number>;
 
 /** One input on a step: catalog fields, the two levers, or (Wizard step 1) the scenario bar's axes. */
-export type WalkthroughInput = { kind: "fields"; keys: readonly string[] } | { kind: "network" } | { kind: "central" } | { kind: "axes" };
+export type WalkthroughInput = { kind: "fields"; keys: readonly string[] } | { kind: "network" } | { kind: "central" } | { kind: "axes" } | { kind: "mix" };
 
 export type WalkthroughStep = {
   id: string;
@@ -146,7 +149,9 @@ const CENTRAL_FIELD: FieldSpec = { label: "Central budget against the plan", min
 
 /** The assumptions a question sets, to put back to their defaults. */
 const keysOf = (step: WalkthroughStep): string[] =>
-  inputsOf(step).flatMap((i) => (i.kind === "fields" ? [...i.keys] : i.kind === "network" ? [...LAUNCH_KEYS] : i.kind === "central" ? ["direct1", "direct2"] : []));
+  inputsOf(step).flatMap((i) =>
+    i.kind === "fields" ? [...i.keys] : i.kind === "network" ? [...LAUNCH_KEYS] : i.kind === "central" ? ["direct1", "direct2"] : i.kind === "mix" ? [...MIX_KEYS] : [],
+  );
 
 export type WalkthroughPreset = { id: string; label: string; inputs: Partial<Values> };
 
@@ -211,6 +216,8 @@ export function Walkthrough<I extends object>({
   const [opened, setOpened] = useState<Values & LeverInputs>(draft);
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState<null | "leave" | "use">(null);
+  // Engine 05.04: the custom firm mix on the starting point, open when the scenario already has one of its own.
+  const [customMix, setCustomMix] = useState(() => start.inputs.mixMedium !== undefined && start.inputs.mixMedium !== 100);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const first = useRef(true);
 
@@ -349,6 +356,10 @@ export function Walkthrough<I extends object>({
   const flags = (id: string) => (run && content.flags ? content.flags(id, draft, run) : []);
   const own = wizard ? ownChanges(set, draftState) : [];
   const choices = wizard && axes ? wizardAxes(axes.choices, Boolean(content.showInvestment)) : [];
+  const sizesAvailable = mixSizesAvailable(draftState.inputs);
+  const offerMix = wizard && content.keys.includes("mixSmall") && (sizesAvailable.small || sizesAvailable.large);
+  const mixProblem = offerMix && customMix ? mixError(draft, sizesAvailable) : null;
+  const MIX_LABELS: Record<string, string> = { mixSmall: "Small firms", mixMedium: "Medium firms", mixLarge: "Large firms" };
 
   return (
     <section aria-labelledby={`${uid}-h`} className="border-line mx-auto max-w-3xl rounded-2xl border bg-white p-5 md:p-8">
@@ -475,6 +486,43 @@ export function Walkthrough<I extends object>({
                 </div>
               ) : (
                 <p className="text-fg-mid mt-4 text-[15px]">This lab has one published scenario, so the Wizard starts from it.</p>
+              )}
+              {offerMix && (
+                <div className="mt-4 text-[14px]">
+                  <button type="button" aria-expanded={customMix} onClick={() => setCustomMix((x) => !x)} className={`${pill} ${pillOff}`}>
+                    {customMix ? "Hide the custom firm mix" : "Custom firm mix"}
+                  </button>
+                  {customMix && (
+                    <fieldset className="bg-bg mt-3 rounded-2xl p-4" aria-describedby={mixProblem ? `${uid}-mix-e` : undefined}>
+                      <legend className="text-fg px-1 text-[14px] font-medium">Custom firm mix: the share of Firm-MSOs by member firm size</legend>
+                      <div className="mt-2 grid gap-3 sm:grid-cols-3">
+                        {MIX_KEYS.map((k) => (
+                          <label key={k} className="text-fg block text-[14px]">
+                            {MIX_LABELS[k]}, %
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={Number.isFinite(draft[k]) ? draft[k] : ""}
+                              aria-invalid={mixProblem ? true : undefined}
+                              onChange={(e) => set_({ [k]: e.target.value === "" ? NaN : Number(e.target.value) })}
+                              className="border-line-strong mt-1.5 min-h-10 w-full rounded-xl border bg-white px-3 text-[14px] tabular-nums focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+                            />
+                          </label>
+                        ))}
+                      </div>
+                      {mixProblem ? (
+                        <p id={`${uid}-mix-e`} role="alert" className="mt-2 text-[13px] text-[#b42318]">
+                          {mixProblem}
+                        </p>
+                      ) : (
+                        <p className="text-fg-mid mt-2 text-[13px]">Medium firms run on the base terms; small and large firms on their own terms.</p>
+                      )}
+                    </fieldset>
+                  )}
+                </div>
               )}
               {own.length > 0 && (
                 <div className="mt-4 flex flex-wrap items-center gap-3 text-[14px]">

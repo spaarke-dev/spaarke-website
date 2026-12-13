@@ -160,10 +160,66 @@ export const V5_0503_DEFAULTS: Readonly<Record<V50503Key, number>> = {
   variableShareMlo: 0,
 };
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS] as const;
+/**
+ * Keys new in engine release 05.04 (owner-approved, 2026-12-13), additive like
+ * 05.03: the firm mix and the launch driver with its revenue target. Each has
+ * a default that reproduces release 05.03 exactly (V5_0504_DEFAULTS); a record
+ * that holds none of them was written for 05.03 or earlier and is upgraded
+ * with those defaults (upgradeTo0504). BP-01 plans do not carry them.
+ */
+export const V5_0504_KEYS = [
+  // Firm mix (profile axis): the shares of Small, Medium and Large Firm-MSOs in the launch plan, percent, summing to 100
+  "mixSmall",
+  "mixMedium",
+  "mixLarge",
+  // Launch driver (scenario axis): 0 the launch plan, 1 the acquisition funnel, 2 the Year 5 revenue target
+  "launchDriver",
+  // The Year 5 recognized revenue target, K; 0 means not set
+  "revenueTarget5",
+] as const;
+
+export type V50504Key = (typeof V5_0504_KEYS)[number];
+
+/** The 05.04 defaults: every cohort Medium (the base terms), launches from the plan, no target. Every output equals 05.03. */
+export const V5_0504_DEFAULTS: Readonly<Record<V50504Key, number>> = {
+  mixSmall: 0,
+  mixMedium: 100,
+  mixLarge: 0,
+  launchDriver: 0,
+  revenueTarget5: 0,
+};
+
+/** The firm mix keys, in size order. */
+export const MIX_KEYS = ["mixSmall", "mixMedium", "mixLarge"] as const satisfies readonly V50504Key[];
+
+export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2 } as const;
+export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
+
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
-export type InvestorV5Inputs = Record<InvestorV5Key, number>;
+
+/** The numeric inputs: every key of INVESTOR_V5_KEYS. */
+export type InvestorV5Numbers = Record<InvestorV5Key, number>;
+
+export const FIRM_SIZES = ["small", "medium", "large"] as const;
+export type FirmSize = (typeof FIRM_SIZES)[number];
+
+/**
+ * Release 05.04: the per-size terms of the firm mix. Medium is the base inputs
+ * themselves; Small and Large are patches of profile-owned inputs over them
+ * (fee, cost, member and workflow terms; never a mix key). Absent means no
+ * patch. It travels inside the inputs, so a snapshot of the inputs alone
+ * reproduces the result, and it is hashed with them (canonical JSON).
+ */
+export type FirmSizeTerms = { small?: Partial<InvestorV5Numbers>; large?: Partial<InvestorV5Numbers> };
+
+/**
+ * The engine inputs: the numeric keys, plus the optional structured
+ * `firmSizes` (release 05.04). Every numeric key is required; `firmSizes` is
+ * optional, and a record without it runs every size on the base terms.
+ */
+export type InvestorV5Inputs = InvestorV5Numbers & { firmSizes?: FirmSizeTerms };
 
 /** Keys that may be negative (C3). */
 export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
@@ -185,6 +241,7 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "seedMonth",
   "targetVcpMode",
   "exitAfterMonths",
+  "launchDriver",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -561,4 +618,83 @@ export type MemberAlternativesV5 = {
    */
   crossoverGrowth: number | null;
   netCapabilityBenefit: CapabilityBenefitYearV5[];
+};
+
+// ---------------------------------------------------------------------------
+// Release 05.04: firm mix, launch driver and the top-down revenue target
+// ---------------------------------------------------------------------------
+
+/** The launches the network runs, and where they came from. */
+export type LaunchPlanV5 = {
+  driver: LaunchDriver;
+  /** launches1 to launches5 as entered. */
+  plan: number[];
+  /** The launches the network runs, by plan year: the plan, the funnel's whole signings, or the plan scaled to the target. */
+  launches: number[];
+  /** Driver "target": the factor on the plan (needed total over plan total); otherwise null. */
+  factor: number | null;
+};
+
+/** One firm size's single-firm outputs: what the member-level exhibits read. */
+export type SizeOutputsV5 = {
+  bridge: FeeBridge;
+  member: MemberYearV5[];
+  maturity: MaturityYearV5[];
+  workflow: WorkflowV5;
+  alternatives: MemberAlternativesV5;
+};
+
+/** The one repeatable process (the v4 workflow helper's result). */
+export type WorkflowV5 = {
+  before: number;
+  after: number;
+  beforeAnnual: number;
+  afterAnnual: number;
+  afterLaborAnnual: number;
+  afterTechAnnual: number;
+  saving: number;
+  realized: number;
+  reduction: number | null;
+  hours: number;
+};
+
+/** The firm mix in the result (release 05.04). */
+export type SizesV5 = {
+  /** The mix weights, percent. */
+  weights: Record<FirmSize, number>;
+  /** The sizes with a weight above zero, in size order. */
+  present: FirmSize[];
+  /** True when every cohort is Medium (the 05.03 case): the single-firm outputs are the base terms. */
+  allMedium: boolean;
+  /** Launches by size and year, after the launch delay (months 1 to 60), as the cohorts were assigned. */
+  launchesByYear: Record<FirmSize, number[]>;
+  /** Each present size's single-firm outputs. */
+  bySize: Partial<Record<FirmSize, SizeOutputsV5>>;
+};
+
+/** One year of the top-down check: the launches the target needs against the funnel. */
+export type TopDownYearV5 = { year: number; needed: number; expectedSigned: number; shortfall: boolean };
+
+/** The top-down check against the Year 5 revenue target (release 05.04). */
+export type TopDownV5 = {
+  /** False when the target is 0 (not set): nothing else is meaningful. */
+  set: boolean;
+  target: number;
+  driver: LaunchDriver;
+  /** The bottom-up launch plan as entered: launches by plan year, in total, and its Year 5 recognized revenue. */
+  plan: { launches: number[]; total: number; revenue5: number };
+  /** The plan scaled to reach the target; null when the target is not set. */
+  needed:
+    | null
+    | { reachable: true; launches: number[]; total: number; factor: number; revenue5: number; launchesAfterDelay: number[] }
+    | { reachable: false; cap: number; capRevenue5: number };
+  /** Whether the plan's Year 5 revenue is at or above the target; null when not set. */
+  planReachesTarget: boolean | null;
+  /** Target less the plan's Year 5 revenue (negative when the plan exceeds it); null when not set. */
+  revenueGap: number | null;
+  /** Firm-MSOs the target needs less the plan's; null when not set or out of reach. */
+  firmGap: number | null;
+  /** The funnel against the needed launches (after the launch delay); empty when not set or out of reach. */
+  funnel: TopDownYearV5[];
+  anyShortfall: boolean;
 };
