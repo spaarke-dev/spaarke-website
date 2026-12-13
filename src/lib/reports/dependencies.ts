@@ -24,6 +24,8 @@ export type Consumer = {
 export const CONSUMERS: readonly Consumer[] = [
   { consumerId: "lab.network-annual-revenue", surface: "lab", exhibitId: "network.annual-revenue", variant: "interactive", audience: "investor" },
   { consumerId: "our-pitch.network-annual-revenue", surface: "our-pitch", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
+  // Our Pitch's `plan:revenue` tile is the card variant (task 012); pinned too, so it renders from a release (task 063).
+  { consumerId: "our-pitch.network-annual-revenue-card", surface: "our-pitch", exhibitId: "network.annual-revenue", variant: "card", audience: "investor" },
   { consumerId: "plan.network-annual-revenue", surface: "plan", exhibitId: "network.annual-revenue", variant: "detailed", audience: "investor-plan" },
   { consumerId: "print.network-annual-revenue", surface: "print", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
   { consumerId: "deck.network-annual-revenue", surface: "deck", exhibitId: "network.annual-revenue", variant: "card", audience: "investor" },

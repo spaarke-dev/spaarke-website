@@ -19,7 +19,7 @@ test("a launch change lists every consumer of network.annual-revenue, on all fiv
   const a = affectedBy(["launches3"]);
   assert.ok(a.exhibits.includes("network.annual-revenue"));
   const slice = a.consumers.filter((c) => c.exhibitId === "network.annual-revenue");
-  assert.deepEqual(slice.map((c) => c.surface).sort(), ["deck", "lab", "our-pitch", "plan", "print"]);
+  assert.deepEqual([...new Set(slice.map((c) => c.surface))].sort(), ["deck", "lab", "our-pitch", "plan", "print"]);
   assert.deepEqual(slice, CONSUMERS.filter((c) => c.exhibitId === "network.annual-revenue"));
 });
 
