@@ -17,6 +17,7 @@
 - Set `2026-12-13-draft` (unapproved) uploaded to `uat-bp03` only. inv-1 unchanged (served 2026-12-12).
 - Opened for investor-view UAT on Ralph's go-ahead (2026-12-13): Ralph (his spaarke.com contact) is a member, group UAT, with a code and personal link; set `2026-12-13-uat` (the draft's figures, marked approved, read only by `uat-bp03`; private file beside the draft) is current there. While open, public access requests on the live site go to `uat-bp03` (newest open raise) and "Email me a link" for Ralph opens the UAT workspace. **Close it (`closed: true`) when UAT ends.** This is not the task 080 approval.
 - reCAPTCHA removed on preview environment 318 only (2026-12-13, Ralph: "captcha blocks it"): RECAPTCHA_SECRET_KEY, RECAPTCHA_SITE_KEY, NEXT_PUBLIC_RECAPTCHA_SITE_KEY. Production keeps all three. The key does not list preview addresses.
+- UAT round 1 (2026-12-13): uat-bp03 lacked campaign material, so Our Pitch, the overview cards and the chat were missing. inv-1's 12 approved material rows, deck.pdf, photo.jpg and slides 2026-12-10b were copied to uat-bp03 (inv-1 unchanged). R0 Summary is now one table (measure, report link, value in a rounded cell); a link opens its report at the top.
 - After UAT: delete or keep `uat-bp03` closed.
 
 ## Owner gates

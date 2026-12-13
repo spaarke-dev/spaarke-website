@@ -45,7 +45,9 @@ for (const id of REPORTS) {
     // The computed conclusion line is the first exhibit's.
     const line = html.match(/data-report-conclusion=""[^>]*>([^<]*)</)?.[1];
     assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
-    for (const e of report.exhibits) {
+    // R0 is one table (Ralph's UAT, 2026-12-13): measure, report link, value; no tiles and no assumption panel.
+    if (id === "summary") assert.ok(html.includes(`data-exhibit="summary.headlines"`) && html.includes("<table"), "summary table");
+    for (const e of id === "summary" ? [] : report.exhibits) {
       assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
       assert.ok(html.includes(`aria-label="Assumptions for ${esc(exhibitById(e)!.title)}"`), `${e} assumptions`);
     }

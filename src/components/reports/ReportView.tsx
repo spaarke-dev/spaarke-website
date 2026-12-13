@@ -1,16 +1,16 @@
 "use client";
 
-import { useId, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
 import { CATALOG, type CatalogReportId, type WizardStep } from "@/lib/scenario/catalog";
 import { exhibitById } from "@/lib/reports/registry";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
-import type { ExhibitDef, ReportDef } from "@/lib/reports/types";
+import type { ExhibitDef, ExhibitIdentity, ReportDef } from "@/lib/reports/types";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
-import { ExhibitView, exhibitIdentity } from "./ExhibitView";
+import { ExhibitView, IdentityFooter, exhibitIdentity } from "./ExhibitView";
 import { NOT_AVAILABLE } from "./format";
 
 /**
@@ -91,44 +91,63 @@ function Assumptions({
   );
 }
 
-/** R0's links: each report R1 to R5 with its headline figures, opening the report in the lab. */
-function SummaryLinks({ result, onReport }: { result: R; onReport?: (id: string) => void }) {
-  const ids = [...new Set(SUMMARY_HEADLINES.map((h) => h.reportId))];
+/**
+ * R0 as one table (Ralph's UAT, 2026-12-13): each headline measure, the
+ * report it comes from as a link into that report, and its value in a small
+ * rounded cell. The values are the reports' own metrics (SUMMARY_HEADLINES),
+ * so each equals the figure in its report.
+ */
+function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (id: string) => void; identity: ExhibitIdentity }) {
+  const uid = useId();
   return (
-    <section className="border-line rounded-2xl border bg-white p-4 md:p-5">
-      <h3 className="text-fg text-[17px] font-semibold leading-snug">The reports behind these figures</h3>
-      <ul className="mt-3 grid gap-2 md:grid-cols-2">
-        {ids.map((id) => {
-          const lines = SUMMARY_HEADLINES.filter((h) => h.reportId === id);
-          const go = (e: MouseEvent<HTMLAnchorElement>) => {
-            if (!onReport) return;
-            e.preventDefault();
-            onReport(id);
-          };
-          return (
-            <li key={id} className="border-line rounded-xl border px-4 py-3">
-              <a
-                href={labLinkSearch("", id) || "?"}
-                onClick={go}
-                data-report-link={id}
-                className="text-[15px] font-medium text-[#2f4fb8] underline underline-offset-2 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
-              >
-                {lines[0].reportTitle}
-              </a>
-              <ul className="text-fg-mid mt-1 text-[13px] leading-relaxed">
-                {lines.map((h) => {
-                  const v = h.metric.read(result);
-                  return (
-                    <li key={h.metric.metricId}>
-                      {h.metric.label}: <span className="text-fg tabular-nums">{v === null ? (h.metric.empty ?? NOT_AVAILABLE) : h.metric.format(v)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </li>
-          );
-        })}
-      </ul>
+    <section aria-labelledby={`${uid}-h`} data-exhibit="summary.headlines" className="border-line rounded-2xl border bg-white p-4 md:p-5">
+      <h3 id={`${uid}-h`} className="text-fg text-[17px] font-semibold leading-snug">
+        Headline results
+      </h3>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[34rem] border-separate border-spacing-y-1.5 text-left text-[14px]">
+          <thead>
+            <tr className="text-fg-mid text-[13px]">
+              <th scope="col" className="py-1 pr-4 font-medium">Measure</th>
+              <th scope="col" className="py-1 pr-4 font-medium">Report</th>
+              <th scope="col" className="py-1 text-right font-medium">Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {SUMMARY_HEADLINES.map((h) => {
+              const v = h.metric.read(result);
+              const go = (e: MouseEvent<HTMLAnchorElement>) => {
+                if (!onReport) return;
+                e.preventDefault();
+                onReport(h.reportId);
+              };
+              return (
+                <tr key={h.metric.metricId} data-metric={h.metric.metricId}>
+                  <th scope="row" className="text-fg py-1 pr-4 align-middle font-normal">
+                    {h.metric.label}
+                  </th>
+                  <td className="py-1 pr-4 align-middle">
+                    <a
+                      href={labLinkSearch("", h.reportId) || "?"}
+                      onClick={go}
+                      data-report-link={h.reportId}
+                      className="text-[14px] font-medium text-[#2f4fb8] underline underline-offset-2 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
+                    >
+                      {h.reportTitle}
+                    </a>
+                  </td>
+                  <td className="py-1 text-right align-middle">
+                    <span className="border-line inline-block min-w-[7.5rem] rounded-xl border bg-[#f6f6f4] px-3 py-1.5 text-[16px] font-semibold tabular-nums">
+                      {v === null ? (h.metric.empty ?? NOT_AVAILABLE) : h.metric.format(v)}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <IdentityFooter identity={identity} />
     </section>
   );
 }
@@ -161,11 +180,26 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
   const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
+  // A summary link opens its report at the top, with the heading focused (Ralph's UAT, 2026-12-13).
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const jumped = useRef(false);
+  const jump = onReport
+    ? (id: string) => {
+        jumped.current = true;
+        onReport(id);
+      }
+    : undefined;
+  useEffect(() => {
+    if (!jumped.current) return;
+    jumped.current = false;
+    heading.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    heading.current?.focus({ preventScroll: true });
+  }, [report.reportId]);
 
   return (
     <section aria-labelledby={`${uid}-h`} data-report={report.reportId} className="grid gap-5">
       <header>
-        <h2 id={`${uid}-h`} className="text-[22px] font-semibold tracking-tight">
+        <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className="scroll-mt-24 text-[22px] font-semibold tracking-tight focus:outline-none">
           {report.title}
         </h2>
         <p className="mt-1 text-[17px] font-medium">{report.question}</p>
@@ -183,7 +217,13 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
         </p>
       ) : (
         <>
-          {exhibits.map((e) => (
+          {report.reportId === "summary" && exhibits[0] ? (
+            <SummaryTable
+              result={run.result}
+              onReport={jump}
+              identity={exhibitIdentity(exhibits[0], { scenarioLabel, asOf: "Current inputs", versionLine })}
+            />
+          ) : exhibits.map((e) => (
             <ExhibitView
               key={e.exhibitId}
               exhibit={e}
@@ -194,7 +234,6 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
               assumptions={<Assumptions families={assumptionFamilies(report.reportId, e)} inputs={inputs} integer={integer} onChange={onChange} />}
             />
           ))}
-          {report.reportId === "summary" && <SummaryLinks result={run.result} onReport={onReport} />}
         </>
       )}
 
