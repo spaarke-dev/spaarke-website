@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 import { calculate, INVESTOR_V5_ENGINE_VERSION } from "@/lib/scenario/investor-v5";
@@ -44,6 +45,12 @@ export default async function ReportPreviewPage() {
         <p className="mt-2 max-w-3xl text-sm text-fg-mid">
           One synthetic exhibit in every variant, read from the synthetic test inputs. The figures are not Spaarke&apos;s assumptions. Every variant
           should show the same values.
+        </p>
+        <p className="mt-2 text-sm">
+          <Link href="/admin/reports/releases" className="font-medium text-spaarke-blue hover:underline">
+            Report releases
+          </Link>
+          <span className="text-fg-mid">: propose, approve, publish and roll back what each audience is served.</span>
         </p>
       </div>
       {VARIANTS.map((v) => (
