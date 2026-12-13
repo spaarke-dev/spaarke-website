@@ -596,6 +596,7 @@ export function InvestorLabWorkspace({
                   scenarioLabel={scenarioLabel}
                   versionLine={versionLabel ?? "investor-v5"}
                   onReport={pickReport}
+                  reports={reports}
                   onEvidence={openEvidence}
                 />
               ) : undefined

@@ -167,7 +167,8 @@ export function ViewTitleMenu({
   items: NavItem[];
   active: string;
   onSelect: (id: string) => void;
-  description: string;
+  /** Under the title; the report menu leaves it out and shows its own. */
+  description?: string;
   actions?: ReactNode;
   label?: string;
 }) {
@@ -330,7 +331,7 @@ export function ViewTitleMenu({
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      <p className="text-fg-mid mt-1 max-w-3xl text-[16px] leading-relaxed">{description}</p>
+      {description && <p className="text-fg-mid mt-1 max-w-3xl text-[16px] leading-relaxed">{description}</p>}
     </div>
   );
 }

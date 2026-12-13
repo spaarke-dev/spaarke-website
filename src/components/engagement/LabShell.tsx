@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, type ReactNode, type RefObject } from "react";
-import { AXIS_LABELS, REPORT_TABS_ID, type PendingAxisChange } from "@/components/scenario/investor/shell-state";
+import { AXIS_LABELS, type PendingAxisChange } from "@/components/scenario/investor/shell-state";
 import type { ReportDef } from "@/lib/reports/types";
 
 /**
@@ -85,7 +85,9 @@ export function LabShell({
         </div>
       )}
 
-      <div id={REPORT_TABS_ID} role="group" aria-label="Reports" className="flex scroll-mt-24 flex-wrap gap-2">
+      {/* With a report screen the reports are chosen from its title menu (Ralph's UAT, 2026-12-13). */}
+      {!view && (
+      <div role="group" aria-label="Reports" className="flex flex-wrap gap-2">
         {reports.map((r) => (
           <button
             key={r.reportId}
@@ -100,6 +102,7 @@ export function LabShell({
           </button>
         ))}
       </div>
+      )}
 
       {view ?? (
         <section aria-labelledby={`${uid}-report-h`} data-report={report.reportId}>

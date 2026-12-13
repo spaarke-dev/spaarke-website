@@ -9,7 +9,8 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import type { ExhibitDef, ExhibitIdentity, ReportDef } from "@/lib/reports/types";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
-import { labLinkSearch, REPORT_TABS_ID } from "@/components/scenario/investor/shell-state";
+import { labLinkSearch } from "@/components/scenario/investor/shell-state";
+import { ViewTitleMenu } from "@/components/scenario/chrome";
 import { ExhibitView, IdentityFooter, exhibitIdentity } from "./ExhibitView";
 import { NOT_AVAILABLE } from "./format";
 
@@ -172,17 +173,24 @@ export type ReportViewProps = {
   onEvidence?: (modelId: string) => void;
   /** Renders an evidence model inside its expander (static and print hosts). */
   renderEvidence?: (modelId: string) => ReactNode;
+  /**
+   * The reports to choose from: with `onReport`, the title is the report
+   * menu ("Select report:"), in place of a row of report buttons (Ralph's
+   * UAT, 2026-12-13). Without them the title is a plain heading.
+   */
+  reports?: readonly ReportDef[];
 };
 
-export function ReportView({ report, inputs, run, integerKeys = [], onChange, scenarioLabel, versionLine, onReport, onEvidence, renderEvidence }: ReportViewProps) {
+export function ReportView({ report, inputs, run, integerKeys = [], onChange, scenarioLabel, versionLine, onReport, onEvidence, renderEvidence, reports }: ReportViewProps) {
   const uid = useId();
   const integer = (key: string) => integerKeys.includes(key);
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
   const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
-  // A summary link opens its report with the report tabs at the top of the screen and the
-  // heading focused (Ralph's UAT, 2026-12-13); without the tabs (a host that has none), the heading.
+  // A summary link opens its report with its title at the top of the screen, a little below
+  // the site header (scroll-mt), and the title focused (Ralph's UAT, 2026-12-13).
   const heading = useRef<HTMLHeadingElement | null>(null);
+  const top = useRef<HTMLDivElement | null>(null);
   const jumped = useRef(false);
   const jump = onReport
     ? (id: string) => {
@@ -193,17 +201,31 @@ export function ReportView({ report, inputs, run, integerKeys = [], onChange, sc
   useEffect(() => {
     if (!jumped.current) return;
     jumped.current = false;
-    const target = document.getElementById(REPORT_TABS_ID) ?? heading.current;
-    target?.scrollIntoView({ block: "start", behavior: "smooth" });
-    heading.current?.focus({ preventScroll: true });
+    top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const menu = top.current?.querySelector<HTMLButtonElement>("button[aria-haspopup='listbox']");
+    (menu ?? heading.current)?.focus({ preventScroll: true });
   }, [report.reportId]);
 
   return (
     <section aria-labelledby={`${uid}-h`} data-report={report.reportId} className="grid gap-5">
-      <header>
-        <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className="scroll-mt-24 text-[22px] font-semibold tracking-tight focus:outline-none">
-          {report.title}
-        </h2>
+      <header ref={top} className="scroll-mt-32">
+        {reports && onReport ? (
+          <>
+            <h2 id={`${uid}-h`} className="sr-only">
+              {report.title}
+            </h2>
+            <ViewTitleMenu
+              label="Select report:"
+              items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
+              active={report.reportId}
+              onSelect={onReport}
+            />
+          </>
+        ) : (
+          <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className="text-[22px] font-semibold tracking-tight focus:outline-none">
+            {report.title}
+          </h2>
+        )}
         <p className="mt-1 text-[17px] font-medium">{report.question}</p>
         <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
         {headline && (
