@@ -102,6 +102,9 @@ export type ReportDef = {
 export type ReportTab = "analysis" | "data" | "assumptions";
 export const REPORT_TABS: readonly ReportTab[] = ["analysis", "data", "assumptions"];
 
+/** A drill-down destination: a report, its view, and an exhibit or data table to bring into view. */
+export type ReportTarget = { report: string; tab?: ReportTab; exhibit?: string; table?: string };
+
 /** One row of a supporting data table. `emphasis` marks totals and subtotals; cells follow the table's columns. */
 export type DataRow = { label: string; cells: (number | string | null)[]; unit: Unit; emphasis?: "total" | "subtotal"; note?: string };
 
