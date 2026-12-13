@@ -58,6 +58,17 @@ Run with the repo's own parser and engine (a throwaway script, not committed):
 8. Naming: the legacy preset `premium` is today's case and stays the default preset (the parser requires one); the new scenario `premium` is the higher case. Relabel the preset before approval?
 9. Small and Large take dedicatedInCost as already in costPersonnel, as the design's note says. Confirm.
 
+## Ralph's answers (2026-12-13)
+
+Rule: use values that keep the numbers close to the original pitch deck; adjust in UAT.
+
+1. Medium pricing: keep the approved single relative fee. No change.
+2. Medium member alternatives: approved; the design's values are in the base inputs.
+3. collectionLag and retirementLag in Standard (and Premium): approved; the design's values are in the base inputs. Supersedes M15 for Standard.
+4. The legacy preset `premium` is relabeled "Standard (+10%)"; its id is unchanged so saved scenarios resolve.
+
+Questions 5 to 9 stay as drafted until UAT. The draft still parses and all 21 combinations calculate. Medium + Standard keeps the approved fee, gross profit, network size and Year 5 revenue; the timing change lowers Year 5 EBITDA and the lowest cash balance and raises the auto-sized raise (figures in the private README). Parity with the approved digest no longer holds, by design.
+
 ## Remaining gate
 
 Upload waits for Ralph. On his go-ahead: upload the draft to staging storage, where the staff preview shows it and investors do not see it; then, once approved under a new version string, upload to production. Nothing reaches investors before then.
