@@ -3095,9 +3095,10 @@ async function newContact(local: string) {
   // Tiles drawn from the Scenario Lab's plan (Ralph, 2026-12-11): a token, never a typed figure.
   const planned = pitch.parseOpportunity(["metric: Scale | plan:revenue", "metric: Network | PLAN: members | A caption", "metric: Other | plan:cash"].join("\n"));
   assert.deepEqual(planned.metrics.map((m) => [m.plan ?? "", m.value, m.caption]), [["revenue", "", ""], ["members", "", "A caption"], ["", "plan:cash", ""]]);
+  // The plan tokens are aliases for the shared revenue exhibit (BP-03 task 012); the parser's own tests are in test:reports.
+  assert.deepEqual(planned.metrics.map((m) => m.exhibit?.variant ?? ""), ["card", "exhibit", ""]);
   const series = await import("@/lib/engagement/plan-series");
-  assert.equal(series.planSeries(null), null, "no set, no figures");
-  assert.deepEqual([series.formatRevenueK(12_340), series.formatRevenueK(850), series.formatRevenueK(1_000)], ["$12.3M", "$850K", "$1.0M"]);
+  assert.equal(series.planResult(null), null, "no set, no figures");
   assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
   assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
   assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);

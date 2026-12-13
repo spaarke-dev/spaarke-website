@@ -1,24 +1,33 @@
 import type { AssumptionSet, SetStatus } from "@/lib/scenario/assumption-sets";
 import { network as networkV4, type InvestorInputs } from "@/lib/scenario/investor";
-import { network as networkV5, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import { calculate as calculateV5, network as networkV5, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import type { ExhibitDef } from "@/lib/reports/types";
+import type { NetworkAnnualSource } from "@/lib/reports/exhibits/network-annual-revenue";
 
 /**
- * The standard plan's five years for Our Pitch's Investment Proposition tiles
- * (Ralph, 2026-12-11): annual revenue and Firm-MSOs live at each year end,
+ * The engine result Our Pitch's exhibits read (BP-03 task 012, spec FR-19):
  * computed by the Scenario Lab's own engine from the set the lab shows the
- * participant, so the tiles and the lab always agree. No figure is stored
- * here or anywhere in this repository; without a set there is nothing to show.
+ * participant, so the tiles, the chart and the lab always agree. No figure is
+ * stored here or anywhere in this repository; without a set there is nothing
+ * to show. Task 063 moves this onto the investor release pointer.
+ *
+ * `network.annual-revenue` reads only the five annual network rows, which
+ * both the investor-v4 and investor-v5 engines produce, so it renders on
+ * either. Every other exhibit reads the full investor-v5 result, which is
+ * computed only when a referenced exhibit needs it.
  */
-export type PlanSeries = {
-  /** Annual external revenue, Y1 to Y5, in thousands of dollars. */
-  revenueK: number[];
-  /** Firm-MSOs live at the end of each year, Y1 to Y5. */
-  live: number[];
+export const NETWORK_ANNUAL_REVENUE = "network.annual-revenue";
+
+export type PlanResult = {
   /** Whether Ralph has reconciled the set; an unreconciled set's figures are illustrative. */
   status: SetStatus;
+  /** The result an exhibit reads, or null when the served engine cannot supply it. */
+  resultFor: <R>(exhibit: ExhibitDef<R>) => R | null;
 };
 
-export function planSeries(set: AssumptionSet<InvestorInputs> | AssumptionSet<InvestorV5Inputs> | null | undefined): PlanSeries | null {
+type ServedSet = AssumptionSet<InvestorInputs> | AssumptionSet<InvestorV5Inputs>;
+
+export function planResult(set: ServedSet | null | undefined): PlanResult | null {
   if (!set) return null;
   try {
     const annual =
@@ -28,16 +37,24 @@ export function planSeries(set: AssumptionSet<InvestorInputs> | AssumptionSet<In
           ? networkV4(set.inputs as InvestorInputs).annual
           : null;
     if (!annual || annual.length < 5) return null;
-    const five = annual.slice(0, 5);
-    return { revenueK: five.map((y) => y.revenue), live: five.map((y) => y.live), status: set.status };
+    // The five years the exhibit's periods name; a selection, not a calculation.
+    const network: NetworkAnnualSource = { network: { annual: annual.slice(0, 5) } };
+    let full: ReturnType<typeof calculateV5> | null | undefined;
+    const resultFor = <R,>(exhibit: ExhibitDef<R>): R | null => {
+      if (exhibit.exhibitId === NETWORK_ANNUAL_REVENUE) return network as R;
+      if (set.engine !== "investor-v5" || exhibit.engine !== "investor-v5") return null;
+      if (full === undefined) {
+        try {
+          full = calculateV5(set.inputs as InvestorV5Inputs);
+        } catch {
+          full = null;
+        }
+      }
+      return full as R | null;
+    };
+    return { status: set.status, resultFor };
   } catch {
     // A set the engine refuses shows as pending, never as a guess.
     return null;
   }
-}
-
-/** Thousands of dollars as the page writes them: $94.2M, or $850K under a million. */
-export function formatRevenueK(k: number): string {
-  if (Math.abs(k) >= 1000) return `$${(k / 1000).toFixed(1)}M`;
-  return `$${Math.round(k)}K`;
 }

@@ -1,5 +1,6 @@
 import { audit } from "@/lib/market/audit";
 import { getTable, statusOf } from "@/lib/market/tables";
+import { opportunityErrors } from "@/lib/engagement/pitch";
 
 /**
  * The investor material (investor raise FR-22, owner clarification on
@@ -192,6 +193,11 @@ export function parseMaterialText(name: MaterialName, body: unknown): string {
   if (typeof v !== "string") throw new MaterialError("text must be text");
   const text = v.replace(/\r\n?/g, "\n").trim();
   if (text.length > MATERIAL_INFO[name].max) throw new MaterialError(`The text is longer than ${MATERIAL_INFO[name].max} characters`);
+  // An exhibit reference must name a registered exhibit and a view it offers (BP-03 FR-19).
+  if (name === "opportunity") {
+    const errors = opportunityErrors(text);
+    if (errors.length) throw new MaterialError(`Unknown exhibit reference: ${errors.join("; ")}`);
+  }
   return text;
 }
 

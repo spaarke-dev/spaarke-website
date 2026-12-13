@@ -1,7 +1,7 @@
 # Task 012: Slice on Our Pitch: card and exhibit
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 006, 010
 **Tags:** react, nextjs
