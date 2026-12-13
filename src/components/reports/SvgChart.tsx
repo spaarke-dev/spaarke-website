@@ -15,6 +15,8 @@ export type ChartSeries = {
   label: string;
   kind: "bar" | "line" | "area";
   values: (number | null)[];
+  /** A unit other than the chart's puts the series on a right-hand axis of its own. */
+  unit?: Unit;
 };
 
 /** Clean axis ticks covering lo..hi (the lab's rule in parts.tsx). */
@@ -57,15 +59,26 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
   const W = compact ? 360 : 720;
   const H = compact ? 140 : 280;
   const L = compact ? 44 : 60;
-  const R = 12;
+  const onRight = (s: ChartSeries) => s.unit !== undefined && s.unit !== unit;
+  const right = series.filter(onRight);
+  const R = right.length ? (compact ? 36 : 52) : 12;
   const T = 10;
   const B = compact ? 24 : 30;
   const font = compact ? 10 : 11;
 
-  const all = series.flatMap((s) => s.values).filter(finite);
+  const all = series.filter((s) => !onRight(s)).flatMap((s) => s.values).filter(finite);
   const t = ticks(Math.min(0, ...all), Math.max(1, ...all));
   const lo = t[0];
   const hi = t[t.length - 1];
+  // The right axis shares the left axis's gridlines: same number of steps, its own scale.
+  const allR = right.flatMap((s) => s.values).filter(finite);
+  const tR = ticks(Math.min(0, ...allR), Math.max(1, ...allR));
+  const stepsR = Math.max(1, t.length - 1);
+  const loR = tR[0];
+  const spanR = Math.ceil((tR[tR.length - 1] - loR) / stepsR) * stepsR || stepsR;
+  const toLeft = (v: number) => lo + ((v - loR) / spanR) * (hi - lo);
+  const fromLeft = (v: number) => loR + ((v - lo) / (hi - lo || 1)) * spanR;
+  const unitR = right[0]?.unit ?? unit;
   const n = Math.max(1, periods.length);
   const band = (W - L - R) / n;
   const cx = (i: number) => px(L + band * (i + 0.5));
@@ -77,11 +90,11 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
   const barW = bars.length ? Math.min(40, (band * 0.7) / bars.length) : 0;
 
   /** Line segments, broken where a value is missing. */
-  const segments = (values: (number | null)[]) => {
+  const segments = (values: (number | null)[], map: (v: number) => number = (v) => v) => {
     const out: string[][] = [];
     let cur: string[] = [];
     values.forEach((v, i) => {
-      if (finite(v)) cur.push(`${cx(i)},${y(v)}`);
+      if (finite(v)) cur.push(`${cx(i)},${y(map(v))}`);
       else if (cur.length) {
         out.push(cur);
         cur = [];
@@ -113,6 +126,11 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
           <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={font} fill="#6b6b6b">
             {axisUnit(unit, v)}
           </text>
+          {right.length > 0 && (
+            <text x={W - R + 6} y={y(v) + 4} textAnchor="start" fontSize={font} fill="#6b6b6b">
+              {axisUnit(unitR, fromLeft(v))}
+            </text>
+          )}
         </g>
       ))}
       {periods.map((p, i) => (
@@ -140,7 +158,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
       )}
       {lines.map(({ s, j }) => (
         <g key={s.label}>
-          {segments(s.values).map((pts, k) => (
+          {segments(s.values, onRight(s) ? toLeft : undefined).map((pts, k) => (
             <polyline
               key={k}
               points={pts.join(" ")}
@@ -154,7 +172,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
           {!compact &&
             s.values.map((v, i) =>
               finite(v) ? (
-                <circle key={i} cx={cx(i)} cy={y(v)} r={4} fill={SERIES_COLORS[j % SERIES_COLORS.length]} stroke="#fff" strokeWidth={2} />
+                <circle key={i} cx={cx(i)} cy={y(onRight(s) ? toLeft(v) : v)} r={4} fill={SERIES_COLORS[j % SERIES_COLORS.length]} stroke="#fff" strokeWidth={2} />
               ) : null,
             )}
         </g>
