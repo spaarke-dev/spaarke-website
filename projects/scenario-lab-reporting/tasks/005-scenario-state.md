@@ -1,7 +1,7 @@
 # Task 005: Scenario state: axis selections plus overrides
 
 **Phase:** 0, Library foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 004
 **Tags:** typescript, react, testing
@@ -34,5 +34,7 @@ Decision T7; spec FR-14.
 - [ ] Saved scenarios keep their state after a set revision
 
 ## Notes
+
+Done 2026-12-13: pure state module and tests. Persisting state in work copies, named and shared scenarios lands with the lab shell (task 034), which is the first writer of it.
 
 See spec.md and notes/contracts.md.
