@@ -635,7 +635,7 @@ export function InvestorLabWorkspace({
   };
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="pt-8">
         <h1 id={headingId} className={H1}>
           {title}

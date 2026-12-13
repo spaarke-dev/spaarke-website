@@ -38,7 +38,7 @@ export function LabShell({
 }) {
   const uid = useId();
   return (
-    <div className="mb-6 grid gap-5 print:hidden">
+    <div className="mb-6 grid grid-cols-[minmax(0,1fr)] gap-5 print:hidden">
       {pending && (
         <div
           ref={pendingRef}

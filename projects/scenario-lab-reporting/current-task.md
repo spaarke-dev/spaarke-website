@@ -45,3 +45,5 @@
 ## Phase 11, Scenario Builder (2026-12-13)
 
 110 to 113 completed: catalogue Builder metadata (lib/scenario/builder.ts), the seven-stage Builder (components/scenario/builder) replacing the v5 Wizard (button 'Builder'; v4 keeps the walkthrough), stage 7 review with readiness, and report Assumptions grouped by Builder stage. The lab's v5 baseline is now the selection baseline (segment plus presets), so 'published scenario' means the chosen published segment. Running: 114 (verification, axe at four widths).
+
+114 and 107 completed 2026-12-13: axe (WCAG 2.1 AA) found no violations on the seven Builder stages and the six investor reports' Analysis, Data and Assumptions views at 375, 768, 1024 and 1440, with no page overflow after constraining three grid tracks (lab column, LabShell, report section). Phases 10 and 11 are done; remaining: 080 (Ralph approves the set and first release), 081, 090.

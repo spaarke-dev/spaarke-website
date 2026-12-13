@@ -543,7 +543,7 @@ export function ReportView({
   );
 
   return (
-    <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid gap-5">
+    <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <header ref={top} className="scroll-mt-32">
         {!isSummary && (
           <nav aria-label="Breadcrumb" className="mb-2 print:hidden">
