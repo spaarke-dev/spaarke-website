@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type RefObject } from "react";
+import { useId, type ReactNode, type RefObject } from "react";
 import { AXIS_LABELS, type AxisChoice, type PendingAxisChange, type Selection } from "@/components/scenario/investor/shell-state";
 import type { ReportDef } from "@/lib/reports/types";
 import type { OptionAxis } from "@/lib/scenario/catalog";
@@ -9,9 +9,10 @@ import type { OptionAxis } from "@/lib/scenario/catalog";
  * The Scenario Lab shell above the models (BP-03 task 034): the scenario bar
  * (firm profile, business scenario, investment case), the inline question
  * when an axis change would replace the investor's own values, the report
- * selector and the selected report's heading, with the place its exhibits
- * take in task 035. Presentational: InvestorLabWorkspace owns the state and
- * shell-state.ts the logic. No figures.
+ * selector and the selected report: its screen (`view`, the ReportView of
+ * task 035) when the host passes one, otherwise its heading alone.
+ * Presentational: InvestorLabWorkspace owns the state and shell-state.ts the
+ * logic. No figures of its own.
  */
 export function LabShell({
   choices,
@@ -24,6 +25,8 @@ export function LabShell({
   reports,
   report,
   onReport,
+  view,
+  modelsId,
 }: {
   /** The axes with options this viewer may choose; an axis without any is not passed. */
   choices: AxisChoice[];
@@ -38,6 +41,10 @@ export function LabShell({
   reports: ReportDef[];
   report: ReportDef;
   onReport: (id: string) => void;
+  /** The selected report's screen (task 035); without it the report's heading and a note show. */
+  view?: ReactNode;
+  /** An id on the shell's end, just above the evidence models, for "open the model" to scroll to. */
+  modelsId?: string;
 }) {
   const uid = useId();
   return (
@@ -127,24 +134,27 @@ export function LabShell({
         ))}
       </div>
 
-      <section aria-labelledby={`${uid}-report-h`} data-report={report.reportId}>
-        <h2 id={`${uid}-report-h`} className="text-[22px] font-semibold tracking-tight">
-          {report.title}
-        </h2>
-        <p className="mt-1 text-[17px] font-medium">{report.question}</p>
-        <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
-        {/* The report's exhibits render here (task 035). */}
-        <div data-exhibits={report.exhibits.join(" ")} className="border-line-strong text-fg-mid mt-4 rounded-2xl border border-dashed px-5 py-6 text-[14px]">
-          {report.evidence.length > 0
-            ? "This report’s charts and key figures will appear here. The models behind it are below."
-            : "This report’s charts and key figures will appear here."}
-        </div>
-        {report.evidence.length > 0 && (
-          <p className="text-fg-mid mt-4 text-[13px] font-medium tracking-wide uppercase">
-            Evidence: {report.evidence.length === 1 ? "the model" : `${report.evidence.length} models`} behind this report
-          </p>
-        )}
-      </section>
+      {view ?? (
+        <section aria-labelledby={`${uid}-report-h`} data-report={report.reportId}>
+          <h2 id={`${uid}-report-h`} className="text-[22px] font-semibold tracking-tight">
+            {report.title}
+          </h2>
+          <p className="mt-1 text-[17px] font-medium">{report.question}</p>
+          <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
+          {/* Without a report screen (the earlier model edition), the report's models are below. */}
+          <div data-exhibits={report.exhibits.join(" ")} className="border-line-strong text-fg-mid mt-4 rounded-2xl border border-dashed px-5 py-6 text-[14px]">
+            {report.evidence.length > 0
+              ? "This report’s charts and key figures show with the current model. The models behind it are below."
+              : "This report’s charts and key figures show with the current model."}
+          </div>
+          {report.evidence.length > 0 && (
+            <p className="text-fg-mid mt-4 text-[13px] font-medium tracking-wide uppercase">
+              Evidence: {report.evidence.length === 1 ? "the model" : `${report.evidence.length} models`} behind this report
+            </p>
+          )}
+        </section>
+      )}
+      {modelsId && <div id={modelsId} className="-mt-5 scroll-mt-24" />}
     </div>
   );
 }

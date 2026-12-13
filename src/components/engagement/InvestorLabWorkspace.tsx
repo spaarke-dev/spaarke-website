@@ -29,6 +29,8 @@ import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
 import { AboutScenarioLab } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
+import { ReportView } from "@/components/reports/ReportView";
+import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { Snapshot } from "@/lib/scenario/types";
@@ -52,6 +54,10 @@ import type { Snapshot } from "@/lib/scenario/types";
  * and its evidence models; `?report=` opens a report and the legacy
  * `?view=<model>` opens the report that owns the model. The selections are
  * saved with the working copy. Pure logic lives in shell-state.ts.
+ *
+ * The report screens (BP-03 task 035, v5): ReportView renders the selected
+ * report's exhibits from the working copy, with its assumptions editable in
+ * place; R0's links select a report the same way the report selector does.
  */
 
 /** Assumptions by key: both editions' inputs, read and written by key. */
@@ -74,6 +80,8 @@ const API = "/api/engagement/scenarios";
 /** The view title, as investor-sections' H1 (not imported: that module is server-only). */
 const H1 = "font-display text-[32px] leading-tight font-medium tracking-[-0.02em] sm:text-[40px]";
 const SAVE_DELAY_MS = 800;
+/** The end of the shell, just above the evidence models: where "open the model" scrolls. */
+const MODELS_ID = "lab-report-models";
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {
   try {
@@ -400,6 +408,18 @@ export function InvestorLabWorkspace({
   }, [pendingAxis]);
   const optionLabel = (axis: OptionAxis, id: string | null) =>
     id === null ? "Not selected" : (choices.find((c) => c.axis === axis)?.options.find((o) => o.id === id)?.label ?? id);
+  // The scenario on each exhibit's identity line: the scenario bar's option labels.
+  const scenarioLabel =
+    choices
+      .filter((c) => selection[c.axis] !== null)
+      .map((c) => optionLabel(c.axis, selection[c.axis]))
+      .join(" · ") || "Your scenario";
+  // The report screens read one engine run per set of inputs (v5 only).
+  const reportRun = useMemo(() => (edition === "v5" ? runReport(value as unknown as InvestorV5Inputs) : null), [edition, value]);
+  const openEvidence = (id: string) => {
+    pickView(id);
+    requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+  };
   // Reset and "reset these" go back to the selections' values, not past them (T7).
   const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
 
@@ -517,6 +537,22 @@ export function InvestorLabWorkspace({
             reports={reports}
             report={report}
             onReport={pickReport}
+            modelsId={MODELS_ID}
+            view={
+              reportRun ? (
+                <ReportView
+                  report={report}
+                  inputs={value as unknown as InvestorV5Inputs}
+                  run={reportRun}
+                  integerKeys={REPORT_INTEGER_KEYS}
+                  onChange={change as unknown as (n: InvestorV5Inputs) => void}
+                  scenarioLabel={scenarioLabel}
+                  versionLine={versionLabel ?? "investor-v5"}
+                  onReport={pickReport}
+                  onEvidence={openEvidence}
+                />
+              ) : undefined
+            }
           />
         }
         // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;

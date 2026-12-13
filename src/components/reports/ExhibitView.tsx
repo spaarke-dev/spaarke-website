@@ -225,10 +225,11 @@ function InteractiveBody<R>(p: Body<R> & { assumptions?: ReactNode }) {
           <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="interactive" />
         </div>
         {p.assumptions && (
-          <aside aria-label="Assumptions" className="min-w-0">
+          // A named group, not a landmark: a report shows several exhibits, each with its own assumptions.
+          <div role="group" aria-label={`Assumptions for ${p.exhibit.title}`} className="min-w-0">
             <Hx level={p.level + 1} className="text-fg mb-2 text-[14px] font-medium">Assumptions</Hx>
             {p.assumptions}
-          </aside>
+          </div>
         )}
       </div>
       <Qualifications items={p.exhibit.qualifications} level={p.level + 1} />

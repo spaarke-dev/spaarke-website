@@ -1,7 +1,7 @@
 # Task 035: Report screens R0 to R5
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 033, 034
 **Tags:** react, tailwind, accessibility
@@ -30,8 +30,8 @@ Milestone M3.
 
 ## Acceptance Criteria
 
-- [ ] All reports update after any input change
-- [ ] axe clean
+- [x] All reports update after any input change (report-view.test.tsx)
+- [x] axe clean (static render of R0 to R5 at 375 and 1440, collapsed and expanded: 0 violations)
 
 ## Notes
 
