@@ -49,6 +49,11 @@
 | [105](105-print-analysis-on-the-drill-down-hierarchy.md) | Print Analysis on the drill-down hierarchy | 10 Summary and drill-down | 3 | 101, 102 | completed |
 | [106](106-integration-docs-and-uat.md) | Integration, docs and UAT | 10 Summary and drill-down | 3 | 101-105 | not-started |
 | [107](107-verification.md) | Verification | 10 Summary and drill-down | 3 | 106 | not-started |
-| [090](090-project-wrap-up.md) | Project wrap-up | 9 Wrap-up | 2 | 081, 071, 064, 107 | not-started |
+| [110](110-builder-metadata-in-the-parameter-catalogue.md) | Builder metadata in the parameter catalogue | 11 Scenario Builder | 4 | none | not-started |
+| [111](111-builder-shell-and-stages-1-to-6.md) | Builder shell and stages 1 to 6 | 11 Scenario Builder | 4 | 110 | not-started |
+| [112](112-stage-7-review-and-readiness.md) | Stage 7 review and readiness | 11 Scenario Builder | 4 | 110 | not-started |
+| [113](113-builder-integration-and-rename.md) | Builder integration and rename | 11 Scenario Builder | 4 | 111, 112 | not-started |
+| [114](114-builder-verification.md) | Builder verification | 11 Scenario Builder | 4 | 113 | not-started |
+| [090](090-project-wrap-up.md) | Project wrap-up | 9 Wrap-up | 2 | 081, 071, 064, 107, 114 | not-started |
 
-Total: 48 tasks, 150 estimated hours.
+Total: 53 tasks, 170 estimated hours.

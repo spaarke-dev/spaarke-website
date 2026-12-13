@@ -64,3 +64,15 @@ Design: design.md, "Executive summary and progressive drill-down". Tasks 100 to 
 | 105 print hierarchy | `print-plan.ts`, `PrintAnalysis.tsx` | 101, 102 |
 | 106 integration and docs | merges, wiring, UAT script, contracts | 101 to 105 |
 | 107 verification | scenarios, reconciliation, axe | 106 |
+
+## Phase 11: Scenario Builder (2026-12-13)
+
+Design: design.md, "Scenario Builder". Tasks 110 to 114. 110 lands the catalogue metadata, stage definitions and readiness (pure library); 111 and 112 then run in parallel on separate files; 113 integrates; 114 verifies.
+
+| Task | Files | After |
+|---|---|---|
+| 110 Builder metadata | `catalog.ts` (+ test), `src/lib/scenario/builder.ts` | none |
+| 111 Builder shell and stages 1 to 6 | `src/components/scenario/builder/*` (not Review) | 110 |
+| 112 Stage 7 and readiness | `builder/ReviewStage.tsx`, `builder/Readiness.tsx`, review exhibits | 110 |
+| 113 Integration and rename | `InvestorLab.tsx`, workspace, About copy, docs, UAT script | 111, 112 |
+| 114 Verification | scenarios, warnings, save and resume, axe | 113 |

@@ -224,3 +224,33 @@ Executive mode opens with the R0 dashboard; Standard adds the six reports with p
 ### Integrity
 
 The presentation distinguishes recognized revenue from contracted fees, launched from operating from fully activated Firm-MSOs, Firm-MSO gross profit from consolidated EBITDA, released capacity from realized savings, profitability from cash-flow sustainability, the initial funding from the total requirement, and the gap to zero from the gap to the minimum liquidity. Access is enforced at the data and export routes, not by hiding controls.
+
+## Scenario Builder (revision of 2026-12-13)
+
+Source: owner directive of 2026-12-13 and "Scenario Builder Design Addendum v01" (private: `spaarke-research/2026-12-scenario-lab-reporting/source/scenario-builder-design-addendum-v01.pdf`), subordinate to the two v02 reporting references. The Wizard becomes the **Scenario Builder** (user-facing name "Builder"): a guided investment analysis that teaches the business model while it collects the assumptions a complete analysis needs. It replaces the six-step Wizard and keeps its engine, state and snapshot paths.
+
+### Stages
+
+| # | Stage | Question | See the impact (canonical source) |
+|---|---|---|---|
+| 1 | Market & Member Profile | Who are we selling to? | firm sizes and portfolio mix, weighted comparable spend (R1/R3 `firm-sizes`) |
+| 2 | Commercial Model | Why will firms buy, and what will they pay? | fee bridge, five-year alternatives (R1) |
+| 3 | Service Economics | How does Spaarke deliver services profitably? | unit economics, margin maturity (R2) |
+| 4 | Growth & Scale | How does the business scale? | launches, operating and fully activated counts, feasibility (R3) |
+| 5 | Capital & Sustainability | Can the seed fund the business through sustainability? | capital assessment, 60-month cash (R5, `assessFunding`) |
+| 6 | Investment Economics | What value could the investment create? | R6 for staff; for investors an explicit "not yet available" until M6 releases R6 |
+| 7 | Your Investment Analysis | What do the assumptions add up to? | the R0 dashboard's headline blocks, readiness, risks, differences from the published scenario |
+
+Each stage has four parts: **Understand** (a short explanation of the business concept), **Configure** (strategic decisions and material assumptions), **See the impact** (live canonical exhibits in compact variants) and **Explore further** (detailed assumptions grouped by economic purpose, data and methodology, collapsed). Desktop uses a named stage rail, a two-column explain and configure column beside the live analysis, and a compact global summary (revenue, EBITDA, minimum cash); narrower screens stack.
+
+### Parameters
+
+The parameter catalogue (`src/lib/scenario/catalog.ts`) gains Builder metadata, so the Builder is not a second form model: stage, tier (strategic decision, material assumption, detailed assumption; calculated outputs are never inputs), scope (firm profile, member portfolio or enterprise), control (percent slider with exact entry, formatted currency, descriptive choice, annual schedule, count, months), economic group for the detailed tier, visibility conditions (for example only the inputs of the selected growth driver or funding approach), choice labels that replace numeric strategy codes, and the reports that need it. A test proves every engine input has exactly one Builder placement.
+
+### Completeness and warnings
+
+Readiness is assessed per report from the catalogue's report dependencies: a report is ready when every input it needs is present and valid, whether entered or inherited from the preset; R6 reads "Terms required" or "Not yet available" rather than ready. Invalid inputs (validation errors) block generation; valid but unfavorable scenarios (negative margin, cash below zero, planned launches above expected signings, capacity shortfalls) stay as entered with plain-language warnings and links to the assumptions that drive them. Nothing is silently repaired.
+
+### State and generation
+
+The Builder, the report Assumptions views and the lab's controls edit one scenario state; Back, Skip, named stage navigation, Reset (to the selections' baseline) and save and resume keep it. Stage 7 replaces the old review page: headline outcomes, the scenario and assumption summary, differences from the published scenario, feasibility and risk indicators, readiness by report, links to revise each assumption, and two actions, **View Financial Analysis** (applies the scenario and opens R0) and **Generate Financial Presentation** (the stored print snapshot, Standard mode), both from the same scenario snapshot.
