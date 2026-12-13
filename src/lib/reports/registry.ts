@@ -8,6 +8,7 @@
 import type { ExhibitDef, MetricDef, ReportDef } from "./types";
 import { INVESTOR_METRICS } from "./metrics";
 import { BUILT_IN_EXHIBITS } from "./exhibits";
+import { INVESTOR_REPORTS } from "./reports";
 
 // Exhibits are generic over their engine's result type; the registry stores
 // them type-erased and callers narrow by `engine`.
@@ -61,6 +62,7 @@ export const metricById = (id: string): AnyMetric | null => metricIndex.get(id) 
 
 function loadBuiltIns(): void {
   for (const e of BUILT_IN_EXHIBITS) registerExhibit(e);
+  for (const r of INVESTOR_REPORTS) registerReport(r);
 }
 loadBuiltIns();
 

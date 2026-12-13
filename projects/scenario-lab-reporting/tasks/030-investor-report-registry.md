@@ -1,7 +1,7 @@
 # Task 030: Report definitions R0 to R5 and model mapping
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 015
 **Tags:** typescript, testing

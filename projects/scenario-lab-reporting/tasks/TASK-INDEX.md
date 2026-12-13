@@ -20,7 +20,7 @@
 | [023](023-engine-tornado.md) | Engine 05.03: ranked tornado and combined downside | 2 Engine 05.03 | 3 | 020 | not-started |
 | [024](024-engine-member-alternatives.md) | Engine 05.03: member alternatives | 2 Engine 05.03 | 4 | 020 | not-started |
 | [025](025-draft-private-set.md) | Draft the 05.03 private set with profiles and scenarios | 2 Engine 05.03 | 3 | 021, 022, 023, 024 | not-started |
-| [030](030-investor-report-registry.md) | Report definitions R0 to R5 and model mapping | 3 Investor reports | 3 | 015 | not-started |
+| [030](030-investor-report-registry.md) | Report definitions R0 to R5 and model mapping | 3 Investor reports | 3 | 015 | completed |
 | [031](031-exhibits-member-mso.md) | Exhibits for Member Value and Firm-MSO Profitability | 3 Investor reports | 4 | 030, 024 | not-started |
 | [032](032-exhibits-scale-finance-capital.md) | Exhibits for Enterprise Scale, Financial Performance and Capital | 3 Investor reports | 4 | 030, 022, 023 | not-started |
 | [033](033-executive-summary.md) | Executive Financial Summary (R0) | 3 Investor reports | 2 | 031, 032 | not-started |
