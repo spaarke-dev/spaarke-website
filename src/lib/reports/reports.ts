@@ -16,11 +16,12 @@ const INVESTOR: ReportDef["audiences"] = ["investor", "investor-plan", "staff"];
 export const INVESTOR_REPORTS: ReportDef[] = [
   {
     reportId: "summary",
-    version: 2,
+    version: 3,
     title: "Executive Financial Summary",
     question: "What does this scenario add up to?",
-    description: "The headline results of the scenario, from member value to capital, with a link into each report.",
-    exhibits: ["summary.headlines"],
+    description: "From commercial opportunity to enterprise value: the scenario's headline metrics, trajectory, unit economics, operating leverage and capital sufficiency, with a link into each report.",
+    // The executive dashboard (task 101) first; the headline table last, as the collapsed Financial Metrics.
+    exhibits: ["summary.kpis", "summary.trajectory", "summary.network", "summary.unit-economics", "summary.operating-leverage", "summary.capital", "summary.headlines"],
     evidence: [],
     methodology:
       "Every figure on this page is taken from the reports that follow, for the same scenario. With a firm mix, the one-firm figures (the fee, the Value Capture Premium and the Firm-MSO's margin) are the mix-weighted average firm; with every firm Medium they are the base terms.",

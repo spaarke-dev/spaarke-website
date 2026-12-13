@@ -36,6 +36,12 @@ const px = (v: number) => Math.round(v * 100) / 100;
 
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
+/** A horizontal reference line at a value of the left axis, labeled (for example zero or a minimum balance). */
+export type ChartReference = { value: number; label: string; tone?: "neutral" | "warning" };
+
+/** A vertical marker at one period, labeled (for example the first month below zero). */
+export type ChartMarker = { index: number; label: string };
+
 export type SvgChartProps = {
   /** The accessible name: what the chart shows. */
   label: string;
@@ -45,6 +51,12 @@ export type SvgChartProps = {
   unit: Unit;
   /** Card size: shorter, fewer ticks, no legend. */
   compact?: boolean;
+  /** Labeled horizontal reference lines on the left axis; the axis range includes them. */
+  references?: ChartReference[];
+  /** Labeled vertical markers at a period index. */
+  markers?: ChartMarker[];
+  /** A longer text description for assistive technology (an SVG `desc`). */
+  description?: string;
 };
 
 /** Where a plot sits inside a standalone SVG (exports): its box in the parent's coordinates. */
@@ -55,7 +67,7 @@ export type PlotPlacement = { x: number; y: number; width: number; height: numbe
  * puts it in a figure with a legend; the static export (`ExhibitSvg`) nests it
  * in a slide-sized SVG at `placement`.
  */
-export function SvgPlot({ label, periods, series, unit, compact = false, placement }: SvgChartProps & { placement?: PlotPlacement }) {
+export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, placement }: SvgChartProps & { placement?: PlotPlacement }) {
   const W = compact ? 360 : 720;
   const H = compact ? 140 : 280;
   const L = compact ? 44 : 60;
@@ -66,7 +78,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
   const B = compact ? 24 : 30;
   const font = compact ? 10 : 11;
 
-  const all = series.filter((s) => !onRight(s)).flatMap((s) => s.values).filter(finite);
+  const all = [...series.filter((s) => !onRight(s)).flatMap((s) => s.values), ...references.map((r) => r.value)].filter(finite);
   const t = ticks(Math.min(0, ...all), Math.max(1, ...all));
   const lo = t[0];
   const hi = t[t.length - 1];
@@ -116,6 +128,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
       className="block h-auto w-full"
       xmlns="http://www.w3.org/2000/svg"
     >
+      {description ? <desc>{description}</desc> : null}
       {shownTicks.map((v) => (
         <g key={v}>
           <line
@@ -182,12 +195,38 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
             )}
         </g>
       ))}
+      {references.filter((ref) => finite(ref.value)).map((ref) => (
+        <g key={`ref-${ref.label}`} data-reference={ref.label}>
+          <line
+            x1={L}
+            x2={W - R}
+            y1={y(ref.value)}
+            y2={y(ref.value)}
+            stroke={ref.tone === "warning" ? "#b45309" : "rgba(10,10,10,0.6)"}
+            strokeWidth={1.5}
+            strokeDasharray={ref.tone === "warning" ? "6 4" : undefined}
+          />
+          <text x={W - R - 4} y={y(ref.value) - 4} textAnchor="end" fontSize={font} fill={ref.tone === "warning" ? "#92400e" : "#3a3a3a"}>
+            {ref.label}
+          </text>
+        </g>
+      ))}
+      {markers
+        .filter((m) => Number.isInteger(m.index) && m.index >= 0 && m.index < n)
+        .map((m) => (
+          <g key={`marker-${m.index}`} data-marker={m.label}>
+            <line x1={cx(m.index)} x2={cx(m.index)} y1={T} y2={H - B} stroke="#8b2525" strokeWidth={1.5} strokeDasharray="3 3" />
+            <text x={cx(m.index) + 4} y={T + font} textAnchor={cx(m.index) > W * 0.7 ? "end" : "start"} dx={cx(m.index) > W * 0.7 ? -8 : 0} fontSize={font} fill="#8b2525">
+              {m.label}
+            </text>
+          </g>
+        ))}
     </svg>
   );
 }
 
 /** The chart in a figure, with a legend when it shows two or more series. */
-export function SvgChart({ label, periods, series, unit, compact = false }: SvgChartProps) {
+export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description }: SvgChartProps) {
   return (
     <figure className="m-0">
       {!compact && series.length > 1 && (
@@ -203,7 +242,7 @@ export function SvgChart({ label, periods, series, unit, compact = false }: SvgC
           ))}
         </ul>
       )}
-      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} />
+      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} references={references} markers={markers} description={description} />
     </figure>
   );
 }

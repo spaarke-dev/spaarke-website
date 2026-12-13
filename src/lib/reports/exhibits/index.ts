@@ -19,6 +19,7 @@ import { capitalMonthlyCash } from "./capital-monthly-cash";
 import { capitalFundingSummary } from "./capital-funding-summary";
 import { capitalTornado } from "./capital-tornado";
 import { summaryHeadlines } from "./summary";
+import { summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryOperatingLeverage, summaryCapital } from "./summary-dashboard";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
@@ -50,4 +51,11 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   msoReleasedHoursV1,
   scaleLaunchFeasibilityV1,
   scaleTopDown,
+  // R0 executive dashboard (task 101): compact exhibits over the same engine outputs.
+  summaryKpis,
+  summaryTrajectory,
+  summaryNetwork,
+  summaryUnitEconomics,
+  summaryOperatingLeverage,
+  summaryCapital,
 ];

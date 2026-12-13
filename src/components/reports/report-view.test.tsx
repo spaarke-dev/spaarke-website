@@ -25,6 +25,12 @@ const render = (reportId: string, inputs: InvestorV5Inputs, extra: Partial<Repor
 /** What a report shows for a result: each exhibit's conclusion, metric values and table cells. */
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
+  // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
+  // task 101, mounted by the integrator): its metric values, and the first exhibit's conclusion line.
+  if (reportId === "summary") {
+    const read = readExhibit(exhibitById("summary.headlines")!, r);
+    return [exhibitById(reportById(reportId)!.exhibits[0])!.conclusion(r), ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
+  }
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
