@@ -92,9 +92,9 @@ function Assumptions({
 }
 
 /**
- * R0 as one table (Ralph's UAT, 2026-12-13): each headline measure, the
- * report it comes from as a link into that report, and its value in a small
- * rounded cell. The values are the reports' own metrics (SUMMARY_HEADLINES),
+ * R0 as one table (Ralph's UAT, 2026-12-13): each headline measure, its
+ * value in a small rounded cell, and the report it comes from as a link into
+ * that report (last column). The values are the reports' own metrics (SUMMARY_HEADLINES),
  * so each equals the figure in its report.
  */
 function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (id: string) => void; identity: ExhibitIdentity }) {
@@ -109,8 +109,8 @@ function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (i
           <thead>
             <tr className="text-fg-mid text-[13px]">
               <th scope="col" className="py-1 pr-4 font-medium">Measure</th>
-              <th scope="col" className="py-1 pr-4 font-medium">Report</th>
-              <th scope="col" className="py-1 text-right font-medium">Value</th>
+              <th scope="col" className="py-1 pr-4 text-right font-medium">Value</th>
+              <th scope="col" className="py-1 pl-2 font-medium">Report</th>
             </tr>
           </thead>
           <tbody>
@@ -126,7 +126,12 @@ function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (i
                   <th scope="row" className="text-fg py-1 pr-4 align-middle font-normal">
                     {h.metric.label}
                   </th>
-                  <td className="py-1 pr-4 align-middle">
+                  <td className="py-1 pr-4 text-right align-middle">
+                    <span className="border-line inline-block min-w-[7.5rem] rounded-xl border bg-[#f6f6f4] px-3 py-1.5 text-[16px] font-semibold tabular-nums">
+                      {v === null ? (h.metric.empty ?? NOT_AVAILABLE) : h.metric.format(v)}
+                    </span>
+                  </td>
+                  <td className="py-1 pl-2 align-middle">
                     <a
                       href={labLinkSearch("", h.reportId) || "?"}
                       onClick={go}
@@ -135,11 +140,6 @@ function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (i
                     >
                       {h.reportTitle}
                     </a>
-                  </td>
-                  <td className="py-1 text-right align-middle">
-                    <span className="border-line inline-block min-w-[7.5rem] rounded-xl border bg-[#f6f6f4] px-3 py-1.5 text-[16px] font-semibold tabular-nums">
-                      {v === null ? (h.metric.empty ?? NOT_AVAILABLE) : h.metric.format(v)}
-                    </span>
                   </td>
                 </tr>
               );

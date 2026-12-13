@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { usePathname } from "next/navigation";
 import { AiIcon } from "@/components/AiIcon";
 import { SpaarkeMark } from "@/components/SpaarkeMark";
 import { AI_DOCK_ID } from "@/components/engagement/ai-dock";
@@ -77,18 +78,28 @@ function subscribeXl(onChange: () => void) {
   return () => mq.removeEventListener("change", onChange);
 }
 
+/**
+ * The Scenario Lab keeps its own fold, and starts folded (Ralph's UAT,
+ * 2026-12-13): the lab needs the width. Opening the pane there is remembered
+ * for the lab; the other views keep the workspace's fold, open by default.
+ */
+const LAB_PATH = /^\/investor\/lab(\/|$)/;
+const onLab = () => LAB_PATH.test(window.location.pathname);
+const storeKey = () => (onLab() ? `${STORE}-lab` : STORE);
+
 /** Whether the visitor folded the pane, kept in this browser. */
 function readFolded(): boolean {
   try {
-    return window.localStorage.getItem(STORE) === "collapsed";
+    const v = window.localStorage.getItem(storeKey());
+    return v === null ? onLab() : v === "collapsed";
   } catch {
-    return false; // Storage blocked: the pane starts open.
+    return onLab(); // Storage blocked: the pane starts open, except in the lab.
   }
 }
 
 function writeFolded(v: boolean) {
   try {
-    window.localStorage.setItem(STORE, v ? "collapsed" : "open");
+    window.localStorage.setItem(storeKey(), v ? "collapsed" : "open");
   } catch {
     // Storage blocked: the event below still updates this visit.
   }
@@ -116,6 +127,8 @@ function subscribeFolded(onChange: () => void) {
  */
 export function AiPane({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
+  // Read on every route change: the lab keeps its own fold (readFolded).
+  usePathname();
   const collapsed = useSyncExternalStore(subscribeFolded, readFolded, () => false);
   const [phoneOpen, setPhoneOpen] = useState(false);
 
