@@ -243,7 +243,7 @@ export function InvestorLab(props: InvestorLabProps) {
       ) : (
       <>
       {menus && !readOnly && (
-        <div role="toolbar" aria-label="Scenario actions" className="mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+        <div role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
           {ed.walkthrough && (
             <button
               type="button"

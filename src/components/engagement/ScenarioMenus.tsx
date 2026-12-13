@@ -308,10 +308,10 @@ export function ScenarioMenus({
 
   return (
     <div className={compact ? "contents print:hidden" : "flex items-center gap-2 print:hidden"}>
-      <div ref={presetsWrap} className="relative">
+      <div ref={presetsWrap} className={compact ? "sm:relative" : "relative"}>
         <MenuButton label="Presets" compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
-          <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0" : "right-0"} w-[min(22rem,calc(100vw-2rem))]`}>
+          <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
             <h3 className={heading}>Spaarke&rsquo;s presets</h3>
             <ul className="mt-1">{cases.map((c) => item(`case-${c.key}`, c.name, c.inputs, null))}</ul>
 
@@ -405,10 +405,10 @@ export function ScenarioMenus({
         )}
       </div>
 
-      <div ref={saveWrap} className="relative">
+      <div ref={saveWrap} className={compact ? "sm:relative" : "relative"}>
         <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (
-          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0" : "right-0"} w-[min(24rem,calc(100vw-2rem))]`}>
+          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
