@@ -449,7 +449,8 @@ export function InvestorLabWorkspace({
     setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
     change(withGrowth(step.inputs as unknown as Values, growth));
   };
-  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id, growthOf(value));
+  // With a segment its growth stays; without one (the pitch deck basis) the options' own launches apply.
+  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id, activeSegment ? growthOf(value) : null);
   const answerAxis = (choice: "keep" | "replace" | "cancel") => {
     const p = pendingAxis;
     setPendingAxis(null);
@@ -519,13 +520,13 @@ export function InvestorLabWorkspace({
         key: o.id,
         label: o.label,
         on: selection.profile === o.id,
-        figures: () => figuresOf(previewAxis("profile", o.id, growthOf(value))),
+        figures: () => figuresOf(previewAxis("profile", o.id, null)),
         pick: () => chooseAxis("profile", o.id),
       })),
     });
   }
   if (axisSet) {
-    const firms = (n: number) => `${n} Firm-MSOs by Year 5`;
+    const firms = (n: number) => `${n} Firm-MSOs launched by Year 5`;
     chips.push({
       name: "Method",
       value: methodLabel(value.launchDriver ?? 0),
