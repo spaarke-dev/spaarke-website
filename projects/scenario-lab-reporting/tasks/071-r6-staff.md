@@ -1,7 +1,7 @@
 # Task 071: R6 exhibits in the staff preview
 
 **Phase:** 7, R6 staff-only
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 070, 035
 **Tags:** react

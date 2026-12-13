@@ -8,6 +8,8 @@ import { versionLabel } from "@/lib/scenario/versions";
 import type { Variant } from "@/lib/reports/types";
 import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
 import { PREVIEW_EXHIBIT } from "@/components/reports/preview-exhibit";
+import { investmentSource, staffReportExhibits } from "@/lib/reports/staff-exhibits";
+import { SYNTHETIC_STAFF_INVESTMENT, syntheticDownside } from "@/lib/reports/r6/fixture";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +23,20 @@ const VARIANTS: { variant: Variant; title: string; use: string }[] = [
   { variant: "performance", title: "Performance", use: "Approved baseline against actuals, a later phase." },
 ];
 
+/** The R6 variants shown here: exhibit (Print Analysis) and detailed. */
+const R6_VARIANTS: { variant: Variant; title: string }[] = [
+  { variant: "exhibit", title: "Exhibit" },
+  { variant: "detailed", title: "Detailed" },
+];
+
 /**
  * Staff preview of the report renderers (BP-03 task 006): one synthetic
  * exhibit, calculated from the synthetic test fixture, in every variant.
  * Admins with the investor role only; anyone else gets a 404.
+ *
+ * Below it, the staff-only R6 exhibits (task 071, decision M6), from the
+ * synthetic staff investment fixture over the synthetic scenario and a weaker
+ * downside run. Investors never reach this page or the staff registry.
  */
 export default async function ReportPreviewPage() {
   const access = await requireAdmin("/admin/reports/preview");
@@ -32,9 +44,12 @@ export default async function ReportPreviewPage() {
   if (!canSeeInvestor(access.principal)) notFound();
 
   const result = calculate(syntheticV5);
+  const r6 = investmentSource(SYNTHETIC_STAFF_INVESTMENT, { outputs: result }, { outputs: calculate(syntheticDownside(syntheticV5)) });
+  const r6Exhibits = staffReportExhibits("investment-value");
+  const asOf = new Date().toISOString().slice(0, 10);
   const identity = exhibitIdentity(PREVIEW_EXHIBIT, {
     scenarioLabel: "Synthetic test scenario",
-    asOf: new Date().toISOString().slice(0, 10),
+    asOf,
     versionLine: versionLabel(INVESTOR_V5_ENGINE_VERSION),
   });
 
@@ -79,6 +94,33 @@ export default async function ReportPreviewPage() {
           </div>
         </section>
       ))}
+      <section aria-labelledby="r6-staff" className="border-line space-y-6 border-t pt-8" data-r6-staff="">
+        <div>
+          <h2 id="r6-staff" className="text-lg font-semibold">
+            R6 Enterprise &amp; Investment Value (staff only)
+          </h2>
+          <p className="mt-1 max-w-3xl text-sm text-fg-mid">
+            Staff only until the terms are approved and counsel reviews the return illustrations (decision M6). Synthetic investment inputs over
+            the synthetic scenario and a weaker downside run; the figures are not Spaarke&apos;s assumptions or the terms of any instrument.
+          </p>
+        </div>
+        {r6Exhibits.flatMap((e) =>
+          R6_VARIANTS.filter((v) => e.variants.includes(v.variant)).map((v) => (
+            <div key={`${e.exhibitId}-${v.variant}`} className="space-y-2">
+              <h3 className="text-base font-semibold">
+                {e.title}: {v.title}
+              </h3>
+              <ExhibitView
+                exhibit={e}
+                result={r6}
+                variant={v.variant}
+                headingLevel={4}
+                identity={exhibitIdentity(e, { scenarioLabel: "Synthetic test scenario, staff investment fixture", asOf, versionLine: versionLabel(INVESTOR_V5_ENGINE_VERSION) })}
+              />
+            </div>
+          )),
+        )}
+      </section>
     </article>
   );
 }
