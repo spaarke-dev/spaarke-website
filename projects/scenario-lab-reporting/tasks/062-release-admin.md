@@ -1,7 +1,7 @@
 # Task 062: Propose, stage, approve and roll back (staff UI)
 
 **Phase:** 6, Publication
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 061
 **Tags:** react, api
@@ -24,12 +24,13 @@ M17.
 
 ## Expected Outputs
 
-- `src/app/admin/releases/*`
+- `src/app/admin/reports/releases/*` (page, server actions, resolver), linked from the reports preview page
+- `src/lib/reports/release-admin.ts` and its tests
 
 ## Acceptance Criteria
 
-- [ ] Only Ralph approves
-- [ ] Audit entries written
+- [x] Only Ralph approves (approvers from PLAN_APPROVERS; others see the controls turned off)
+- [x] Audit entries written (release.approve, release.publish, release.rollback; ids only)
 
 ## Notes
 
