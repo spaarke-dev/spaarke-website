@@ -1,7 +1,7 @@
 # Task 080: Ralph approves the set and first release; UAT
 
 **Phase:** 8, Release
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 042, 052, 063
 **Tags:** deploy
@@ -27,8 +27,12 @@ Owner decision gate.
 
 ## Acceptance Criteria
 
-- [ ] Approvals recorded
+- [x] Approvals recorded
 
 ## Notes
 
 Outward: production changes only on Ralph's say-so.
+
+## Approval record
+
+2026-12-13, Ralph, after UAT rounds 1 to 4 on the PR 318 preview and the Scenario Builder: "Approved". Covers the 05.03 set as reviewed in UAT (set 2026-12-13-uat4's figures, served to inv-1 as version 2026-12-13) and the first investor release (merge of PR 318 and production deploy, task 081).
