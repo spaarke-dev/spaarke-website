@@ -22,6 +22,7 @@ import {
   ViewTitleMenu,
   type LabStatus,
   type PdfChoice,
+  type PrintAnalysisChoice,
   type PrintPage,
 } from "../chrome";
 import { InvestorResults, type InvestorReference } from "./Results";
@@ -144,6 +145,12 @@ export type InvestorLabProps = EditionProps & {
     /** Offer the investment case in the Wizard (only once R6 is released, decision M10). */
     showInvestment?: boolean;
   };
+  /**
+   * v5: Print Analysis (BP-03 task 050), offered in the PDF menu beside its
+   * existing choices. The host stores the scenario as a snapshot and opens
+   * the analysis built from it (task 051).
+   */
+  printAnalysis?: PrintAnalysisChoice;
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
@@ -170,6 +177,7 @@ export function InvestorLab(props: InvestorLabProps) {
   beforeViews,
   released,
   axes,
+  printAnalysis,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -415,7 +423,13 @@ export function InvestorLab(props: InvestorLabProps) {
             resetLabel={investorCopy.resetVisible}
           />
           <div className="grid min-w-0 gap-2">
-            <ReportFrame title={builtIn.title} version={ed.version} notes={notes} pages={error ? undefined : pdfPages}>
+            <ReportFrame
+              title={builtIn.title}
+              version={ed.version}
+              notes={notes}
+              pages={error ? undefined : pdfPages}
+              analysis={!error && !readOnly && props.edition === "v5" ? printAnalysis : undefined}
+            >
               {error ? <ErrorAlert message={error} hint={investorCopy.invalid} /> : results(builtIn.id)}
             </ReportFrame>
           </div>

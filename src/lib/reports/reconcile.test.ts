@@ -1,15 +1,16 @@
 /**
  * Cross-surface reconciliation (BP-03 task 015, contract L6, milestone M1).
  *
- * One exhibit, five surfaces: the lab's network model (and its print pack,
+ * One exhibit, six surfaces: the lab's network model (and its print pack,
  * which prints the same view), Our Pitch, the Business Plan, the plan's print
- * report and the static export. Each surface builds its result its own way;
+ * report, the static export and Print Analysis from a stored snapshot (task
+ * 052; every exhibit and mode in components/reports/print-analysis.test.tsx). Each surface builds its result its own way;
  * this suite checks they carry the same metric ids, values, periods, units and
  * series for the same inputs.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, network } from "@/lib/scenario/investor-v5";
+import { calculate, INVESTOR_V5_ENGINE_VERSION, network } from "@/lib/scenario/investor-v5";
 import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fixtures";
 import type { AssumptionSet } from "@/lib/scenario/assumption-sets";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -22,6 +23,9 @@ import { buildExhibitExport } from "@/components/reports/export";
 import { exhibitIdentity } from "@/components/reports/ExhibitView";
 import { networkAnnualRevenue as exhibit } from "./exhibits/network-annual-revenue";
 import type { NetworkAnnualSource } from "./exhibits/network-annual-revenue";
+import { makeSnapshot } from "./snapshot";
+import { openPrintSnapshot } from "./print-snapshot";
+import { printPlan, PRINT_MODES } from "./print-plan";
 
 type Carried = { metrics: { id: string; unit: string; value: number | null }[]; series: { id: string; unit: string; values: (number | null)[] }[]; periods: string[]; conclusion: string };
 
@@ -47,7 +51,7 @@ function same(name: string, got: Carried, want: Carried) {
 }
 
 for (const [label, inputs] of [["synthetic", syntheticV5], ["catalog", syntheticV5Catalogue]] as const) {
-  test(`network.annual-revenue reconciles on five surfaces (${label} inputs)`, () => {
+  test(`network.annual-revenue reconciles on six surfaces (${label} inputs)`, () => {
     const set = { engine: "investor-v5", engineVersion: "investor-v5", version: "test", status: "reconciled", inputs } as unknown as AssumptionSet<InvestorV5Inputs>;
     const engine = calculate(inputs);
     const reference = carried(engine);
@@ -77,5 +81,13 @@ for (const [label, inputs] of [["synthetic", syntheticV5], ["catalog", synthetic
       },
       reference,
     );
+
+    // 6. Print Analysis: a stored print snapshot, as written and read back, verified and reopened; printed in Standard and Detailed.
+    const stored = JSON.parse(JSON.stringify(makeSnapshot({ engine: "investor-v5", engineVersion: INVESTOR_V5_ENGINE_VERSION, inputs, outputs: engine })));
+    const opened = openPrintSnapshot(stored);
+    assert.ok(opened.ok, "the stored print verifies");
+    same("print analysis", carried(opened.result), reference);
+    for (const mode of PRINT_MODES.filter((m) => m !== "executive"))
+      assert.ok(printPlan(mode, "investor").some((e) => e.kind === "exhibit" && e.exhibitId === exhibit.exhibitId), `${mode} prints ${exhibit.exhibitId}`);
   });
 }

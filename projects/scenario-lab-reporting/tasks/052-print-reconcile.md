@@ -1,7 +1,7 @@
 # Task 052: Print reconciliation tests
 
 **Phase:** 5, Print Analysis
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 051
 **Tags:** testing
@@ -26,7 +26,7 @@ Milestone M5.
 
 ## Acceptance Criteria
 
-- [ ] Suite passes
+- [x] Suite passes
 
 ## Notes
 

@@ -1,7 +1,7 @@
 # Task 051: Stored print snapshots
 
 **Phase:** 5, Print Analysis
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 050, 002
 **Tags:** storage
@@ -27,7 +27,7 @@ FR-17.
 
 ## Acceptance Criteria
 
-- [ ] A reprint is identical
+- [x] A reprint is identical
 
 ## Notes
 

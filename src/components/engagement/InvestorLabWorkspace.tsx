@@ -35,6 +35,7 @@ import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/r
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { Snapshot } from "@/lib/scenario/types";
+import type { PrintMode } from "@/lib/reports/print-modes";
 
 /**
  * The Scenario Lab in the investor workspace (Engagement Method FR-27, FR-12).
@@ -59,6 +60,10 @@ import type { Snapshot } from "@/lib/scenario/types";
  * The report screens (BP-03 task 035, v5): ReportView renders the selected
  * report's exhibits from the working copy, with its assumptions editable in
  * place; R0's links select a report the same way the report selector does.
+ *
+ * Print Analysis (BP-03 tasks 050, 051, v5): the PDF menu's "Print analysis"
+ * stores the scenario as a snapshot through the print route, then opens the
+ * print page for that snapshot id in a new tab, where it prints.
  */
 
 /** Assumptions by key: both editions' inputs, read and written by key. */
@@ -184,6 +189,8 @@ export function InvestorLabWorkspace({
   const [pendingName, setPendingName] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const [shareNote, setShareNote] = useState("");
+  const [printing, setPrinting] = useState(false);
+  const [printNote, setPrintNote] = useState("");
   // The assistant's change, applied but not saved: what to go back to on Discard.
   const [review, setReview] = useState<Values | null>(null);
   const [heldNote, setHeldNote] = useState(heldMissing ? "That change from the assistant has expired. Ask again to model it." : "");
@@ -359,6 +366,37 @@ export function InvestorLabWorkspace({
     }
   };
 
+  /** Stores the scenario as a print snapshot, then opens its analysis to print (tasks 050, 051). */
+  const printAnalysis = async (mode: PrintMode) => {
+    // The tab opens inside the click, as browsers require; it goes to the stored print once it exists.
+    const tab = window.open("", "_blank");
+    setPrinting(true);
+    setPrintNote("");
+    try {
+      const res = await fetch(`${API}/print`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ engine, inputs: value, mode, ...(axisSet ? { selection: selectionRef.current } : {}) }),
+      });
+      const body = await readJson(res);
+      const snap = body.snapshot as { id?: unknown; url?: unknown } | undefined;
+      if (res.ok && snap && typeof snap.url === "string" && typeof snap.id === "string") {
+        const url = `${snap.url}&print=1`;
+        if (tab) tab.location.href = url;
+        else window.location.assign(url);
+        setPrintNote(`Stored as snapshot ${snap.id}. The analysis opens in a new tab, ready to print or save as PDF.`);
+      } else {
+        tab?.close();
+        setPrintNote(typeof body.error === "string" ? body.error : "That analysis was not stored. Please try again.");
+      }
+    } catch {
+      tab?.close();
+      setPrintNote("That analysis was not stored. Check your connection.");
+    } finally {
+      setPrinting(false);
+    }
+  };
+
   /**
    * Opens a preset or saved scenario. A preset changes only some assumptions
    * (the presets move launches, margins, budgets and funding), so when the
@@ -526,6 +564,7 @@ export function InvestorLabWorkspace({
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}
+        printAnalysis={edition === "v5" ? { onPrint: (mode) => void printAnalysis(mode), busy: printing } : undefined}
         status={status}
         disclosure={disclosure}
         presetPills={false}
@@ -652,6 +691,11 @@ export function InvestorLabWorkspace({
       {!pending && shareNote && (
         <p role="status" className="text-fg-mid text-[14px]">
           {shareNote}
+        </p>
+      )}
+      {printNote && (
+        <p role="status" className="text-fg-mid text-[14px] print:hidden">
+          {printNote}
         </p>
       )}
 

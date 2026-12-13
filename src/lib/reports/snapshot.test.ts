@@ -101,7 +101,22 @@ test("store: shared snapshot rows are write-once, so a fork cannot overwrite its
   assert.match(share, /rowKey: `snap:\$\{id\}`/);
   assert.match(share, /await t\.createEntity\(entity\)/);
   assert.doesNotMatch(share, /updateEntity|upsertEntity|deleteEntity/);
-  assert.equal((src.match(/`snap:\$\{/g) ?? []).length, 1, "only shareScenario builds a snap: row key");
+  // Only shareScenario writes a snap: row; the one reader (a stored print, task 051) only gets it.
+  assert.equal((src.match(/`snap:\$\{/g) ?? []).length, 2, "shareScenario writes a snap: row key and getPrintSnapshot reads one");
+  const read = src.slice(src.indexOf("export async function getPrintSnapshot"), src.indexOf("export async function requestedEngine"));
+  assert.match(read, /t\.getEntity/);
+  assert.doesNotMatch(read, /createEntity|updateEntity|upsertEntity|deleteEntity/);
   assert.match(share, /lifecycle: "exploratory"/);
   assert.match(share, /parentId: null/);
+  assert.match(share, /makeSnapshot\(/);
+});
+
+test("store: a printed analysis is its author's own and never listed as shared (task 051)", () => {
+  const src = readFileSync(join(process.cwd(), "src/lib/scenario/store.ts"), "utf8");
+  const list = src.slice(src.indexOf("export async function listShared"), src.indexOf("// ----- Printed analyses"));
+  assert.match(list, /row\.kind === "print"\) continue/);
+  const read = src.slice(src.indexOf("export async function getPrintSnapshot"), src.indexOf("export async function requestedEngine"));
+  assert.match(read, /partition\(owner\)/, "read inside the participant's own engagement");
+  assert.match(read, /row\.authorId !== owner\.contactId/, "and only the author's own print");
+  assert.match(read, /row\.kind !== "print"/);
 });
