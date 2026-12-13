@@ -174,7 +174,7 @@ test("only staff routes import the staff registry or the R6 exhibit modules", ()
   const importers = walk(src)
     .filter((f) => importsR6.test(readFileSync(f, "utf8")))
     .map((f) => relative(src, f).replace(/\\/g, "/"));
-  const allowed = (f: string) => f.startsWith("app/admin/") || f.startsWith("app/api/admin/") || f === "lib/reports/staff-exhibits.ts" || f.startsWith("lib/reports/r6/");
+  const allowed = (f: string) => f.startsWith("app/admin/") || f.startsWith("app/api/admin/") || f === "lib/reports/staff-exhibits.ts" || f === "lib/reports/data-tables/staff.ts" || f.startsWith("lib/reports/r6/");
   assert.ok(importers.includes("app/admin/reports/preview/page.tsx"), importers.join("\n"));
   assert.deepEqual(importers.filter((f) => !allowed(f)), [], "non-staff importers of the R6 modules");
   // The guard would see an import.
