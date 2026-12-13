@@ -1,7 +1,7 @@
 # Task 001: Report, exhibit and metric registry types
 
 **Phase:** 0, Library foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** none
 **Tags:** typescript, testing

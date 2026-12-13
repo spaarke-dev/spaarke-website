@@ -2,7 +2,7 @@
 
 | ID | Task | Phase | Est. (h) | Depends on | Status |
 |---|---|---|---|---|---|
-| [001](001-report-registry-types.md) | Report, exhibit and metric registry types | 0 Library foundations | 3 | none | not-started |
+| [001](001-report-registry-types.md) | Report, exhibit and metric registry types | 0 Library foundations | 3 | none | completed |
 | [002](002-snapshot-shape.md) | Snapshot shape with lineage and lifecycle | 0 Library foundations | 4 | 001 | not-started |
 | [003](003-audience-policy.md) | Server-side audience policy | 0 Library foundations | 3 | 001 | not-started |
 | [004](004-parameter-catalog-axes.md) | Parameter catalog and axis lists in the set format | 0 Library foundations | 4 | 001 | not-started |
