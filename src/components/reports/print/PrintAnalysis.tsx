@@ -8,24 +8,32 @@ import {
   INVESTMENT_REPORT_ID,
   printPlan,
   resolvePrintExhibit,
+  resolvePrintTable,
   PRINT_MODE_LABELS,
   PRINT_TITLE,
   type PrintEntry,
-  type PrintExhibitEntry,
   type PrintMode,
   type PrintPin,
+  type PrintTablePin,
   type PrintViewer,
 } from "@/lib/reports/print-plan";
-import type { ExhibitDef } from "@/lib/reports/types";
+import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import { allInvestorFieldsV5 } from "@/components/scenario/investor/views-v5";
 import { ExhibitView, exhibitIdentity, RENDERER_VERSION } from "../ExhibitView";
+import { SummaryDashboard } from "../SummaryDashboard";
+import { PrintDataTable } from "./PrintDataTable";
 
 /**
  * Print Analysis (BP-03 task 050): "Spaarke Investment Economics: Scenario
  * Analysis" in the Executive, Standard or Detailed mode, composed from the
  * registry's exhibits for one engine result (print-plan.ts decides which).
  *
- * Every figure comes from the exhibits' own selections through ExhibitView;
+ * The four levels of the drill-down (task 105): the R0 executive dashboard
+ * (SummaryDashboard in its static print form), the reports' exhibits, their
+ * registered data tables (PrintDataTable), and the assumptions, methodology,
+ * dependencies and qualifications.
+ *
+ * Every figure comes from the exhibits' and tables' own selections;
  * this module formats an assumption's value for the register and computes
  * nothing else (NFR-01). No hooks, no browser APIs, no client directive: it
  * renders on the server and in `react-dom/server`, so the stored print and
@@ -39,6 +47,8 @@ import { ExhibitView, exhibitIdentity, RENDERER_VERSION } from "../ExhibitView";
 type R = InvestorV5Outputs;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyExhibit = ExhibitDef<any>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyTable = DataTableDef<any>;
 
 export type PrintSelection = { axis: string; label: string };
 
@@ -60,6 +70,8 @@ export type PrintAnalysisProps = {
   snapshotId?: string;
   /** The stored print's exhibits and versions, so a reprint renders what was printed. */
   pins?: readonly PrintPin[];
+  /** The stored print's data tables and versions (absent on prints stored before task 105, which reprint without tables). */
+  tablePins?: readonly PrintTablePin[];
   /**
    * Staff-only R6 hook (decision M6): the staff registry's exhibits and their
    * results by engine id, built by a staff route (app/admin/reports/print/staff-print.ts).
@@ -69,7 +81,7 @@ export type PrintAnalysisProps = {
   staff?: StaffPrint;
 };
 
-export type StaffPrint = { exhibits: readonly AnyExhibit[]; results: Record<string, unknown> };
+export type StaffPrint = { exhibits: readonly AnyExhibit[]; results: Record<string, unknown>; tables?: readonly AnyTable[] };
 
 const ACCENT = "#3d63c4";
 
@@ -83,7 +95,7 @@ export function identityLine(p: Pick<PrintAnalysisProps, "scenarioLabel" | "vers
   return [`Scenario: ${p.scenarioLabel}`, p.versionLine, p.snapshotId ? `Snapshot ${p.snapshotId}` : "Not stored (preview)", `As of ${p.asOf}`].join(" · ");
 }
 
-function resultFor(e: AnyExhibit, result: R, staff: StaffPrint | undefined): unknown | null {
+function resultFor(e: { engine: string }, result: R, staff: StaffPrint | undefined): unknown | null {
   if (e.engine === "investor-v5") return result;
   return staff?.results[e.engine] ?? null;
 }
@@ -170,18 +182,25 @@ function entryHeading(e: PrintEntry): string {
   switch (e.kind) {
     case "cover":
       return PRINT_TITLE;
+    case "dashboard":
+      return DASHBOARD_HEADING;
     case "exhibit":
+    case "table":
       return e.heading;
     case "methodology":
       return "Methodology and disclosures";
     case "assumptions":
       return "Assumptions register";
+    case "dependencies":
+      return "Dependencies and qualifications";
   }
 }
 
+const DASHBOARD_HEADING = "Executive Financial Summary";
+
 /** The reports whose exhibits the print shows, in report order. */
 function printedReports(entries: PrintEntry[]) {
-  const ids = new Set(entries.filter((e): e is PrintExhibitEntry => e.kind === "exhibit").map((e) => e.reportId));
+  const ids = new Set(entries.flatMap((e) => (e.kind === "dashboard" ? ["summary"] : e.kind === "exhibit" || e.kind === "table" ? [e.reportId] : [])));
   const investor = INVESTOR_REPORTS.filter((r) => ids.has(r.reportId) && r.reportId !== INVESTMENT_REPORT_ID);
   const r6 = ids.has(INVESTMENT_REPORT_ID) ? [reportById(INVESTMENT_REPORT_ID)].filter((r) => r !== null) : [];
   return [...investor, ...r6];
@@ -271,6 +290,54 @@ function Assumptions({ inputs }: { inputs: InvestorV5Inputs }) {
   );
 }
 
+/** Everything the printed exhibits and tables of each report depend on, and their qualifications. */
+export function printDependencies(entries: readonly PrintEntry[], staff?: StaffPrint) {
+  const defsOf = (reportId: string) => {
+    const exhibits = entries.flatMap((e) =>
+      e.kind === "dashboard" && reportId === "summary"
+        ? e.exhibits.map((p) => resolvePrintExhibit(p.exhibitId, p.version))
+        : e.kind === "exhibit" && e.reportId === reportId
+          ? [resolvePrintExhibit(e.exhibitId, e.version, staff?.exhibits)]
+          : [],
+    );
+    const tables = entries.flatMap((e) => (e.kind === "table" && e.reportId === reportId ? [resolvePrintTable(e.tableId, e.version, staff?.tables)] : []));
+    return { exhibits: exhibits.filter((x) => x !== null), tables: tables.filter((x) => x !== null) };
+  };
+  return printedReports([...entries]).map((r) => {
+    const { exhibits, tables } = defsOf(r.reportId);
+    const deps = [...exhibits.map((e) => e.dependsOn), ...tables.map((t) => t.dependsOn)];
+    const parameters = [...new Set(deps.flatMap((d) => d.parameters))].map((id) => FIELDS.get(id)?.label ?? id);
+    const outputs = [...new Set(deps.flatMap((d) => d.outputs))];
+    const qualifications = [...new Set([...exhibits.flatMap((e) => e.qualifications), ...tables.flatMap((t) => t.notes)])];
+    return { reportId: r.reportId, title: r.title, parameters: [...new Set(parameters)], outputs, qualifications };
+  });
+}
+
+function Dependencies({ entries, staff }: { entries: PrintEntry[]; staff?: StaffPrint }) {
+  return (
+    <div className="grid gap-5">
+      {printDependencies(entries, staff).map((d) => (
+        <div key={d.reportId} className="keep" data-dependencies={d.reportId}>
+          <h3 className="text-[16px] font-semibold">{d.title}</h3>
+          <dl className="mt-1 grid grid-cols-[12rem_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px] leading-relaxed">
+            <dt className="text-fg-mid">Assumptions it depends on</dt>
+            <dd className="m-0">{d.parameters.join(", ") || "None"}</dd>
+            <dt className="text-fg-mid">Engine outputs</dt>
+            <dd className="m-0 break-words">{d.outputs.join(", ") || "None"}</dd>
+          </dl>
+          {d.qualifications.length > 0 && (
+            <ul className="text-fg-mid mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed">
+              {d.qualifications.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Page margin boxes: the identity at the bottom left and the page number at the bottom right of every printed page. */
 function MarginBoxes({ identity }: { identity: string }) {
   const css = `@page print-analysis{@bottom-left{content:${cssString(identity)};font:8pt Inter,Arial,sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Inter,Arial,sans-serif;color:#555}}`;
@@ -279,7 +346,7 @@ function MarginBoxes({ identity }: { identity: string }) {
 
 export function PrintAnalysis(p: PrintAnalysisProps) {
   const staff = p.viewer === "staff" ? p.staff : undefined;
-  const entries = printPlan(p.mode, p.viewer, p.pins, staff?.exhibits);
+  const entries = printPlan(p.mode, p.viewer, p.pins, staff?.exhibits, { tablePins: p.tablePins, staffTables: staff?.tables });
   const identity = identityLine(p);
   const base = { scenarioLabel: p.scenarioLabel, asOf: p.asOf, versionLine: p.versionLine, ...(p.snapshotId ? { snapshotId: p.snapshotId } : {}) };
   return (
@@ -295,6 +362,36 @@ export function PrintAnalysis(p: PrintAnalysisProps) {
                 <Methodology entries={entries} />
               </Page>
             );
+          case "dependencies":
+            return (
+              <Page key={entry.key} id={entry.key} heading="Dependencies and qualifications" eyebrow="Appendix" mode={p.mode} identity={identity}>
+                <p className="text-fg-mid text-[14px]">For each report, the assumptions and engine outputs its printed exhibits and tables read, and the qualifications that apply.</p>
+                <Dependencies entries={entries} staff={staff} />
+              </Page>
+            );
+          case "dashboard": {
+            // Block F: staff see the R6 exhibits the host passed; everyone else the labeled "not yet available" panel.
+            const r6 = staff && staff.exhibits.length > 0 ? { exhibits: staff.exhibits, result: staff.results[staff.exhibits[0].engine] } : null;
+            return (
+              <Page key={entry.key} id={entry.key} heading={DASHBOARD_HEADING} eyebrow="Summary" mode={p.mode} identity={identity}>
+                <div data-print-dashboard="" data-print-exhibits={entry.exhibits.map((x) => `${x.exhibitId}@${x.version}`).join(" ")}>
+                  <SummaryDashboard result={p.result} audience={p.viewer === "staff" ? "staff" : "investor"} hrefFor={() => ""} staff={r6} headingLevel={3} identity={base} print />
+                </div>
+              </Page>
+            );
+          }
+          case "table": {
+            const t = resolvePrintTable(entry.tableId, entry.version, staff?.tables);
+            if (!t) return null;
+            const r = resultFor(t, p.result, staff);
+            const id = entry.key.replace(/[^a-z0-9-]/gi, "-");
+            const eyebrow = entry.staffOnly ? "Staff only" : `${entry.section === "main" ? "" : "Data table · "}${reportById(entry.reportId)?.title ?? ""}`;
+            return (
+              <Page key={entry.key} id={id} heading={entry.heading} eyebrow={eyebrow} mode={p.mode} identity={identity}>
+                {r === null ? <p className="text-fg-mid rounded-xl bg-[#f6f6f4] px-3 py-2.5 text-[14px]">The figures for this table are not part of this print.</p> : <PrintDataTable table={t} result={r} />}
+              </Page>
+            );
+          }
           case "assumptions":
             return (
               <Page key={entry.key} id={entry.key} heading="Assumptions register" eyebrow="Appendix" mode={p.mode} identity={identity}>

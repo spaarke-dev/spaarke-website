@@ -6,10 +6,17 @@
  * each prints in; the renderer (components/reports/print) reads every figure
  * from the engine result through the exhibit's own selections.
  *
- *   Executive  cover, the summary, member value, capital and cash (4 pages)
- *   Standard   cover and the eleven analysis pages of the design
+ * The four-level hierarchy (design, "Executive summary and progressive
+ * drill-down", Print and export, task 105):
+ *
+ *   Executive  cover, the R0 executive dashboard, member value (the one
+ *              principal visual the dashboard does not already show)
+ *   Standard   cover, the dashboard, then each report R1 to R5 (R6 for staff)
+ *              with its principal exhibits and one key data table
  *   Detailed   Standard, the supporting exhibits, every printed exhibit's
- *              detailed schedule, the methodology and the assumptions register
+ *              detailed schedule, every data table of the printed reports,
+ *              the methodology, the assumptions register, and the
+ *              dependencies and qualifications
  *
  * Enterprise and Investment Value (R6) is staff-only until its terms are
  * approved and counsel has reviewed it (decision M6). Its exhibits live in
@@ -20,7 +27,8 @@
  */
 import { exhibitById, reportById } from "./registry";
 import { INVESTOR_REPORTS } from "./reports";
-import type { ExhibitDef } from "./types";
+import { DATA_TABLES, dataTablesFor } from "./data-tables";
+import type { DataTableDef, ExhibitDef } from "./types";
 import { isPrintMode, type PrintMode } from "./print-modes";
 
 export { isPrintMode, printAddress, PRINT_MODES, PRINT_MODE_LABELS, PRINT_MODE_NOTES, PRINT_TITLE, type PrintMode } from "./print-modes";
@@ -33,7 +41,24 @@ export const INVESTMENT_REPORT_ID = "investment-value";
 /** An exhibit id and the version a print pinned. */
 export type PrintPin = { exhibitId: string; version: number };
 
+/** A data table id and the version a print pinned. */
+export type PrintTablePin = { tableId: string; version: number };
+
 export type PrintSection = "main" | "supporting" | "schedules";
+export type PrintTableSection = "main" | "tables";
+
+/** The exhibits the R0 executive dashboard composes (task 101), in block order. */
+export const DASHBOARD_EXHIBITS = ["summary.kpis", "summary.trajectory", "summary.network", "summary.unit-economics", "summary.operating-leverage", "summary.capital"] as const;
+
+/** The one key data table each report prints in Standard, after its principal exhibits. */
+export const KEY_TABLES: Readonly<Record<string, string>> = {
+  "member-value": "member.cost-comparison",
+  "mso-profitability": "mso.revenue-cost",
+  "enterprise-scale": "scale.annual-activation",
+  "financial-performance": "finance.annual-pl",
+  "capital-requirements": "capital.funding-summary",
+  "investment-value": "investment.valuation-matrix",
+};
 
 export type PrintEntry =
   | { kind: "cover"; key: "cover" }
@@ -52,22 +77,48 @@ export type PrintEntry =
       /** R6: printed for staff only. */
       staffOnly?: boolean;
     }
+  | { kind: "dashboard"; key: "dashboard"; exhibits: PrintPin[] }
+  | {
+      kind: "table";
+      key: string;
+      tableId: string;
+      version: number;
+      reportId: string;
+      heading: string;
+      section: PrintTableSection;
+      period: "year" | "month" | "point";
+      /** R6: printed for staff only. */
+      staffOnly?: boolean;
+    }
   | { kind: "methodology"; key: "methodology" }
-  | { kind: "assumptions"; key: "assumptions" };
+  | { kind: "assumptions"; key: "assumptions" }
+  | { kind: "dependencies"; key: "dependencies" };
 
 export type PrintExhibitEntry = Extract<PrintEntry, { kind: "exhibit" }>;
+export type PrintTableEntry = Extract<PrintEntry, { kind: "table" }>;
+export type PrintDashboardEntry = Extract<PrintEntry, { kind: "dashboard" }>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyTable = DataTableDef<any>;
+
+/** Options of a print plan: a stored print's table pins, and the staff host's R6 tables. */
+export type PrintPlanOptions = { tablePins?: readonly PrintTablePin[]; staffTables?: readonly AnyTable[] };
 
 type Slot = { exhibitId: string; heading: string; target?: boolean };
 
-const EXECUTIVE: Slot[] = [
-  { exhibitId: "summary.headlines", heading: "Executive Financial Summary" },
-  { exhibitId: "member.fee-bridge", heading: "Member Value" },
-  { exhibitId: "capital.monthly-cash", heading: "Capital and Cash" },
-];
+/**
+ * After the dashboard, Executive prints only what the dashboard does not
+ * already show: its trajectory, unit economics and 60-month cash line replace
+ * the headline table and the monthly cash exhibit, so no chart prints twice.
+ */
+const EXECUTIVE: Slot[] = [{ exhibitId: "member.fee-bridge", heading: "Member Value" }];
 
-/** The design's Standard pages, in order; R6 follows Risk and Sensitivities for staff. */
+/**
+ * The design's Standard report pages, in order, after the dashboard (which
+ * carries the Executive Financial Summary and its headline table); R6
+ * follows Risk and Sensitivities for staff.
+ */
 const STANDARD: Slot[] = [
-  { exhibitId: "summary.headlines", heading: "Executive Financial Summary" },
   { exhibitId: "member.fee-bridge", heading: "Member Value Proposition" },
   { exhibitId: "member.value-capture", heading: "The Capability Dividend" },
   { exhibitId: "mso.unit-economics", heading: "Firm-MSO Unit Economics" },
@@ -135,8 +186,12 @@ function mayPrint(e: AnyExhibit, reportId: string, viewer: PrintViewer, variant:
  * not registered, not offered in the variant, or not for the viewer are left
  * out, never replaced.
  */
-export function printPlan(mode: PrintMode, viewer: PrintViewer, pins: readonly PrintPin[] = [], staffExhibits: readonly AnyExhibit[] = []): PrintEntry[] {
+export function printPlan(mode: PrintMode, viewer: PrintViewer, pins: readonly PrintPin[] = [], staffExhibits: readonly AnyExhibit[] = [], options: PrintPlanOptions = {}): PrintEntry[] {
   const pinMap = new Map(pins.map((p) => [p.exhibitId, p.version]));
+  const tablePins = options.tablePins ?? [];
+  const tablePinMap = new Map(tablePins.map((p) => [p.tableId, p.version]));
+  // A stored print (any pin) reprints exactly what it printed: an older print without table pins prints no tables.
+  const stored = pinMap.size > 0 || tablePinMap.size > 0;
   // Investors never print staff exhibits, whatever a host passes.
   const staffOwn = viewer === "staff" ? staffExhibits : [];
   const resolve = (id: string, pinned: Map<string, number>) => resolvePrintExhibit(id, pinned.get(id), staffOwn);
@@ -166,35 +221,115 @@ export function printPlan(mode: PrintMode, viewer: PrintViewer, pins: readonly P
       ? investmentExhibits(staffOwn).map((e) => ({ exhibitId: e.exhibitId, heading: `Enterprise and Investment Value: ${e.title}` }))
       : [];
 
+  // Level 1: the R0 executive dashboard, whole or not at all.
+  const dashboard: PrintPin[] = [];
+  for (const id of DASHBOARD_EXHIBITS) {
+    if (stored && !pinMap.has(id)) break;
+    const e = resolve(id, pinMap);
+    if (!e || !mayPrint(e, "summary", viewer, "exhibit")) break;
+    dashboard.push({ exhibitId: e.exhibitId, version: e.version });
+  }
+  if (dashboard.length === DASHBOARD_EXHIBITS.length) out.push({ kind: "dashboard", key: "dashboard", exhibits: dashboard });
+
+  // Level 3: data tables. Investors get the investor tables their audience may see; staff also the R6 tables the host passes.
+  const audience = viewer === "staff" ? "staff" : "investor";
+  const staffTables = viewer === "staff" ? (options.staffTables ?? []).filter((t) => t.reportId === INVESTMENT_REPORT_ID && t.audiences.includes("staff")) : [];
+  const tablesOf = (reportId: string): AnyTable[] => (reportId === INVESTMENT_REPORT_ID ? [...staffTables] : dataTablesFor(reportId, audience));
+  const addTable = (t: AnyTable, section: PrintTableSection) => {
+    if (stored && tablePinMap.get(t.tableId) !== t.version) return;
+    if (out.some((e) => e.kind === "table" && e.tableId === t.tableId)) return;
+    out.push({
+      kind: "table",
+      key: `${section}:${t.tableId}`,
+      tableId: t.tableId,
+      version: t.version,
+      reportId: t.reportId,
+      heading: section === "main" ? `Data: ${t.title}` : t.title,
+      section,
+      period: t.period,
+      ...(t.reportId === INVESTMENT_REPORT_ID ? { staffOnly: true } : {}),
+    });
+  };
+
   if (mode === "executive") {
     for (const s of EXECUTIVE) add(s, "main", "exhibit");
     return out;
   }
-  for (const s of STANDARD) add(s, "main", "exhibit");
-  for (const s of r6) add(s, "main", "exhibit", true);
+  // Level 2: each report's principal exhibits, then its key table.
+  const slots: { slot: Slot; staffOnly: boolean }[] = [...STANDARD.map((slot) => ({ slot, staffOnly: false })), ...r6.map((slot) => ({ slot, staffOnly: true }))];
+  slots.forEach(({ slot, staffOnly }, i) => {
+    add(slot, "main", "exhibit", staffOnly);
+    const reportId = reportOfExhibit(slot.exhibitId);
+    const next = slots[i + 1] ? reportOfExhibit(slots[i + 1].slot.exhibitId) : null;
+    if (!reportId || next === reportId) return;
+    const key = tablesOf(reportId).find((t) => t.tableId === KEY_TABLES[reportId]);
+    if (key && out.some((e) => e.kind === "exhibit" && e.reportId === reportId)) addTable(key, "main");
+  });
   if (mode === "standard") return out;
 
   for (const s of SUPPORTING) add(s, "supporting", "exhibit");
   // Every exhibit printed above, again as its detailed schedule with methodology.
   const printed = out.filter((e): e is PrintExhibitEntry => e.kind === "exhibit");
   for (const e of printed) add({ exhibitId: e.exhibitId, heading: `Schedule: ${resolve(e.exhibitId, pinMap)?.title ?? e.exhibitId}` }, "schedules", "detailed", e.staffOnly === true);
+  // Every data table of the printed reports (R0 through the dashboard), in report order; key tables print once.
+  const reports = new Set<string>(out.flatMap((e) => (e.kind === "dashboard" ? ["summary"] : e.kind === "exhibit" || e.kind === "table" ? [e.reportId] : [])));
+  for (const reportId of [...INVESTOR_REPORTS.map((r) => r.reportId), INVESTMENT_REPORT_ID]) {
+    if (!reports.has(reportId)) continue;
+    for (const t of tablesOf(reportId)) addTable(t, "tables");
+  }
   out.push({ kind: "methodology", key: "methodology" });
   out.push({ kind: "assumptions", key: "assumptions" });
+  out.push({ kind: "dependencies", key: "dependencies" });
   return out;
 }
 
-/** The exhibits a print shows, each once, with the versions to pin. */
+/** An investor data table by id, or for staff one the host passed in. */
+export function resolvePrintTable(tableId: string, version: number, staffTables: readonly AnyTable[] = []): AnyTable | null {
+  return [...DATA_TABLES, ...staffTables].find((t) => t.tableId === tableId && t.version === version) ?? null;
+}
+
+/** The most value columns a printed table block holds: twelve months fit a landscape sheet beside the row labels. */
+export const PRINT_TABLE_BLOCK = 12;
+
+/**
+ * A wide table's value columns split into blocks that fit the page width:
+ * index ranges [start, end) of at most `max` columns, so a 60-month schedule
+ * prints as five 12-month blocks, each with the row labels repeated.
+ */
+export function tableBlocks(columnCount: number, max = PRINT_TABLE_BLOCK): { start: number; end: number }[] {
+  if (columnCount <= 0) return [{ start: 0, end: 0 }];
+  const out: { start: number; end: number }[] = [];
+  for (let start = 0; start < columnCount; start += max) out.push({ start, end: Math.min(columnCount, start + max) });
+  return out;
+}
+
+/** The exhibits a print shows (the dashboard's included), each once, with the versions to pin. */
 export function printPins(entries: readonly PrintEntry[]): PrintPin[] {
   const seen = new Map<string, number>();
-  for (const e of entries) if (e.kind === "exhibit" && !seen.has(e.exhibitId)) seen.set(e.exhibitId, e.version);
+  for (const e of entries) {
+    if (e.kind === "dashboard") for (const p of e.exhibits) if (!seen.has(p.exhibitId)) seen.set(p.exhibitId, p.version);
+    if (e.kind === "exhibit" && !seen.has(e.exhibitId)) seen.set(e.exhibitId, e.version);
+  }
   return [...seen].map(([exhibitId, version]) => ({ exhibitId, version }));
 }
 
-/** What a stored print records besides its snapshot: the mode, the pinned exhibits and the renderer version. */
-export type PrintRecord = { mode: PrintMode; exhibits: PrintPin[]; rendererVersion: string };
+/** The data tables a print shows, each once, with the versions to pin. */
+export function printTablePins(entries: readonly PrintEntry[]): PrintTablePin[] {
+  const seen = new Map<string, number>();
+  for (const e of entries) if (e.kind === "table" && !seen.has(e.tableId)) seen.set(e.tableId, e.version);
+  return [...seen].map(([tableId, version]) => ({ tableId, version }));
+}
+
+/**
+ * What a stored print records besides its snapshot: the mode, the pinned
+ * exhibits and data tables, and the renderer version. Prints stored before
+ * task 105 have no `tables` and reprint without any.
+ */
+export type PrintRecord = { mode: PrintMode; exhibits: PrintPin[]; tables?: PrintTablePin[]; rendererVersion: string };
 
 export function printRecord(mode: PrintMode, viewer: PrintViewer, rendererVersion: string): PrintRecord {
-  return { mode, exhibits: printPins(printPlan(mode, viewer)), rendererVersion };
+  const plan = printPlan(mode, viewer);
+  return { mode, exhibits: printPins(plan), tables: printTablePins(plan), rendererVersion };
 }
 
 /** A stored print record read back, or null when it is not one. */
@@ -208,5 +343,13 @@ export function readPrintRecord(raw: unknown): PrintRecord | null {
     if (!x || typeof x.exhibitId !== "string" || !Number.isInteger(x.version)) return null;
     exhibits.push({ exhibitId: x.exhibitId, version: x.version as number });
   }
-  return { mode: r.mode, exhibits, rendererVersion: r.rendererVersion };
+  if (r.tables === undefined) return { mode: r.mode, exhibits, rendererVersion: r.rendererVersion };
+  if (!Array.isArray(r.tables)) return null;
+  const tables: PrintTablePin[] = [];
+  for (const p of r.tables) {
+    const x = p as Record<string, unknown> | null;
+    if (!x || typeof x.tableId !== "string" || !Number.isInteger(x.version)) return null;
+    tables.push({ tableId: x.tableId, version: x.version as number });
+  }
+  return { mode: r.mode, exhibits, tables, rendererVersion: r.rendererVersion };
 }

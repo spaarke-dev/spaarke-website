@@ -63,6 +63,8 @@ export type SummaryDashboardProps = {
   headingLevel?: 2 | 3;
   /** Identity printed once at the foot of the dashboard. */
   identity?: { scenarioLabel: string; asOf: string; versionLine: string; snapshotId?: string };
+  /** Print Analysis: static markup with no controls. Links read as plain text, collapsed data is left out and the headline table prints open. */
+  print?: boolean;
 };
 
 export const SUMMARY_DASHBOARD_TITLE = "From commercial opportunity to enterprise value";
@@ -77,10 +79,11 @@ function H({ level, className, id, children }: { level: number; className: strin
 
 const targetKey = (t: ReportTarget) => [t.report, t.tab ?? "analysis", t.exhibit ?? "", t.table ?? ""].join("|");
 
-type Nav = Pick<SummaryDashboardProps, "hrefFor" | "onNavigate">;
+type Nav = Pick<SummaryDashboardProps, "hrefFor" | "onNavigate" | "print">;
 
 /** A drill-down link: a real href, and in-app navigation on a plain click when the host provides it. */
 function Go({ target, nav, className = linkClass, children, label }: { target: ReportTarget; nav: Nav; className?: string; children: ReactNode; label?: string }) {
+  if (nav.print) return <span data-target={targetKey(target)}>{children}</span>;
   const click = (e: MouseEvent<HTMLAnchorElement>) => {
     if (!nav.onNavigate || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -104,7 +107,7 @@ function SourceLinks({ links, nav }: { links: SummaryLink[]; nav: Nav }) {
           {l.label}
         </Go>
       ))}
-      {reports.map((report) => {
+      {!nav.print && reports.map((report) => {
         const owner = links.find((l) => l.target.report === report)!;
         return (
           <Go key={`data-${report}`} target={dataTarget(owner.target)} nav={nav} label={`${owner.label}: data tables`}>
@@ -184,7 +187,7 @@ function Block({
       {conclusion && <p className="text-fg mt-1.5 text-[14px] leading-relaxed">{conclusion}</p>}
       <div className="mt-3 space-y-3">{children}</div>
       <div className="mt-3 space-y-2">
-        {read && <DataDetails title={title} read={read} />}
+        {read && !nav.print && <DataDetails title={title} read={read} />}
         {links && links.length > 0 && <SourceLinks links={links} nav={nav} />}
       </div>
     </section>
@@ -268,9 +271,11 @@ function KpiCards({ read, nav }: { read: ExhibitRead; nav: Nav }) {
                 <Go target={source.target} nav={nav} className={i === 0 ? `${linkClass} text-white hover:text-white/80` : linkClass}>
                   {source.label}
                 </Go>
-                <Go target={dataTarget(source.target)} nav={nav} label={`${source.label}: data tables`} className={i === 0 ? `${linkClass} text-white hover:text-white/80` : linkClass}>
-                  Data
-                </Go>
+                {!nav.print && (
+                  <Go target={dataTarget(source.target)} nav={nav} label={`${source.label}: data tables`} className={i === 0 ? `${linkClass} text-white hover:text-white/80` : linkClass}>
+                    Data
+                  </Go>
+                )}
               </dd>
             )}
           </div>
@@ -363,12 +368,19 @@ function InvestmentValue({ audience, staff, level, nav }: { audience: Audience; 
 /** The collapsed headline table: `summary.headlines`, each measure linked to its report. */
 function FinancialMetrics({ result, audience, level, nav }: { result: R; audience: Audience; level: number; nav: Nav }) {
   const reports = INVESTOR_REPORTS.filter((r) => r.reportId !== "summary" && (audience === "staff" || r.reportId !== "investment-value"));
+  const Wrap = nav.print ? "section" : "details";
   return (
-    <details className={`${frame} px-4 py-2 md:px-5`} data-exhibit="summary.headlines">
-      <summary className="text-fg min-h-10 cursor-pointer py-2 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-        Financial Metrics &amp; Supporting Reports
-      </summary>
-      <div className="mt-2 overflow-x-auto pb-3">
+    <Wrap className={`${frame} px-4 py-2 md:px-5`} data-exhibit="summary.headlines">
+      {nav.print ? (
+        <H level={level} className="text-fg py-2 text-[15px] font-semibold">
+          Financial Metrics &amp; Supporting Reports
+        </H>
+      ) : (
+        <summary className="text-fg min-h-10 cursor-pointer py-2 text-[15px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
+          Financial Metrics &amp; Supporting Reports
+        </summary>
+      )}
+      <div className={`mt-2 pb-3 ${nav.print ? "" : "overflow-x-auto"}`}>
         <table className="w-full min-w-[34rem] border-separate border-spacing-y-1.5 text-left text-[14px]">
           <caption className="sr-only">Headline results, each with the report it comes from</caption>
           <thead>
@@ -396,10 +408,14 @@ function FinancialMetrics({ result, audience, level, nav }: { result: R; audienc
                     <Go target={target} nav={nav}>
                       {h.reportTitle}
                     </Go>
-                    <span className="text-fg-mid"> · </span>
-                    <Go target={dataTarget(target)} nav={nav} label={`${h.reportTitle}: data tables`}>
-                      Data
-                    </Go>
+                    {!nav.print && (
+                      <>
+                        <span className="text-fg-mid"> · </span>
+                        <Go target={dataTarget(target)} nav={nav} label={`${h.reportTitle}: data tables`}>
+                          Data
+                        </Go>
+                      </>
+                    )}
                   </td>
                 </tr>
               );
@@ -420,12 +436,12 @@ function FinancialMetrics({ result, audience, level, nav }: { result: R; audienc
           ))}
         </ul>
       </div>
-    </details>
+    </Wrap>
   );
 }
 
-export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity }: SummaryDashboardProps) {
-  const nav: Nav = { hrefFor, onNavigate };
+export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false }: SummaryDashboardProps) {
+  const nav: Nav = { hrefFor, onNavigate, print };
   const L = headingLevel;
   const kpis = readExhibit(summaryKpis, result);
   const trajectory = readExhibit(summaryTrajectory, result);
