@@ -21,8 +21,10 @@ const chips: ChipSpec[] = [
 
 test("baseline chips: Segment and Method, each naming its current value; lists open on click", () => {
   const html = renderToStaticMarkup(<BaselineChips chips={chips} locked={false} />);
-  assert.match(html, /Segment:<\/span><span[^>]*>Seg B</);
-  assert.match(html, /Method:<\/span><span[^>]*>Top-down</);
+  assert.match(html, /aria-label="Segment: Seg B"/);
+  assert.match(html, /<span class="truncate">Seg B<\/span>/);
+  assert.doesNotMatch(html, />Segment:</, "the button shows the value alone");
+  assert.match(html, /aria-label="Method: Top-down"/);
   assert.doesNotMatch(html, /Year 5 revenue/);
   assert.equal((html.match(/aria-expanded="false"/g) ?? []).length, 2);
 });

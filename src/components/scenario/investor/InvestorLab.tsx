@@ -118,7 +118,8 @@ export type InvestorLabProps = EditionProps & {
   /**
    * The host's scenario menus (Presets, Save). When given, the lab's actions
    * move into one row above the model menu, in Ralph's order (2026-12-13):
-   * Wizard, Presets, Save, Share, Reset, each the same width.
+   * Wizard, Presets, Reset, each the same width, with Save at the far right.
+   * Share is then the host's own (in its shared scenarios section).
    */
   menus?: ReactNode;
   /** The end of the action row: the host's save state (Save itself sits after it). */
@@ -310,17 +311,7 @@ export function InvestorLab(props: InvestorLabProps) {
             </button>
           )}
           {menus}
-          {onShareRequest && (
-            <button
-              type="button"
-              disabled={error !== ""}
-              title="Share this scenario with colleagues in your workspace"
-              onClick={() => onShareRequest(snapshot("investor", ed.version, a))}
-              className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
-            >
-              Share
-            </button>
-          )}
+          {/* Share is in the host's "Shared in your workspace" section (Ralph's UAT, 2026-12-13). */}
           <button
             type="button"
             title="Put every assumption back to its starting value"

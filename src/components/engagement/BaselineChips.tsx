@@ -1,6 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { LAB_ACTION, LAB_ACTION_OFF } from "@/components/scenario/investor/InvestorLab";
+
+/** A value on its button: before any bracketed detail ("Pitch deck (all Medium)" reads "Pitch deck"). */
+const short = (v: string) => v.split(" (")[0];
 
 /**
  * The lab's baseline as two chips at the start of the action row, before
@@ -32,7 +36,8 @@ export function methodLabel(driver: number): string {
 }
 
 const FOCUS = "focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none";
-const chip = `inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-full border border-line-strong bg-white px-3 text-[13px] hover:border-black disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`;
+// The same size as the row's other actions (Ralph's UAT, 2026-12-13): the value alone; the name is the list's heading.
+const chip = `${LAB_ACTION.replace("px-3", "px-2").replace("gap-1.5", "gap-1")} ${LAB_ACTION_OFF}`;
 const panel =
   "border-line absolute left-0 z-30 mt-2 w-[min(24rem,calc(100vw-2rem))] max-h-[min(80vh,36rem)] overflow-y-auto rounded-2xl border bg-white p-3 shadow-[0_12px_40px_rgba(0,0,0,0.14)]";
 
@@ -108,14 +113,16 @@ function Chip({ name, value, locked, children }: { name: string; value: string; 
           setRefocus(false);
           setOpen((o) => !o);
         }}
+        aria-label={`${name}: ${value}`}
+        title={`${name}: ${value}`}
         className={`${chip} ${open ? "border-black" : ""}`}
       >
-        <span className="text-fg-mid shrink-0">{name}:</span>
-        <span className="truncate font-medium">{value}</span>
+        <span className="truncate">{short(value)}</span>
         <Chevron open={open} />
       </button>
       {open && (
         <div id={`${id}-list`} role="dialog" aria-label={name} className={panel}>
+          <h3 className="text-fg-mid px-2 pb-1 text-[12px] font-semibold tracking-[0.06em] uppercase">{name}</h3>
           {children(close)}
         </div>
       )}

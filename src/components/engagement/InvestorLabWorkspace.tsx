@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { InvestorLab } from "@/components/scenario/investor/InvestorLab";
+
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
 import type { InvestorViewId } from "@/components/scenario/investor/views";
@@ -35,7 +35,10 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
-import type { Snapshot } from "@/lib/scenario/types";
+import { snapshot, type Snapshot } from "@/lib/scenario/types";
+import { INVESTOR_ENGINE_VERSION } from "@/lib/scenario/investor";
+import { INVESTOR_V5_ENGINE_VERSION } from "@/lib/scenario/investor-v5";
+import { InvestorLab, LAB_ACTION, LAB_ACTION_OFF } from "@/components/scenario/investor/InvestorLab";
 import type { PrintMode } from "@/lib/reports/print-modes";
 
 /**
@@ -718,61 +721,8 @@ export function InvestorLabWorkspace({
             )}
           </>
         }
-        onShareRequest={(s: Snapshot<object>) => {
-          setShareNote("");
-          setPendingName(null);
-          setPending(s as unknown as Snapshot<Values>);
-        }}
       />
 
-      {pending && (
-        <div
-          ref={dialog}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="share-lab-h"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") setPending(null);
-          }}
-          className="border-line rounded-2xl border bg-white p-5 focus-visible:outline-none"
-        >
-          <h2 id="share-lab-h" className="text-lg font-semibold tracking-tight">
-            {pendingName ? <>Share &ldquo;{pendingName}&rdquo; with your colleagues?</> : "Share this scenario with your colleagues?"}
-          </h2>
-          <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Everyone in {engagementName}&rsquo;s workspace will see these assumptions and their results, with your name and the
-            time. A shared scenario does not change afterwards; your own working scenario stays private and keeps saving.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              disabled={sharing}
-              onClick={() => void confirmShare()}
-              className="min-h-10 rounded-full bg-black px-5 text-[14px] font-medium text-white hover:bg-[#333] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
-            >
-              {sharing ? "Sharing…" : "Share with colleagues"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setPending(null)}
-              className="border-line-strong min-h-10 rounded-full border bg-white px-5 text-[14px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
-            >
-              Cancel
-            </button>
-          </div>
-          {shareNote && (
-            <p role="status" className="text-fg-mid mt-3 text-[14px]">
-              {shareNote}
-            </p>
-          )}
-        </div>
-      )}
-      {!pending && shareNote && (
-        <p role="status" className="text-fg-mid text-[14px]">
-          {shareNote}
-        </p>
-      )}
       {printNote && (
         <p role="status" className="text-fg-mid text-[14px] print:hidden">
           {printNote}
@@ -780,14 +730,80 @@ export function InvestorLabWorkspace({
       )}
 
       <section aria-labelledby="shared-lab-h" className="border-line border-t pt-6">
-        <h2 id="shared-lab-h" className="text-lg font-semibold tracking-tight">
-          Shared in your workspace
-        </h2>
+        {/* Share sits with what is shared, at the right (Ralph's UAT, 2026-12-13). */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="shared-lab-h" className="text-lg font-semibold tracking-tight">
+            Shared in your workspace
+          </h2>
+          <button
+            type="button"
+            disabled={review !== null || (reportRun !== null && reportRun.result === null)}
+            title="Share the scenario in the lab with colleagues in your workspace"
+            onClick={() => {
+              setShareNote("");
+              setPendingName(null);
+              setPending(snapshot("investor", edition === "v5" ? INVESTOR_V5_ENGINE_VERSION : INVESTOR_ENGINE_VERSION, value));
+            }}
+            className={`${LAB_ACTION} ${LAB_ACTION_OFF} print:hidden`}
+          >
+            Share
+          </button>
+        </div>
+        <div className="mt-3 grid gap-3 empty:hidden">
+        {pending && (
+          <div
+            ref={dialog}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="false"
+            aria-labelledby="share-lab-h"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setPending(null);
+            }}
+            className="border-line rounded-2xl border bg-white p-5 focus-visible:outline-none"
+          >
+            <h2 id="share-lab-h" className="text-lg font-semibold tracking-tight">
+              {pendingName ? <>Share &ldquo;{pendingName}&rdquo; with your colleagues?</> : "Share this scenario with your colleagues?"}
+            </h2>
+            <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
+              Everyone in {engagementName}&rsquo;s workspace will see these assumptions and their results, with your name and the
+              time. A shared scenario does not change afterwards; your own working scenario stays private and keeps saving.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={sharing}
+                onClick={() => void confirmShare()}
+                className="min-h-10 rounded-full bg-black px-5 text-[14px] font-medium text-white hover:bg-[#333] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+              >
+                {sharing ? "Sharing…" : "Share with colleagues"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPending(null)}
+                className="border-line-strong min-h-10 rounded-full border bg-white px-5 text-[14px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+              >
+                Cancel
+              </button>
+            </div>
+            {shareNote && (
+              <p role="status" className="text-fg-mid mt-3 text-[14px]">
+                {shareNote}
+              </p>
+            )}
+          </div>
+        )}
+        {!pending && shareNote && (
+          <p role="status" className="text-fg-mid text-[14px]">
+            {shareNote}
+          </p>
+        )}
+        </div>
         {shared === null ? (
           <p className="text-fg-mid mt-2 text-[15px]">Loading…</p>
         ) : shared.length === 0 ? (
           <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Nothing shared yet. Use Share, in the row above the model, to share the scenario in the lab with your colleagues.
+            Nothing shared yet. Use Share to share the scenario in the lab with your colleagues.
           </p>
         ) : (
           <ul className="mt-3 grid gap-2">
