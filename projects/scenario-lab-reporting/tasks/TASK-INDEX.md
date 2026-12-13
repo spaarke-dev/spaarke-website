@@ -5,7 +5,7 @@
 | [001](001-report-registry-types.md) | Report, exhibit and metric registry types | 0 Library foundations | 3 | none | completed |
 | [002](002-snapshot-shape.md) | Snapshot shape with lineage and lifecycle | 0 Library foundations | 4 | 001 | completed |
 | [003](003-audience-policy.md) | Server-side audience policy | 0 Library foundations | 3 | 001 | completed |
-| [004](004-parameter-catalog-axes.md) | Parameter catalog and axis lists in the set format | 0 Library foundations | 4 | 001 | not-started |
+| [004](004-parameter-catalog-axes.md) | Parameter catalog and axis lists in the set format | 0 Library foundations | 4 | 001 | completed |
 | [005](005-scenario-state.md) | Scenario state: axis selections plus overrides | 0 Library foundations | 3 | 004 | not-started |
 | [006](006-renderer-base.md) | Renderer base for card, exhibit, interactive and detailed | 0 Library foundations | 4 | 001 | not-started |
 | [010](010-exhibit-annual-revenue.md) | Exhibit network.annual-revenue | 1 Vertical slice | 2 | 001, 002 | completed |

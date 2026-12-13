@@ -40,9 +40,10 @@ The three axes are independent: each owns a disjoint set of inputs, so any profi
 | Network | launches1 to launches5, activationRamp, launchDelay, *attrition* | count, months, rate | scenario | R3, R4, R5, R6, R0 | 4 |
 | Funnel | qualified, designRate, signRate, acquisitionSpend | count, rate, money | scenario | R3 | 4 |
 | Central cost | capacityMode, direct1, direct2, indirectShare, centralGrowth, baseCapacity, capacityIncrement, capacityCost, *centralFactor* | choice, money, rate, count | base (scenario owns the factor) | R3, R4, R5, R0 | 4 |
-| Billing and collection | baseBilling, optionBilling, advanceMonths, collectionLag | choice, months | scenario | R4, R5 | 5 |
+| Billing and collection | baseBilling, optionBilling, advanceMonths (base); collectionLag (scenario) | choice, months | base and scenario | R4, R5 | 5 |
 | Funding and cash | fundingMode, seedAmount, seedMonth, openingCash, minimumLiquidity, reserve, launchExpense, otherWorkingCapital | choice, money, month, rate | base (scenario owns reserve and launch expense) | R4, R5, R6, R0 | 5 |
 | Investment | *investmentAmount*, *valuationCap*, *conversionDiscount*, *laterDilution*, *holdingYears*, *exitMultiples*, *exitNetDebtOverride* | money, rate, years, multiple | investment | R6 | 5 (gated) |
+| Steady-state illustrations | small, mid, large, smallFee, largeFee, smallCost, largeCost, targetFirms, incrementalOverhead, initialCapital, scaleMembers, scaleBudget | count, money | base | R2, R3 | advanced |
 | Not modeled (shown, blocking) | capex, depreciation, tax, accounts payable, opening balances | n/a | none | R4, R5 | shown as "not modeled" |
 
 ## Dependency map
