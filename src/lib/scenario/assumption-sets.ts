@@ -3,6 +3,7 @@ import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
 import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import { V5_MATERIAL_KEYS } from "@/lib/scenario/commercial/types";
+import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId } from "@/lib/scenario/types";
 
@@ -46,6 +47,20 @@ export type SetPreset = {
   investors?: boolean;
 };
 
+/**
+ * One option on an axis (BP-03 decision T6): a firm profile, a business
+ * scenario or an investment case. Its inputs patch only the fields its axis
+ * owns in the parameter catalog, so options on different axes combine freely.
+ */
+export type AxisOption = {
+  id: string;
+  label: string;
+  version?: string;
+  inputs: Partial<InvestorV5Inputs>;
+  /** Whether investors see this option (staff see every option). */
+  investors?: boolean;
+};
+
 export type AssumptionSet<I> = {
   engine: SetEngine;
   engineVersion: string;
@@ -63,6 +78,10 @@ export type AssumptionSet<I> = {
   disclosure?: string;
   presets?: SetPreset[];
   reference?: ReferenceTables;
+  /** investor-v5 sets: firm profiles, business scenarios and investment cases (BP-03 T6). */
+  profiles?: AxisOption[];
+  scenarios?: AxisOption[];
+  investmentCases?: AxisOption[];
   /** investor-v5 sets: the preset the lab opens on (FR-75). */
   defaultPreset?: string;
   /** investor-v5 sets: material inputs still flagged illustrative; approval waits until none remain (FR-76). */
@@ -139,6 +158,67 @@ function presetsOf(raw: unknown, baseline: InvestorInputs | InvestorV5Inputs, v5
   });
 }
 
+const AXIS_LISTS = { profiles: "profile", scenarios: "scenario", investmentCases: "investment" } as const satisfies Record<string, OptionAxis>;
+type AxisListField = keyof typeof AXIS_LISTS;
+const AXIS_LIST_FIELDS = Object.keys(AXIS_LISTS) as AxisListField[];
+const OPTION_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/;
+
+/**
+ * Checks that a patch touches only the inputs its axis owns (BP-03 T6).
+ * Throws a SetError naming the first key that is unknown or owned by another
+ * axis (or by the base set), never a figure.
+ */
+export function validateAxisPatch(axis: OptionAxis, patch: unknown): Partial<InvestorV5Inputs> {
+  if (!isRecord(patch)) throw new SetError(`The ${axis} patch must be an object`);
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(patch)) {
+    const owner = axisOf(k);
+    if (!owner) throw new SetError(`${k} is not an input`);
+    if (owner !== axis) throw new SetError(`${k} belongs to the ${owner} ${owner === "base" ? "set" : "axis"}, not the ${axis} axis`);
+    if (!isNumber(v)) throw new SetError(`${k} must be a number`);
+    out[k] = v;
+  }
+  return out as Partial<InvestorV5Inputs>;
+}
+
+function axisListOf(field: AxisListField, raw: unknown, baseline: InvestorV5Inputs): AxisOption[] | undefined {
+  if (raw === undefined) return undefined;
+  const axis = AXIS_LISTS[field];
+  if (!Array.isArray(raw) || raw.length > 12) throw new SetError(`${field} must be a list of at most 12`);
+  const ids = new Set<string>();
+  return raw.map((o, i) => {
+    if (!isRecord(o) || typeof o.id !== "string" || !ID_RE.test(o.id) || ids.has(o.id)) throw new SetError(`${field} ${i + 1} needs a unique id`);
+    ids.add(o.id);
+    const label = text(o.label, `${field} ${o.id} label`);
+    if (!label || label.length > 80) throw new SetError(`${field} ${o.id} needs a short label`);
+    if (o.version !== undefined && (typeof o.version !== "string" || !OPTION_VERSION_RE.test(o.version))) throw new SetError(`${field} ${o.id}: version must be a short code`);
+    if (o.investors !== undefined && typeof o.investors !== "boolean") throw new SetError(`${field} ${o.id}: investors must be true or false`);
+    let inputs: Partial<InvestorV5Inputs>;
+    try {
+      inputs = validateAxisPatch(axis, o.inputs);
+      investorV5Engine.validate({ ...baseline, ...inputs });
+    } catch (err) {
+      throw new SetError(`${field} ${o.id}: ${(err as Error).message}`);
+    }
+    return { id: o.id, label, ...(o.version ? { version: o.version as string } : {}), inputs, investors: o.investors === true };
+  });
+}
+
+/**
+ * The business scenarios a set offers: its `scenarios` list when it has one,
+ * otherwise its presets read as scenarios (same ids, labels, inputs and
+ * investor visibility), so sets written before the axes keep working.
+ */
+export function scenariosOf(set: AssumptionSet<unknown>): AxisOption[] {
+  if (set.scenarios) return set.scenarios;
+  return (set.presets ?? []).map((p) => ({
+    id: p.id,
+    label: p.label,
+    inputs: p.inputs as Partial<InvestorV5Inputs>,
+    ...(p.investors !== undefined ? { investors: p.investors } : {}),
+  }));
+}
+
 function referenceOf(raw: unknown): ReferenceTables | undefined {
   if (raw === undefined) return undefined;
   if (!isRecord(raw) || !Array.isArray(raw.roles) || !Array.isArray(raw.indirect)) throw new SetError("reference needs roles and indirect lists");
@@ -176,7 +256,7 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
 
   if (engine === "member") {
     if (raw.audience !== audience) throw new SetError(`The set's audience must be "${String(audience)}"`);
-    for (const f of ["activationCase", "disclosure", "presets", "reference"]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor sets only`);
+    for (const f of ["activationCase", "disclosure", "presets", "reference", ...AXIS_LIST_FIELDS]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor sets only`);
     const inputs = raw.inputs as MemberInputs;
     if (!isRecord(inputs) || inputs.kind !== audience) throw new SetError(`inputs.kind must be "${String(audience)}"`);
     try {
@@ -189,7 +269,7 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
 
   if (raw.audience !== undefined) throw new SetError("audience is for member sets only");
   if (engine !== "investor-v5") {
-    for (const f of ["defaultPreset", "illustrative", "approvedAt"]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor-v5 sets only`);
+    for (const f of ["defaultPreset", "illustrative", "approvedAt", ...AXIS_LIST_FIELDS]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor-v5 sets only`);
   }
   if (engine === "investor-v5") return parseV5Set(raw, base);
   if (engine === "investor-dilution") {
@@ -243,6 +323,11 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
     throw new SetError(`inputs: ${(err as Error).message}`);
   }
   const presets = presetsOf(raw.presets, inputs, true);
+  const axes: Partial<Record<AxisListField, AxisOption[]>> = {};
+  for (const field of AXIS_LIST_FIELDS) {
+    const list = axisListOf(field, raw[field], inputs);
+    if (list) axes[field] = list;
+  }
   let defaultPreset: string | undefined;
   if (raw.defaultPreset !== undefined) {
     if (typeof raw.defaultPreset !== "string" || !presets?.some((p) => p.id === raw.defaultPreset)) throw new SetError("defaultPreset must name one of the presets");
@@ -267,6 +352,7 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
     ...base,
     disclosure: text(raw.disclosure, "disclosure"),
     presets,
+    ...axes,
     reference: referenceOf(raw.reference),
     ...(defaultPreset ? { defaultPreset } : {}),
     ...(illustrative ? { illustrative } : {}),
