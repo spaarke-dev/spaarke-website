@@ -116,10 +116,11 @@ test("no client component reaches the server-only audience policy (BP-03 task 00
   // Nothing under components imports it at all, client or not.
   // Tests run on the server and may use them.
   for (const f of components.filter((p) => !/\.test\.tsx?$/.test(p)))
-    assert.doesNotMatch(readFileSync(f, "utf8"), /["'](?:@\/lib\/reports|[./]+(?:lib\/)?reports)\/(?:audience|releases|released|snapshot)["']/, `${relative(src, f)} imports a server-only report module`);
+    assert.doesNotMatch(readFileSync(f, "utf8"), /["'](?:@\/lib\/reports|[./]+(?:lib\/)?reports)\/(?:audience|releases|released|snapshot|deck-versions|deck-render)["']/, `${relative(src, f)} imports a server-only report module`);
   // No client component's import graph contains it.
   // releases (task 060), released (task 063) and snapshot (node:crypto) are server-only too.
-  for (const target of ["lib/reports/audience.ts", "lib/reports/releases.ts", "lib/reports/released.ts", "lib/reports/snapshot.ts"]) for (const f of clients) assert.ok(!graph(f).includes(target), `${relative(src, f)} reaches ${target}`);
+  // 2026-12-13 (Update Pitch Deck): deck-versions (storage, canApprove) and deck-render (snapshot, sharp) are server-only too.
+  for (const target of ["lib/reports/audience.ts", "lib/reports/releases.ts", "lib/reports/released.ts", "lib/reports/snapshot.ts", "lib/reports/deck-versions.ts", "lib/reports/deck-render.ts"]) for (const f of clients) assert.ok(!graph(f).includes(target), `${relative(src, f)} reaches ${target}`);
 });
 
 test("the staff-only investment module (R6) reaches no component, investor route or client graph (BP-03 task 070)", async () => {
@@ -173,5 +174,26 @@ test("the R6 exhibits (staff registry) reach no component, investor route, clien
   for (const f of [...shared, ...investorRoutes, ...clients]) {
     const reached = graph(f).filter((g) => targets.includes(g));
     assert.deepEqual(reached, [], `${relative(src, f)} reaches the R6 modules`);
+  }
+});
+
+test("the deck staging modules reach no investor route or client graph (Update Pitch Deck, 2026-12-13)", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
+    });
+  const targets = ["lib/reports/deck-versions.ts", "lib/reports/deck-render.ts"];
+  // The staff route does reach them (so the walk would see a leak).
+  const route = graph(join(src, "app", "api", "admin", "reports", "deck", "route.ts"));
+  for (const t of targets) assert.ok(route.includes(t), `the staff route reaches ${t}`);
+  const isClient = (f: string) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(readFileSync(f, "utf8"));
+  const clients = [...walk(join(src, "components")), ...walk(join(src, "app"))].filter(isClient);
+  const investorRoutes = [...walk(join(src, "app", "investor")), ...walk(join(src, "app", "api", "investor")), ...walk(join(src, "app", "api", "engagement"))];
+  assert.ok(clients.some((f) => f.endsWith("UpdatePitchDeck.tsx")), "the lab button is a client component");
+  for (const f of [...investorRoutes, ...clients]) {
+    const reached = graph(f).filter((g) => targets.includes(g));
+    assert.deepEqual(reached, [], `${relative(src, f)} reaches the deck staging modules`);
   }
 });
