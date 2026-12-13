@@ -12,6 +12,7 @@ import { money, num, pct } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
 import { INVESTOR_METRICS } from "../metrics";
+import { MIX_METHODOLOGY, sizeRows, sizesIn, weightedNote, listOf } from "./firm-sizes";
 
 type R = InvestorV5Outputs;
 
@@ -30,7 +31,8 @@ function conclusion(r: R): string {
   return `The MLO releases ${h} a year, and the full ${money(w.realized)} of savings is realized as cash after the technology cost.`;
 }
 
-export const msoReleasedHours: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): one firm. Kept so old releases re-render identically. */
+export const msoReleasedHoursV1: ExhibitDef<R> = {
   exhibitId: "mso.released-hours",
   version: 1,
   engine: "investor-v5",
@@ -68,4 +70,35 @@ export const msoReleasedHours: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** Version 2 (engine 05.04): the mix-weighted firm's process, with each size's realized savings. */
+function conclusionV2(r: R): string {
+  const sizes = sizesIn(r);
+  if (!sizes.length) return conclusion(r);
+  // The process terms are often the same for every size; then there is nothing to add by size.
+  if (new Set(sizes.map((x) => x.out.workflow.realized)).size === 1) return conclusion(r) + weightedNote(r);
+  const realized = listOf(sizes.map((x) => `${money(x.out.workflow.realized)} for ${x.label} firms`));
+  const none = sizes.filter((x) => x.out.workflow.hours > 0 && x.out.workflow.realized <= 0).map((x) => x.label);
+  const tail = none.length ? ` For ${listOf(none)} firms the labor spend removed does not cover the technology cost.` : "";
+  return `${conclusion(r)} By firm size, realized cash savings are ${realized}.${tail}${weightedNote(r)}`;
+}
+
+export const msoReleasedHours: ExhibitDef<R> = {
+  ...msoReleasedHoursV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: msoReleasedHoursV1.table.columns,
+    rows: (r) => [
+      ...msoReleasedHoursV1.table.rows(r),
+      ...sizeRows(r, "Released hours", "hours", (o) => [o.workflow.hours]),
+      ...sizeRows(r, "Realized cash savings, after the full technology cost", "usd-k", (o) => [o.workflow.realized]),
+    ],
+  },
+  dependsOn: {
+    outputs: [...msoReleasedHoursV1.dependsOn.outputs, "sizes.allMedium", "sizes.weights", "sizes.bySize"],
+    parameters: [...msoReleasedHoursV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
+  },
+  methodology: msoReleasedHoursV1.methodology + MIX_METHODOLOGY,
 };

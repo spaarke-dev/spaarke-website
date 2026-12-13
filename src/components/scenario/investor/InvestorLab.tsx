@@ -85,7 +85,7 @@ const EDITIONS = {
   },
   v5: {
     version: INVESTOR_V5_ENGINE_VERSION,
-    validate: (a: Values) => validateV5(a as InvestorV5Inputs),
+    validate: (a: Values) => validateV5(a as unknown as InvestorV5Inputs),
     views: investorViewsV5,
     fields: allInvestorFieldsV5,
     integer: INVESTOR_V5_INTEGER_KEYS as readonly string[],

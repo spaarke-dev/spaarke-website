@@ -90,7 +90,7 @@ export function modelFor(report: ReportDef, requested: string | null): string | 
 // ----- The scenario bar -----
 
 export const AXIS_LABELS: Record<OptionAxis, string> = {
-  profile: "Firm profile",
+  profile: "Firm mix",
   scenario: "Business scenario",
   investment: "Investment case",
 };
@@ -107,8 +107,8 @@ export const NO_SELECTION: Selection = { profile: null, scenario: null, investme
 const selectionOf = (s: Selection): Selection => ({ profile: s.profile, scenario: s.scenario, investment: s.investment });
 
 /** The scenario state the lab's inputs and selections amount to (overrides: what differs from the selections' defaults). */
-export function stateOf(set: AxisSet, inputs: Record<string, number>, selection: Selection): ScenarioState {
-  return stateFromInputs(set, inputs as InvestorV5Inputs, selectionOf(selection));
+export function stateOf(set: AxisSet, inputs: Record<string, number> | InvestorV5Inputs, selection: Selection): ScenarioState {
+  return stateFromInputs(set, inputs as unknown as InvestorV5Inputs, selectionOf(selection));
 }
 
 /**
@@ -149,7 +149,7 @@ export type AxisChangeStep = { kind: "apply"; state: ScenarioState; inputs: Inve
  * once; with some it returns them (by catalog name) for the investor to keep
  * or replace, and changes nothing yet.
  */
-export function requestAxisChange(set: AxisSet, inputs: Record<string, number>, selection: Selection, axis: OptionAxis, next: string | null): AxisChangeStep {
+export function requestAxisChange(set: AxisSet, inputs: Record<string, number> | InvestorV5Inputs, selection: Selection, axis: OptionAxis, next: string | null): AxisChangeStep {
   const state = stateOf(set, inputs, selection);
   const keys = axisChangeDiff(state, axis);
   if (keys.length === 0) {

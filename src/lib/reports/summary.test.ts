@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "@/lib/scenario/investor-v5";
-import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fixtures";
+import { syntheticV5, syntheticV5Catalogue, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import { readExhibit } from "@/components/reports/ExhibitView";
 import { exhibitById, reportById } from "./registry";
 import { INVESTOR_REPORT_ORDER } from "./reports";
 import { SUMMARY_HEADLINES, summaryHeadlines } from "./exhibits/summary";
 
-const FIXTURES = { syntheticV5, syntheticV5Catalogue };
+// syntheticV5Mix (engine 05.04): the headlines read the mix-weighted firm, as the reports do.
+const FIXTURES = { syntheticV5, syntheticV5Catalogue, syntheticV5Mix };
 
 test("summary.headlines is registered and is the summary report's exhibit", () => {
   assert.equal(exhibitById("summary.headlines"), summaryHeadlines);

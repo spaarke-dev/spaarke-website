@@ -12,6 +12,7 @@
 import { millions, money } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
+import { MIX_METHODOLOGY, sizeRows, sizesIn, weightedNote, listOf } from "./firm-sizes";
 
 type R = InvestorV5Outputs;
 
@@ -69,7 +70,8 @@ function conclusion(r: R): string {
   return cost + build + cross + benefit;
 }
 
-export const memberFiveYearAlternatives: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): one firm. Kept so old releases re-render identically. */
+export const memberFiveYearAlternativesV1: ExhibitDef<R> = {
   exhibitId: "member.alternatives",
   version: 1,
   engine: "investor-v5",
@@ -142,4 +144,35 @@ export const memberFiveYearAlternatives: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** Version 2 (engine 05.04): the mix-weighted firm, with each size's five-year MLO cost and scale crossover. */
+function conclusionV2(r: R): string {
+  const sizes = sizesIn(r);
+  if (!sizes.length) return conclusion(r);
+  const costs = listOf(sizes.map((x) => `${millions(x.out.alternatives.totals.mlo)} for ${x.label} firms`));
+  return `${conclusion(r)} By firm size, the MLO costs the member ${costs} over five years. The scale crossover is shown by size only, since it belongs to one firm's fee and spend.${weightedNote(r)}`;
+}
+
+export const memberFiveYearAlternatives: ExhibitDef<R> = {
+  ...memberFiveYearAlternativesV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: memberFiveYearAlternativesV1.table.columns,
+    rows: (r) => [
+      ...memberFiveYearAlternativesV1.table.rows(r),
+      ...sizeRows(r, "MLO: contracted fee and transition", "usd-k", (o) => o.alternatives.years.map((y) => y.mlo)),
+      ...sizeRows(r, "Net capability benefit (analysis, not revenue)", "usd-k", (o) => o.alternatives.netCapabilityBenefit.map((y) => y.net)),
+      ...sizeRows(r, "Scale crossover, annual demand growth", "percent", (o) => [o.alternatives.crossoverGrowth, "", "", "", ""]),
+    ],
+  },
+  dependsOn: {
+    outputs: [...memberFiveYearAlternativesV1.dependsOn.outputs, "sizes.allMedium", "sizes.weights", "sizes.bySize"],
+    parameters: [...memberFiveYearAlternativesV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
+  },
+  methodology:
+    memberFiveYearAlternativesV1.methodology +
+    MIX_METHODOLOGY +
+    " The scale crossover of the mix-weighted firm is not meaningful, because it belongs to one firm's fee and spend; it is shown for each size in the Year 1 column.",
 };

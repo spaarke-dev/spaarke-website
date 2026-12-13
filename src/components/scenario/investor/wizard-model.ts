@@ -14,7 +14,7 @@ import { msoReleasedHours } from "@/lib/reports/exhibits/mso-released-hours";
 import { scaleLaunchFeasibility } from "@/lib/reports/exhibits/scale-launch-feasibility";
 import { OPTION_AXES, optionsOf, type AxisOption, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
 import { CATALOG, catalogEntry, type OptionAxis } from "@/lib/scenario/catalog";
-import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
+import { MIX_KEYS, type InvestorV5Inputs, type InvestorV5Key } from "@/lib/scenario/commercial/types";
 import { applyAxisChange, axisDefaults, resolveInputs, stateFromInputs } from "@/lib/scenario/state";
 import type { FieldSpec } from "../parts";
 import type { ReportRun } from "./report-run";
@@ -82,8 +82,8 @@ export function ownChanges(set: AxisSet, draft: WizardDraft): InvestorV5Key[] {
 
 // ----- The steps -----
 
-/** One input on a step: catalog fields, the network-size lever, the central-budget lever, or the scenario bar's axes. */
-export type WizardInput = { kind: "fields"; keys: readonly InvestorV5Key[] } | { kind: "network" } | { kind: "central" } | { kind: "axes" };
+/** One input on a step: catalog fields, the network-size lever, the central-budget lever, the scenario bar's axes, or (step 1) a custom firm mix. */
+export type WizardInput = { kind: "fields"; keys: readonly InvestorV5Key[] } | { kind: "network" } | { kind: "central" } | { kind: "axes" } | { kind: "mix" };
 
 export type WizardStepDef = {
   id: "start" | "member" | "delivery" | "scale" | "capital" | "review";
@@ -104,7 +104,7 @@ const CENTRAL_KEYS = ["direct1", "direct2"] as const;
 /** The input keys a step's primary inputs set (levers: the keys they write). */
 export function primaryKeys(step: WizardStepDef): InvestorV5Key[] {
   return step.primary.flatMap((i): InvestorV5Key[] =>
-    i.kind === "fields" ? [...i.keys] : i.kind === "network" ? [...LAUNCH_KEYS] : i.kind === "central" ? [...CENTRAL_KEYS] : [],
+    i.kind === "fields" ? [...i.keys] : i.kind === "network" ? [...LAUNCH_KEYS] : i.kind === "central" ? [...CENTRAL_KEYS] : i.kind === "mix" ? [...MIX_KEYS] : [],
   );
 }
 
@@ -137,6 +137,31 @@ export function optionSummary(option: AxisOption | undefined, max = 4): string {
   const shown = names.slice(0, max).map((n) => n.charAt(0).toLowerCase() + n.slice(1));
   const more = names.length - shown.length;
   return `Sets ${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}.`;
+}
+
+// ----- The custom firm mix (engine 05.04) -----
+
+export { MIX_KEYS };
+
+/** The sizes the draft has terms for: Medium always (the base terms), Small and Large when the set gives their terms. */
+export function mixSizesAvailable(inputs: object): { small: boolean; large: boolean } {
+  const fs = (inputs as { firmSizes?: { small?: object; large?: object } }).firmSizes;
+  return { small: !!fs?.small && Object.keys(fs.small).length > 0, large: !!fs?.large && Object.keys(fs.large).length > 0 };
+}
+
+/**
+ * The inline error for a custom firm mix, or null when it is valid: the three
+ * shares must add up to 100%, and a size the set has no terms for cannot
+ * have a share.
+ */
+export function mixError(inputs: Values, available = mixSizesAvailable(inputs)): string | null {
+  const parts = MIX_KEYS.map((k) => inputs[k]);
+  if (parts.some((n) => typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 100)) return "Enter each share as a percentage from 0 to 100.";
+  const sum = parts.reduce((s, n) => s + n, 0);
+  if (Math.abs(sum - 100) > 1e-9) return `The three shares must add up to 100%; they add up to ${Number(sum.toFixed(2))}%.`;
+  if (inputs.mixSmall > 0 && !available.small) return "This scenario has no small firm terms, so small firms cannot have a share.";
+  if (inputs.mixLarge > 0 && !available.large) return "This scenario has no large firm terms, so large firms cannot have a share.";
+  return null;
 }
 
 // ----- The outcome strip -----
@@ -187,7 +212,7 @@ export function stepFlags(stepId: WizardStepDef["id"], inputs: Values, run: Repo
 export type ChangeRow = { key: InvestorV5Key; name: string; axis: string; before: string; after: string; default: string };
 export type SelectionRow = { axis: OptionAxis; label: string; before: string; after: string };
 
-const AXIS_NAMES: Record<string, string> = { profile: "Firm profile", scenario: "Business scenario", investment: "Investment case", base: "Approved set" };
+const AXIS_NAMES: Record<string, string> = { profile: "Firm mix", scenario: "Business scenario", investment: "Investment case", base: "Approved set" };
 
 /** A value with its field's unit, e.g. "$1,200K", "8%", "6 months". */
 export function formatValue(field: FieldSpec | undefined, n: number): string {

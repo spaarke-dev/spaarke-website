@@ -68,9 +68,9 @@ test("every step shows the outcome strip, recalculated from the draft", () => {
   }
 });
 
-test("step 1 offers the firm profile and business scenario, not the investment case, for investors", () => {
+test("step 1 offers the firm mix and business scenario, not the investment case, for investors", () => {
   const html = render(0);
-  assert.match(html, /Firm profile/);
+  assert.match(html, /Firm mix/);
   assert.match(html, /Business scenario/);
   assert.doesNotMatch(html, /Investment case/);
   assert.match(render(0, { showInvestment: true }), /Investment case/, "shown once R6 is released");
@@ -128,4 +128,29 @@ test("rendering a Wizard step never hands the draft to the lab", () => {
   for (let i = 0; i < 6; i++) render(i, { onUse: () => used++ });
   assert.equal(used, 0);
   void (syntheticV5 satisfies InvestorV5Inputs);
+});
+
+test("step 1 offers a custom firm mix when the set has small or large firm terms, with an inline error", () => {
+  assert.doesNotMatch(render(0), /Custom firm mix/, "no terms, no custom mix");
+  const withTerms = { ...syntheticV5, firmSizes: { small: { costOther: syntheticV5.costOther + 1 } }, mixSmall: 60, mixMedium: 30, mixLarge: 5 } as InvestorV5Inputs;
+  const html = renderToStaticMarkup(
+    <Walkthrough
+      baseline={syntheticV5}
+      current={withTerms}
+      content={content}
+      axes={{ set, choices: axisChoices(set, "investor"), selection }}
+      onUse={() => assert.fail("rendering never uses the draft")}
+      onClose={() => undefined}
+      initialScreen={0}
+    />,
+  );
+  assert.match(html, /Custom firm mix: the share of Firm-MSOs by member firm size/);
+  assert.match(html, /Small firms, %/);
+  assert.match(html, /The three shares must add up to 100%; they add up to 95%\./);
+});
+
+test("step 4 shows what sets the launches and the Year 5 revenue target", () => {
+  const html = render(3);
+  assert.ok(html.includes(esc("What sets the launches (0 launch plan, 1 funnel, 2 revenue target)")));
+  assert.ok(html.includes(esc("Year 5 revenue target (0 not set)")));
 });

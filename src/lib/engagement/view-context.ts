@@ -49,7 +49,7 @@ export type ViewAllowance = {
 /** The lab reports a participant may be on: those for investors (R6 is staff-only until released, decision M6). */
 const PARTICIPANT_REPORTS = INVESTOR_REPORTS.filter((r) => r.audiences.includes("investor"));
 
-const AXIS_NAMES: Record<OptionAxis, string> = { profile: "firm profile", scenario: "business scenario", investment: "investment case" };
+const AXIS_NAMES: Record<OptionAxis, string> = { profile: "firm mix", scenario: "business scenario", investment: "investment case" };
 
 export const VIEW_LABELS: Record<WorkspaceView, string> = {
   overview: "Overview",

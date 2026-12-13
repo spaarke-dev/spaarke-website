@@ -10,9 +10,10 @@
  */
 import { money, num } from "@/components/scenario/format";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import type { LaunchDriver } from "@/lib/scenario/commercial/types";
 import type { ExhibitDef, MetricDef } from "../types";
 
-type R = Pick<InvestorV5Outputs, "acquisition">;
+type R = Pick<InvestorV5Outputs, "acquisition"> & Partial<Pick<InvestorV5Outputs, "launchPlan">>;
 
 const YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5"];
 
@@ -38,7 +39,8 @@ function conclusion(r: R): string {
   );
 }
 
-export const scaleLaunchFeasibility: ExhibitDef<R> = {
+/** Version 1 (engine 05.03 and earlier): launches from the plan only. Kept so old releases re-render identically. */
+export const scaleLaunchFeasibilityV1: ExhibitDef<R> = {
   exhibitId: "scale.launch-feasibility",
   version: 1,
   engine: "investor-v5",
@@ -80,4 +82,44 @@ export const scaleLaunchFeasibility: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+/** What set the launches (engine 05.04), in words. */
+export const DRIVER_TEXT: Record<LaunchDriver, string> = {
+  plan: "the launch plan",
+  funnel: "the acquisition funnel's expected signings",
+  target: "the Year 5 revenue target",
+};
+
+/** Version 2 (engine 05.04): names what set the launches, the plan, the funnel or the revenue target. */
+function conclusionV2(r: R): string {
+  const driver = r.launchPlan?.driver ?? "plan";
+  if (driver === "plan") return conclusion(r);
+  const how =
+    driver === "funnel"
+      ? "Launches in this scenario are set by the acquisition funnel: each year launches the whole number of members it is expected to sign."
+      : "Launches in this scenario are set by the Year 5 revenue target: the launch plan is scaled, keeping its shape, to the smallest plan that reaches it.";
+  return `${how} ${conclusion(r)}`;
+}
+
+export const scaleLaunchFeasibility: ExhibitDef<R> = {
+  ...scaleLaunchFeasibilityV1,
+  version: 2,
+  conclusion: conclusionV2,
+  table: {
+    columns: scaleLaunchFeasibilityV1.table.columns,
+    rows: (r) => [
+      ...scaleLaunchFeasibilityV1.table.rows(r),
+      ...(r.launchPlan
+        ? [{ label: `Launches by plan year, set by ${DRIVER_TEXT[r.launchPlan.driver]}`, cells: r.launchPlan.launches, unit: "count" as const }]
+        : []),
+    ],
+  },
+  dependsOn: {
+    outputs: [...scaleLaunchFeasibilityV1.dependsOn.outputs, "launchPlan.driver", "launchPlan.launches"],
+    parameters: [...scaleLaunchFeasibilityV1.dependsOn.parameters, "launchDriver", "revenueTarget5"],
+  },
+  methodology:
+    "Launches come from one driver (engine 05.04): the launch plan as entered, the acquisition funnel (each year launches the whole number of members the funnel is expected to sign, spread over the year like the plan) or the Year 5 revenue target (the plan scaled to the smallest plan that reaches it). " +
+    scaleLaunchFeasibilityV1.methodology.replace("The check never changes the launches the network model runs.", "The check itself never changes the launches the network model runs."),
 };
