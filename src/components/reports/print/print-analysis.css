@@ -1,0 +1,87 @@
+/*
+ * Print Analysis (BP-03 task 050). Every rule is scoped to #print-analysis,
+ * so loading the sheet elsewhere changes nothing. The pattern of the plan
+ * report (admin/plan/[planId]/report/report.css): in print, every sibling
+ * along the analysis's ancestor chain is hidden (site header and footer,
+ * workspace navigation), the analysis prints on landscape pages, each page
+ * of the plan starts a new sheet, and no table row is split across sheets.
+ * The page number and identity line sit in the page margin; PrintAnalysis
+ * writes them into the named page with the scenario's own text.
+ */
+@page print-analysis {
+  size: letter landscape;
+  margin: 10mm 12mm 14mm;
+}
+
+#print-analysis {
+  font-family: var(--font-body), Inter, Arial, sans-serif;
+}
+#print-analysis .print-page {
+  padding: 32px 0;
+}
+#print-analysis .print-page + .print-page {
+  border-top: 1px dashed rgb(0 0 0 / 0.2);
+}
+#print-analysis table {
+  border-collapse: collapse;
+}
+#print-analysis thead {
+  display: table-header-group;
+}
+#print-analysis tr,
+#print-analysis dl,
+#print-analysis .keep,
+#print-analysis svg {
+  break-inside: avoid;
+}
+#print-analysis h2,
+#print-analysis h3,
+#print-analysis caption {
+  break-after: avoid;
+}
+
+@media print {
+  :is(body, main, div, section, article):has(#print-analysis) > *:not(:has(#print-analysis)):not(#print-analysis) {
+    display: none !important;
+  }
+  :is(main, div, article):has(#print-analysis) {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+  body:has(#print-analysis) {
+    background: #fff !important;
+  }
+  #print-analysis {
+    page: print-analysis;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #print-analysis .no-print {
+    display: none !important;
+  }
+  #print-analysis .print-page {
+    break-before: page;
+    padding: 0;
+    border-top: 0 !important;
+  }
+  #print-analysis .print-page:first-of-type {
+    break-before: auto;
+  }
+  /* Tables print whole; nothing scrolls on paper. */
+  #print-analysis [role="region"] {
+    overflow: visible !important;
+  }
+  /* A slide-sized chart: the chart, its tiles and its table share a sheet where they fit. */
+  #print-analysis [data-print-variant="exhibit"] svg {
+    max-height: 3.4in;
+    width: 100%;
+  }
+  #print-analysis th,
+  #print-analysis td {
+    padding-top: 2pt !important;
+    padding-bottom: 2pt !important;
+  }
+}
