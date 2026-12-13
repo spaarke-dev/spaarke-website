@@ -9,6 +9,7 @@ import { INVESTOR_VIEW_IDS, investorViews } from "@/components/scenario/investor
 import { investorViewsV5 } from "@/components/scenario/investor/views-v5";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
+import { AboutScenarioLab } from "./AboutScenarioLab";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { Snapshot } from "@/lib/scenario/types";
@@ -306,29 +307,12 @@ export function InvestorLabWorkspace({
   return (
     <div className="grid gap-6">
       <header className="pt-8">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <div>
-            <h1 id={headingId} className={H1}>
-              {title}
-            </h1>
-            {versionLabel ? <p className="text-fg-mid mt-1 text-[13px]">{versionLabel}</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-3 sm:ml-auto" aria-live="polite">
-            <p className={`text-[14px] sm:text-right ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>{saveLine}</p>
-            {/* Save keeps a named version; the working scenario saves as you go (Ralph, 2026-12-09). */}
-            <ScenarioMenus engine={engine} value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />
-        {save === "conflict" && (
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="min-h-10 rounded-full border border-black px-4 text-[14px] font-medium hover:bg-black hover:text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
-          >
-            Reload
-          </button>
-        )}
-          </div>
-        </div>
+        <h1 id={headingId} className={H1}>
+          {title}
+        </h1>
+        {versionLabel ? <p className="text-fg-mid mt-1 text-[13px]">{versionLabel}</p> : null}
         <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
+        <AboutScenarioLab />
       </header>
 
       {unaffected && openedNote && (
@@ -398,6 +382,25 @@ export function InvestorLabWorkspace({
         startGuided={startGuided}
         view={labView}
         onViewChange={pickView}
+        // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;
+        // the working scenario saves as you go (Ralph, 2026-12-09).
+        menus={<ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />}
+        rowEnd={
+          <>
+            <p aria-live="polite" className={`text-[14px] ${save === "error" || save === "conflict" ? "text-[#8b2525]" : "text-fg-mid"}`}>
+              {saveLine}
+            </p>
+            {save === "conflict" && (
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-9 rounded-full border border-black px-4 text-[13px] font-medium hover:bg-black hover:text-white focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+              >
+                Reload
+              </button>
+            )}
+          </>
+        }
         onShareRequest={(s: Snapshot<object>) => {
           setShareNote("");
           setPendingName(null);
@@ -462,7 +465,7 @@ export function InvestorLabWorkspace({
           <p className="text-fg-mid mt-2 text-[15px]">Loading…</p>
         ) : shared.length === 0 ? (
           <p className="text-fg-mid mt-2 max-w-2xl text-[15px] leading-relaxed">
-            Nothing shared yet. Use Share, beside the model&rsquo;s title, to share the scenario in the lab with your colleagues.
+            Nothing shared yet. Use Share, in the row above the model, to share the scenario in the lab with your colleagues.
           </p>
         ) : (
           <ul className="mt-3 grid gap-2">
