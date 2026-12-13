@@ -10,6 +10,34 @@ import type { FirmSizeTerms, InvestorV5Inputs } from "./commercial/types";
  */
 
 /**
+ * The lab's segments (Ralph's UAT, 2026-12-13): each names a firm mix (a
+ * profile option) with a Year 5 revenue target (top-down) and a count of
+ * Firm-MSOs operating at the end of Year 5 (bottom-up). The ramp spreads the
+ * count over the five years, as percents that sum to 100; top-down keeps the
+ * same shape and scales it. Figures live in the set, never in code.
+ */
+export type SetSegment = { id: string; label: string; profile: string; revenueTarget5: number; firms5: number };
+export type SetSegments = { ramp: number[]; options: SetSegment[] };
+
+/**
+ * A segment's launches by year: `firms5` spread over the ramp in whole firms,
+ * largest remainder first (ties to the earlier year), so the years sum to `firms5`.
+ */
+export function segmentLaunches(firms5: number, ramp: readonly number[]): number[] {
+  const total = ramp.reduce((a, b) => a + b, 0);
+  const exact = ramp.map((p) => (total > 0 ? (firms5 * p) / total : 0));
+  const out = exact.map(Math.floor);
+  let left = firms5 - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+/**
  * One option on an axis: a firm profile, a business scenario or an investment
  * case. Its inputs patch only the fields its axis owns in the parameter
  * catalog, so options on different axes combine freely.
@@ -32,6 +60,8 @@ export type AxisSet = {
   investmentCases?: AxisOption[];
   /** Engine 05.04: the Small and Large firm terms; resolveInputs copies them into the inputs. */
   firmSizes?: FirmSizeTerms;
+  /** The lab's segments (firm mix with its target and Firm-MSO count). */
+  segments?: SetSegments;
 };
 
 export type Viewer = "investor" | "staff";

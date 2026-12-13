@@ -1,22 +1,19 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { AxisChoice, Selection } from "@/components/scenario/investor/shell-state";
-import type { OptionAxis } from "@/lib/scenario/catalog";
 
 /**
- * The lab's three baseline settings as chips at the start of the action row,
- * before Wizard (Ralph's UAT, 2026-12-13): firm mix, business scenario and
- * method (bottom-up from the launch plan or the funnel, or top-down from a
- * Year 5 revenue target). Each chip names its current value and opens a
- * short list of the choices, each with the Year 5 revenue and EBITDA it
- * gives, so options can be compared before one is picked. A choice applies
- * at once; an axis change over the investor's own values still asks first
- * (the host's keep or replace question).
+ * The lab's baseline as two chips at the start of the action row, before
+ * Wizard (Ralph's UAT, 2026-12-13): Segment (a firm mix with its Year 5
+ * revenue target and Firm-MSO count, from the set) and Method (bottom-up to
+ * the segment's Firm-MSOs, or top-down to its revenue target). Each chip
+ * names its current value and opens a short list of the choices, each with
+ * the Year 5 revenue and EBITDA it gives. The business scenario is under
+ * Presets. Presentational: InvestorLabWorkspace builds the chips.
  *
- * Firm mix and business scenario are the set's axes. Method is not an axis:
- * it is the `launchDriver` and `revenueTarget5` inputs, so it saves, shares
- * and prints with the scenario like any other input.
+ * Method is not an axis: it is the launch inputs (`launches1`..`launches5`,
+ * `launchDriver`, `revenueTarget5`), so it saves, shares and prints with the
+ * scenario like any other input.
  */
 
 /** The Year 5 figures a choice would give, already formatted; null when that choice does not calculate. */
@@ -25,13 +22,13 @@ export type ChoiceFigures = { revenue: string; ebitda: string } | null;
 export type MethodDriver = 0 | 1 | 2;
 
 export const METHODS: readonly { driver: MethodDriver; label: string; short: string }[] = [
-  { driver: 0, label: "Bottom-up: launch plan", short: "Bottom-up (plan)" },
+  { driver: 0, label: "Bottom-up: launch plan", short: "Bottom-up" },
   { driver: 1, label: "Bottom-up: sales funnel", short: "Bottom-up (funnel)" },
   { driver: 2, label: "Top-down: revenue target", short: "Top-down" },
 ];
 
 export function methodLabel(driver: number): string {
-  return METHODS.find((m) => m.driver === driver)?.short ?? "Bottom-up (plan)";
+  return METHODS.find((m) => m.driver === driver)?.short ?? "Bottom-up";
 }
 
 const FOCUS = "focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none";
@@ -189,88 +186,52 @@ function TargetForm({ on, start, figures, onUse }: { on: boolean; start: number;
   );
 }
 
-export function BaselineChips({
-  choices,
-  selection,
-  locked,
-  onAxis,
-  driver,
-  target,
-  suggestedTarget,
-  onMethod,
-  axisFigures,
-  methodFigures,
-}: {
-  /** The set's axes this viewer may choose (firm mix, business scenario). */
-  choices: AxisChoice[];
-  selection: Selection;
-  /** A change from the assistant is under review: the chips wait. */
-  locked: boolean;
-  onAxis: (axis: OptionAxis, id: string) => void;
-  /** The current launch driver (0 plan, 1 funnel, 2 revenue target). */
-  driver: number;
-  /** The current Year 5 revenue target, $K (0: not set). */
-  target: number;
-  /** The target the field offers when none is set: the scenario's own Year 5 revenue, $K. */
-  suggestedTarget: number;
-  onMethod: (driver: MethodDriver, target: number) => void;
-  axisFigures: (axis: OptionAxis, id: string) => ChoiceFigures;
-  methodFigures: (driver: MethodDriver, target: number) => ChoiceFigures;
-}) {
+/** One choice in a chip's list: its label, the Year 5 figures it gives (worked out when the list opens) and what picking it does. */
+export type ChipOption = { key: string; label: string; on: boolean; figures: () => ChoiceFigures; pick: () => void };
+/** A chip: its name, current value and choices; Method without a segment also offers a typed revenue target. */
+export type ChipSpec = {
+  name: string;
+  value: string;
+  options: ChipOption[];
+  target?: { on: boolean; start: number; figures: (k: number) => ChoiceFigures; use: (k: number) => void };
+};
+
+export function BaselineChips({ chips, locked }: { chips: ChipSpec[]; /** A change from the assistant is under review: the chips wait. */ locked: boolean }) {
   return (
     <div role="group" aria-label="Baseline" className="contents">
-      {choices.map((c) => {
-        const current = c.options.find((o) => o.id === selection[c.axis]);
-        return (
-          <Chip key={c.axis} name={c.label} value={current?.label ?? "Not selected"} locked={locked}>
-            {(close) => (
+      {chips.map((c) => (
+        <Chip key={c.name} name={c.name} value={c.value} locked={locked}>
+          {(close) => (
+            <>
               <ul>
                 {c.options.map((o) => (
                   <Option
-                    key={o.id}
-                    on={o.id === selection[c.axis]}
+                    key={o.key}
+                    on={o.on}
                     label={o.label}
-                    figures={axisFigures(c.axis, o.id)}
+                    figures={o.figures()}
                     onPick={() => {
                       close();
-                      if (o.id !== selection[c.axis]) onAxis(c.axis, o.id);
+                      if (!o.on) o.pick();
                     }}
                   />
                 ))}
               </ul>
-            )}
-          </Chip>
-        );
-      })}
-      <Chip name="Method" value={methodLabel(driver)} locked={locked}>
-        {(close) => (
-          <>
-            <ul>
-              {METHODS.filter((m) => m.driver !== 2).map((m) => (
-                <Option
-                  key={m.driver}
-                  on={driver === m.driver}
-                  label={m.label}
-                  figures={methodFigures(m.driver, target)}
-                  onPick={() => {
+              {c.target && (
+                <TargetForm
+                  on={c.target.on}
+                  start={c.target.start}
+                  figures={c.target.figures}
+                  onUse={(k) => {
                     close();
-                    if (driver !== m.driver) onMethod(m.driver, target);
+                    c.target!.use(k);
                   }}
                 />
-              ))}
-            </ul>
-            <TargetForm
-              on={driver === 2}
-              start={target > 0 ? target : suggestedTarget}
-              figures={(k) => methodFigures(2, k)}
-              onUse={(k) => {
-                close();
-                onMethod(2, k);
-              }}
-            />
-          </>
-        )}
-      </Chip>
+              )}
+            </>
+          )}
+        </Chip>
+      ))}
       <span aria-hidden="true" className="bg-line-strong mx-1 hidden h-6 w-px sm:block" />
     </div>
   );

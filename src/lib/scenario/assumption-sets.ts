@@ -4,7 +4,7 @@ import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorIn
 import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, upgradeTo0504, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import { V5_MATERIAL_KEYS, type FirmSizeTerms } from "@/lib/scenario/commercial/types";
 import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
-import type { AxisOption } from "@/lib/scenario/axis-options";
+import type { AxisOption, SetSegment, SetSegments } from "@/lib/scenario/axis-options";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId } from "@/lib/scenario/types";
 
@@ -79,6 +79,8 @@ export type AssumptionSet<I> = {
    * resolved from the set holds it (resolveInputs copies it too).
    */
   firmSizes?: FirmSizeTerms;
+  /** investor-v5 sets: the lab's segments, each a firm mix with a Year 5 revenue target and Firm-MSO count. */
+  segments?: SetSegments;
   /** investor-v5 sets: the preset the lab opens on (FR-75). */
   defaultPreset?: string;
   /** investor-v5 sets: material inputs still flagged illustrative; approval waits until none remain (FR-76). */
@@ -202,6 +204,28 @@ function axisListOf(field: AxisListField, raw: unknown, baseline: InvestorV5Inpu
   });
 }
 
+/** The lab's segments: a ramp of five percents summing to 100, and up to six segments, each on a firm mix the set offers. */
+function segmentsOf(raw: unknown, profiles: AxisOption[] | undefined): SetSegments | undefined {
+  if (raw === undefined) return undefined;
+  if (!isRecord(raw)) throw new SetError("segments must be an object with ramp and options");
+  const ramp = raw.ramp;
+  if (!Array.isArray(ramp) || ramp.length !== 5 || ramp.some((p) => !isNumber(p) || p < 0)) throw new SetError("segments.ramp must be five percents, Year 1 to Year 5");
+  if (Math.abs((ramp as number[]).reduce((a, b) => a + b, 0) - 100) > 1e-9) throw new SetError("segments.ramp must sum to 100");
+  if (!Array.isArray(raw.options) || raw.options.length === 0 || raw.options.length > 6) throw new SetError("segments.options must list one to six segments");
+  const ids = new Set<string>();
+  const options = raw.options.map((o, i): SetSegment => {
+    if (!isRecord(o) || typeof o.id !== "string" || !ID_RE.test(o.id) || ids.has(o.id)) throw new SetError(`segment ${i + 1} needs a unique id`);
+    ids.add(o.id);
+    const label = text(o.label, `segment ${o.id} label`);
+    if (!label || label.length > 40) throw new SetError(`segment ${o.id} needs a short label`);
+    if (typeof o.profile !== "string" || !profiles?.some((p) => p.id === o.profile)) throw new SetError(`segment ${o.id}: profile must name one of the set's firm mixes`);
+    if (!isNumber(o.revenueTarget5) || o.revenueTarget5 <= 0) throw new SetError(`segment ${o.id}: revenueTarget5 must be a positive amount ($K)`);
+    if (!isNumber(o.firms5) || !Number.isInteger(o.firms5) || o.firms5 < 1) throw new SetError(`segment ${o.id}: firms5 must be a whole number of Firm-MSOs`);
+    return { id: o.id, label, profile: o.profile, revenueTarget5: o.revenueTarget5, firms5: o.firms5 };
+  });
+  return { ramp: [...(ramp as number[])], options };
+}
+
 // The business scenarios a set offers (its scenarios list, or its presets read as scenarios).
 export { scenariosOf } from "@/lib/scenario/axis-options";
 
@@ -255,7 +279,7 @@ export async function parseAssumptionSet(raw: unknown, engine: SetEngine, audien
 
   if (raw.audience !== undefined) throw new SetError("audience is for member sets only");
   if (engine !== "investor-v5") {
-    for (const f of ["defaultPreset", "illustrative", "approvedAt", ...AXIS_LIST_FIELDS]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor-v5 sets only`);
+    for (const f of ["defaultPreset", "illustrative", "approvedAt", "segments", ...AXIS_LIST_FIELDS]) if (raw[f] !== undefined) throw new SetError(`${f} is for investor-v5 sets only`);
   }
   if (engine === "investor-v5") return parseV5Set(raw, base);
   if (engine === "investor-dilution") {
@@ -335,6 +359,7 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
     const list = axisListOf(field, raw[field], inputs);
     if (list) axes[field] = list;
   }
+  const segments = segmentsOf(raw.segments, axes.profiles);
   let defaultPreset: string | undefined;
   if (raw.defaultPreset !== undefined) {
     if (typeof raw.defaultPreset !== "string" || !presets?.some((p) => p.id === raw.defaultPreset)) throw new SetError("defaultPreset must name one of the presets");
@@ -365,6 +390,7 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
     ...(illustrative ? { illustrative } : {}),
     ...(approvedAt ? { approvedAt } : {}),
     ...(firmSizes ? { firmSizes } : {}),
+    ...(segments ? { segments } : {}),
     inputs,
   };
 }

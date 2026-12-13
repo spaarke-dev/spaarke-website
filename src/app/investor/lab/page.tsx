@@ -66,7 +66,15 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             // The scenario bar's options (BP-03 task 034): v5 only, already filtered to those investors see (served.ts).
             axes={
               lab.edition === "v5"
-                ? { profiles: lab.set.profiles ?? [], scenarios: lab.set.scenarios ?? [], investmentCases: lab.set.investmentCases ?? [] }
+                ? {
+                    profiles: lab.set.profiles ?? [],
+                    scenarios: lab.set.scenarios ?? [],
+                    investmentCases: lab.set.investmentCases ?? [],
+                    // Segments on a firm mix investors may see only (Ralph's UAT, 2026-12-13).
+                    ...(lab.set.segments
+                      ? { segments: { ...lab.set.segments, options: lab.set.segments.options.filter((s) => lab.set.profiles?.some((p) => p.id === s.profile)) } }
+                      : {}),
+                  }
                 : undefined
             }
             startGuided={guide && !held}
