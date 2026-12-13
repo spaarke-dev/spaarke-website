@@ -47,7 +47,7 @@ function Hx({ level, className, children }: { level: number; className: string; 
 }
 
 /** Everything the renderer shows, read once from the exhibit's selections. */
-function readExhibit<R>(exhibit: ExhibitDef<R>, result: R) {
+export function readExhibit<R>(exhibit: ExhibitDef<R>, result: R) {
   const metrics = exhibit.metrics.map((m) => {
     const value = m.read(result);
     return { id: m.metricId, label: m.label, unit: m.unit, period: m.period, analysis: m.analysis === true, text: value === null ? NOT_AVAILABLE : m.format(value) };
@@ -60,9 +60,9 @@ function readExhibit<R>(exhibit: ExhibitDef<R>, result: R) {
   return { metrics, series, rows, headers, conclusion: exhibit.conclusion(result) };
 }
 
-type Read = ReturnType<typeof readExhibit>;
+export type ExhibitRead = ReturnType<typeof readExhibit>;
 
-function MetricTiles({ metrics, compact = false }: { metrics: Read["metrics"]; compact?: boolean }) {
+function MetricTiles({ metrics, compact = false }: { metrics: ExhibitRead["metrics"]; compact?: boolean }) {
   if (!metrics.length) return null;
   return (
     <dl className={`grid grid-cols-1 gap-3 ${compact ? "" : `min-[420px]:grid-cols-2 ${metrics.length % 3 === 0 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}`}>
@@ -84,7 +84,7 @@ function MetricTiles({ metrics, compact = false }: { metrics: Read["metrics"]; c
 }
 
 /** The exhibit's data as a table: the accessible equivalent of every chart. */
-function ExhibitTable({ caption, read, view }: { caption: string; read: Read; view: string }) {
+function ExhibitTable({ caption, read, view }: { caption: string; read: ExhibitRead; view: string }) {
   return (
     <div
       role="region"
@@ -123,7 +123,7 @@ function ExhibitTable({ caption, read, view }: { caption: string; read: Read; vi
   );
 }
 
-function Chart<R>({ exhibit, read, compact = false }: { exhibit: ExhibitDef<R>; read: Read; compact?: boolean }) {
+function Chart<R>({ exhibit, read, compact = false }: { exhibit: ExhibitDef<R>; read: ExhibitRead; compact?: boolean }) {
   if (!read.series.length) return null;
   const span = exhibit.periods.length > 1 ? `, ${exhibit.periods[0]} to ${exhibit.periods[exhibit.periods.length - 1]}` : "";
   const label = `${exhibit.title}: ${read.series.map((s) => s.label).join(" and ")}${span}`;
@@ -166,7 +166,7 @@ export function IdentityFooter({ identity }: { identity: ExhibitIdentity }) {
   );
 }
 
-type Body<R> = { exhibit: ExhibitDef<R>; read: Read; identity: ExhibitIdentity; level: Heading };
+type Body<R> = { exhibit: ExhibitDef<R>; read: ExhibitRead; identity: ExhibitIdentity; level: Heading };
 
 function Shell<R>({ exhibit, read, identity, level, variant, children }: Body<R> & { variant: Variant; children: ReactNode }) {
   return (
