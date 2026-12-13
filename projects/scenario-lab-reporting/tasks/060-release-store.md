@@ -1,7 +1,7 @@
 # Task 060: Release store and manifest
 
 **Phase:** 6, Publication
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 015
 **Tags:** storage, typescript

@@ -1,7 +1,7 @@
 # Task 061: Dependency index
 
 **Phase:** 6, Publication
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 060
 **Tags:** typescript
