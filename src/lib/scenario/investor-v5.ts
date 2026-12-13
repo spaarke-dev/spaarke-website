@@ -40,6 +40,7 @@ import {
   type MemberYearV5,
   type NetworkMonthV5,
   type SensitivityRowV5,
+  type TornadoV5,
 } from "./commercial/types";
 import { mergeNumbers, previewPatch, type EngineModule } from "./types";
 
@@ -521,8 +522,32 @@ export function sensitivityRows(a: InvestorV5Inputs, cases: readonly Sensitivity
 
 export const sensitivities = (a: InvestorV5Inputs) => sensitivityRows(a, sensitivityCases(a));
 
+export const COMBINED_DOWNSIDE_LABEL = "Combined downside: every case together";
+
+/** Every standard case applied together, later cases winning on a shared key (none share one today). */
+export const combinedDownsidePatch = (a: InvestorV5Inputs): Partial<InvestorV5Inputs> =>
+  Object.assign({}, ...sensitivityCases(a).map(([, patch]) => patch));
+
+/**
+ * Task 023: the tornado. The standard cases ranked by the absolute change in
+ * required capital, measured as the auto-sized 24-month raise against the
+ * baseline (`autoRaiseDelta`, the same field in both funding modes); ties keep
+ * the case order, so the ranking is stable. Plus one combined downside that
+ * applies every adverse case at once on the same funding events. The case
+ * list and its order are unchanged (BP-01 reuses them).
+ */
+export function tornado(a: InvestorV5Inputs, rows: readonly SensitivityRowV5[] = sensitivities(a)): TornadoV5 {
+  const ranked = rows
+    .map((row, index) => ({ row, index }))
+    .sort((x, y) => Math.abs(y.row.autoRaiseDelta) - Math.abs(x.row.autoRaiseDelta) || x.index - y.index)
+    .map(({ row, index }, i) => ({ ...row, rank: i + 1, caseIndex: index }));
+  const combined = sensitivityRows(a, [[COMBINED_DOWNSIDE_LABEL, combinedDownsidePatch(a)]])[0];
+  return { measure: "autoRaise24", ranked, combined };
+}
+
 export function calculate(a: InvestorV5Inputs) {
   validate(a);
+  const sens = sensitivities(a);
   return {
     engineVersion: INVESTOR_V5_ENGINE_VERSION,
     schema: COMMERCIAL_SCHEMA,
@@ -536,7 +561,8 @@ export function calculate(a: InvestorV5Inputs) {
     network: network(a),
     acquisition: acquisition(a),
     capacity: capacity(a, a.scaleMembers),
-    sensitivities: sensitivities(a),
+    sensitivities: sens,
+    tornado: tornado(a, sens),
     costNote: COST_CLASSIFICATION_NOTE,
   };
 }

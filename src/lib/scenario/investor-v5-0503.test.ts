@@ -13,7 +13,19 @@ import { convertedFromV4Fixture, syntheticV5, syntheticV5Catalogue } from "./com
 import { V5_0503_DEFAULTS, V5_0503_KEYS, type InvestorV5Inputs } from "./commercial/types";
 import { ENGINE_RELEASES } from "./versions";
 import { parseAssumptionSet } from "./assumption-sets";
-import { acquisition, calculate, launchFeasibility, migrate, network, stopMonthFor, upgradeTo0503 } from "./investor-v5";
+import {
+  acquisition,
+  calculate,
+  COMBINED_DOWNSIDE_LABEL,
+  launchFeasibility,
+  migrate,
+  network,
+  sensitivities,
+  sensitivityCases,
+  stopMonthFor,
+  tornado,
+  upgradeTo0503,
+} from "./investor-v5";
 
 const near = (x: number, y: number, tol = 1e-6) => Math.abs(x - y) <= tol;
 
@@ -206,4 +218,47 @@ test("funnel feasibility: delayed launches cross years, and the check never chan
   const short = { ...a, qualified: 0 };
   assert.equal(launchFeasibility(short).anyShortfall, true);
   assert.deepEqual(network(short).rows.map((r) => r.launches), network(a).rows.map((r) => r.launches));
+});
+
+// ---------------------------------------------------------------------------
+// Task 023: ranked tornado and combined downside
+// ---------------------------------------------------------------------------
+
+test("tornado: the existing cases are unchanged, ranked by absolute required-capital delta, ties in case order", () => {
+  const a = { ...syntheticV5, costDecline: 4 };
+  const rows = sensitivities(a);
+  const t = tornado(a);
+  assert.equal(t.measure, "autoRaise24");
+  assert.deepEqual(sensitivityCases(a).map(([l]) => l), rows.map((r) => r.label), "the case list and order are unchanged");
+  assert.equal(t.ranked.length, rows.length);
+  assert.deepEqual([...t.ranked.map((r) => r.caseIndex)].sort((x, y) => x - y), rows.map((_, i) => i), "each case once");
+  for (let i = 1; i < t.ranked.length; i++) {
+    const [p, q] = [t.ranked[i - 1], t.ranked[i]];
+    assert.ok(Math.abs(p.autoRaiseDelta) > Math.abs(q.autoRaiseDelta) || (Math.abs(p.autoRaiseDelta) === Math.abs(q.autoRaiseDelta) && p.caseIndex < q.caseIndex), `rank ${i}`);
+  }
+  for (const r of t.ranked) assert.deepEqual({ ...rows[r.caseIndex], rank: r.rank, caseIndex: r.caseIndex }, r, "rows carried as they are");
+  assert.deepEqual(tornado(a), t, "stable");
+  assert.deepEqual(calculate(a).tornado, t, "calculate reuses the same rows");
+});
+
+test("tornado: ties keep the case order", () => {
+  const rows = [
+    { label: "x", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 5, firstSustainedPositiveMonth: null },
+    { label: "y", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: -9, firstSustainedPositiveMonth: null },
+    { label: "z", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: -5, firstSustainedPositiveMonth: null },
+  ];
+  assert.deepEqual(tornado(syntheticV5, rows).ranked.map((r) => r.label), ["y", "x", "z"]);
+});
+
+test("tornado: the combined downside applies every case at once on the same seed", () => {
+  const a = { ...syntheticV5, costDecline: 4 };
+  const t = tornado(a);
+  const patch = Object.assign({}, ...sensitivityCases(a).map(([, p]) => p));
+  const f = network({ ...a, ...patch }).funding;
+  assert.equal(t.combined.label, COMBINED_DOWNSIDE_LABEL);
+  assert.equal(t.combined.troughCash, f.troughCash);
+  assert.equal(t.combined.autoRaiseDelta, f.autoRaise24 - network(a).funding.autoRaise24);
+  assert.equal(f.seedAmount, a.seedAmount, "the same seed");
+  const worst = Math.max(...t.ranked.map((r) => r.autoRaiseDelta));
+  assert.ok(t.combined.autoRaiseDelta >= worst, "together at least as severe as the worst single case");
 });

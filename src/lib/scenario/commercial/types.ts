@@ -513,3 +513,13 @@ export type SensitivityRowV5 = {
   autoRaiseDelta: number;
   firstSustainedPositiveMonth: number | null;
 };
+
+/** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
+export type TornadoV5 = {
+  /** The required-capital measure ranked: the auto-sized 24-month raise, by its delta to the baseline. */
+  measure: "autoRaise24";
+  /** Largest absolute delta first; ties keep the case order. `caseIndex` is the position in sensitivityCases. */
+  ranked: (SensitivityRowV5 & { rank: number; caseIndex: number })[];
+  /** Every standard case applied together, on the same funding events. */
+  combined: SensitivityRowV5;
+};
