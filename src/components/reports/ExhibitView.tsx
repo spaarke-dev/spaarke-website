@@ -53,7 +53,7 @@ export function readExhibit<R>(exhibit: ExhibitDef<R>, result: R) {
     return { id: m.metricId, label: m.label, unit: m.unit, period: m.period, analysis: m.analysis === true, text: value === null ? NOT_AVAILABLE : m.format(value) };
   });
   const series: (ChartSeries & { unit: Unit })[] = exhibit.series.map((s) => ({ label: s.label, kind: s.kind, unit: s.unit, values: s.values(result) }));
-  const rows = exhibit.table.rows(result).map((r) => ({ label: r.label, cells: r.cells.map((c) => formatUnit(r.unit, c)) }));
+  const rows = exhibit.table.rows(result).map((r) => ({ label: r.label, cells: r.cells.map((c) => (typeof c === "string" ? c : formatUnit(r.unit, c))) }));
   const width = rows.reduce((w, r) => Math.max(w, r.cells.length), 0);
   // Columns name the cells; a leading extra column names the row labels.
   const headers = exhibit.table.columns.length === width + 1 ? exhibit.table.columns : ["Measure", ...exhibit.table.columns];

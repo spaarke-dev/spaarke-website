@@ -48,7 +48,8 @@ export type SeriesSpec<R> = {
 
 export type TableSpec<R> = {
   columns: string[];
-  rows: (result: R) => { label: string; cells: (number | null)[]; unit: Unit }[];
+  /** A cell is a selected figure, null when not defined, or fixed text such as "Not modeled" (never a zero standing in for a missing figure). */
+  rows: (result: R) => { label: string; cells: (number | string | null)[]; unit: Unit }[];
 };
 
 /** Engine outputs and input parameters an exhibit depends on (for the dependency index, L4). */

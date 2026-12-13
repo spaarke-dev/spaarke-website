@@ -1,7 +1,7 @@
 # Task 032: Exhibits for Enterprise Scale, Financial Performance and Capital
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 030, 022, 023
 **Tags:** typescript, testing
