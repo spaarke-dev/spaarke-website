@@ -11,6 +11,7 @@ import { authorize, introductory, isDiligenceOpen, ownDiligence } from "@/lib/en
 import { describeViewContext, labViewList, parseViewContext } from "@/lib/engagement/view-context";
 import { deckSlides } from "@/lib/market/investor-files";
 import { servedInvestorLab } from "@/lib/scenario/served";
+import { axisListsFor } from "@/lib/scenario/axis-options";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
 import { approvedMaterial } from "@/lib/market/investor-material";
@@ -93,13 +94,18 @@ export async function POST(request: Request) {
   // diligence only while Spaarke has it open. Only the view's name reaches
   // the model, never a scenario or a figure.
   const deck = slides?.slides.map((s) => ({ n: s.n, alt: s.alt })) ?? [];
+  // The scenario bar's options as served to investors (names only), for the lab's selections (BP-03 task 034).
+  const served = labSet?.edition === "v5" ? axisListsFor(labSet.set, "investor") : null;
+  const names = (list: { id: string; label: string }[]) => list.map((o) => ({ id: o.id, label: o.label }));
+  const labOptions = served ? { profile: names(served.profiles), scenario: names(served.scenarios), investment: names(served.investmentCases) } : undefined;
   const where = parseViewContext((ctx.body as { context?: unknown } | null)?.context, {
     lab: Boolean(labSet),
+    labOptions,
     diligence: isDiligenceOpen(ctx.actor.engagement) && authorize(ctx.actor, "read", ownDiligence(ctx.actor)),
     slides: deck.length,
   });
   const workspace: InvestorWorkspaceSources = { slides: deck, labViews: labSet ? labViewList(labSet.edition) : [] };
-  const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined) : undefined;
+  const context = where ? describeViewContext(where, where.slide ? deck.find((s) => s.n === where.slide)?.alt : undefined, labOptions) : undefined;
 
   // The scenario tools (FR-40, task 031): on a copy of the participant's own scenario, never their saved one.
   const scenario = labSet

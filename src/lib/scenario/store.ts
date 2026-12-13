@@ -6,6 +6,7 @@ import { currentSet, servedInvestorSet } from "@/lib/scenario/assumption-sets";
 import { investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
 import { investorV5Engine } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { sanitizeSelection, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
 import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
@@ -131,7 +132,19 @@ export type WorkingCopy = {
   migrated: boolean;
   updatedAt: string;
   etag: string;
+  /**
+   * investor-v5: the scenario bar's selections saved with the inputs (BP-03
+   * T7, task 034), kept only where they name an option investors may choose.
+   * Absent on copies saved before the bar; the lab then infers them.
+   */
+  selection?: Selection;
 };
+
+/** The selections to store with a v5 working copy (an explicit "none" included), or nothing for other engines or no object. */
+function storedSelection(e: ScenarioEngine, raw: unknown, set: AxisSet): Selection | undefined {
+  if (e.engine !== "investor-v5" || !raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  return sanitizeSelection(raw, set, "investor");
+}
 
 type WorkEntity = { partitionKey: string; rowKey: string; engine: string; engineVersion: string; updatedAt: string };
 
@@ -145,7 +158,8 @@ export async function getWork(owner: ScenarioOwner, e: ScenarioEngine): Promise<
     if (statusOf(err) === 404) return null;
     throw err;
   }
-  const baseline = await baselineFor(owner.programSlug, e);
+  const set = await baselineSet(owner.programSlug, e);
+  const baseline = set.inputs;
   const current = engineModule(e.engine).ENGINE_VERSION;
   let inputs: Inputs;
   try {
@@ -155,16 +169,33 @@ export async function getWork(owner: ScenarioOwner, e: ScenarioEngine): Promise<
     console.warn(`[scenario] a working copy from ${row.engineVersion} could not be opened`);
     return null;
   }
-  return { inputs, engineVersion: current, migrated: row.engineVersion !== current, updatedAt: row.updatedAt, etag: row.etag ?? "" };
+  let selection: Selection | undefined;
+  try {
+    selection = typeof row.selection === "string" ? storedSelection(e, JSON.parse(row.selection), set as unknown as AxisSet) : undefined;
+  } catch {
+    selection = undefined;
+  }
+  return { inputs, engineVersion: current, migrated: row.engineVersion !== current, updatedAt: row.updatedAt, etag: row.etag ?? "", ...(selection ? { selection } : {}) };
 }
 
 /**
  * Save the working copy. `etag` is the one the browser last saw, or null for
  * a first save; a copy changed meanwhile (on another device) is a CONFLICT.
+ * `rawSelection` (investor-v5, optional) is the scenario bar's selections;
+ * an unknown or hidden option is dropped, never an error.
  */
-export async function saveWork(owner: ScenarioOwner, e: ScenarioEngine, raw: unknown, etag: string | null, now = new Date()): Promise<{ etag: string; updatedAt: string; inputs: Inputs }> {
+export async function saveWork(
+  owner: ScenarioOwner,
+  e: ScenarioEngine,
+  raw: unknown,
+  etag: string | null,
+  now = new Date(),
+  rawSelection?: unknown,
+): Promise<{ etag: string; updatedAt: string; inputs: Inputs }> {
   const t = await table();
-  const inputs = checked(e, raw, await baselineFor(owner.programSlug, e));
+  const set = await baselineSet(owner.programSlug, e);
+  const inputs = checked(e, raw, set.inputs);
+  const selection = storedSelection(e, rawSelection, set as unknown as AxisSet);
   const updatedAt = now.toISOString();
   const entity = {
     partitionKey: partition(owner),
@@ -173,6 +204,7 @@ export async function saveWork(owner: ScenarioOwner, e: ScenarioEngine, raw: unk
     engineVersion: engineModule(e.engine).ENGINE_VERSION,
     updatedAt,
     ...packJson("inputs", inputs),
+    ...(selection ? { selection: JSON.stringify(selection) } : {}),
   };
   try {
     const res = etag ? await t.updateEntity(entity, "Replace", { etag }) : await t.createEntity(entity);

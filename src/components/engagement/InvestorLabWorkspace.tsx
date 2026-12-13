@@ -1,15 +1,34 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { InvestorLab } from "@/components/scenario/investor/InvestorLab";
 import type { InvestorReference } from "@/components/scenario/investor/Results";
 import type { LabStatus } from "@/components/scenario/chrome";
-import { INVESTOR_VIEW_IDS, investorViews } from "@/components/scenario/investor/views";
+import { investorViews, type InvestorViewId } from "@/components/scenario/investor/views";
 import { investorViewsV5 } from "@/components/scenario/investor/views-v5";
+import {
+  NO_SELECTION,
+  axisChoices,
+  inferSelection,
+  labLinkSearch,
+  modelFor,
+  parseLabLink,
+  reportById,
+  reportsFor,
+  requestAxisChange,
+  resolveAxisChange,
+  type PendingAxisChange,
+  type Selection,
+} from "@/components/scenario/investor/shell-state";
+import { axisDefaults } from "@/lib/scenario/state";
+import { sanitizeSelection, type AxisOption, type AxisSet } from "@/lib/scenario/axis-options";
+import { reportForModel } from "@/lib/reports/reports";
+import type { OptionAxis } from "@/lib/scenario/catalog";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus } from "./ScenarioMenus";
 import { AboutScenarioLab } from "./AboutScenarioLab";
+import { LabShell } from "./LabShell";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { Snapshot } from "@/lib/scenario/types";
@@ -26,6 +45,13 @@ import type { Snapshot } from "@/lib/scenario/types";
  * The edition is the model the program is served (BP-02 FR-80): investor-v4,
  * or investor-v5 once its set is approved. The routes accept only the served
  * engine, so the page and the routes cannot disagree.
+ *
+ * The lab shell (BP-03 task 034): a scenario bar (firm profile, business
+ * scenario, investment case; v5 sets that carry options) above a report
+ * selector, R0 to R5 for investors. The selected report shows its question
+ * and its evidence models; `?report=` opens a report and the legacy
+ * `?view=<model>` opens the report that owns the model. The selections are
+ * saved with the working copy. Pure logic lives in shell-state.ts.
  */
 
 /** Assumptions by key: both editions' inputs, read and written by key. */
@@ -79,6 +105,7 @@ export function InvestorLabWorkspace({
   versionLabel,
   lead,
   headingId,
+  axes,
 }: {
   /** The model the program is served; v4 until the v5 set is approved. */
   edition?: "v4" | "v5";
@@ -103,12 +130,33 @@ export function InvestorLabWorkspace({
   versionLabel?: string;
   lead: string;
   headingId: string;
+  /** v5: the scenario bar's options as served to investors (hidden options are already removed on the server). */
+  axes?: { profiles: AxisOption[]; scenarios: AxisOption[]; investmentCases: AxisOption[] };
 }) {
+  // Investors only: the staff lab is a separate admin surface (R6 stays out, decision M6).
+  const viewer = "investor" as const;
   const engine = edition === "v5" ? "investor-v5" : "investor";
   const views = edition === "v5" ? investorViewsV5 : investorViews;
   // Before the first save the lab opens on the set's default case, if it names one (v5: premium).
   const opening = { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
   const [value, setValue] = useState<Values>(opening);
+  // The scenario bar (v5): the set's options, the selections and an axis change waiting for an answer.
+  const axisSet = useMemo<AxisSet | null>(
+    () => (edition === "v5" && axes ? { inputs: baseline as unknown as InvestorV5Inputs, ...axes } : null),
+    [edition, axes, baseline],
+  );
+  const choices = axisSet ? axisChoices(axisSet, viewer) : [];
+  const [selection, setSelectionState] = useState<Selection>(() =>
+    axisSet ? inferSelection(axisSet, opening, { ...NO_SELECTION, scenario: initialPreset ?? null }, viewer) : NO_SELECTION,
+  );
+  // Read by the save that follows a change, which may run before React re-renders.
+  const selectionRef = useRef<Selection>(selection);
+  const setSelection = (next: Selection) => {
+    selectionRef.current = next;
+    setSelectionState(next);
+  };
+  const [pendingAxis, setPendingAxis] = useState<PendingAxisChange | null>(null);
+  const axisConfirm = useRef<HTMLDivElement | null>(null);
   const [save, setSave] = useState<SaveState>("loading");
   const [message, setMessage] = useState("");
   // A change waits a moment before it is saved; until then it is unsaved.
@@ -127,19 +175,43 @@ export function InvestorLabWorkspace({
   const loaded = useRef(false);
   const dialog = useRef<HTMLDivElement | null>(null);
 
-  // The model view: opened by address from an assistant citation (?view=funding),
-  // and reported to the assistant by its id only (EM FR-28).
-  const asked = useSearchParams().get("view");
-  const [labView, setLabView] = useState<string>(INVESTOR_VIEW_IDS[0]);
+  // The report and its evidence model: opened by address (?report=, or an assistant
+  // citation's legacy ?view=funding), and reported to the assistant by id only (EM FR-28).
+  const search = useSearchParams();
+  const link = useMemo(() => parseLabLink(search, viewer), [search]);
+  const [reportId, setReportId] = useState<string>(link.report);
+  const [labView, setLabView] = useState<string | null>(link.model);
   // After a preset or saved scenario is opened: the models its changes reach.
   const [openedNote, setOpenedNote] = useState<{ name: string; views: string[] } | null>(null);
   useEffect(() => {
-    if (asked && (INVESTOR_VIEW_IDS as readonly string[]).includes(asked)) setLabView(asked);
-  }, [asked]);
+    setReportId(link.report);
+    setLabView(link.model);
+  }, [link.report, link.model]);
+  const reports = reportsFor(viewer);
+  const report = reportById(reportId, viewer) ?? reports[0];
+  const activeModel = modelFor(report, labView);
   useEffect(() => {
-    setViewDetail({ labView });
-  }, [labView]);
+    const sel = axisSet ? selection : null;
+    setViewDetail({
+      ...(activeModel ? { labView: activeModel } : {}),
+      report: report.reportId,
+      ...(sel
+        ? {
+            selection: {
+              ...(sel.profile ? { profile: sel.profile } : {}),
+              ...(sel.scenario ? { scenario: sel.scenario } : {}),
+              ...(sel.investment ? { investment: sel.investment } : {}),
+            },
+          }
+        : {}),
+    });
+  }, [activeModel, report.reportId, selection, axisSet]);
   useEffect(() => () => clearViewDetail(), []);
+  /** The address follows the report and model, so a link or a reload opens the same place. */
+  const writeLink = (nextReport: string, model: string | null) => {
+    const url = new URL(window.location.href);
+    window.history.replaceState(window.history.state, "", url.pathname + labLinkSearch(url.search, nextReport, model) + url.hash);
+  };
 
   const loadShared = useCallback(async () => {
     try {
@@ -158,12 +230,17 @@ export function InvestorLabWorkspace({
       try {
         const res = await fetch(`${API}/work?engine=${engine}`, { cache: "no-store" });
         const body = await readJson(res);
-        const work = body.work as { inputs: Values; etag: string } | null | undefined;
+        const work = body.work as { inputs: Values; etag: string; selection?: unknown } | null | undefined;
         if (!live) return;
         const saved = res.ok && work ? work.inputs : opening;
         if (res.ok && work) {
           setValue(work.inputs);
           etag.current = work.etag || null;
+          // Saved with the scenario bar: its selections; saved before it: inferred from the inputs.
+          if (axisSet)
+            setSelection(
+              work.selection ? sanitizeSelection(work.selection, axisSet, viewer) : inferSelection(axisSet, work.inputs, selectionRef.current, viewer),
+            );
         }
         if (res.ok && held && Object.keys(held).length) {
           setValue({ ...saved, ...held });
@@ -200,7 +277,7 @@ export function InvestorLabWorkspace({
       const res = await fetch(`${API}/work`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ engine, inputs, etag: etag.current }),
+        body: JSON.stringify({ engine, inputs, etag: etag.current, ...(axisSet ? { selection: selectionRef.current } : {}) }),
       });
       const body = await readJson(res);
       if (res.ok) {
@@ -219,7 +296,7 @@ export function InvestorLabWorkspace({
       setSave("error");
       setMessage("That was not saved. Check your connection.");
     }
-  }, [engine]);
+  }, [engine, axisSet]);
 
   const change = (next: Values) => {
     setValue(next);
@@ -274,18 +351,62 @@ export function InvestorLabWorkspace({
   const openScenario = (next: Values, name: string) => {
     const keys = Object.keys(next).filter((k) => next[k] !== value[k]);
     const reached = views.filter((v) => v.fields.some((f) => keys.includes(f.key))).map((v) => v.id);
+    // A scenario opened without selections: the bar shows the options that explain it.
+    if (axisSet) setSelection(inferSelection(axisSet, next, selectionRef.current, viewer));
+    setPendingAxis(null);
     change(next);
     setOpenedNote({ name, views: reached });
   };
+  /** A model: within the report on screen, or by opening the report that owns it. */
   const pickView = (id: string) => {
+    const owner = report.evidence.includes(id) ? report.reportId : reportById(reportForModel(id), viewer)?.reportId;
+    if (!owner) return;
+    setReportId(owner);
     setLabView(id);
+    writeLink(owner, id);
     setOpenedNote(null);
   };
-  const unaffected = openedNote !== null && !openedNote.views.includes(labView);
+  const pickReport = (id: string) => {
+    setReportId(id);
+    setLabView(null);
+    writeLink(id, null);
+    setOpenedNote(null);
+  };
+  const unaffected = openedNote !== null && activeModel !== null && !openedNote.views.includes(activeModel);
   const viewTitle = (id: string) => views.find((v) => v.id === id)?.title ?? id;
+
+  // The scenario bar: an axis change applies at once, or asks first when it would replace the investor's own changes.
+  const chooseAxis = (axis: OptionAxis, id: string | null) => {
+    if (!axisSet) return;
+    const step = requestAxisChange(axisSet, value, selection, axis, id);
+    if (step.kind === "confirm") {
+      setPendingAxis(step.pending);
+      return;
+    }
+    setPendingAxis(null);
+    setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
+    change(step.inputs as unknown as Values);
+  };
+  const answerAxis = (choice: "keep" | "replace" | "cancel") => {
+    const p = pendingAxis;
+    setPendingAxis(null);
+    if (!p || !axisSet || choice === "cancel") return;
+    const done = resolveAxisChange(axisSet, value, selection, p, choice);
+    setSelection({ profile: done.state.profile, scenario: done.state.scenario, investment: done.state.investment });
+    change(done.inputs as unknown as Values);
+  };
+  useEffect(() => {
+    if (pendingAxis) axisConfirm.current?.focus();
+  }, [pendingAxis]);
+  const optionLabel = (axis: OptionAxis, id: string | null) =>
+    id === null ? "Not selected" : (choices.find((c) => c.axis === axis)?.options.find((o) => o.id === id)?.label ?? id);
+  // Reset and "reset these" go back to the selections' values, not past them (T7).
+  const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
 
   const open = (s: Shared) => {
     if (!s.openInputs) return;
+    if (axisSet) setSelection(inferSelection(axisSet, s.openInputs, selectionRef.current, viewer));
+    setPendingAxis(null);
     change(s.openInputs);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -322,7 +443,7 @@ export function InvestorLabWorkspace({
               <>&ldquo;{openedNote.name}&rdquo; is in the lab. It matches what was already there, so nothing changed.</>
             ) : (
               <>
-                &ldquo;{openedNote.name}&rdquo; is in the lab. It changes assumptions that {viewTitle(labView)} does not use, so these figures stay the same. See the
+                &ldquo;{openedNote.name}&rdquo; is in the lab. It changes assumptions that {viewTitle(activeModel ?? "")} does not use, so these figures stay the same. See the
                 difference in:
               </>
             )}
@@ -372,7 +493,7 @@ export function InvestorLabWorkspace({
 
       <InvestorLab
         {...(edition === "v5"
-          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: baseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
+          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: labBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         status={status}
@@ -380,8 +501,24 @@ export function InvestorLabWorkspace({
         presetPills={false}
         reference={reference}
         startGuided={startGuided}
-        view={labView}
+        // The report's evidence: its models, with the requested one expanded.
+        views={report.evidence as InvestorViewId[]}
+        view={activeModel ?? undefined}
         onViewChange={pickView}
+        beforeViews={
+          <LabShell
+            choices={choices}
+            selection={selection}
+            locked={review !== null}
+            onAxis={chooseAxis}
+            pending={pendingAxis ? { ...pendingAxis, label: optionLabel(pendingAxis.axis, pendingAxis.next) } : null}
+            pendingRef={axisConfirm}
+            onAnswer={answerAxis}
+            reports={reports}
+            report={report}
+            onReport={pickReport}
+          />
+        }
         // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;
         // the working scenario saves as you go (Ralph, 2026-12-09).
         menus={<ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} locked={review !== null} onOpen={openScenario} />}

@@ -47,6 +47,12 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             disclosure={lab.set.disclosure}
             presets={lab.set.presets as { id: string; label: string; inputs: Record<string, number> }[] | undefined}
             reference={lab.set.reference}
+            // The scenario bar's options (BP-03 task 034): v5 only, already filtered to those investors see (served.ts).
+            axes={
+              lab.edition === "v5"
+                ? { profiles: lab.set.profiles ?? [], scenarios: lab.set.scenarios ?? [], investmentCases: lab.set.investmentCases ?? [] }
+                : undefined
+            }
             startGuided={guide && !held}
             held={held ?? undefined}
             heldMissing={Boolean(lab && params.open && !held)}

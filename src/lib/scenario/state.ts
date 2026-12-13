@@ -10,7 +10,7 @@
  *
  * Pure: no storage, no figures.
  */
-import { scenariosOf, type AssumptionSet, type AxisOption } from "./assumption-sets";
+import { optionsOf as axisOptionsOf, type AxisOption, type AxisSet } from "./axis-options";
 import { axisOf, type OptionAxis } from "./catalog";
 import type { InvestorV5Inputs, InvestorV5Key } from "./commercial/types";
 
@@ -25,12 +25,11 @@ export const EMPTY_STATE: ScenarioState = { profile: null, scenario: null, inves
 
 export class ScenarioStateError extends Error {}
 
-type V5Set = AssumptionSet<InvestorV5Inputs>;
+/** Any set with investor-v5 inputs and its option lists (a full AssumptionSet, or the lab's copy in the browser). */
+type V5Set = AxisSet;
 
 export function optionsOf(set: V5Set, axis: OptionAxis): AxisOption[] {
-  if (axis === "scenario") return scenariosOf(set);
-  if (axis === "profile") return set.profiles ?? [];
-  return set.investmentCases ?? [];
+  return axisOptionsOf(set, axis);
 }
 
 function option(set: V5Set, axis: OptionAxis, id: string | null): AxisOption | null {

@@ -119,6 +119,12 @@ export type InvestorLabProps = EditionProps & {
   menus?: ReactNode;
   /** The end of the action row: the host's save state. */
   rowEnd?: ReactNode;
+  /**
+   * Between the action row and the model menu: the host's scenario bar,
+   * report selector and report (BP-03 task 034). The models below are the
+   * report's evidence, chosen through `views`.
+   */
+  beforeViews?: ReactNode;
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
@@ -142,6 +148,7 @@ export function InvestorLab(props: InvestorLabProps) {
   startGuided = false,
   menus,
   rowEnd,
+  beforeViews,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -280,6 +287,7 @@ export function InvestorLab(props: InvestorLabProps) {
           {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:ml-auto">{rowEnd}</div>}
         </div>
       )}
+      {beforeViews}
       {current && (
         <ViewTitleMenu
           items={nav}
