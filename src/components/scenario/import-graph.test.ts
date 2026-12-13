@@ -121,3 +121,26 @@ test("no client component reaches the server-only audience policy (BP-03 task 00
   // releases (task 060), released (task 063) and snapshot (node:crypto) are server-only too.
   for (const target of ["lib/reports/audience.ts", "lib/reports/releases.ts", "lib/reports/released.ts", "lib/reports/snapshot.ts"]) for (const f of clients) assert.ok(!graph(f).includes(target), `${relative(src, f)} reaches ${target}`);
 });
+
+test("the staff-only investment module (R6) reaches no component, investor route or client graph (BP-03 task 070)", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
+    });
+  const target = "lib/scenario/investment.ts";
+  const importsIt = /["'](?:@\/lib\/scenario|[./]+(?:lib\/)?scenario|\.)\/investment["']/;
+  // Nothing under components or the investor routes imports it at all (staff consumers arrive in task 071).
+  const direct = [...walk(join(src, "components")), ...walk(join(src, "app", "investor")), ...walk(join(src, "app", "api", "investor"))];
+  assert.ok(direct.length > 10, "the components and investor routes were found");
+  for (const f of direct) assert.doesNotMatch(readFileSync(f, "utf8"), importsIt, `${relative(src, f)} imports the investment module`);
+  // No investor route's graph and no client component's graph reaches it.
+  const isClient = (f: string) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(readFileSync(f, "utf8"));
+  const clients = [...walk(join(src, "components")), ...walk(join(src, "app"))].filter(isClient);
+  for (const f of [...walk(join(src, "app", "investor")), ...walk(join(src, "app", "api", "investor")), ...clients])
+    assert.ok(!graph(f).includes(target), `${relative(src, f)} reaches ${target}`);
+  // The guard itself would see an import.
+  assert.match('import { investment } from "@/lib/scenario/investment";', importsIt);
+  assert.match('import { investment } from "./investment";', importsIt);
+});
