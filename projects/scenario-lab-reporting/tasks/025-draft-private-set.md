@@ -1,7 +1,7 @@
 # Task 025: Draft the 05.03 private set with profiles and scenarios
 
 **Phase:** 2, Engine 05.03
-**Status:** not-started
+**Status:** in-progress (draft built; upload awaits Ralph)
 **Estimated:** 3 hours
 **Dependencies:** 021, 022, 023, 024
 **Tags:** azure, storage
