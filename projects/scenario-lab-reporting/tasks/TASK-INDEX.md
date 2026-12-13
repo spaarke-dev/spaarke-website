@@ -11,7 +11,7 @@
 | [010](010-exhibit-annual-revenue.md) | Exhibit network.annual-revenue | 1 Vertical slice | 2 | 001, 002 | completed |
 | [011](011-slice-lab.md) | Slice on the lab: interactive variant in the network model | 1 Vertical slice | 2 | 006, 010 | not-started |
 | [012](012-slice-our-pitch.md) | Slice on Our Pitch: card and exhibit | 1 Vertical slice | 3 | 006, 010 | not-started |
-| [013](013-slice-business-plan.md) | Slice on the Business Plan: detailed variant | 1 Vertical slice | 3 | 006, 010 | not-started |
+| [013](013-slice-business-plan.md) | Slice on the Business Plan: detailed variant | 1 Vertical slice | 3 | 006, 010 | completed |
 | [014](014-exhibit-export-route.md) | Static exhibit export (SVG, PNG, JSON) | 1 Vertical slice | 4 | 003, 006, 010 | not-started |
 | [015](015-slice-print-reconcile.md) | Slice in print and cross-surface reconciliation | 1 Vertical slice | 3 | 011, 012, 013, 014 | not-started |
 | [020](020-engine-profiles.md) | Engine 05.03: firm profiles per cohort | 2 Engine 05.03 | 4 | 004 | not-started |
