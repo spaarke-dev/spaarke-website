@@ -15,7 +15,7 @@
 - Test server: the preview of draft PR 318 (`feat/report-library-foundations`). It uses production storage and tables.
 - Campaign `uat-bp03` ("UAT BP-03 (staff test, not for investors)") created in production, kind raise, **closed** so it takes no public access requests (they go to the newest open raise) and no one can sign in with a key. The staff preview `/admin/campaigns/uat-bp03/lab?edition=v5` on the preview shows the draft set.
 - Set `2026-12-13-draft` (unapproved) uploaded to `uat-bp03` only. inv-1 unchanged (served 2026-12-12).
-- Investor-view UAT needs the campaign open, Ralph as a member, and an approved UAT copy of the set under a new version; opening it routes public access requests to it while open. Ask Ralph before opening.
+- Opened for investor-view UAT on Ralph's go-ahead (2026-12-13): Ralph (his spaarke.com contact) is a member, group UAT, with a code and personal link; set `2026-12-13-uat` (the draft's figures, marked approved, read only by `uat-bp03`; private file beside the draft) is current there. While open, public access requests on the live site go to `uat-bp03` (newest open raise) and "Email me a link" for Ralph opens the UAT workspace. **Close it (`closed: true`) when UAT ends.** This is not the task 080 approval.
 - After UAT: delete or keep `uat-bp03` closed.
 
 ## Owner gates
