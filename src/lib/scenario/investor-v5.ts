@@ -12,20 +12,38 @@
  * rates are percentage points. VCP and the Capability Dividend are analysis,
  * never revenue. Sustainability is never asserted beyond month 60.
  */
+import { workflowLedger } from "./commercial/productivity";
 import { central as v4Central, launchSchedule as v4LaunchSchedule, workflow as v4Workflow, type InvestorInputs } from "./investor";
 import { billingSchedule } from "./commercial/billing";
 import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } from "./commercial/costs";
 import { feeBridge, feeProvider, validateFeeTerms } from "./commercial/fees";
 import { HORIZON, providerKernel, type ProviderCohort } from "./commercial/kernel";
 import { fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
+import { axisOf } from "./catalog";
 import {
   COMMERCIAL_SCHEMA,
+  FIRM_SIZES,
   INVESTOR_V5_ENGINE_VERSION,
   INVESTOR_V5_KEYS,
+  MIX_KEYS,
   V5_BILLING_KEYS,
   V5_FLAG_KEYS,
+  V5_0503_DEFAULTS,
+  V5_0503_KEYS,
+  V5_0504_DEFAULTS,
+  V5_0504_KEYS,
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
+  type FeeBridge,
+  type FirmSize,
+  type FirmSizeTerms,
+  type InvestorV5Numbers,
+  type LaunchDriver,
+  type LaunchPlanV5,
+  type SizeOutputsV5,
+  type SizesV5,
+  type TopDownV5,
+  type WorkflowV5,
   type CohortMonthContext,
   type CommercialTerms,
   type CostMonth,
@@ -37,10 +55,23 @@ import {
   type MemberYearV5,
   type NetworkMonthV5,
   type SensitivityRowV5,
+  type TornadoV5,
+  type AlternativeYearV5,
+  type MemberAlternativesV5,
 } from "./commercial/types";
 import { mergeNumbers, previewPatch, type EngineModule } from "./types";
 
-export { COMMERCIAL_SCHEMA, INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, type InvestorV5Inputs, type InvestorV5Key };
+export {
+  COMMERCIAL_SCHEMA,
+  INVESTOR_V5_ENGINE_VERSION,
+  INVESTOR_V5_KEYS,
+  V5_0503_DEFAULTS,
+  V5_0503_KEYS,
+  V5_0504_DEFAULTS,
+  V5_0504_KEYS,
+  type InvestorV5Inputs,
+  type InvestorV5Key,
+};
 
 /** v4 integer keys kept in v5, plus the new ones. */
 export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
@@ -65,15 +96,81 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
 ];
 
 /** Percentages capped at 100. */
-const RATE_KEYS: readonly InvestorV5Key[] = ["baselineGrowth", "realization", "reserve", "designRate", "signRate", "deliveryFloor"];
+const RATE_KEYS: readonly InvestorV5Key[] = [
+  "baselineGrowth",
+  "realization",
+  "reserve",
+  "designRate",
+  "signRate",
+  "deliveryFloor",
+  "newServiceMargin",
+  "variableShareBaseline",
+  "variableShareMlo",
+  ...MIX_KEYS,
+];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
 
 /** The kept v4 helpers read only kept keys; this view of the inputs is for them alone. */
 const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
 
-/** Throws an Error naming the first invalid assumption (contract C3). */
-export function validate(a: InvestorV5Inputs): void {
+/**
+ * Inputs as release 05.04 reads them: a 05.02 record (none of the 05.03 keys)
+ * gets every 05.03 key at its declared default (upgradeTo0503), and a record
+ * with none of the 05.04 keys gets every 05.04 key at its default
+ * (upgradeTo0504); any other record is returned as it is, so a partial record
+ * still fails validation. The engine entry points apply it, so callers holding
+ * older inputs (BP-01 seeding, stored sets) keep their results.
+ */
+const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => upgradeTo0504(upgradeTo0503(a)) as InvestorV5Inputs;
+
+const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+const SIZE_NAMES: Record<FirmSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+const MIX_OF: Record<FirmSize, (typeof MIX_KEYS)[number]> = { small: "mixSmall", medium: "mixMedium", large: "mixLarge" };
+
+/** Throws an Error naming the first invalid assumption (contract C3). An older record is read through the declared upgrades. */
+export function validate(input: InvestorV5Inputs): void {
+  const a = asCurrent(input);
+  validateNumbers(a);
+  validateFirmSizes(a);
+}
+
+/**
+ * Release 05.04: the per-size terms. Only Small and Large, each a patch of
+ * firm profile inputs (never a mix key), each valid over the base inputs; a
+ * size with a weight above zero needs its terms.
+ */
+function validateFirmSizes(a: InvestorV5Inputs): void {
+  const fs: unknown = a.firmSizes;
+  if (fs !== undefined) {
+    if (!isRecord(fs)) throw new Error("firmSizes must be an object with small and large firm terms");
+    for (const k of Object.keys(fs)) if (k !== "small" && k !== "large") throw new Error(`firmSizes.${k} is not a firm size: use small or large (medium is the base terms)`);
+    for (const size of ["small", "large"] as const) {
+      const patch = fs[size];
+      if (patch === undefined) continue;
+      if (!isRecord(patch)) throw new Error(`firmSizes.${size} must be an object of firm profile inputs`);
+      for (const [k, v] of Object.entries(patch)) {
+        if (axisOf(k) !== "profile" || (MIX_KEYS as readonly string[]).includes(k)) throw new Error(`firmSizes.${size}: ${k} is not a firm profile input`);
+        if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`firmSizes.${size}.${k} must be a number`);
+      }
+      try {
+        validateNumbers({ ...a, ...(patch as Partial<InvestorV5Numbers>) });
+      } catch (err) {
+        throw new Error(`${SIZE_NAMES[size]} firm terms: ${(err as Error).message}`);
+      }
+    }
+  }
+  for (const size of ["small", "large"] as const) {
+    const w = a[MIX_OF[size]];
+    const patch = (fs as FirmSizeTerms | undefined)?.[size];
+    if (w > 0 && (!patch || Object.keys(patch).length === 0)) {
+      throw new Error(`The firm mix gives ${SIZE_NAMES[size]} firms ${w}%, but there are no ${size} firm terms (firmSizes.${size})`);
+    }
+  }
+}
+
+function validateNumbers(a: InvestorV5Inputs): void {
   for (const key of INVESTOR_V5_KEYS) {
     const v = a[key];
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid input: ${key}`);
@@ -89,6 +186,8 @@ export function validate(a: InvestorV5Inputs): void {
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
   if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
+  if (a.exitAfterMonths > HORIZON) throw new Error("Months before exit must be 0 (no exits) to 60");
+  if (a.targetVcp <= -100) throw new Error("The target VCP must be above -100%");
   if (
     a.activationRamp < 1 ||
     a.activationRamp > 60 ||
@@ -104,6 +203,11 @@ export function validate(a: InvestorV5Inputs): void {
   }
   if (a.partnerProfit + a.comparableBaseline > a.firmRevenue) {
     throw new Error("Partner profit plus the comparable baseline exceeds firm revenue");
+  }
+  if (a.launchDriver > 2) throw new Error("launchDriver must be 0 (the launch plan), 1 (the funnel) or 2 (the revenue target)");
+  const mix = a.mixSmall + a.mixMedium + a.mixLarge;
+  if (Math.abs(mix - 100) > 1e-9) {
+    throw new Error(`The firm mix must add up to 100%: Small, Medium and Large add up to ${Number(mix.toFixed(4))}%`);
   }
   const terms = toTermsFromInvestor(a);
   validateFeeTerms(terms);
@@ -157,6 +261,63 @@ export function member(a: InvestorV5Inputs): MemberYearV5[] {
       margin: (profitAfter / a.firmRevenue) * 100,
     };
   });
+}
+
+/** Task 024: the scale crossover, percent; null unless meaningful (denominator above zero, rate within 0 to 100%). */
+export function crossoverGrowth(fee: number, baseline: number, variableShareBaseline: number, variableShareMlo: number): number | null {
+  const denominator = baseline * (variableShareBaseline / 100) - fee * (variableShareMlo / 100);
+  if (!(denominator > 0)) return null;
+  const g = (fee - baseline) / denominator;
+  return g >= 0 && g <= 1 ? g * 100 : null;
+}
+
+/**
+ * Task 024 (decision M14): the member's alternatives, analysis only. Over five
+ * years, the status quo (today's comparable spend), an internal build (that
+ * spend plus the build's running cost, and its upfront cost in year 1) and the
+ * MLO (the fee, and the transition cost in year 1). The scale crossover
+ * (crossoverGrowth). The net capability benefit: new service contribution,
+ * realized margin gain and avoided spend, less the incremental MLO cost.
+ * Every optional input defaults to 0, "not entered", and then adds nothing;
+ * avoided spend is the Capability Dividend as entered, so the internal build
+ * never counts twice (no overlap).
+ */
+export function memberAlternatives(input: InvestorV5Inputs): MemberAlternativesV5 {
+  const a = asCurrent(input);
+  validate(a);
+  const rows = member(a);
+  const years: AlternativeYearV5[] = rows.map((m) => ({
+    year: m.year,
+    statusQuo: m.baseline,
+    internalBuild: m.baseline + a.buildIncremental + (m.year === 1 ? a.buildUpfront : 0),
+    mlo: m.fee + (m.year === 1 ? a.transitionCost : 0),
+  }));
+  const sum = (f: (y: AlternativeYearV5) => number) => years.reduce((t, y) => t + f(y), 0);
+  const newContribution = (a.newServiceRevenue * a.newServiceMargin) / 100;
+  return {
+    entered: {
+      internalBuild: a.buildUpfront > 0 || a.buildIncremental > 0,
+      transition: a.transitionCost > 0,
+      newService: a.newServiceRevenue > 0,
+      marginGain: a.realizedMarginGain > 0,
+      variableShares: a.variableShareBaseline > 0 || a.variableShareMlo > 0,
+    },
+    years,
+    totals: { statusQuo: sum((y) => y.statusQuo), internalBuild: sum((y) => y.internalBuild), mlo: sum((y) => y.mlo) },
+    crossoverGrowth: crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
+    netCapabilityBenefit: rows.map((m) => {
+      const avoidedSpend = m.capabilityDividend;
+      const incrementalMloCost = m.fee - m.baseline;
+      return {
+        year: m.year,
+        newContribution,
+        realizedMarginGain: a.realizedMarginGain,
+        avoidedSpend,
+        incrementalMloCost,
+        net: newContribution + a.realizedMarginGain + avoidedSpend - incrementalMloCost,
+      };
+    }),
+  };
 }
 
 /** One Firm-MSO at constant volume: the contracted fee (flat unless escalated), cost by line, derived margin. */
@@ -224,11 +385,30 @@ export function capacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
   return { n, steps, cost, revenue, gross, contribution: gross - cost, share: revenue ? (cost / revenue) * 100 : null };
 }
 
-/** The expected acquisition funnel at the v5 contracted fee. Spend is an allocation of central cost, not an added charge. */
+/**
+ * The expected acquisition funnel at the v5 contracted fee. Spend is an
+ * allocation of central cost, not an added charge. `launchFeasibility`
+ * (task 022) sets the planned launches in each year, after the launch delay,
+ * against the members the funnel is expected to sign in a year (fractional);
+ * a year with more launches than expected signings is a shortfall. It is a
+ * check only and never changes the launches.
+ */
 export function acquisition(a: InvestorV5Inputs) {
   const designed = (a.qualified * a.designRate) / 100;
   const signed = (designed * a.signRate) / 100;
-  return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a) };
+  return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a), launchFeasibility: launchFeasibility(a, signed) };
+}
+
+export type LaunchFeasibilityYear = { year: number; planned: number; expectedSigned: number; shortfall: boolean };
+
+/** Planned launches by year (launch month after the delay; later than month 60 is outside the horizon) against expected signings. */
+export function launchFeasibility(a: InvestorV5Inputs, expectedSigned = expectedSignings(a)) {
+  const months = launchSchedule(a);
+  const years: LaunchFeasibilityYear[] = Array.from({ length: 5 }, (_, i) => {
+    const planned = months.filter((m) => m > 12 * i && m <= 12 * i + 12).length;
+    return { year: i + 1, planned, expectedSigned, shortfall: planned > expectedSigned };
+  });
+  return { years, beyondHorizon: months.filter((m) => m > HORIZON).length, anyShortfall: years.some((y) => y.shortfall) };
 }
 
 export const central = (a: InvestorV5Inputs) => v4Central(kept(a));
@@ -253,23 +433,239 @@ export const HORIZON_NOTE = "Through month 60 only";
  * seed in its month, or the auto-sized raise in month 1. Negative cash is a
  * shortfall and is never filled.
  */
-export function network(a: InvestorV5Inputs) {
-  validate(a);
+export type NetworkOptions = {
+  /**
+   * Task 020: the firm profile a cohort runs on, as a patch of profile-owned
+   * inputs over the scenario (fee and cost terms only). Without a hook, release
+   * 05.04 derives one from the firm mix (assignSizes): Medium cohorts run on
+   * the scenario's terms, Small and Large cohorts on their `firmSizes` patch.
+   * With the default mix (all Medium) there is no hook and the result is
+   * exactly the 05.03 result. A hook passed here replaces the mix.
+   */
+  cohortProfiles?: (cohort: number, launchMonth: number) => Partial<InvestorV5Inputs> | undefined;
+};
+
+/** The fee and cost terms for one cohort's profile patch; only profile-owned keys may change. */
+function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, cohort: number): CommercialTerms {
+  for (const k of Object.keys(patch)) {
+    if (axisOf(k) !== "profile") throw new Error(`Cohort ${cohort}: ${k} is not a profile input`);
+  }
+  const x = { ...a, ...patch };
+  validate(x);
+  return toTermsFromInvestor(x);
+}
+
+/**
+ * Task 022: attrition as a per-cohort exit month on the kernel's stop month,
+ * the simplest form the kernel supports. Each cohort stays live for
+ * `exitAfterMonths` months from its launch month, then exits; its fees and
+ * delivery cost stop, and earned revenue already billed is still collected.
+ * 0 (the default) means no exits, as in 05.02. An annual attrition rate
+ * would need fractional cohorts, which the kernel does not run.
+ */
+export const stopMonthFor = (a: Pick<InvestorV5Inputs, "exitAfterMonths">, launchMonth: number): number | null =>
+  a.exitAfterMonths > 0 ? launchMonth + a.exitAfterMonths - 1 : null;
+
+// ---------------------------------------------------------------------------
+// Release 05.04: the firm mix
+// ---------------------------------------------------------------------------
+
+const weightsOf = (a: InvestorV5Inputs): Record<FirmSize, number> => ({ small: a.mixSmall, medium: a.mixMedium, large: a.mixLarge });
+
+/** True when every cohort is Medium: the 05.03 case, every cohort on the base terms. */
+export const isAllMedium = (a: InvestorV5Inputs): boolean => a.mixSmall === 0 && a.mixLarge === 0;
+
+/** The inputs one firm size runs on: the base inputs for Medium, the base patched with that size's terms otherwise. */
+export function sizeInputs(a: InvestorV5Inputs, size: FirmSize): InvestorV5Inputs {
+  if (size === "medium") return a;
+  const patch = a.firmSizes?.[size];
+  return patch ? { ...a, ...patch } : a;
+}
+
+/** Tie order of the assignment: medium, small, large. */
+const TIE_ORDER: readonly FirmSize[] = ["medium", "small", "large"];
+
+/**
+ * The size of each of `count` cohorts in launch order, deterministically: a
+ * largest-remainder method over cumulative launches. Each cohort goes to the
+ * size furthest below its share (weight times cumulative launches), so after
+ * every cohort the cumulative count of each size is as close as possible to
+ * its share; ties go to medium, then small, then large. Sizes with weight 0
+ * never get a cohort. No randomness.
+ */
+export function assignSizes(count: number, weights: Record<FirmSize, number>): FirmSize[] {
+  const counts: Record<FirmSize, number> = { small: 0, medium: 0, large: 0 };
+  const out: FirmSize[] = [];
+  for (let n = 1; n <= count; n++) {
+    let best: FirmSize | null = null;
+    let deficit = -Infinity;
+    for (const s of TIE_ORDER) {
+      if (!(weights[s] > 0)) continue;
+      const d = (weights[s] * n) / 100 - counts[s];
+      if (d > deficit + 1e-9) {
+        best = s;
+        deficit = d;
+      }
+    }
+    if (best === null) throw new Error("The firm mix has no size with a weight above zero");
+    counts[best] += 1;
+    out.push(best);
+  }
+  return out;
+}
+
+/** The cohort hook the firm mix implies; none when every cohort is Medium (the 05.03 run, exactly). */
+function mixProfiles(a: InvestorV5Inputs, cohorts: number): NetworkOptions["cohortProfiles"] {
+  if (isAllMedium(a)) return undefined;
+  const sizes = assignSizes(cohorts, weightsOf(a));
+  return (cohort) => {
+    const s = sizes[cohort - 1];
+    return s === "medium" ? undefined : a.firmSizes?.[s];
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Release 05.04: the launch driver
+// ---------------------------------------------------------------------------
+
+const DRIVERS: readonly LaunchDriver[] = ["plan", "funnel", "target"];
+const launchesOf = (a: InvestorV5Inputs): number[] => LAUNCH_KEYS.map((k) => a[k]);
+
+/** The inputs with these launches by plan year, driven by the plan (so they are never re-derived). */
+function withLaunches(a: InvestorV5Inputs, l: readonly number[]): InvestorV5Inputs {
+  return { ...a, launches1: l[0], launches2: l[1], launches3: l[2], launches4: l[3], launches5: l[4], launchDriver: 0 };
+}
+
+/** The members the funnel is expected to sign in a year (fractional): the figure launchFeasibility checks against. */
+export const expectedSignings = (a: Pick<InvestorV5Inputs, "qualified" | "designRate" | "signRate">) => (((a.qualified * a.designRate) / 100) * a.signRate) / 100;
+
+/**
+ * The plan scaled to `total` Firm-MSOs, keeping its year-by-year shape: each
+ * year gets its share of the total rounded down, and the firms left over go to
+ * the years with the largest remainders (ties to the earlier year).
+ */
+export function scalePlan(plan: readonly number[], total: number): number[] {
+  const sum = plan.reduce((s, x) => s + x, 0);
+  if (sum <= 0) return plan.map(() => 0);
+  const exact = plan.map((p) => (p * total) / sum);
+  const out = exact.map((x) => Math.floor(x));
+  let left = total - out.reduce((s, x) => s + x, 0);
+  const order = exact.map((x, i) => ({ i, r: x - out[i] })).sort((x, y) => y.r - x.r || x.i - y.i);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+export type RevenueTargetSolution =
+  | { reachable: true; launches: number[]; total: number; factor: number; revenue5: number }
+  | { reachable: false; cap: number; capRevenue5: number };
+
+/** The most Firm-MSOs the solver tries: ten times the plan, and never more than 1,000. */
+export const targetCap = (planTotal: number) => Math.min(1000, 10 * planTotal);
+
+/**
+ * The smallest scaling of the launch plan whose Year 5 recognized revenue is
+ * at or above `target`. The plan keeps its shape (scalePlan); the search runs
+ * over the total number of Firm-MSOs, from zero to the cap: a bisection, since
+ * revenue grows with launches, then an integer check that one firm fewer falls
+ * below the target. Deterministic and bounded; out of reach beyond the cap.
+ */
+export function solveRevenueTarget(input: InvestorV5Inputs, target: number): RevenueTargetSolution {
+  const a: InvestorV5Inputs = { ...asCurrent(input), launchDriver: 0 };
+  const plan = launchesOf(a);
+  const planTotal = plan.reduce((s, x) => s + x, 0);
+  const cap = targetCap(planTotal);
+  if (cap <= 0) return { reachable: false, cap: 0, capRevenue5: 0 };
+  const memo = new Map<number, number>();
+  const revenue = (n: number) => {
+    let v = memo.get(n);
+    if (v === undefined) {
+      v = n === 0 ? 0 : network(withLaunches(a, scalePlan(plan, n))).annual[4].revenue;
+      memo.set(n, v);
+    }
+    return v;
+  };
+  const capRevenue5 = revenue(cap);
+  if (capRevenue5 < target) return { reachable: false, cap, capRevenue5 };
+  let lo = 0;
+  let hi = cap;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (revenue(mid) >= target) hi = mid;
+    else lo = mid;
+  }
+  let n = hi;
+  while (n > 1 && revenue(n - 1) >= target) n -= 1;
+  return { reachable: true, launches: scalePlan(plan, n), total: n, factor: n / planTotal, revenue5: revenue(n) };
+}
+
+/** The launches and where they come from, with the solution when the revenue target drives them. */
+function resolveLaunchPlan(a: InvestorV5Inputs): { plan: LaunchPlanV5; solved: RevenueTargetSolution | null } {
+  const plan = launchesOf(a);
+  const driver = DRIVERS[a.launchDriver];
+  if (driver === "funnel") {
+    // The whole number of expected signings (a small tolerance keeps 2.9999999 from rounding down to 2).
+    const n = Math.floor(expectedSignings(a) + 1e-9);
+    return { plan: { driver, plan, launches: plan.map(() => n), factor: null }, solved: null };
+  }
+  if (driver === "target") {
+    if (!(a.revenueTarget5 > 0)) throw new Error("The revenue target sets the launches, but no Year 5 revenue target is entered");
+    if (plan.every((x) => x === 0)) throw new Error("The revenue target scales the launch plan, so the plan needs at least one launch to give its shape by year");
+    const solved = solveRevenueTarget(a, a.revenueTarget5);
+    if (!solved.reachable) {
+      throw new Error(`The Year 5 revenue target is out of reach: ${solved.cap} Firm-MSOs (ten times the launch plan, at most 1,000) still fall short of it`);
+    }
+    return { plan: { driver, plan, launches: solved.launches, factor: solved.factor }, solved };
+  }
+  return { plan: { driver: "plan", plan, launches: plan, factor: null }, solved: null };
+}
+
+/** The launches the network runs and where they come from (release 05.04). */
+export const launchPlan = (input: InvestorV5Inputs): LaunchPlanV5 => resolveLaunchPlan(asCurrent(input)).plan;
+
+/** The inputs with the driver's launches in place; the same object when the plan drives them. */
+function resolveLaunches(a: InvestorV5Inputs): InvestorV5Inputs {
+  return a.launchDriver === 0 ? a : withLaunches(a, resolveLaunchPlan(a).plan.launches);
+}
+
+export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
+  const base = asCurrent(input);
+  validate(base);
+  const a = resolveLaunches(base);
+  if (a !== base) validate(a);
   const terms = toTermsFromInvestor(a);
   const funding = fundingFromInvestor(a);
   const fee = feeProvider(terms);
   const cost = costProvider(terms);
-  const list: ProviderCohort[] = launchSchedule(a).map((launchMonth, i) => ({
-    cohort: i + 1,
-    launchMonth,
-    stopMonth: null,
-    activationRamp: a.activationRamp,
-    collectionLag: a.collectionLag,
-    fee,
-    cost,
-  }));
+  const termsBy = new Map<number, CommercialTerms>();
+  const schedule = launchSchedule(a);
+  const profiles = options.cohortProfiles ?? mixProfiles(a, schedule.length);
+  // One set of terms per distinct patch: the firm mix hands each size's patch to many cohorts.
+  const termsOfPatch = new Map<object, CommercialTerms>();
+  const list: ProviderCohort[] = schedule.map((launchMonth, i) => {
+    const cohort = i + 1;
+    const patch = profiles?.(cohort, launchMonth);
+    let own: CommercialTerms | null = null;
+    if (patch && Object.keys(patch).length) {
+      own = termsOfPatch.get(patch) ?? cohortTerms(a, patch, cohort);
+      termsOfPatch.set(patch, own);
+    }
+    if (own) termsBy.set(cohort, own);
+    return {
+      cohort,
+      launchMonth,
+      stopMonth: stopMonthFor(a, launchMonth),
+      activationRamp: a.activationRamp,
+      collectionLag: a.collectionLag,
+      fee: own ? feeProvider(own) : fee,
+      cost: own ? costProvider(own) : cost,
+    };
+  });
   const months = providerKernel(list, { detail: true });
-  const bill = billingSchedule(months, () => ({ components: terms.components, collectionLag: a.collectionLag })).months;
+  const bill = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag })).months;
   const bud = central(a);
 
   let otherWC = 0;
@@ -353,6 +749,12 @@ export function network(a: InvestorV5Inputs) {
     firstSustainedPositiveMonth: firstSustainedPositive(rows.map((r) => r.operatingCashFlow)),
     cash24: rows[23].cash,
     horizonNote: HORIZON_NOTE,
+    // Executive summary (2026-12-13): the capital assessment's inputs and totals, additive outputs.
+    capitalSelected: funding.mode === "fixedSeed" ? funding.seedAmount : autoRaise24,
+    openingCash: a.openingCash,
+    minimumLiquidity: funding.minimumLiquidity,
+    reservePercent: a.reserve,
+    fundingToSustainability: Math.max(0, peak60 - a.openingCash),
   };
 
   const annual = Array.from({ length: 5 }, (_, i) => {
@@ -361,10 +763,15 @@ export function network(a: InvestorV5Inputs) {
     const sum = (f: (r: NetworkMonthV5) => number) => ms.reduce((s, r) => s + f(r), 0);
     const revenue = sum((r) => r.revenue);
     const delivery = sum((r) => r.delivery);
+    const launched = sum((r) => r.launches);
+    const liveBefore = i === 0 ? 0 : rows[i * 12 - 1].live;
     return {
       year: i + 1,
-      launches: sum((r) => r.launches),
+      launches: launched,
       live: last.live,
+      // Fully activated at year end, and exits in the year (launched less the change in operating).
+      fullScope: last.fullScope,
+      exits: Math.max(0, launched - (last.live - liveBefore)),
       revenue,
       fees: {
         base: sum((r) => r.fees.base),
@@ -448,23 +855,147 @@ export function sensitivityRows(a: InvestorV5Inputs, cases: readonly Sensitivity
 
 export const sensitivities = (a: InvestorV5Inputs) => sensitivityRows(a, sensitivityCases(a));
 
-export function calculate(a: InvestorV5Inputs) {
-  validate(a);
+export const COMBINED_DOWNSIDE_LABEL = "Combined downside: every case together";
+
+/** Every standard case applied together, later cases winning on a shared key (none share one today). */
+export const combinedDownsidePatch = (a: InvestorV5Inputs): Partial<InvestorV5Inputs> =>
+  Object.assign({}, ...sensitivityCases(a).map(([, patch]) => patch));
+
+/**
+ * Task 023: the tornado. The standard cases ranked by the absolute change in
+ * required capital, measured as the auto-sized 24-month raise against the
+ * baseline (`autoRaiseDelta`, the same field in both funding modes); ties keep
+ * the case order, so the ranking is stable. Plus one combined downside that
+ * applies every adverse case at once on the same funding events. The case
+ * list and its order are unchanged (BP-01 reuses them).
+ */
+export function tornado(a: InvestorV5Inputs, rows: readonly SensitivityRowV5[] = sensitivities(a)): TornadoV5 {
+  const ranked = rows
+    .map((row, index) => ({ row, index }))
+    .sort((x, y) => Math.abs(y.row.autoRaiseDelta) - Math.abs(x.row.autoRaiseDelta) || x.index - y.index)
+    .map(({ row, index }, i) => ({ ...row, rank: i + 1, caseIndex: index }));
+  const combined = sensitivityRows(a, [[COMBINED_DOWNSIDE_LABEL, combinedDownsidePatch(a)]])[0];
+  return { measure: "autoRaise24", ranked, combined };
+}
+
+/** One firm's single-firm outputs on these inputs. */
+function singleFirm(a: InvestorV5Inputs): SizeOutputsV5 {
+  return { bridge: feeBridge(toTermsFromInvestor(a)), member: member(a), maturity: maturity(a), workflow: workflow(a), alternatives: memberAlternatives(a) };
+}
+
+/**
+ * The mix-weighted average of the sizes' values: numbers weighted (a row's
+ * year excepted), arrays and objects field by field, booleans true when any size's is, null when any
+ * size's is, anything else from the first size. Ratios are set again by the
+ * caller from the weighted parts.
+ */
+function blend(values: unknown[], weights: number[]): unknown {
+  const first = values[0];
+  if (typeof first === "number") return values.reduce((s: number, v, i) => s + ((v as number) * weights[i]) / 100, 0);
+  if (typeof first === "boolean") return values.some(Boolean);
+  if (values.some((v) => v === null)) return null;
+  if (Array.isArray(first)) return first.map((_, j) => blend(values.map((v) => (v as unknown[])[j]), weights));
+  // A row's year is a label, not an amount: it is the same for every size.
+  if (isRecord(first)) return Object.fromEntries(Object.keys(first).map((k) => [k, k === "year" ? first[k] : blend(values.map((v) => (v as Record<string, unknown>)[k]), weights)]));
+  return first;
+}
+
+/** The weighted firm of the mix: the sizes' outputs blended by weight, with each ratio taken from its weighted parts. */
+function weightedFirm(parts: SizeOutputsV5[], weights: number[]): SizeOutputsV5 {
+  if (parts.length === 1) return parts[0];
+  const w = blend(parts, weights) as SizeOutputsV5;
+  const bridge: FeeBridge = { ...w.bridge, vcpPercent: w.bridge.comparableBaseline > 0 ? (w.bridge.vcp / w.bridge.comparableBaseline) * 100 : null };
+  const maturityRows = w.maturity.map((y) => ({ ...y, margin: margin(y.revenue, y.cost) }));
+  const flow: WorkflowV5 = { ...w.workflow, reduction: w.workflow.before ? ((w.workflow.before - w.workflow.after) / w.workflow.before) * 100 : null };
+  // The scale crossover belongs to one firm's fee and spend; across sizes it is not meaningful.
+  const alternatives = { ...w.alternatives, crossoverGrowth: null };
+  return { bridge, member: w.member, maturity: maturityRows, workflow: flow, alternatives };
+}
+
+/** The firm mix in the result: weights, launches by size and year, and each present size's single-firm outputs. */
+function sizesOf(a: InvestorV5Inputs): SizesV5 {
+  const weights = weightsOf(a);
+  const present = FIRM_SIZES.filter((s) => weights[s] > 0);
+  const months = launchSchedule(a);
+  const assigned = assignSizes(months.length, weights);
+  const launchesByYear = Object.fromEntries(
+    FIRM_SIZES.map((s) => [s, Array.from({ length: 5 }, (_, i) => months.filter((m, c) => assigned[c] === s && m > 12 * i && m <= 12 * i + 12).length)]),
+  ) as Record<FirmSize, number[]>;
+  const bySize: SizesV5["bySize"] = {};
+  for (const s of present) bySize[s] = singleFirm(sizeInputs(a, s));
+  return { weights, present, allMedium: isAllMedium(a), launchesByYear, bySize };
+}
+
+/**
+ * The top-down check (release 05.04): the launches the Year 5 revenue target
+ * needs, scaled from the plan, against the plan and the funnel. Not set (all
+ * null) while the target is 0. `solved` reuses the driver's solution.
+ */
+export function topDown(input: InvestorV5Inputs, known: { planRevenue5?: number; solved?: RevenueTargetSolution | null } = {}): TopDownV5 {
+  const a = asCurrent(input);
+  const driver = DRIVERS[a.launchDriver];
+  const launches = launchesOf(a);
+  const total = launches.reduce((s, x) => s + x, 0);
+  const revenue5 = known.planRevenue5 ?? network(withLaunches(a, launches)).annual[4].revenue;
+  const plan = { launches, total, revenue5 };
+  if (!(a.revenueTarget5 > 0)) {
+    return { set: false, target: 0, driver, plan, needed: null, planReachesTarget: null, revenueGap: null, firmGap: null, funnel: [], anyShortfall: false };
+  }
+  const target = a.revenueTarget5;
+  const s = known.solved ?? solveRevenueTarget(a, target);
+  const common = { set: true, target, driver, plan, planReachesTarget: revenue5 >= target, revenueGap: target - revenue5 };
+  if (!s.reachable) return { ...common, needed: s, firmGap: null, funnel: [], anyShortfall: false };
+  const feasibility = launchFeasibility(withLaunches(a, s.launches), expectedSignings(a));
+  const funnel = feasibility.years.map((y) => ({ year: y.year, needed: y.planned, expectedSigned: y.expectedSigned, shortfall: y.shortfall }));
+  return {
+    ...common,
+    needed: { ...s, launchesAfterDelay: funnel.map((y) => y.needed) },
+    firmGap: s.total - total,
+    funnel,
+    anyShortfall: funnel.some((y) => y.shortfall),
+  };
+}
+
+export function calculate(input: InvestorV5Inputs) {
+  const base = asCurrent(input);
+  validate(base);
+  // Release 05.04: the launch driver sets the launches once; everything below, sensitivities included, runs on them.
+  const resolved = resolveLaunchPlan(base);
+  const a = base.launchDriver === 0 ? base : withLaunches(base, resolved.plan.launches);
+  if (a !== base) validate(a);
+  const sens = sensitivities(a);
+  const net = network(a);
+  const sizes = sizesOf(a);
+  // The single-firm outputs: the base terms when every cohort is Medium (05.03 exactly), the mix-weighted firm otherwise.
+  const firm = sizes.allMedium
+    ? singleFirm(a)
+    : weightedFirm(
+        sizes.present.map((s) => sizes.bySize[s]!),
+        sizes.present.map((s) => sizes.weights[s]),
+      );
   return {
     engineVersion: INVESTOR_V5_ENGINE_VERSION,
     schema: COMMERCIAL_SCHEMA,
-    bridge: feeBridge(toTermsFromInvestor(a)),
-    member: member(a),
-    workflow: workflow(a),
-    maturity: maturity(a),
+    bridge: firm.bridge,
+    member: firm.member,
+    workflow: firm.workflow,
+    maturity: firm.maturity,
     portfolio: portfolio(a),
     scale: scale(a),
     central: central(a),
-    network: network(a),
+    network: net,
     acquisition: acquisition(a),
     capacity: capacity(a, a.scaleMembers),
-    sensitivities: sensitivities(a),
+    sensitivities: sens,
+    tornado: tornado(a, sens),
+    alternatives: firm.alternatives,
     costNote: COST_CLASSIFICATION_NOTE,
+    // Release 05.04
+    launchPlan: resolved.plan,
+    sizes,
+    topDown: topDown(base, { planRevenue5: base.launchDriver === 0 ? net.annual[4].revenue : undefined, solved: resolved.solved }),
+    // The productivity ledger (Medium terms, as the sensitivities), for R2's data view.
+    ledger: workflowLedger(a),
   };
 }
 
@@ -480,13 +1011,44 @@ export function migrate(fromVersion: string, inputs: unknown, baseline: Investor
       fromVersion.startsWith("investor-") ? `A ${fromVersion} scenario converts to investor-v5 explicitly` : `Unknown investor engine version: ${fromVersion}`,
     );
   }
-  const next = mergeNumbers(inputs, baseline);
+  const { firmSizes: baseSizes, ...numbers } = baseline;
+  const merged: InvestorV5Inputs = mergeNumbers(upgradeTo0504(upgradeTo0503(inputs)), numbers as InvestorV5Numbers);
+  // Release 05.04: the per-size terms travel with the stored inputs; a record without them keeps the baseline's.
+  const stored = isRecord(inputs) && "firmSizes" in inputs ? (inputs.firmSizes as FirmSizeTerms | undefined) : baseSizes;
+  const next: InvestorV5Inputs = stored === undefined ? merged : { ...merged, firmSizes: stored };
   validate(next);
   return next;
 }
 
+/**
+ * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
+ * a record that holds none of the 05.04 keys gets each at its default, which
+ * reproduces 05.03 (every cohort Medium, launches from the plan, no target).
+ * A record with any 05.04 key is returned as it is.
+ */
+export function upgradeTo0504(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0504_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0504_DEFAULTS, ...inputs };
+}
+
+/**
+ * The declared schema upgrade from release 05.02 to 05.03. A record that holds
+ * none of the 05.03 keys was written for 05.02: each of those keys is set
+ * explicitly to its default, which reproduces 05.02, so a saved scenario never
+ * picks up a 05.03 value from the current set. A record with any 05.03 key is
+ * a 05.03 record and is returned as it is. Anything else is returned unchanged.
+ */
+export function upgradeTo0503(inputs: unknown): unknown {
+  if (!inputs || typeof inputs !== "object" || Array.isArray(inputs)) return inputs;
+  const r = inputs as Record<string, unknown>;
+  if (V5_0503_KEYS.some((k) => k in r)) return inputs;
+  return { ...V5_0503_DEFAULTS, ...r };
+}
+
 /** A validated preview of a proposed change; applied only after the user confirms. */
-export const previewInvestorV5Patch = (current: InvestorV5Inputs, patch: unknown) => previewPatch(current, patch, validate);
+export const previewInvestorV5Patch = (current: InvestorV5Inputs, patch: unknown): InvestorV5Inputs =>
+  previewPatch(current as InvestorV5Numbers, patch, validate as (a: InvestorV5Numbers) => void);
 
 export const investorV5Engine: EngineModule<InvestorV5Inputs, InvestorV5Outputs> = {
   ENGINE_VERSION: INVESTOR_V5_ENGINE_VERSION,

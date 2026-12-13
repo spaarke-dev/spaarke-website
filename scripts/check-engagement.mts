@@ -872,6 +872,87 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
   }
 }
 
+// ----- Report library (BP-03 task 003): one audience policy -----
+
+{
+  // Pure: the same functions the exhibit and export routes call. Out-of-audience requests become 404s.
+  const { audiencesFor, canSee, assertCanSee, ReportNotFoundError } = await import("@/lib/reports/audience");
+  type Actor = import("@/lib/engagement/authorize").Actor;
+  const slug = "check-program";
+  const investorActor = (contactId: string) =>
+    ({
+      kind: "participant",
+      access: { campaign: { slug }, member: { contactId, engagementId: "e1" }, contact: { email: "p@example.test" }, key: "k" },
+      engagement: { programSlug: slug, id: "e1", type: "investor", name: "Example" },
+    }) as unknown as Actor;
+  const staffActor: Actor = { kind: "staff", principal: { userId: "u1", userDetails: "staff@example.test", identityProvider: "aad", roles: ["authenticated", "admin", "investor"] } };
+  const ctx = { planGrant: (id: string) => id === "c-plan" };
+  const staffOnly = { audiences: ["staff"] as const };
+  const planOnly = { audiences: ["investor-plan"] as const };
+
+  assert.equal(await canSee(investorActor("c-1"), staffOnly, undefined, ctx), false, "an investor is refused a staff-only exhibit");
+  await assert.rejects(assertCanSee(investorActor("c-1"), staffOnly, undefined, ctx), (e: unknown) => e instanceof ReportNotFoundError && e.status === 404);
+  assert.equal(await canSee(investorActor("c-1"), planOnly, undefined, ctx), false, "no plan grant, no plan exhibit");
+  assert.equal(await canSee(investorActor("c-plan"), planOnly, undefined, ctx), true, "the plan grant opens investor-plan");
+  assert.equal(await canSee(investorActor("c-plan"), staffOnly, undefined, ctx), false, "the plan grant does not open staff exhibits");
+  assert.equal(await canSee(null, { audiences: ["investor"] }), false, "signed out sees public only");
+  assert.deepEqual([...(await audiencesFor(staffActor))].sort(), ["corporate", "investor", "investor-plan", "member", "public", "staff"]);
+  await assertCanSee(staffActor, staffOnly);
+  ok("report audience policy: investors refused staff-only exhibits (404), the plan grant opens investor-plan only, staff see all (BP-03 task 003)");
+}
+
+// --- BP-03 task 071: R6 exhibits are staff-only (decision M6) -----------------
+{
+  const { readFileSync: rd, readdirSync: ls, statSync: st } = await import("node:fs");
+  const { join: pj } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = fileURLToPath(new URL("../src/", import.meta.url));
+  const walk = (p: string): string[] => (st(p).isDirectory() ? ls(p).flatMap((n) => walk(pj(p, n))) : /\.(ts|tsx)$/.test(p) && !/\.test\.tsx?$/.test(p) ? [p] : []);
+  const { R6_EXHIBIT_IDS } = await import("@/lib/reports/staff-exhibits");
+  const { INVESTOR_REPORTS } = await import("@/lib/reports/reports");
+  const { reportsFor } = await import("@/components/scenario/investor/shell-state");
+  // The investor lab and Our Pitch: the lab pages, the workspace page, the scenario routes and the pitch sources.
+  const files = [
+    ...walk(pj(root, "app", "investor", "lab")),
+    pj(root, "app", "investor", "page.tsx"),
+    ...walk(pj(root, "app", "api", "engagement")),
+    pj(root, "components", "engagement", "InvestorLabWorkspace.tsx"),
+    pj(root, "components", "engagement", "investor-workspace.ts"),
+    pj(root, "lib", "engagement", "pitch.ts"),
+    pj(root, "lib", "engagement", "pitch-source.ts"),
+    pj(root, "lib", "engagement", "view-context.ts"),
+  ];
+  assert.ok(files.length > 5, "the investor lab and Our Pitch routes were found");
+  for (const f of files) {
+    const text = rd(f, "utf8");
+    for (const id of R6_EXHIBIT_IDS) assert.ok(!text.includes(id), `${f} references ${id}`);
+    assert.doesNotMatch(text, /reports\/staff-exhibits|reports\/r6\/|scenario\/investment["']/, `${f} imports a staff-only R6 module`);
+  }
+  // The only report naming them is staff-only, and investors are never listed it.
+  const naming = INVESTOR_REPORTS.filter((r) => R6_EXHIBIT_IDS.some((id) => r.exhibits.includes(id)));
+  assert.deepEqual(naming.map((r) => [r.reportId, r.audiences]), [["investment-value", ["staff"]]]);
+  assert.ok(!reportsFor("investor").some((r) => r.reportId === "investment-value"), "investors are not listed R6");
+  // The server policy: an investor (with or without the plan grant) gets the 404 for every R6 exhibit and variant; staff see them.
+  const { STAFF_EXHIBITS } = await import("@/lib/reports/staff-exhibits");
+  const { canSee: see } = await import("@/lib/reports/audience");
+  type Actor = import("@/lib/engagement/authorize").Actor;
+  const investor = (contactId: string) =>
+    ({
+      kind: "participant",
+      access: { campaign: { slug: "check-program" }, member: { contactId, engagementId: "e1" }, contact: { email: "p@example.test" }, key: "k" },
+      engagement: { programSlug: "check-program", id: "e1", type: "investor", name: "Example" },
+    }) as unknown as Actor;
+  const staff: Actor = { kind: "staff", principal: { userId: "u1", userDetails: "staff@example.test", identityProvider: "aad", roles: ["authenticated", "admin", "investor"] } };
+  const grant = { planGrant: (id: string) => id === "c-plan" };
+  for (const e of STAFF_EXHIBITS) {
+    for (const v of [undefined, ...e.variants]) {
+      for (const who of [investor("c-1"), investor("c-plan"), null]) assert.equal(await see(who, e, v, grant), false, `${e.exhibitId} ${v ?? ""} refused`);
+    }
+    assert.ok(await see(staff, e, "exhibit") && (await see(staff, e, "detailed")), `staff see ${e.exhibitId}`);
+  }
+  ok("the investor lab and Our Pitch routes never reference the R6 exhibit ids or the staff-only R6 modules; only the staff-only report names them; investors are refused every R6 exhibit and variant (BP-03 task 071)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
@@ -3066,9 +3147,10 @@ async function newContact(local: string) {
   // Tiles drawn from the Scenario Lab's plan (Ralph, 2026-12-11): a token, never a typed figure.
   const planned = pitch.parseOpportunity(["metric: Scale | plan:revenue", "metric: Network | PLAN: members | A caption", "metric: Other | plan:cash"].join("\n"));
   assert.deepEqual(planned.metrics.map((m) => [m.plan ?? "", m.value, m.caption]), [["revenue", "", ""], ["members", "", "A caption"], ["", "plan:cash", ""]]);
+  // The plan tokens are aliases for the shared revenue exhibit (BP-03 task 012); the parser's own tests are in test:reports.
+  assert.deepEqual(planned.metrics.map((m) => m.exhibit?.variant ?? ""), ["card", "exhibit", ""]);
   const series = await import("@/lib/engagement/plan-series");
-  assert.equal(series.planSeries(null), null, "no set, no figures");
-  assert.deepEqual([series.formatRevenueK(12_340), series.formatRevenueK(850), series.formatRevenueK(1_000)], ["$12.3M", "$850K", "$1.0M"]);
+  assert.equal(series.planResult(null), null, "no set, no figures");
   assert.throws(bad((r) => (r.caps[0].option = "nope")), /caps\[0\]\.option/);
   assert.throws(bad((r) => (r.timingMismatch.timing = ["someday"])), /timingMismatch/);
   assert.throws(bad((r) => (r.bands[0].next.href = "https://elsewhere.test")), /next\.href/);

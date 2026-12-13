@@ -24,3 +24,16 @@ Phase 4 runs on `feat/business-planning-lab` while Ralph's content-review change
 
 - v07 package: `C:\code_files\spaarke-research\2026-12-engagement-method\source\v07-extracted` (`SCENARIO_PARITY_PACKAGE`).
 - BP-01 design, UI reference and, from task 042, the v06 reference package: `C:\code_files\spaarke-research\2026-12-business-planning-lab\`.
+
+## Shared report library (BP-03, from 2026-12-13)
+
+BP-03 builds the shared financial report library on `docs/scenario-lab-reporting-design` and later feature branches cut from main. Shared-file rules:
+
+| File | BP-03 change | Rule |
+|---|---|---|
+| `src/lib/reports/`, `src/components/reports/` | new registry and renderers | BP-03 owns; BP-01 adds plan exhibits through a registry change |
+| `src/lib/plan/reports.ts` | its tables become detailed variants of library exhibits | additive; ids unchanged |
+| `src/lib/plan/publication.ts` | allowlists feed the library's audience policy | read only until the release manifest lands |
+| `src/lib/scenario/types.ts`, `store.ts`, `commercial/stamp.ts` | snapshot gains lineage, lifecycle and hashes | additive; old rows readable |
+| `src/lib/scenario/investor-v5.ts`, `commercial/*` | engine release 05.03 (profiles per cohort, attrition, funnel feasibility) | shared kernel: plan and lab parity tests must pass in the same PR |
+| `src/components/scenario/investor/*`, `InvestorLabWorkspace.tsx` | report layer | after PR 316 merges |

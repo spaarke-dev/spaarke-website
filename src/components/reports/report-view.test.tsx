@@ -1,0 +1,248 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderToStaticMarkup } from "react-dom/server";
+import { calculate } from "@/lib/scenario/investor-v5";
+import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { exhibitById, reportById } from "@/lib/reports/registry";
+import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
+import { reportsFor } from "@/components/scenario/investor/shell-state";
+import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
+import { readExhibit } from "./ExhibitView";
+import type { DataTableDef } from "@/lib/reports/types";
+import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { assumptionFamilies, reportParameters, ReportView, type ReportViewProps } from "./ReportView";
+
+// React escapes text; compare against the escaped form.
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+const REPORTS = ["summary", "member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"];
+
+const render = (reportId: string, inputs: InvestorV5Inputs, extra: Partial<ReportViewProps> = {}) =>
+  renderToStaticMarkup(
+    <ReportView report={reportById(reportId)!} inputs={inputs} run={runReport(inputs)} integerKeys={REPORT_INTEGER_KEYS} onChange={() => undefined} scenarioLabel="Medium · Standard" versionLine="Engine v00.00 | Model v00.00" {...extra} />,
+  );
+
+/** What a report shows for a result: each exhibit's conclusion, metric values and table cells. */
+function expected(reportId: string, inputs: InvestorV5Inputs) {
+  const r = calculate(inputs);
+  // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
+  // task 101, mounted by the integrator): its metric values, and the first exhibit's conclusion line.
+  if (reportId === "summary") {
+    const read = readExhibit(exhibitById("summary.headlines")!, r);
+    return [exhibitById(reportById(reportId)!.exhibits[0])!.conclusion(r), ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
+  }
+  return reportById(reportId)!.exhibits.flatMap((id) => {
+    const read = readExhibit(exhibitById(id)!, r);
+    return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
+  });
+}
+
+test("investors see R0 to R5, and R6 is not among them", () => {
+  assert.deepEqual(reportsFor("investor").map((r) => r.reportId), REPORTS);
+});
+
+for (const id of REPORTS) {
+  test(`${id}: renders its anatomy, exhibits, conclusions and metric values for syntheticV5`, () => {
+    const report = reportById(id)!;
+    const html = render(id, syntheticV5);
+    const r = calculate(syntheticV5);
+    assert.match(html, new RegExp(`<h2[^>]*>${esc(report.title)}</h2>`));
+    assert.ok(html.includes(esc(report.question)), "question");
+    // Methodology and disclosures moved to Assumptions; Analysis links there.
+    assert.ok(html.includes("How this is calculated"), "methodology link");
+    const level4 = render(id, syntheticV5, { tab: "assumptions" });
+    assert.ok(level4.includes(esc(report.methodology)), "methodology");
+    for (const d of report.disclosures) assert.ok(level4.includes(esc(d)), "disclosure");
+    // The computed conclusion line is the first exhibit's.
+    // On R0 the dashboard carries the conclusion itself, so the header does not repeat it.
+    const line = html.match(/data-report-conclusion=""[^>]*>([^<]*)</)?.[1];
+    if (id === "summary") assert.equal(line, undefined, "no repeated conclusion on R0");
+    else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
+    // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
+    if (id === "summary") assert.ok(html.includes(esc(exhibitById(report.exhibits[0])!.conclusion(r))) && html.includes("<table"), "summary dashboard and table");
+    for (const e of id === "summary" ? [] : report.exhibits) {
+      assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
+      assert.ok(html.includes(`aria-label="Assumptions for ${esc(exhibitById(e)!.title)}"`), `${e} assumptions`);
+    }
+    for (const text of expected(id, syntheticV5)) assert.ok(html.includes(esc(text)), `${id} shows ${text}`);
+    // Identity: the scenario bar's labels, current inputs and the lab's version line.
+    assert.ok(html.includes("Scenario: Medium · Standard"));
+    assert.ok(html.includes("As of Current inputs"));
+    assert.ok(html.includes("Engine v00.00 | Model v00.00"));
+    // Every chart has its table; inputs are labeled.
+    assert.equal((html.match(/<svg[^>]*role="img"/g) ?? []).length <= (html.match(/<table/g) ?? []).length, true);
+    for (const m of html.matchAll(/<input id="([^"]+)"/g)) assert.ok(html.includes(`for="${m[1]}"`), `input ${m[1]} labeled`);
+    // Evidence models as collapsed expanders.
+    for (const ev of report.evidence) assert.ok(html.includes(`data-evidence="${report.evidence.join(" ")}"`), ev);
+    assert.doesNotMatch(html, /<details open/);
+    assert.doesNotMatch(html, /—/);
+  });
+}
+
+test("headings run in order: h2 report, h3 exhibits, h4 within, on every view", () => {
+  for (const [id, tab] of REPORTS.flatMap((r) => (["analysis", "data", "assumptions"] as const).map((t) => [r, t] as const))) {
+    const levels = [...render(id, syntheticV5, { tab, dataTables: [synthetic(id)] }).matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));
+    assert.equal(levels[0], 2, id);
+    for (let i = 1; i < levels.length; i++) assert.ok(levels[i] <= levels[i - 1] + 1, `${id}: h${levels[i - 1]} then h${levels[i]}`);
+  }
+});
+
+test("R0 links each headline's report and shows the same values as that report", () => {
+  const html = render("summary", syntheticV5);
+  const r = calculate(syntheticV5);
+  for (const h of SUMMARY_HEADLINES) {
+    // The dashboard's collapsed metrics table links each measure to its report (task 101).
+    assert.ok(html.includes(`href="?report=${h.reportId}`), h.reportId);
+    const v = h.metric.read(r);
+    const shown = v === null ? "N/A" : h.metric.format(v);
+    assert.ok(render(h.reportId, syntheticV5).includes(esc(shown)), `${h.metric.metricId} in ${h.reportId}`);
+  }
+  assert.doesNotMatch(html, /investment-value/);
+});
+
+test("each exhibit's assumptions are catalog inputs of the report, grouped by family", () => {
+  for (const id of REPORTS) {
+    for (const e of reportById(id)!.exhibits) {
+      const fams = assumptionFamilies(id, exhibitById(e)!);
+      assert.ok(fams.length > 0, `${e} has assumptions`);
+      for (const f of fams) assert.ok(f.fields.length > 0);
+    }
+  }
+});
+
+test("all reports update after an input change", () => {
+  const changed: InvestorV5Inputs = { ...syntheticV5, launches3: syntheticV5.launches3 + 4 };
+  const priced: InvestorV5Inputs = { ...syntheticV5, priceAdjustment: syntheticV5.priceAdjustment + 10 };
+  for (const id of REPORTS) {
+    const before = render(id, syntheticV5);
+    // A change to launches moves the network reports; a change to the price moves every report.
+    for (const next of [changed, priced]) {
+      const want = expected(id, next);
+      const html = render(id, next);
+      for (const text of want) assert.ok(html.includes(esc(text)), `${id} shows ${text} after the change`);
+    }
+    assert.notEqual(render(id, priced), before, `${id} changes with the price`);
+  }
+  for (const id of ["summary", "enterprise-scale", "financial-performance", "capital-requirements"]) assert.notEqual(render(id, changed), render(id, syntheticV5), `${id} changes with launches3`);
+});
+
+test("invalid inputs show the reason instead of figures", () => {
+  const html = render("summary", { ...syntheticV5, launches1: -5 });
+  assert.match(html, /role="alert"/);
+  assert.doesNotMatch(html, /data-exhibit=/);
+});
+
+// ----- The three views (executive summary design v02) -----
+
+/** A synthetic data table: invented figures only, with a total, a subtotal and a negative. */
+const synthetic = (reportId: string): DataTableDef<InvestorV5Outputs> => ({
+  tableId: `${reportId}.synthetic`,
+  version: 3,
+  reportId,
+  title: "Synthetic schedule",
+  period: "year",
+  columns: () => ["Line", "Year 1", "Year 2"],
+  rows: () => [
+    { label: "Fees", cells: [1200, 3400], unit: "usd-k" },
+    { label: "Delivery cost", cells: [-800, -1500], unit: "usd-k", note: "Shown as a negative" },
+    { label: "Gross profit", cells: [400, 1900], unit: "usd-k", emphasis: "subtotal" },
+    { label: "Margin", cells: [12.5, null], unit: "percent" },
+    { label: "EBITDA", cells: [-250, 700], unit: "usd-k", emphasis: "total" },
+  ],
+  dependsOn: { outputs: ["synthetic.output"], parameters: ["priceAdjustment"] },
+  notes: ["Synthetic note for the test."],
+  audiences: ["investor"],
+  engine: "investor-v5",
+});
+
+test("Analysis is the default view; the tablist carries its ARIA", () => {
+  const html = render("member-value", syntheticV5);
+  assert.match(html, /data-tab="analysis"/);
+  assert.match(html, /role="tablist"/);
+  const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*>/g)].map((m) => m[0]);
+  assert.equal(tabs.length, 3);
+  for (const t of tabs) {
+    assert.match(t, /aria-selected="(true|false)"/);
+    const controls = t.match(/aria-controls="([^"]+)"/)?.[1];
+    assert.ok(controls && html.includes(`id="${controls}"`), "each tab controls a panel");
+  }
+  assert.match(tabs[0], /aria-selected="true"/);
+  assert.match(tabs[0], /tabindex="0"/);
+  assert.match(tabs[1], /tabindex="-1"/);
+  assert.equal((html.match(/role="tabpanel"/g) ?? []).length, 3);
+  assert.equal((html.match(/role="tabpanel"[^>]*hidden/g) ?? []).length, 2, "the other two panels are empty and hidden");
+  // Exhibits carry stable ids for ?exhibit=.
+  for (const e of reportById("member-value")!.exhibits) assert.ok(html.includes(`id="exhibit-${e}"`), e);
+});
+
+test("a breadcrumb leads back to the summary on every report but the summary", () => {
+  const html = render("member-value", syntheticV5, { tab: "data", dataTables: [] });
+  assert.match(html, /<nav aria-label="Breadcrumb"/);
+  assert.ok(html.includes('aria-label="Back to Summary"'));
+  assert.match(html, /aria-current="page"[^>]*>Data</);
+  assert.ok(html.includes(esc(reportById("member-value")!.title)));
+  assert.doesNotMatch(render("summary", syntheticV5), /aria-label="Breadcrumb"/);
+});
+
+test("Data shows each table with its units, emphasis, negatives, notes and the export slot", () => {
+  const table = synthetic("member-value");
+  const html = render("member-value", syntheticV5, { tab: "data", dataTables: [table], renderExport: (ids) => <span data-export={ids.join(" ")}>Export</span> });
+  assert.match(html, /data-tab="data"/);
+  assert.ok(html.includes('id="table-member-value.synthetic"'));
+  assert.ok(html.includes("Synthetic schedule"));
+  assert.ok(html.includes("Annual"));
+  assert.ok(html.includes(">Unit<"));
+  assert.ok(html.includes(">USD K<") && html.includes(">%<"), "units per row");
+  assert.ok(html.includes(">Year 1<") && html.includes(">Year 2<") && html.includes(">Line<"), "columns");
+  assert.ok(html.includes("-$800.0K") && html.includes("-$250.0K"), "negatives keep their minus sign");
+  assert.ok(html.includes("12.5%") && html.includes(">N/A<"), "percent and a missing figure");
+  assert.match(html, /data-emphasis="total"[^>]*font-semibold/);
+  assert.match(html, /data-emphasis="subtotal"[^>]*font-semibold/);
+  assert.ok(html.includes("Synthetic note for the test."));
+  assert.ok(html.includes("Shown as a negative"));
+  assert.ok(html.includes('data-export="member-value.synthetic"'));
+  assert.match(html, /sticky left-0/);
+  assert.doesNotMatch(html, /data-exhibit=/, "Analysis is not rendered");
+});
+
+test("Data without tables says so; Analysis keeps the exhibits", () => {
+  const html = render("capital-requirements", syntheticV5, { tab: "data", dataTables: [] });
+  assert.ok(html.includes("No supporting tables for this report yet."));
+  assert.ok(render("summary", syntheticV5, { tab: "data", dataTables: [synthetic("summary")] }).includes("Synthetic schedule"), "R0 shows its own tables");
+});
+
+test("Assumptions shows current against preset, a Changed badge and a reset for a changed field", () => {
+  const changed: InvestorV5Inputs = { ...syntheticV5, priceAdjustment: syntheticV5.priceAdjustment + 5 };
+  const html = render("member-value", changed, { tab: "assumptions", baseline: syntheticV5, dataTables: [synthetic("member-value")] });
+  assert.match(html, /data-tab="assumptions"/);
+  const item = html.match(/<li data-param="priceAdjustment"[\s\S]*?<\/li>/)?.[0] ?? "";
+  assert.ok(item, "the price is one of the report's parameters");
+  assert.match(item, /data-changed=""/);
+  assert.ok(item.includes(">Changed<"));
+  assert.ok(item.includes(`data-current="">${syntheticV5.priceAdjustment + 5}%<`), "current value");
+  assert.ok(item.includes(`data-preset="">${syntheticV5.priceAdjustment}%<`), "preset value");
+  assert.ok(item.includes("Reset to preset"));
+  assert.ok(item.includes("<input"), "editable in place");
+  // Only the changed field carries the badge.
+  assert.equal((html.match(/>Changed</g) ?? []).length, 1);
+  assert.ok(html.includes("One is changed."));
+  // Methodology, dependencies and versions, for exhibits and tables.
+  for (const e of reportById("member-value")!.exhibits) assert.ok(html.includes(`data-depends="${e}"`), e);
+  assert.ok(html.includes('data-depends="member-value.synthetic"'));
+  assert.ok(html.includes("synthetic.output"));
+  assert.match(html, /data-versions="">Engine v00\.00 \| Model v00\.00 · Report member-value v\d+ · Exhibit /);
+  assert.ok(html.includes("Table member-value.synthetic v3"));
+  // No baseline: no preset column and no badge.
+  const plain = render("member-value", changed, { tab: "assumptions" });
+  assert.doesNotMatch(plain, />Changed</);
+  assert.doesNotMatch(plain, /data-preset=/);
+});
+
+test("the summary's Assumptions view lists every family; a report lists its own parameters", () => {
+  const all = reportParameters("summary").flatMap((g) => g.entries.map((e) => e.id));
+  for (const id of REPORTS.slice(1)) for (const g of reportParameters(id)) for (const e of g.entries) assert.ok(all.includes(e.id), `${e.id} in the summary`);
+  const html = render("summary", syntheticV5, { tab: "assumptions", baseline: syntheticV5 });
+  assert.equal((html.match(/<li data-param=/g) ?? []).length, all.length);
+  assert.doesNotMatch(html, />Changed</);
+  assert.doesNotMatch(html, /—/);
+});

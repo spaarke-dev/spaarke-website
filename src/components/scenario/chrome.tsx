@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { FieldControl, type FieldSpec } from "./parts";
+import { PRINT_MODE_LABELS, PRINT_MODE_NOTES, PRINT_MODES, type PrintMode } from "@/lib/reports/print-modes";
 
 /**
  * Pieces both labs share: the (i) note, the disclosure, the error alert, the
@@ -166,7 +167,8 @@ export function ViewTitleMenu({
   items: NavItem[];
   active: string;
   onSelect: (id: string) => void;
-  description: string;
+  /** Under the title; the report menu leaves it out and shows its own. */
+  description?: string;
   actions?: ReactNode;
   label?: string;
 }) {
@@ -329,7 +331,7 @@ export function ViewTitleMenu({
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>
-      <p className="text-fg-mid mt-1 max-w-3xl text-[16px] leading-relaxed">{description}</p>
+      {description && <p className="text-fg-mid mt-1 max-w-3xl text-[16px] leading-relaxed">{description}</p>}
     </div>
   );
 }
@@ -481,6 +483,16 @@ export function AssumptionsTable({ fields, value }: { fields: PanelField[]; valu
 
 export type PrintPage = { key: string; title: string; body: ReactNode };
 export type PdfChoice = { all: boolean; assumptions: boolean };
+/**
+ * Print Analysis (BP-03 task 050): the host stores the scenario as a snapshot
+ * and opens the analysis built from it. Offered beside the PDF's own choices
+ * when the host passes it.
+ */
+export type PrintAnalysisChoice = {
+  /** `scenario` prints given inputs and selections (the Wizard's, before the lab state catches up); otherwise the lab's. */
+  onPrint: (mode: PrintMode, scenario?: { inputs: object; selection?: unknown }) => void;
+  busy?: boolean;
+};
 
 /** Letter, portrait, printed edge to edge (the page keeps its own white margin): the sheet in CSS pixels, with a little room to spare. */
 const PAGE_W = 816;
@@ -554,11 +566,28 @@ body>*:not([data-print-pack]){display:none!important}
   window.print();
 }
 
-/** The PDF's choices: this model or all of them, and whether to add each model's assumptions on a page of its own. */
-function PdfMenu({ allModels, onSave, tool, labelHidden }: { allModels: boolean; onSave: (c: PdfChoice) => void; tool: string; labelHidden?: boolean }) {
+/**
+ * The PDF's choices: this model or all of them, and whether to add each
+ * model's assumptions on a page of its own; and, when the host offers it,
+ * the Print Analysis in one of its three modes.
+ */
+function PdfMenu({
+  allModels,
+  onSave,
+  tool,
+  labelHidden,
+  analysis,
+}: {
+  allModels: boolean;
+  onSave: (c: PdfChoice) => void;
+  tool: string;
+  labelHidden?: boolean;
+  analysis?: PrintAnalysisChoice;
+}) {
   const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const [assumptions, setAssumptions] = useState(false);
+  const [mode, setMode] = useState<PrintMode>("standard");
   const box = useRef<HTMLSpanElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(open, box, close);
@@ -600,11 +629,89 @@ function PdfMenu({ allModels, onSave, tool, labelHidden }: { allModels: boolean;
           Save PDF
         </button>
         <p className="text-fg-low mt-2 text-[12px] leading-snug">Opens your browser&rsquo;s print window; choose Save as PDF.</p>
+        {analysis && (
+          <div className="border-line mt-4 border-t pt-4">
+            <fieldset>
+              <legend className="text-[13px] font-semibold">Print analysis</legend>
+              <p className="text-fg-low mt-1 text-[12px] leading-snug">The Scenario Analysis of this scenario, from the reports. It is stored, so it can be printed again exactly.</p>
+              <div className="mt-2 grid gap-1.5 text-[14px]">
+                {PRINT_MODES.map((m) => (
+                  <label key={m} className="flex items-start gap-2" title={PRINT_MODE_NOTES[m]}>
+                    <input type="radio" className="mt-1" name={`${id}-analysis`} checked={mode === m} onChange={() => setMode(m)} />
+                    <span>
+                      {PRINT_MODE_LABELS[m]}
+                      <span className="text-fg-low block text-[12px] leading-snug">{PRINT_MODE_NOTES[m]}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button
+              type="button"
+              disabled={analysis.busy}
+              onClick={() => {
+                setOpen(false);
+                analysis.onPrint(mode);
+              }}
+              className="mt-3 min-h-9 w-full rounded-full bg-[#4060DC] px-4 text-[14px] font-medium text-white hover:bg-[#3550c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+            >
+              {analysis.busy ? "Preparing…" : "Print analysis"}
+            </button>
+          </div>
+        )}
       </div>
     </span>
   );
 }
 
+/**
+ * Print Analysis from the reports (executive summary design v02, 2026-12-13): the three modes,
+ * Executive, Standard and Detailed, beside each report's views.
+ */
+export function PrintAnalysisMenu({ analysis }: { analysis: PrintAnalysisChoice }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<PrintMode>("standard");
+  const box = useRef<HTMLSpanElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, box, close);
+  const id = useId();
+  return (
+    <span ref={box} className="relative inline-flex print:hidden">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className={tool}>
+        <ToolIcon d={DOWNLOAD} />
+        Print analysis
+      </button>
+      <div id={id} hidden={!open} className="border-line text-fg absolute top-full right-0 z-40 mt-2 w-72 rounded-xl border bg-white p-4 text-left shadow-lg">
+        <fieldset>
+          <legend className="text-[13px] font-semibold">Print analysis</legend>
+          <p className="text-fg-low mt-1 text-[12px] leading-snug">The Scenario Analysis of this scenario, from the reports. It is stored, so it can be printed again exactly.</p>
+          <div className="mt-2 grid gap-1.5 text-[14px]">
+            {PRINT_MODES.map((m) => (
+              <label key={m} className="flex items-start gap-2">
+                <input type="radio" className="mt-1" name={`${id}-mode`} checked={mode === m} onChange={() => setMode(m)} />
+                <span>
+                  {PRINT_MODE_LABELS[m]}
+                  <span className="text-fg-low block text-[12px] leading-snug">{PRINT_MODE_NOTES[m]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button
+          type="button"
+          disabled={analysis.busy}
+          onClick={() => {
+            setOpen(false);
+            analysis.onPrint(mode);
+          }}
+          className="mt-3 min-h-9 w-full rounded-full bg-[#4060DC] px-4 text-[14px] font-medium text-white hover:bg-[#3550c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+        >
+          {analysis.busy ? "Preparing…" : "Print"}
+        </button>
+      </div>
+    </span>
+  );
+}
 const tool =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-fg hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]";
 
@@ -634,6 +741,7 @@ export function ReportFrame({
   version,
   notes,
   pages,
+  analysis,
   children,
 }: {
   title: string;
@@ -643,6 +751,8 @@ export function ReportFrame({
   notes: string[];
   /** The PDF's pages for a choice; when given, the PDF offers this model or all models, and the assumptions. */
   pages?: (c: PdfChoice) => PrintPage[];
+  /** Print Analysis, offered in the PDF menu when the host stores and opens it. */
+  analysis?: PrintAnalysisChoice;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -710,7 +820,7 @@ export function ReportFrame({
             Full screen
           </button>
         )}
-        <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} />
+        <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} analysis={analysis} />
       </div>
       <div className="grid min-w-0 gap-4">{children}</div>
       {job && <PrintPack pages={job.pages} version={version} notes={notes} stamp={job.stamp} />}
@@ -733,7 +843,7 @@ export function ReportFrame({
                   <span className="hidden sm:inline">{full ? "Exit full screen" : "Full screen"}</span>
                 </button>
               )}
-              <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} labelHidden />
+              <PdfMenu allModels={Boolean(pages)} onSave={pdf} tool={tool} labelHidden analysis={analysis} />
               <button type="button" data-close onClick={close} aria-label="Close the larger view" className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-black/5">
                 <ToolIcon d={CLOSE} />
               </button>

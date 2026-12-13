@@ -119,16 +119,113 @@ export const V5_NEW_KEYS = [
   "minimumLiquidity",
 ] as const;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS] as const;
+/**
+ * Keys new in engine release 05.03 (BP-03 tasks 021, 022 and 024), additive.
+ * Each has a default that reproduces release 05.02 exactly (V5_0503_DEFAULTS).
+ * A record that holds none of them was written for 05.02; `migrate` and the
+ * set parser fill all of them with those defaults, a declared schema upgrade
+ * rather than a silent fallback. BP-01 plans do not carry them (release 1).
+ */
+export const V5_0503_KEYS = [
+  // Catalog pricing with a target VCP (task 021)
+  "targetVcpMode",
+  "targetVcp",
+  // Attrition (task 022)
+  "exitAfterMonths",
+  // Member alternatives (task 024), "not entered" at zero
+  "buildUpfront",
+  "buildIncremental",
+  "transitionCost",
+  "newServiceRevenue",
+  "newServiceMargin",
+  "realizedMarginGain",
+  "variableShareBaseline",
+  "variableShareMlo",
+] as const;
+
+export type V50503Key = (typeof V5_0503_KEYS)[number];
+
+/** The 05.03 defaults: with these, every output equals release 05.02. */
+export const V5_0503_DEFAULTS: Readonly<Record<V50503Key, number>> = {
+  targetVcpMode: 0,
+  targetVcp: 0,
+  exitAfterMonths: 0,
+  buildUpfront: 0,
+  buildIncremental: 0,
+  transitionCost: 0,
+  newServiceRevenue: 0,
+  newServiceMargin: 0,
+  realizedMarginGain: 0,
+  variableShareBaseline: 0,
+  variableShareMlo: 0,
+};
+
+/**
+ * Keys new in engine release 05.04 (owner-approved, 2026-12-13), additive like
+ * 05.03: the firm mix and the launch driver with its revenue target. Each has
+ * a default that reproduces release 05.03 exactly (V5_0504_DEFAULTS); a record
+ * that holds none of them was written for 05.03 or earlier and is upgraded
+ * with those defaults (upgradeTo0504). BP-01 plans do not carry them.
+ */
+export const V5_0504_KEYS = [
+  // Firm mix (profile axis): the shares of Small, Medium and Large Firm-MSOs in the launch plan, percent, summing to 100
+  "mixSmall",
+  "mixMedium",
+  "mixLarge",
+  // Launch driver (scenario axis): 0 the launch plan, 1 the acquisition funnel, 2 the Year 5 revenue target
+  "launchDriver",
+  // The Year 5 recognized revenue target, K; 0 means not set
+  "revenueTarget5",
+] as const;
+
+export type V50504Key = (typeof V5_0504_KEYS)[number];
+
+/** The 05.04 defaults: every cohort Medium (the base terms), launches from the plan, no target. Every output equals 05.03. */
+export const V5_0504_DEFAULTS: Readonly<Record<V50504Key, number>> = {
+  mixSmall: 0,
+  mixMedium: 100,
+  mixLarge: 0,
+  launchDriver: 0,
+  revenueTarget5: 0,
+};
+
+/** The firm mix keys, in size order. */
+export const MIX_KEYS = ["mixSmall", "mixMedium", "mixLarge"] as const satisfies readonly V50504Key[];
+
+export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2 } as const;
+export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
+
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
-export type InvestorV5Inputs = Record<InvestorV5Key, number>;
+
+/** The numeric inputs: every key of INVESTOR_V5_KEYS. */
+export type InvestorV5Numbers = Record<InvestorV5Key, number>;
+
+export const FIRM_SIZES = ["small", "medium", "large"] as const;
+export type FirmSize = (typeof FIRM_SIZES)[number];
+
+/**
+ * Release 05.04: the per-size terms of the firm mix. Medium is the base inputs
+ * themselves; Small and Large are patches of profile-owned inputs over them
+ * (fee, cost, member and workflow terms; never a mix key). Absent means no
+ * patch. It travels inside the inputs, so a snapshot of the inputs alone
+ * reproduces the result, and it is hashed with them (canonical JSON).
+ */
+export type FirmSizeTerms = { small?: Partial<InvestorV5Numbers>; large?: Partial<InvestorV5Numbers> };
+
+/**
+ * The engine inputs: the numeric keys, plus the optional structured
+ * `firmSizes` (release 05.04). Every numeric key is required; `firmSizes` is
+ * optional, and a record without it runs every size on the base terms.
+ */
+export type InvestorV5Inputs = InvestorV5Numbers & { firmSizes?: FirmSizeTerms };
 
 /** Keys that may be negative (C3). */
-export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline"];
+export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
-export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode"];
+export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode"];
 export const V5_BILLING_KEYS: readonly InvestorV5Key[] = ["baseBilling", "optionBilling"];
 
 /** Keys that must be whole numbers, beyond the v4 integer keys that are kept. */
@@ -142,6 +239,9 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "advanceMonths",
   "fundingMode",
   "seedMonth",
+  "targetVcpMode",
+  "exitAfterMonths",
+  "launchDriver",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -457,6 +557,14 @@ export type FundingSummary = {
   /** First month from which monthly cash flow stays at or above zero through month 60; null if none. */
   firstSustainedPositiveMonth: number | null;
   cash24: number;
+  /** The funding the selected mode provides: the fixed seed, or the 24-month auto-size. */
+  capitalSelected?: number;
+  openingCash?: number;
+  minimumLiquidity?: number;
+  /** The reserve, percent of the peak deficit. */
+  reservePercent?: number;
+  /** External funding to keep cash at or above zero through month 60, before any reserve. */
+  fundingToSustainability?: number;
   /** Always "Through month 60 only"; sustainability is never asserted beyond the horizon. */
   horizonNote: string;
 };
@@ -469,4 +577,132 @@ export type SensitivityRowV5 = {
   autoRaise24: number;
   autoRaiseDelta: number;
   firstSustainedPositiveMonth: number | null;
+};
+
+/** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
+export type TornadoV5 = {
+  /** The required-capital measure ranked: the auto-sized 24-month raise, by its delta to the baseline. */
+  measure: "autoRaise24";
+  /** Largest absolute delta first; ties keep the case order. `caseIndex` is the position in sensitivityCases. */
+  ranked: (SensitivityRowV5 & { rank: number; caseIndex: number })[];
+  /** Every standard case applied together, on the same funding events. */
+  combined: SensitivityRowV5;
+};
+
+/** Task 024: one year of the member's alternatives, K. Analysis, never revenue. */
+export type AlternativeYearV5 = {
+  year: number;
+  /** Today's comparable spend, growing at the baseline growth. */
+  statusQuo: number;
+  /** Building the capability internally: today's spend plus the build's running cost, and its upfront cost in year 1. */
+  internalBuild: number;
+  /** The MLO: the contracted fee, and the transition cost in year 1. */
+  mlo: number;
+};
+
+/** Task 024: net capability benefit for one year, K. Analysis, never revenue. */
+export type CapabilityBenefitYearV5 = {
+  year: number;
+  /** New service revenue times its margin. */
+  newContribution: number;
+  realizedMarginGain: number;
+  /** The Capability Dividend as entered (avoidedInvestment); the internal build inputs never add to it. */
+  avoidedSpend: number;
+  /** The fee less today's comparable spend (the year's VCP). */
+  incrementalMloCost: number;
+  net: number;
+};
+
+export type MemberAlternativesV5 = {
+  /** Which optional inputs were entered (non-zero); a group not entered contributes nothing. */
+  entered: { internalBuild: boolean; transition: boolean; newService: boolean; marginGain: boolean; variableShares: boolean };
+  years: AlternativeYearV5[];
+  totals: { statusQuo: number; internalBuild: number; mlo: number };
+  /**
+   * Demand growth, percent, at which the MLO and today's spend cost the same:
+   * (F − B) / (B·v − F·w) with F the year-one fee, B the comparable baseline and
+   * v, w the variable shares. Null unless the denominator is positive and the
+   * rate lies within 0 to 100%.
+   */
+  crossoverGrowth: number | null;
+  netCapabilityBenefit: CapabilityBenefitYearV5[];
+};
+
+// ---------------------------------------------------------------------------
+// Release 05.04: firm mix, launch driver and the top-down revenue target
+// ---------------------------------------------------------------------------
+
+/** The launches the network runs, and where they came from. */
+export type LaunchPlanV5 = {
+  driver: LaunchDriver;
+  /** launches1 to launches5 as entered. */
+  plan: number[];
+  /** The launches the network runs, by plan year: the plan, the funnel's whole signings, or the plan scaled to the target. */
+  launches: number[];
+  /** Driver "target": the factor on the plan (needed total over plan total); otherwise null. */
+  factor: number | null;
+};
+
+/** One firm size's single-firm outputs: what the member-level exhibits read. */
+export type SizeOutputsV5 = {
+  bridge: FeeBridge;
+  member: MemberYearV5[];
+  maturity: MaturityYearV5[];
+  workflow: WorkflowV5;
+  alternatives: MemberAlternativesV5;
+};
+
+/** The one repeatable process (the v4 workflow helper's result). */
+export type WorkflowV5 = {
+  before: number;
+  after: number;
+  beforeAnnual: number;
+  afterAnnual: number;
+  afterLaborAnnual: number;
+  afterTechAnnual: number;
+  saving: number;
+  realized: number;
+  reduction: number | null;
+  hours: number;
+};
+
+/** The firm mix in the result (release 05.04). */
+export type SizesV5 = {
+  /** The mix weights, percent. */
+  weights: Record<FirmSize, number>;
+  /** The sizes with a weight above zero, in size order. */
+  present: FirmSize[];
+  /** True when every cohort is Medium (the 05.03 case): the single-firm outputs are the base terms. */
+  allMedium: boolean;
+  /** Launches by size and year, after the launch delay (months 1 to 60), as the cohorts were assigned. */
+  launchesByYear: Record<FirmSize, number[]>;
+  /** Each present size's single-firm outputs. */
+  bySize: Partial<Record<FirmSize, SizeOutputsV5>>;
+};
+
+/** One year of the top-down check: the launches the target needs against the funnel. */
+export type TopDownYearV5 = { year: number; needed: number; expectedSigned: number; shortfall: boolean };
+
+/** The top-down check against the Year 5 revenue target (release 05.04). */
+export type TopDownV5 = {
+  /** False when the target is 0 (not set): nothing else is meaningful. */
+  set: boolean;
+  target: number;
+  driver: LaunchDriver;
+  /** The bottom-up launch plan as entered: launches by plan year, in total, and its Year 5 recognized revenue. */
+  plan: { launches: number[]; total: number; revenue5: number };
+  /** The plan scaled to reach the target; null when the target is not set. */
+  needed:
+    | null
+    | { reachable: true; launches: number[]; total: number; factor: number; revenue5: number; launchesAfterDelay: number[] }
+    | { reachable: false; cap: number; capRevenue5: number };
+  /** Whether the plan's Year 5 revenue is at or above the target; null when not set. */
+  planReachesTarget: boolean | null;
+  /** Target less the plan's Year 5 revenue (negative when the plan exceeds it); null when not set. */
+  revenueGap: number | null;
+  /** Firm-MSOs the target needs less the plan's; null when not set or out of reach. */
+  firmGap: number | null;
+  /** The funnel against the needed launches (after the launch delay); empty when not set or out of reach. */
+  funnel: TopDownYearV5[];
+  anyShortfall: boolean;
 };

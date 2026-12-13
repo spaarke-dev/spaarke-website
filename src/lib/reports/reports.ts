@@ -1,0 +1,115 @@
+/**
+ * Investor report definitions R0 to R6 (BP-03 task 030).
+ *
+ * Each report answers one business question with exhibits from the registry
+ * and keeps the lab's existing models as expandable evidence. The eleven
+ * model ids stay link-stable: `?view=<model>` opens the report that owns the
+ * model as evidence (`reportForModel`).
+ *
+ * Exhibit lists grow as tasks 031 to 033 and 071 register exhibits; a report
+ * lists only registered exhibits (tested).
+ */
+import type { ReportDef } from "./types";
+
+const INVESTOR: ReportDef["audiences"] = ["investor", "investor-plan", "staff"];
+
+export const INVESTOR_REPORTS: ReportDef[] = [
+  {
+    reportId: "summary",
+    version: 3,
+    title: "Executive Financial Summary",
+    question: "What does this scenario add up to?",
+    description: "From commercial opportunity to enterprise value: the scenario's headline metrics, trajectory, unit economics, operating leverage and capital sufficiency, with a link into each report.",
+    // The executive dashboard (task 101) first; the headline table last, as the collapsed Financial Metrics.
+    exhibits: ["summary.kpis", "summary.trajectory", "summary.network", "summary.unit-economics", "summary.operating-leverage", "summary.capital", "summary.headlines"],
+    evidence: [],
+    methodology:
+      "Every figure on this page is taken from the reports that follow, for the same scenario. With a firm mix, the one-firm figures (the fee, the Value Capture Premium and the Firm-MSO's margin) are the mix-weighted average firm; with every firm Medium they are the base terms.",
+    disclosures: ["Illustrative scenario, not a forecast or an offer of securities."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "member-value",
+    version: 2,
+    title: "Member Value",
+    question: "Why will firms join?",
+    description: "What a member firm pays, what it gains in capability and capacity, and how that compares with building the capability itself.",
+    exhibits: ["member.fee-bridge", "member.value-capture", "member.alternatives"],
+    evidence: ["member"],
+    methodology:
+      "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
+    disclosures: ["Illustrative scenario, not a forecast."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "mso-profitability",
+    version: 2,
+    title: "Firm-MSO Profitability",
+    question: "Can Spaarke deliver profitably?",
+    description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
+    exhibits: ["mso.unit-economics", "mso.maturity", "mso.released-hours"],
+    evidence: ["maturity", "workflow"],
+    methodology:
+      "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
+    disclosures: ["Margin expansion is a target, not a result."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "enterprise-scale",
+    version: 2,
+    title: "Enterprise Scale",
+    question: "Can the network scale?",
+    description: "Launches, revenue growth, the acquisition funnel, the two layers of operating leverage and a top-down check against the revenue target.",
+    exhibits: ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"],
+    evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
+    methodology:
+      "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",
+    disclosures: ["Launch counts are targets before delays, not guaranteed live counts."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "financial-performance",
+    version: 1,
+    title: "Financial Performance",
+    question: "How does scale translate into earnings?",
+    description: "A five-year summary from revenue to operating EBITDA and cash.",
+    exhibits: ["finance.five-year-summary", "finance.revenue-to-cash"],
+    evidence: ["budget"],
+    methodology: "Operating EBITDA is before capex and tax. Capex, tax and payables are not modeled in the lab; the approved Business Plan carries the full statements.",
+    disclosures: ["Operating EBITDA, before capex and tax; not audited statements."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "capital-requirements",
+    version: 1,
+    title: "Capital Requirements",
+    question: "Will the proposed funding be sufficient?",
+    description: "Monthly cash, the trough, any shortfall or reserve breach, when cash turns sustainably positive, and what moves the requirement most.",
+    exhibits: ["capital.monthly-cash", "capital.funding-summary", "capital.tornado"],
+    evidence: ["funding", "sensitivity"],
+    methodology: "Cash follows the scenario's funding events; no deficit is covered by financing that is not in the scenario.",
+    disclosures: ["Not funding advice and not the terms of any raise."],
+    audiences: INVESTOR,
+  },
+  {
+    reportId: "investment-value",
+    version: 1,
+    title: "Enterprise & Investment Value",
+    question: "What could the investment be worth?",
+    description: "An illustrative valuation range and an ownership and proceeds bridge.",
+    // Staff-only exhibits (task 071), registered in staff-exhibits.ts, never in the shared registry.
+    exhibits: ["investment.valuation-matrix", "investment.ownership-proceeds"],
+    evidence: [],
+    methodology: "Enterprise value applies an analytical multiple range to operating EBITDA. Ownership and proceeds are simplified illustrations, not the terms of any instrument.",
+    disclosures: ["Analytical illustration, not a valuation opinion or an offer of securities. Total loss is possible."],
+    audiences: ["staff"],
+  },
+];
+
+/** Report ids in display order for investors (R6 is staff-only until released, decision M6). */
+export const INVESTOR_REPORT_ORDER = INVESTOR_REPORTS.map((r) => r.reportId);
+
+/** The report that owns a lab model as evidence, for `?view=` links. */
+export function reportForModel(modelId: string): string | null {
+  return INVESTOR_REPORTS.find((r) => r.evidence.includes(modelId))?.reportId ?? null;
+}

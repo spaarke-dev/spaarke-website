@@ -78,6 +78,7 @@ The guide's own rule: "establish shared contracts before building overlapping fe
 5. **AI tools (C5).** Get context, preview a change, run the model, go to a view. Added to the existing investor chat and connector, every call through C2, with field and range checks, a before/after diff, and changes applied only after the user confirms. The model does no arithmetic.
 6. **Content approval (C6).** Material gets a status (draft, approved) and an audience (engagement type, stage class). Only approved material reaches pages, the chat and the connector.
 
+7. **Financial report library (added 2026-12-13, BP-03).** Reports, exhibits and metric definitions defined once and rendered from pinned snapshots on every engagement surface, in card, exhibit, interactive, detailed and performance variants. Snapshots carry lineage and a lifecycle (approved canonical, exploratory, validated business case, approved operating plan, actual); publication runs through approved releases with a manifest; each exhibit's audiences are enforced on the server. The member and corporate business case and performance tracking build on it rather than on their own reports. Contracts L1 to L8 in [scenario-lab-reporting/notes/contracts.md](../scenario-lab-reporting/notes/contracts.md).
 Plus one **shared acceptance suite**: `investor:check` grows into `engagement:check`, with isolation tests (one engagement cannot reach another's records, files or scenarios), revocation, transfer-code replay, and AI tool authorization.
 
 ## Phases

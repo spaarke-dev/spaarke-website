@@ -111,7 +111,18 @@ export function ChatPanel({
     setTurns((ts) => [...ts, { question: q }]);
     setText("");
     setBusy(true);
-    const context = view ? { view, ...(view === "thesis" && detail.slide ? { slide: detail.slide } : {}), ...(view === "lab" && detail.labView ? { labView: detail.labView } : {}) } : undefined;
+    const lab = view === "lab";
+    const context = view
+      ? {
+          view,
+          ...(view === "thesis" && detail.slide ? { slide: detail.slide } : {}),
+          ...(lab && detail.labView ? { labView: detail.labView } : {}),
+          // The lab's report, exhibit and scenario bar selections (ids only, BP-03 task 034).
+          ...(lab && detail.report ? { report: detail.report } : {}),
+          ...(lab && detail.exhibit ? { exhibit: detail.exhibit } : {}),
+          ...(lab && detail.selection ? { selection: detail.selection } : {}),
+        }
+      : undefined;
     const r = await investorCall<Answer>("/api/investor/chat", { body: { question: q, history, context } });
     setBusy(false);
     setTurns((ts) => ts.map((t, i) => (i === ts.length - 1 ? (r.ok ? { ...t, answer: r } : { ...t, error: r.error }) : t)));

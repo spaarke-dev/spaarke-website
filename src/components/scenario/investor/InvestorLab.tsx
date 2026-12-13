@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_INTEGER_KEYS, validate, type InvestorInputs } from "@/lib/scenario/investor";
 import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_INTEGER_KEYS, validate as validateV5 } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -22,14 +22,20 @@ import {
   ViewTitleMenu,
   type LabStatus,
   type PdfChoice,
+  type PrintAnalysisChoice,
   type PrintPage,
 } from "../chrome";
 import { InvestorResults, type InvestorReference } from "./Results";
 import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
-import { walkthroughV5 } from "./walkthrough-steps-v5";
+import { ScenarioBuilder } from "../builder/ScenarioBuilder";
+import { builderStorageKey, hasSavedBuilder } from "../builder/builder-state";
+import type { BuilderAudience } from "@/lib/scenario/builder";
+import { axisChoices, inferSelection, NO_SELECTION, type AxisChoice } from "./shell-state";
+import type { AxisSet, Selection } from "@/lib/scenario/axis-options";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
 import { allInvestorFieldsV5, investorViewsV5 } from "./views-v5";
+import type { LabRelease } from "@/lib/reports/release-identity";
 
 /**
  * The investor scenario lab, a controlled component (contract C4), in two
@@ -81,7 +87,7 @@ const EDITIONS = {
   },
   v5: {
     version: INVESTOR_V5_ENGINE_VERSION,
-    validate: (a: Values) => validateV5(a as InvestorV5Inputs),
+    validate: (a: Values) => validateV5(a as unknown as InvestorV5Inputs),
     views: investorViewsV5,
     fields: allInvestorFieldsV5,
     integer: INVESTOR_V5_INTEGER_KEYS as readonly string[],
@@ -114,11 +120,48 @@ export type InvestorLabProps = EditionProps & {
   /**
    * The host's scenario menus (Presets, Save). When given, the lab's actions
    * move into one row above the model menu, in Ralph's order (2026-12-13):
-   * Wizard, Presets, Save, Share, Reset, each the same width.
+   * Wizard, Presets, Reset, each the same width, with Save at the far right.
+   * Share is then the host's own (in its shared scenarios section).
    */
   menus?: ReactNode;
-  /** The end of the action row: the host's save state. */
+  /** The end of the action row: the host's save state (Save itself sits after it). */
   rowEnd?: ReactNode;
+  /** The start of the action row, before Wizard: the host's baseline selectors (Ralph's UAT, 2026-12-13). */
+  rowStart?: ReactNode;
+  /**
+   * Between the action row and the model menu: the host's scenario bar,
+   * report selector and report (BP-03 task 034). The models below are the
+   * report's evidence, chosen through `views`.
+   */
+  beforeViews?: ReactNode;
+  /** v5: the investor release (task 063). Its pinned exhibits print the release's identity while the inputs are the released snapshot's. */
+  released?: LabRelease;
+  /**
+   * v5: the scenario bar (BP-03 task 042). The Wizard starts from these
+   * selections and, on Use, hands its own back through `onSelection` before
+   * the inputs, so the bar shows what the Wizard built. Without it the Wizard
+   * reads the set's presets as business scenarios and keeps its selections.
+   */
+  axes?: {
+    set: AxisSet;
+    choices: AxisChoice[];
+    selection: Selection;
+    onSelection: (next: Selection) => void;
+    /** Offer the investment case in the Wizard (only once R6 is released, decision M10). */
+    showInvestment?: boolean;
+  };
+  /**
+   * v5: Print Analysis (BP-03 task 050), offered in the PDF menu beside its
+   * existing choices. The host stores the scenario as a snapshot and opens
+   * the analysis built from it (task 051).
+   */
+  printAnalysis?: PrintAnalysisChoice;
+  /** v5: who uses the Scenario Builder. Investors never see R6 (decision M6). Default "investor". */
+  audience?: BuilderAudience;
+  /** v5: the program the Scenario Builder saves its draft for, so a reload resumes it. Without it nothing is saved. */
+  builderProgram?: string;
+  /** v5: the scenario's name on the Builder's exhibits. */
+  scenarioLabel?: string;
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
@@ -142,6 +185,14 @@ export function InvestorLab(props: InvestorLabProps) {
   startGuided = false,
   menus,
   rowEnd,
+  rowStart,
+  beforeViews,
+  released,
+  axes,
+  printAnalysis,
+  audience = "investor",
+  builderProgram,
+  scenarioLabel,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -152,6 +203,21 @@ export function InvestorLab(props: InvestorLabProps) {
   const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
   const isInteger = (key: string) => ed.integer.includes(key);
   const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
+  // v5: the Scenario Builder (task 111) over the host's scenario bar, or over the set's presets read as business scenarios.
+  const v5 = props.edition === "v5";
+  const showInvestment = axes?.showInvestment ?? false;
+  const builderAxes = useMemo(() => {
+    if (!v5) return undefined;
+    if (axes) return { set: axes.set, choices: axes.choices, selection: axes.selection };
+    const set = { inputs: baseline, presets } as unknown as AxisSet;
+    return { set, choices: axisChoices(set, audience === "staff" ? "staff" : "investor"), selection: inferSelection(set, a, NO_SELECTION, audience === "staff" ? "staff" : "investor") };
+    // The Builder reads these once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v5, axes, guided]);
+  // A Builder draft saved for this program (a reload while building) reopens the Builder.
+  useEffect(() => {
+    if (v5 && !readOnly && builderProgram && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
+  }, [v5, readOnly, builderProgram]);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
     setGuided(false);
@@ -198,7 +264,7 @@ export function InvestorLab(props: InvestorLabProps) {
   const phased = a.activationRamp > 1;
   const results = (id: string) =>
     props.edition === "v5" ? (
-      <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} />
+      <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} released={released} />
     ) : (
       <InvestorResults view={id as InvestorViewId} a={props.value} reference={reference} />
     );
@@ -227,12 +293,33 @@ export function InvestorLab(props: InvestorLabProps) {
 
   return (
     <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
-      {guided ? (
+      {guided && v5 ? (
+        <ScenarioBuilder
+          baseline={props.baseline as InvestorV5Inputs}
+          presets={props.presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined}
+          current={props.value as InvestorV5Inputs}
+          axes={builderAxes}
+          showInvestment={showInvestment}
+          audience={audience}
+          program={builderProgram}
+          scenarioLabel={scenarioLabel}
+          versionLine={ed.version}
+          onUse={(next, selection) => {
+            // The selections first, so the bar and the save that follows the change carry them.
+            if (selection && axes) axes.onSelection(selection);
+            onChange(next as unknown as Values);
+            setPreset(null);
+            endGuide();
+          }}
+          onPrint={printAnalysis && !readOnly ? (next, selection) => printAnalysis.onPrint("standard", { inputs: next, selection }) : undefined}
+          generating={printAnalysis?.busy}
+          onClose={endGuide}
+        />
+      ) : guided ? (
         <Walkthrough
           baseline={baseline}
           presets={presets}
           current={a}
-          content={props.edition === "v5" ? walkthroughV5((presets ?? []).map((p) => ({ id: p.id, label: p.label }))) : undefined}
           onUse={(next) => {
             onChange(next);
             setPreset(null);
@@ -244,6 +331,7 @@ export function InvestorLab(props: InvestorLabProps) {
       <>
       {menus && !readOnly && (
         <div role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+          {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
           {ed.walkthrough && (
             <button
               type="button"
@@ -251,35 +339,16 @@ export function InvestorLab(props: InvestorLabProps) {
               onClick={() => setGuided(true)}
               className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
             >
-              Wizard
+              {v5 ? "Builder" : "Wizard"}
             </button>
           )}
           {menus}
-          {onShareRequest && (
-            <button
-              type="button"
-              disabled={error !== ""}
-              title="Share this scenario with colleagues in your workspace"
-              onClick={() => onShareRequest(snapshot("investor", ed.version, a))}
-              className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
-            >
-              Share
-            </button>
-          )}
-          <button
-            type="button"
-            title="Put every assumption back to its starting value"
-            onClick={() => {
-              onChange({ ...baseline });
-              setPreset(null);
-            }}
-            className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
-          >
-            Reset
-          </button>
-          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:ml-auto">{rowEnd}</div>}
+          {/* Share is in the host's "Shared in your workspace" section, and Reset is an icon in its
+              Presets menu (Ralph's UAT, 2026-12-13). */}
+          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
         </div>
       )}
+      {beforeViews}
       {current && (
         <ViewTitleMenu
           items={nav}
@@ -298,7 +367,7 @@ export function InvestorLab(props: InvestorLabProps) {
                   onClick={() => setGuided(true)}
                   className={`${pill} ${pillAccent} px-4`}
                 >
-                  Guided walkthrough
+                  {v5 ? "Scenario Builder" : "Guided walkthrough"}
                 </button>
               )}
               {onShareRequest && !readOnly && (
@@ -372,7 +441,13 @@ export function InvestorLab(props: InvestorLabProps) {
             resetLabel={investorCopy.resetVisible}
           />
           <div className="grid min-w-0 gap-2">
-            <ReportFrame title={builtIn.title} version={ed.version} notes={notes} pages={error ? undefined : pdfPages}>
+            <ReportFrame
+              title={builtIn.title}
+              version={ed.version}
+              notes={notes}
+              pages={error ? undefined : pdfPages}
+              analysis={!error && !readOnly && props.edition === "v5" ? printAnalysis : undefined}
+            >
               {error ? <ErrorAlert message={error} hint={investorCopy.invalid} /> : results(builtIn.id)}
             </ReportFrame>
           </div>

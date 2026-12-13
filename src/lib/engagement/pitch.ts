@@ -3,6 +3,8 @@
  * approved material, never from this repository: the Thesis TL;DR, the career
  * highlights and The Investment Opportunity. Pure, so the checks can test them.
  */
+import { exhibitById } from "@/lib/reports/registry";
+import type { Variant } from "@/lib/reports/types";
 
 export const BRIEF_ICONS = ["market", "firms", "technology", "model", "scale", "economics", "plan"] as const;
 export type BriefIcon = (typeof BRIEF_ICONS)[number];
@@ -104,6 +106,53 @@ export type FigureStatus = "approved" | "illustrative" | "pending";
 /** A tile drawn from the Scenario Lab's standard plan rather than a typed figure: "plan:revenue" or "plan:members". */
 export type PlanMetric = "revenue" | "members";
 
+/** A shared report exhibit a tile renders (BP-03 FR-19): its registry id and the variant shown. */
+export type ExhibitRef = { id: string; variant: Variant };
+
+/**
+ * The views a pitch tile can show. Interactive needs the lab's controls and
+ * performance needs actuals, so neither is offered here.
+ */
+export const PITCH_VARIANTS: readonly Variant[] = ["card", "exhibit", "detailed"];
+
+/**
+ * The old plan tokens, kept as aliases (BP-03 task 012): "plan:revenue" is
+ * the revenue tile, now the card of `network.annual-revenue`, and
+ * "plan:members" the five-year chart, now its exhibit view.
+ */
+export const PLAN_ALIASES: Record<PlanMetric, ExhibitRef> = {
+  revenue: { id: "network.annual-revenue", variant: "card" },
+  members: { id: "network.annual-revenue", variant: "exhibit" },
+};
+
+/**
+ * A figure that references an exhibit: "exhibit:<id>" (the card) or
+ * "exhibit:<id>@<variant>" (card, exhibit or detailed), and the aliases
+ * "plan:revenue" and "plan:members". Returns null when the figure is not a
+ * reference (a typed figure), the reference when it resolves, and an error
+ * when it names an exhibit that is not registered or a view it does not
+ * offer. An unknown id is never skipped silently.
+ */
+export function parseExhibitRef(figure: string): { ref: ExhibitRef; plan?: PlanMetric } | { error: string } | null {
+  const v = figure.trim();
+  const plan = /^plan\s*:\s*(revenue|members)$/i.exec(v);
+  if (plan) {
+    const key = plan[1].toLowerCase() as PlanMetric;
+    return { ref: PLAN_ALIASES[key], plan: key };
+  }
+  const m = /^exhibit\s*:\s*(\S*?)(?:\s*@\s*(\S*))?$/i.exec(v);
+  if (!m) return null;
+  const id = m[1].toLowerCase();
+  const variant = (m[2] ?? "card").toLowerCase();
+  if (!id) return { error: `"${v}" names no exhibit` };
+  const exhibit = exhibitById(id);
+  if (!exhibit) return { error: `"${id}" is not a registered exhibit` };
+  if (!(PITCH_VARIANTS as readonly string[]).includes(variant) || !(exhibit.variants as readonly string[]).includes(variant)) {
+    return { error: `exhibit "${id}" has no ${variant || "empty"} view on Our Pitch (use ${PITCH_VARIANTS.filter((x) => exhibit.variants.includes(x)).join(", ")})` };
+  }
+  return { ref: { id, variant: variant as Variant } };
+}
+
 export type Opportunity = {
   raise?: string;
   /** The dark tile's label, for example The seed round. */
@@ -113,7 +162,7 @@ export type Opportunity = {
   /** The line under the heading. */
   lead?: string;
   /** Up to three figure tiles beside the round: label, figure, the line under it, and how the figure stands. */
-  metrics: { label: string; value: string; caption: string; status?: Exclude<FigureStatus, "approved">; plan?: PlanMetric }[];
+  metrics: { label: string; value: string; caption: string; status?: Exclude<FigureStatus, "approved">; plan?: PlanMetric; exhibit?: ExhibitRef }[];
   terms: string[];
   /** Capital deployment, as given; the chart draws each as its share of the total. */
   uses: { label: string; pct: number; amount?: string }[];
@@ -128,6 +177,8 @@ export type Opportunity = {
   strategy: { title?: string; text?: string; phases: { name: string; text: string }[]; note?: string };
   /** The qualification under the cards. */
   note?: string;
+  /** Lines that reference an exhibit the registry does not have; saving the material refuses them. */
+  errors: string[];
 };
 
 const OPPORTUNITY_KEYS =
@@ -137,15 +188,17 @@ const OPPORTUNITY_KEYS =
  * At a glance (the `opportunity` material), from `key: value` lines: raise,
  * raise_label, round, lead, metric ("label | figure | caption | status",
  * repeated; status is illustrative or pending, a figure of "pending" means
- * pending, and "plan:revenue" or "plan:members" draws the tile from the
- * Scenario Lab's standard plan), term (repeated), use ("category | percentage | amount",
+ * pending, "exhibit:<id>" or "exhibit:<id>@<variant>" renders a shared
+ * report exhibit, and "plan:revenue" or "plan:members" are aliases for
+ * `network.annual-revenue` as a card or an exhibit), term (repeated), use ("category | percentage | amount",
  * repeated), uses_title, uses_note, value ("headline | line", repeated),
  * values_title, goal ("when | what", repeated), strategy_title, strategy,
  * phase ("name | line", repeated), strategy_note and note. Unknown keys and
- * malformed lines are skipped; nothing is invented.
+ * malformed lines are skipped; nothing is invented. An exhibit reference
+ * that does not resolve is an error in `errors`, not a skipped line.
  */
 export function parseOpportunity(text: string): Opportunity {
-  const out: Opportunity = { metrics: [], terms: [], uses: [], values: [], goals: [], strategy: { phases: [] } };
+  const out: Opportunity = { metrics: [], terms: [], uses: [], values: [], goals: [], strategy: { phases: [] }, errors: [] };
   const line = new RegExp(`^\\s*(${OPPORTUNITY_KEYS})\\s*:\\s*(.+?)\\s*$`, "i");
   for (const raw of text.split(/\r?\n/)) {
     const m = line.exec(raw);
@@ -170,9 +223,13 @@ export function parseOpportunity(text: string): Opportunity {
     } else if (key === "metric") {
       const [label, figure, caption = "", flag = ""] = parts;
       if (!label || !figure) continue;
-      const plan = /^plan\s*:\s*(revenue|members)$/i.exec(figure);
-      if (plan) {
-        out.metrics.push({ label, value: "", caption, plan: plan[1].toLowerCase() as PlanMetric });
+      const ref = parseExhibitRef(figure);
+      if (ref && "error" in ref) {
+        out.errors.push(`metric "${label}": ${ref.error}`);
+        continue;
+      }
+      if (ref) {
+        out.metrics.push(ref.plan ? { label, value: "", caption, plan: ref.plan, exhibit: ref.ref } : { label, value: "", caption, exhibit: ref.ref });
         continue;
       }
       const status = /^pending$/i.test(figure) || /^pending$/i.test(flag) ? "pending" : /^illustrative$/i.test(flag) ? "illustrative" : undefined;
@@ -212,4 +269,9 @@ export function hasStrategy(o: Opportunity): boolean {
 
 export function hasOpportunity(o: Opportunity): boolean {
   return Boolean(o.raise || o.round || o.metrics.length || o.terms.length || o.uses.length || o.values.length || o.goals.length || hasStrategy(o));
+}
+
+/** Problems that keep the `opportunity` material from being saved: exhibit references that do not resolve. */
+export function opportunityErrors(text: string): string[] {
+  return parseOpportunity(text).errors;
 }

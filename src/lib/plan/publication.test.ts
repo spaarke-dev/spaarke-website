@@ -91,6 +91,16 @@ test("no investor route or component reads plans, except through Business Plan a
     /^src\/components\/plan\//,
     /^src\/app\/investor\/plan\/page\.tsx$/,
     /^src\/components\/engagement\/investor-workspace\.ts$/,
+    // 2026-12-13 (BP-03 tasks 060, 062): report releases reuse the plan approver rule (canApprove, cleanNote) and
+    // read no plans; the release admin pages are staff-only.
+    /^src\/lib\/reports\/(releases|release-admin)(\.test)?\.ts$/,
+    // 2026-12-13 (Update Pitch Deck): staged deck versions reuse the plan approver rule (canApprove) to publish and
+    // roll back, and read no plans; the deck page and route are staff-only.
+    /^src\/lib\/reports\/deck-versions\.ts$/,
+    /^src\/lib\/reports\/deck\.test\.ts$/,
+    // The L6 reconciliation test (task 015) compares the plan with the lab; tests run on the server.
+    /^src\/lib\/reports\/reconcile\.test\.ts$/,
+    /^src\/app\/admin\/reports\//,
   ];
   const readsPlans = /from\s+["'](@\/lib\/plan|@\/components\/plan)[/"']|getTable\(\s*["']plans["']\s*\)|["']private-plans["']/;
   const files = sources(join(process.cwd(), "src"));

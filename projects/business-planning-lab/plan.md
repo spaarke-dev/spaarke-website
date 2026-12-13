@@ -112,3 +112,7 @@ Task 069.
 | Shared files collide with Ralph's content changes | The coordination note: one shared-file PR first, the rest in new folders |
 | Approval without real opening balances, tax or fiscal start | Required inputs block approval and show on Review (FR-59) |
 | Monthly grids slow on 60 columns | Results computed once per change on the server, cached per input hash; grids virtualize only if measured slow |
+
+## Dependency: shared financial report library (2026-12-13)
+
+BP-03 ([scenario-lab-reporting](../scenario-lab-reporting/README.md)) makes the plan's reports the detailed variant of shared exhibits, approved plan versions into operating plan snapshots and the locked publication into a release (contracts.md, "Shared report library"). The first shared exhibit, `network.annual-revenue`, includes the plan's revenue schedule; its reconciliation test joins `test:plan`.

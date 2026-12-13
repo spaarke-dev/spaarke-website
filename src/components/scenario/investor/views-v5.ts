@@ -42,6 +42,8 @@ const catalogFields = [
   f("dedicatedInCost", "Dedicated cost already in the cost lines (1 yes, 0 no)", 0, 1),
   f("reimbursables", "Annual reimbursables", 0, 2000, 10, "$K"),
   f("credits", "Annual credits", 0, 2000, 10, "$K"),
+  f("targetVcpMode", "Catalog base fee from the target VCP (1 yes, 0 direct quote)", 0, 1),
+  f("targetVcp", "Target VCP against the comparable baseline (analysis)", -40, 40, 0.5, "%"),
 ];
 const costFields = [
   f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
@@ -60,6 +62,14 @@ const memberFields = [
   ...feeFields,
   f("baselineGrowth", "Annual growth of the comparable baseline", 0, 10, 0.5, "%"),
   f("avoidedInvestment", "Capability Dividend (analysis): avoided annual investment", 0, 5000, 10, "$K"),
+  f("buildUpfront", "Internal build: upfront cost (0 not entered)", 0, 20000, 50, "$K"),
+  f("buildIncremental", "Internal build: annual running cost (0 not entered)", 0, 10000, 25, "$K"),
+  f("transitionCost", "Transition cost to the MLO (0 not entered)", 0, 5000, 25, "$K"),
+  f("newServiceRevenue", "New service revenue a year (0 not entered)", 0, 20000, 50, "$K"),
+  f("newServiceMargin", "New service margin", 0, 100, 1, "%"),
+  f("realizedMarginGain", "Realized margin gain a year (0 not entered)", 0, 10000, 25, "$K"),
+  f("variableShareBaseline", "Variable share of today's spend", 0, 100, 1, "%"),
+  f("variableShareMlo", "Variable share of the MLO fee", 0, 100, 1, "%"),
 ];
 const budgetFields = [
   f("direct1", "Year 1 direct budget", 500, 5000, 25, "$K"),
@@ -98,11 +108,22 @@ const capacityFields = [
 const rampFields = [
   f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
   f("launchDelay", "Delay to every launch", 0, 24, 1, "months"),
+  f("exitAfterMonths", "Months before a Firm-MSO exits (0 no exits)", 0, 60, 1, "months"),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
   f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
   ...capacityFields,
 ];
-const networkFields = [...launchFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields];
+// Engine 05.04: the firm mix and the launch driver with its revenue target.
+const mixFields = [
+  f("mixSmall", "Small firms in the mix", 0, 100, 1, "%"),
+  f("mixMedium", "Medium firms in the mix", 0, 100, 1, "%"),
+  f("mixLarge", "Large firms in the mix", 0, 100, 1, "%"),
+];
+const driverFields = [
+  f("launchDriver", "What sets the launches (0 launch plan, 1 funnel, 2 revenue target)", 0, 2),
+  f("revenueTarget5", "Year 5 revenue target (0 not set)", 0, 500000, 500, "$K"),
+];
+const networkFields = [...launchFields, ...driverFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
 
 export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
 

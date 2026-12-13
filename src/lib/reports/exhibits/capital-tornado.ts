@@ -1,0 +1,103 @@
+/**
+ * Exhibit `capital.tornado` (BP-03 task 032, report R5).
+ *
+ * The standard downside cases ranked by how far each moves the required
+ * capital (the change in the auto-sized 24-month raise against the
+ * scenario), plus the combined downside that applies every case at once on
+ * the same funding events.
+ *
+ * Pure selection of investor-v5 05.03 `tornado`; the engine does the ranking.
+ * Periods are rank positions because the ranking changes with the scenario;
+ * the table names each case.
+ */
+import { millions } from "@/components/scenario/format";
+import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import type { ExhibitDef, MetricDef } from "../types";
+
+type R = Pick<InvestorV5Outputs, "tornado">;
+
+/** The engine's eight standard cases, then the combined downside. */
+const CASES = 8;
+const PERIODS = [...Array.from({ length: CASES }, (_, i) => `Rank ${i + 1}`), "Combined downside"];
+
+const monthText = (m: number | null) => (m === null ? "None" : `Month ${m}`);
+const moves = (delta: number) => (delta >= 0 ? `raises the required capital by ${millions(delta)}` : `lowers the required capital by ${millions(-delta)}`);
+
+const largest: MetricDef<R> = { metricId: "largestDelta", label: "Change in required capital, largest single case", unit: "usd", period: "point", read: (r) => r.tornado.ranked[0]?.autoRaiseDelta ?? null, format: millions };
+const combinedDelta: MetricDef<R> = { metricId: "combinedDelta", label: "Change in required capital, combined downside", unit: "usd", period: "point", read: (r) => r.tornado.combined.autoRaiseDelta, format: millions };
+const combinedTrough: MetricDef<R> = { metricId: "combinedTrough", label: "Lowest cash balance, combined downside", unit: "usd", period: "point", read: (r) => r.tornado.combined.troughCash, format: millions };
+
+function conclusion(r: R): string {
+  const t = r.tornado;
+  const top = t.ranked[0];
+  const c = t.combined;
+  const lead = top ? `${top.label} moves the requirement most: it ${moves(top.autoRaiseDelta)}. ` : "";
+  const all = `Every case together ${moves(c.autoRaiseDelta)}`;
+  const breach =
+    c.firstBreachMonth !== null
+      ? `, and with the scenario's funding cash goes below zero in month ${c.firstBreachMonth}, reaching ${millions(c.troughCash)}.`
+      : `; with the scenario's funding, cash stays above zero, at ${millions(c.troughCash)} at its lowest.`;
+  const singles = t.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => x.label);
+  const single = singles.length ? ` On its own, cash goes below zero under: ${singles.join("; ")}.` : "";
+  return lead + all + breach + single;
+}
+
+const cases = (r: R) => [...r.tornado.ranked, r.tornado.combined];
+
+export const capitalTornado: ExhibitDef<R> = {
+  exhibitId: "capital.tornado",
+  version: 1,
+  engine: "investor-v5",
+  title: "What moves the capital requirement",
+  question: "Which assumptions move the required capital most, and what if they all go wrong together?",
+  conclusion,
+  metrics: [largest, combinedDelta, combinedTrough],
+  periods: PERIODS,
+  series: [{ seriesId: "autoRaiseDelta", label: "Change in required capital", unit: "usd", kind: "bar", values: (r) => cases(r).map((x) => x.autoRaiseDelta) }],
+  table: {
+    columns: ["Case", "Change in required capital", "Auto-sized raise", "Lowest cash", "First month below zero"],
+    rows: (r) => [
+      ...r.tornado.ranked.map((x) => ({ label: `${x.rank}. ${x.label}`, cells: [x.autoRaiseDelta, x.autoRaise24, x.troughCash, monthText(x.firstBreachMonth)], unit: "usd" as const })),
+      { label: r.tornado.combined.label, cells: [r.tornado.combined.autoRaiseDelta, r.tornado.combined.autoRaise24, r.tornado.combined.troughCash, monthText(r.tornado.combined.firstBreachMonth)], unit: "usd" as const },
+    ],
+  },
+  dependsOn: {
+    outputs: [
+      "tornado.ranked.label",
+      "tornado.ranked.rank",
+      "tornado.ranked.autoRaiseDelta",
+      "tornado.ranked.autoRaise24",
+      "tornado.ranked.troughCash",
+      "tornado.ranked.firstBreachMonth",
+      "tornado.combined.label",
+      "tornado.combined.autoRaiseDelta",
+      "tornado.combined.autoRaise24",
+      "tornado.combined.troughCash",
+      "tornado.combined.firstBreachMonth",
+    ],
+    parameters: [
+      "pricingBasis",
+      "priceAdjustment",
+      "costPersonnel",
+      "costTechnology",
+      "collectionLag",
+      "launchDelay",
+      "activationRamp",
+      "direct1",
+      "direct2",
+      "launchExpense",
+      "readinessLag",
+      "fundingMode",
+      "seedAmount",
+      "seedMonth",
+      "openingCash",
+      "reserve",
+    ],
+  },
+  methodology:
+    "Each case moves one assumption from the scenario and holds the rest: price at the comparable baseline, staffing and AI cost +15%, collection lag +1 month, launch delay +3 months, activation ramp +3 months, central direct budget +15%, launch expense +$100K and readiness delayed 6 months. Cases are ranked by the absolute change in the auto-sized 24-month raise against the scenario; ties keep the case order. The combined downside applies every case at once. With a fixed seed, every case keeps the same seed in the same month.",
+  qualifications: ["Sensitivities, not probabilities or a recommendation.", "Not funding advice and not the terms of any raise.", "Through month 60 only."],
+  variants: ["card", "exhibit", "interactive", "detailed"],
+  audiences: ["investor", "investor-plan", "staff"],
+  status: "approved",
+};

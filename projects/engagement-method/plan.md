@@ -138,3 +138,7 @@ Task 090.
 | Two tracks diverge on interfaces | `notes/contracts.md` first; changes to it are agreed by message before code |
 | Actions minutes on the private repo | Batch pushes; preview deploys at task groups, not per commit |
 | Slow local machine (seen 2026-12-08) | Long checks in the background; Azurite started once per session |
+
+## Dependency: shared financial report library (2026-12-13)
+
+BP-03 ([scenario-lab-reporting](../scenario-lab-reporting/README.md)) builds the shared report library, snapshot lifecycle and publication manifest as a shared foundation (design.md, item 7). Phase 2 (member business case, MLO Lab) and Phase 3 (shared and reviewed scenario versions) build on its contracts L1 to L8 rather than on member-specific reports; the member engine moves onto the commercial contract first (BP-03 decision M19).

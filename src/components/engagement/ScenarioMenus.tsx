@@ -73,6 +73,16 @@ function Bin() {
   );
 }
 
+/** The usual reset (circular arrow) icon. */
+function ResetIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.6">
+      <path d="M2.5 8a5.5 5.5 0 1 0 1.7-4" strokeLinecap="round" />
+      <path d="M2.5 2.5v3.2h3.2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Check({ on }: { on: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" className={`h-4 w-4 shrink-0 ${on ? "text-[#2f4bc0]" : "invisible"}`} fill="none" stroke="currentColor" strokeWidth="2">
@@ -141,6 +151,9 @@ function MenuButton({
   );
 }
 
+/** Spaarke's presets as the host groups them (the v5 lab: business scenarios, and firm mixes that are not segments). */
+export type PresetGroup = { heading: string; items: { key: string; label: string; on: boolean; pick: () => void }[] };
+
 export function ScenarioMenus({
   engine = "investor",
   value,
@@ -148,8 +161,14 @@ export function ScenarioMenus({
   presets,
   locked,
   onOpen,
+  onReset,
+  groups,
   compact = false,
 }: {
+  /** In place of the set's presets: the host's groups, each item applied by the host (Ralph's UAT, 2026-12-13). */
+  groups?: PresetGroup[];
+  /** Reset, as an icon at the top right of the Presets menu (Ralph's UAT, 2026-12-13). */
+  onReset?: () => void;
   /** Sized for the lab's action row; the menus open to the left, under their buttons. */
   compact?: boolean;
   /** The served engine the named-scenario routes take: "investor" or "investor-v5". */
@@ -312,8 +331,54 @@ export function ScenarioMenus({
         <MenuButton label="Presets" compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
           <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
-            <h3 className={heading}>Spaarke&rsquo;s presets</h3>
-            <ul className="mt-1">{cases.map((c) => item(`case-${c.key}`, c.name, c.inputs, null))}</ul>
+            {onReset && (
+              <button
+                type="button"
+                disabled={busy || locked}
+                aria-label="Reset: put every assumption back to the selected scenario's values"
+                title="Reset"
+                onClick={() => {
+                  close();
+                  presetsButton.current?.focus();
+                  onReset();
+                }}
+                className={`${icon} absolute top-3 right-3`}
+              >
+                <ResetIcon />
+              </button>
+            )}
+            {groups ? (
+              groups.map((g, gi) => (
+                <div key={g.heading} className={gi > 0 ? "mt-4" : ""}>
+                  <h3 className={heading}>{g.heading}</h3>
+                  <ul className="mt-1">
+                    {g.items.map((it) => (
+                      <li key={it.key}>
+                        <button
+                          type="button"
+                          disabled={busy || locked}
+                          aria-current={it.on ? "true" : undefined}
+                          onClick={() => {
+                            close();
+                            presetsButton.current?.focus();
+                            if (!it.on) it.pick();
+                          }}
+                          className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${it.on ? "font-medium" : ""} ${FOCUS}`}
+                        >
+                          <Check on={it.on} />
+                          <span className="[overflow-wrap:anywhere]">{it.label}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            ) : (
+              <>
+                <h3 className={heading}>Spaarke&rsquo;s presets</h3>
+                <ul className="mt-1">{cases.map((c) => item(`case-${c.key}`, c.name, c.inputs, null))}</ul>
+              </>
+            )}
 
             <h3 className={`${heading} mt-4`}>
               Your scenarios <span className="font-normal tracking-normal normal-case">({named?.length ?? 0} of {MAX}, only you see them)</span>
@@ -405,10 +470,11 @@ export function ScenarioMenus({
         )}
       </div>
 
-      <div ref={saveWrap} className={compact ? "sm:relative" : "relative"}>
+      {/* In the lab's row Save is last, at the far right after the save line (Ralph's UAT, 2026-12-13). */}
+      <div ref={saveWrap} className={compact ? "sm:relative sm:order-[100]" : "relative"}>
         <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (
-          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
+          <div id={`${id}-save`} role="dialog" aria-label="Save this scenario" className={`${panel} ${compact ? "left-0 w-full sm:left-auto sm:right-0 sm:w-[min(24rem,calc(100vw-2rem))]" : "right-0 w-[min(24rem,calc(100vw-2rem))]"}`}>
             <form
               onSubmit={(e) => {
                 e.preventDefault();

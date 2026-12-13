@@ -1,0 +1,635 @@
+"use client";
+
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
+import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId } from "@/lib/scenario/catalog";
+import { BUILDER_STAGES } from "@/lib/scenario/builder";
+import { exhibitById } from "@/lib/reports/registry";
+import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
+import { dataTablesFor } from "@/lib/reports/data-tables";
+import { FieldControl } from "@/components/scenario/parts";
+import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
+import { labLinkSearch } from "@/components/scenario/investor/shell-state";
+import { SummaryDashboard } from "./SummaryDashboard";
+import { ViewTitleMenu } from "@/components/scenario/chrome";
+import { money, num } from "@/components/scenario/format";
+import { ExhibitView, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
+import { DataTableView } from "./DataTableView";
+import { NOT_AVAILABLE } from "./format";
+
+/**
+ * One report screen in the investor Scenario Lab (BP-03 task 035): the
+ * report's anatomy over the shared exhibits. Title and question, the computed
+ * conclusion (the first exhibit's), each exhibit in the interactive variant
+ * with the report's relevant assumptions beside it, grouped by family and
+ * editable in place, then methodology, disclosures and the evidence models.
+ *
+ * The host runs the engine once per set of inputs (memoized, see
+ * scenario/investor/report-run.ts) and passes the result with the inputs;
+ * every exhibit reads that one result, so an edit anywhere moves every
+ * figure on the screen. This module imports no engine values and computes
+ * nothing: exhibits select, formats display (NFR-50).
+ *
+ * R0 shows the headline exhibit with a link into each report. R6 is never
+ * passed for investors (decision M6): the host lists reports by audience.
+ *
+ * Three views (executive summary design v02, 2026-12-13), as a tablist under
+ * the header: Analysis (default, the report above), Data (its supporting
+ * tables) and Assumptions (each parameter it depends on, current against the
+ * preset value and editable on the one scenario state, then methodology,
+ * dependencies and versions). A breadcrumb (Summary › Report › View) leads
+ * back to the summary. Changing view never changes the scenario.
+ */
+
+type R = InvestorV5Outputs;
+
+/** Families of assumptions: the Scenario Builder stages that ask for them, so the Builder and this view share one structure. */
+const FAMILIES: { stage: number; title: string }[] = BUILDER_STAGES.filter((s) => s.number <= 6).map((s) => ({ stage: s.number, title: s.title }));
+
+const FIELD_BY_KEY = new Map<string, FieldV5>(allInvestorFieldsV5.map((f) => [f.key, f]));
+
+/**
+ * The assumptions an exhibit shows: the catalog entries whose results reach
+ * this report and that the exhibit depends on (all of the report's, when the
+ * exhibit names none of them), in catalog order, grouped by family.
+ */
+export function assumptionFamilies(reportId: string, exhibit: Pick<ExhibitDef<unknown>, "dependsOn">): { title: string; fields: FieldV5[] }[] {
+  const ofReport = CATALOG.filter((e) => e.reports.includes(reportId as CatalogReportId) && FIELD_BY_KEY.has(e.id));
+  const used = ofReport.filter((e) => exhibit.dependsOn.parameters.includes(e.id));
+  const entries = used.length ? used : ofReport;
+  return FAMILIES.map((fam) => ({ title: fam.title, fields: entries.filter((e) => e.builder.stage === fam.stage).map((e) => FIELD_BY_KEY.get(e.id)!) })).filter((g) => g.fields.length > 0);
+}
+
+function Assumptions({
+  families,
+  inputs,
+  integer,
+  onChange,
+}: {
+  families: { title: string; fields: FieldV5[] }[];
+  inputs: InvestorV5Inputs;
+  integer: (key: string) => boolean;
+  onChange?: (next: InvestorV5Inputs) => void;
+}) {
+  return (
+    <div className="grid gap-2">
+      {families.map((fam) => (
+        <details key={fam.title} className="border-line rounded-xl border bg-white px-3 py-2">
+          <summary className="text-fg min-h-8 cursor-pointer py-1 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
+            {fam.title} ({fam.fields.length})
+          </summary>
+          <div className="mt-2 grid gap-5 pb-2">
+            {fam.fields.map((field) => (
+              <FieldControl
+                key={field.key}
+                field={field}
+                integer={integer(field.key)}
+                disabled={!onChange}
+                value={inputs[field.key as InvestorV5Key]}
+                onChange={(n) => onChange?.({ ...inputs, [field.key]: n })}
+              />
+            ))}
+          </div>
+        </details>
+      ))}
+    </div>
+  );
+}
+
+
+
+/** The views' names, as the tabs and the breadcrumb show them. */
+export const TAB_LABELS: Record<ReportTab, string> = { analysis: "Analysis", data: "Data", assumptions: "Assumptions" };
+
+const FIELD_ENTRIES = CATALOG.filter((e) => FIELD_BY_KEY.has(e.id));
+
+/**
+ * The parameters a report's Assumptions view lists: the catalog entries whose
+ * results reach the report (every family for the summary), in catalog order,
+ * grouped by family.
+ */
+export function reportParameters(reportId: string): { title: string; entries: CatalogEntry[] }[] {
+  const entries = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
+  return FAMILIES.map((fam) => ({ title: fam.title, entries: entries.filter((e) => e.builder.stage === fam.stage) })).filter((g) => g.entries.length > 0);
+}
+
+/** A parameter's value in its field unit, for the current and preset columns. */
+export function paramText(value: number | undefined, unit: FieldV5["unit"]): string {
+  if (value === undefined || !Number.isFinite(value)) return NOT_AVAILABLE;
+  switch (unit) {
+    case "$K":
+      return money(value);
+    case "$":
+      return `$${num(value)}`;
+    case "%":
+      return `${num(value)}%`;
+    case "min":
+      return `${num(value)} min`;
+    case "months":
+      return `${num(value)} months`;
+    default:
+      return num(value);
+  }
+}
+
+const differs = (a: number | undefined, b: number | undefined) => a !== undefined && b !== undefined && Math.abs(a - b) > 1e-9;
+
+const LINK = "font-medium text-[#2f4fb8] underline underline-offset-2 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]";
+const SMALL_BUTTON =
+  "border-line-strong min-h-8 rounded-full border bg-white px-3 text-[13px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50";
+
+/** Names of the parameters a definition depends on, by catalog name. */
+const paramNames = (ids: string[]) => ids.map((id) => catalogEntry(id)?.name ?? id);
+
+function DependsOn({ outputs, parameters }: { outputs: string[]; parameters: string[] }) {
+  return (
+    <dl className="text-fg-mid mt-1.5 grid gap-1 text-[13px] leading-relaxed">
+      <div>
+        <dt className="text-fg inline font-medium">Engine outputs: </dt>
+        <dd className="inline">{outputs.length ? outputs.join(", ") : "None"}</dd>
+      </div>
+      <div>
+        <dt className="text-fg inline font-medium">Parameters: </dt>
+        <dd className="inline">{parameters.length ? paramNames(parameters).join(", ") : "All of the report's parameters"}</dd>
+      </div>
+    </dl>
+  );
+}
+
+/** Level 4: the report's parameters, current against the preset, editable in place; then methodology and dependencies. */
+function AssumptionsPanel({
+  report,
+  exhibits,
+  tables,
+  inputs,
+  baseline,
+  integer,
+  onChange,
+  versionLine,
+}: {
+  report: ReportDef;
+  exhibits: ExhibitDef<R>[];
+  tables: readonly DataTableDef<R>[];
+  inputs: InvestorV5Inputs;
+  baseline?: InvestorV5Inputs;
+  integer: (key: string) => boolean;
+  onChange?: (next: InvestorV5Inputs) => void;
+  versionLine: string;
+}) {
+  const groups = reportParameters(report.reportId);
+  const changed = baseline ? groups.flatMap((g) => g.entries).filter((e) => differs(inputs[e.id], baseline[e.id])).length : 0;
+  return (
+    <div className="grid gap-6">
+      <section className="grid gap-3" data-assumptions={report.reportId}>
+        <h3 className="text-fg text-[17px] font-semibold leading-snug">Parameters</h3>
+        <p className="text-fg-mid max-w-3xl text-[14px] leading-relaxed">
+          Each parameter this report depends on, with its current value and the value the selected preset sets.
+          {baseline ? ` ${changed === 0 ? "None is changed." : changed === 1 ? "One is changed." : `${changed} are changed.`}` : ""} An edit here changes
+          the one scenario, so every report and the summary move with it.
+        </p>
+        {groups.map((g) => (
+          <section key={g.title} className="border-line rounded-2xl border bg-white p-4 md:p-5">
+            <h4 className="text-fg text-[15px] font-semibold">{g.title}</h4>
+            <ul className="mt-3 grid gap-5">
+              {g.entries.map((e) => {
+                const field = FIELD_BY_KEY.get(e.id)!;
+                const current = inputs[e.id];
+                const preset = baseline?.[e.id];
+                const isChanged = differs(current, preset);
+                return (
+                  <li key={e.id} data-param={e.id} data-changed={isChanged ? "" : undefined} className="border-line grid gap-2 border-b pb-5 last:border-b-0 last:pb-0 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-6">
+                    <div className="min-w-0">
+                      <p className="text-fg flex flex-wrap items-center gap-2 text-[14px] font-semibold">
+                        {e.name}
+                        {isChanged && <span className="rounded-full bg-[#fff4d6] px-2 py-0.5 text-[12px] font-medium text-[#6b4a00]">Changed</span>}
+                      </p>
+                      <p className="text-fg-mid mt-1 text-[13px] leading-relaxed">{e.definition}</p>
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[13px]">
+                        <dt className="text-fg-mid">Unit</dt>
+                        <dd className="m-0">{e.unit || "None"}</dd>
+                        <dt className="text-fg-mid">Current</dt>
+                        <dd className="m-0 tabular-nums" data-current="">{paramText(current, field.unit)}</dd>
+                        {baseline && (
+                          <>
+                            <dt className="text-fg-mid">Preset</dt>
+                            <dd className="m-0 tabular-nums" data-preset="">{paramText(preset, field.unit)}</dd>
+                          </>
+                        )}
+                      </dl>
+                      {isChanged && preset !== undefined && (
+                        <button
+                          type="button"
+                          disabled={!onChange}
+                          onClick={() => onChange?.({ ...inputs, [e.id]: preset })}
+                          aria-label={`Reset ${e.name} to the preset value, ${paramText(preset, field.unit)}`}
+                          className={`${SMALL_BUTTON} mt-2`}
+                        >
+                          Reset to preset
+                        </button>
+                      )}
+                    </div>
+                    <FieldControl field={field} integer={integer(e.id)} disabled={!onChange} value={current} onChange={(n) => onChange?.({ ...inputs, [e.id]: n })} />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </section>
+
+      <section className="grid gap-4" data-methodology={report.reportId}>
+        <h3 className="text-fg text-[17px] font-semibold leading-snug">Methodology and dependencies</h3>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <h4 className="text-fg text-[15px] font-semibold">Methodology</h4>
+            <p className="text-fg-mid mt-1.5 text-[14px] leading-relaxed">{report.methodology}</p>
+          </div>
+          {report.disclosures.length > 0 && (
+            <div>
+              <h4 className="text-fg text-[15px] font-semibold">Disclosures</h4>
+              <ul className="text-fg-mid mt-1.5 list-disc space-y-1 pl-5 text-[14px] leading-relaxed">
+                {report.disclosures.map((d) => (
+                  <li key={d}>{d}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+        <ul className="grid gap-3">
+          {exhibits.map((e) => (
+            <li key={e.exhibitId} data-depends={e.exhibitId} className="border-line rounded-xl border bg-white px-4 py-3">
+              <h4 className="text-fg text-[14px] font-semibold">
+                {e.title} <span className="text-fg-mid font-normal">(exhibit {e.exhibitId} v{e.version})</span>
+              </h4>
+              <DependsOn {...e.dependsOn} />
+              <p className="text-fg-mid mt-1.5 text-[13px] leading-relaxed">{e.methodology}</p>
+              {e.qualifications.length > 0 && (
+                <ul className="text-fg-mid mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed">
+                  {e.qualifications.map((q) => (
+                    <li key={q}>{q}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+          {tables.map((t) => (
+            <li key={t.tableId} data-depends={t.tableId} className="border-line rounded-xl border bg-white px-4 py-3">
+              <h4 className="text-fg text-[14px] font-semibold">
+                {t.title} <span className="text-fg-mid font-normal">(table {t.tableId} v{t.version})</span>
+              </h4>
+              <DependsOn {...t.dependsOn} />
+              {t.notes.length > 0 && (
+                <ul className="text-fg-mid mt-1.5 list-disc space-y-1 pl-5 text-[13px] leading-relaxed">
+                  {t.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        <p className="text-fg-mid text-[12px] leading-relaxed" data-versions="">
+          {[
+            versionLine,
+            `Report ${report.reportId} v${report.version}`,
+            ...exhibits.map((e) => `Exhibit ${e.exhibitId} v${e.version}`),
+            ...tables.map((t) => `Table ${t.tableId} v${t.version}`),
+            `Renderer v${RENDERER_VERSION}`,
+          ].join(" · ")}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+export type ReportViewProps = {
+  report: ReportDef;
+  /** The lab's current inputs, shown in the assumption fields. */
+  inputs: InvestorV5Inputs;
+  /** The engine's result for exactly these inputs (or why there is none), computed once by the host. */
+  run: { result: R; error: null } | { result: null; error: string };
+  /** Inputs the field controls round to whole numbers. */
+  integerKeys?: readonly string[];
+  /** Edits an assumption in place; without it the assumptions are read-only. */
+  onChange?: (next: InvestorV5Inputs) => void;
+  /** From the scenario bar's selections, for each exhibit's identity line. */
+  scenarioLabel: string;
+  /** The version line as the lab shows it, e.g. "Engine v05.02 | Model v05.01". */
+  versionLine: string;
+  /** R0: opens a report in the lab (the shell's selection); links fall back to `?report=`. */
+  onReport?: (id: string) => void;
+  /** Opens an evidence model in the models below the report. */
+  onEvidence?: (modelId: string) => void;
+  /** Renders an evidence model inside its expander (static and print hosts). */
+  renderEvidence?: (modelId: string) => ReactNode;
+  /**
+   * The reports to choose from: with `onReport`, the title is the report
+   * menu ("Select report:"), in place of a row of report buttons (Ralph's
+   * UAT, 2026-12-13). Without them the title is a plain heading.
+   */
+  reports?: readonly ReportDef[];
+  /** The view on screen (default Analysis); with `onNavigate` the host owns it, without it the tabs keep their own. */
+  tab?: ReportTab;
+  /** Analysis: an exhibit to bring into view. */
+  exhibit?: string;
+  /** Data: a table to bring into view. */
+  table?: string;
+  /** Opens a drill-down destination (another view, report, exhibit or table); the host keeps the address in step. */
+  onNavigate?: (target: ReportTarget) => void;
+  /** The preset (axis) values the Assumptions view compares against; without it only current values show. */
+  baseline?: InvestorV5Inputs;
+  /** Who is looking: picks the report's data tables (default investor). */
+  audience?: Audience;
+  /** The report's data tables; defaults to the registry's (`dataTablesFor`). Tests and previews pass their own. */
+  dataTables?: readonly DataTableDef<R>[];
+  /** The Data view's export control, given the ids of the tables on screen (DataExport, wired by the host). */
+  renderExport?: (tableIds: string[]) => ReactNode;
+  /** Shown at the right of the views (the host's Print analysis menu). */
+  printMenu?: ReactNode;
+};
+
+export function ReportView({
+  report,
+  inputs,
+  run,
+  integerKeys = [],
+  onChange,
+  scenarioLabel,
+  versionLine,
+  onReport,
+  onEvidence,
+  renderEvidence,
+  reports,
+  tab: tabProp = "analysis",
+  exhibit: exhibitTarget,
+  table: tableTarget,
+  onNavigate,
+  baseline,
+  audience = "investor",
+  dataTables,
+  renderExport,
+  printMenu,
+}: ReportViewProps) {
+  const uid = useId();
+  const integer = (key: string) => integerKeys.includes(key);
+  const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
+  const tables = dataTables ?? (dataTablesFor(report.reportId, audience) as DataTableDef<R>[]);
+  const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
+  const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
+  const isSummary = report.reportId === "summary";
+  // Without a host to own it, the tabs keep the view themselves.
+  const [ownTab, setOwnTab] = useState<ReportTab>(tabProp);
+  const tab = onNavigate ? tabProp : ownTab;
+  const navigate = (target: ReportTarget) => {
+    if (onNavigate) onNavigate(target);
+    else if (target.report === report.reportId) setOwnTab(target.tab ?? "analysis");
+    else onReport?.(target.report);
+  };
+  /** A link that works without script (`?report=…&tab=…`) and navigates in place with it. */
+  const linkTo = (target: ReportTarget) => ({
+    href: labLinkSearch("", target.report, null, target) || "?",
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      if (!onNavigate && !onReport && target.report !== report.reportId) return;
+      e.preventDefault();
+      navigate(target);
+    },
+  });
+
+  // A summary link opens its report with its title at the top of the screen, a little below
+  // the site header (scroll-mt), and the title focused (Ralph's UAT, 2026-12-13).
+  const heading = useRef<HTMLHeadingElement | null>(null);
+  const top = useRef<HTMLDivElement | null>(null);
+  const jumped = useRef(false);
+  useEffect(() => {
+    if (!jumped.current) return;
+    jumped.current = false;
+    top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const menu = top.current?.querySelector<HTMLButtonElement>("button[aria-haspopup='listbox']");
+    (menu ?? heading.current)?.focus({ preventScroll: true });
+  }, [report.reportId]);
+  // A drill-down link brings its exhibit (Analysis) or table (Data) into view.
+  const focusId = tab === "analysis" && exhibitTarget ? `exhibit-${exhibitTarget}` : tab === "data" && tableTarget ? `table-${tableTarget}` : null;
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.getElementById(focusId);
+    el?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [focusId, report.reportId]);
+
+  const tabId = (t: ReportTab) => `${uid}-tab-${t}`;
+  const panelId = (t: ReportTab) => `${uid}-panel-${t}`;
+  const onTabKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const i = REPORT_TABS.indexOf(tab);
+    const next =
+      e.key === "ArrowRight" ? REPORT_TABS[(i + 1) % REPORT_TABS.length]
+      : e.key === "ArrowLeft" ? REPORT_TABS[(i - 1 + REPORT_TABS.length) % REPORT_TABS.length]
+      : e.key === "Home" ? REPORT_TABS[0]
+      : e.key === "End" ? REPORT_TABS[REPORT_TABS.length - 1]
+      : null;
+    if (!next) return;
+    e.preventDefault();
+    navigate({ report: report.reportId, tab: next });
+    document.getElementById(tabId(next))?.focus();
+  };
+
+  const identityOf = (e: ExhibitDef<R>) => exhibitIdentity(e, { scenarioLabel, asOf: "Current inputs", versionLine });
+  const failed =
+    run.error !== null ? (
+      <p role="alert" className="rounded-xl border border-[#8b2525]/30 bg-[#fdf3f3] px-4 py-3 text-[15px] text-[#8b2525]">
+        These assumptions cannot be calculated, so the report&rsquo;s figures are not shown. {run.error}
+      </p>
+    ) : null;
+  // R0's Analysis body: the executive dashboard (task 101), each block linked to its report, view and exhibit.
+  const summaryAnalysis = (result: R) => (
+    <SummaryDashboard
+      result={result}
+      audience={audience}
+      hrefFor={(target) => linkTo(target).href}
+      onNavigate={(target) => {
+        jumped.current = target.tab === undefined && target.exhibit === undefined;
+        navigate(target);
+      }}
+      identity={exhibits[0] ? identityOf(exhibits[0]) : undefined}
+    />
+  );
+
+  const analysis = (
+    <>
+      {run.error !== null ? (
+        failed
+      ) : isSummary ? (
+        <div id={`exhibit-${report.exhibits[0]}`} className="scroll-mt-32">
+          {summaryAnalysis(run.result)}
+        </div>
+      ) : (
+        exhibits.map((e) => (
+          <div key={e.exhibitId} id={`exhibit-${e.exhibitId}`} className="min-w-0 scroll-mt-32">
+            <ExhibitView
+              exhibit={e}
+              result={run.result}
+              variant="interactive"
+              headingLevel={3}
+              identity={identityOf(e)}
+              assumptions={<Assumptions families={assumptionFamilies(report.reportId, e)} inputs={inputs} integer={integer} onChange={onChange} />}
+            />
+          </div>
+        ))
+      )}
+
+      <p className="text-fg-mid flex flex-wrap gap-x-5 gap-y-1 text-[14px]" data-drill="">
+        <a {...linkTo({ report: report.reportId, tab: "data" })} className={LINK}>
+          See the supporting data
+        </a>
+        <a {...linkTo({ report: report.reportId, tab: "assumptions" })} className={LINK}>
+          How this is calculated
+        </a>
+      </p>
+
+      {evidence.length > 0 && (
+        <section data-evidence={report.evidence.join(" ")}>
+          <h3 className="text-fg text-[15px] font-semibold">Evidence: {evidence.length === 1 ? "the model" : `the ${evidence.length} models`} behind this report</h3>
+          <div className="mt-2 grid gap-2">
+            {evidence.map((v) => (
+              <details key={v.id} className="border-line rounded-xl border bg-white px-4 py-2">
+                <summary className="text-fg min-h-8 cursor-pointer py-1 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
+                  {v.title}
+                </summary>
+                <p className="text-fg-mid mt-1 text-[14px] leading-relaxed">{v.description}</p>
+                {onEvidence && (
+                  <button
+                    type="button"
+                    onClick={() => onEvidence(v.id)}
+                    className="border-line-strong mt-2 mb-1 min-h-9 rounded-full border bg-white px-4 text-[13px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+                  >
+                    Open {v.title} with its assumptions
+                  </button>
+                )}
+                {renderEvidence && <div className="mt-3 pb-2">{renderEvidence(v.id)}</div>}
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+
+  const data =
+    run.error !== null ? (
+      failed
+    ) : tables.length === 0 ? (
+      <p className="text-fg-mid rounded-xl bg-[#f6f6f4] px-4 py-3 text-[15px]" data-no-tables="">
+        No supporting tables for this report yet.
+      </p>
+    ) : (
+      <>
+        {renderExport && <div className="flex flex-wrap justify-end gap-2">{renderExport(tables.map((t) => t.tableId))}</div>}
+        {tables.map((t) => (
+          <DataTableView key={t.tableId} table={t} result={run.result} />
+        ))}
+      </>
+    );
+
+  const assumptions = (
+    <AssumptionsPanel
+      report={report}
+      exhibits={exhibits}
+      tables={tables}
+      inputs={inputs}
+      baseline={baseline}
+      integer={integer}
+      onChange={onChange}
+      versionLine={versionLine}
+    />
+  );
+
+  return (
+    <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <header ref={top} className="scroll-mt-32">
+        {!isSummary && (
+          <nav aria-label="Breadcrumb" className="mb-2 print:hidden">
+            <ol className="text-fg-mid flex flex-wrap items-center gap-1.5 text-[13px]">
+              <li>
+                <a {...linkTo({ report: "summary" })} aria-label="Back to Summary" className={LINK}>
+                  Summary
+                </a>
+              </li>
+              <li aria-hidden="true">›</li>
+              <li>
+                <a {...linkTo({ report: report.reportId })} className="hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
+                  {report.title}
+                </a>
+              </li>
+              <li aria-hidden="true">›</li>
+              <li aria-current="page" className="text-fg font-medium">
+                {TAB_LABELS[tab]}
+              </li>
+            </ol>
+          </nav>
+        )}
+        {reports && onReport ? (
+          <>
+            <h2 id={`${uid}-h`} className="sr-only">
+              {report.title}
+            </h2>
+            <ViewTitleMenu
+              label="Select report:"
+              items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
+              active={report.reportId}
+              onSelect={onReport}
+            />
+          </>
+        ) : (
+          <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className="text-[22px] font-semibold tracking-tight focus:outline-none">
+            {report.title}
+          </h2>
+        )}
+        <p className="mt-1 text-[17px] font-medium">{report.question}</p>
+        <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
+        {headline && !isSummary && (
+          <p data-report-conclusion="" className="mt-3 max-w-3xl rounded-xl bg-[#f6f6f4] px-4 py-3 text-[16px] leading-relaxed">
+            {headline}
+          </p>
+        )}
+      </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div
+        role="tablist"
+        aria-label={`${report.title} views`}
+        onKeyDown={onTabKey}
+        className="border-line-strong inline-flex w-fit max-w-full flex-wrap gap-1 rounded-full border bg-white p-1 print:hidden"
+      >
+        {REPORT_TABS.map((t) => (
+          <button
+            key={t}
+            type="button"
+            role="tab"
+            id={tabId(t)}
+            aria-selected={t === tab}
+            aria-controls={panelId(t)}
+            tabIndex={t === tab ? 0 : -1}
+            onClick={() => navigate({ report: report.reportId, tab: t })}
+            className={`min-h-9 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 ${
+              t === tab ? "bg-black text-white" : "text-fg hover:bg-[#f6f6f4]"
+            }`}
+          >
+            {TAB_LABELS[t]}
+          </button>
+        ))}
+      </div>
+        {printMenu}
+      </div>
+
+      {REPORT_TABS.map((t) =>
+        t === tab ? (
+          <div key={t} role="tabpanel" id={panelId(t)} aria-labelledby={tabId(t)} data-panel={t} className="grid min-w-0 gap-5">
+            {t === "analysis" ? analysis : t === "data" ? data : assumptions}
+          </div>
+        ) : (
+          // Every tab controls a panel; the ones not on screen stay empty (nothing renders twice).
+          <div key={t} role="tabpanel" id={panelId(t)} aria-labelledby={tabId(t)} hidden />
+        ),
+      )}
+    </section>
+  );
+}

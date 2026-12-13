@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { planSeries } from "@/lib/engagement/plan-series";
+import { pitchExhibitsFor } from "@/lib/engagement/pitch-source";
+import { audiencesFor, visibleTo } from "@/lib/reports/audience";
+import { releasedResult } from "@/lib/reports/released";
 import { hasThesis } from "@/components/engagement/investor-workspace";
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { FounderSection, OpportunitySection, PitchDeckSection, ThesisBriefSection, ViewHeader } from "@/components/engagement/investor-sections";
@@ -16,8 +18,16 @@ export const metadata = investorMetadata("Our Pitch");
 export default async function InvestorThesis() {
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
-  const { view, shown, lab } = gate.ws;
+  const { view, shown, lab, actor } = gate.ws;
   if (!hasThesis(shown)) notFound();
+  let exhibits = null;
+  if (shown.opportunity) {
+    // The investor release when one is published (task 063); before the first release, the set the lab shows.
+    const [held, released] = await Promise.all([audiencesFor(actor), releasedResult(actor.access.campaign.slug, "investor")]);
+    if (released && !released.ok) console.error(`Our Pitch: the investor release cannot be served: ${released.reason}`);
+    // Our Pitch is investor material: the exhibits show only in the variants this participant's audiences admit (contract L5).
+    exhibits = pitchExhibitsFor(lab, released, (exhibit, variant) => visibleTo(held, exhibit, variant));
+  }
   return (
     <>
       {/* The view opens on the brief, so its heading is the brief's (Ralph, 2026-12-11: "Thesis in Brief", no line under it). */}
@@ -29,9 +39,8 @@ export default async function InvestorThesis() {
       {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}
-      {/* The tiles drawn from the plan read the set the Scenario Lab shows, so the two always agree. */}
-      {/* A v5 lab opens on the set's default case, so the tiles read the same opening inputs. */}
-      {shown.opportunity && <OpportunitySection view={view} shown={shown} plan={planSeries(lab ? (lab.edition === "v5" ? { ...lab.set, inputs: lab.opening } : lab.set) : null)} />}
+      {/* The exhibit tiles read the investor release, or before the first release the set the Scenario Lab shows. */}
+      {shown.opportunity && <OpportunitySection view={view} shown={shown} plan={exhibits} />}
       <PageNote disclaimer={view.material.disclaimer.text} />
     </>
   );

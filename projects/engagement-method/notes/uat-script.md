@@ -79,6 +79,24 @@ Mark each step pass or fail, with a note for anything that reads wrong.
    new name is refused; an existing name still updates it. Share (beside
    the model's title) puts the lab's scenario under Shared in your
    workspace. On your phone (step 14), your saved scenarios are there.
+6c. Report screens (BP-03 task 035, the current model only). The lab opens
+   on the Executive Financial Summary. Under the report title read the
+   question and the one-line conclusion, then the headline results with
+   their table and "The reports behind these figures". Click each report
+   link (Member Value to Capital Requirements): the report selector and the
+   address (`?report=`) follow, and its headline figures match the ones the
+   summary showed. Enterprise & Investment Value is not offered.
+   In each report: every chart has a data table under it; each exhibit has
+   Assumptions beside it (below it on a phone), in families that open in
+   place. Open "Scale and execution" on Enterprise Scale and change new
+   Firm-MSOs in Year 3: every figure on the screen moves, "Unsaved" then
+   "Saved" shows, and the summary and Capital Requirements show the change
+   too. Each exhibit ends with the scenario (your firm profile and business
+   scenario), "As of Current inputs" and the version line under the title.
+   Read Methodology and Disclosures. Under Evidence, open a model and choose
+   "Open ... with its assumptions": the page moves to that model below.
+   Change the firm profile in the scenario bar: the exhibit footers name
+   the new selection.
 7. Investment Fit: the first question asks which aspects interest you
    ("Still exploring" and "Not a current area of focus" clear the others).
    Answer three questions, leave, come back: it resumes. Finish: "Our

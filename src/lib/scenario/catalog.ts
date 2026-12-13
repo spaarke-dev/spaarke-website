@@ -1,0 +1,480 @@
+import type { InvestorV5Key } from "./commercial/types";
+
+/**
+ * Parameter catalog (BP-03 task 004, decisions T5 and T6).
+ *
+ * Metadata for every investor-v5 input: its name, a plain definition, its
+ * type and unit, the axis that owns its value, the reports whose results move
+ * when it changes, the wizard step that asks for it, and (task 110) its
+ * Scenario Builder placement: stage, tier, scope, control, group, choice
+ * labels and visibility. The layout follows
+ * projects/scenario-lab-reporting/notes/parameter-catalog.md; the Builder
+ * stages and their helpers are in builder.ts.
+ *
+ * Metadata only: no defaults, no preset values and no bounds with figures.
+ * Those live in the private assumption set (commercial-v2 NFR-52) and the
+ * lab's slider ranges (components/scenario/investor/views-v5.ts).
+ */
+
+export type ParameterType = "money" | "rate" | "count" | "months" | "minutes" | "choice" | "multiple" | "years";
+
+/**
+ * Who owns an input's value. The three axes own disjoint inputs, so any firm
+ * profile combines with any business scenario and any investment case; `base`
+ * inputs come from the approved set only.
+ */
+export type Axis = "profile" | "scenario" | "investment" | "base";
+
+/** The axes a set may carry option lists for. */
+export type OptionAxis = Exclude<Axis, "base">;
+
+export const REPORT_IDS = [
+  "summary",
+  "member-value",
+  "mso-profitability",
+  "enterprise-scale",
+  "financial-performance",
+  "capital-requirements",
+  "investment-value",
+] as const;
+export type CatalogReportId = (typeof REPORT_IDS)[number];
+
+export type WizardStep = 1 | 2 | 3 | 4 | 5 | 6 | "advanced";
+
+// ----- Scenario Builder metadata (BP-03 task 110) -----
+
+/** The Builder stage that asks for an input. Stage 7 (the review) has no inputs; stage 6 has none until investment terms join the catalog. */
+export type BuilderStageNumber = 1 | 2 | 3 | 4 | 5 | 6;
+
+/**
+ * How prominent an input is in the Builder: a strategic decision, a material
+ * assumption (both under Configure) or a detailed assumption (under Explore
+ * further, grouped by economic purpose). Calculated outputs are never inputs.
+ */
+export type BuilderTier = "decision" | "material" | "detailed";
+
+/**
+ * What an input describes: one representative firm's terms (`profile`; a
+ * firm mix applies them per size), the member portfolio as a whole
+ * (`portfolio`, e.g. the mix and the launches), or Spaarke's central
+ * operations and capital (`enterprise`).
+ */
+export type BuilderScope = "profile" | "portfolio" | "enterprise";
+
+/** The control the Builder renders for an input. */
+export type BuilderControl = "percent" | "currency" | "choice" | "schedule" | "count" | "months" | "number";
+
+/** One value of a code input, in business language. */
+export type BuilderChoice = { value: number; label: string; description: string };
+
+/**
+ * Shown only while another input holds one of the listed values. Conditions
+ * chain: an input is hidden whenever the input its condition names is hidden.
+ */
+export type BuilderVisibility = { key: InvestorV5Key; in: number[] };
+
+export type BuilderMeta = {
+  stage: BuilderStageNumber;
+  tier: BuilderTier;
+  scope: BuilderScope;
+  control: BuilderControl;
+  /** The economic purpose an input is grouped under (always set for the detailed tier). */
+  group?: string;
+  /** Every value of a code input, labeled; replaces the numeric code in the Builder. */
+  choices?: BuilderChoice[];
+  visibleWhen?: BuilderVisibility;
+  /** A short plain-language prompt, for decision and material inputs. */
+  question?: string;
+};
+
+export type CatalogEntry = {
+  id: InvestorV5Key;
+  name: string;
+  definition: string;
+  type: ParameterType;
+  unit: string;
+  axis: Axis;
+  reports: CatalogReportId[];
+  /**
+   * @deprecated The six-step Wizard's step. The Wizard still reads it until
+   * the Builder replaces it (task 113); new code reads `builder.stage`.
+   */
+  wizardStep: WizardStep;
+  /** Where the Scenario Builder asks for the input. */
+  builder: BuilderMeta;
+  /** True when a missing value must stop approval. */
+  blocking?: boolean;
+};
+
+// Report groups by family (the "Reports" column of the catalog note).
+const MEMBER: CatalogReportId[] = ["member-value", "summary"];
+const QUOTE: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const ALTERNATIVES: CatalogReportId[] = ["member-value"];
+const DELIVERY: CatalogReportId[] = ["mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const READINESS: CatalogReportId[] = ["mso-profitability", "financial-performance", "capital-requirements"];
+const WORKFLOW: CatalogReportId[] = ["mso-profitability"];
+const NETWORK: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "investment-value", "summary"];
+const FUNNEL: CatalogReportId[] = ["enterprise-scale"];
+const CENTRAL: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const BILLING: CatalogReportId[] = ["financial-performance", "capital-requirements"];
+const FUNDING: CatalogReportId[] = ["financial-performance", "capital-requirements", "investment-value", "summary"];
+const PORTFOLIO: CatalogReportId[] = ["mso-profitability"];
+const SCALE: CatalogReportId[] = ["enterprise-scale"];
+const MIX: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const DRIVER: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+
+const K_YEAR = "USD K a year";
+const K_ONCE = "USD K";
+const PCT = "%";
+
+type Row = [id: InvestorV5Key, name: string, definition: string, type: ParameterType, unit: string, axis: Axis, reports: CatalogReportId[], step: WizardStep];
+
+const ROWS: Row[] = [
+  // Firm mix (profile, release 05.04): the per-size terms come from the set's `firmSizes` (FIRM_SIZES_INPUT)
+  ["mixSmall", "Small firms in the mix", "The share of Firm-MSOs launched for small member firms, on the small firm terms.", "rate", PCT, "profile", MIX, 1],
+  ["mixMedium", "Medium firms in the mix", "The share of Firm-MSOs launched for medium member firms, on the base terms.", "rate", PCT, "profile", MIX, 1],
+  ["mixLarge", "Large firms in the mix", "The share of Firm-MSOs launched for large member firms, on the large firm terms.", "rate", PCT, "profile", MIX, 1],
+
+  // Member and scope (profile)
+  ["firmRevenue", "Firm annual revenue", "The member firm's total annual revenue.", "money", K_YEAR, "profile", MEMBER, 2],
+  ["partnerProfit", "Current annual partner profit", "The profit the firm's equity partners share today, before the MLO.", "money", K_YEAR, "profile", MEMBER, 2],
+  ["partners", "Equity partners", "The number of equity partners in the member firm.", "count", "partners", "profile", MEMBER, 2],
+  ["comparableBaseline", "Comparable baseline spend", "What the firm spends today on the work the MLO takes over.", "money", K_YEAR, "profile", MEMBER, 2],
+  ["baselineGrowth", "Annual growth of the comparable baseline", "How fast the comparable baseline spend would grow without the MLO.", "rate", PCT, "profile", MEMBER, 2],
+
+  // Commercial quote: components (profile), price position (scenario)
+  ["pricingBasis", "Pricing basis", "Whether the fee is priced relative to the comparable baseline or built from catalog components.", "choice", "code", "profile", QUOTE, 2],
+  ["priceAdjustment", "Price against the comparable baseline", "The target price position: the fee above or below the comparable baseline.", "rate", PCT, "scenario", QUOTE, 2],
+  ["baseFee", "Catalog base fee", "The annual base fee in a catalog-priced quote.", "money", K_YEAR, "profile", QUOTE, 2],
+  ["optionFees", "Annual option fees", "The annual fees for optional services in the quote.", "money", K_YEAR, "profile", QUOTE, 2],
+  ["includedUnits", "Included units per month", "The monthly volume the base fee covers.", "count", "units a month", "profile", QUOTE, 2],
+  ["expectedUnits", "Expected units per month", "The monthly volume the member is expected to use.", "count", "units a month", "profile", QUOTE, 2],
+  ["overageRate", "Overage rate", "The charge per unit used above the included units.", "money", "USD a unit", "profile", QUOTE, 2],
+  ["dedicatedLoadedCost", "Dedicated resource loaded cost", "The loaded annual cost of a resource dedicated to the member.", "money", K_YEAR, "profile", QUOTE, 2],
+  ["dedicatedMarkup", "Dedicated resource markup", "The markup charged on the dedicated resource's cost, shown as a sensitivity.", "rate", PCT, "profile", QUOTE, 2],
+  ["dedicatedInCost", "Dedicated cost already in the cost lines", "Whether the dedicated resource is already counted in the delivery cost lines.", "choice", "code", "profile", QUOTE, 2],
+  ["reimbursables", "Annual reimbursables", "Costs passed through to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
+  ["credits", "Annual credits", "Credits granted to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
+  ["feeEscalation", "Annual contractual escalation", "The yearly change applied to committed fees under the contract.", "rate", PCT, "profile", QUOTE, 2],
+  ["targetVcpMode", "Catalog base fee from a target VCP", "Whether a catalog quote's base fee is set from the target VCP (1) or entered directly as a quote (0).", "choice", "code", "profile", QUOTE, 2],
+  ["targetVcp", "Target VCP", "The target price position of a catalog quote against the comparable baseline; it sets the base fee when the target VCP is used (analysis, never revenue).", "rate", PCT, "scenario", QUOTE, 2],
+
+  // Member alternatives (profile)
+  ["avoidedInvestment", "Capability Dividend: avoided annual investment", "What the firm no longer has to invest each year to build the capability itself (analysis, never revenue).", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["buildUpfront", "Internal build: upfront cost", "The one-time cost for the firm to build the capability itself; zero means not entered.", "money", K_ONCE, "profile", ALTERNATIVES, "advanced"],
+  ["buildIncremental", "Internal build: annual running cost", "The added annual cost of running a capability the firm built itself; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["transitionCost", "Transition cost to the MLO", "The member's one-time cost of moving the work to the MLO; zero means not entered.", "money", K_ONCE, "profile", ALTERNATIVES, "advanced"],
+  ["newServiceRevenue", "New service revenue", "Annual revenue from services the firm can offer only with the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["newServiceMargin", "New service margin", "The margin the firm earns on that new service revenue.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["realizedMarginGain", "Realized margin gain", "Annual margin the firm actually realizes on existing work from the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["variableShareBaseline", "Variable share of today's spend", "The share of the comparable baseline spend that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+
+  // Delivery cost: levels (profile), decline and floor (scenario)
+  ["costPersonnel", "Delivery personnel cost per year", "The annual cost of the people who deliver the service.", "money", K_YEAR, "profile", DELIVERY, 3],
+  ["costTechnology", "Technology and AI cost per year", "The annual technology and AI cost of delivery.", "money", K_YEAR, "profile", DELIVERY, 3],
+  ["costOther", "Other delivery cost per year", "Annual delivery cost outside personnel and technology.", "money", K_YEAR, "profile", DELIVERY, 3],
+  ["costDecline", "Annual delivery cost change from productivity", "How much delivery cost changes each year as productivity improves.", "rate", PCT, "scenario", DELIVERY, 3],
+  ["resourceFloor", "Minimum delivery cost per year", "The level below which delivery cost does not fall.", "money", K_YEAR, "profile", DELIVERY, 3],
+  ["deliveryFloor", "Delivery cost during the ramp, at minimum", "The share of full delivery cost incurred while a Firm-MSO ramps up.", "rate", PCT, "scenario", DELIVERY, 3],
+  ["assuranceCost", "Assurance cost per year", "The annual cost of quality assurance and review.", "money", K_YEAR, "profile", DELIVERY, 3],
+
+  // Readiness and retirement (scenario, decision M15)
+  ["readinessLag", "Months before productivity savings start", "The time before productivity savings begin to reduce delivery cost.", "months", "months", "scenario", READINESS, 3],
+  ["retirementLag", "Months before legacy cost retires", "The time before the firm's legacy cost is removed.", "months", "months", "scenario", READINESS, 3],
+
+  // Workflow and productivity (profile)
+  ["workflowVolume", "Annual transactions", "The number of transactions a year in one repeatable process.", "count", "a year", "profile", WORKFLOW, "advanced"],
+  ["beforeMinutes", "Current minutes per transaction", "The time each transaction takes today.", "minutes", "minutes", "profile", WORKFLOW, "advanced"],
+  ["afterMinutes", "Minutes per transaction with MLO", "The time each transaction takes with the MLO, review included.", "minutes", "minutes", "profile", WORKFLOW, "advanced"],
+  ["hourly", "Fully loaded hourly labor cost", "The fully loaded cost of an hour of the labor released.", "money", "USD an hour", "profile", WORKFLOW, "advanced"],
+  ["techPerUnit", "Incremental technology cost per transaction", "The added technology cost of each transaction.", "money", "USD a unit", "profile", WORKFLOW, "advanced"],
+  ["realization", "Share of released labor spend removed", "The share of released labor spend that is actually removed.", "rate", PCT, "profile", WORKFLOW, "advanced"],
+
+  // Network (scenario)
+  ["launches1", "New Firm-MSOs in Year 1", "The number of Firm-MSOs launched in Year 1.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
+  ["launches2", "New Firm-MSOs in Year 2", "The number of Firm-MSOs launched in Year 2.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
+  ["launches3", "New Firm-MSOs in Year 3", "The number of Firm-MSOs launched in Year 3.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
+  ["launches4", "New Firm-MSOs in Year 4", "The number of Firm-MSOs launched in Year 4.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
+  ["launches5", "New Firm-MSOs in Year 5", "The number of Firm-MSOs launched in Year 5.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
+  ["activationRamp", "Months for services to reach full scope", "How long a new Firm-MSO takes to reach its full scope of services.", "months", "months", "scenario", NETWORK, 4],
+  ["launchDelay", "Delay to every launch", "A delay applied to every launch in the schedule.", "months", "months", "scenario", NETWORK, 4],
+  ["exitAfterMonths", "Months before a Firm-MSO exits (attrition)", "How long each Firm-MSO stays live before it exits the network; zero means no exits.", "months", "months", "scenario", NETWORK, 4],
+
+  // Launch driver and the top-down revenue target (scenario, release 05.04)
+  ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1) or the plan scaled to reach the Year 5 revenue target (2).", "choice", "code", "scenario", DRIVER, 4],
+  ["revenueTarget5", "Year 5 revenue target", "The Year 5 recognized revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
+
+  // Funnel (scenario)
+  ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
+  ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
+  ["signRate", "Share of designs that sign", "The share of designs that sign as members.", "rate", PCT, "scenario", FUNNEL, 4],
+  ["acquisitionSpend", "Allocated acquisition spend", "Central cost allocated to acquiring members, not an added charge.", "money", K_YEAR, "scenario", FUNNEL, 4],
+
+  // Central cost (base)
+  ["capacityMode", "Stepped central capacity after Year 2", "Whether central capacity grows in steps after Year 2.", "choice", "code", "base", CENTRAL, 4],
+  ["direct1", "Year 1 direct budget", "The central direct budget for Year 1.", "money", K_YEAR, "base", CENTRAL, 4],
+  ["direct2", "Year 2 direct budget", "The central direct budget for Year 2.", "money", K_YEAR, "base", CENTRAL, 4],
+  ["indirectShare", "Indirect expenses as a share of total", "The share of the central budget that is indirect expense.", "rate", PCT, "base", CENTRAL, 4],
+  ["centralGrowth", "Annual central budget growth after Year 2", "How fast the central budget grows each year after Year 2.", "rate", PCT, "base", CENTRAL, 4],
+  ["baseCapacity", "Firm-MSOs the base central budget supports", "The number of Firm-MSOs the base central budget can support.", "count", "Firm-MSOs", "base", CENTRAL, 4],
+  ["capacityIncrement", "Firm-MSOs added per capacity step", "The number of Firm-MSOs each capacity step adds.", "count", "Firm-MSOs", "base", CENTRAL, 4],
+  ["capacityCost", "Annual cost per capacity step", "The annual central cost of each capacity step.", "money", K_YEAR, "base", CENTRAL, 4],
+
+  // Billing (base) and collection (scenario)
+  ["baseBilling", "Base fee billing", "When the base fee is billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
+  ["optionBilling", "Option fee billing", "When option fees are billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
+  ["advanceMonths", "Months billed per advance invoice", "The number of months each advance invoice covers.", "months", "months", "base", BILLING, 5],
+  ["collectionLag", "Collection lag", "The time between billing and collecting cash.", "months", "months", "scenario", BILLING, 5],
+
+  // Funding and cash (base; the scenario owns reserve and launch expense)
+  ["fundingMode", "Funding", "Whether the plan uses a fixed seed or a raise sized to the cash need.", "choice", "code", "base", FUNDING, 5],
+  ["seedAmount", "Seed amount", "The amount of the fixed seed.", "money", K_ONCE, "base", FUNDING, 5],
+  ["seedMonth", "Month the seed arrives", "The month in which the seed is received.", "months", "month", "base", FUNDING, 5],
+  ["openingCash", "Available opening cash", "The cash available at the start of the plan.", "money", K_ONCE, "base", FUNDING, 5],
+  ["minimumLiquidity", "Minimum cash balance", "The cash balance the plan keeps at all times.", "money", K_ONCE, "base", FUNDING, 5],
+  ["reserve", "Reserve on peak cash need", "The reserve added to the peak cash need when the raise is sized.", "rate", PCT, "scenario", FUNDING, 5],
+  ["launchExpense", "Incremental launch expense per MSO", "The one-time expense of launching each Firm-MSO.", "money", K_ONCE, "scenario", FUNDING, 5],
+  ["otherWorkingCapital", "Other working capital per MSO", "Working capital each Firm-MSO needs, excluding receivables.", "money", K_ONCE, "base", FUNDING, 5],
+
+  // Steady-state illustrations outside the axes (base)
+  ["small", "Small member firms", "The number of small member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["mid", "Mid-sized member firms", "The number of mid-sized member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["large", "Larger member firms", "The number of larger member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["smallFee", "Small firm annual contract", "The annual contract of a small member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["largeFee", "Larger firm annual contract", "The annual contract of a larger member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["smallCost", "Small firm annual delivery cost", "The annual delivery cost of a small member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["largeCost", "Larger firm annual delivery cost", "The annual delivery cost of a larger member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["targetFirms", "Target firms", "A planning estimate of the firms the network could serve.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["incrementalOverhead", "Illustrative annual allocated overhead", "Central overhead allocated to one Firm-MSO, for illustration.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["initialCapital", "Illustrative initial capital", "The capital one Firm-MSO needs at launch, for illustration.", "money", K_ONCE, "base", PORTFOLIO, "advanced"],
+  ["scaleMembers", "Operating Firm-MSOs", "The network size at which central operating leverage is shown.", "count", "Firm-MSOs", "base", SCALE, "advanced"],
+  ["scaleBudget", "Annual central operating budget", "The central operating budget at that network size.", "money", K_YEAR, "base", SCALE, "advanced"],
+];
+
+// ----- Builder placement: one per input (task 110) -----
+
+type Extra = Pick<BuilderMeta, "group" | "choices" | "visibleWhen" | "question">;
+const at = (stage: BuilderStageNumber, tier: BuilderTier, scope: BuilderScope, control: BuilderControl, extra: Extra = {}): BuilderMeta => ({ stage, tier, scope, control, ...extra });
+
+// Choice lists, read from the engine (investor-v5.ts and commercial/terms.ts).
+const PRICING_BASIS_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Priced against today's spend", description: "The fee is the firm's comparable baseline spend moved by the price position. A single base fee carries it." },
+  {
+    value: 1,
+    label: "Built from the service catalog",
+    description: "The fee is the sum of the quote's components: the base fee, option fees, overage above the included units, any dedicated resource and reimbursables, less credits.",
+  },
+];
+const DEDICATED_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Added as its own cost line", description: "In a catalog quote, the dedicated resource's loaded cost is added to delivery cost as a separate line." },
+  { value: 1, label: "Already in the delivery cost lines", description: "The dedicated resource is part of the personnel cost entered, so no cost is added for it." },
+];
+const TARGET_VCP_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Base fee entered directly", description: "The catalog base fee is the quote as entered." },
+  { value: 1, label: "Base fee set from the target VCP", description: "The base fee is set so the whole quote sits at the target price position against the comparable baseline." },
+];
+const BILLING_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "In the month earned", description: "Invoiced in the month the fee is earned." },
+  { value: 1, label: "In advance", description: "One invoice for each block of months, issued the month before the block starts." },
+  { value: 2, label: "In arrears", description: "Invoiced after the work is delivered; at monthly detail, in the month it is earned." },
+];
+const FUNDING_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Fixed seed", description: "A seed of the amount entered arrives in the chosen month. Any shortfall is shown, never filled." },
+  {
+    value: 1,
+    label: "Auto-sized 24-month raise",
+    description: "A raise in the first month, sized to the deepest cash need of the first 24 months plus the reserve, less the opening cash.",
+  },
+];
+const LAUNCH_DRIVER_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Launch schedule", description: "Launches follow the plan entered for each year." },
+  { value: 1, label: "Acquisition funnel", description: "Each year launches the whole number of members the funnel is expected to sign." },
+  { value: 2, label: "Year 5 revenue target", description: "The launch plan is scaled, keeping its shape by year, until the network reaches the Year 5 revenue target." },
+];
+const CAPACITY_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Budget only", description: "Central cost follows the Year 1 and Year 2 budgets, then grows at the central budget growth rate." },
+  {
+    value: 1,
+    label: "Stepped capacity after Year 2",
+    description: "From Year 3, central cost is the Year 2 budget plus the cost of each capacity step the operating Firm-MSOs need beyond the base capacity.",
+  },
+];
+
+const RELATIVE = { key: "pricingBasis", in: [0] } as const satisfies BuilderVisibility;
+const CATALOGUE = { key: "pricingBasis", in: [1] } as const satisfies BuilderVisibility;
+const PLAN_SHAPE = { key: "launchDriver", in: [0, 2] } as const satisfies BuilderVisibility;
+const FIXED_SEED = { key: "fundingMode", in: [0] } as const satisfies BuilderVisibility;
+const STEPPED = { key: "capacityMode", in: [1] } as const satisfies BuilderVisibility;
+
+const G_PORTFOLIO = "Steady-state portfolio illustration";
+const G_QUOTE = "Quote components";
+const G_ALTERNATIVES = "Alternatives to Spaarke";
+const G_DIVIDEND = "Capability Dividend";
+const G_FLOORS = "Delivery cost floors";
+const G_ASSURANCE = "Assurance";
+const G_LEDGER = "Productivity ledger";
+const G_CONTRIBUTION = "Firm-MSO contribution";
+const G_PLAN = "Launch plan";
+const G_FUNNEL = "Acquisition funnel";
+const G_TIMING = "Launch timing and exits";
+const G_LAUNCH_COST = "Launch costs";
+const G_BUDGET = "Central operating budget";
+const G_CAPACITY = "Central operating capacity";
+const G_LEVERAGE = "Operating leverage illustration";
+const G_BILLING = "Billing and collections";
+const G_WORKING = "Working capital";
+const G_ILLUSTRATIONS = "Illustrations outside the cash plan";
+
+const MIX_Q = "What share of the Firm-MSOs serve small, medium and large member firms?";
+const LAUNCH_Q = "How many Firm-MSOs launch in each year?";
+const BUDGET_Q = "What does the central team cost in Years 1 and 2?";
+
+/** Every input's Builder placement. A Record, so the compiler proves each input has exactly one. */
+const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
+  // 1 Market & Member Profile
+  mixSmall: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
+  mixMedium: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
+  mixLarge: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
+  firmRevenue: at(1, "material", "profile", "currency", { question: "How large is a typical member firm, by annual revenue?" }),
+  partnerProfit: at(1, "material", "profile", "currency", { question: "What profit do the firm's equity partners share today?" }),
+  partners: at(1, "material", "profile", "count", { question: "How many equity partners does the firm have?" }),
+  small: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
+  mid: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
+  large: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
+  smallFee: at(1, "detailed", "portfolio", "currency", { group: G_PORTFOLIO }),
+  largeFee: at(1, "detailed", "portfolio", "currency", { group: G_PORTFOLIO }),
+  smallCost: at(1, "detailed", "portfolio", "currency", { group: G_PORTFOLIO }),
+  largeCost: at(1, "detailed", "portfolio", "currency", { group: G_PORTFOLIO }),
+  targetFirms: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
+
+  // 2 Commercial Model
+  comparableBaseline: at(2, "material", "profile", "currency", { question: "What does the firm spend today on the work its Firm-MSO takes over?" }),
+  baselineGrowth: at(2, "material", "profile", "percent", { question: "How fast would that spend grow without the MLO?" }),
+  pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, question: "How is the fee set?" }),
+  priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
+  feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
+  targetVcpMode: at(2, "material", "profile", "choice", { choices: TARGET_VCP_CHOICES, visibleWhen: CATALOGUE, question: "Is the base fee quoted directly or set from a target price position?" }),
+  targetVcp: at(2, "material", "profile", "percent", { visibleWhen: { key: "targetVcpMode", in: [1] }, question: "Where should the quote sit against today's spend?" }),
+  baseFee: at(2, "material", "profile", "currency", { visibleWhen: { key: "targetVcpMode", in: [0] }, question: "What is the catalog base fee?" }),
+  optionFees: at(2, "detailed", "profile", "currency", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  includedUnits: at(2, "detailed", "profile", "count", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  expectedUnits: at(2, "detailed", "profile", "count", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  overageRate: at(2, "detailed", "profile", "currency", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  dedicatedLoadedCost: at(2, "detailed", "profile", "currency", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  dedicatedMarkup: at(2, "detailed", "profile", "percent", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  dedicatedInCost: at(2, "detailed", "profile", "choice", { group: G_QUOTE, choices: DEDICATED_CHOICES, visibleWhen: CATALOGUE }),
+  reimbursables: at(2, "detailed", "profile", "currency", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  credits: at(2, "detailed", "profile", "currency", { group: G_QUOTE, visibleWhen: CATALOGUE }),
+  buildUpfront: at(2, "detailed", "profile", "currency", { group: G_ALTERNATIVES }),
+  buildIncremental: at(2, "detailed", "profile", "currency", { group: G_ALTERNATIVES }),
+  transitionCost: at(2, "detailed", "profile", "currency", { group: G_ALTERNATIVES }),
+  variableShareBaseline: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  variableShareMlo: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  avoidedInvestment: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
+  newServiceRevenue: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
+  newServiceMargin: at(2, "detailed", "profile", "percent", { group: G_DIVIDEND }),
+  realizedMarginGain: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
+
+  // 3 Service Economics
+  costPersonnel: at(3, "material", "profile", "currency", { question: "What do the people who deliver the service cost each year?" }),
+  costTechnology: at(3, "material", "profile", "currency", { question: "What do technology and AI cost each year?" }),
+  costOther: at(3, "material", "profile", "currency", { question: "What other delivery cost is there each year?" }),
+  costDecline: at(3, "decision", "profile", "percent", { question: "How much does delivery cost fall each year as productivity improves?" }),
+  readinessLag: at(3, "material", "profile", "months", { question: "How long before productivity savings start?" }),
+  retirementLag: at(3, "material", "profile", "months", { question: "How long before the firm's legacy cost retires?" }),
+  deliveryFloor: at(3, "detailed", "profile", "percent", { group: G_FLOORS }),
+  resourceFloor: at(3, "detailed", "profile", "currency", { group: G_FLOORS }),
+  assuranceCost: at(3, "detailed", "profile", "currency", { group: G_ASSURANCE }),
+  workflowVolume: at(3, "detailed", "profile", "count", { group: G_LEDGER }),
+  beforeMinutes: at(3, "detailed", "profile", "number", { group: G_LEDGER }),
+  afterMinutes: at(3, "detailed", "profile", "number", { group: G_LEDGER }),
+  hourly: at(3, "detailed", "profile", "currency", { group: G_LEDGER }),
+  techPerUnit: at(3, "detailed", "profile", "currency", { group: G_LEDGER }),
+  realization: at(3, "detailed", "profile", "percent", { group: G_LEDGER }),
+  incrementalOverhead: at(3, "detailed", "enterprise", "currency", { group: G_CONTRIBUTION }),
+
+  // 4 Growth & Scale
+  launchDriver: at(4, "decision", "portfolio", "choice", { choices: LAUNCH_DRIVER_CHOICES, question: "What sets the pace of launches?" }),
+  launches1: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  launches2: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  launches3: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  launches4: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  launches5: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  // Always shown: it sets the launches with the revenue target driver and is the top-down cross-check with the others.
+  revenueTarget5: at(4, "material", "portfolio", "currency", { question: "What Year 5 revenue should the network reach?" }),
+  // Always shown: the funnel sets the launches with the funnel driver and checks their feasibility with the others.
+  qualified: at(4, "material", "portfolio", "count", { group: G_FUNNEL, question: "How many qualified member opportunities are there each year?" }),
+  designRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of them advance to design?" }),
+  signRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of designs sign?" }),
+  acquisitionSpend: at(4, "detailed", "enterprise", "currency", { group: G_FUNNEL }),
+  activationRamp: at(4, "material", "portfolio", "months", { question: "How long does a new Firm-MSO take to reach its full scope?" }),
+  launchDelay: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
+  exitAfterMonths: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
+  launchExpense: at(4, "detailed", "enterprise", "currency", { group: G_LAUNCH_COST }),
+  direct1: at(4, "material", "enterprise", "currency", { group: G_BUDGET, question: BUDGET_Q }),
+  direct2: at(4, "material", "enterprise", "currency", { group: G_BUDGET, question: BUDGET_Q }),
+  indirectShare: at(4, "detailed", "enterprise", "percent", { group: G_BUDGET }),
+  centralGrowth: at(4, "detailed", "enterprise", "percent", { group: G_BUDGET }),
+  capacityMode: at(4, "material", "enterprise", "choice", { choices: CAPACITY_CHOICES, question: "Does central capacity grow in steps with the network?" }),
+  baseCapacity: at(4, "detailed", "enterprise", "count", { group: G_CAPACITY, visibleWhen: STEPPED }),
+  capacityIncrement: at(4, "detailed", "enterprise", "count", { group: G_CAPACITY, visibleWhen: STEPPED }),
+  capacityCost: at(4, "detailed", "enterprise", "currency", { group: G_CAPACITY, visibleWhen: STEPPED }),
+  scaleMembers: at(4, "detailed", "enterprise", "count", { group: G_LEVERAGE }),
+  scaleBudget: at(4, "detailed", "enterprise", "currency", { group: G_LEVERAGE }),
+
+  // 5 Capital & Sustainability
+  fundingMode: at(5, "decision", "enterprise", "choice", { choices: FUNDING_CHOICES, question: "How is the business funded?" }),
+  seedAmount: at(5, "decision", "enterprise", "currency", { visibleWhen: FIXED_SEED, question: "How large is the seed?" }),
+  seedMonth: at(5, "material", "enterprise", "months", { visibleWhen: FIXED_SEED, question: "In which month does the seed arrive?" }),
+  openingCash: at(5, "material", "enterprise", "currency", { question: "How much cash is available at the start?" }),
+  minimumLiquidity: at(5, "material", "enterprise", "currency", { question: "What cash balance should the business keep at all times?" }),
+  reserve: at(5, "material", "enterprise", "percent", { question: "What reserve is added to the peak cash need when a raise is sized?" }),
+  collectionLag: at(5, "material", "portfolio", "months", { group: G_BILLING, question: "How long after billing is cash collected?" }),
+  baseBilling: at(5, "detailed", "portfolio", "choice", { group: G_BILLING, choices: BILLING_CHOICES }),
+  optionBilling: at(5, "detailed", "portfolio", "choice", { group: G_BILLING, choices: BILLING_CHOICES, visibleWhen: CATALOGUE }),
+  advanceMonths: at(5, "detailed", "portfolio", "months", { group: G_BILLING }),
+  otherWorkingCapital: at(5, "detailed", "portfolio", "currency", { group: G_WORKING }),
+  initialCapital: at(5, "detailed", "portfolio", "currency", { group: G_ILLUSTRATIONS }),
+};
+
+export const CATALOG: readonly CatalogEntry[] = ROWS.map(([id, name, definition, type, unit, axis, reports, wizardStep]) => ({
+  id,
+  name,
+  definition,
+  type,
+  unit,
+  axis,
+  reports,
+  wizardStep,
+  builder: BUILDER[id],
+}));
+
+const BY_ID = new Map<string, CatalogEntry>(CATALOG.map((e) => [e.id, e]));
+
+/** The catalog entry for an input, or undefined for an unknown key. */
+export const catalogEntry = (id: string): CatalogEntry | undefined => BY_ID.get(id);
+
+/** The axis that owns an input, or undefined for an unknown key. */
+export const axisOf = (id: string): Axis | undefined => BY_ID.get(id)?.axis;
+
+/**
+ * The one structured input (release 05.04), outside the numeric catalog so no
+ * numeric control or change list ever reads it: the Small and Large firm
+ * terms of the firm mix, each a patch of profile-owned inputs over the base
+ * (Medium) inputs. It comes from the set's `firmSizes` field (base: the
+ * approved set owns it), never from an axis option or the investor.
+ */
+export const FIRM_SIZES_INPUT = {
+  id: "firmSizes",
+  name: "Small and large firm terms",
+  definition: "The fee, cost and member terms of small and large member firms, each as changes to the base (medium) terms. Only firm profile inputs may change.",
+  type: "terms",
+  unit: "patches of profile inputs",
+  axis: "base",
+  reports: ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"],
+  wizardStep: "advanced",
+} as const;
+
+/** The inputs an axis owns, in catalog order. */
+export const keysOfAxis = (axis: Axis): InvestorV5Key[] => CATALOG.filter((e) => e.axis === axis).map((e) => e.id);

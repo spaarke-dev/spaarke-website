@@ -94,6 +94,14 @@ Checks run every month, within `CHECK_TOLERANCE_K` ($0.01):
 - **Actuals:** `PlanRecord.actualsRef` is typed `never` and is always absent. Budget versus actual attaches here later.
 - **`Snapshot<T>` and the investor engine ids are unchanged.** The plan record is a separate type.
 
+## Shared report library (amendment 2026-12-13, BP-03)
+
+The plan joins the shared financial report library ([scenario-lab-reporting/notes/contracts.md](../../scenario-lab-reporting/notes/contracts.md)). Nothing changes in the plan engine; the changes are in how its results are identified and shown.
+
+- **Results as snapshots.** A stored `PlanResult` (keyed by input hash) is the output of an L2 snapshot; an approved plan version is an "approved operating plan" snapshot, a draft is exploratory.
+- **Reports as detailed variants.** The report and table catalog in `src/lib/plan/reports.ts` becomes the detailed variant of the matching library exhibits (for example the revenue schedule of `network.annual-revenue`, the funding tables of `funding.monthly-cash`). CSV, workbook and print keep reading it.
+- **Publication as a release.** `ApprovedPublication` becomes one release in the publication manifest (L4); its allowlists become the investor audience policy for plan exhibits (L5). The lock stays until Ralph approves the publication contract.
+- **Actuals.** `actualsRef` is where the actual lifecycle state attaches; the performance variant compares it with the pinned approved plan.
 ## Tests
 
 - `npm run test:plan` runs `src/lib/plan/*.test.ts` with node:test.

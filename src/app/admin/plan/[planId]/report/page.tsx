@@ -9,6 +9,9 @@ import { printSections, type PrintTable } from "@/lib/plan/print";
 import { loadResultSet, type PlanResultSet } from "@/lib/plan/results";
 import { PlanStoreError } from "@/lib/plan/store";
 import type { Cell } from "@/lib/plan/reports";
+import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
+import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
+import { planNetworkSource } from "@/lib/plan/exhibit-sources";
 import { PrintButton } from "./PrintButton";
 import "./report.css";
 
@@ -46,6 +49,16 @@ export default async function PlanReportPage({ params, searchParams }: { params:
     throw err;
   }
   const sections = printSections(set);
+  // Shared library exhibit (BP-03 task 013): the same definition the lab renders, fed from this plan.
+  const growth = {
+    exhibit: networkAnnualRevenue,
+    result: planNetworkSource(set.result),
+    identity: exhibitIdentity(networkAnnualRevenue, {
+      scenarioLabel: `${set.plan.name}, version ${set.plan.version}, ${set.scenario?.label ?? "base"} scenario`,
+      asOf: set.generatedAt.slice(0, 10),
+      versionLine: `Plan input hash ${set.plan.inputHash.slice(0, 12)}`,
+    }),
+  };
   const back = `/admin/plan/${encodeURIComponent(planId)}`;
 
   return (
@@ -74,6 +87,7 @@ export default async function PlanReportPage({ params, searchParams }: { params:
             {s.title}
           </h2>
           {s.intro ? <p className="text-fg-mid">{s.intro}</p> : null}
+          {s.id === "summary" ? <ExhibitView {...growth} variant="exhibit" /> : null}
           {s.tables.map((t) => (
             <ReportTableView key={t.id} table={t} />
           ))}
