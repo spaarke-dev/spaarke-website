@@ -105,6 +105,7 @@ export default async function LabPreviewPage({
             presets={v5Set.presets as InvestorPresetV5[] | undefined}
             defaultPreset={v5Set.defaultPreset}
             reference={v5Set.reference ?? set?.reference}
+            deck={{ campaign: campaign.slug, profiles: v5Set.profiles, scenarios: v5Set.scenarios, investmentCases: v5Set.investmentCases }}
           />
         )
       ) : set ? (

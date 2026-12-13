@@ -199,6 +199,11 @@ async function readJson(svc: BlobServiceClient, name: string): Promise<unknown> 
 const manifestCache = new Map<string, { at: number; manifest: SlideManifest | null }>();
 const MANIFEST_TTL_MS = 5 * 60_000;
 
+/** Drop this instance's cached manifest after staff publish or roll back the deck (other instances catch up within the TTL). */
+export function forgetSlideManifest(slug: string): void {
+  manifestCache.delete(slug);
+}
+
 async function currentManifest(svc: BlobServiceClient, slug: string, now: Date): Promise<SlideManifest | null> {
   const hit = manifestCache.get(slug);
   if (hit && now.getTime() - hit.at < MANIFEST_TTL_MS) return hit.manifest;

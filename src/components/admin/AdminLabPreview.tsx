@@ -8,6 +8,8 @@ import type { LabStatus } from "@/components/scenario/chrome";
 import type { InvestorInputs } from "@/lib/scenario/investor";
 import type { DilutionInputs } from "@/lib/scenario/investor-dilution";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import type { AxisOption } from "@/lib/scenario/axis-options";
+import { UpdatePitchDeck } from "./UpdatePitchDeck";
 
 /**
  * Staff only (Engagement Method FR-27): the investor lab with the dilution
@@ -56,6 +58,7 @@ export function AdminLabPreviewV5({
   presets,
   defaultPreset,
   reference,
+  deck,
 }: {
   baseline: InvestorV5Inputs;
   status: LabStatus;
@@ -63,10 +66,12 @@ export function AdminLabPreviewV5({
   presets?: InvestorPresetV5[];
   defaultPreset?: string;
   reference?: InvestorReference;
+  /** Update Pitch Deck (owner decision 2026-12-13): the campaign and the set's scenario-bar options. */
+  deck?: { campaign: string; profiles?: AxisOption[]; scenarios?: AxisOption[]; investmentCases?: AxisOption[] };
 }) {
   const opening = presets?.find((p) => p.id === defaultPreset);
   const [value, setValue] = useState<InvestorV5Inputs>({ ...baseline, ...opening?.inputs });
-  return (
+  const lab = (
     <InvestorLab
       edition="v5"
       value={value}
@@ -78,5 +83,13 @@ export function AdminLabPreviewV5({
       initialPreset={opening?.id}
       reference={reference}
     />
+  );
+  if (!deck) return lab;
+  const axisSet = { inputs: baseline, presets, profiles: deck.profiles, scenarios: deck.scenarios, investmentCases: deck.investmentCases };
+  return (
+    <div className="space-y-4">
+      <UpdatePitchDeck campaign={deck.campaign} axisSet={axisSet} value={value} />
+      {lab}
+    </div>
   );
 }
