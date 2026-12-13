@@ -872,6 +872,35 @@ const planRequestFor = (h: { file: string; method: string }, roles: string[] | n
   }
 }
 
+// ----- Report library (BP-03 task 003): one audience policy -----
+
+{
+  // Pure: the same functions the exhibit and export routes call. Out-of-audience requests become 404s.
+  const { audiencesFor, canSee, assertCanSee, ReportNotFoundError } = await import("@/lib/reports/audience");
+  type Actor = import("@/lib/engagement/authorize").Actor;
+  const slug = "check-program";
+  const investorActor = (contactId: string) =>
+    ({
+      kind: "participant",
+      access: { campaign: { slug }, member: { contactId, engagementId: "e1" }, contact: { email: "p@example.test" }, key: "k" },
+      engagement: { programSlug: slug, id: "e1", type: "investor", name: "Example" },
+    }) as unknown as Actor;
+  const staffActor: Actor = { kind: "staff", principal: { userId: "u1", userDetails: "staff@example.test", identityProvider: "aad", roles: ["authenticated", "admin", "investor"] } };
+  const ctx = { planGrant: (id: string) => id === "c-plan" };
+  const staffOnly = { audiences: ["staff"] as const };
+  const planOnly = { audiences: ["investor-plan"] as const };
+
+  assert.equal(await canSee(investorActor("c-1"), staffOnly, undefined, ctx), false, "an investor is refused a staff-only exhibit");
+  await assert.rejects(assertCanSee(investorActor("c-1"), staffOnly, undefined, ctx), (e: unknown) => e instanceof ReportNotFoundError && e.status === 404);
+  assert.equal(await canSee(investorActor("c-1"), planOnly, undefined, ctx), false, "no plan grant, no plan exhibit");
+  assert.equal(await canSee(investorActor("c-plan"), planOnly, undefined, ctx), true, "the plan grant opens investor-plan");
+  assert.equal(await canSee(investorActor("c-plan"), staffOnly, undefined, ctx), false, "the plan grant does not open staff exhibits");
+  assert.equal(await canSee(null, { audiences: ["investor"] }), false, "signed out sees public only");
+  assert.deepEqual([...(await audiencesFor(staffActor))].sort(), ["corporate", "investor", "investor-plan", "member", "public", "staff"]);
+  await assertCanSee(staffActor, staffOnly);
+  ok("report audience policy: investors refused staff-only exhibits (404), the plan grant opens investor-plan only, staff see all (BP-03 task 003)");
+}
+
 const cs = process.env.STORAGE_ACCOUNT_CONNECTION?.trim();
 const suffix = process.env.MA_TABLE_SUFFIX?.trim();
 
