@@ -50,7 +50,7 @@ function Hx({ level, className, children }: { level: number; className: string; 
 export function readExhibit<R>(exhibit: ExhibitDef<R>, result: R) {
   const metrics = exhibit.metrics.map((m) => {
     const value = m.read(result);
-    return { id: m.metricId, label: m.label, unit: m.unit, period: m.period, analysis: m.analysis === true, text: value === null ? NOT_AVAILABLE : m.format(value) };
+    return { id: m.metricId, label: m.label, unit: m.unit, period: m.period, analysis: m.analysis === true, text: value === null ? (m.empty ?? NOT_AVAILABLE) : m.format(value) };
   });
   const series: (ChartSeries & { unit: Unit })[] = exhibit.series.map((s) => ({ label: s.label, kind: s.kind, unit: s.unit, values: s.values(result) }));
   const rows = exhibit.table.rows(result).map((r) => ({ label: r.label, cells: r.cells.map((c) => formatUnit(r.unit, c)) }));
