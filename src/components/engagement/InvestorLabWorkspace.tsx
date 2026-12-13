@@ -531,6 +531,21 @@ export function InvestorLabWorkspace({
         presetPills={false}
         reference={reference}
         startGuided={startGuided}
+        // The Wizard starts from the scenario bar and, on Use, sets it to the Wizard's selections (task 042).
+        // Investors never see the investment case there until R6 is released (decision M10).
+        axes={
+          axisSet
+            ? {
+                set: axisSet,
+                choices,
+                selection,
+                onSelection: (next: Selection) => {
+                  setPendingAxis(null);
+                  setSelection(next);
+                },
+              }
+            : undefined
+        }
         // The report's evidence: its models, with the requested one expanded.
         views={report.evidence as InvestorViewId[]}
         view={activeModel ?? undefined}

@@ -1,7 +1,7 @@
 # Task 040: Generalize the Walkthrough to N steps
 
 **Phase:** 4, Wizard
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 035
 **Tags:** react, typescript

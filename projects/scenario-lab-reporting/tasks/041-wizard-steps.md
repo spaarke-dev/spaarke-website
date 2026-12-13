@@ -1,7 +1,7 @@
 # Task 041: Six Wizard steps and wording
 
 **Phase:** 4, Wizard
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 040
 **Tags:** react, content
