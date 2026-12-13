@@ -21,6 +21,52 @@ export type EngineModule<I, O> = {
   migrate(fromVersion: string, inputs: unknown, baseline: I): I;
 };
 
+/**
+ * Snapshot lifecycle states (BP-03 contract L2). Old rows without a state
+ * read as exploratory with no parent.
+ */
+export const SNAPSHOT_LIFECYCLES = ["approved-canonical", "exploratory", "business-case", "operating-plan", "actual"] as const;
+export type SnapshotLifecycle = (typeof SNAPSHOT_LIFECYCLES)[number];
+
+/** A pinned axis of a scenario (profile, scenario or investment case) and its version. */
+export type SnapshotAxisRef = { id: string; version: string };
+export type SnapshotAxes = { profile?: SnapshotAxisRef; scenario?: SnapshotAxisRef; investment?: SnapshotAxisRef };
+
+/**
+ * The L2 lineage and lifecycle fields (BP-03 contract L2). All optional, so
+ * every snapshot written before them stays a valid `Snapshot`.
+ */
+export type SnapshotLineageFields<I> = {
+  snapshotId?: string;
+  /** The snapshot this one was forked from; absent or null for a root. */
+  parentId?: string | null;
+  /** The contact (or staff identity) that created it. */
+  owner?: string;
+  /** The program and engagement it belongs to. */
+  tenant?: { program: string; engagement?: string };
+  lifecycle?: SnapshotLifecycle;
+  label?: string;
+  /** Output schema, for example "commercial-v2". */
+  schema?: string;
+  /** The model's release as people read it, for example "05.01". */
+  modelVersion?: string;
+  /** The assumption set (its version) the inputs were merged over. */
+  setId?: string;
+  axes?: SnapshotAxes;
+  /** Inputs changed relative to the parent or the set. */
+  overrides?: Partial<I>;
+  /** SHA-256 of the canonical JSON of the inputs. */
+  inputHash?: string;
+  /** SHA-256 of the canonical JSON of the outputs. */
+  outputHash?: string;
+  /** When the outputs were calculated. */
+  asOf?: string;
+  /** From when an operating plan or business case applies. */
+  effectiveDate?: string;
+  approval?: { by: string; at: string };
+  disclosures?: string[];
+};
+
 /** What a share request carries. Outputs are recomputed on the server, never taken from the browser. */
 export type Snapshot<I> = {
   schemaVersion: 1;
@@ -29,7 +75,7 @@ export type Snapshot<I> = {
   audience?: Audience;
   inputs: I;
   createdAt: string;
-};
+} & SnapshotLineageFields<I>;
 
 export function snapshot<I>(engine: EngineId, engineVersion: string, inputs: I, audience?: Audience): Snapshot<I> {
   return {
