@@ -72,10 +72,10 @@ export function exhibitSidecar<R>({ exhibit, result, variant, identity, inputHas
 }
 
 /** The SVG document and its sidecar, from one read of the exhibit. */
-export function buildExhibitExport<R>(req: ExportRequest<R>): { svg: string; sidecar: ExhibitSidecar } {
+export async function buildExhibitExport<R>(req: ExportRequest<R>): Promise<{ svg: string; sidecar: ExhibitSidecar }> {
   const identity = fullIdentity(req.exhibit, req.identity);
   return {
-    svg: renderExhibitSvg({ exhibit: req.exhibit, result: req.result, variant: req.variant, identity }),
+    svg: await renderExhibitSvg({ exhibit: req.exhibit, result: req.result, variant: req.variant, identity }),
     sidecar: exhibitSidecar({ ...req, identity }),
   };
 }

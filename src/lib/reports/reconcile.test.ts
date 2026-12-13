@@ -51,7 +51,7 @@ function same(name: string, got: Carried, want: Carried) {
 }
 
 for (const [label, inputs] of [["synthetic", syntheticV5], ["catalog", syntheticV5Catalogue]] as const) {
-  test(`network.annual-revenue reconciles on six surfaces (${label} inputs)`, () => {
+  test(`network.annual-revenue reconciles on six surfaces (${label} inputs)`, async () => {
     const set = { engine: "investor-v5", engineVersion: "investor-v5", version: "test", status: "reconciled", inputs } as unknown as AssumptionSet<InvestorV5Inputs>;
     const engine = calculate(inputs);
     const reference = carried(engine);
@@ -70,7 +70,7 @@ for (const [label, inputs] of [["synthetic", syntheticV5], ["catalog", synthetic
 
     // 5. The static export's sidecar.
     const identity = exhibitIdentity(exhibit, { scenarioLabel: "test", asOf: "2026-12-13", versionLine: "test" });
-    const { sidecar } = buildExhibitExport({ exhibit, result: engine, variant: "exhibit", identity, inputHash: "i", outputHash: "o" } as never);
+    const { sidecar } = await buildExhibitExport({ exhibit, result: engine, variant: "exhibit", identity, inputHash: "i", outputHash: "o" } as never);
     same(
       "export",
       {

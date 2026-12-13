@@ -61,10 +61,10 @@ function assertWellFormed(xml: string): void {
   assert.equal(roots, 1, "exactly one root element");
 }
 
-test("the sidecar's values equal the exhibit's reads on the snapshot", () => {
+test("the sidecar's values equal the exhibit's reads on the snapshot", async () => {
   assert.ok(verifySnapshot(snap, calculate), "the synthetic snapshot verifies");
   for (const exhibit of [revenue, PREVIEW_EXHIBIT]) {
-    const { sidecar } = build(exhibit, "exhibit");
+    const { sidecar } = await build(exhibit, "exhibit");
     assert.equal(sidecar.inputHash, snap.inputHash);
     assert.equal(sidecar.outputHash, snap.outputHash);
     assert.deepEqual(
@@ -82,8 +82,8 @@ test("the sidecar's values equal the exhibit's reads on the snapshot", () => {
   }
 });
 
-test("the sidecar names the snapshot, the exhibit version and the renderer", () => {
-  const { sidecar } = build(revenue, "card");
+test("the sidecar names the snapshot, the exhibit version and the renderer", async () => {
+  const { sidecar } = await build(revenue, "card");
   assert.deepEqual(sidecar.identity, {
     ...identity,
     exhibitId: "network.annual-revenue",
@@ -95,10 +95,10 @@ test("the sidecar names the snapshot, the exhibit version and the renderer", () 
   assert.deepEqual(JSON.parse(JSON.stringify(sidecar)), sidecar);
 });
 
-test("every export variant is a well-formed 1600 x 900 SVG with the conclusion, metrics and identity", () => {
+test("every export variant is a well-formed 1600 x 900 SVG with the conclusion, metrics and identity", async () => {
   for (const exhibit of [revenue, PREVIEW_EXHIBIT]) {
     for (const variant of EXPORT_VARIANTS) {
-      const { svg, sidecar } = build(exhibit, variant);
+      const { svg, sidecar } = await build(exhibit, variant);
       const where = `${exhibit.exhibitId} ${variant}`;
       assertWellFormed(svg);
       assert.match(svg, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width="1600" height="900" viewBox="0 0 1600 900"/, where);
@@ -120,7 +120,7 @@ test("the PNG is drawn by Sharp from the SVG at 1600 x 900", async (t) => {
     t.skip(`sharp did not load in this environment: ${(err as Error).message}`);
     return;
   }
-  const { svg } = build(revenue, "exhibit");
+  const { svg } = await build(revenue, "exhibit");
   const png = await exhibitPng(svg);
   assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], "PNG signature");
   const meta = await sharp(png).metadata();

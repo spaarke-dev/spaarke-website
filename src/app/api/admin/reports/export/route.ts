@@ -74,7 +74,7 @@ export async function GET(request: Request) {
     throw err;
   }
 
-  const { svg, sidecar } = buildExhibitExport({
+  const { svg, sidecar } = await buildExhibitExport({
     exhibit,
     result: source.result,
     variant,

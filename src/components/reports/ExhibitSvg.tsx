@@ -1,5 +1,4 @@
 import { createElement, type ReactElement, type ReactNode } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 import type { ExhibitDef, ExhibitIdentity, Variant } from "@/lib/reports/types";
 import { readExhibit, RENDERER_VERSION, type ExhibitRead } from "./ExhibitView";
 import { PERIOD_LABELS, SERIES_COLORS, UNIT_LABELS } from "./format";
@@ -340,6 +339,8 @@ export function ExhibitSvg<R>({ exhibit, result, variant, identity }: ExhibitSvg
 }
 
 /** The standalone SVG document: XML declaration plus the rendered element. */
-export function renderExhibitSvg<R>(props: ExhibitSvgProps<R>): string {
+export async function renderExhibitSvg<R>(props: ExhibitSvgProps<R>): Promise<string> {
+  // Loaded on use: Next.js refuses a static react-dom/server import in an App Route (the export route).
+  const { renderToStaticMarkup } = await import("react-dom/server");
   return `<?xml version="1.0" encoding="UTF-8"?>\n${renderToStaticMarkup(createElement(ExhibitSvg<R>, props))}\n`;
 }
