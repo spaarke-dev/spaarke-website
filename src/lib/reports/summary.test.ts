@@ -12,7 +12,8 @@ const FIXTURES = { syntheticV5, syntheticV5Catalogue, syntheticV5Mix };
 
 test("summary.headlines is registered and is the summary report's exhibit", () => {
   assert.equal(exhibitById("summary.headlines"), summaryHeadlines);
-  assert.deepEqual(reportById("summary")?.exhibits, ["summary.headlines"]);
+  // The executive dashboard's exhibits first (task 101); the headline table last.
+  assert.deepEqual(reportById("summary")?.exhibits, ["summary.kpis", "summary.trajectory", "summary.network", "summary.unit-economics", "summary.operating-leverage", "summary.capital", "summary.headlines"]);
   assert.equal(summaryHeadlines.status, "approved");
 });
 
