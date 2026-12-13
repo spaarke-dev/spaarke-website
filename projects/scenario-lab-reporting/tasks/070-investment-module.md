@@ -1,7 +1,7 @@
 # Task 070: Investment module (staff-only)
 
 **Phase:** 7, R6 staff-only
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 032
 **Tags:** typescript, testing
