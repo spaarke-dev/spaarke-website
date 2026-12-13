@@ -1,7 +1,7 @@
 # Task 105: Print Analysis on the drill-down hierarchy
 
 **Phase:** 10, Executive summary and progressive drill-down
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 101, 102
 **Tags:** nextjs, react, typescript, testing

@@ -42,11 +42,11 @@
 | [080](080-approve-set-release.md) | Ralph approves the set and first release; UAT | 8 Release | 2 | 042, 052, 063 | not-started |
 | [081](081-production.md) | Production deployment and verification | 8 Release | 2 | 080 | not-started |
 | [100](100-contracts-for-the-summary-and-drill-down.md) | Contracts for the summary and drill-down | 10 Summary and drill-down | 3 | none | completed |
-| [101](101-r0-executive-dashboard.md) | R0 executive dashboard | 10 Summary and drill-down | 3 | 100 | not-started |
-| [102](102-supporting-data-tables.md) | Supporting data tables | 10 Summary and drill-down | 3 | 100 | not-started |
-| [103](103-analysis-data-and-assumptions-views.md) | Analysis, Data and Assumptions views | 10 Summary and drill-down | 3 | 100 | not-started |
-| [104](104-csv-and-xlsx-export-of-data-tables.md) | CSV and XLSX export of data tables | 10 Summary and drill-down | 3 | 100 | not-started |
-| [105](105-print-analysis-on-the-drill-down-hierarchy.md) | Print Analysis on the drill-down hierarchy | 10 Summary and drill-down | 3 | 101, 102 | not-started |
+| [101](101-r0-executive-dashboard.md) | R0 executive dashboard | 10 Summary and drill-down | 3 | 100 | completed |
+| [102](102-supporting-data-tables.md) | Supporting data tables | 10 Summary and drill-down | 3 | 100 | completed |
+| [103](103-analysis-data-and-assumptions-views.md) | Analysis, Data and Assumptions views | 10 Summary and drill-down | 3 | 100 | completed |
+| [104](104-csv-and-xlsx-export-of-data-tables.md) | CSV and XLSX export of data tables | 10 Summary and drill-down | 3 | 100 | completed |
+| [105](105-print-analysis-on-the-drill-down-hierarchy.md) | Print Analysis on the drill-down hierarchy | 10 Summary and drill-down | 3 | 101, 102 | completed |
 | [106](106-integration-docs-and-uat.md) | Integration, docs and UAT | 10 Summary and drill-down | 3 | 101-105 | not-started |
 | [107](107-verification.md) | Verification | 10 Summary and drill-down | 3 | 106 | not-started |
 | [090](090-project-wrap-up.md) | Project wrap-up | 9 Wrap-up | 2 | 081, 071, 064, 107 | not-started |
