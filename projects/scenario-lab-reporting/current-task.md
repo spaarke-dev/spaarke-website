@@ -16,6 +16,7 @@
 - Campaign `uat-bp03` ("UAT BP-03 (staff test, not for investors)") created in production, kind raise, **closed** so it takes no public access requests (they go to the newest open raise) and no one can sign in with a key. The staff preview `/admin/campaigns/uat-bp03/lab?edition=v5` on the preview shows the draft set.
 - Set `2026-12-13-draft` (unapproved) uploaded to `uat-bp03` only. inv-1 unchanged (served 2026-12-12).
 - Opened for investor-view UAT on Ralph's go-ahead (2026-12-13): Ralph (his spaarke.com contact) is a member, group UAT, with a code and personal link; set `2026-12-13-uat` (the draft's figures, marked approved, read only by `uat-bp03`; private file beside the draft) is current there. While open, public access requests on the live site go to `uat-bp03` (newest open raise) and "Email me a link" for Ralph opens the UAT workspace. **Close it (`closed: true`) when UAT ends.** This is not the task 080 approval.
+- reCAPTCHA removed on preview environment 318 only (2026-12-13, Ralph: "captcha blocks it"): RECAPTCHA_SECRET_KEY, RECAPTCHA_SITE_KEY, NEXT_PUBLIC_RECAPTCHA_SITE_KEY. Production keeps all three. The key does not list preview addresses.
 - After UAT: delete or keep `uat-bp03` closed.
 
 ## Owner gates
