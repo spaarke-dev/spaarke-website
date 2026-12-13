@@ -76,15 +76,25 @@ function Para({ text, x, top, size, width, color = INK, weight = 400, lineHeight
   return { el, bottom: top + size + step * (lines.length - 1) + size * 0.4 };
 }
 
+/** Text cut to fit a width at a font size, with an ellipsis. */
+function fit(text: string, size: number, width: number): string {
+  const max = Math.max(4, Math.floor(width / (size * 0.53)));
+  return text.length <= max ? text : `${text.slice(0, max - 3).trimEnd()}...`;
+}
+
 function Tile({ m, i, x, y, w, h, withPeriod }: { m: ExhibitRead["metrics"][number]; i: number; x: number; y: number; w: number; h: number; withPeriod: boolean }) {
   const dark = i === 0;
+  // Short tiles (many metrics in a column) use smaller type so nothing leaves the tile.
+  const small = h < 110;
+  const labelSize = small ? 15 : 18;
+  const valueSize = small ? Math.max(24, Math.min(36, h * 0.42)) : 44;
   return (
     <g>
       <rect x={x} y={y} width={w} height={h} rx={16} fill={dark ? INK : "#ffffff"} stroke={dark ? INK : LINE} strokeWidth={1} />
-      <text x={x + 24} y={y + 38} fontSize={18} fill={dark ? "#d6d6d6" : MID}>
-        {m.label}
+      <text x={x + 24} y={y + (small ? 24 : 38)} fontSize={labelSize} fill={dark ? "#d6d6d6" : MID}>
+        {fit(m.label, labelSize, w - 48)}
       </text>
-      <text x={x + 24} y={y + 90} fontSize={44} fontWeight={600} fill={dark ? "#ffffff" : INK}>
+      <text x={x + 24} y={small ? y + h - 14 : y + 90} fontSize={valueSize} fontWeight={600} fill={dark ? "#ffffff" : INK}>
         {m.text}
       </text>
       {withPeriod && (
@@ -113,10 +123,11 @@ function TileRow({ read, x, top, width, withPeriod }: { read: ExhibitRead; x: nu
   return { el, bottom: top + h };
 }
 
-/** Metric tiles stacked in a column. */
-function TileColumn({ read, x, top, width }: { read: ExhibitRead; x: number; top: number; width: number }) {
-  const h = 120;
-  const gap = 16;
+/** Metric tiles stacked in a column, sized to fit `height`. */
+function TileColumn({ read, x, top, width, height }: { read: ExhibitRead; x: number; top: number; width: number; height: number }) {
+  const n = Math.max(1, read.metrics.length);
+  const gap = n > 4 ? 10 : 16;
+  const h = Math.max(64, Math.min(120, (height - gap * (n - 1)) / n));
   const el = (
     <g>
       {read.metrics.map((m, i) => (
@@ -161,7 +172,8 @@ function Plot<R>({ exhibit, read, x, top, width, height, compact }: { exhibit: E
 /** The exhibit's table as text rows. Returns the y below it. */
 function Table({ read, x, top, width, size = 17 }: { read: ExhibitRead; x: number; top: number; width: number; size?: number }) {
   const rowH = size * 1.9;
-  const labelW = Math.min(420, width * 0.34);
+  // A one-value table (measure and value) gives the label most of the width.
+  const labelW = read.headers.length <= 2 ? width * 0.72 : Math.min(420, width * 0.34);
   const cols = Math.max(1, read.headers.length - 1);
   const colW = (width - labelW) / cols;
   const el = (
@@ -177,7 +189,7 @@ function Table({ read, x, top, width, size = 17 }: { read: ExhibitRead; x: numbe
         return (
           <g key={r.label}>
             <text x={x + 12} y={y + rowH * 0.66} fill={INK}>
-              {r.label}
+              {fit(r.label, size, labelW - 24)}
             </text>
             {r.cells.map((c, k) => (
               <text key={k} x={x + labelW + colW * (k + 1) - 12} y={y + rowH * 0.66} textAnchor="end" fill={INK}>
@@ -193,8 +205,8 @@ function Table({ read, x, top, width, size = 17 }: { read: ExhibitRead; x: numbe
   return { el, bottom: top + rowH * (read.rows.length + 1) };
 }
 
-function Qualifications({ items, x, top, width, size = 16 }: { items: string[]; x: number; top: number; width: number; size?: number }) {
-  if (!items.length) return { el: null, bottom: top };
+function Qualifications({ items, x, top, width, size = 16, limit = Infinity }: { items: string[]; x: number; top: number; width: number; size?: number; limit?: number }) {
+  if (!items.length || top + size * 3 > limit) return { el: null, bottom: top };
   let y = top;
   const parts: ReactElement[] = [
     <text key="h" x={x} y={y + size} fontSize={size} fontWeight={600} fill={INK}>
@@ -202,11 +214,13 @@ function Qualifications({ items, x, top, width, size = 16 }: { items: string[]; 
     </text>,
   ];
   y += size * 1.7;
-  items.forEach((q, i) => {
+  for (const [i, q] of items.entries()) {
     const p = Para({ text: `• ${q}`, x, top: y, size, width, color: MID, lineHeight: 1.35 });
+    // Stop before the footer; the sidecar and the detailed variant carry every qualification.
+    if (p.bottom > limit) break;
     parts.push(<g key={i}>{p.el}</g>);
     y = p.bottom + 4;
-  });
+  }
   return { el: <g>{parts}</g>, bottom: y };
 }
 
@@ -264,14 +278,18 @@ export function ExhibitSvg<R>({ exhibit, result, variant, identity }: ExhibitSvg
     const tableH = table.size * 1.9 * table.rows;
     const legendY = bodyTop + 12;
     const chartTop = legendY + 16;
+    // Below this height the nested plot scales its text down past reading size; the table carries the figures.
     const chartH = bodyBottom - tableH - 24 - chartTop;
-    const tbl = Table({ read, x: PAD, top: bodyBottom - tableH, width: left, size: table.size });
-    const tiles = TileColumn({ read, x: PAD + left + gap, top: bodyTop, width: side });
-    const quals = Qualifications({ items: exhibit.qualifications, x: PAD + left + gap, top: tiles.bottom + 28, width: side, size: 15 });
+    const showChart = chartH >= 220;
+    const tbl = Table({ read, x: PAD, top: chartH >= 220 ? bodyBottom - tableH : bodyTop, width: left, size: table.size });
+    // Tiles take what the column has, keeping room for at least the first qualification.
+    const qualsRoom = exhibit.qualifications.length ? 15 * 1.7 + wrapText(`• ${exhibit.qualifications[0]}`, 15, side).length * 15 * 1.35 + 40 : 0;
+    const tiles = TileColumn({ read, x: PAD + left + gap, top: bodyTop, width: side, height: bodyBottom - bodyTop - qualsRoom });
+    const quals = Qualifications({ items: exhibit.qualifications, x: PAD + left + gap, top: tiles.bottom + 28, width: side, size: 15, limit: bodyBottom });
     body = (
       <g>
-        {read.series.length > 1 && <Legend read={read} x={PAD} y={legendY} />}
-        <Plot exhibit={exhibit} read={read} x={PAD} top={chartTop} width={left} height={chartH} compact={false} />
+        {showChart && read.series.length > 1 && <Legend read={read} x={PAD} y={legendY} />}
+        {showChart && <Plot exhibit={exhibit} read={read} x={PAD} top={chartTop} width={left} height={chartH} compact={false} />}
         {tbl.el}
         {tiles.el}
         {quals.el}
@@ -282,7 +300,7 @@ export function ExhibitSvg<R>({ exhibit, result, variant, identity }: ExhibitSvg
     const tbl = Table({ read, x: PAD, top: tiles.bottom + 28, width: INNER, size: 17 });
     const head = Para({ text: "Methodology", x: PAD, top: tbl.bottom + 24, size: 17, width: INNER, weight: 600 });
     const method = Para({ text: exhibit.methodology, x: PAD, top: head.bottom, size: 16, width: INNER, color: MID, lineHeight: 1.35, maxLines: 4 });
-    const quals = Qualifications({ items: exhibit.qualifications, x: PAD, top: method.bottom + 16, width: INNER, size: 16 });
+    const quals = Qualifications({ items: exhibit.qualifications, x: PAD, top: method.bottom + 16, width: INNER, size: 16, limit: bodyBottom });
     body = (
       <g>
         {tiles.el}

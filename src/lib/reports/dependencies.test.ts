@@ -41,5 +41,7 @@ test("diffInputs returns changed, added and removed keys, sorted", () => {
 
 test("diffInputs feeds affectedBy", () => {
   const changed = diffInputs({ launches3: 1, unrelated: 1 }, { launches3: 2, unrelated: 1 });
-  assert.equal(affectedBy(changed).consumers.length, CONSUMERS.filter((c) => c.exhibitId === "network.annual-revenue").length);
+  const a = affectedBy(changed);
+  assert.ok(a.exhibits.includes("network.annual-revenue"));
+  assert.deepEqual(a.consumers, CONSUMERS.filter((c) => a.exhibits.includes(c.exhibitId)));
 });

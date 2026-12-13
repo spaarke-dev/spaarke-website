@@ -88,7 +88,7 @@ test("staging against a current release diffs the inputs and lists the affected 
   assert.ok(next.affected.exhibits.includes("network.annual-revenue"));
   assert.deepEqual(
     next.affected.consumers.map((c) => c.consumerId),
-    consumersFor("investor").filter((c) => c.exhibitId === "network.annual-revenue").map((c) => c.consumerId),
+    consumersFor("investor").filter((c) => next.affected.exhibits.includes(c.exhibitId)).map((c) => c.consumerId),
   );
   // Staging is read-only.
   assert.deepEqual(d.store.names(), before);

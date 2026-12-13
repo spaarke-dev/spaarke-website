@@ -84,6 +84,9 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
   const cx = (i: number) => px(L + band * (i + 0.5));
   const y = (v: number) => px(T + ((hi - v) / (hi - lo || 1)) * (H - T - B));
   const shownTicks = compact ? [t[0], t[t.length - 1]] : t;
+  // Period labels thin out when they would overlap (60 months): every k-th.
+  const longest = Math.max(1, ...periods.map((p) => p.length));
+  const labelEvery = Math.max(1, Math.ceil((longest * font * 0.6 + 8) / band));
 
   const bars = series.map((s, j) => ({ s, j })).filter(({ s }) => s.kind === "bar");
   const lines = series.map((s, j) => ({ s, j })).filter(({ s }) => s.kind !== "bar");
@@ -133,11 +136,13 @@ export function SvgPlot({ label, periods, series, unit, compact = false, placeme
           )}
         </g>
       ))}
-      {periods.map((p, i) => (
-        <text key={p} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={font} fill="#6b6b6b">
-          {p}
-        </text>
-      ))}
+      {periods.map((p, i) =>
+        i % labelEvery === 0 ? (
+          <text key={p} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={font} fill="#6b6b6b">
+            {p}
+          </text>
+        ) : null,
+      )}
       {bars.map(({ s, j }, k) =>
         s.values.map((v, i) => {
           if (!finite(v)) return null;

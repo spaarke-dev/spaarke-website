@@ -36,7 +36,7 @@
 | [061](061-dependency-index.md) | Dependency index | 6 Publication | 3 | 060 | completed |
 | [062](062-release-admin.md) | Propose, stage, approve and roll back (staff UI) | 6 Publication | 4 | 061 | completed |
 | [063](063-surfaces-on-release.md) | Investor surfaces read the release pointer | 6 Publication | 3 | 062 | completed |
-| [064](064-deck-exports.md) | Investor deck on released exports | 6 Publication | 3 | 063, 014 | not-started |
+| [064](064-deck-exports.md) | Investor deck on released exports | 6 Publication | 3 | 063, 014 | completed (unreleased draft) |
 | [070](070-investment-module.md) | Investment module (staff-only) | 7 R6 staff-only | 4 | 032 | completed |
 | [071](071-r6-staff.md) | R6 exhibits in the staff preview | 7 R6 staff-only | 3 | 070, 035 | not-started |
 | [080](080-approve-set-release.md) | Ralph approves the set and first release; UAT | 8 Release | 2 | 042, 052, 063 | not-started |

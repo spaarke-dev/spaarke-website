@@ -9,6 +9,7 @@
  * manifest (releases.ts) names consumers by these ids.
  */
 import { allExhibits } from "./registry";
+import { INVESTOR_REPORTS } from "./reports";
 import type { Audience, Variant } from "./types";
 
 export type Surface = "lab" | "our-pitch" | "plan" | "print" | "deck";
@@ -21,6 +22,20 @@ export type Consumer = {
   audience: Audience;
 };
 
+/** Exhibits the investor deck places, besides the revenue card (task 064 mapping, deck README). */
+const DECK_EXHIBITS = [
+  "member.fee-bridge",
+  "mso.unit-economics",
+  "mso.maturity",
+  "scale.launch-feasibility",
+  "mso.released-hours",
+  "scale.operating-leverage",
+  "finance.five-year-summary",
+  "capital.funding-summary",
+  "capital.monthly-cash",
+  "capital.tornado",
+] as const;
+
 export const CONSUMERS: readonly Consumer[] = [
   { consumerId: "lab.network-annual-revenue", surface: "lab", exhibitId: "network.annual-revenue", variant: "interactive", audience: "investor" },
   { consumerId: "our-pitch.network-annual-revenue", surface: "our-pitch", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
@@ -29,6 +44,13 @@ export const CONSUMERS: readonly Consumer[] = [
   { consumerId: "plan.network-annual-revenue", surface: "plan", exhibitId: "network.annual-revenue", variant: "detailed", audience: "investor-plan" },
   { consumerId: "print.network-annual-revenue", surface: "print", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
   { consumerId: "deck.network-annual-revenue", surface: "deck", exhibitId: "network.annual-revenue", variant: "card", audience: "investor" },
+  // The private investor deck's finance slides (task 064, decision M18): slide-sized exhibit exports.
+  ...DECK_EXHIBITS.map((exhibitId): Consumer => ({ consumerId: `deck.${exhibitId}`, surface: "deck", exhibitId, variant: "exhibit", audience: "investor" })),
+  // The lab's report screens (task 035) render every exhibit of the investor reports R0 to R5.
+  ...INVESTOR_REPORTS.filter((r) => r.audiences.includes("investor"))
+    .flatMap((r) => r.exhibits)
+    .filter((exhibitId) => exhibitId !== "network.annual-revenue")
+    .map((exhibitId): Consumer => ({ consumerId: `lab.${exhibitId}`, surface: "lab", exhibitId, variant: "interactive", audience: "investor" })),
 ];
 
 export type Affected = {

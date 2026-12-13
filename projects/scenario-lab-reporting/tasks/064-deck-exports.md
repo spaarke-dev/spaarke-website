@@ -1,7 +1,7 @@
 # Task 064: Investor deck on released exports
 
 **Phase:** 6, Publication
-**Status:** not-started
+**Status:** completed (unreleased draft built; release export awaits task 080)
 **Estimated:** 3 hours
 **Dependencies:** 063, 014
 **Tags:** content
