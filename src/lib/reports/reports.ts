@@ -92,7 +92,8 @@ export const INVESTOR_REPORTS: ReportDef[] = [
     title: "Enterprise & Investment Value",
     question: "What could the investment be worth?",
     description: "An illustrative valuation range and an ownership and proceeds bridge.",
-    exhibits: [],
+    // Staff-only exhibits (task 071), registered in staff-exhibits.ts, never in the shared registry.
+    exhibits: ["investment.valuation-matrix", "investment.ownership-proceeds"],
     evidence: [],
     methodology: "Enterprise value applies an analytical multiple range to operating EBITDA. Ownership and proceeds are simplified illustrations, not the terms of any instrument.",
     disclosures: ["Analytical illustration, not a valuation opinion or an offer of securities. Total loss is possible."],

@@ -4,6 +4,7 @@ import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
 import { REPORT_IDS } from "@/lib/scenario/catalog";
 import { allReports, exhibitById, reportById } from "./registry";
 import { INVESTOR_REPORTS, reportForModel } from "./reports";
+import { staffExhibitById } from "./staff-exhibits";
 
 test("every lab model is evidence in exactly one report", () => {
   for (const id of INVESTOR_VIEW_IDS) {
@@ -18,7 +19,8 @@ test("reports are registered, match the catalog's report ids and list registered
   assert.deepEqual(INVESTOR_REPORTS.map((r) => r.reportId), [...REPORT_IDS]);
   for (const r of INVESTOR_REPORTS) {
     assert.equal(reportById(r.reportId), r);
-    for (const e of r.exhibits) assert.ok(exhibitById(e), `${r.reportId}: ${e} registered`);
+    // R6 exhibits are staff-only and live in the staff registry, never the shared one (task 071).
+    for (const e of r.exhibits) assert.ok(r.reportId === "investment-value" ? staffExhibitById(e) && !exhibitById(e) : exhibitById(e), `${r.reportId}: ${e} registered`);
   }
   assert.equal(allReports().length, INVESTOR_REPORTS.length);
 });

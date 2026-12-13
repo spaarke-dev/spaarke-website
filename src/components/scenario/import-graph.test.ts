@@ -144,3 +144,34 @@ test("the staff-only investment module (R6) reaches no component, investor route
   assert.match('import { investment } from "@/lib/scenario/investment";', importsIt);
   assert.match('import { investment } from "./investment";', importsIt);
 });
+
+test("the R6 exhibits (staff registry) reach no component, investor route, client graph or shared registry (BP-03 task 071)", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
+    });
+  const r6 = readdirSync(join(src, "lib", "reports", "r6")).filter((n) => n.endsWith(".ts")).map((n) => `lib/reports/r6/${n}`);
+  const targets = ["lib/scenario/investment.ts", "lib/reports/staff-exhibits.ts", ...r6];
+  assert.ok(r6.includes("lib/reports/r6/valuation-matrix.ts") && r6.includes("lib/reports/r6/ownership-proceeds.ts"), r6.join("\n"));
+  // The staff page does reach them (so the walk would see a leak).
+  const staffPage = graph(join(src, "app", "admin", "reports", "preview", "page.tsx"));
+  for (const t of targets) assert.ok(staffPage.includes(t), `the staff preview reaches ${t}`);
+  // The shared registry, the lab's report screens, Our Pitch and the view context never do.
+  const shared = [
+    join(src, "lib", "reports", "registry.ts"),
+    join(src, "lib", "reports", "exhibits", "index.ts"),
+    join(src, "components", "reports", "ReportView.tsx"),
+    join(src, "lib", "engagement", "pitch.ts"),
+    join(src, "lib", "engagement", "pitch-source.ts"),
+    join(src, "lib", "engagement", "view-context.ts"),
+  ];
+  const isClient = (f: string) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(readFileSync(f, "utf8"));
+  const clients = [...walk(join(src, "components")), ...walk(join(src, "app"))].filter(isClient);
+  const investorRoutes = [...walk(join(src, "app", "investor")), ...walk(join(src, "app", "api", "investor")), ...walk(join(src, "app", "api", "engagement"))];
+  for (const f of [...shared, ...investorRoutes, ...clients]) {
+    const reached = graph(f).filter((g) => targets.includes(g));
+    assert.deepEqual(reached, [], `${relative(src, f)} reaches the R6 modules`);
+  }
+});
