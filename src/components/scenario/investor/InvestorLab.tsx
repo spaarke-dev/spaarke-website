@@ -111,7 +111,21 @@ export type InvestorLabProps = EditionProps & {
   reference?: InvestorReference;
   /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
   startGuided?: boolean;
+  /**
+   * The host's scenario menus (Presets, Save). When given, the lab's actions
+   * move into one row above the model menu, in Ralph's order (2026-12-13):
+   * Wizard, Presets, Save, Share, Reset, each the same width.
+   */
+  menus?: ReactNode;
+  /** The end of the action row: the host's save state. */
+  rowEnd?: ReactNode;
 };
+
+/** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
+export const LAB_ACTION =
+  "inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] sm:w-[6.5rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
+export const LAB_ACTION_OFF = "border-line-strong bg-white text-fg hover:border-black";
+export const LAB_ACTION_PRIMARY = "border-[#4060DC] bg-[#4060DC] text-white hover:border-[#3550c4] hover:bg-[#3550c4]";
 
 export function InvestorLab(props: InvestorLabProps) {
   const {
@@ -126,6 +140,8 @@ export function InvestorLab(props: InvestorLabProps) {
   initialPreset,
   reference,
   startGuided = false,
+  menus,
+  rowEnd,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -226,6 +242,44 @@ export function InvestorLab(props: InvestorLabProps) {
         />
       ) : (
       <>
+      {menus && !readOnly && (
+        <div role="toolbar" aria-label="Scenario actions" className="mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+          {ed.walkthrough && (
+            <button
+              type="button"
+              title="Build a scenario step by step, with each assumption explained"
+              onClick={() => setGuided(true)}
+              className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
+            >
+              Wizard
+            </button>
+          )}
+          {menus}
+          {onShareRequest && (
+            <button
+              type="button"
+              disabled={error !== ""}
+              title="Share this scenario with colleagues in your workspace"
+              onClick={() => onShareRequest(snapshot("investor", ed.version, a))}
+              className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
+            >
+              Share
+            </button>
+          )}
+          <button
+            type="button"
+            title="Put every assumption back to its starting value"
+            onClick={() => {
+              onChange({ ...baseline });
+              setPreset(null);
+            }}
+            className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
+          >
+            Reset
+          </button>
+          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:ml-auto">{rowEnd}</div>}
+        </div>
+      )}
       {current && (
         <ViewTitleMenu
           items={nav}
@@ -233,6 +287,9 @@ export function InvestorLab(props: InvestorLabProps) {
           onSelect={select}
           description={current.description}
           actions={
+            menus && !readOnly ? (
+              <StatusInfo status={status} />
+            ) : (
             <>
               {!readOnly && ed.walkthrough && (
                 <button
@@ -270,6 +327,7 @@ export function InvestorLab(props: InvestorLabProps) {
               )}
               <StatusInfo status={status} />
             </>
+            )
           }
         />
       )}
