@@ -10,6 +10,14 @@
 | **Running** | Nothing |
 | **Next action** | Owner gates only: answer the open questions in `notes/set-review.md`, approve the 025 upload, then 080 approval and UAT, 081 production, then 090 wrap-up. |
 
+## UAT setup (2026-12-13)
+
+- Test server: the preview of draft PR 318 (`feat/report-library-foundations`). It uses production storage and tables.
+- Campaign `uat-bp03` ("UAT BP-03 (staff test, not for investors)") created in production, kind raise, **closed** so it takes no public access requests (they go to the newest open raise) and no one can sign in with a key. The staff preview `/admin/campaigns/uat-bp03/lab?edition=v5` on the preview shows the draft set.
+- Set `2026-12-13-draft` (unapproved) uploaded to `uat-bp03` only. inv-1 unchanged (served 2026-12-12).
+- Investor-view UAT needs the campaign open, Ralph as a member, and an approved UAT copy of the set under a new version; opening it routes public access requests to it while open. Ask Ralph before opening.
+- After UAT: delete or keep `uat-bp03` closed.
+
 ## Owner gates
 
 - PR 316 (lab layout) merged to main 2026-12-13 (fd9972f) with the owner's go-ahead; this branch merges cleanly on top.
