@@ -1,7 +1,7 @@
 # Task 014: Static exhibit export (SVG, PNG, JSON)
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 003, 006, 010
 **Tags:** api, nextjs

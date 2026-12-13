@@ -34,13 +34,7 @@ const px = (v: number) => Math.round(v * 100) / 100;
 
 const finite = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
-export function SvgChart({
-  label,
-  periods,
-  series,
-  unit,
-  compact = false,
-}: {
+export type SvgChartProps = {
   /** The accessible name: what the chart shows. */
   label: string;
   periods: string[];
@@ -49,7 +43,17 @@ export function SvgChart({
   unit: Unit;
   /** Card size: shorter, fewer ticks, no legend. */
   compact?: boolean;
-}) {
+};
+
+/** Where a plot sits inside a standalone SVG (exports): its box in the parent's coordinates. */
+export type PlotPlacement = { x: number; y: number; width: number; height: number; preserveAspectRatio?: string };
+
+/**
+ * The chart itself: one `<svg>` element with no HTML around it. `SvgChart`
+ * puts it in a figure with a legend; the static export (`ExhibitSvg`) nests it
+ * in a slide-sized SVG at `placement`.
+ */
+export function SvgPlot({ label, periods, series, unit, compact = false, placement }: SvgChartProps & { placement?: PlotPlacement }) {
   const W = compact ? 360 : 720;
   const H = compact ? 140 : 280;
   const L = compact ? 44 : 60;
@@ -88,6 +92,80 @@ export function SvgChart({
   };
 
   return (
+    <svg
+      {...(placement ?? {})}
+      viewBox={`0 0 ${W} ${H}`}
+      role="img"
+      aria-label={`${label}. The data table gives exact values.`}
+      className="block h-auto w-full"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {shownTicks.map((v) => (
+        <g key={v}>
+          <line
+            x1={L}
+            x2={W - R}
+            y1={y(v)}
+            y2={y(v)}
+            stroke={v === 0 && lo < 0 ? "rgba(10,10,10,0.45)" : "rgba(10,10,10,0.08)"}
+            strokeWidth={1}
+          />
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={font} fill="#6b6b6b">
+            {axisUnit(unit, v)}
+          </text>
+        </g>
+      ))}
+      {periods.map((p, i) => (
+        <text key={p} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={font} fill="#6b6b6b">
+          {p}
+        </text>
+      ))}
+      {bars.map(({ s, j }, k) =>
+        s.values.map((v, i) => {
+          if (!finite(v)) return null;
+          const x0 = px(cx(i) - (barW * bars.length) / 2 + barW * k);
+          const top = Math.min(y(v), y(0));
+          return (
+            <rect
+              key={`${s.label}-${i}`}
+              x={x0}
+              y={top}
+              width={px(Math.max(1, barW - 2))}
+              height={px(Math.abs(y(v) - y(0)))}
+              rx={2}
+              fill={SERIES_COLORS[j % SERIES_COLORS.length]}
+            />
+          );
+        }),
+      )}
+      {lines.map(({ s, j }) => (
+        <g key={s.label}>
+          {segments(s.values).map((pts, k) => (
+            <polyline
+              key={k}
+              points={pts.join(" ")}
+              fill="none"
+              stroke={SERIES_COLORS[j % SERIES_COLORS.length]}
+              strokeWidth={2}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            />
+          ))}
+          {!compact &&
+            s.values.map((v, i) =>
+              finite(v) ? (
+                <circle key={i} cx={cx(i)} cy={y(v)} r={4} fill={SERIES_COLORS[j % SERIES_COLORS.length]} stroke="#fff" strokeWidth={2} />
+              ) : null,
+            )}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** The chart in a figure, with a legend when it shows two or more series. */
+export function SvgChart({ label, periods, series, unit, compact = false }: SvgChartProps) {
+  return (
     <figure className="m-0">
       {!compact && series.length > 1 && (
         <ul className="text-fg-mid mb-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px]" aria-hidden="true">
@@ -102,73 +180,7 @@ export function SvgChart({
           ))}
         </ul>
       )}
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
-        aria-label={`${label}. The data table gives exact values.`}
-        className="block h-auto w-full"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        {shownTicks.map((v) => (
-          <g key={v}>
-            <line
-              x1={L}
-              x2={W - R}
-              y1={y(v)}
-              y2={y(v)}
-              stroke={v === 0 && lo < 0 ? "rgba(10,10,10,0.45)" : "rgba(10,10,10,0.08)"}
-              strokeWidth={1}
-            />
-            <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={font} fill="#6b6b6b">
-              {axisUnit(unit, v)}
-            </text>
-          </g>
-        ))}
-        {periods.map((p, i) => (
-          <text key={p} x={cx(i)} y={H - 8} textAnchor="middle" fontSize={font} fill="#6b6b6b">
-            {p}
-          </text>
-        ))}
-        {bars.map(({ s, j }, k) =>
-          s.values.map((v, i) => {
-            if (!finite(v)) return null;
-            const x0 = px(cx(i) - (barW * bars.length) / 2 + barW * k);
-            const top = Math.min(y(v), y(0));
-            return (
-              <rect
-                key={`${s.label}-${i}`}
-                x={x0}
-                y={top}
-                width={px(Math.max(1, barW - 2))}
-                height={px(Math.abs(y(v) - y(0)))}
-                rx={2}
-                fill={SERIES_COLORS[j % SERIES_COLORS.length]}
-              />
-            );
-          }),
-        )}
-        {lines.map(({ s, j }) => (
-          <g key={s.label}>
-            {segments(s.values).map((pts, k) => (
-              <polyline
-                key={k}
-                points={pts.join(" ")}
-                fill="none"
-                stroke={SERIES_COLORS[j % SERIES_COLORS.length]}
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
-            ))}
-            {!compact &&
-              s.values.map((v, i) =>
-                finite(v) ? (
-                  <circle key={i} cx={cx(i)} cy={y(v)} r={4} fill={SERIES_COLORS[j % SERIES_COLORS.length]} stroke="#fff" strokeWidth={2} />
-                ) : null,
-              )}
-          </g>
-        ))}
-      </svg>
+      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} />
     </figure>
   );
 }
