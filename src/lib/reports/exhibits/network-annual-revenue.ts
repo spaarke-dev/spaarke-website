@@ -8,11 +8,21 @@
  * produced and states a decline as plainly as growth.
  */
 import { millions, num } from "@/components/scenario/format";
-import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
-import { INVESTOR_METRICS } from "../metrics";
-import type { ExhibitDef } from "../types";
+import type { MetricDef, ExhibitDef } from "../types";
 
-type R = InvestorV5Outputs;
+/**
+ * What the exhibit reads: the five annual network rows. The investor-v5
+ * result has this shape, and the Business Plan supplies it from its own
+ * statements and operating months (`src/lib/plan/exhibit-sources.ts`), so the
+ * lab and the plan render one definition.
+ */
+export type NetworkAnnualSource = {
+  network: { annual: readonly { revenue: number; live: number; launches: number }[] };
+};
+type R = NetworkAnnualSource;
+
+const revenue5: MetricDef<R> = { metricId: "revenue5", label: "Year 5 recognized revenue", unit: "usd", period: "year", read: (r) => r.network.annual[4].revenue, format: millions };
+const firms5: MetricDef<R> = { metricId: "firms5", label: "Year 5 operating Firm-MSOs", unit: "count", period: "year", read: (r) => r.network.annual[4].live, format: num };
 
 const YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5"];
 
@@ -35,7 +45,7 @@ export const networkAnnualRevenue: ExhibitDef<R> = {
   title: "Network and revenue growth",
   question: "How fast does the network grow, and what revenue does it earn?",
   conclusion,
-  metrics: [INVESTOR_METRICS.revenue5, INVESTOR_METRICS.firms5],
+  metrics: [revenue5, firms5],
   periods: YEARS,
   series: [
     { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },

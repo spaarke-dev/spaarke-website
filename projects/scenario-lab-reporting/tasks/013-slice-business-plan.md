@@ -1,7 +1,7 @@
 # Task 013: Slice on the Business Plan: detailed variant
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** in-progress (plan source and parity done; detailed-variant rendering waits for 006)
 **Estimated:** 3 hours
 **Dependencies:** 006, 010
 **Tags:** typescript, testing
