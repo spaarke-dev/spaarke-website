@@ -30,6 +30,7 @@ import { Walkthrough } from "./Walkthrough";
 import { walkthroughV5 } from "./walkthrough-steps-v5";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
 import { allInvestorFieldsV5, investorViewsV5 } from "./views-v5";
+import type { LabRelease } from "@/lib/reports/release-identity";
 
 /**
  * The investor scenario lab, a controlled component (contract C4), in two
@@ -125,6 +126,8 @@ export type InvestorLabProps = EditionProps & {
    * report's evidence, chosen through `views`.
    */
   beforeViews?: ReactNode;
+  /** v5: the investor release (task 063). Its pinned exhibits print the release's identity while the inputs are the released snapshot's. */
+  released?: LabRelease;
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
@@ -149,6 +152,7 @@ export function InvestorLab(props: InvestorLabProps) {
   menus,
   rowEnd,
   beforeViews,
+  released,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -205,7 +209,7 @@ export function InvestorLab(props: InvestorLabProps) {
   const phased = a.activationRamp > 1;
   const results = (id: string) =>
     props.edition === "v5" ? (
-      <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} />
+      <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} released={released} />
     ) : (
       <InvestorResults view={id as InvestorViewId} a={props.value} reference={reference} />
     );

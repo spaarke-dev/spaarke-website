@@ -9,7 +9,9 @@ import type { NetworkAnnualSource } from "@/lib/reports/exhibits/network-annual-
  * computed by the Scenario Lab's own engine from the set the lab shows the
  * participant, so the tiles, the chart and the lab always agree. No figure is
  * stored here or anywhere in this repository; without a set there is nothing
- * to show. Task 063 moves this onto the investor release pointer.
+ * to show. Once an investor release is published, Our Pitch reads the
+ * released snapshot through `releasedPlanResult` instead (task 063); this
+ * served-set reader is the path before the first release.
  *
  * `network.annual-revenue` reads only the five annual network rows, which
  * both the investor-v4 and investor-v5 engines produce, so it renders on
@@ -25,7 +27,22 @@ export type PlanResult = {
   resultFor: <R>(exhibit: ExhibitDef<R>) => R | null;
 };
 
-type ServedSet = AssumptionSet<InvestorInputs> | AssumptionSet<InvestorV5Inputs>;
+/**
+ * The same reader over a released, verified engine result (task 063): the
+ * result `releasedResult` (reports/released.ts) returns, never recalculated
+ * here. `status` is the reconciliation status of the set the snapshot came
+ * from; the caller passes "unreconciled" when it cannot tell.
+ */
+export function releasedPlanResult(result: ReturnType<typeof calculateV5>, status: SetStatus): PlanResult {
+  const network: NetworkAnnualSource = { network: { annual: result.network.annual.slice(0, 5) } };
+  const resultFor = <R,>(exhibit: ExhibitDef<R>): R | null => {
+    if (exhibit.exhibitId === NETWORK_ANNUAL_REVENUE) return network as R;
+    return exhibit.engine === "investor-v5" ? (result as R) : null;
+  };
+  return { status, resultFor };
+}
+
+type ServedSet =AssumptionSet<InvestorInputs> | AssumptionSet<InvestorV5Inputs>;
 
 export function planResult(set: ServedSet | null | undefined): PlanResult | null {
   if (!set) return null;
