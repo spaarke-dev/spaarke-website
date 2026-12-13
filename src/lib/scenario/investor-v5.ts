@@ -239,11 +239,30 @@ export function capacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
   return { n, steps, cost, revenue, gross, contribution: gross - cost, share: revenue ? (cost / revenue) * 100 : null };
 }
 
-/** The expected acquisition funnel at the v5 contracted fee. Spend is an allocation of central cost, not an added charge. */
+/**
+ * The expected acquisition funnel at the v5 contracted fee. Spend is an
+ * allocation of central cost, not an added charge. `launchFeasibility`
+ * (task 022) sets the planned launches in each year, after the launch delay,
+ * against the members the funnel is expected to sign in a year (fractional);
+ * a year with more launches than expected signings is a shortfall. It is a
+ * check only and never changes the launches.
+ */
 export function acquisition(a: InvestorV5Inputs) {
   const designed = (a.qualified * a.designRate) / 100;
   const signed = (designed * a.signRate) / 100;
-  return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a) };
+  return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a), launchFeasibility: launchFeasibility(a, signed) };
+}
+
+export type LaunchFeasibilityYear = { year: number; planned: number; expectedSigned: number; shortfall: boolean };
+
+/** Planned launches by year (launch month after the delay; later than month 60 is outside the horizon) against expected signings. */
+export function launchFeasibility(a: InvestorV5Inputs, expectedSigned = (((a.qualified * a.designRate) / 100) * a.signRate) / 100) {
+  const months = launchSchedule(a);
+  const years: LaunchFeasibilityYear[] = Array.from({ length: 5 }, (_, i) => {
+    const planned = months.filter((m) => m > 12 * i && m <= 12 * i + 12).length;
+    return { year: i + 1, planned, expectedSigned, shortfall: planned > expectedSigned };
+  });
+  return { years, beyondHorizon: months.filter((m) => m > HORIZON).length, anyShortfall: years.some((y) => y.shortfall) };
 }
 
 export const central = (a: InvestorV5Inputs) => v4Central(kept(a));
@@ -289,6 +308,17 @@ function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, coho
   return toTermsFromInvestor(x);
 }
 
+/**
+ * Task 022: attrition as a per-cohort exit month on the kernel's stop month,
+ * the simplest form the kernel supports. Each cohort stays live for
+ * `exitAfterMonths` months from its launch month, then exits; its fees and
+ * delivery cost stop, and earned revenue already billed is still collected.
+ * 0 (the default) means no exits, as in 05.02. An annual attrition rate
+ * would need fractional cohorts, which the kernel does not run.
+ */
+export const stopMonthFor = (a: Pick<InvestorV5Inputs, "exitAfterMonths">, launchMonth: number): number | null =>
+  a.exitAfterMonths > 0 ? launchMonth + a.exitAfterMonths - 1 : null;
+
 export function network(a: InvestorV5Inputs, options: NetworkOptions = {}) {
   validate(a);
   const terms = toTermsFromInvestor(a);
@@ -304,7 +334,7 @@ export function network(a: InvestorV5Inputs, options: NetworkOptions = {}) {
     return {
       cohort,
       launchMonth,
-      stopMonth: null,
+      stopMonth: stopMonthFor(a, launchMonth),
       activationRamp: a.activationRamp,
       collectionLag: a.collectionLag,
       fee: own ? feeProvider(own) : fee,

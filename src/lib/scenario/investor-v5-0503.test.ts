@@ -13,7 +13,7 @@ import { convertedFromV4Fixture, syntheticV5, syntheticV5Catalogue } from "./com
 import { V5_0503_DEFAULTS, V5_0503_KEYS, type InvestorV5Inputs } from "./commercial/types";
 import { ENGINE_RELEASES } from "./versions";
 import { parseAssumptionSet } from "./assumption-sets";
-import { calculate, migrate, network, upgradeTo0503 } from "./investor-v5";
+import { acquisition, calculate, launchFeasibility, migrate, network, stopMonthFor, upgradeTo0503 } from "./investor-v5";
 
 const near = (x: number, y: number, tol = 1e-6) => Math.abs(x - y) <= tol;
 
@@ -157,4 +157,53 @@ test("target VCP: a price change leaves every cost output unchanged", () => {
 
 test("target VCP: a target below the other components is refused, never a negative base", () => {
   assert.throws(() => calculate({ ...syntheticV5Catalogue, targetVcpMode: 1, targetVcp: -96 }), /target VCP is below the quote's other components/);
+});
+
+// ---------------------------------------------------------------------------
+// Task 022: attrition and funnel feasibility
+// ---------------------------------------------------------------------------
+
+const ONE_LAUNCH = { launches1: 1, launches2: 0, launches3: 0, launches4: 0, launches5: 0, launchDelay: 0 };
+
+test("attrition: a cohort exits after its months live; fees and cost stop, billed revenue is still collected", () => {
+  const a: InvestorV5Inputs = { ...syntheticV5, ...ONE_LAUNCH, collectionLag: 2, exitAfterMonths: 6 };
+  // One launch in Year 1 lands in month 12; six months live is months 12 to 17.
+  assert.equal(stopMonthFor(a, 12), 17);
+  assert.equal(stopMonthFor({ exitAfterMonths: 0 }, 12), null, "0 means no exits");
+  const rows = network(a).rows;
+  assert.deepEqual(rows.map((r) => r.live).slice(10, 19), [0, 1, 1, 1, 1, 1, 1, 0, 0]);
+  assert.ok(rows[16].revenue > 0 && rows[17].revenue === 0 && rows[17].delivery === 0, "no fee or cost after the exit");
+  assert.ok(near(rows[18].collected, rows[16].revenue), "the last earned month is collected after the lag");
+  const total = (x: InvestorV5Inputs) => network(x).rows.reduce((t, r) => t + r.revenue, 0);
+  assert.ok(total(a) < total({ ...a, exitAfterMonths: 0 }), "attrition lowers revenue");
+});
+
+test("attrition: zero equals 05.02, and exits past month 60 change nothing", () => {
+  assert.deepEqual(network({ ...syntheticV5, exitAfterMonths: 0 }), network(syntheticV5));
+  const late = { ...syntheticV5, ...ONE_LAUNCH, launches5: 0 };
+  assert.deepEqual(network({ ...late, exitAfterMonths: 60 }).rows.map((r) => r.revenue), network(late).rows.map((r) => r.revenue));
+  assert.throws(() => network({ ...syntheticV5, exitAfterMonths: 61 }), /Months before exit/);
+  assert.throws(() => network({ ...syntheticV5, exitAfterMonths: 2.5 }), /exitAfterMonths must be a whole number/);
+});
+
+test("funnel feasibility: planned launches by year against expected signings, flagged on a short funnel", () => {
+  const a: InvestorV5Inputs = { ...syntheticV5, launches1: 2, launches2: 3, launches3: 0, launches4: 0, launches5: 0, launchDelay: 0, qualified: 10, designRate: 50, signRate: 50 };
+  // 10 × 50% × 50% = 2.5 expected signings a year.
+  const f = acquisition(a).launchFeasibility;
+  assert.deepEqual(f.years.map((y) => y.planned), [2, 3, 0, 0, 0]);
+  assert.ok(f.years.every((y) => near(y.expectedSigned, 2.5)));
+  assert.deepEqual(f.years.map((y) => y.shortfall), [false, true, false, false, false]);
+  assert.equal(f.anyShortfall, true);
+  assert.equal(f.beyondHorizon, 0);
+});
+
+test("funnel feasibility: delayed launches cross years, and the check never changes launches", () => {
+  const a: InvestorV5Inputs = { ...syntheticV5, launches1: 2, launches2: 0, launches3: 0, launches4: 0, launches5: 1, launchDelay: 3 };
+  // Year 1 launches fall in months 6 and 12; three months later they are months 9 and 15. Year 5's lands in month 63.
+  const f = launchFeasibility(a);
+  assert.deepEqual(f.years.map((y) => y.planned), [1, 1, 0, 0, 0]);
+  assert.equal(f.beyondHorizon, 1);
+  const short = { ...a, qualified: 0 };
+  assert.equal(launchFeasibility(short).anyShortfall, true);
+  assert.deepEqual(network(short).rows.map((r) => r.launches), network(a).rows.map((r) => r.launches));
 });
