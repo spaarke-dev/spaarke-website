@@ -23,7 +23,7 @@ export type Consumer = {
 };
 
 /** Exhibits the investor deck places, besides the revenue card (task 064 mapping, deck README). */
-const DECK_EXHIBITS = [
+export const DECK_EXHIBITS = [
   "member.fee-bridge",
   "mso.unit-economics",
   "mso.maturity",
