@@ -35,6 +35,8 @@ export type MetricDef<R> = {
   format: (n: number) => string;
   /** Marks analytical figures that are never revenue (VCP, Capability Dividend). */
   analysis?: boolean;
+  /** Shown when `read` returns null, for example "Not meaningful"; renderers default to N/A. */
+  empty?: string;
 };
 
 /** One chart series: values by period, in display order. */

@@ -1,7 +1,7 @@
 # Task 031: Exhibits for Member Value and Firm-MSO Profitability
 
 **Phase:** 3, Investor reports
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 030, 024
 **Tags:** typescript, testing

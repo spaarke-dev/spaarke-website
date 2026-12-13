@@ -61,7 +61,7 @@ export function exhibitSidecar<R>({ exhibit, result, variant, identity, inputHas
     metrics: exhibit.metrics.map((m) => {
       const v = m.read(result);
       const value = v !== null && Number.isFinite(v) ? v : null;
-      return { metricId: m.metricId, label: m.label, unit: m.unit, period: m.period, value, formatted: value === null ? NOT_AVAILABLE : m.format(value) };
+      return { metricId: m.metricId, label: m.label, unit: m.unit, period: m.period, value, formatted: value === null ? (m.empty ?? NOT_AVAILABLE) : m.format(value) };
     }),
     series: exhibit.series.map((s) => ({ seriesId: s.seriesId, label: s.label, unit: s.unit, values: s.values(result).map((v) => (v !== null && Number.isFinite(v) ? v : null)) })),
     periods: [...exhibit.periods],

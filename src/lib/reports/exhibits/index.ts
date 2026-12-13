@@ -4,6 +4,12 @@
  */
 import type { ExhibitDef } from "../types";
 import { networkAnnualRevenue } from "./network-annual-revenue";
+import { memberFeeBridge } from "./member-fee-bridge";
+import { memberValueCapture } from "./member-value-capture";
+import { memberFiveYearAlternatives } from "./member-alternatives";
+import { msoUnitEconomics } from "./mso-unit-economics";
+import { msoMaturity } from "./mso-maturity";
+import { msoReleasedHours } from "./mso-released-hours";
 import { scaleOperatingLeverage } from "./scale-operating-leverage";
 import { scaleLaunchFeasibility } from "./scale-launch-feasibility";
 import { financeFiveYearSummary } from "./finance-five-year-summary";
@@ -15,6 +21,13 @@ import { capitalTornado } from "./capital-tornado";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   networkAnnualRevenue,
+  // R1 Member Value and R2 Firm-MSO Profitability (task 031)
+  memberFeeBridge,
+  memberValueCapture,
+  memberFiveYearAlternatives,
+  msoUnitEconomics,
+  msoMaturity,
+  msoReleasedHours,
   // R3 to R5 (task 032)
   scaleOperatingLeverage,
   scaleLaunchFeasibility,
