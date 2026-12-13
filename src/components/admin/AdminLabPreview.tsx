@@ -82,6 +82,7 @@ export function AdminLabPreviewV5({
       presets={presets}
       initialPreset={opening?.id}
       reference={reference}
+      audience="staff"
     />
   );
   if (!deck) return lab;

@@ -674,6 +674,9 @@ export function InvestorLabWorkspace({
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}
         printAnalysis={edition === "v5" ? { onPrint: (mode, scenario) => void printAnalysis(mode, scenario), busy: printing } : undefined}
+        // The Scenario Builder (task 111) saves its draft per program, so a reload resumes it.
+        builderProgram={edition === "v5" ? engagementName : undefined}
+        scenarioLabel={edition === "v5" ? scenarioLabel : undefined}
         status={status}
         disclosure={disclosure}
         presetPills={false}

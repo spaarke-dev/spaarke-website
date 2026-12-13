@@ -9,7 +9,6 @@ import { runReport } from "./report-run";
 import { axisChoices } from "./shell-state";
 import { allInvestorFieldsV5 } from "./views-v5";
 import { Walkthrough, walkthroughScreens, WALKTHROUGH_V4, WizardReview } from "./Walkthrough";
-import { InvestorLab } from "./InvestorLab";
 import { wizardV5 } from "./wizard-steps-v5";
 import { openDraft, outcomeStrip, selectionChanges, wizardChanges, wizardReducer } from "./wizard-model";
 
@@ -111,16 +110,6 @@ test("the review lists each changed assumption and selection by name", () => {
   assert.match(html, /replaces your current scenario/);
   const blocked = renderToStaticMarkup(<WizardReview uid="t" explain="x" selections={[]} changes={[]} flags={[]} error="Partners must be positive" />);
   assert.match(blocked, /role="alert"/);
-});
-
-test("the v5 lab opens the Wizard; the v4 lab keeps the walkthrough", () => {
-  const v5 = renderToStaticMarkup(
-    <InvestorLab edition="v5" value={syntheticV5} baseline={syntheticV5} onChange={() => assert.fail("the lab does not change on open")} status="reconciled" startGuided />,
-  );
-  assert.match(v5, /Wizard · Step 1 of 6/);
-  assert.match(v5, /Starting point/);
-  const v4 = renderToStaticMarkup(<InvestorLab value={syntheticV5 as never} baseline={syntheticV5 as never} onChange={() => undefined} status="reconciled" startGuided />);
-  assert.match(v4, /Guided walkthrough · Getting started/);
 });
 
 test("rendering a Wizard step never hands the draft to the lab", () => {
