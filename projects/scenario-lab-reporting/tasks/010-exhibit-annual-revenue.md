@@ -1,7 +1,7 @@
 # Task 010: Exhibit network.annual-revenue
 
 **Phase:** 1, Vertical slice
-**Status:** not-started
+**Status:** completed
 **Estimated:** 2 hours
 **Dependencies:** 001, 002
 **Tags:** typescript, testing

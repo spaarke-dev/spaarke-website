@@ -7,6 +7,7 @@
  */
 import type { ExhibitDef, MetricDef, ReportDef } from "./types";
 import { INVESTOR_METRICS } from "./metrics";
+import { BUILT_IN_EXHIBITS } from "./exhibits";
 
 // Exhibits are generic over their engine's result type; the registry stores
 // them type-erased and callers narrow by `engine`.
@@ -58,10 +59,16 @@ export const allExhibits = (): readonly AnyExhibit[] => exhibits;
 const metricIndex = new Map<string, AnyMetric>(Object.values(INVESTOR_METRICS).map((m) => [m.metricId, m]));
 export const metricById = (id: string): AnyMetric | null => metricIndex.get(id) ?? null;
 
-/** Test hook: clears registrations made by a test. Not for application code. */
+function loadBuiltIns(): void {
+  for (const e of BUILT_IN_EXHIBITS) registerExhibit(e);
+}
+loadBuiltIns();
+
+/** Test hook: drops registrations made by a test and restores the built-ins. Not for application code. */
 export function _resetForTests(): void {
   exhibits.length = 0;
   reports.length = 0;
   exhibitIndex.clear();
   reportIndex.clear();
+  loadBuiltIns();
 }
