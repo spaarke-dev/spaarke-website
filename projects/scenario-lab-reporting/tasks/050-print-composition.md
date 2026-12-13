@@ -1,7 +1,7 @@
 # Task 050: Print Analysis composition and modes
 
 **Phase:** 5, Print Analysis
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 035
 **Tags:** react, css
@@ -28,8 +28,8 @@ Design print section; T9.
 
 ## Acceptance Criteria
 
-- [ ] Three modes print to PDF
-- [ ] No diligence-class material for investors
+- [x] Three modes print to PDF
+- [x] No diligence-class material for investors
 
 ## Notes
 

@@ -66,6 +66,12 @@
     break-before: page;
     padding: 0;
     border-top: 0 !important;
+    /* Slide scale: one exhibit, its tiles, chart, table and qualifications on one landscape sheet. */
+    zoom: 0.62;
+  }
+  /* The page margin carries the identity line on every sheet; the in-flow copy is for the screen. */
+  #print-analysis .print-page > .print-identity {
+    display: none;
   }
   #print-analysis .print-page:first-of-type {
     break-before: auto;
@@ -76,8 +82,15 @@
   }
   /* A slide-sized chart: the chart, its tiles and its table share a sheet where they fit. */
   #print-analysis [data-print-variant="exhibit"] svg {
-    max-height: 3.4in;
+    max-height: 3.5in;
     width: 100%;
+  }
+  /* Metric tiles in rows of four on paper, whatever the screen breakpoint. */
+  #print-analysis [data-exhibit] > div > dl.grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #print-analysis [data-exhibit] > div > dl.grid > div {
+    padding: 8px 12px;
   }
   #print-analysis th,
   #print-analysis td {

@@ -188,8 +188,9 @@ function Methodology({ entries }: { entries: PrintEntry[] }) {
   return (
     <div className="grid gap-5">
       {printedReports(entries).map((r) => (
-        <section key={r.reportId} className="keep" aria-labelledby={`pa-m-${r.reportId}`}>
-          <h3 id={`pa-m-${r.reportId}`} className="text-[16px] font-semibold">
+        // Not a landmark: its title repeats the report page's own heading.
+        <div key={r.reportId} className="keep" data-methodology={r.reportId}>
+          <h3 className="text-[16px] font-semibold">
             {r.title}
           </h3>
           <p className="text-fg-mid mt-1 text-[14px] leading-relaxed">{r.methodology}</p>
@@ -200,7 +201,7 @@ function Methodology({ entries }: { entries: PrintEntry[] }) {
               ))}
             </ul>
           )}
-        </section>
+        </div>
       ))}
     </div>
   );
