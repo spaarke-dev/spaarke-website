@@ -94,9 +94,19 @@ const ROWS: Row[] = [
   ["reimbursables", "Annual reimbursables", "Costs passed through to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["credits", "Annual credits", "Credits granted to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["feeEscalation", "Annual contractual escalation", "The yearly change applied to committed fees under the contract.", "rate", PCT, "profile", QUOTE, 2],
+  ["targetVcpMode", "Catalog base fee from a target VCP", "Whether a catalog quote's base fee is set from the target VCP (1) or entered directly as a quote (0).", "choice", "code", "profile", QUOTE, 2],
+  ["targetVcp", "Target VCP", "The target price position of a catalog quote against the comparable baseline; it sets the base fee when the target VCP is used (analysis, never revenue).", "rate", PCT, "scenario", QUOTE, 2],
 
   // Member alternatives (profile)
   ["avoidedInvestment", "Capability Dividend: avoided annual investment", "What the firm no longer has to invest each year to build the capability itself (analysis, never revenue).", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["buildUpfront", "Internal build: upfront cost", "The one-time cost for the firm to build the capability itself; zero means not entered.", "money", K_ONCE, "profile", ALTERNATIVES, "advanced"],
+  ["buildIncremental", "Internal build: annual running cost", "The added annual cost of running a capability the firm built itself; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["transitionCost", "Transition cost to the MLO", "The member's one-time cost of moving the work to the MLO; zero means not entered.", "money", K_ONCE, "profile", ALTERNATIVES, "advanced"],
+  ["newServiceRevenue", "New service revenue", "Annual revenue from services the firm can offer only with the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["newServiceMargin", "New service margin", "The margin the firm earns on that new service revenue.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["realizedMarginGain", "Realized margin gain", "Annual margin the firm actually realizes on existing work from the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
+  ["variableShareBaseline", "Variable share of today's spend", "The share of the comparable baseline spend that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
   // Delivery cost: levels (profile), decline and floor (scenario)
   ["costPersonnel", "Delivery personnel cost per year", "The annual cost of the people who deliver the service.", "money", K_YEAR, "profile", DELIVERY, 3],
@@ -127,6 +137,7 @@ const ROWS: Row[] = [
   ["launches5", "New Firm-MSOs in Year 5", "The number of Firm-MSOs launched in Year 5.", "count", "Firm-MSOs", "scenario", NETWORK, 4],
   ["activationRamp", "Months for services to reach full scope", "How long a new Firm-MSO takes to reach its full scope of services.", "months", "months", "scenario", NETWORK, 4],
   ["launchDelay", "Delay to every launch", "A delay applied to every launch in the schedule.", "months", "months", "scenario", NETWORK, 4],
+  ["exitAfterMonths", "Months before a Firm-MSO exits (attrition)", "How long each Firm-MSO stays live before it exits the network; zero means no exits.", "months", "months", "scenario", NETWORK, 4],
 
   // Funnel (scenario)
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],

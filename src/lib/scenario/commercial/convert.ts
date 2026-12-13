@@ -21,7 +21,7 @@
  * v4-only: reads investor-v4 inputs to convert them (BP-02 task 081).
  */
 import type { InvestorInputs } from "../investor";
-import { INVESTOR_V5_KEYS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";
+import { INVESTOR_V5_KEYS, V5_0503_DEFAULTS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";
 
 export type Conversion = {
   inputs: InvestorV5Inputs;
@@ -69,6 +69,8 @@ export function convertV4Inputs(a: InvestorInputs): Conversion {
     seedAmount: 0,
     seedMonth: 1,
     minimumLiquidity: 0,
+    // Release 05.03 keys: their defaults, which add nothing a v4 scenario did not have.
+    ...V5_0503_DEFAULTS,
   } as InvestorV5Inputs;
   for (const k of INVESTOR_V5_KEYS) if (typeof inputs[k] !== "number") throw new Error(`Conversion left ${k} unset`);
   return { inputs, droppedFeeDecline: a.feeDecline };

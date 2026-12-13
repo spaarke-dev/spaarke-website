@@ -18,12 +18,15 @@ import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } fro
 import { feeBridge, feeProvider, validateFeeTerms } from "./commercial/fees";
 import { HORIZON, providerKernel, type ProviderCohort } from "./commercial/kernel";
 import { fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
+import { axisOf } from "./catalog";
 import {
   COMMERCIAL_SCHEMA,
   INVESTOR_V5_ENGINE_VERSION,
   INVESTOR_V5_KEYS,
   V5_BILLING_KEYS,
   V5_FLAG_KEYS,
+  V5_0503_DEFAULTS,
+  V5_0503_KEYS,
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
   type CohortMonthContext,
@@ -40,7 +43,7 @@ import {
 } from "./commercial/types";
 import { mergeNumbers, previewPatch, type EngineModule } from "./types";
 
-export { COMMERCIAL_SCHEMA, INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, type InvestorV5Inputs, type InvestorV5Key };
+export { COMMERCIAL_SCHEMA, INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, V5_0503_DEFAULTS, V5_0503_KEYS, type InvestorV5Inputs, type InvestorV5Key };
 
 /** v4 integer keys kept in v5, plus the new ones. */
 export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
@@ -65,7 +68,17 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
 ];
 
 /** Percentages capped at 100. */
-const RATE_KEYS: readonly InvestorV5Key[] = ["baselineGrowth", "realization", "reserve", "designRate", "signRate", "deliveryFloor"];
+const RATE_KEYS: readonly InvestorV5Key[] = [
+  "baselineGrowth",
+  "realization",
+  "reserve",
+  "designRate",
+  "signRate",
+  "deliveryFloor",
+  "newServiceMargin",
+  "variableShareBaseline",
+  "variableShareMlo",
+];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
 
@@ -89,6 +102,8 @@ export function validate(a: InvestorV5Inputs): void {
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
   if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
+  if (a.exitAfterMonths > HORIZON) throw new Error("Months before exit must be 0 (no exits) to 60");
+  if (a.targetVcp <= -100) throw new Error("The target VCP must be above -100%");
   if (
     a.activationRamp < 1 ||
     a.activationRamp > 60 ||
@@ -253,23 +268,51 @@ export const HORIZON_NOTE = "Through month 60 only";
  * seed in its month, or the auto-sized raise in month 1. Negative cash is a
  * shortfall and is never filled.
  */
-export function network(a: InvestorV5Inputs) {
+export type NetworkOptions = {
+  /**
+   * Task 020: the firm profile a cohort runs on, as a patch of profile-owned
+   * inputs over the scenario (fee and cost terms only). Release 1 (decision M4)
+   * runs one profile per scenario for every cohort, already resolved into the
+   * inputs, so the default is none: every cohort uses the scenario's terms and
+   * the result is exactly the result without the hook.
+   */
+  cohortProfiles?: (cohort: number, launchMonth: number) => Partial<InvestorV5Inputs> | undefined;
+};
+
+/** The fee and cost terms for one cohort's profile patch; only profile-owned keys may change. */
+function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, cohort: number): CommercialTerms {
+  for (const k of Object.keys(patch)) {
+    if (axisOf(k) !== "profile") throw new Error(`Cohort ${cohort}: ${k} is not a profile input`);
+  }
+  const x = { ...a, ...patch };
+  validate(x);
+  return toTermsFromInvestor(x);
+}
+
+export function network(a: InvestorV5Inputs, options: NetworkOptions = {}) {
   validate(a);
   const terms = toTermsFromInvestor(a);
   const funding = fundingFromInvestor(a);
   const fee = feeProvider(terms);
   const cost = costProvider(terms);
-  const list: ProviderCohort[] = launchSchedule(a).map((launchMonth, i) => ({
-    cohort: i + 1,
-    launchMonth,
-    stopMonth: null,
-    activationRamp: a.activationRamp,
-    collectionLag: a.collectionLag,
-    fee,
-    cost,
-  }));
+  const termsBy = new Map<number, CommercialTerms>();
+  const list: ProviderCohort[] = launchSchedule(a).map((launchMonth, i) => {
+    const cohort = i + 1;
+    const patch = options.cohortProfiles?.(cohort, launchMonth);
+    const own = patch && Object.keys(patch).length ? cohortTerms(a, patch, cohort) : null;
+    if (own) termsBy.set(cohort, own);
+    return {
+      cohort,
+      launchMonth,
+      stopMonth: null,
+      activationRamp: a.activationRamp,
+      collectionLag: a.collectionLag,
+      fee: own ? feeProvider(own) : fee,
+      cost: own ? costProvider(own) : cost,
+    };
+  });
   const months = providerKernel(list, { detail: true });
-  const bill = billingSchedule(months, () => ({ components: terms.components, collectionLag: a.collectionLag })).months;
+  const bill = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag })).months;
   const bud = central(a);
 
   let otherWC = 0;
@@ -480,9 +523,23 @@ export function migrate(fromVersion: string, inputs: unknown, baseline: Investor
       fromVersion.startsWith("investor-") ? `A ${fromVersion} scenario converts to investor-v5 explicitly` : `Unknown investor engine version: ${fromVersion}`,
     );
   }
-  const next = mergeNumbers(inputs, baseline);
+  const next = mergeNumbers(upgradeTo0503(inputs), baseline);
   validate(next);
   return next;
+}
+
+/**
+ * The declared schema upgrade from release 05.02 to 05.03. A record that holds
+ * none of the 05.03 keys was written for 05.02: each of those keys is set
+ * explicitly to its default, which reproduces 05.02, so a saved scenario never
+ * picks up a 05.03 value from the current set. A record with any 05.03 key is
+ * a 05.03 record and is returned as it is. Anything else is returned unchanged.
+ */
+export function upgradeTo0503(inputs: unknown): unknown {
+  if (!inputs || typeof inputs !== "object" || Array.isArray(inputs)) return inputs;
+  const r = inputs as Record<string, unknown>;
+  if (V5_0503_KEYS.some((k) => k in r)) return inputs;
+  return { ...V5_0503_DEFAULTS, ...r };
 }
 
 /** A validated preview of a proposed change; applied only after the user confirms. */

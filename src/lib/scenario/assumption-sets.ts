@@ -1,7 +1,7 @@
 import { BlobServiceClient } from "@azure/storage-blob";
 import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
-import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import { V5_MATERIAL_KEYS } from "@/lib/scenario/commercial/types";
 import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
 import { MEMBER_ENGINE_VERSION, memberEngine, type MemberInputs } from "@/lib/scenario/member";
@@ -310,7 +310,10 @@ const DATE_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 /** An investor-v5 set (FR-76): every input present, presets with investor visibility, approval rules. */
 function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unknown>, "engine" | "engineVersion" | "version" | "status" | "modelVersion">): AssumptionSet<unknown> {
   if (raw.activationCase !== undefined) throw new SetError("activationCase is not used by investor-v5 sets; the ramp is an input");
-  const inputs = raw.inputs as InvestorV5Inputs;
+  // Engine 05.03: a set written for 05.02 holds none of the 05.03 keys; they are set
+  // to their declared defaults, which reproduce 05.02 (upgradeTo0503). A set with
+  // some 05.03 keys and not others is refused below as missing inputs.
+  const inputs = upgradeTo0503(raw.inputs) as InvestorV5Inputs;
   if (!isRecord(inputs)) throw new SetError("inputs must be an object");
   const extra = Object.keys(inputs).filter((k) => !(INVESTOR_V5_KEYS as readonly string[]).includes(k));
   if (extra.length) throw new SetError(`inputs has unknown fields: ${extra.join(", ")}`);

@@ -1,7 +1,7 @@
 # Task 020: Engine 05.03: firm profiles per cohort
 
 **Phase:** 2, Engine 05.03
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 004
 **Tags:** typescript, testing
