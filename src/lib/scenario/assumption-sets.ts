@@ -301,11 +301,23 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
   // some 05.03 keys and not others is refused below as missing inputs. Engine 05.04
   // does the same for its keys (upgradeTo0504): every cohort Medium, launches from
   // the plan, no revenue target.
-  const numbers = upgradeTo0504(upgradeTo0503(raw.inputs)) as InvestorV5Inputs;
+  // A stored set is the parsed set, which also carries the firm terms in inputs.firmSizes
+  // (see above): read them back from there, and they must agree with the set's own field.
+  const rawInputs = isRecord(raw.inputs) ? { ...raw.inputs } : raw.inputs;
+  let carried: unknown;
+  if (isRecord(rawInputs) && "firmSizes" in rawInputs) {
+    carried = rawInputs.firmSizes;
+    delete rawInputs.firmSizes;
+    if (raw.firmSizes !== undefined && JSON.stringify(carried) !== JSON.stringify(raw.firmSizes)) {
+      throw new SetError("inputs.firmSizes differs from the set's firmSizes");
+    }
+  }
+  const numbers = upgradeTo0504(upgradeTo0503(rawInputs)) as InvestorV5Inputs;
   if (!isRecord(numbers)) throw new SetError("inputs must be an object");
   // Engine 05.04: the Small and Large firm terms, from the set's own field; the engine checks them.
-  if (raw.firmSizes !== undefined && !isRecord(raw.firmSizes)) throw new SetError("firmSizes must be an object with small and large firm terms");
-  const firmSizes = raw.firmSizes as FirmSizeTerms | undefined;
+  const sizesRaw = raw.firmSizes ?? carried;
+  if (sizesRaw !== undefined && !isRecord(sizesRaw)) throw new SetError("firmSizes must be an object with small and large firm terms");
+  const firmSizes = sizesRaw as FirmSizeTerms | undefined;
   const inputs: InvestorV5Inputs = firmSizes ? { ...numbers, firmSizes } : numbers;
   const extra = Object.keys(numbers).filter((k) => !(INVESTOR_V5_KEYS as readonly string[]).includes(k));
   if (extra.length) throw new SetError(`inputs has unknown fields: ${extra.join(", ")}`);

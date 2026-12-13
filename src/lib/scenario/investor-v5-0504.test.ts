@@ -94,6 +94,25 @@ test("a 05.03 record (none of the 05.04 keys) is upgraded with the defaults; a p
   await assert.rejects(parseAssumptionSet({ ...raw, inputs: { ...old, mixSmall: 0 } }, "investor-v5"), /inputs is missing: mixMedium/);
 });
 
+test("a stored set with firm sizes reads back: the parsed set (inputs.firmSizes) parses to the same set", async () => {
+  // The upload stores the parsed set, which carries the firm terms in inputs as well (found in UAT, 2026-12-13).
+  const raw = {
+    engine: "investor-v5",
+    engineVersion: "investor-v5",
+    version: "2026-12-13",
+    status: "unreconciled",
+    inputs: { ...syntheticV5 },
+    firmSizes: { small: SMALL, large: LARGE },
+  };
+  const parsed = await parseAssumptionSet(raw, "investor-v5");
+  const again = await parseAssumptionSet(JSON.parse(JSON.stringify(parsed)), "investor-v5");
+  assert.deepEqual(again, parsed);
+  // The two copies must agree.
+  const stored = JSON.parse(JSON.stringify(parsed));
+  stored.inputs.firmSizes = { small: { ...SMALL, costOther: 1 }, large: LARGE };
+  await assert.rejects(parseAssumptionSet(stored, "investor-v5"), /differs/);
+});
+
 // ---------------------------------------------------------------------------
 // The firm mix
 // ---------------------------------------------------------------------------
