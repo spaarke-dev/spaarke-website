@@ -27,7 +27,9 @@ import {
 import { InvestorResults, type InvestorReference } from "./Results";
 import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
-import { walkthroughV5 } from "./walkthrough-steps-v5";
+import { wizardV5 } from "./wizard-steps-v5";
+import { axisChoices, inferSelection, NO_SELECTION, type AxisChoice } from "./shell-state";
+import type { AxisSet, Selection } from "@/lib/scenario/axis-options";
 import { allInvestorFields, INVESTOR_VIEW_IDS, investorCopy, investorViews, LAB_GROUPS, type InvestorViewId } from "./views";
 import { allInvestorFieldsV5, investorViewsV5 } from "./views-v5";
 import type { LabRelease } from "@/lib/reports/release-identity";
@@ -128,6 +130,20 @@ export type InvestorLabProps = EditionProps & {
   beforeViews?: ReactNode;
   /** v5: the investor release (task 063). Its pinned exhibits print the release's identity while the inputs are the released snapshot's. */
   released?: LabRelease;
+  /**
+   * v5: the scenario bar (BP-03 task 042). The Wizard starts from these
+   * selections and, on Use, hands its own back through `onSelection` before
+   * the inputs, so the bar shows what the Wizard built. Without it the Wizard
+   * reads the set's presets as business scenarios and keeps its selections.
+   */
+  axes?: {
+    set: AxisSet;
+    choices: AxisChoice[];
+    selection: Selection;
+    onSelection: (next: Selection) => void;
+    /** Offer the investment case in the Wizard (only once R6 is released, decision M10). */
+    showInvestment?: boolean;
+  };
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
@@ -153,6 +169,7 @@ export function InvestorLab(props: InvestorLabProps) {
   rowEnd,
   beforeViews,
   released,
+  axes,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
@@ -163,6 +180,17 @@ export function InvestorLab(props: InvestorLabProps) {
   const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
   const isInteger = (key: string) => ed.integer.includes(key);
   const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
+  // v5: the six-step Wizard (tasks 040 to 042) over the host's scenario bar, or over the set's presets read as business scenarios.
+  const showInvestment = axes?.showInvestment ?? false;
+  const wizardContent = useMemo(() => (props.edition === "v5" ? wizardV5({ showInvestment }) : undefined), [props.edition, showInvestment]);
+  const wizardAxes = useMemo(() => {
+    if (props.edition !== "v5") return undefined;
+    if (axes) return { set: axes.set, choices: axes.choices, selection: axes.selection };
+    const set = { inputs: baseline, presets } as unknown as AxisSet;
+    return { set, choices: axisChoices(set, "staff"), selection: inferSelection(set, a, NO_SELECTION, "staff") };
+    // The Wizard reads these once, when it opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.edition, axes, guided]);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
     setGuided(false);
@@ -243,8 +271,11 @@ export function InvestorLab(props: InvestorLabProps) {
           baseline={baseline}
           presets={presets}
           current={a}
-          content={props.edition === "v5" ? walkthroughV5((presets ?? []).map((p) => ({ id: p.id, label: p.label }))) : undefined}
-          onUse={(next) => {
+          content={wizardContent}
+          axes={wizardAxes}
+          onUse={(next, selection) => {
+            // The selections first, so the bar and the save that follows the change carry them.
+            if (selection && axes) axes.onSelection(selection);
             onChange(next);
             setPreset(null);
             endGuide();
