@@ -21,6 +21,9 @@ import { millions, money, num, pct, round2 } from "../format";
 import { pill, pillAccent, pillOff } from "../chrome";
 import { BarList, DataTable, LineChart, Metrics, Note } from "../parts";
 import { InvestorResults, type InvestorReference } from "./Results";
+import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
+import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
+import { ENGINE_RELEASES } from "@/lib/scenario/versions";
 import type { InvestorViewId } from "./views";
 
 /**
@@ -511,12 +514,17 @@ function NetworkResults({ view, a, onPatch }: { view: InvestorViewId; a: Investo
   }
 
   const last = yr[4];
+  // Shared library exhibit (BP-03 task 011): the same definition Our Pitch, the plan and exports render.
+  const growth = exhibitIdentity(networkAnnualRevenue, {
+    scenarioLabel: "Your scenario",
+    asOf: "Current inputs",
+    versionLine: `Model ${ENGINE_RELEASES["investor-v5"] ?? "investor-v5"}`,
+  });
   return (
     <>
+      <ExhibitView exhibit={networkAnnualRevenue} result={n} variant="interactive" identity={growth} />
       <Metrics
         items={[
-          ["Year 5 operating MSOs", num(last.live)],
-          ["Year 5 revenue earned", millions(last.revenue)],
           ["Year 5 EBITDA", millions(last.ebitda)],
           ["Year 5 gross margin", pct(last.margin)],
           ["Year 5 operating cash flow", millions(last.operatingCashFlow)],
