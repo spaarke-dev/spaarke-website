@@ -54,10 +54,12 @@ for (const id of REPORTS) {
     assert.ok(level4.includes(esc(report.methodology)), "methodology");
     for (const d of report.disclosures) assert.ok(level4.includes(esc(d)), "disclosure");
     // The computed conclusion line is the first exhibit's.
+    // On R0 the dashboard carries the conclusion itself, so the header does not repeat it.
     const line = html.match(/data-report-conclusion=""[^>]*>([^<]*)</)?.[1];
-    assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
-    // R0 is one table (Ralph's UAT, 2026-12-13): measure, report link, value; no tiles and no assumption panel.
-    if (id === "summary") assert.ok(html.includes(`data-exhibit="summary.headlines"`) && html.includes("<table"), "summary table");
+    if (id === "summary") assert.equal(line, undefined, "no repeated conclusion on R0");
+    else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
+    // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
+    if (id === "summary") assert.ok(html.includes(esc(exhibitById(report.exhibits[0])!.conclusion(r))) && html.includes("<table"), "summary dashboard and table");
     for (const e of id === "summary" ? [] : report.exhibits) {
       assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
       assert.ok(html.includes(`aria-label="Assumptions for ${esc(exhibitById(e)!.title)}"`), `${e} assumptions`);

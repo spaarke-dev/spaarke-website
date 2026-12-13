@@ -587,7 +587,7 @@ export function ReportView({
         )}
         <p className="mt-1 text-[17px] font-medium">{report.question}</p>
         <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
-        {headline && (
+        {headline && !isSummary && (
           <p data-report-conclusion="" className="mt-3 max-w-3xl rounded-xl bg-[#f6f6f4] px-4 py-3 text-[16px] leading-relaxed">
             {headline}
           </p>

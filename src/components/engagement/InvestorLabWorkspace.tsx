@@ -602,12 +602,14 @@ export function InvestorLabWorkspace({
     requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
   };
   // Reset (the Presets menu's icon): back to what the segment, method and business scenario set.
+  const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
+  // What the selections set: the presets' values with the segment's launch plan. Reset returns here, and the\n  // Assumptions view compares against it, so a segment's own launches never read as the investor's changes.
+  const selectionBaseline = withGrowth({ ...(labBaseline as Values) }, activeSegment ? segmentGrowth(activeSegment, driverNow) : null);
   const resetScenario = () => {
     setPendingAxis(null);
-    change(withGrowth({ ...(labBaseline as Values) }, activeSegment ? segmentGrowth(activeSegment, driverNow) : null));
+    change(selectionBaseline);
   };
   // Reset and "reset these" go back to the selections' values, not past them (T7).
-  const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
 
   const open = (s: Shared) => {
     if (!s.openInputs) return;
@@ -717,7 +719,7 @@ export function InvestorLabWorkspace({
                   onReport={pickReport}
                   reports={reports}
                   onEvidence={openEvidence}
-                  baseline={labBaseline as unknown as InvestorV5Inputs}
+                  baseline={selectionBaseline as unknown as InvestorV5Inputs}
                   tab={drill.tab}
                   exhibit={drill.exhibit}
                   table={drill.table}

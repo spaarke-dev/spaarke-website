@@ -28,13 +28,15 @@ export type FundingAssessment = {
   detail: string;
 };
 
-const money = (n: number) => {
+/** Engine amounts are $K. */
+const money = (k: number) => {
+  const n = k * 1000;
   const a = Math.abs(n);
   const s = a >= 1e6 ? `$${(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `$${(a / 1e3).toFixed(1)}K` : `$${a.toFixed(0)}`;
   return n < 0 ? `-${s}` : s;
 };
 
-/** Amounts in dollars (the engine's network funding summary). `ebitda5` is Year 5 operating EBITDA, for the contrast only. */
+/** Amounts in $K, as the engine's network funding summary. `ebitda5` is Year 5 operating EBITDA, for the contrast only. */
 export function assessFunding(f: FundingSummary, ebitda5: number): FundingAssessment {
   const sustainable = f.firstSustainedPositiveMonth !== null;
   const aboveZero = f.firstBreachMonth === null;
