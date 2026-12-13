@@ -7,9 +7,9 @@ export type PrintMode = "executive" | "standard" | "detailed";
 export const PRINT_MODES: readonly PrintMode[] = ["executive", "standard", "detailed"];
 export const PRINT_MODE_LABELS: Record<PrintMode, string> = { executive: "Executive", standard: "Standard", detailed: "Detailed" };
 export const PRINT_MODE_NOTES: Record<PrintMode, string> = {
-  executive: "Four pages: the summary, member value, and capital and cash.",
-  standard: "Every report's main exhibit, one per page.",
-  detailed: "Standard, plus supporting exhibits, schedules, methodology and the assumptions register.",
+  executive: "The executive dashboard and member value.",
+  standard: "The dashboard, then each report's main exhibits and one key data table.",
+  detailed: "Standard, plus supporting exhibits, schedules, every data table, methodology, the assumptions register, and dependencies and qualifications.",
 };
 export const isPrintMode = (x: unknown): x is PrintMode => typeof x === "string" && (PRINT_MODES as readonly string[]).includes(x);
 export const PRINT_TITLE = "Spaarke Investment Economics: Scenario Analysis";

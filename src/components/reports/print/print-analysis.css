@@ -34,6 +34,12 @@
 #print-analysis svg {
   break-inside: avoid;
 }
+/* The executive dashboard (task 105): each block, the KPI row and the assessment stay whole on a sheet. */
+#print-analysis [data-print-dashboard] section,
+#print-analysis [data-print-dashboard] dl,
+#print-analysis [data-print-table] table {
+  break-inside: avoid;
+}
 #print-analysis h2,
 #print-analysis h3,
 #print-analysis caption {
@@ -84,6 +90,20 @@
   #print-analysis [data-print-variant="exhibit"] svg {
     max-height: 3.5in;
     width: 100%;
+  }
+  /* Dashboard charts sized so a block and its figures share a sheet. */
+  #print-analysis [data-print-dashboard] svg {
+    max-height: 2.6in;
+    width: 100%;
+  }
+  /* The KPI row prints four across, whatever the screen breakpoint. */
+  #print-analysis [data-print-dashboard] dl[data-exhibit="summary.kpis"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  /* A 12-month block of a monthly schedule fits the sheet; the next block starts below it. */
+  #print-analysis [data-print-table] th,
+  #print-analysis [data-print-table] td {
+    font-size: 12px;
   }
   /* Metric tiles in rows of four on paper, whatever the screen breakpoint. */
   #print-analysis [data-exhibit] > div > dl.grid {

@@ -21,7 +21,13 @@ import { runReport } from "@/components/scenario/investor/report-run";
 import { readExhibit, RENDERER_VERSION } from "./ExhibitView";
 import { staffPrint } from "@/app/admin/reports/print/staff-print";
 import { SYNTHETIC_STAFF_INVESTMENT, syntheticDownside } from "@/lib/reports/r6/fixture";
-import { assumptionRegister, cssString, identityLine, PrintAnalysis, type PrintAnalysisProps } from "./print/PrintAnalysis";
+import { assumptionRegister, cssString, identityLine, printDependencies, PrintAnalysis, type PrintAnalysisProps } from "./print/PrintAnalysis";
+import { DATA_TABLES, dataTableById } from "@/lib/reports/data-tables";
+import { STAFF_DATA_TABLES } from "@/lib/reports/data-tables/staff";
+import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
+import { SUMMARY_DASHBOARD_TITLE } from "./SummaryDashboard";
+import { readDataTable } from "./DataTableView";
+import type { PrintTableEntry } from "@/lib/reports/print-plan";
 
 type R = InvestorV5Outputs;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -79,7 +85,7 @@ for (const [label, inputs] of INPUTS)
       const html = renderToStaticMarkup(<PrintAnalysis {...props(mode, opened.inputs, opened.result, { snapshotId: snap.snapshotId })} />);
 
       const entries = printPlan(mode, "investor").filter((e): e is PrintExhibitEntry => e.kind === "exhibit");
-      assert.ok(entries.length >= 3);
+      assert.ok(entries.length >= 1);
       for (const entry of entries) {
         const e = exhibitById(entry.exhibitId, entry.version) as ExhibitDef<R>;
         // Unrounded: metric ids, units, periods, values, series and table equal the lab's.
@@ -137,11 +143,14 @@ test("a stored print snapshot re-renders identically, and a tampered one is refu
   const snap = makeSnapshot({ engine: "investor-v5", engineVersion: INVESTOR_V5_ENGINE_VERSION, inputs: syntheticV5Catalogue, outputs: calculate(syntheticV5Catalogue) }, { lifecycle: "exploratory" });
   // As the store writes and reads it: JSON, with the print record beside it.
   const stored = JSON.parse(JSON.stringify(snap));
-  const pins = readPrintRecord(JSON.parse(JSON.stringify(record)))!.exhibits;
+  const read = readPrintRecord(JSON.parse(JSON.stringify(record)))!;
+  const pins = read.exhibits;
+  const tablePins = read.tables;
+  assert.ok(tablePins && tablePins.length > 0);
   const render = (s: typeof stored) => {
     const opened = openPrintSnapshot(s);
     assert.ok(opened.ok);
-    return renderToStaticMarkup(<PrintAnalysis {...props(record.mode, opened.inputs, opened.result, { snapshotId: s.snapshotId, pins })} />);
+    return renderToStaticMarkup(<PrintAnalysis {...props(record.mode, opened.inputs, opened.result, { snapshotId: s.snapshotId, pins, tablePins })} />);
   };
   const first = render(stored);
   const again = render(JSON.parse(JSON.stringify(stored)));
@@ -184,4 +193,92 @@ test("investors never see R6 or staff-only pages; staff prints carry the hook", 
 
 test("CSS strings in the page margin are escaped", () => {
   assert.equal(cssString('a "b" \\ c\n</style>'), '"a \\"b\\" \\\\ c \\3c /style>"');
+});
+
+test("each mode prints the executive dashboard first, static: its KPI labels and figures, no buttons, links or collapsed sections", () => {
+  const r = calculate(syntheticV5);
+  const kpis = readExhibit(summaryKpis, r);
+  for (const mode of PRINT_MODES) {
+    const html = renderToStaticMarkup(<PrintAnalysis {...props(mode, syntheticV5, r, { snapshotId: "0000000000000abcdef01" })} />);
+    const keys = [...html.matchAll(/data-print-entry="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(keys.slice(0, 2), ["cover", "dashboard"], mode);
+    const dash = pageOf(html, "dashboard");
+    assert.ok(dash.includes("data-summary-dashboard"), `${mode}: dashboard`);
+    assert.ok(dash.includes(esc(SUMMARY_DASHBOARD_TITLE)));
+    for (const m of kpis.metrics) {
+      assert.ok(dash.includes(esc(m.label)), `${mode}: KPI ${m.label}`);
+      assert.ok(dash.includes(esc(m.text)), `${mode}: KPI ${m.text}`);
+    }
+    assert.ok(dash.includes("Financial Metrics &amp; Supporting Reports"));
+    // Block F for investors: the labeled panel, never a figure.
+    assert.match(dash, /data-exhibit="summary\.investment" data-variant="unavailable"/);
+    // The dashboard's exhibit ids and versions are recorded on the page.
+    assert.ok(dash.includes(`Exhibits summary.kpis v${summaryKpis.version}`));
+    // Nothing interactive anywhere in the print.
+    for (const tag of ["<button", "<a ", "<details", "<summary", "<input", "<select"]) assert.ok(!html.includes(tag), `${mode}: ${tag}`);
+    assert.ok(!dash.includes('tabindex="0"'), `${mode}: focusable region in the dashboard`);
+  }
+});
+
+test("Standard and Detailed print their data tables' titles and figures, as the Data view reads them", () => {
+  const r = calculate(syntheticV5);
+  for (const mode of ["standard", "detailed"] as const) {
+    const html = renderToStaticMarkup(<PrintAnalysis {...props(mode, syntheticV5, r)} />);
+    const entries = printPlan(mode, "investor").filter((e): e is PrintTableEntry => e.kind === "table");
+    assert.ok(entries.length >= 5, mode);
+    for (const e of entries) {
+      const t = dataTableById(e.tableId)!;
+      const page = pageOf(html, e.key);
+      assert.ok(page.includes(esc(t.title)), `${mode}: ${t.tableId} title`);
+      assert.match(page, new RegExp(`data-print-table="${t.tableId.replace(/\./g, "\\.")}" data-print-table-version="${t.version}"`));
+      const read = readDataTable(t, r);
+      for (const row of read.rows) {
+        assert.ok(page.includes(esc(row.label)), `${t.tableId}: ${row.label}`);
+        for (const c of row.cells) assert.ok(page.includes(esc(c)), `${t.tableId}: ${row.label} ${c}`);
+      }
+    }
+    if (mode === "detailed") for (const t of DATA_TABLES) assert.ok(html.includes(`data-print-table="${t.tableId}"`), t.tableId);
+  }
+});
+
+test("monthly tables print in blocks of at most 13 columns (row labels and twelve months)", () => {
+  const r = calculate(syntheticV5);
+  const html = renderToStaticMarkup(<PrintAnalysis {...props("detailed", syntheticV5, r)} />);
+  const monthly = DATA_TABLES.filter((t) => t.period === "month");
+  assert.ok(monthly.length > 0);
+  for (const t of monthly) {
+    const page = pageOf(html, `tables:${t.tableId}`);
+    const widths = [...page.matchAll(/data-print-block="\d+" data-columns="(\d+)"/g)].map((m) => Number(m[1]));
+    const cols = readDataTable(t, r).columns.length;
+    assert.equal(widths.length, Math.ceil(cols / 12), t.tableId);
+    assert.ok(widths.every((w) => w <= 13), `${t.tableId}: ${widths.join(",")}`);
+    // Each block's header row has as many cells as it says.
+    const heads = [...page.matchAll(/<thead><tr[^>]*>(.*?)<\/tr><\/thead>/g)].map((m) => (m[1].match(/<th /g) ?? []).length);
+    assert.deepEqual(heads, widths, t.tableId);
+    assert.ok(page.includes("M1 to M12") && page.includes("M49 to M60"), `${t.tableId}: block ranges`);
+  }
+});
+
+test("Detailed ends with the dependencies and qualifications of every printed report", () => {
+  const r = calculate(syntheticV5);
+  const html = renderToStaticMarkup(<PrintAnalysis {...props("detailed", syntheticV5, r)} />);
+  const page = pageOf(html, "dependencies");
+  const deps = printDependencies(printPlan("detailed", "investor"));
+  assert.deepEqual(deps.map((d) => d.reportId), ["summary", "member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"]);
+  for (const d of deps) {
+    assert.ok(page.includes(`data-dependencies="${d.reportId}"`), d.reportId);
+    assert.ok(d.parameters.length > 0 && d.outputs.length > 0, d.reportId);
+    for (const q of d.qualifications) assert.ok(page.includes(esc(q)), `${d.reportId}: ${q}`);
+  }
+});
+
+test("staff tables print for staff only; an investor print ignores them", () => {
+  const r = calculate(syntheticV5);
+  const hook = staffPrint(SYNTHETIC_STAFF_INVESTMENT, r, calculate(syntheticDownside(syntheticV5)));
+  const staff = renderToStaticMarkup(<PrintAnalysis {...props("detailed", syntheticV5, r, { staff: hook })} viewer="staff" />);
+  for (const t of STAFF_DATA_TABLES) assert.ok(staff.includes(`data-print-table="${t.tableId}"`), t.tableId);
+  for (const mode of PRINT_MODES) {
+    const investor = renderToStaticMarkup(<PrintAnalysis {...props(mode, syntheticV5, r, { staff: hook })} />);
+    for (const t of STAFF_DATA_TABLES) assert.ok(!investor.includes(`data-print-table="${t.tableId}"`), `${mode}: ${t.tableId}`);
+  }
 });
