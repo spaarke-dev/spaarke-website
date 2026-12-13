@@ -78,6 +78,13 @@ test("migrate upgrades a 05.02 record by filling the 05.03 defaults explicitly",
   assert.equal(upgradeTo0503(null), null);
 });
 
+test("the engine reads a 05.02 record through the same upgrade; a partial 05.03 record is refused", () => {
+  const old = strip0503(syntheticV5Catalogue) as InvestorV5Inputs;
+  assert.deepEqual(network(old), network(syntheticV5Catalogue));
+  assert.deepEqual(calculate(old), calculate(syntheticV5Catalogue));
+  assert.throws(() => calculate({ ...old, exitAfterMonths: 12 } as InvestorV5Inputs), /Invalid input: targetVcpMode/);
+});
+
 test("a set written for 05.02 loads with the 05.03 defaults; a partial 05.03 set is refused", async () => {
   const raw = { engine: "investor-v5", engineVersion: "investor-v5", version: "2026-12-13", status: "unreconciled", inputs: strip0503(syntheticV5) };
   const set = await parseAssumptionSet(raw, "investor-v5");

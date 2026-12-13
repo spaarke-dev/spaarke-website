@@ -88,8 +88,18 @@ const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launch
 /** The kept v4 helpers read only kept keys; this view of the inputs is for them alone. */
 const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
 
-/** Throws an Error naming the first invalid assumption (contract C3). */
-export function validate(a: InvestorV5Inputs): void {
+/**
+ * Inputs as release 05.03 reads them: a 05.02 record (none of the 05.03 keys)
+ * gets every 05.03 key at its declared default (upgradeTo0503); any other
+ * record is returned as it is, so a partial 05.03 record still fails
+ * validation. The engine entry points apply it, so callers holding 05.02
+ * inputs (BP-01 seeding, stored sets) keep their 05.02 results.
+ */
+const as0503 = (a: InvestorV5Inputs): InvestorV5Inputs => upgradeTo0503(a) as InvestorV5Inputs;
+
+/** Throws an Error naming the first invalid assumption (contract C3). A 05.02 record is read through the declared upgrade. */
+export function validate(input: InvestorV5Inputs): void {
+  const a = as0503(input);
   for (const key of INVESTOR_V5_KEYS) {
     const v = a[key];
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid input: ${key}`);
@@ -196,7 +206,8 @@ export function crossoverGrowth(fee: number, baseline: number, variableShareBase
  * avoided spend is the Capability Dividend as entered, so the internal build
  * never counts twice (no overlap).
  */
-export function memberAlternatives(a: InvestorV5Inputs): MemberAlternativesV5 {
+export function memberAlternatives(input: InvestorV5Inputs): MemberAlternativesV5 {
+  const a = as0503(input);
   validate(a);
   const rows = member(a);
   const years: AlternativeYearV5[] = rows.map((m) => ({
@@ -378,7 +389,8 @@ function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, coho
 export const stopMonthFor = (a: Pick<InvestorV5Inputs, "exitAfterMonths">, launchMonth: number): number | null =>
   a.exitAfterMonths > 0 ? launchMonth + a.exitAfterMonths - 1 : null;
 
-export function network(a: InvestorV5Inputs, options: NetworkOptions = {}) {
+export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
+  const a = as0503(input);
   validate(a);
   const terms = toTermsFromInvestor(a);
   const funding = fundingFromInvestor(a);
@@ -603,7 +615,8 @@ export function tornado(a: InvestorV5Inputs, rows: readonly SensitivityRowV5[] =
   return { measure: "autoRaise24", ranked, combined };
 }
 
-export function calculate(a: InvestorV5Inputs) {
+export function calculate(input: InvestorV5Inputs) {
+  const a = as0503(input);
   validate(a);
   const sens = sensitivities(a);
   return {
