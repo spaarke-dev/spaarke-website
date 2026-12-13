@@ -41,6 +41,8 @@ import {
   type NetworkMonthV5,
   type SensitivityRowV5,
   type TornadoV5,
+  type AlternativeYearV5,
+  type MemberAlternativesV5,
 } from "./commercial/types";
 import { mergeNumbers, previewPatch, type EngineModule } from "./types";
 
@@ -173,6 +175,62 @@ export function member(a: InvestorV5Inputs): MemberYearV5[] {
       margin: (profitAfter / a.firmRevenue) * 100,
     };
   });
+}
+
+/** Task 024: the scale crossover, percent; null unless meaningful (denominator above zero, rate within 0 to 100%). */
+export function crossoverGrowth(fee: number, baseline: number, variableShareBaseline: number, variableShareMlo: number): number | null {
+  const denominator = baseline * (variableShareBaseline / 100) - fee * (variableShareMlo / 100);
+  if (!(denominator > 0)) return null;
+  const g = (fee - baseline) / denominator;
+  return g >= 0 && g <= 1 ? g * 100 : null;
+}
+
+/**
+ * Task 024 (decision M14): the member's alternatives, analysis only. Over five
+ * years, the status quo (today's comparable spend), an internal build (that
+ * spend plus the build's running cost, and its upfront cost in year 1) and the
+ * MLO (the fee, and the transition cost in year 1). The scale crossover
+ * (crossoverGrowth). The net capability benefit: new service contribution,
+ * realized margin gain and avoided spend, less the incremental MLO cost.
+ * Every optional input defaults to 0, "not entered", and then adds nothing;
+ * avoided spend is the Capability Dividend as entered, so the internal build
+ * never counts twice (no overlap).
+ */
+export function memberAlternatives(a: InvestorV5Inputs): MemberAlternativesV5 {
+  validate(a);
+  const rows = member(a);
+  const years: AlternativeYearV5[] = rows.map((m) => ({
+    year: m.year,
+    statusQuo: m.baseline,
+    internalBuild: m.baseline + a.buildIncremental + (m.year === 1 ? a.buildUpfront : 0),
+    mlo: m.fee + (m.year === 1 ? a.transitionCost : 0),
+  }));
+  const sum = (f: (y: AlternativeYearV5) => number) => years.reduce((t, y) => t + f(y), 0);
+  const newContribution = (a.newServiceRevenue * a.newServiceMargin) / 100;
+  return {
+    entered: {
+      internalBuild: a.buildUpfront > 0 || a.buildIncremental > 0,
+      transition: a.transitionCost > 0,
+      newService: a.newServiceRevenue > 0,
+      marginGain: a.realizedMarginGain > 0,
+      variableShares: a.variableShareBaseline > 0 || a.variableShareMlo > 0,
+    },
+    years,
+    totals: { statusQuo: sum((y) => y.statusQuo), internalBuild: sum((y) => y.internalBuild), mlo: sum((y) => y.mlo) },
+    crossoverGrowth: crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
+    netCapabilityBenefit: rows.map((m) => {
+      const avoidedSpend = m.capabilityDividend;
+      const incrementalMloCost = m.fee - m.baseline;
+      return {
+        year: m.year,
+        newContribution,
+        realizedMarginGain: a.realizedMarginGain,
+        avoidedSpend,
+        incrementalMloCost,
+        net: newContribution + a.realizedMarginGain + avoidedSpend - incrementalMloCost,
+      };
+    }),
+  };
 }
 
 /** One Firm-MSO at constant volume: the contracted fee (flat unless escalated), cost by line, derived margin. */
@@ -563,6 +621,7 @@ export function calculate(a: InvestorV5Inputs) {
     capacity: capacity(a, a.scaleMembers),
     sensitivities: sens,
     tornado: tornado(a, sens),
+    alternatives: memberAlternatives(a),
     costNote: COST_CLASSIFICATION_NOTE,
   };
 }

@@ -17,6 +17,10 @@ import {
   acquisition,
   calculate,
   COMBINED_DOWNSIDE_LABEL,
+  contractedFee,
+  crossoverGrowth,
+  member,
+  memberAlternatives,
   launchFeasibility,
   migrate,
   network,
@@ -261,4 +265,66 @@ test("tornado: the combined downside applies every case at once on the same seed
   assert.equal(f.seedAmount, a.seedAmount, "the same seed");
   const worst = Math.max(...t.ranked.map((r) => r.autoRaiseDelta));
   assert.ok(t.combined.autoRaiseDelta >= worst, "together at least as severe as the worst single case");
+});
+
+// ---------------------------------------------------------------------------
+// Task 024: member alternatives
+// ---------------------------------------------------------------------------
+
+test("member alternatives: defaults are not entered and add nothing", () => {
+  const x = memberAlternatives(syntheticV5);
+  const m = member(syntheticV5);
+  assert.deepEqual(x.entered, { internalBuild: false, transition: false, newService: false, marginGain: false, variableShares: false });
+  assert.deepEqual(x.years.map((y) => y.internalBuild), x.years.map((y) => y.statusQuo), "no build entered: the build is today's spend");
+  assert.deepEqual(x.years.map((y) => y.mlo), m.map((r) => r.fee), "no transition entered: the MLO is its fee");
+  assert.equal(x.crossoverGrowth, null);
+  for (const [i, b] of x.netCapabilityBenefit.entries()) {
+    assert.equal(b.newContribution, 0);
+    assert.equal(b.realizedMarginGain, 0);
+    assert.equal(b.avoidedSpend, m[i].capabilityDividend, "the Capability Dividend as entered, nothing added");
+    assert.ok(near(b.net, m[i].capabilityDividend - m[i].vcp));
+  }
+});
+
+test("member alternatives: five-year internal build, MLO and status quo with entered values", () => {
+  const a: InvestorV5Inputs = { ...syntheticV5, baselineGrowth: 0, buildUpfront: 1500, buildIncremental: 400, transitionCost: 250 };
+  const x = memberAlternatives(a);
+  const fee = member(a).map((r) => r.fee);
+  const B = a.comparableBaseline;
+  assert.deepEqual(x.entered.internalBuild && x.entered.transition, true);
+  assert.ok(near(x.years[0].internalBuild, B + 400 + 1500) && near(x.years[1].internalBuild, B + 400), "upfront in year 1 only");
+  assert.ok(near(x.years[0].mlo, fee[0] + 250) && near(x.years[4].mlo, fee[4]), "transition in year 1 only");
+  assert.ok(near(x.totals.statusQuo, 5 * B));
+  assert.ok(near(x.totals.internalBuild, 5 * B + 5 * 400 + 1500));
+  assert.ok(near(x.totals.mlo, fee.reduce((t, f) => t + f, 0) + 250));
+});
+
+test("member alternatives: the scale crossover only when meaningful", () => {
+  // F 3300, B 3000, v 60%, w 20%: (3300 − 3000) / (3000 × 0.6 − 3300 × 0.2) = 300 / 1140 = 26.3158%.
+  assert.ok(near(crossoverGrowth(3300, 3000, 60, 20)!, (300 / 1140) * 100));
+  assert.equal(crossoverGrowth(3300, 3000, 20, 60), null, "denominator not above zero");
+  assert.equal(crossoverGrowth(3300, 3000, 0, 0), null, "shares not entered");
+  assert.equal(crossoverGrowth(6000, 3000, 60, 20), null, "above 100%");
+  assert.equal(crossoverGrowth(2800, 3000, 60, 20), null, "below 0%: the MLO already costs less");
+  assert.equal(crossoverGrowth(3000, 3000, 60, 20), 0);
+  // Through the engine: syntheticV5's fee is the baseline × 1.08.
+  const a: InvestorV5Inputs = { ...syntheticV5, variableShareBaseline: 60, variableShareMlo: 20 };
+  const F = contractedFee(a);
+  const B = a.comparableBaseline;
+  assert.ok(near(memberAlternatives(a).crossoverGrowth!, ((F - B) / (B * 0.6 - F * 0.2)) * 100));
+});
+
+test("member alternatives: net capability benefit by formula, with no overlap from the internal build", () => {
+  const a: InvestorV5Inputs = { ...syntheticV5, newServiceRevenue: 800, newServiceMargin: 35, realizedMarginGain: 120 };
+  const m = member(a);
+  const x = memberAlternatives(a);
+  for (const [i, b] of x.netCapabilityBenefit.entries()) {
+    assert.ok(near(b.newContribution, 280), "800 × 35%");
+    assert.ok(near(b.incrementalMloCost, m[i].fee - m[i].baseline));
+    assert.ok(near(b.net, 280 + 120 + a.avoidedInvestment - (m[i].fee - m[i].baseline)));
+  }
+  const withBuild = memberAlternatives({ ...a, buildUpfront: 2000, buildIncremental: 600 });
+  assert.deepEqual(withBuild.netCapabilityBenefit, x.netCapabilityBenefit, "the build never adds to avoided spend");
+  assert.deepEqual(member({ ...a, buildIncremental: 600 }), member(a), "nor to the Capability Dividend");
+  assert.throws(() => memberAlternatives({ ...a, newServiceMargin: 120 }), /newServiceMargin exceeds 100%/);
 });

@@ -72,3 +72,16 @@ Rules carried from the contract:
 - VCP and the Capability Dividend are analysis, never revenue.
 - Released hours are allocated once and count as savings only when spend is removed.
 - A missing material value stays missing: it is flagged and blocks approval, never filled with zero.
+
+## Engine 05.03 keys as built (tasks 020 to 024)
+
+Each defaults to the value that reproduces 05.02; a record written for 05.02 is upgraded by filling these defaults explicitly (`upgradeTo0503`). BP-01 plans do not carry them in release 1.
+
+| Key | Axis | Default | Note |
+|---|---|---|---|
+| `targetVcpMode` | profile | 0 | 1: the catalog base fee is set from the target VCP; 0: direct quote. The flat inputs are numbers only, so "not set" is this flag rather than a null. |
+| `targetVcp` | scenario | 0 | Signed %; used only with `targetVcpMode` 1 in the catalog basis. |
+| `exitAfterMonths` | scenario | 0 | Attrition as each cohort's months live before exit, on the kernel's stop month; 0 means no exits. Replaces the planned *attrition* rate. |
+| `buildUpfront`, `buildIncremental`, `transitionCost`, `newServiceRevenue`, `newServiceMargin`, `realizedMarginGain`, `variableShareBaseline`, `variableShareMlo` | profile | 0 | Member alternatives; 0 is "not entered". Demand growth reuses `baselineGrowth`. |
+
+New outputs: `acquisition().launchFeasibility`, `calculate().tornado` (ranked by `autoRaiseDelta`, plus a combined downside), `calculate().alternatives`, and the `cohortProfiles` option of `network()`.

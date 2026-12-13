@@ -523,3 +523,42 @@ export type TornadoV5 = {
   /** Every standard case applied together, on the same funding events. */
   combined: SensitivityRowV5;
 };
+
+/** Task 024: one year of the member's alternatives, K. Analysis, never revenue. */
+export type AlternativeYearV5 = {
+  year: number;
+  /** Today's comparable spend, growing at the baseline growth. */
+  statusQuo: number;
+  /** Building the capability internally: today's spend plus the build's running cost, and its upfront cost in year 1. */
+  internalBuild: number;
+  /** The MLO: the contracted fee, and the transition cost in year 1. */
+  mlo: number;
+};
+
+/** Task 024: net capability benefit for one year, K. Analysis, never revenue. */
+export type CapabilityBenefitYearV5 = {
+  year: number;
+  /** New service revenue times its margin. */
+  newContribution: number;
+  realizedMarginGain: number;
+  /** The Capability Dividend as entered (avoidedInvestment); the internal build inputs never add to it. */
+  avoidedSpend: number;
+  /** The fee less today's comparable spend (the year's VCP). */
+  incrementalMloCost: number;
+  net: number;
+};
+
+export type MemberAlternativesV5 = {
+  /** Which optional inputs were entered (non-zero); a group not entered contributes nothing. */
+  entered: { internalBuild: boolean; transition: boolean; newService: boolean; marginGain: boolean; variableShares: boolean };
+  years: AlternativeYearV5[];
+  totals: { statusQuo: number; internalBuild: number; mlo: number };
+  /**
+   * Demand growth, percent, at which the MLO and today's spend cost the same:
+   * (F − B) / (B·v − F·w) with F the year-one fee, B the comparable baseline and
+   * v, w the variable shares. Null unless the denominator is positive and the
+   * rate lies within 0 to 100%.
+   */
+  crossoverGrowth: number | null;
+  netCapabilityBenefit: CapabilityBenefitYearV5[];
+};
