@@ -49,3 +49,18 @@ Rules for files other projects use are in [business-planning-lab/notes/coordinat
 2. Public website exhibits from a public-audience release; the separate estimate model retired (M20).
 3. Performance variant on imported actuals.
 4. R6 for investors, after approved terms and counsel review (M6).
+
+## Phase 10: Executive summary and progressive drill-down (2026-12-13)
+
+Design: design.md, "Executive summary and progressive drill-down". Tasks 100 to 107. 100 lands the contracts (engine outputs, `DataTableDef`, `ReportTab`, `assessFunding`); 101 to 104 then run in parallel worktrees on separate files; 105 to 107 follow.
+
+| Task | Files | After |
+|---|---|---|
+| 100 contracts | engine, `types.ts`, `funding-assessment.ts`, `data-tables/index.ts` | none |
+| 101 R0 dashboard | `exhibits/summary*.ts`, `components/reports/SummaryDashboard.tsx`, `SvgChart.tsx` | 100 |
+| 102 data tables | `src/lib/reports/data-tables/*` | 100 |
+| 103 views and navigation | `ReportView.tsx`, `shell-state.ts`, `InvestorLabWorkspace.tsx` | 100 |
+| 104 export | `src/lib/reports/table-export.ts`, `src/app/api/investor/lab/export/`, `components/reports/DataExport.tsx` | 100 |
+| 105 print hierarchy | `print-plan.ts`, `PrintAnalysis.tsx` | 101, 102 |
+| 106 integration and docs | merges, wiring, UAT script, contracts | 101 to 105 |
+| 107 verification | scenarios, reconciliation, axe | 106 |

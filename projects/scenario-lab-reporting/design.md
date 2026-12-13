@@ -170,3 +170,57 @@ The library is a shared dependency of Investor Assessment, Member Engagement, Bu
 - **Business Planning Lab** ([contracts.md](../business-planning-lab/notes/contracts.md), [coordination.md](../business-planning-lab/notes/coordination.md)): plan reports as detailed variants, plan versions as operating plan snapshots, publication as a release, actuals hook.
 - **Investor and customer decks** (private): figure sourcing moves to released exports (M18, M19).
 - **PR 316** (lab layout) lands before report-layer work.
+## Executive summary and progressive drill-down (revision of 2026-12-13)
+
+Source: owner directive of 2026-12-13 and "Executive Financial Summary Design v02" (private: `spaarke-research/2026-12-scenario-lab-reporting/source/executive-summary-design-v02.pdf`). It revises the presentation of R0 and adds three standard views to every report. "Investment Economics: Reporting & Scenario Design v02" remains the governing architecture; nothing here adds a calculation outside the engine.
+
+**Governing principle:** tell the story visually, substantiate it numerically, make the methodology transparent.
+
+### R0, From commercial opportunity to enterprise value
+
+R0 becomes an executive dashboard that reads in 15 to 20 seconds, composed of canonical exhibits in compact variants (no figures of its own):
+
+| Block | Content | Canonical source |
+|---|---|---|
+| A. Headline metrics | Year 5 operating Firm-MSOs, recognized revenue, operating EBITDA, EBITDA margin | R3, R4 |
+| Capital assessment | deterministic status (funded through sustainability, additional funding required, sustainability not achieved) with its one-line reason | R5 (`assessFunding`) |
+| B. Five-year trajectory | grouped revenue, gross profit and EBITDA bars (negatives shown), a separate operating Firm-MSO chart, margin progression; units never mixed on one axis | R3, R4 |
+| C. Unit economics | representative fee (mix-weighted), delivery cost, gross profit and margin, margin maturity (technology-led expansion labeled a target); VCP stays analysis, not revenue | R2, R1 |
+| D. Operating leverage | Firm-MSO delivery margin by year and central expenditure relative to revenue, from the annual schedules | R2, R3 |
+| E. Capital sufficiency | selected funding, 24-month auto-size, funding through sustainability, minimum cash and trough month, first negative month, minimum liquidity, gap to zero and to the minimum, sustained positive month, the 60-month cash line with zero and minimum reference lines | R5 |
+| F. Enterprise and investment value | R6 exhibits for staff; for investors a labeled "not yet available" panel, never an invented multiple or terms | R6 |
+| Financial Metrics & Supporting Reports | the existing headline table, collapsed | R0 table |
+
+Two flags, both of which can fail: cash-flow sustainability (sustained positive monthly cash flow within 60 months) and funding sufficiency (cash above zero and above the minimum liquidity with the selected funding). Positive Year 5 EBITDA alone never reads as sustainable.
+
+### Four levels and three views
+
+Level 1 is R0; level 2 the six reports (Analysis); level 3 their data tables (Data); level 4 their assumptions and methodology (Assumptions). Every report has the three views, Analysis by default:
+
+- **Analysis:** the current report (metrics, charts, conclusions, relationships) with links to its data.
+- **Data:** the report's registered data tables (`src/lib/reports/data-tables/`, `DataTableDef`): annual and monthly schedules with units, periods, totals and reconciliations, exported to CSV and XLSX through a server route that recomputes from the scenario and applies the audience policy.
+- **Assumptions:** each parameter the report depends on with its current value, the selected preset's value and whether the investor changed it, editable in place on the one scenario state; formulas and methodology, dependencies, sources and qualifications, engine, model, report and exhibit versions.
+
+Navigation contract: `?report=<id>&tab=<analysis|data|assumptions>&exhibit=<id>&table=<id>`; a breadcrumb (Summary › Report › View) and Back to Summary; switching views never resets assumptions. Each KPI and exhibit links to its report, data table and assumptions.
+
+### Data tables by report
+
+| Report | Tables |
+|---|---|
+| R0 | headline metrics; five-year consolidated summary |
+| R1 Member Value | comparable operating expenditure, fees, VCP, comparative transformation investment, scale economics, Capability Dividend |
+| R2 Firm-MSO Profitability | revenue, delivery cost by category, gross profit and margin, productivity ledger, margin maturity |
+| R3 Enterprise Scale | acquisition, monthly launch cohorts, activation, portfolio mix, exits, central capacity and cost |
+| R4 Financial Performance | consolidated annual P&L, monthly revenue, delivery, gross profit, central cost, EBITDA, operating cash flow |
+| R5 Capital Requirements | 60-month cash, billing and collections, operating and launch spend, financing, reserve and gaps, sensitivity results |
+| R6 (staff) | valuation matrix, capitalization and ownership, dilution, proceeds, MOIC and IRR |
+
+Engine additions (additive outputs, no figure changes; the 05.02 and 05.03 digests still hold): annual fully activated and exits; funding `capitalSelected`, `openingCash`, `minimumLiquidity`, `reservePercent`, `fundingToSustainability`; the productivity ledger in the result. Gaps that stay open are labeled in the table notes: central capacity per month is applied but not output; the ledger and sensitivities use Medium terms for a firm mix.
+
+### Print and export
+
+Executive mode opens with the R0 dashboard; Standard adds the six reports with principal charts and selected tables; Detailed adds the data tables, assumptions and methodology. Every export uses the same snapshot and registry as the screen.
+
+### Integrity
+
+The presentation distinguishes recognized revenue from contracted fees, launched from operating from fully activated Firm-MSOs, Firm-MSO gross profit from consolidated EBITDA, released capacity from realized savings, profitability from cash-flow sustainability, the initial funding from the total requirement, and the gap to zero from the gap to the minimum liquidity. Access is enforced at the data and export routes, not by hiding controls.

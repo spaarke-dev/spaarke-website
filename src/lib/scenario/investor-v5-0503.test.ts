@@ -9,6 +9,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { withoutSummaryOutputs } from "./summary-outputs.test-helper";
 import { convertedFromV4Fixture, syntheticV5, syntheticV5Catalogue } from "./commercial/fixtures";
 import { V5_0503_DEFAULTS, V5_0503_KEYS, type InvestorV5Inputs } from "./commercial/types";
 import { ENGINE_RELEASES } from "./versions";
@@ -37,7 +38,8 @@ const near = (x: number, y: number, tol = 1e-6) => Math.abs(x - y) <= tol;
 const OUTPUTS_0502 = ["bridge", "member", "workflow", "maturity", "portfolio", "scale", "central", "network", "acquisition", "capacity", "sensitivities", "costNote"] as const;
 
 /** Fields 05.03 added inside a 05.02 output; removed before the digest. */
-function as0502(out: ReturnType<typeof calculate>): Record<string, unknown> {
+function as0502(full: ReturnType<typeof calculate>): Record<string, unknown> {
+  const out = withoutSummaryOutputs(full);
   const picked: Record<string, unknown> = Object.fromEntries(OUTPUTS_0502.map((k) => [k, out[k]]));
   const acq = { ...(picked.acquisition as Record<string, unknown>) };
   delete acq.launchFeasibility;

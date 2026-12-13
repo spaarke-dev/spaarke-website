@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { withoutSummaryOutputs } from "./summary-outputs.test-helper";
 import { convertedFromV4Fixture, syntheticV5, syntheticV5Catalogue } from "./commercial/fixtures";
 import { V5_0504_DEFAULTS, V5_0504_KEYS, type InvestorV5Inputs, type InvestorV5Numbers } from "./commercial/types";
 import { ENGINE_RELEASES } from "./versions";
@@ -35,7 +36,7 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 
 /** The outputs 05.04 added; everything else is a 05.03 output. */
 const NEW_0504 = ["launchPlan", "sizes", "topDown"];
-const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(out).filter(([k]) => !NEW_0504.includes(k)));
+const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(out)).filter(([k]) => !NEW_0504.includes(k)));
 
 const DIGESTS_0503 = {
   syntheticV5: "c0879de9221ee13f86126342aee7afadd2c4902befe5d6a23e8384e3d86c74b5",

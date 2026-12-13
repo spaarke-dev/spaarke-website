@@ -557,6 +557,14 @@ export type FundingSummary = {
   /** First month from which monthly cash flow stays at or above zero through month 60; null if none. */
   firstSustainedPositiveMonth: number | null;
   cash24: number;
+  /** The funding the selected mode provides: the fixed seed, or the 24-month auto-size. */
+  capitalSelected?: number;
+  openingCash?: number;
+  minimumLiquidity?: number;
+  /** The reserve, percent of the peak deficit. */
+  reservePercent?: number;
+  /** External funding to keep cash at or above zero through month 60, before any reserve. */
+  fundingToSustainability?: number;
   /** Always "Through month 60 only"; sustainability is never asserted beyond the horizon. */
   horizonNote: string;
 };

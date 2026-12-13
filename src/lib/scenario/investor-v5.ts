@@ -12,6 +12,7 @@
  * rates are percentage points. VCP and the Capability Dividend are analysis,
  * never revenue. Sustainability is never asserted beyond month 60.
  */
+import { workflowLedger } from "./commercial/productivity";
 import { central as v4Central, launchSchedule as v4LaunchSchedule, workflow as v4Workflow, type InvestorInputs } from "./investor";
 import { billingSchedule } from "./commercial/billing";
 import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } from "./commercial/costs";
@@ -748,6 +749,12 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     firstSustainedPositiveMonth: firstSustainedPositive(rows.map((r) => r.operatingCashFlow)),
     cash24: rows[23].cash,
     horizonNote: HORIZON_NOTE,
+    // Executive summary (2026-12-13): the capital assessment's inputs and totals, additive outputs.
+    capitalSelected: funding.mode === "fixedSeed" ? funding.seedAmount : autoRaise24,
+    openingCash: a.openingCash,
+    minimumLiquidity: funding.minimumLiquidity,
+    reservePercent: a.reserve,
+    fundingToSustainability: Math.max(0, peak60 - a.openingCash),
   };
 
   const annual = Array.from({ length: 5 }, (_, i) => {
@@ -756,10 +763,15 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     const sum = (f: (r: NetworkMonthV5) => number) => ms.reduce((s, r) => s + f(r), 0);
     const revenue = sum((r) => r.revenue);
     const delivery = sum((r) => r.delivery);
+    const launched = sum((r) => r.launches);
+    const liveBefore = i === 0 ? 0 : rows[i * 12 - 1].live;
     return {
       year: i + 1,
-      launches: sum((r) => r.launches),
+      launches: launched,
       live: last.live,
+      // Fully activated at year end, and exits in the year (launched less the change in operating).
+      fullScope: last.fullScope,
+      exits: Math.max(0, launched - (last.live - liveBefore)),
       revenue,
       fees: {
         base: sum((r) => r.fees.base),
@@ -982,6 +994,8 @@ export function calculate(input: InvestorV5Inputs) {
     launchPlan: resolved.plan,
     sizes,
     topDown: topDown(base, { planRevenue5: base.launchDriver === 0 ? net.annual[4].revenue : undefined, solved: resolved.solved }),
+    // The productivity ledger (Medium terms, as the sensitivities), for R2's data view.
+    ledger: workflowLedger(a),
   };
 }
 

@@ -95,6 +95,40 @@ export type ReportDef = {
   audiences: Audience[];
 };
 
+/**
+ * The three standard views of every report (executive summary design v02,
+ * 2026-12-13). Analysis is the default; Data and Assumptions drill down.
+ */
+export type ReportTab = "analysis" | "data" | "assumptions";
+export const REPORT_TABS: readonly ReportTab[] = ["analysis", "data", "assumptions"];
+
+/** One row of a supporting data table. `emphasis` marks totals and subtotals; cells follow the table's columns. */
+export type DataRow = { label: string; cells: (number | string | null)[]; unit: Unit; emphasis?: "total" | "subtotal"; note?: string };
+
+/**
+ * A supporting financial data table (level 3 of the drill-down): annual or
+ * monthly schedules selected from engine outputs, never calculated here
+ * beyond sums and ratios the engine already defines. The Data view, the CSV
+ * and XLSX exports and Print Analysis's Detailed mode all render these.
+ */
+export type DataTableDef<R> = {
+  tableId: string;
+  version: number;
+  /** The canonical report that owns it. */
+  reportId: string;
+  title: string;
+  /** The period of each column: years, months 1 to 60, or a single point. */
+  period: "year" | "month" | "point";
+  columns: (result: R) => string[];
+  rows: (result: R) => DataRow[];
+  /** Engine outputs and parameters it reads (for the Assumptions view and the dependency index). */
+  dependsOn: Dependencies;
+  /** Qualifications shown under the table, for example "Medium terms only". */
+  notes: string[];
+  audiences: Audience[];
+  engine: string;
+};
+
 /** Identity printed with every rendered exhibit (L3). */
 export type ExhibitIdentity = {
   scenarioLabel: string;
