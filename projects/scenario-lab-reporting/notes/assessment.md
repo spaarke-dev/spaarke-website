@@ -1,6 +1,6 @@
 # Current-state assessment and gap analysis
 
-Prepared 2026-12-13 for the Investor Scenario Lab reporting project (BP-03). It reconciles the owner's brief and the design "Investment economics: reporting & scenario design, Revision 01" with what is built and recorded. The design PDF and the two full reconciliation reports are private, in `spaarke-research/2026-12-scenario-lab-reporting/`: `source/report-design-rev01.pdf`, `reconciliation-code.md` and `reconciliation-docs.md`. This note carries no figures from them.
+Prepared 2026-12-13 for BP-03. It reconciles the owner's briefs and the design "Investment Economics: Reporting & Scenario Design" (Revision 01, then v02, which supersedes it and is canonical) with what is built and recorded. The design PDF and the two full reconciliation reports are private, in `spaarke-research/2026-12-scenario-lab-reporting/`: `source/report-design-v02.pdf` (and rev01), `reconciliation-code.md`, `reconciliation-docs.md` and `reconciliation-consumers.md`. This note carries no figures from them.
 
 ## Summary
 
@@ -67,6 +67,29 @@ Each gap names what closes it and whether it waits on a management decision (M-n
 | G14 | One finance definition per item is not agreed | EBITDA, capex and launch expense, tax, AP, reserve, sustained positive cash, raise horizon | M8 |
 | G15 | Lab and BP-01 reconcile only in private tests | public reconciliation fixtures on synthetic inputs, plus the private ones, for revenue, gross contribution, EBITDA and requirement | none |
 
+## Where figures come from today (v02 scope)
+
+v02 makes the report library shared across every surface, so the assessment covers the other consumers too ([contracts.md](contracts.md) for the target).
+
+| Surface | Figure source today | Gap to the library |
+|---|---|---|
+| Investor Scenario Lab | investor-v5 in the browser on the served set | registry, snapshot identity, variants |
+| Our Pitch, Investment Opportunity | mostly hand-typed in approved material; `plan:revenue` and `plan:members` run the engine at page render | bind material to exhibit ids |
+| Business Planning Lab | its own engine on the shared kernel; report catalog (`plan/reports.ts`) feeding CSV, workbook and print | catalog becomes the detailed variant; plan versions as snapshots |
+| Investor pitch deck | a private Slides artifact; figures written into slide HTML by Python copies of the older engine | exports from released snapshots (M18) |
+| Customer decks | figures from fixture constants in a Python generator | member exhibits after M19 |
+| Member lab | mlo-v3, outside the commercial contract, not mounted | M19 |
+| Public website | a separate public estimate model with constants in git | M20 |
+
+Existing pieces to reuse: the lab's figure registry (`FIGURES_V5`), the plan's report catalog and `MEASURES`, the publication allowlists, the shared chart parts (`scenario/parts.tsx`, `chrome.tsx`), `stamp()` and the plan's result hashing, and the `current.json` pointer pattern of the assumption sets and deck slides. Nothing spans surfaces today: no exhibit registry, no snapshot lineage or lifecycle, no release manifest, and access rules are spread over five mechanisms.
+
+| # | Gap (v02) | Closes it |
+|---|---|---|
+| G16 | No shared exhibit registry or variants | L1, L3 |
+| G17 | Snapshots lack lineage and lifecycle | L2 |
+| G18 | No release manifest or dependency index; approval publishes at once | L4, M17 |
+| G19 | Access spread over five mechanisms | L5 |
+| G20 | Four separate figure sources outside the engine (deck Python, customer deck fixtures, public estimate, hand-typed material) | L8 migration, M18 to M20 |
 ## Constraints that shape the build
 
 - **One engine.** No formulas in React, PDF layouts or scripts (commercial-v2 NFR-50). Report and print adapters only select and arrange engine outputs.

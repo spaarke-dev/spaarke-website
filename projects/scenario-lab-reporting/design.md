@@ -1,24 +1,46 @@
-# Investor Scenario Lab: reporting, Wizard and financial presentation (BP-03)
+# Shared financial report library and the investor Scenario Lab (BP-03)
 
-> **Status:** design, awaiting owner decisions ([notes/decisions.md](notes/decisions.md))
+> **Status:** design for design v02; M1, M2, M4 to M7 accepted 2026-12-13; M16 to M20 open ([notes/decisions.md](notes/decisions.md))
 > **Created:** 2026-12-13
-> **Source:** owner brief of 2026-12-13 and "Investment economics: reporting & scenario design, Revision 01" (private: `spaarke-research/2026-12-scenario-lab-reporting/source/`)
+> **Source:** owner briefs of 2026-12-13 and "Investment Economics: Reporting & Scenario Design v02", which supersedes Revision 01 and is the canonical reference for this project and its dependencies (private: `spaarke-research/2026-12-scenario-lab-reporting/source/report-design-v02.pdf`)
+> **Architecture:** [notes/contracts.md](notes/contracts.md), contracts L1 to L8 for the shared report library, snapshots, variants, publication and audience policy
 > **Builds on:** commercial-v2 (BP-02, Engine v05.02), Business Planning Lab (BP-01), Engagement Method, PR 316 (lab action row and About panel)
 
 ## Purpose
 
-Turn the investor Scenario Lab from eleven separate models into one investment analysis: an investor picks or builds a scenario, reads six reports and an Executive Financial Summary that all come from that one scenario, and prints a standalone presentation of it. The defining test: an investor builds a scenario without help and produces a coherent presentation from it.
+The project has two outcomes, in this order:
 
-This is a reorganization and extension of the current lab, not a rebuild. The calculation contract the design states is already implemented in investor-v5; see [notes/assessment.md](notes/assessment.md).
+1. **A shared financial report library.** Spaarke's financial reports and exhibits are defined once, calculated by the shared engine and rendered from pinned snapshots on every surface: the Scenario Lab, Our Pitch and the investor overview, pitch and customer decks, the Business Planning Lab, member and corporate engagement, the public website and, later, performance tracking. The aim is not only that the numbers agree; it is that every surface shows the same canonical exhibit. Today the same figures come from five places: the lab engine, the plan engine, a separate public estimate model, Python copies of the older engine in the deck tooling, and hand-typed text ([notes/assessment.md](notes/assessment.md)).
+2. **The investor Scenario Lab as the first consumer.** The eleven models become six reports and an Executive Financial Summary from one scenario, with a six-step Wizard and a printed Scenario Analysis. The defining test: an investor builds a scenario without help and produces a coherent presentation from it.
+
+Both build on what exists: investor-v5 already implements the calculation contract, and the plan's report catalog, the lab's figure registry and the chart parts are the seeds of the library.
 
 ## Principles
 
-1. **One engine.** Every figure comes from investor-v5 and, for R6, one new pure module. Report screens and print pages select and arrange outputs; they hold no formulas.
-2. **One scenario state.** Axis selections plus overrides. All reports, the summary, the Wizard strip and print read it.
-3. **Independent axes.** Firm profile, business scenario and investment assumptions each own their own inputs and combine freely.
-4. **Honest results.** Headlines are computed and change with results, unfavorable ones included. Negative cash, shortfalls and unmodeled lines are shown, never hidden or plugged.
-5. **Boundaries hold.** Investors see approved aggregate inputs and their own what-ifs. Budgets by position, member data, statements beyond the publication contract and staff-only valuation stay where they are.
+1. **One engine.** Every figure comes from the shared engine (the kernel, investor-v5 and the plan engine, and later the member engine) and, for R6, one new pure module. Exhibits select outputs; React, print layouts and deck tooling hold no formulas.
+2. **One report library.** Reports, exhibits, metric definitions, methodology and qualifications are defined once in the registry and versioned. Surfaces choose which exhibits, in which variant, for which audience; they do not redefine them.
+3. **Snapshots, not live copies.** Anything published binds a pinned, hashed snapshot. Exploration forks a snapshot and never changes the canonical one.
+4. **Controlled publication.** A changed approved assumption regenerates every affected artifact through a release, with a manifest, review and rollback; published material never changes silently.
+5. **One scenario state** in the lab: axis selections plus overrides. All reports, the summary, the Wizard strip and print read it.
+6. **Independent axes.** Firm profile, business scenario and investment assumptions each own their own inputs and combine freely.
+7. **Honest results.** Headlines are computed and change with results, unfavorable ones included. Negative cash, shortfalls and unmodeled lines are shown, never hidden or plugged.
+8. **Access at the data boundary.** Each exhibit declares its audiences and the server enforces them for data, renders, exports, caches and shared links. Investors see approved aggregate inputs and their own what-ifs; budgets by position, member data and staff-only valuation stay where they are.
 
+## Architecture
+
+The library sits between the engine and every surface ([notes/contracts.md](notes/contracts.md)):
+
+| Layer | Responsibility | Where |
+|---|---|---|
+| Approved assumptions | parameters, presets, profiles, provenance | private assumption sets; parameter catalog metadata in code |
+| Engine | calculates the financial facts | `src/lib/scenario/commercial/*`, `investor-v5.ts`, `src/lib/plan/*` |
+| Snapshots (L2) | pinned inputs and outputs with hashes, lineage and lifecycle | scenario store, plan results, new release store |
+| Report library (L1) | reports, exhibits, metrics, conclusions, methodology, qualifications | `src/lib/reports/` (new, pure) |
+| Renderers (L3) | card, exhibit, interactive, detailed and performance variants; static exports | `src/components/reports/` (new), on the existing chart parts |
+| Publication (L4) and audience policy (L5) | releases, manifests, dependency index, who may see what | private release store; one server-side policy |
+| Surfaces | choose scenario, audience, exhibit sequence and variant; add context | lab, Our Pitch, decks, Business Plan, member and corporate labs, website |
+
+Snapshot lifecycle: approved canonical, exploratory, validated business case, approved operating plan, actual (L2). The investor lab uses the first two; the member engagement lifecycle (representative pitch, firm-specific lab, validated business case, approved Firm-MSO plan, performance tracking) uses all five, and corporate engagement follows it with department scope.
 ## Information architecture
 
 ```
@@ -34,7 +56,7 @@ Scenario selection (the scenario bar) is separate from report selection. The sum
 
 ## Reports
 
-Every report has the same anatomy: business question, computed headline and conclusions, key metrics, one or two charts each with a data table, the relevant editable assumptions (opening that family in place), methodology, and expandable evidence (the current models).
+Reports and their exhibits are registry entries (L1), shared with every other surface; the lab shows them in the interactive variant. Every report has the same anatomy: business question, computed headline and conclusions, key metrics, one or two charts each with a data table, the relevant editable assumptions (opening that family in place), methodology, and expandable evidence (the current models).
 
 | Report | Question | Evidence (current models) | Notes |
 |---|---|---|---|
@@ -75,7 +97,19 @@ The printed document is titled "Spaarke Investment Economics: Scenario Analysis"
 | Standard | cover; Executive Financial Summary; Member Value Proposition; the Capability Dividend; Firm-MSO Unit Economics; Technology-Led Margin Expansion (labeled a target); Network and Revenue Growth; Enterprise Operating Leverage; Consolidated Financial Performance; Capital and Cash Requirements; Risk and Sensitivities; Enterprise and Investment Value (only when released) |
 | Detailed | Standard plus assumptions, methodology and supporting exhibits (no diligence-class material before diligence opens) |
 
-Built from the same report adapters as the screens, in the deck's visual language (Inter Tight and Inter, blue with amber emphasis, a data table with each chart, no nested cards). Every page carries the scenario label, page number and the version line. Each print stores an immutable snapshot (T8) and prints its id, so the figures can be reproduced. Browser print to PDF in release 1 (T9).
+Print Analysis composes the registry's exhibits in the exhibit variant, the same definitions and snapshot the screens and the pitch exhibits use, in the deck's visual language (Inter Tight and Inter, blue with amber emphasis, a data table with each chart, no nested cards). Every page carries the scenario label, page number and the version line. Each print stores an immutable snapshot (L2) and records its exhibit and renderer versions, so the figures can be reproduced. Browser print to PDF in release 1 (T9).
+
+## Other surfaces
+
+| Surface | Today | With the library |
+|---|---|---|
+| Our Pitch and investor overview | hand-typed figures in approved material; a `plan:revenue` tile and chart computed at page render | cards and exhibits bound to the investor release; material references exhibit ids instead of typing figures |
+| Investor deck | a claude.ai Slides artifact; figures written into slide HTML by Python copies of the older engine | slides place exhibit exports (image and data) rendered by the site from the released snapshot; the Python copies retire (M18) |
+| Business Planning Lab | its own report catalog, CSV, workbook and print | its tables become the detailed variant of shared exhibits; plan versions become approved operating plan snapshots; the locked publication becomes a release |
+| Member and corporate engagement | member engine outside the commercial contract; the lab is not mounted | after M19, member exhibits (for example `member.comparative-investment`) and the business case lifecycle |
+| Customer decks | figures from fixture constants in a Python generator | released member exhibits, after M19 |
+| Public website | a separate public estimate model with constants in git | a public-audience release, after M19 (M20) |
+| Performance tracking | none | the performance variant against an approved operating plan, once actuals are imported |
 
 ## Access
 
@@ -86,26 +120,30 @@ Built from the same report adapters as the screens, in the deck's visual languag
 | Full approved plan | only with the per-contact Business Plan grant | yes |
 | Detailed budget, member data | no | Business Plan |
 
-The assistant keeps its Meet rule for valuation and terms until M6 releases R6 (FR-40).
+The audience policy (L5) enforces this on the server for data, renders, exports, caches and shared links. The assistant keeps its Meet rule for valuation and terms until M6 releases R6 (FR-40).
 
 ## Delivery phases
 
-1. **Foundations:** parameter catalog, axis lists in the set format, scenario state, snapshot contract, report registry. No visible change.
-2. **Engine 05.03:** profiles per cohort, catalog pricing with target VCP, attrition, funnel feasibility, ranked tornado, member alternatives; parity and legacy tests unchanged.
-3. **Reports:** adapters and screens for R0 to R5 over the current models; report selector and scenario bar.
-4. **Wizard:** six steps and the outcome strip, replacing the Walkthrough.
-5. **Print Analysis:** three modes, stored snapshot, reconciliation tests.
-6. **R6, staff-only:** investment module and report.
-7. **Release:** Ralph approves the new set version; deck appendix refreshed from the same snapshot.
+1. **Library foundations:** registry, metric definitions, snapshot shape with lineage and lifecycle, renderer interfaces, audience policy, parameter catalog, axis lists in the set format. Published as contracts before any parallel report work. No visible change.
+2. **Vertical slice:** `network.annual-revenue` end to end on the lab, Our Pitch, the Business Plan revenue schedule, Print Analysis and a deck export, with cross-surface reconciliation (L8 step 1).
+3. **Engine 05.03:** profiles per cohort, catalog pricing with target VCP, attrition, funnel feasibility, ranked tornado, member alternatives; parity and legacy tests unchanged.
+4. **Investor reports:** R0 to R5 exhibits and screens over the current models; report selector and scenario bar.
+5. **Wizard:** six steps and the outcome strip, replacing the Walkthrough.
+6. **Print Analysis:** three modes from the registry, stored snapshot.
+7. **Publication:** release manifest, dependency index, staging, rollback; investor deck moves to released exports (M17, M18).
+8. **R6, staff-only:** investment module and exhibits.
+9. **Later phases (own plans):** member engine onto the commercial contract and member exhibits (M19); customer decks; public website (M20); performance variant.
 
 ## Test strategy
 
 - **Engine:** the design's fixtures on synthetic inputs (quote sum and VCP, released hours and FTE, planned launches, readiness and retirement timing, price never changes cost, no silent funding plug, advance receipts and arrears reconcile), plus the existing parity, legacy and private tests.
+- **Registry:** every exhibit's outputs exist in the engine result; exhibit functions are pure and import no provider; every model maps to one report; conclusions change sign with results; old exhibit versions still resolve.
+- **Snapshots:** identical snapshot, engine, model and exhibit versions give identical metrics and series; a fork never changes its parent; output hashes are stable.
 - **Axes:** every combination of profile, scenario and investment case validates; a patch touching another axis is rejected; changing a scenario leaves profile fields untouched.
-- **Reports:** every model maps to one report; each adapter is pure; headlines change sign with results; a change to one input updates every report that lists it.
+- **Cross-surface reconciliation (L6):** for each released exhibit, lab, Our Pitch, plan, print and deck export carry the same metric ids, values, periods, units and series.
 - **Business Planning Lab:** a plan seeded from the same set agrees with the lab on revenue, gross contribution, EBITDA and requirement.
-- **Print:** print totals equal the snapshot; a snapshot reprints identically; the output hash is stable.
-- **Access:** investor routes never import the investment module before release; R6 returns 404 to investors; the private-value scan stays clean.
+- **Publication:** a release flags every dependent artifact; an investor override cannot change released material; rollback restores the prior manifest; released exports are never rewritten.
+- **Access:** exhibit, export and share routes refuse out-of-audience requests; investor bundles never import staff-only modules; the private-value scan covers the library.
 - **Interface:** axe at 375, 768, 1024 and 1440 px; keyboard through the Wizard; the walk-through in `engagement-method/notes/uat-script.md` updated.
 
 ## Acceptance criteria
@@ -118,12 +156,17 @@ The assistant keeps its Meet rule for valuation and terms until M6 releases R6 (
 6. The summary's figures equal the reports'; printed figures equal the screen and the snapshot.
 7. Shortfalls, negative cash and unmodeled lines are shown.
 8. A stored snapshot reprints identically.
-9. Access boundaries hold, R6 included.
-10. Nothing in the report layer is investor-specific that would stop member, corporate or performance-tracking reports reusing it.
+9. Access boundaries hold on the server, R6 included, for data, exports, caches and shared links.
+10. The same snapshot and exhibit version give the same metrics and series on every authorized surface; variants keep units, definitions, scope and qualifiers.
+11. An investor override cannot change approved material; an approved revision flags every dependent artifact; publication and rollback keep prior snapshots.
+12. The library carries nothing investor-specific that would stop member, corporate, plan or performance surfaces using it.
 
 ## Coordination
 
-- **Business Planning Lab:** shares the kernel and providers; profiles and attrition land in the shared kernel; seeding maps the new axes to plan scenarios. R4 and R5 move to plan statements when M7 allows.
-- **Commercial v2:** contract amendments for the axis lists, catalog pricing for investors and profile mix (contract section 6).
-- **Engagement Method:** C4 (scenario store and snapshot), C5 (view context gains reports), FR-27 and FR-40 if R6 is released.
-- **Investor deck:** appendix figures refreshed from an approved snapshot (M12).
+The library is a shared dependency of Investor Assessment, Member Engagement, Business Planning and Performance Tracking. Amendments recorded 2026-12-13:
+
+- **Engagement Method** ([design.md](../engagement-method/design.md), [contracts.md](../engagement-method/notes/contracts.md)): the library, snapshot service and publication join the shared foundations; C4 snapshot shape, C5 view context (report and exhibit), C6 audience classes.
+- **Commercial v2** ([contracts.md](../commercial-v2/notes/contracts.md)): C1 stamp becomes snapshot identity; C6 outputs feed exhibits; C8 names the member engine move (M19).
+- **Business Planning Lab** ([contracts.md](../business-planning-lab/notes/contracts.md), [coordination.md](../business-planning-lab/notes/coordination.md)): plan reports as detailed variants, plan versions as operating plan snapshots, publication as a release, actuals hook.
+- **Investor and customer decks** (private): figure sourcing moves to released exports (M18, M19).
+- **PR 316** (lab layout) lands before report-layer work.

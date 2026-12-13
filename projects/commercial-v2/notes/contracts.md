@@ -21,6 +21,7 @@ All three are private, in `C:\code_files\spaarke-research\2026-12-commercial-v2\
 - **Old snapshots are never recalculated silently.** A v4 snapshot opens on v4. Conversion to v5 is an explicit, logged step (task 081).
 - **No silent fallbacks.** `migrate` on the v5 module accepts only v5 inputs. It never fills a missing v5 field from a v4 margin or fee; a missing field is a validation error. Conversion from v4 is a separate mapping (C4).
 
+- **Amendment 2026-12-13 (BP-03).** The `ResultStamp` becomes the calculation identity inside the shared snapshot (BP-03 contract L2), which adds snapshot id, parent, lifecycle, axis versions and an output hash. Exhibits in the shared report library (L1) read v5 outputs; any figure an exhibit needs that the engine does not output is added here, never computed in an exhibit, a page or deck tooling.
 ## C2. Decisions this contract takes
 
 1. **Two input shapes, one terms object.**
@@ -291,7 +292,7 @@ Task 092 brings it into the labs, the plan and the exports, in place of the rele
 
 ## C8. What stays out of this contract
 
-- The MLO lab (`mlo-v3`).
+- The MLO lab (`mlo-v3`). BP-03 decision M19 (2026-12-13) proposes bringing it onto this contract as its own phase, before member and corporate exhibits join the shared report library.
 - Per-entity accounting and the parent and local allocation diagnostic.
 
 ## C9. Defaults Ralph may change

@@ -211,6 +211,15 @@ export async function approvedMaterial(programSlug: string, cls: ResourceClass):
 
 Notes: `MemberInputs.kind` mirrors the engine; `MemberLab` forces it to `audience`, and `migrate` takes it from the baseline. Each lab root sets `data-tone="light"`. Track B's checks are `npm run test:scenario` (synthetic fixtures, import-graph test, parity with `SCENARIO_PARITY_PACKAGE`); task 009 calls it from the engagement suite.
 
+### Amendments for the shared report library (2026-12-13, BP-03)
+
+The shared financial report library ([scenario-lab-reporting/notes/contracts.md](../../scenario-lab-reporting/notes/contracts.md), L1 to L8) extends C4, C5 and C6. Existing behavior is unchanged until each piece lands.
+
+1. **C4 snapshots.** `Snapshot<T>` and the `snap:<id>` row gain the L2 fields: snapshot id, parent id, lifecycle, set id and model version, axis selections with versions, overrides, input and output hashes, as-of, approval and disclosures. Existing rows stay readable and are treated as exploratory with no parent.
+2. **C4 components.** `InvestorLab` (and later `MemberLab`) take a report and exhibit selection; the eleven investor view ids stay as evidence ids.
+3. **C5 view context.** `ViewContext` gains `report` and `exhibit` beside `labView`; the assistant cites exhibit ids.
+4. **C6 audience.** Material audience classes become inputs to the library's audience policy (L5). Approved material may reference an exhibit id in place of typing a figure; `plan:revenue` is the first such binding.
+5. **File ownership.** `src/lib/reports/` and `src/components/reports/` belong to BP-03; other projects add exhibits through a registry change.
 ## Acknowledgements
 
 - Track B (website-update-r3): C4 acknowledged 2026-12-08 with the three amendments above; task 007 in PR 283 (feat/scenario-engines, b5adb24), open against main, merge is Ralph's call.
