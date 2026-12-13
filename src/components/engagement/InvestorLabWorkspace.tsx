@@ -33,6 +33,7 @@ import { LabShell } from "./LabShell";
 import { BaselineChips, methodLabel, type ChipSpec, type ChoiceFigures, type MethodDriver } from "./BaselineChips";
 import { ReportView } from "@/components/reports/ReportView";
 import { DataExport } from "@/components/reports/DataExport";
+import { PrintAnalysisMenu } from "@/components/scenario/chrome";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
@@ -724,6 +725,11 @@ export function InvestorLabWorkspace({
                   exhibit={drill.exhibit}
                   table={drill.table}
                   onNavigate={navigate}
+                  printMenu={
+                    edition === "v5" && review === null ? (
+                      <PrintAnalysisMenu analysis={{ onPrint: (mode) => void printAnalysis(mode), busy: printing }} />
+                    ) : undefined
+                  }
                   renderExport={(tableIds) => (
                     <DataExport
                       reportId={report.reportId}

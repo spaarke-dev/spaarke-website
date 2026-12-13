@@ -210,3 +210,18 @@ test("modes and selections", () => {
   });
   assert.deepEqual(printSelections(choices, null), { scenarioLabel: "Your scenario", selections: [] });
 });
+
+test("print selections: a segment's profile prints as the Segment, with the Method", async () => {
+  const { printSelections } = await import("./print-selections");
+  const choices = [
+    { axis: "profile", label: "Firm mix", options: [{ id: "p-mix", label: "Medium-focused" }, { id: "p-all", label: "Pitch deck (all Medium)" }] },
+    { axis: "scenario", label: "Business scenario", options: [{ id: "s1", label: "Standard" }] },
+  ];
+  const segments = [{ label: "Mix", profile: "p-mix" }];
+  const a = printSelections(choices, { profile: "p-mix", scenario: "s1" }, { segments, launchDriver: 2 });
+  assert.equal(a.scenarioLabel, "Mix · Standard · Top-down");
+  assert.deepEqual(a.selections[0], { axis: "Segment", label: "Mix" });
+  const b = printSelections(choices, { profile: "p-all", scenario: "s1" }, { segments, launchDriver: 0 });
+  assert.equal(b.scenarioLabel, "Pitch deck (all Medium) · Standard · Bottom-up");
+  assert.equal(printSelections(choices, { profile: "p-mix", scenario: "s1" }).scenarioLabel, "Medium-focused · Standard");
+});

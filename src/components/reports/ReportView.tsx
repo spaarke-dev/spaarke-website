@@ -350,6 +350,8 @@ export type ReportViewProps = {
   dataTables?: readonly DataTableDef<R>[];
   /** The Data view's export control, given the ids of the tables on screen (DataExport, wired by the host). */
   renderExport?: (tableIds: string[]) => ReactNode;
+  /** Shown at the right of the views (the host's Print analysis menu). */
+  printMenu?: ReactNode;
 };
 
 export function ReportView({
@@ -372,6 +374,7 @@ export function ReportView({
   audience = "investor",
   dataTables,
   renderExport,
+  printMenu,
 }: ReportViewProps) {
   const uid = useId();
   const integer = (key: string) => integerKeys.includes(key);
@@ -594,6 +597,7 @@ export function ReportView({
         )}
       </header>
 
+      <div className="flex flex-wrap items-center justify-between gap-2">
       <div
         role="tablist"
         aria-label={`${report.title} views`}
@@ -617,6 +621,8 @@ export function ReportView({
             {TAB_LABELS[t]}
           </button>
         ))}
+      </div>
+        {printMenu}
       </div>
 
       {REPORT_TABS.map((t) =>

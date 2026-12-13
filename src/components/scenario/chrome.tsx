@@ -664,6 +664,54 @@ function PdfMenu({
   );
 }
 
+/**
+ * Print Analysis from the reports (executive summary design v02, 2026-12-13): the three modes,
+ * Executive, Standard and Detailed, beside each report's views.
+ */
+export function PrintAnalysisMenu({ analysis }: { analysis: PrintAnalysisChoice }) {
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<PrintMode>("standard");
+  const box = useRef<HTMLSpanElement | null>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(open, box, close);
+  const id = useId();
+  return (
+    <span ref={box} className="relative inline-flex print:hidden">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)} className={tool}>
+        <ToolIcon d={DOWNLOAD} />
+        Print analysis
+      </button>
+      <div id={id} hidden={!open} className="border-line text-fg absolute top-full right-0 z-40 mt-2 w-72 rounded-xl border bg-white p-4 text-left shadow-lg">
+        <fieldset>
+          <legend className="text-[13px] font-semibold">Print analysis</legend>
+          <p className="text-fg-low mt-1 text-[12px] leading-snug">The Scenario Analysis of this scenario, from the reports. It is stored, so it can be printed again exactly.</p>
+          <div className="mt-2 grid gap-1.5 text-[14px]">
+            {PRINT_MODES.map((m) => (
+              <label key={m} className="flex items-start gap-2">
+                <input type="radio" className="mt-1" name={`${id}-mode`} checked={mode === m} onChange={() => setMode(m)} />
+                <span>
+                  {PRINT_MODE_LABELS[m]}
+                  <span className="text-fg-low block text-[12px] leading-snug">{PRINT_MODE_NOTES[m]}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button
+          type="button"
+          disabled={analysis.busy}
+          onClick={() => {
+            setOpen(false);
+            analysis.onPrint(mode);
+          }}
+          className="mt-3 min-h-9 w-full rounded-full bg-[#4060DC] px-4 text-[14px] font-medium text-white hover:bg-[#3550c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-50"
+        >
+          {analysis.busy ? "Preparing…" : "Print"}
+        </button>
+      </div>
+    </span>
+  );
+}
 const tool =
   "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-fg hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]";
 
