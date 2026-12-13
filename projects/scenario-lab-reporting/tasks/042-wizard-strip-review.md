@@ -1,7 +1,7 @@
 # Task 042: Outcome strip, review and generate
 
 **Phase:** 4, Wizard
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 041
 **Tags:** react, accessibility
