@@ -367,7 +367,7 @@ export function InvestorLabWorkspace({
   };
 
   /** Stores the scenario as a print snapshot, then opens its analysis to print (tasks 050, 051). */
-  const printAnalysis = async (mode: PrintMode) => {
+  const printAnalysis = async (mode: PrintMode, scenario?: { inputs: object; selection?: unknown }) => {
     // The tab opens inside the click, as browsers require; it goes to the stored print once it exists.
     const tab = window.open("", "_blank");
     setPrinting(true);
@@ -376,7 +376,7 @@ export function InvestorLabWorkspace({
       const res = await fetch(`${API}/print`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ engine, inputs: value, mode, ...(axisSet ? { selection: selectionRef.current } : {}) }),
+        body: JSON.stringify({ engine, inputs: scenario?.inputs ?? value, mode, ...(axisSet ? { selection: scenario?.selection ?? selectionRef.current } : {}) }),
       });
       const body = await readJson(res);
       const snap = body.snapshot as { id?: unknown; url?: unknown } | undefined;
@@ -564,7 +564,7 @@ export function InvestorLabWorkspace({
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}
-        printAnalysis={edition === "v5" ? { onPrint: (mode) => void printAnalysis(mode), busy: printing } : undefined}
+        printAnalysis={edition === "v5" ? { onPrint: (mode, scenario) => void printAnalysis(mode, scenario), busy: printing } : undefined}
         status={status}
         disclosure={disclosure}
         presetPills={false}

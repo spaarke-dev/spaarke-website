@@ -29,9 +29,9 @@
 | [040](040-wizard-engine.md) | Generalize the Walkthrough to N steps | 4 Wizard | 3 | 035 | completed |
 | [041](041-wizard-steps.md) | Six Wizard steps and wording | 4 Wizard | 3 | 040 | completed |
 | [042](042-wizard-strip-review.md) | Outcome strip, review and generate | 4 Wizard | 3 | 041 | completed |
-| [050](050-print-composition.md) | Print Analysis composition and modes | 5 Print Analysis | 4 | 035 | not-started |
-| [051](051-print-snapshots.md) | Stored print snapshots | 5 Print Analysis | 2 | 050, 002 | not-started |
-| [052](052-print-reconcile.md) | Print reconciliation tests | 5 Print Analysis | 2 | 051 | not-started |
+| [050](050-print-composition.md) | Print Analysis composition and modes | 5 Print Analysis | 4 | 035 | completed |
+| [051](051-print-snapshots.md) | Stored print snapshots | 5 Print Analysis | 2 | 050, 002 | completed |
+| [052](052-print-reconcile.md) | Print reconciliation tests | 5 Print Analysis | 2 | 051 | completed |
 | [060](060-release-store.md) | Release store and manifest | 6 Publication | 4 | 015 | completed |
 | [061](061-dependency-index.md) | Dependency index | 6 Publication | 3 | 060 | completed |
 | [062](062-release-admin.md) | Propose, stage, approve and roll back (staff UI) | 6 Publication | 4 | 061 | completed |

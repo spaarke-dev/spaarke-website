@@ -29,7 +29,7 @@ const set: AxisSet = {
 const selection = { profile: "medium", scenario: "standard", investment: null };
 const content = wizardV5();
 
-function render(screen: number, opts: { showInvestment?: boolean; onUse?: () => void } = {}) {
+function render(screen: number, opts: { showInvestment?: boolean; onUse?: () => void; onPrint?: () => void } = {}) {
   return renderToStaticMarkup(
     <Walkthrough
       baseline={syntheticV5}
@@ -37,6 +37,7 @@ function render(screen: number, opts: { showInvestment?: boolean; onUse?: () => 
       content={opts.showInvestment ? wizardV5({ showInvestment: true }) : content}
       axes={{ set, choices: axisChoices(set, "investor"), selection }}
       onUse={opts.onUse ?? (() => assert.fail("rendering never uses the draft"))}
+      onPrint={opts.onPrint}
       onClose={() => undefined}
       initialScreen={screen}
     />,
@@ -91,6 +92,9 @@ test("the review with no changes says so, and offers Use", () => {
   assert.match(html, /Review and generate/);
   assert.match(html, /You have not changed anything yet/);
   assert.match(html, /Use this scenario/);
+  // Printing is offered only where the host can store and print the analysis.
+  assert.doesNotMatch(html, /Use and print/);
+  assert.match(render(5, { onPrint: () => assert.fail("rendering never prints") }), /Use and print/);
 });
 
 test("the review lists each changed assumption and selection by name", () => {

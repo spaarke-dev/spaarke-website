@@ -487,7 +487,11 @@ export type PdfChoice = { all: boolean; assumptions: boolean };
  * and opens the analysis built from it. Offered beside the PDF's own choices
  * when the host passes it.
  */
-export type PrintAnalysisChoice = { onPrint: (mode: PrintMode) => void; busy?: boolean };
+export type PrintAnalysisChoice = {
+  /** `scenario` prints given inputs and selections (the Wizard's, before the lab state catches up); otherwise the lab's. */
+  onPrint: (mode: PrintMode, scenario?: { inputs: object; selection?: unknown }) => void;
+  busy?: boolean;
+};
 
 /** Letter, portrait, printed edge to edge (the page keeps its own white margin): the sheet in CSS pixels, with a little room to spare. */
 const PAGE_W = 816;

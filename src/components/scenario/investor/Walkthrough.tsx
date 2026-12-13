@@ -163,6 +163,7 @@ export function Walkthrough<I extends object>({
   onClose,
   content = WALKTHROUGH_V4,
   axes,
+  onPrint,
   initialScreen = 0,
 }: {
   /** The approved set: the Standard approach and the plan the central budget is measured against. */
@@ -177,6 +178,8 @@ export function Walkthrough<I extends object>({
   content?: WalkthroughContent;
   /** Wizard: the scenario bar's options and selections. */
   axes?: WizardAxes;
+  /** Wizard: "Use and print" on the review uses the scenario, then prints its Standard analysis (task 042, FR-16). */
+  onPrint?: (next: I, selection?: Selection) => void;
   /** The screen to open on (static renders and tests). */
   initialScreen?: number;
 }) {
@@ -234,10 +237,11 @@ export function Walkthrough<I extends object>({
   const edited = !same(start.inputs, draft) || (wizard && selectionChanges(set, start.selection, draftState.selection).length > 0);
   const changed = wizard ? edited : !same(current, baseline) && !same(current, draft);
   const valid = now.ok && (!run || canGenerate(run));
-  const handOver = (d: Values) => {
+  const handOver = (d: Values, print = false) => {
     const out = generate({ inputs: d, selection: draftState.selection });
     if (wizard) onUse(out.inputs as unknown as I, out.selection);
     else onUse(out.inputs as unknown as I);
+    if (print && wizard) onPrint?.(out.inputs as unknown as I, out.selection);
   };
 
   function go(i: number) {
@@ -616,9 +620,16 @@ export function Walkthrough<I extends object>({
             {screen.kind === "result" ? "Continue to Part 2" : at === 0 && !wizard ? "Start" : "Next"}
           </button>
         ) : (
-          <button type="button" onClick={use} disabled={!valid} className={`${pill} border-[#3d63c4] bg-[#3d63c4] px-6 text-white hover:bg-[#2f4bc0]`}>
-            Use this scenario
-          </button>
+          <>
+            {wizard && onPrint && (
+              <button type="button" onClick={() => handOver(draft, true)} disabled={!valid} className={`${pill} ${pillOff}`}>
+                Use and print
+              </button>
+            )}
+            <button type="button" onClick={use} disabled={!valid} className={`${pill} border-[#3d63c4] bg-[#3d63c4] px-6 text-white hover:bg-[#2f4bc0]`}>
+              Use this scenario
+            </button>
+          </>
         )}
       </div>
     </section>

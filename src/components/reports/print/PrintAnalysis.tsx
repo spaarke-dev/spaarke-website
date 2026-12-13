@@ -114,7 +114,10 @@ function Page({ id, heading, eyebrow, mode, identity, target, children }: { id: 
 
 function Cover({ p, entries, identity }: { p: PrintAnalysisProps; entries: PrintEntry[]; identity: string }) {
   const pages = entries.filter((e) => e.kind !== "cover");
-  const disclosures = [...new Set(printedReports(entries).flatMap((r) => r.disclosures))];
+  // One line per disclosure: drop any that a longer one already says ("not a forecast" inside "not a forecast or ...").
+  const all = [...new Set(printedReports(entries).flatMap((r) => r.disclosures))];
+  const stem = (d: string) => d.replace(/\.\s*$/, "");
+  const disclosures = all.filter((d) => !all.some((o) => o !== d && o.startsWith(stem(d))));
   const rows: [string, string][] = [
     ["Mode", `${PRINT_MODE_LABELS[p.mode]} analysis`],
     ["Scenario", p.scenarioLabel],

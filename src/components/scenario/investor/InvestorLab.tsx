@@ -288,6 +288,7 @@ export function InvestorLab(props: InvestorLabProps) {
             setPreset(null);
             endGuide();
           }}
+          onPrint={printAnalysis && !readOnly ? (next, selection) => printAnalysis.onPrint("standard", { inputs: next, selection }) : undefined}
           onClose={endGuide}
         />
       ) : (
