@@ -99,8 +99,8 @@ Task 069.
 | M4.0 Contracts | 040 done. **Done** 2026-12-10. |
 | M4.1 Reference reproduced | Stage A exit gate. **Done** 2026-12-10 (private parity within 1e-6 K). |
 | M4.2 Integrated statements | Stage C exit gate. **Done** 2026-12-10. |
-| M4.3 Lab in review | Stage D on the PR preview. Verified locally 2026-12-10; waits for the PR. |
-| M4.4 First approved plan | Stage E exit gate, Ralph approves a plan. Built 2026-12-10; waits for Ralph's approval in production. |
+| M4.3 Lab in review | Stage D on the PR preview. **Done**: merged in PR 304 (2026-12-10), live in production. |
+| M4.4 First approved plan | Stage E exit gate, Ralph approves a plan. The working plan is seeded in production (2026-12-12); waits for Ralph's opening balances, seed confirmation and approval. |
 
 ## Risks
 
