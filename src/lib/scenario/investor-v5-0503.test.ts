@@ -115,3 +115,46 @@ test("profiles per cohort: only profile-owned inputs may change for a cohort", (
   assert.throws(() => network(syntheticV5, { cohortProfiles: () => ({ priceAdjustment: 2 }) }), /Cohort 1: priceAdjustment is not a profile input/);
   assert.throws(() => network(syntheticV5, { cohortProfiles: () => ({ comparableBaseline: -1 }) }), /Invalid input: comparableBaseline/);
 });
+
+// ---------------------------------------------------------------------------
+// Task 021: catalog pricing with a target VCP
+// ---------------------------------------------------------------------------
+
+test("target VCP: the base fee initializes from the baseline less the other components, and VCP equals the target", () => {
+  // Invented quote: baseline 3200, options 140, overage (230 − 200) × $12 × 12 = 4.32, dedicated 120 × 1.2 = 144.
+  const a: InvestorV5Inputs = { ...syntheticV5Catalogue, targetVcpMode: 1, targetVcp: 6 };
+  const bridge = calculate(a).bridge;
+  // 3200 × 1.06 = 3392; 3392 − 140 − 4.32 − 144 = 3103.68
+  assert.ok(near(bridge.base, 3103.68), "base");
+  assert.ok(near(bridge.options, 140) && near(bridge.overage, 4.32) && near(bridge.dedicated, 144), "the other components as quoted");
+  assert.ok(near(bridge.total, 3392), "total");
+  assert.ok(near(bridge.vcp, 192), "VCP K");
+  assert.ok(near(bridge.vcpPercent!, 6), "VCP equals the target");
+  const year1 = calculate(a).maturity[0];
+  assert.ok(near(year1.contribution, year1.revenue - year1.cost - a.incrementalOverhead), "contribution follows from price and the planned cost");
+  // Reimbursables and credits are in the bridge too, so VCP still meets the target.
+  const withPass = calculate({ ...a, reimbursables: 50, credits: 30 }).bridge;
+  assert.ok(near(withPass.base, 3103.68 - 50 + 30) && near(withPass.vcpPercent!, 6));
+});
+
+test("target VCP: a direct quote keeps 05.02 behavior, and the relative basis ignores the target", () => {
+  const direct = { ...syntheticV5Catalogue, targetVcp: 25 };
+  assert.deepEqual(calculate(direct).bridge, calculate(syntheticV5Catalogue).bridge, "targetVcpMode 0 is the direct quote");
+  const relative = { ...syntheticV5, targetVcpMode: 1, targetVcp: 25 };
+  assert.deepEqual(calculate(relative).bridge, calculate(syntheticV5).bridge, "relative basis still works on the price adjustment");
+});
+
+test("target VCP: a price change leaves every cost output unchanged", () => {
+  const low = calculate({ ...syntheticV5Catalogue, targetVcpMode: 1, targetVcp: -5 });
+  const high = calculate({ ...syntheticV5Catalogue, targetVcpMode: 1, targetVcp: 15 });
+  assert.ok(high.bridge.total > low.bridge.total, "the price moved");
+  assert.deepEqual(high.network.rows.map((r) => r.costs), low.network.rows.map((r) => r.costs));
+  assert.deepEqual(high.network.rows.map((r) => r.delivery), low.network.rows.map((r) => r.delivery));
+  assert.deepEqual(high.network.annual.map((y) => y.costs), low.network.annual.map((y) => y.costs));
+  assert.deepEqual(high.maturity.map((y) => [y.cost, y.costByClass]), low.maturity.map((y) => [y.cost, y.costByClass]));
+  assert.deepEqual(high.central, low.central);
+});
+
+test("target VCP: a target below the other components is refused, never a negative base", () => {
+  assert.throws(() => calculate({ ...syntheticV5Catalogue, targetVcpMode: 1, targetVcp: -96 }), /target VCP is below the quote's other components/);
+});

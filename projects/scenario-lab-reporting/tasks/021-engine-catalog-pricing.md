@@ -1,7 +1,7 @@
 # Task 021: Engine 05.03: catalog pricing with target VCP
 
 **Phase:** 2, Engine 05.03
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 020
 **Tags:** typescript, testing

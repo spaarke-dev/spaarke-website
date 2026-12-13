@@ -72,6 +72,27 @@ export function componentAnnual(c: FeeComponent): number {
   return c.annual ?? 0;
 }
 
+/**
+ * Catalog pricing with a target VCP (BP-03 task 021, decision M5). The base
+ * fee that makes a catalog quote's year-one total equal the comparable
+ * baseline times one plus the target VCP: the target total less every other
+ * component of the fee bridge (options, expected overage, dedicated capacity
+ * and reimbursables, with credits added back). With no reimbursables or
+ * credits this is baseline × (1 + target/100) − options − overage − dedicated.
+ * The quote's VCP then equals the target. Price only: no cost reads it.
+ * Throws when the other components already exceed the target total, rather
+ * than quoting a negative base fee.
+ */
+export function targetBaseFee(comparableBaseline: number, targetVcp: number, others: readonly FeeComponent[]): number {
+  if (!finite(comparableBaseline) || comparableBaseline <= 0) throw new Error("A target VCP needs a positive comparable baseline");
+  if (!finite(targetVcp) || targetVcp <= -100) throw new Error("The target VCP must be above -100%");
+  if (others.some((c) => c.kind === "base")) throw new Error("The target VCP sets the base fee; pass the other components only");
+  const rest = others.reduce((s, c) => s + (c.kind === "credit" ? -componentAnnual(c) : componentAnnual(c)), 0);
+  const base = comparableBaseline * (1 + targetVcp / 100) - rest;
+  if (base < 0) throw new Error("The target VCP is below the quote's other components; lower them or raise the target");
+  return base;
+}
+
 /** Escalation applies to committed recurring fees: base, options and dedicated capacity. */
 const ESCALATES = new Set(["base", "option", "dedicated"]);
 
