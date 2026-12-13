@@ -85,7 +85,7 @@ test("?report= with a ?view= of its own evidence expands that model; another rep
 });
 
 test("?exhibit= opens the report that lists the exhibit", () => {
-  assert.deepEqual(parseLabLink(params("exhibit=network.annual-revenue"), "investor"), { report: "enterprise-scale", model: null });
+  assert.deepEqual(parseLabLink(params("exhibit=network.annual-revenue"), "investor"), { report: "enterprise-scale", model: null, exhibit: "network.annual-revenue" });
   assert.deepEqual(parseLabLink(params("exhibit=unknown.thing"), "investor"), { report: "summary", model: null });
 });
 
@@ -106,6 +106,55 @@ test("a written link reads back as the same report and model", () => {
       assert.equal(modelFor(r, link.model), modelFor(r, m), `${r.reportId}/${m}`);
     }
   }
+});
+
+// ----- Drill-down: views, exhibits and tables (executive summary design v02) -----
+
+test("?tab= selects a view; Analysis is the default and is never written", () => {
+  assert.deepEqual(parseLabLink(params("report=member-value"), "investor"), { report: "member-value", model: null });
+  assert.deepEqual(parseLabLink(params("report=member-value&tab=data"), "investor"), { report: "member-value", model: null, tab: "data" });
+  assert.deepEqual(parseLabLink(params("report=member-value&tab=assumptions"), "investor"), { report: "member-value", model: null, tab: "assumptions" });
+  assert.deepEqual(parseLabLink(params("report=member-value&tab=analysis"), "investor"), { report: "member-value", model: null });
+  assert.deepEqual(parseLabLink(params("report=member-value&tab=nonsense"), "investor"), { report: "member-value", model: null });
+  assert.equal(labLinkSearch("", "member-value", null, { tab: "analysis" }), "?report=member-value");
+  assert.equal(labLinkSearch("", "summary", null, { tab: "assumptions" }), "?tab=assumptions");
+  assert.deepEqual(parseLabLink(params("tab=data"), "investor"), { report: "summary", model: null, tab: "data" });
+});
+
+test("an exhibit is kept only on its own report; a table opens Data when no view is named", () => {
+  const scale = reportById("enterprise-scale", "investor")!;
+  const ex = scale.exhibits[0];
+  assert.deepEqual(parseLabLink(params(`report=enterprise-scale&exhibit=${ex}`), "investor"), { report: "enterprise-scale", model: null, exhibit: ex });
+  assert.deepEqual(parseLabLink(params(`report=member-value&exhibit=${ex}`), "investor"), { report: "member-value", model: null });
+  assert.deepEqual(parseLabLink(params("report=member-value&table=member.opex"), "investor"), { report: "member-value", model: null, tab: "data", table: "member.opex" });
+  assert.deepEqual(parseLabLink(params("report=member-value&table=bad%20id"), "investor"), { report: "member-value", model: null });
+  assert.equal(labLinkSearch("?tab=data&table=a.b&exhibit=c", "member-value"), "?report=member-value", "an earlier drill-down is dropped");
+  assert.equal(labLinkSearch("", "member-value", null, { exhibit: ex }), "?report=member-value", "another report's exhibit is not written");
+});
+
+test("a written drill-down link reads back the same, with the legacy view kept", () => {
+  for (const r of reportsFor("investor")) {
+    const targets: { tab?: "data" | "assumptions"; exhibit?: string; table?: string }[] = [
+      {},
+      { tab: "data" as const },
+      { tab: "assumptions" as const },
+      { tab: "data" as const, table: `${r.reportId}.table-1` },
+      ...r.exhibits.map((exhibit) => ({ exhibit })),
+    ];
+    for (const m of [null, ...r.evidence]) {
+      for (const at of targets) {
+        const link = parseLabLink(params(labLinkSearch("?guide=1", r.reportId, m, at).slice(1)), "investor");
+        assert.equal(link.report, r.reportId);
+        assert.equal(modelFor(r, link.model), modelFor(r, m), `${r.reportId}/${m}`);
+        assert.equal(link.tab ?? "analysis", at.tab ?? "analysis");
+        assert.equal(link.exhibit, at.exhibit);
+        assert.equal(link.table, at.table);
+      }
+    }
+  }
+  // The legacy ?view= still opens its report, now with a view of its own.
+  assert.deepEqual(parseLabLink(params("view=funding&tab=assumptions"), "investor"), { report: "capital-requirements", model: "funding", tab: "assumptions" });
+  assert.equal(labLinkSearch("", "enterprise-scale", "capacity", { tab: "data" }), "?report=enterprise-scale&view=capacity&tab=data");
 });
 
 test("modelFor falls back to the report's first evidence model, or none for the summary", () => {

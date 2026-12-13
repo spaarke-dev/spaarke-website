@@ -7,7 +7,8 @@
  * the result. Tested in shell-state.test.ts.
  */
 import { INVESTOR_REPORTS, reportForModel } from "@/lib/reports/reports";
-import type { ReportDef } from "@/lib/reports/types";
+import { REPORT_TABS, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
+import { dataTableById } from "@/lib/reports/data-tables";
 import { OPTION_AXES, optionsOf, visibleOptions, type AxisOption, type AxisSet, type Selection, type Viewer } from "@/lib/scenario/axis-options";
 import { catalogEntry, type OptionAxis } from "@/lib/scenario/catalog";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
@@ -32,51 +33,92 @@ export function reportById(id: string | null | undefined, viewer: Viewer): Repor
 
 const isModel = (id: string | null | undefined): id is string => !!id && (INVESTOR_VIEW_IDS as readonly string[]).includes(id);
 
-/** What a link selects: a report, and the evidence model to show expanded (null: the report's first). */
-export type LabLink = { report: string; model: string | null };
+/**
+ * What a link selects: a report, the evidence model to show expanded (null:
+ * the report's first), and the drill-down within the report (executive
+ * summary design v02): its view (`tab`, left out for Analysis), an exhibit to
+ * bring into view on Analysis and a data table on Data.
+ */
+export type LabLink = { report: string; model: string | null; tab?: ReportTab; exhibit?: string; table?: string };
 
 type Params = { get(name: string): string | null };
 
+/** A well-formed exhibit or table id: letters, digits, dots, dashes and underscores. */
+const isId = (id: string | null | undefined): id is string => !!id && /^[A-Za-z0-9._-]{1,80}$/.test(id);
+const isTab = (t: string | null | undefined): t is ReportTab => !!t && (REPORT_TABS as readonly string[]).includes(t);
+
+/** A table id kept for a report: one the registry gives that report, or one it does not know yet (never another report's). */
+function tableOf(report: ReportDef, table: string | null): string | undefined {
+  if (!isId(table)) return undefined;
+  const def = dataTableById(table);
+  return !def || def.reportId === report.reportId ? table : undefined;
+}
+
+/** The drill-down part of a link for a report: the view, and the exhibit or table that belongs to it. */
+function drillDown(report: ReportDef, params: Params, implied: { exhibit?: string | null; table?: string | null } = {}): Omit<LabLink, "report" | "model"> {
+  const exhibitParam = implied.exhibit ?? params.get("exhibit");
+  const exhibit = isId(exhibitParam) && report.exhibits.includes(exhibitParam) ? exhibitParam : undefined;
+  const table = tableOf(report, implied.table ?? params.get("table"));
+  const t = params.get("tab");
+  // A table with no view named opens Data; otherwise the default is Analysis.
+  const tab: ReportTab = isTab(t) ? t : table ? "data" : "analysis";
+  return {
+    ...(tab !== "analysis" ? { tab } : {}),
+    ...(exhibit ? { exhibit } : {}),
+    ...(table ? { table } : {}),
+  };
+}
+
 /**
- * Reads `?report=`, the legacy `?view=<model>` and `?exhibit=<id>`.
+ * Reads `?report=`, the legacy `?view=<model>`, `?tab=`, `?exhibit=` and `?table=`.
  * - `report` names a report the viewer may open; with a `view` that is one of
  *   its evidence models, that model opens expanded.
  * - `view` alone (every lab link before reports) opens the report that owns
  *   the model as evidence, with the model expanded; all eleven ids keep working.
- * - `exhibit` opens the report that lists the exhibit.
+ * - `exhibit` alone opens the report that lists the exhibit; `table` alone the
+ *   report that owns the table, on Data.
+ * - `tab` is analysis, data or assumptions (anything else: Analysis); an
+ *   exhibit or table is kept only when it belongs to the report.
  * Anything unknown or not the viewer's falls back to the summary, never an error.
  */
 export function parseLabLink(params: Params, viewer: Viewer): LabLink {
   const view = params.get("view");
   const model = isModel(view) ? view : null;
   const named = reportById(params.get("report"), viewer);
-  if (named) return { report: named.reportId, model: model && named.evidence.includes(model) ? model : null };
+  if (named) return { report: named.reportId, model: model && named.evidence.includes(model) ? model : null, ...drillDown(named, params) };
   if (model) {
     const owner = reportById(reportForModel(model), viewer);
-    if (owner) return { report: owner.reportId, model };
+    if (owner) return { report: owner.reportId, model, ...drillDown(owner, params) };
   }
   const exhibit = params.get("exhibit");
   if (exhibit) {
     const owner = reportsFor(viewer).find((r) => r.exhibits.includes(exhibit));
-    if (owner) return { report: owner.reportId, model: null };
+    if (owner) return { report: owner.reportId, model: null, ...drillDown(owner, params, { exhibit }) };
   }
-  return { report: DEFAULT_REPORT, model: null };
+  const table = params.get("table");
+  const tableOwner = table ? reportById(dataTableById(table)?.reportId, viewer) : null;
+  if (tableOwner) return { report: tableOwner.reportId, model: null, ...drillDown(tableOwner, params, { table }) };
+  // The summary: with no report named it keeps its own view (an unknown report falls back to it plainly).
+  const summary = reportById(DEFAULT_REPORT, viewer);
+  return { report: DEFAULT_REPORT, model: null, ...(summary && !params.get("report") ? drillDown(summary, params) : {}) };
 }
 
 /**
- * The query string for a report and model: `report` set (left out for the
- * summary), `view` set only when the model is not the report's first, any
- * `exhibit` dropped and other parameters kept. Reading it back with
- * parseLabLink gives the same report and model.
+ * The query string for a report, model and drill-down: `report` set (left out
+ * for the summary), `view` set only when the model is not the report's first,
+ * `tab` only when it is not Analysis, `exhibit` only when the report lists it
+ * and `table` when given; any earlier drill-down dropped and other parameters
+ * kept. Reading it back with parseLabLink gives the same link.
  */
-export function labLinkSearch(current: string, report: string, model: string | null = null): string {
+export function labLinkSearch(current: string, report: string, model: string | null = null, at: Omit<ReportTarget, "report"> = {}): string {
   const p = new URLSearchParams(current);
-  p.delete("view");
-  p.delete("exhibit");
-  p.delete("report");
+  for (const k of ["view", "exhibit", "report", "tab", "table"]) p.delete(k);
   if (report !== DEFAULT_REPORT) p.set("report", report);
   const def = INVESTOR_REPORTS.find((r) => r.reportId === report);
   if (model && def && def.evidence.includes(model) && def.evidence[0] !== model) p.set("view", model);
+  if (at.tab && at.tab !== "analysis") p.set("tab", at.tab);
+  if (at.exhibit && def && def.exhibits.includes(at.exhibit)) p.set("exhibit", at.exhibit);
+  if (at.table && def && tableOf(def, at.table)) p.set("table", at.table);
   const s = p.toString();
   return s ? `?${s}` : "";
 }

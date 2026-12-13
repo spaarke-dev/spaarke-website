@@ -23,6 +23,7 @@ import {
 import { axisDefaults } from "@/lib/scenario/state";
 import { sanitizeSelection, segmentLaunches, type AxisOption, type AxisSet, type SetSegment, type SetSegments } from "@/lib/scenario/axis-options";
 import { reportForModel } from "@/lib/reports/reports";
+import type { ReportTab, ReportTarget } from "@/lib/reports/types";
 import type { LabRelease } from "@/lib/reports/release-identity";
 import type { OptionAxis } from "@/lib/scenario/catalog";
 import { clearViewDetail, setViewDetail } from "./view-detail";
@@ -64,6 +65,8 @@ import type { PrintMode } from "@/lib/reports/print-modes";
  * The report screens (BP-03 task 035, v5): ReportView renders the selected
  * report's exhibits from the working copy, with its assumptions editable in
  * place; R0's links select a report the same way the report selector does.
+ * Each report has three views (Analysis, Data, Assumptions); `navigate`
+ * opens any of them, with `?report=&tab=&exhibit=&table=` kept in step.
  *
  * Print Analysis (BP-03 tasks 050, 051, v5): the PDF menu's "Print analysis"
  * stores the scenario as a snapshot through the print route, then opens the
@@ -210,10 +213,13 @@ export function InvestorLabWorkspace({
   const link = useMemo(() => parseLabLink(search, viewer), [search]);
   const [reportId, setReportId] = useState<string>(link.report);
   const [labView, setLabView] = useState<string | null>(link.model);
+  // The report's view and the exhibit or table to bring into view (executive summary design v02).
+  const [drill, setDrill] = useState<{ tab: ReportTab; exhibit?: string; table?: string }>({ tab: link.tab ?? "analysis", exhibit: link.exhibit, table: link.table });
   useEffect(() => {
     setReportId(link.report);
     setLabView(link.model);
-  }, [link.report, link.model]);
+    setDrill({ tab: link.tab ?? "analysis", exhibit: link.exhibit, table: link.table });
+  }, [link.report, link.model, link.tab, link.exhibit, link.table]);
   const reports = reportsFor(viewer);
   const report = reportById(reportId, viewer) ?? reports[0];
   const activeModel = modelFor(report, labView);
@@ -234,10 +240,10 @@ export function InvestorLabWorkspace({
     });
   }, [activeModel, report.reportId, selection, axisSet]);
   useEffect(() => () => clearViewDetail(), []);
-  /** The address follows the report and model, so a link or a reload opens the same place. */
-  const writeLink = (nextReport: string, model: string | null) => {
+  /** The address follows the report, model and view, so a link or a reload opens the same place. */
+  const writeLink = (nextReport: string, model: string | null, at: Omit<ReportTarget, "report"> = {}) => {
     const url = new URL(window.location.href);
-    window.history.replaceState(window.history.state, "", url.pathname + labLinkSearch(url.search, nextReport, model) + url.hash);
+    window.history.replaceState(window.history.state, "", url.pathname + labLinkSearch(url.search, nextReport, model, at) + url.hash);
   };
 
   const loadShared = useCallback(async () => {
@@ -414,15 +420,27 @@ export function InvestorLabWorkspace({
   const pickView = (id: string) => {
     const owner = report.evidence.includes(id) ? report.reportId : reportById(reportForModel(id), viewer)?.reportId;
     if (!owner) return;
+    const at = owner === report.reportId ? drill : { tab: "analysis" as const };
     setReportId(owner);
     setLabView(id);
-    writeLink(owner, id);
+    if (owner !== report.reportId) setDrill(at);
+    writeLink(owner, id, at);
   };
-  const pickReport = (id: string) => {
-    setReportId(id);
-    setLabView(null);
-    writeLink(id, null);
+  /**
+   * A drill-down destination: a report, its view, and an exhibit or table to
+   * bring into view. Within a report the evidence model stays; the scenario
+   * never changes (switching views never resets assumptions).
+   */
+  const navigate = (target: ReportTarget) => {
+    const same = target.report === report.reportId;
+    const model = same ? labView : null;
+    const at = { tab: target.tab ?? "analysis", exhibit: target.exhibit, table: target.table };
+    setReportId(target.report);
+    setLabView(model);
+    setDrill(at);
+    writeLink(target.report, model, at);
   };
+  const pickReport = (id: string) => navigate({ report: id });
 
   // The baseline (Ralph's UAT, 2026-12-13): Segment and Method set the growth inputs (the launches,
   // the launch driver and the revenue target); a business scenario or firm mix change keeps them
@@ -698,6 +716,11 @@ export function InvestorLabWorkspace({
                   onReport={pickReport}
                   reports={reports}
                   onEvidence={openEvidence}
+                  baseline={labBaseline as unknown as InvestorV5Inputs}
+                  tab={drill.tab}
+                  exhibit={drill.exhibit}
+                  table={drill.table}
+                  onNavigate={navigate}
                 />
               ) : undefined
             }
