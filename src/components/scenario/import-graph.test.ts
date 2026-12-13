@@ -101,3 +101,22 @@ test("investor routes reach a set only through the served lab, so v5 shows only 
   assert.match(read("lib", "mcp", "investor.ts"), /servedInvestorLab\(/);
   assert.match(read("components", "engagement", "investor-workspace.ts"), /servedInvestorLab\(/);
 });
+
+test("no client component reaches the server-only audience policy (BP-03 task 003)", async () => {
+  const { readdirSync, statSync } = await import("node:fs");
+  const walk = (dir: string): string[] =>
+    readdirSync(dir).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && !n.endsWith(".test.ts") ? [p] : [];
+    });
+  const isClient = (f: string) => /^\s*(?:\/\/[^\n]*\n\s*|\/\*[\s\S]*?\*\/\s*)*["']use client["']/.test(readFileSync(f, "utf8"));
+  const components = walk(join(src, "components"));
+  const clients = [...components, ...walk(join(src, "app"))].filter(isClient);
+  assert.ok(clients.length > 10, "the client components were found");
+  // Nothing under components imports it at all, client or not.
+  for (const f of components)
+    assert.doesNotMatch(readFileSync(f, "utf8"), /["'](?:@\/lib\/reports|[./]+(?:lib\/)?reports)\/audience["']/, `${relative(src, f)} imports the audience policy`);
+  // No client component's import graph contains it.
+  const target = "lib/reports/audience.ts";
+  for (const f of clients) assert.ok(!graph(f).includes(target), `${relative(src, f)} reaches ${target}`);
+});

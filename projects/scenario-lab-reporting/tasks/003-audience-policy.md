@@ -1,7 +1,7 @@
 # Task 003: Server-side audience policy
 
 **Phase:** 0, Library foundations
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 001
 **Tags:** api, security, testing
@@ -31,9 +31,9 @@ Access is spread over `authorize.ts`, `investor-material.ts`, `presetsFor`, `pub
 
 ## Acceptance Criteria
 
-- [ ] Investor principal refused staff-only exhibits
-- [ ] Plan-grant contact allowed `investor-plan` exhibits only
-- [ ] No client-side-only checks
+- [x] Investor principal refused staff-only exhibits
+- [x] Plan-grant contact allowed `investor-plan` exhibits only
+- [x] No client-side-only checks
 
 ## Notes
 
