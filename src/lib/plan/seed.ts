@@ -9,7 +9,7 @@
 import { central, network, type InvestorInputs } from "@/lib/scenario/investor";
 import { network as networkV5, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import type { AssumptionSet, ReferenceTables } from "@/lib/scenario/assumption-sets";
-import { CommercialPatchError, patchSection, splitPatch, splitV5Inputs } from "./commercial";
+import { CommercialPatchError, isV50503Key, patchSection, splitPatch, splitV5Inputs } from "./commercial";
 import {
   AUTO_EVENT_ID,
   HORIZON_MONTHS,
@@ -228,6 +228,11 @@ export function seedFromV5Set(set: Pick<AssumptionSet<InvestorV5Inputs>, "inputs
   for (const p of set.presets ?? []) {
     if (p.id === "base") continue;
     const patch = { ...p.inputs } as PlanScenario["drivers"];
+    const analysis = Object.keys(patch).find(isV50503Key);
+    if (analysis) {
+      warnings.push({ code: "seed.preset-skipped", message: `A preset changes ${analysis}, an investor analysis input that plans do not carry.` });
+      continue;
+    }
     try {
       patchSection(commercial, splitPatch(patch).section);
     } catch (err) {

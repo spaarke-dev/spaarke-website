@@ -119,16 +119,57 @@ export const V5_NEW_KEYS = [
   "minimumLiquidity",
 ] as const;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS] as const;
+/**
+ * Keys new in engine release 05.03 (BP-03 tasks 021, 022 and 024), additive.
+ * Each has a default that reproduces release 05.02 exactly (V5_0503_DEFAULTS).
+ * A record that holds none of them was written for 05.02; `migrate` and the
+ * set parser fill all of them with those defaults, a declared schema upgrade
+ * rather than a silent fallback. BP-01 plans do not carry them (release 1).
+ */
+export const V5_0503_KEYS = [
+  // Catalog pricing with a target VCP (task 021)
+  "targetVcpMode",
+  "targetVcp",
+  // Attrition (task 022)
+  "exitAfterMonths",
+  // Member alternatives (task 024), "not entered" at zero
+  "buildUpfront",
+  "buildIncremental",
+  "transitionCost",
+  "newServiceRevenue",
+  "newServiceMargin",
+  "realizedMarginGain",
+  "variableShareBaseline",
+  "variableShareMlo",
+] as const;
+
+export type V50503Key = (typeof V5_0503_KEYS)[number];
+
+/** The 05.03 defaults: with these, every output equals release 05.02. */
+export const V5_0503_DEFAULTS: Readonly<Record<V50503Key, number>> = {
+  targetVcpMode: 0,
+  targetVcp: 0,
+  exitAfterMonths: 0,
+  buildUpfront: 0,
+  buildIncremental: 0,
+  transitionCost: 0,
+  newServiceRevenue: 0,
+  newServiceMargin: 0,
+  realizedMarginGain: 0,
+  variableShareBaseline: 0,
+  variableShareMlo: 0,
+};
+
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 export type InvestorV5Inputs = Record<InvestorV5Key, number>;
 
 /** Keys that may be negative (C3). */
-export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline"];
+export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
-export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode"];
+export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode"];
 export const V5_BILLING_KEYS: readonly InvestorV5Key[] = ["baseBilling", "optionBilling"];
 
 /** Keys that must be whole numbers, beyond the v4 integer keys that are kept. */
@@ -142,6 +183,8 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "advanceMonths",
   "fundingMode",
   "seedMonth",
+  "targetVcpMode",
+  "exitAfterMonths",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -469,4 +512,53 @@ export type SensitivityRowV5 = {
   autoRaise24: number;
   autoRaiseDelta: number;
   firstSustainedPositiveMonth: number | null;
+};
+
+/** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
+export type TornadoV5 = {
+  /** The required-capital measure ranked: the auto-sized 24-month raise, by its delta to the baseline. */
+  measure: "autoRaise24";
+  /** Largest absolute delta first; ties keep the case order. `caseIndex` is the position in sensitivityCases. */
+  ranked: (SensitivityRowV5 & { rank: number; caseIndex: number })[];
+  /** Every standard case applied together, on the same funding events. */
+  combined: SensitivityRowV5;
+};
+
+/** Task 024: one year of the member's alternatives, K. Analysis, never revenue. */
+export type AlternativeYearV5 = {
+  year: number;
+  /** Today's comparable spend, growing at the baseline growth. */
+  statusQuo: number;
+  /** Building the capability internally: today's spend plus the build's running cost, and its upfront cost in year 1. */
+  internalBuild: number;
+  /** The MLO: the contracted fee, and the transition cost in year 1. */
+  mlo: number;
+};
+
+/** Task 024: net capability benefit for one year, K. Analysis, never revenue. */
+export type CapabilityBenefitYearV5 = {
+  year: number;
+  /** New service revenue times its margin. */
+  newContribution: number;
+  realizedMarginGain: number;
+  /** The Capability Dividend as entered (avoidedInvestment); the internal build inputs never add to it. */
+  avoidedSpend: number;
+  /** The fee less today's comparable spend (the year's VCP). */
+  incrementalMloCost: number;
+  net: number;
+};
+
+export type MemberAlternativesV5 = {
+  /** Which optional inputs were entered (non-zero); a group not entered contributes nothing. */
+  entered: { internalBuild: boolean; transition: boolean; newService: boolean; marginGain: boolean; variableShares: boolean };
+  years: AlternativeYearV5[];
+  totals: { statusQuo: number; internalBuild: number; mlo: number };
+  /**
+   * Demand growth, percent, at which the MLO and today's spend cost the same:
+   * (F − B) / (B·v − F·w) with F the year-one fee, B the comparable baseline and
+   * v, w the variable shares. Null unless the denominator is positive and the
+   * rate lies within 0 to 100%.
+   */
+  crossoverGrowth: number | null;
+  netCapabilityBenefit: CapabilityBenefitYearV5[];
 };

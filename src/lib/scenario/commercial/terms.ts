@@ -3,6 +3,7 @@
  * Pure; no figures. The investor adapter assumes inputs already validated by the
  * v5 engine; validateTerms checks the terms object itself.
  */
+import { targetBaseFee } from "./fees";
 import type { BillingTerm, CommercialSection, CommercialTerms, CostLine, FeeComponent, FundingMode, FundingTerms, InvestorV5Inputs, PricingBasis } from "./types";
 
 const BILLING: readonly BillingTerm[] = ["sameMonth", "advance", "arrears"];
@@ -28,14 +29,20 @@ export const fundingMode = (code: number): FundingMode => {
 /** The relative basis: a single base component at the baseline times one plus the adjustment. */
 export const relativeFee = (comparableBaseline: number, priceAdjustment: number) => comparableBaseline * (1 + priceAdjustment / 100);
 
-/** Fee components from flat investor inputs. In the relative basis only the base carries the fee (C2.2). */
+/**
+ * Fee components from flat investor inputs. In the relative basis only the
+ * base carries the fee (C2.2) and the target VCP does not apply: the price
+ * adjustment is the price position there. In the catalog basis the base fee
+ * is `baseFee` (a direct quote) or, with `targetVcpMode` 1, the base that
+ * meets `targetVcp` (C2.2 amendment, BP-03 task 021).
+ */
 export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
   const baseTerm = billingTerm(a.baseBilling);
   const advance = { advanceMonths: a.advanceMonths };
   if (pricingBasis(a.pricingBasis) === "relative") {
     return [{ id: "base", kind: "base", annual: relativeFee(a.comparableBaseline, a.priceAdjustment), billing: baseTerm, ...advance }];
   }
-  const list: FeeComponent[] = [{ id: "base", kind: "base", annual: a.baseFee, billing: baseTerm, ...advance }];
+  const list: FeeComponent[] = [];
   if (a.optionFees > 0) list.push({ id: "options", kind: "option", annual: a.optionFees, billing: billingTerm(a.optionBilling), ...advance });
   if (a.overageRate > 0 && a.expectedUnits > 0) {
     list.push({ id: "overage", kind: "overage", includedUnits: a.includedUnits, expectedUnits: a.expectedUnits, unitRate: a.overageRate, billing: "arrears" });
@@ -45,7 +52,9 @@ export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
   }
   if (a.reimbursables > 0) list.push({ id: "reimbursables", kind: "reimbursable", annual: a.reimbursables, billing: "arrears" });
   if (a.credits > 0) list.push({ id: "credits", kind: "credit", annual: a.credits, billing: baseTerm, ...advance });
-  return list;
+  // The base fee is the direct quote, or (task 021) initialized from the target VCP over the other components.
+  const base = a.targetVcpMode === 1 ? targetBaseFee(a.comparableBaseline, a.targetVcp, list) : a.baseFee;
+  return [{ id: "base", kind: "base", annual: base, billing: baseTerm, ...advance }, ...list];
 }
 
 /** Cost lines from flat investor inputs: three planned lines, plus dedicated capacity when not already in personnel (C2.5, C2.6). */

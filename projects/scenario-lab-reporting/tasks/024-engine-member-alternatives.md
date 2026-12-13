@@ -1,7 +1,7 @@
 # Task 024: Engine 05.03: member alternatives
 
 **Phase:** 2, Engine 05.03
-**Status:** not-started
+**Status:** completed
 **Estimated:** 4 hours
 **Dependencies:** 020
 **Tags:** typescript, testing

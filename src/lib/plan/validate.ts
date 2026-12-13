@@ -7,7 +7,7 @@
 import { cohorts, INVESTOR_KEYS, validate as validateDrivers, type InvestorInputs } from "@/lib/scenario/investor";
 import { INVESTOR_V5_INTEGER_KEYS, INVESTOR_V5_KEYS } from "@/lib/scenario/investor-v5";
 import type { BillingTerm, CommercialSection, CostLine, FeeComponent } from "@/lib/scenario/commercial/types";
-import { CommercialPatchError, isSectionKey, patchSection, seedMismatch, splitPatch, validateCommercial } from "./commercial";
+import { CommercialPatchError, isSectionKey, isV50503Key, patchSection, seedMismatch, splitPatch, validateCommercial } from "./commercial";
 import { cohortSchedules, commercialMonths } from "./network";
 import {
   HORIZON_MONTHS,
@@ -141,7 +141,7 @@ export function validateDriversInput(v: unknown, path = "operating.drivers"): In
 }
 
 /** A commercial-mode plan's drivers: every v5 key its section does not hold. */
-export const V5_DRIVER_KEYS = INVESTOR_V5_KEYS.filter((k) => !isSectionKey(k)) as (keyof PlanDriversV5)[];
+export const V5_DRIVER_KEYS = INVESTOR_V5_KEYS.filter((k) => !isSectionKey(k) && !isV50503Key(k)) as (keyof PlanDriversV5)[];
 const V5_DRIVER_INTEGERS = new Set<string>(INVESTOR_V5_INTEGER_KEYS);
 const V5_DRIVER_RATES = ["baselineGrowth", "realization", "reserve", "designRate", "signRate"] as const;
 
@@ -591,7 +591,7 @@ export function validateScenarios(raw: unknown, against: InvestorInputs | PlanIn
   const plan = "schemaVersion" in against ? against : null;
   const v5 = plan?.schemaVersion === PLAN_SCHEMA_V2 ? (plan as PlanInputsV2) : null;
   const drivers = plan ? plan.operating.drivers : (against as InvestorInputs);
-  const keys = new Set<string>(v5 ? INVESTOR_V5_KEYS : INVESTOR_KEYS);
+  const keys = new Set<string>(v5 ? INVESTOR_V5_KEYS.filter((k) => !isV50503Key(k)) : INVESTOR_KEYS);
   const seen = new Set<string>();
   const list = arr(raw, "scenarios", 20).map((x, i) => {
     const r = rec(x, `scenarios[${i}]`);

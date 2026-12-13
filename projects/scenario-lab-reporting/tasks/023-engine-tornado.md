@@ -1,7 +1,7 @@
 # Task 023: Engine 05.03: ranked tornado and combined downside
 
 **Phase:** 2, Engine 05.03
-**Status:** not-started
+**Status:** completed
 **Estimated:** 3 hours
 **Dependencies:** 020
 **Tags:** typescript, testing

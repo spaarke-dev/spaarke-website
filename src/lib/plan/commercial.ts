@@ -8,15 +8,19 @@
 import { feeBridge, validateFeeTerms } from "@/lib/scenario/commercial/fees";
 import { validateCostTerms } from "@/lib/scenario/commercial/costs";
 import { sectionFromInvestor, toTerms } from "@/lib/scenario/commercial/terms";
-import type { CommercialSection, CommercialTerms, FeeComponent, FeeComponentKind, InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { V5_0503_KEYS, type CommercialSection, type CommercialTerms, type FeeComponent, type FeeComponentKind, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { AUTO_EVENT_ID, SEED_EVENT_ID, SECTION_KEYS, type DriverPatch, type FundingEvent, type PlanDriversV5, type PlanInputsV2, type PlanScenario, type SectionKey } from "./types";
 
 const SECTION = new Set<string>(SECTION_KEYS);
 export const isSectionKey = (k: string): k is SectionKey => SECTION.has(k);
 
+const V50503 = new Set<string>(V5_0503_KEYS);
+/** Engine 05.03 investor-analysis keys, which plans do not carry (release 1). */
+export const isV50503Key = (k: string): boolean => V50503.has(k);
+
 /** A flat v5 input split into a commercial-mode plan's drivers and its section. */
 export function splitV5Inputs(a: InvestorV5Inputs): { drivers: PlanDriversV5; commercial: CommercialSection } {
-  const drivers = Object.fromEntries(Object.entries(a).filter(([k]) => !isSectionKey(k))) as PlanDriversV5;
+  const drivers = Object.fromEntries(Object.entries(a).filter(([k]) => !isSectionKey(k) && !isV50503Key(k))) as PlanDriversV5;
   return { drivers, commercial: sectionFromInvestor(a) };
 }
 
