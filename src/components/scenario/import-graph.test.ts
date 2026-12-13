@@ -114,7 +114,8 @@ test("no client component reaches the server-only audience policy (BP-03 task 00
   const clients = [...components, ...walk(join(src, "app"))].filter(isClient);
   assert.ok(clients.length > 10, "the client components were found");
   // Nothing under components imports it at all, client or not.
-  for (const f of components)
+  // Tests run on the server and may use them.
+  for (const f of components.filter((p) => !/\.test\.tsx?$/.test(p)))
     assert.doesNotMatch(readFileSync(f, "utf8"), /["'](?:@\/lib\/reports|[./]+(?:lib\/)?reports)\/(?:audience|releases|snapshot)["']/, `${relative(src, f)} imports a server-only report module`);
   // No client component's import graph contains it.
   // releases (task 060) and snapshot (node:crypto) are server-only too.
