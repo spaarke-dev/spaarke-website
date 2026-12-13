@@ -32,6 +32,7 @@ import { AboutScenarioLab } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
 import { BaselineChips, methodLabel, type ChipSpec, type ChoiceFigures, type MethodDriver } from "./BaselineChips";
 import { ReportView } from "@/components/reports/ReportView";
+import { DataExport } from "@/components/reports/DataExport";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
@@ -721,6 +722,16 @@ export function InvestorLabWorkspace({
                   exhibit={drill.exhibit}
                   table={drill.table}
                   onNavigate={navigate}
+                  renderExport={(tableIds) => (
+                    <DataExport
+                      reportId={report.reportId}
+                      reportTitle={report.title}
+                      tableIds={tableIds}
+                      inputs={value}
+                      scenarioLabel={scenarioLabel}
+                      disabled={review !== null}
+                    />
+                  )}
                 />
               ) : undefined
             }

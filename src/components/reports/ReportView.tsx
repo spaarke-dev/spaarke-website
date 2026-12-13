@@ -5,15 +5,15 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
 import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId, type WizardStep } from "@/lib/scenario/catalog";
 import { exhibitById } from "@/lib/reports/registry";
-import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
-import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ExhibitIdentity, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
+import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
 import { dataTablesFor } from "@/lib/reports/data-tables";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
+import { SummaryDashboard } from "./SummaryDashboard";
 import { ViewTitleMenu } from "@/components/scenario/chrome";
 import { money, num } from "@/components/scenario/format";
-import { ExhibitView, IdentityFooter, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
+import { ExhibitView, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
 import { DataTableView } from "./DataTableView";
 import { NOT_AVAILABLE } from "./format";
 
@@ -102,66 +102,6 @@ function Assumptions({
   );
 }
 
-/**
- * R0 as one table (Ralph's UAT, 2026-12-13): each headline measure, its
- * value in a small rounded cell, and the report it comes from as a link into
- * that report (last column). The values are the reports' own metrics (SUMMARY_HEADLINES),
- * so each equals the figure in its report.
- */
-function SummaryTable({ result, onReport, identity }: { result: R; onReport?: (id: string) => void; identity: ExhibitIdentity }) {
-  const uid = useId();
-  return (
-    <section aria-labelledby={`${uid}-h`} data-exhibit="summary.headlines" className="border-line rounded-2xl border bg-white p-4 md:p-5">
-      <h3 id={`${uid}-h`} className="text-fg text-[17px] font-semibold leading-snug">
-        Headline results
-      </h3>
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full min-w-[34rem] border-separate border-spacing-y-1.5 text-left text-[14px]">
-          <thead>
-            <tr className="text-fg-mid text-[13px]">
-              <th scope="col" className="py-1 pr-4 font-medium">Measure</th>
-              <th scope="col" className="py-1 pr-4 text-right font-medium">Value</th>
-              <th scope="col" className="py-1 pl-2 font-medium">Report</th>
-            </tr>
-          </thead>
-          <tbody>
-            {SUMMARY_HEADLINES.map((h) => {
-              const v = h.metric.read(result);
-              const go = (e: MouseEvent<HTMLAnchorElement>) => {
-                if (!onReport) return;
-                e.preventDefault();
-                onReport(h.reportId);
-              };
-              return (
-                <tr key={h.metric.metricId} data-metric={h.metric.metricId}>
-                  <th scope="row" className="text-fg py-1 pr-4 align-middle font-normal">
-                    {h.metric.label}
-                  </th>
-                  <td className="py-1 pr-4 text-right align-middle">
-                    <span className="border-line inline-block min-w-[7.5rem] rounded-xl border bg-[#f6f6f4] px-3 py-1.5 text-[16px] font-semibold tabular-nums">
-                      {v === null ? (h.metric.empty ?? NOT_AVAILABLE) : h.metric.format(v)}
-                    </span>
-                  </td>
-                  <td className="py-1 pl-2 align-middle">
-                    <a
-                      href={labLinkSearch("", h.reportId) || "?"}
-                      onClick={go}
-                      data-report-link={h.reportId}
-                      className="text-[14px] font-medium text-[#2f4fb8] underline underline-offset-2 hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]"
-                    >
-                      {h.reportTitle}
-                    </a>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      <IdentityFooter identity={identity} />
-    </section>
-  );
-}
 
 
 /** The views' names, as the tabs and the breadcrumb show them. */
@@ -463,12 +403,6 @@ export function ReportView({
   const heading = useRef<HTMLHeadingElement | null>(null);
   const top = useRef<HTMLDivElement | null>(null);
   const jumped = useRef(false);
-  const jump = onReport || onNavigate
-    ? (id: string) => {
-        jumped.current = true;
-        navigate({ report: id });
-      }
-    : undefined;
   useEffect(() => {
     if (!jumped.current) return;
     jumped.current = false;
@@ -507,8 +441,19 @@ export function ReportView({
         These assumptions cannot be calculated, so the report&rsquo;s figures are not shown. {run.error}
       </p>
     ) : null;
-  // R0's Analysis body: the integrator replaces this one line with the SummaryDashboard.
-  const summaryAnalysis = (result: R) => exhibits[0] && <SummaryTable result={result} onReport={jump} identity={identityOf(exhibits[0])} />;
+  // R0's Analysis body: the executive dashboard (task 101), each block linked to its report, view and exhibit.
+  const summaryAnalysis = (result: R) => (
+    <SummaryDashboard
+      result={result}
+      audience={audience}
+      hrefFor={(target) => linkTo(target).href}
+      onNavigate={(target) => {
+        jumped.current = target.tab === undefined && target.exhibit === undefined;
+        navigate(target);
+      }}
+      identity={exhibits[0] ? identityOf(exhibits[0]) : undefined}
+    />
+  );
 
   const analysis = (
     <>

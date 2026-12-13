@@ -11,7 +11,14 @@
  * give identical files.
  */
 import ExcelJS from "exceljs";
-import { csvCell } from "@/lib/plan/csv";
+// The CSV cell rule of the plan export, kept here so investor routes never import the plan modules.
+const FORMULA = /^[=+\-@\t\r]/;
+function csvCell(c: string | number | null | undefined): string {
+  if (c === null || c === undefined) return "";
+  if (typeof c === "number") return Number.isFinite(c) ? String(c) : "";
+  const s = FORMULA.test(c) ? `'${c}` : c;
+  return /[",\r\n]|^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
 import type { DataRow, DataTableDef, Unit } from "./types";
 
 export const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";

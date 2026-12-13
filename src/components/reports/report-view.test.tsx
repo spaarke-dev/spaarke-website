@@ -89,7 +89,8 @@ test("R0 links each headline's report and shows the same values as that report",
   const html = render("summary", syntheticV5);
   const r = calculate(syntheticV5);
   for (const h of SUMMARY_HEADLINES) {
-    assert.ok(html.includes(`href="?report=${h.reportId}" data-report-link="${h.reportId}"`), h.reportId);
+    // The dashboard's collapsed metrics table links each measure to its report (task 101).
+    assert.ok(html.includes(`href="?report=${h.reportId}`), h.reportId);
     const v = h.metric.read(r);
     const shown = v === null ? "N/A" : h.metric.format(v);
     assert.ok(render(h.reportId, syntheticV5).includes(esc(shown)), `${h.metric.metricId} in ${h.reportId}`);
