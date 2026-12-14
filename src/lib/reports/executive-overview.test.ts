@@ -9,6 +9,7 @@ import {
   assessmentFacts,
   capitalDistinction,
   executiveOverview,
+  exhibitDescriptions,
   exhibitHeadlines,
   headerSentence,
   moneyK,
@@ -27,7 +28,15 @@ const withFunding = (patch: Record<string, unknown>) => ({ ...base, network: { .
 
 const allText = (r: typeof base) => {
   const o = executiveOverview(r);
-  return [o.narrative, ...o.assessment.facts, o.assessment.label, ...Object.values(exhibitHeadlines(r)), capitalDistinction(r)].join(" ");
+  return [
+    o.narrative,
+    ...o.assessment.facts,
+    o.assessment.label,
+    ...Object.values(exhibitHeadlines(r)),
+    capitalDistinction(r),
+    ...Object.values(exhibitDescriptions(r, "investor")),
+    ...Object.values(exhibitDescriptions(r, "staff")),
+  ].join(" ");
 };
 
 test("rounding: ~$50K, ~$1.2M for gaps; ~$1.67M, ~$218K for member and Firm-MSO figures; exact money as elsewhere", () => {
@@ -43,11 +52,11 @@ test("rounding: ~$50K, ~$1.2M for gaps; ~$1.67M, ~$218K for member and Firm-MSO 
   assert.equal(moneyK(-3640), "-$3.64M");
 });
 
-test("four headline cards from summary.kpis, labeled as the design", () => {
+test("four headline cards from summary.kpis, labeled as the owner asked (2026-12-14)", () => {
   const o = executiveOverview(base);
   assert.deepEqual(
     o.cards.map((c) => c.label),
-    ["Y5 operating Firm-MSOs", "Y5 recognized revenue", "Y5 operating EBITDA", "Y5 EBITDA margin"],
+    ["Number of Firm-MSOs at Y5", "Revenue at Y5", "EBITDA at Y5", "Margin at Y5"],
   );
   for (const c of o.cards) {
     const m = summaryKpis.metrics.find((x) => x.metricId === c.id)!;
@@ -149,4 +158,34 @@ test("trough window: the trough and nine months either side, clipped to months 1
     const w = troughWindow(m);
     assert.ok(w.start <= m && m <= w.end && w.start >= 1 && w.end <= 60, `M${m}`);
   }
+});
+
+test("exhibit descriptions: one to three sentences, from the exhibits, truthful for growth, losses, shortfalls and empty results", () => {
+  const empty = { ...base, maturity: base.maturity.map((y) => ({ ...y, revenue: 0, cost: 0, gross: 0, margin: null })) };
+  for (const r of [base, short, negative, small, empty]) {
+    for (const audience of ["investor", "staff"] as const) {
+      for (const [k, t] of Object.entries(exhibitDescriptions(r, audience))) {
+        const n = t.split(/(?<=[.])\s+(?=[A-Z])/).length;
+        assert.ok(n >= 1 && n <= 3, `${k}: ${n} sentences: ${t}`);
+        assert.doesNotMatch(t, /NaN|undefined|Infinity|null|—/, k);
+      }
+    }
+  }
+  const d = exhibitDescriptions(base);
+  const y = base.network.annual;
+  assert.ok(d.commercial.startsWith(`Operating Firm-MSOs grow from ${y[0].live} at the end of Year 1 to ${y[4].live} at the end of Year 5`));
+  assert.ok(d.financial.includes(moneyK(y[4].revenue)) && d.financial.includes(moneyK(y[4].ebitda)));
+  assert.match(d.financial, /turns positive in Year \d\./);
+  assert.match(d.capital, new RegExp(`stays positive from M${base.network.funding.firstSustainedPositiveMonth}\\.$`));
+  assert.match(exhibitDescriptions(short).capital, new RegExp(`after first falling below zero in M${short.network.funding.firstBreachMonth}`));
+  assert.match(exhibitDescriptions(short).capital, /Keeping cash above zero needs about \$/);
+  assert.match(exhibitDescriptions(negative).unitEconomics, /Year 1 gross loss of ~\$/);
+  assert.match(exhibitDescriptions(negative).financial, /stays negative in every year/);
+  assert.match(exhibitDescriptions(negative).capital, /does not turn sustainably positive within 60 months/);
+  assert.match(exhibitDescriptions(small).commercial, /^At the end of Year 5, 1 Firm-MSO is operating/);
+  assert.equal(exhibitDescriptions(empty).unitEconomics, "No Year 1 fee is defined for the representative Firm-MSO, so no fee split or gross margin is shown.");
+  // Block 07: no figure for investors; staff read Year 5 EBITDA.
+  assert.doesNotMatch(exhibitDescriptions(base, "investor").investment, /\d/);
+  assert.ok(exhibitDescriptions(base, "staff").investment.includes(moneyK(y[4].ebitda)));
+  assert.match(exhibitDescriptions(negative, "staff").investment, /not meaningful/);
 });

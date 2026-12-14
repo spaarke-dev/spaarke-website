@@ -5,22 +5,28 @@
  *
  * Every number is read from the canonical exhibits (their metrics and series)
  * and the deterministic funding assessment; this module only words and rounds
- * them. A headline is positive only when the scenario's results support it:
+ * them, including the short description under each exhibit card
+ * (`exhibitDescriptions`). A headline is positive only when the scenario's results support it:
  * each has a truthful alternative for negative, flat or unfunded results.
  * A shortfall is never softened because it is small. Engine amounts are $K.
  */
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
-import type { ExhibitDef } from "./types";
+import type { Audience, ExhibitDef } from "./types";
 import type { FundingStatus } from "./funding-assessment";
 import {
   capitalAssessment,
   summaryCapital,
   summaryKpis,
   summaryNetwork,
+  summaryOperatingLeverage,
+  summaryTrajectory,
   summaryUnitEconomics,
 } from "./exhibits/summary-dashboard";
 import { scaleOperatingLeverage } from "./exhibits/scale-operating-leverage";
 import { memberFeeBridge } from "./exhibits/member-fee-bridge";
+import { memberValueCapture } from "./exhibits/member-value-capture";
+import { msoMaturity } from "./exhibits/mso-maturity";
+import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 
 type R = InvestorV5Outputs;
 
@@ -138,10 +144,10 @@ export function executiveOverview(r: R): ExecutiveOverview {
   return {
     narrative: headerSentence(r),
     cards: [
-      { id: "firms5", label: "Y5 operating Firm-MSOs", value: text(summaryKpis, "firms5", r) },
-      { id: "revenue5", label: "Y5 recognized revenue", value: text(summaryKpis, "revenue5", r) },
-      { id: "ebitda5", label: "Y5 operating EBITDA", value: text(summaryKpis, "ebitda5", r) },
-      { id: "ebitdaMargin5", label: "Y5 EBITDA margin", value: text(summaryKpis, "ebitdaMargin5", r) },
+      { id: "firms5", label: "Number of Firm-MSOs at Y5", value: text(summaryKpis, "firms5", r) },
+      { id: "revenue5", label: "Revenue at Y5", value: text(summaryKpis, "revenue5", r) },
+      { id: "ebitda5", label: "EBITDA at Y5", value: text(summaryKpis, "ebitda5", r) },
+      { id: "ebitdaMargin5", label: "Margin at Y5", value: text(summaryKpis, "ebitdaMargin5", r) },
     ],
     assessment: { status: a.status, tone: TONES[a.status], label: ASSESSMENT_LABEL[a.status], facts: assessmentFacts(r) },
   };
@@ -232,4 +238,143 @@ export function capitalDistinction(r: R): string {
 export function troughWindow(troughMonth: number, months = 60, radius = 9): { start: number; end: number } {
   const t = Math.min(months, Math.max(1, Math.round(troughMonth)));
   return { start: Math.max(1, t - radius), end: Math.min(months, t + radius) };
+}
+
+export type ExhibitDescriptions = ExhibitHeadlines;
+
+/** A series value at a period, or null. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const at = (e: ExhibitDef<any>, id: string, r: R, i: number): number | null => {
+  const v = series(e, id, r)[i];
+  return finite(v) ? v : null;
+};
+const moneyOr = (k: number | null) => (k === null ? "N/A" : moneyK(k));
+const count = (n: number | null) => (n === null ? "N/A" : n.toLocaleString("en-US", { maximumFractionDigits: 2 }));
+
+/**
+ * What each exhibit card shows, in one to three sentences, for its "About this
+ * exhibit" disclosure. Read from the same canonical exhibits the card draws;
+ * every number goes through the exhibits' own formats or the rounding helpers
+ * above, and each case (growth or none, profit or loss, funded or short) has
+ * its own truthful wording. Block 07 shows figures to staff only, so for every
+ * other audience its description says so and names no figure.
+ */
+export function exhibitDescriptions(r: R, audience: Audience = "investor"): ExhibitDescriptions {
+  // 01: the network's counts and recognized revenue.
+  const live1 = at(summaryNetwork, "live", r, 0);
+  const live5 = at(summaryNetwork, "live", r, 4);
+  const full5 = read(summaryNetwork, "fullScope5", r);
+  const rev1 = at(networkAnnualRevenue, "revenue", r, 0);
+  const rev5 = read(networkAnnualRevenue, "revenue5", r);
+  const activated = `${count(full5)} of them ${full5 === 1 ? "is" : "are"} fully activated`;
+  const network =
+    live5 === null || live5 <= 0
+      ? "No Firm-MSOs are operating at the end of Year 5."
+      : live1 !== null && live5 > live1
+        ? `Operating Firm-MSOs grow from ${count(live1)} at the end of Year 1 to ${count(live5)} at the end of Year 5, and ${activated}.`
+        : `At the end of Year 5, ${count(live5)} ${live5 === 1 ? "Firm-MSO is" : "Firm-MSOs are"} operating, against ${count(live1)} at the end of Year 1, and ${activated}.`;
+  const revenue =
+    rev5 === null || rev5 <= 0
+      ? "The network earns no recognized revenue in Year 5."
+      : `Recognized revenue moves from ${moneyOr(rev1)} in Year 1 to ${text(networkAnnualRevenue, "revenue5", r)} in Year 5, from the fees each operating Firm-MSO pays.`;
+  const commercial = `${network} ${revenue}`;
+
+  // 02: revenue, gross profit and operating EBITDA, with the margin.
+  const ebitda = series(summaryTrajectory, "ebitda", r);
+  const t1 = at(summaryTrajectory, "revenue", r, 0);
+  const t5 = at(summaryTrajectory, "revenue", r, 4);
+  const e1 = at(summaryTrajectory, "ebitda", r, 0);
+  const e5 = at(summaryTrajectory, "ebitda", r, 4);
+  const firstPositive = ebitda.findIndex((v) => finite(v) && v >= 0);
+  const turn =
+    firstPositive < 0
+      ? "Operating EBITDA stays negative in every year of the five."
+      : firstPositive === 0
+        ? "Operating EBITDA is positive from Year 1."
+        : `Operating EBITDA is negative through Year ${firstPositive} and turns positive in Year ${firstPositive + 1}.`;
+  const margin5 = read(summaryTrajectory, "ebitdaMargin5", r);
+  const financial = [
+    `Revenue moves from ${moneyOr(t1)} in Year 1 to ${moneyOr(t5)} in Year 5, and operating EBITDA from ${moneyOr(e1)} to ${moneyOr(e5)}, before capex and tax.`,
+    turn,
+    margin5 === null ? "No Year 5 EBITDA margin is defined without revenue." : `The Year 5 operating EBITDA margin is ${text(summaryTrajectory, "ebitdaMargin5", r)}.`,
+  ].join(" ");
+
+  // 03: the member's fee and the Value Capture Premium.
+  const fee = read(memberFeeBridge, "fee", r);
+  const vcp = read(memberValueCapture, "vcpYear1", r);
+  const member =
+    fee === null || fee <= 0
+      ? "The scenario produces no contracted fee for the member in Year 1, so there is no fee to compare with its baseline."
+      : `A member firm pays an annual contracted fee of ${approxSig(fee)} in Year 1. ${
+          vcp === null
+            ? "No Value Capture Premium is defined for this scenario."
+            : vcp < 0
+              ? `The Value Capture Premium against the member's comparable baseline is negative in Year 1, at ${approxSig(vcp)}; it is analysis, not revenue.`
+              : `The Value Capture Premium of ${approxSig(vcp)} is the member's own analysis against its comparable baseline; it is part of the fee, not additional group revenue.`
+        }`;
+
+  // 04: the representative Firm-MSO's fee split and margin path.
+  const fee1 = read(summaryUnitEconomics, "msoFee1", r);
+  const cost1 = read(summaryUnitEconomics, "msoCost1", r);
+  const gross1 = read(summaryUnitEconomics, "msoGross", r);
+  const m1 = read(summaryUnitEconomics, "msoMargin1", r);
+  const m5 = read(summaryUnitEconomics, "msoMargin5", r);
+  const unitEconomics =
+    fee1 === null || fee1 <= 0 || cost1 === null
+      ? "No Year 1 fee is defined for the representative Firm-MSO, so no fee split or gross margin is shown."
+      : [
+          `A representative Firm-MSO earns a Year 1 contracted fee of ${approxSig(fee1)} against delivery cost of ${approxSig(cost1)}, ${text(summaryUnitEconomics, "msoCostShare1", r)} of the fee.`,
+          gross1 !== null && gross1 < 0
+            ? `That is a Year 1 gross loss of ${approxSig(-gross1)}, before central cost.`
+            : `That leaves a Year 1 gross profit of ${gross1 === null ? "N/A" : approxSig(gross1)}, before central cost.`,
+          m1 === null || m5 === null
+            ? "The gross margin path is not defined."
+            : `Gross margin moves from ${text(summaryUnitEconomics, "msoMargin1", r)} in Year 1 to a Year 5 target of ${text(summaryUnitEconomics, "msoMargin5", r)}, a change of ${text(summaryUnitEconomics, "msoMarginChange", r)}.`,
+        ].join(" ");
+
+  // 05: the Firm-MSO and enterprise views of leverage.
+  const g5 = at(scaleOperatingLeverage, "gross", r, 4);
+  const c5 = at(scaleOperatingLeverage, "central", r, 4);
+  const firmLevel =
+    read(msoMaturity, "msoMargin1", r) === null || read(msoMaturity, "msoMargin5", r) === null
+      ? "At the Firm-MSO level, no gross margin is defined."
+      : `At the Firm-MSO level, the fee and delivery cost lines give a gross margin of ${text(msoMaturity, "msoMargin1", r)} in Year 1 and ${text(msoMaturity, "msoMargin5", r)} in Year 5 (Years 2 to 5 are targets).`;
+  const share5 = read(summaryOperatingLeverage, "centralShare5", r);
+  const enterprise =
+    g5 === null || c5 === null
+      ? "At the enterprise level, Year 5 gross profit or central operating expense is not available."
+      : `At the enterprise level, Year 5 network gross profit is ${moneyK(g5)} against central operating expense of ${moneyK(c5)}${
+          share5 === null ? ", with no revenue to express central expense as a share of" : `, which is ${text(summaryOperatingLeverage, "centralShare5", r)} of revenue`
+        }.`;
+  const leverage = `${firmLevel} ${enterprise}`;
+
+  // 06: funding, the trough and the month cash flow turns.
+  const a = capitalAssessment(r);
+  const troughMonth = read(summaryCapital, "troughMonth", r);
+  const trough = read(summaryCapital, "trough", r);
+  const gapZero = read(summaryCapital, "gapToZero", r) ?? 0;
+  const selected = read(summaryCapital, "capitalSelected", r);
+  const low =
+    trough === null
+      ? "The lowest cash balance is not available."
+      : `With ${selected === null ? "the selected funding" : `selected funding of ${moneyK(selected)}`}, cash reaches its lowest point, ${moneyK(trough)}, in ${monthShort(troughMonth, "N/A")}${
+          a.firstNegativeMonth !== null && a.firstNegativeMonth !== undefined ? `, after first falling below zero in ${monthShort(a.firstNegativeMonth, "N/A")}` : ""
+        }.`;
+  const sustain =
+    a.sustainedMonth === null || a.sustainedMonth === undefined
+      ? "Monthly cash flow does not turn sustainably positive within 60 months."
+      : `Monthly cash flow stays positive from ${monthShort(a.sustainedMonth, "N/A")}.`;
+  const gap = gapZero > 0 ? ` Keeping cash above zero needs about ${approxK(gapZero).slice(1)} more.` : "";
+  const capital = `${low} ${sustain}${gap}`;
+
+  // 07: staff only.
+  const ebitda5 = read(summaryKpis, "ebitda5", r);
+  const investment =
+    audience !== "staff"
+      ? "Enterprise value, ownership and proceeds are not yet available to investors, so this exhibit shows no figures."
+      : ebitda5 === null || ebitda5 <= 0
+        ? `Year 5 operating EBITDA is ${moneyOr(ebitda5)}, so an earnings-based enterprise value is not meaningful for this scenario.`
+        : `Illustrative enterprise values apply a range of hypothetical multiples to Year 5 operating EBITDA of ${moneyK(ebitda5)}. They are not market evidence, a forecast or investor proceeds.`;
+
+  return { commercial, financial, member, unitEconomics, leverage, capital, investment };
 }
