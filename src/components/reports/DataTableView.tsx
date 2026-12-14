@@ -53,7 +53,7 @@ export function DataTableView<R>({ table, result, headingLevel = 3 }: { table: D
   const H = headingLevel === 3 ? "h3" : "h4";
   const caption = `${table.title}, ${TABLE_PERIODS[table.period].toLowerCase()}`;
   return (
-    <section id={`table-${table.tableId}`} data-table={table.tableId} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-4 md:p-5">
+    <section id={`table-${table.tableId}`} data-table={table.tableId} className="border-line min-w-0 scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] rounded-2xl border bg-white p-4 md:p-5">
       <H className="text-fg text-[17px] font-semibold leading-snug">{table.title}</H>
       <p className="text-fg-mid mt-1 text-[13px]">
         {TABLE_PERIODS[table.period]} · Table {table.tableId} v{table.version}

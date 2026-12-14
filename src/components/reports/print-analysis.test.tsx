@@ -28,6 +28,7 @@ import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
 import { SUMMARY_DASHBOARD_TITLE } from "./SummaryDashboard";
 import { readDataTable } from "./DataTableView";
 import type { PrintTableEntry } from "@/lib/reports/print-plan";
+import { executiveOverview } from "@/lib/reports/executive-overview";
 
 type R = InvestorV5Outputs;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -205,10 +206,9 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     const dash = pageOf(html, "dashboard");
     assert.ok(dash.includes("data-summary-dashboard"), `${mode}: dashboard`);
     assert.ok(dash.includes(esc(SUMMARY_DASHBOARD_TITLE)));
-    for (const m of kpis.metrics) {
-      assert.ok(dash.includes(esc(m.label)), `${mode}: KPI ${m.label}`);
-      assert.ok(dash.includes(esc(m.text)), `${mode}: KPI ${m.text}`);
-    }
+    // The streamlined headline cards: simple titles and the KPI figures.
+    for (const c of executiveOverview(r).cards) assert.ok(dash.includes(esc(c.label)), `${mode}: card ${c.label}`);
+    for (const m of kpis.metrics) assert.ok(dash.includes(esc(m.text)), `${mode}: KPI ${m.text}`);
     assert.ok(dash.includes("Financial Metrics &amp; Supporting Reports"));
     // Block F for investors: the labeled panel, never a figure.
     assert.match(dash, /data-exhibit="summary\.investment" data-variant="unavailable"/);

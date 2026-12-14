@@ -13,6 +13,7 @@ import { readExhibit } from "./ExhibitView";
 import { SERIES_COLORS } from "./format";
 import { SvgPlot } from "./SvgChart";
 import { SummaryDashboard, SUMMARY_DASHBOARD_TITLE } from "./SummaryDashboard";
+import { executiveOverview, OVERVIEW_FOOTNOTE } from "@/lib/reports/executive-overview";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 const hrefFor = (t: ReportTarget) => `?report=${t.report}&tab=${t.tab ?? "analysis"}${t.exhibit ? `&exhibit=${t.exhibit}` : ""}`;
@@ -35,7 +36,13 @@ test("renders the dashboard: title, KPIs, blocks in order, collapsed metrics tab
   const at = order.map((id) => html.indexOf(`data-exhibit="${id}"`));
   for (let i = 0; i < at.length; i++) assert.ok(at[i] >= 0 && (i === 0 || at[i] > at[i - 1]), `${order[i]} in order`);
   for (const m of readExhibit(summaryKpis, r).metrics) assert.ok(html.includes(esc(m.text)), `KPI ${m.id}`);
-  assert.match(html, /grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4/);
+  assert.match(html, /grid grid-cols-2 gap-3 lg:grid-cols-4/);
+  // The streamlined top (Ralph's UAT, 2026-12-13): a narrative, simple card titles, the assessment and the footnote.
+  const o = executiveOverview(r);
+  assert.ok(html.includes(esc(o.narrative)));
+  for (const c of o.cards) assert.ok(html.includes(esc(c.label)), c.label);
+  assert.ok(html.includes(esc(o.assessment.headline)));
+  assert.ok(html.includes(esc(OVERVIEW_FOOTNOTE)));
   // Financial Metrics & Supporting Reports: collapsed, the headline values, each linked.
   assert.match(html, /<details[^>]*data-exhibit="summary.headlines"/);
   assert.doesNotMatch(html, /<details open/);
@@ -52,7 +59,7 @@ test("renders the dashboard: title, KPIs, blocks in order, collapsed metrics tab
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] <= levels[i - 1] + 1, `h${levels[i - 1]} then h${levels[i]}`);
 });
 
-test("every KPI and block links to its report's Analysis view and its Data view", () => {
+test("every block links to its report's Analysis view and its Data view; the headline cards carry no links", () => {
   const html = render();
   assert.ok(html.includes(esc("?report=enterprise-scale&tab=analysis&exhibit=network.annual-revenue")));
   assert.ok(html.includes(esc("?report=financial-performance&tab=analysis&exhibit=finance.five-year-summary")));
@@ -61,9 +68,10 @@ test("every KPI and block links to its report's Analysis view and its Data view"
   assert.ok(html.includes(esc("?report=enterprise-scale&tab=analysis&exhibit=scale.operating-leverage")));
   for (const report of ["enterprise-scale", "financial-performance", "capital-requirements", "mso-profitability", "member-value"]) assert.ok(html.includes(esc(`?report=${report}&tab=data`)), `${report} data`);
   const kpiBlock = html.slice(html.indexOf('data-exhibit="summary.kpis"'), html.indexOf('data-exhibit="summary.assessment"'));
-  const kpiLinks = [...kpiBlock.matchAll(/data-metric="(firms5|revenue5|ebitda5|ebitdaMargin5)"[\s\S]*?<\/div>/g)];
-  assert.equal(kpiLinks.length, 4);
-  for (const k of kpiLinks) assert.match(k[0], /tab=analysis[\s\S]*tab=data/, k[1]);
+  const cards = [...kpiBlock.matchAll(/data-metric="(firms5|revenue5|ebitda5|ebitdaMargin5)"[\s\S]*?<\/div>/g)];
+  assert.equal(cards.length, 4);
+  for (const k of cards) assert.doesNotMatch(k[0], /<a /, k[1]);
+  assert.doesNotMatch(html.slice(html.indexOf('data-exhibit="summary.assessment"'), html.indexOf('data-exhibit="summary.trajectory"')), /<a /);
 });
 
 test("the capital banner's status matches assessFunding: funded and breach cases", () => {

@@ -1,13 +1,12 @@
 import { createElement, type MouseEvent, type ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { Audience, ExhibitDef, ReportTarget } from "@/lib/reports/types";
-import type { FundingStatus } from "@/lib/reports/funding-assessment";
+import { executiveOverview, type OverviewTone } from "@/lib/reports/executive-overview";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import {
   capitalAssessment,
   dataTarget,
-  KPI_SOURCES,
   SUMMARY_SOURCES,
   summaryCapital,
   summaryKpis,
@@ -18,7 +17,7 @@ import {
   type SummaryLink,
 } from "@/lib/reports/exhibits/summary-dashboard";
 import { readExhibit, RENDERER_VERSION, type ExhibitRead } from "./ExhibitView";
-import { NOT_AVAILABLE, PERIOD_LABELS, UNIT_LABELS } from "./format";
+import { NOT_AVAILABLE } from "./format";
 import { SvgChart, type ChartMarker, type ChartReference } from "./SvgChart";
 
 /**
@@ -214,76 +213,59 @@ const byId = (read: ExhibitRead, id: string) => read.metrics.find((m) => m.id ==
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const value = (exhibit: ExhibitDef<any>, id: string, result: unknown): number | null => exhibit.metrics.find((m) => m.metricId === id)?.read(result) ?? null;
 
-const STATUS_STYLE: Record<FundingStatus, { box: string; text: string; label: string }> = {
-  funded: { box: "border-[#1f7a4d]/35 bg-[#eef7f1]", text: "text-[#14573a]", label: "Funded through sustainability" },
-  "additional-funding": { box: "border-[#b45309]/40 bg-[#fdf6e7]", text: "text-[#7a3a06]", label: "Additional funding required" },
-  "not-sustainable": { box: "border-[#8b2525]/35 bg-[#fdf3f3]", text: "text-[#8b2525]", label: "Sustainability not achieved" },
+/** The streamlined top: narrative, four figures and the capital assessment (Ralph's UAT, 2026-12-13). No links here; the blocks below drill down. */
+const TONE: Record<OverviewTone, { box: string; text: string; emphasis: string }> = {
+  good: { box: "border-[#1f7a4d]/35 bg-[#f3faf5]", text: "text-[#14573a]", emphasis: "text-[#14573a]" },
+  caution: { box: "border-[#d9b98a] bg-[#fffaf0]", text: "text-fg", emphasis: "text-[#a1560b]" },
+  risk: { box: "border-[#8b2525]/35 bg-[#fdf3f3]", text: "text-[#8b2525]", emphasis: "text-[#8b2525]" },
 };
 
-/** The capital assessment: two flags that can both fail, never green on EBITDA alone. */
-function AssessmentBanner({ result, nav }: { result: R; nav: Nav }) {
+function OverviewTop({ result, level }: { result: R; level: number }) {
+  const o = executiveOverview(result);
   const a = capitalAssessment(result);
-  const s = STATUS_STYLE[a.status];
-  const sustainability = a.sustainable ? `Achieved: positive from month ${a.sustainedMonth}` : "Not achieved within 60 months";
-  const sufficiency = !a.aboveZero
-    ? `Cash below zero from month ${a.firstNegativeMonth}`
-    : !a.aboveReserve
-      ? "Above zero, below the minimum liquidity"
-      : "Above zero and the minimum liquidity";
+  const s = TONE[o.assessment.tone];
   return (
-    <section data-exhibit="summary.assessment" data-status={a.status} aria-label={`Capital assessment: ${a.headline}`} className={`rounded-2xl border px-4 py-3 md:px-5 ${s.box}`}>
-      <p className={`text-[16px] font-semibold ${s.text}`}>
-        <span className="text-fg-mid mr-2 text-[12px] font-medium uppercase tracking-wide">Capital assessment</span>
-        {a.headline}
+    <>
+      <p className="text-fg-mid max-w-3xl text-[16px] leading-relaxed" data-overview-narrative="">
+        {o.narrative}
       </p>
-      <p className="text-fg mt-1 text-[14px] leading-relaxed">{a.detail}</p>
-      <dl className="mt-2 grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-2">
-        <div className="flex flex-wrap gap-x-1.5">
-          <dt className="text-fg-mid">Cash-flow sustainability:</dt>
-          <dd className="text-fg m-0 font-medium">{sustainability}</dd>
-        </div>
-        <div className="flex flex-wrap gap-x-1.5">
-          <dt className="text-fg-mid">Funding sufficiency:</dt>
-          <dd className="text-fg m-0 font-medium">{sufficiency}</dd>
-        </div>
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-exhibit="summary.kpis" data-variant="card">
+        {o.cards.map((c, i) => (
+          <div key={c.id} data-metric={c.id} className={`flex flex-col rounded-2xl p-4 ${i === 0 ? "bg-[#0a0a0a] text-white" : frame}`}>
+            <dt className={`text-[12px] font-medium tracking-wide uppercase ${i === 0 ? "text-white/80" : "text-fg-mid"}`}>{c.label}</dt>
+            <dd className="font-display m-0 mt-2 break-words text-[clamp(22px,2vw,28px)] font-semibold tabular-nums tracking-[-0.02em]">{c.value}</dd>
+            <dd className={`m-0 mt-1 text-[13px] ${i === 0 ? "text-white/80" : "text-fg-mid"}`}>{c.note}</dd>
+          </div>
+        ))}
       </dl>
-      <div className="mt-2">
-        <SourceLinks links={SUMMARY_SOURCES["summary.assessment"]} nav={nav} />
-      </div>
-    </section>
+      <section data-exhibit="summary.assessment" data-status={a.status} aria-labelledby="summary-assessment-h" className={`rounded-2xl border px-4 py-4 md:px-5 ${s.box}`}>
+        <H level={level + 1} id="summary-assessment-h" className={`flex items-start gap-2 text-[17px] font-semibold ${s.text}`}>
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8">
+            {o.assessment.tone === "good" ? (
+              <path d="M5 10.5l3 3 7-7" strokeLinecap="round" strokeLinejoin="round" />
+            ) : (
+              <>
+                <path d="M10 3l8 14H2L10 3z" strokeLinejoin="round" />
+                <path d="M10 8v4M10 14.5v.5" strokeLinecap="round" />
+              </>
+            )}
+          </svg>
+          {o.assessment.headline}
+        </H>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+          {o.assessment.items.map((it) => (
+            <div key={it.label}>
+              <dt className="text-fg-mid text-[13px]">{it.label}</dt>
+              <dd className={`font-display m-0 mt-1 text-[20px] font-semibold tabular-nums ${it.emphasis ? s.emphasis : "text-fg"}`}>{it.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <p className="text-fg-mid text-[12px] leading-relaxed">{o.footnote}</p>
+    </>
   );
 }
 
-function KpiCards({ read, nav }: { read: ExhibitRead; nav: Nav }) {
-  return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-exhibit="summary.kpis" data-variant="card">
-      {read.metrics.map((m, i) => {
-        const source = KPI_SOURCES[m.id];
-        return (
-          <div key={m.id} data-metric={m.id} className={`flex flex-col rounded-2xl p-4 ${i === 0 ? "bg-[#0a0a0a] text-white" : frame}`}>
-            <dt className={`text-[13px] leading-snug ${i === 0 ? "text-white/80" : "text-fg-mid"}`}>{m.label}</dt>
-            <dd className="font-display m-0 mt-1.5 break-words text-[clamp(22px,2vw,28px)] font-semibold tabular-nums tracking-[-0.02em]">{m.text}</dd>
-            <dd className={`m-0 mt-1 text-[12px] ${i === 0 ? "text-white/80" : "text-fg-mid"}`}>
-              {PERIOD_LABELS[m.period]}, {UNIT_LABELS[m.unit]}
-            </dd>
-            {source && (
-              <dd className="m-0 mt-auto flex gap-3 pt-2 text-[12px]">
-                <Go target={source.target} nav={nav} className={i === 0 ? `${linkClass} text-white hover:text-white/80` : linkClass}>
-                  {source.label}
-                </Go>
-                {!nav.print && (
-                  <Go target={dataTarget(source.target)} nav={nav} label={`${source.label}: data tables`} className={i === 0 ? `${linkClass} text-white hover:text-white/80` : linkClass}>
-                    Data
-                  </Go>
-                )}
-              </dd>
-            )}
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
 
 type Series = ExhibitRead["series"][number];
 const chartLabel = (title: string, series: Series[], periods: string[]) =>
@@ -443,7 +425,6 @@ function FinancialMetrics({ result, audience, level, nav }: { result: R; audienc
 export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false }: SummaryDashboardProps) {
   const nav: Nav = { hrefFor, onNavigate, print };
   const L = headingLevel;
-  const kpis = readExhibit(summaryKpis, result);
   const trajectory = readExhibit(summaryTrajectory, result);
   const network = readExhibit(summaryNetwork, result);
   const unit = readExhibit(summaryUnitEconomics, result);
@@ -464,17 +445,12 @@ export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff,
 
   return (
     <section className="grid gap-4" data-summary-dashboard="" aria-labelledby="summary-dashboard-title">
-      <header>
-        <H level={L} id="summary-dashboard-title" className="text-[20px] font-semibold tracking-tight">
-          {SUMMARY_DASHBOARD_TITLE}
-        </H>
-        <p className="text-fg-mid mt-1 max-w-3xl text-[14px] leading-relaxed">{kpis.conclusion}</p>
-      </header>
+      <H level={L} id="summary-dashboard-title" className="text-[22px] font-semibold tracking-tight">
+        {SUMMARY_DASHBOARD_TITLE}.
+      </H>
 
-      {/* A. Headline metrics */}
-      <KpiCards read={kpis} nav={nav} />
-
-      <AssessmentBanner result={result} nav={nav} />
+      {/* A. Headline figures and the capital assessment, streamlined */}
+      <OverviewTop result={result} level={L} />
 
       {/* B. Five-year trajectory and operating Firm-MSOs */}
       <div className="grid gap-4 lg:grid-cols-3">
