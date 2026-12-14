@@ -32,6 +32,13 @@ import {
   V5_0503_KEYS,
   V5_0504_DEFAULTS,
   V5_0504_KEYS,
+  V5_0505_DEFAULTS,
+  V5_0505_KEYS,
+  LAUNCH_DRIVER,
+  ONBOARD_KEYS,
+  QUARTER_KEYS,
+  RAMP_KEYS,
+  SIGN_KEYS,
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
   type FeeBridge,
@@ -69,6 +76,8 @@ export {
   V5_0503_KEYS,
   V5_0504_DEFAULTS,
   V5_0504_KEYS,
+  V5_0505_DEFAULTS,
+  V5_0505_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -107,6 +116,7 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "variableShareBaseline",
   "variableShareMlo",
   ...MIX_KEYS,
+  ...QUARTER_KEYS,
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -115,14 +125,14 @@ const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launch
 const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
 
 /**
- * Inputs as release 05.04 reads them: a 05.02 record (none of the 05.03 keys)
+ * Inputs as release 05.05 reads them (the 05.04 to 05.05 upgrade, upgradeTo0505, likewise): a 05.02 record (none of the 05.03 keys)
  * gets every 05.03 key at its declared default (upgradeTo0503), and a record
  * with none of the 05.04 keys gets every 05.04 key at its default
  * (upgradeTo0504); any other record is returned as it is, so a partial record
  * still fails validation. The engine entry points apply it, so callers holding
  * older inputs (BP-01 seeding, stored sets) keep their results.
  */
-const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => upgradeTo0504(upgradeTo0503(a)) as InvestorV5Inputs;
+const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => upgradeToCurrent(a) as InvestorV5Inputs;
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 
@@ -204,7 +214,16 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.partnerProfit + a.comparableBaseline > a.firmRevenue) {
     throw new Error("Partner profit plus the comparable baseline exceeds firm revenue");
   }
-  if (a.launchDriver > 2) throw new Error("launchDriver must be 0 (the launch plan), 1 (the funnel) or 2 (the revenue target)");
+  if (a.launchDriver > 3) throw new Error("launchDriver must be 0 (the launch plan), 1 (the funnel), 2 (the revenue target) or 3 (signings by firm size)");
+  for (const size of FIRM_SIZES) {
+    if (SIGN_KEYS[size].some((k) => a[k] > 1000)) throw new Error("Signings exceed the reference model limit");
+    if (a[ONBOARD_KEYS[size]] > HORIZON || a[RAMP_KEYS[size]] > HORIZON) throw new Error(`${SIZE_NAMES[size]} onboarding and ramp must be 0 to 60 months`);
+  }
+  const quarters = QUARTER_KEYS.reduce((t, k) => t + a[k], 0);
+  if (Math.abs(quarters - 100) > 1e-9) throw new Error(`The signings by quarter must add up to 100%: they add up to ${Number(quarters.toFixed(4))}%`);
+  if (a.launchDriver === 3 && FIRM_SIZES.some((size) => SIGN_KEYS[size].some((k) => a[k] > 0) && size !== "medium" && !a.firmSizes?.[size])) {
+    throw new Error("Signings by firm size include Small or Large firms, but there are no terms for that size (firmSizes)");
+  }
   const mix = a.mixSmall + a.mixMedium + a.mixLarge;
   if (Math.abs(mix - 100) > 1e-9) {
     throw new Error(`The firm mix must add up to 100%: Small, Medium and Large add up to ${Number(mix.toFixed(4))}%`);
@@ -528,7 +547,77 @@ function mixProfiles(a: InvestorV5Inputs, cohorts: number): NetworkOptions["coho
 // Release 05.04: the launch driver
 // ---------------------------------------------------------------------------
 
-const DRIVERS: readonly LaunchDriver[] = ["plan", "funnel", "target"];
+const DRIVERS: readonly LaunchDriver[] = ["plan", "funnel", "target", "tiers"];
+
+// ---------------------------------------------------------------------------
+// Release 05.05: signings by firm size, with onboarding and ramp by size
+// ---------------------------------------------------------------------------
+
+/** One signed firm: its size, when it signs, goes live and reaches full run-rate (months 1-based; later than 60 is outside the horizon). */
+export type SignedFirmV5 = { firm: number; size: FirmSize; year: number; signMonth: number; goLiveMonth: number; ramp: number; fullRunRateMonth: number };
+
+/**
+ * Each of `n` signings in a year, spread over its quarters by the quarter
+ * shares (largest remainder, ties to the earlier quarter), then evenly within
+ * each quarter's three months. Returns the month in the year, 1 to 12.
+ */
+export function signingMonths(n: number, quarters: readonly number[]): number[] {
+  const total = quarters.reduce((t, q) => t + q, 0);
+  const exact = quarters.map((q) => (total > 0 ? (n * q) / total : n / 4));
+  const counts = exact.map(Math.floor);
+  let left = n - counts.reduce((t, c) => t + c, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((p, q) => q[0] - p[0] || p[1] - q[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    counts[i] += 1;
+    left -= 1;
+  }
+  return counts.flatMap((c, q) => Array.from({ length: c }, (_, i) => 3 * q + Math.ceil(((i + 1) * 3) / c)));
+}
+
+/**
+ * The firms the signings by size imply, in go-live order (ties: earlier
+ * signing, then Small, Medium, Large). A firm signed in month M goes live in
+ * month M + its size's onboarding + the launch delay; revenue starts at
+ * go-live and ramps linearly to full run-rate over its size's ramp (or the
+ * scenario's activation ramp when the size has none).
+ */
+export function signedFirms(input: InvestorV5Inputs): SignedFirmV5[] {
+  const a = asCurrent(input);
+  const quarters = QUARTER_KEYS.map((k) => a[k]);
+  const out: Omit<SignedFirmV5, "firm">[] = [];
+  for (const size of FIRM_SIZES) {
+    const ramp = a[RAMP_KEYS[size]] > 0 ? a[RAMP_KEYS[size]] : a.activationRamp;
+    SIGN_KEYS[size].forEach((k, y) => {
+      for (const m of signingMonths(a[k], quarters)) {
+        const signMonth = 12 * y + m;
+        const goLiveMonth = signMonth + a[ONBOARD_KEYS[size]] + a.launchDelay;
+        out.push({ size, year: y + 1, signMonth, goLiveMonth, ramp, fullRunRateMonth: goLiveMonth + ramp - 1 });
+      }
+    });
+  }
+  const rank: Record<FirmSize, number> = { small: 0, medium: 1, large: 2 };
+  out.sort((p, q) => p.goLiveMonth - q.goLiveMonth || p.signMonth - q.signMonth || rank[p.size] - rank[q.size]);
+  return out.map((f, i) => ({ firm: i + 1, ...f }));
+}
+
+/** Signings by year, all sizes. */
+const signingsByYear = (a: InvestorV5Inputs): number[] => [0, 1, 2, 3, 4].map((y) => FIRM_SIZES.reduce((t, s) => t + a[SIGN_KEYS[s][y]], 0));
+
+/**
+ * The inputs as the rest of the engine reads them under driver "tiers": the
+ * launch plan holds the signings by year (so the funnel check compares
+ * signings with expected signings) and the firm mix holds each size's share
+ * of all signings (so the single-firm and member views weight the sizes as
+ * signed). The network itself runs on signedFirms. The driver stays "tiers".
+ */
+function withTierPlan(a: InvestorV5Inputs): InvestorV5Inputs {
+  const l = signingsByYear(a);
+  const n = l.reduce((t, x) => t + x, 0);
+  const count = (s: FirmSize) => SIGN_KEYS[s].reduce((t, k) => t + a[k], 0);
+  const mix = n > 0 ? { mixSmall: (100 * count("small")) / n, mixLarge: (100 * count("large")) / n } : { mixSmall: 0, mixLarge: 0 };
+  return { ...a, launches1: l[0], launches2: l[1], launches3: l[2], launches4: l[3], launches5: l[4], ...mix, mixMedium: 100 - mix.mixSmall - mix.mixLarge };
+}
 const launchesOf = (a: InvestorV5Inputs): number[] => LAUNCH_KEYS.map((k) => a[k]);
 
 /** The inputs with these launches by plan year, driven by the plan (so they are never re-derived). */
@@ -604,8 +693,12 @@ export function solveRevenueTarget(input: InvestorV5Inputs, target: number): Rev
 
 /** The launches and where they come from, with the solution when the revenue target drives them. */
 function resolveLaunchPlan(a: InvestorV5Inputs): { plan: LaunchPlanV5; solved: RevenueTargetSolution | null } {
-  const plan = launchesOf(a);
   const driver = DRIVERS[a.launchDriver];
+  if (driver === "tiers") {
+    const l = signingsByYear(a);
+    return { plan: { driver, plan: l, launches: l, factor: null }, solved: null };
+  }
+  const plan = launchesOf(a);
   if (driver === "funnel") {
     // The whole number of expected signings (a small tolerance keeps 2.9999999 from rounding down to 2).
     const n = Math.floor(expectedSignings(a) + 1e-9);
@@ -628,6 +721,7 @@ export const launchPlan = (input: InvestorV5Inputs): LaunchPlanV5 => resolveLaun
 
 /** The inputs with the driver's launches in place; the same object when the plan drives them. */
 function resolveLaunches(a: InvestorV5Inputs): InvestorV5Inputs {
+  if (a.launchDriver === LAUNCH_DRIVER.tiers) return withTierPlan(a);
   return a.launchDriver === 0 ? a : withLaunches(a, resolveLaunchPlan(a).plan.launches);
 }
 
@@ -641,8 +735,11 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const fee = feeProvider(terms);
   const cost = costProvider(terms);
   const termsBy = new Map<number, CommercialTerms>();
-  const schedule = launchSchedule(a);
-  const profiles = options.cohortProfiles ?? mixProfiles(a, schedule.length);
+  // Release 05.05: under driver "tiers" each signed firm is a cohort on its size's terms, live from its go-live month on its size's ramp.
+  const firms = a.launchDriver === LAUNCH_DRIVER.tiers ? signedFirms(a) : null;
+  const schedule = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
+  const profiles: NetworkOptions["cohortProfiles"] =
+    options.cohortProfiles ?? (firms ? (cohort) => (firms[cohort - 1].size === "medium" ? undefined : a.firmSizes?.[firms[cohort - 1].size as "small" | "large"]) : mixProfiles(a, schedule.length));
   // One set of terms per distinct patch: the firm mix hands each size's patch to many cohorts.
   const termsOfPatch = new Map<object, CommercialTerms>();
   const list: ProviderCohort[] = schedule.map((launchMonth, i) => {
@@ -658,7 +755,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       cohort,
       launchMonth,
       stopMonth: stopMonthFor(a, launchMonth),
-      activationRamp: a.activationRamp,
+      activationRamp: firms ? firms[i].ramp : a.activationRamp,
       collectionLag: a.collectionLag,
       fee: own ? feeProvider(own) : fee,
       cost: own ? costProvider(own) : cost,
@@ -828,7 +925,14 @@ export function sensitivityCases(a: InvestorV5Inputs): SensitivityCase[] {
     ["Staffing and AI cost +15%", { costPersonnel: a.costPersonnel * 1.15, costTechnology: a.costTechnology * 1.15 }],
     ["Collection lag +1 month", { collectionLag: a.collectionLag + 1 }],
     ["Launch delay +3 months", { launchDelay: Math.min(60, a.launchDelay + 3) }],
-    ["Activation ramp +3 months", { activationRamp: Math.min(60, a.activationRamp + 3) }],
+    [
+      "Activation ramp +3 months",
+      {
+        activationRamp: Math.min(60, a.activationRamp + 3),
+        // Release 05.05: sizes with their own ramp move with it.
+        ...Object.fromEntries(Object.values(RAMP_KEYS).filter((k) => a[k] > 0).map((k) => [k, Math.min(60, a[k] + 3)])),
+      },
+    ],
     ["Central direct budget +15%", { direct1: a.direct1 * 1.15, direct2: a.direct2 * 1.15 }],
     ["Launch expense +$100K", { launchExpense: a.launchExpense + 100 }],
     // Release 2 (task 092): readiness accepted six months later; cost retirement waits for it.
@@ -916,8 +1020,9 @@ function weightedFirm(parts: SizeOutputsV5[], weights: number[]): SizeOutputsV5 
 function sizesOf(a: InvestorV5Inputs): SizesV5 {
   const weights = weightsOf(a);
   const present = FIRM_SIZES.filter((s) => weights[s] > 0);
-  const months = launchSchedule(a);
-  const assigned = assignSizes(months.length, weights);
+  const firms = a.launchDriver === LAUNCH_DRIVER.tiers ? signedFirms(a) : null;
+  const months = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
+  const assigned = firms ? firms.map((f) => f.size) : assignSizes(months.length, weights);
   const launchesByYear = Object.fromEntries(
     FIRM_SIZES.map((s) => [s, Array.from({ length: 5 }, (_, i) => months.filter((m, c) => assigned[c] === s && m > 12 * i && m <= 12 * i + 12).length)]),
   ) as Record<FirmSize, number[]>;
@@ -942,8 +1047,10 @@ export function topDown(input: InvestorV5Inputs, known: { planRevenue5?: number;
     return { set: false, target: 0, driver, plan, needed: null, planReachesTarget: null, revenueGap: null, firmGap: null, funnel: [], anyShortfall: false };
   }
   const target = a.revenueTarget5;
-  const s = known.solved ?? solveRevenueTarget(a, target);
   const common = { set: true, target, driver, plan, planReachesTarget: revenue5 >= target, revenueGap: target - revenue5 };
+  // Release 05.05: signings by size are not a single plan to scale, so the target is a check only.
+  if (driver === "tiers") return { ...common, needed: null, firmGap: null, funnel: [], anyShortfall: false };
+  const s = known.solved ?? solveRevenueTarget(a, target);
   if (!s.reachable) return { ...common, needed: s, firmGap: null, funnel: [], anyShortfall: false };
   const feasibility = launchFeasibility(withLaunches(a, s.launches), expectedSignings(a));
   const funnel = feasibility.years.map((y) => ({ year: y.year, needed: y.planned, expectedSigned: y.expectedSigned, shortfall: y.shortfall }));
@@ -961,7 +1068,8 @@ export function calculate(input: InvestorV5Inputs) {
   validate(base);
   // Release 05.04: the launch driver sets the launches once; everything below, sensitivities included, runs on them.
   const resolved = resolveLaunchPlan(base);
-  const a = base.launchDriver === 0 ? base : withLaunches(base, resolved.plan.launches);
+  const tiers = base.launchDriver === LAUNCH_DRIVER.tiers;
+  const a = tiers ? withTierPlan(base) : base.launchDriver === 0 ? base : withLaunches(base, resolved.plan.launches);
   if (a !== base) validate(a);
   const sens = sensitivities(a);
   const net = network(a);
@@ -993,7 +1101,9 @@ export function calculate(input: InvestorV5Inputs) {
     // Release 05.04
     launchPlan: resolved.plan,
     sizes,
-    topDown: topDown(base, { planRevenue5: base.launchDriver === 0 ? net.annual[4].revenue : undefined, solved: resolved.solved }),
+    topDown: topDown(tiers ? a : base, { planRevenue5: base.launchDriver === 0 || tiers ? net.annual[4].revenue : undefined, solved: resolved.solved }),
+    // Release 05.05: the firm roster under signings by size (empty otherwise).
+    signedFirms: tiers ? signedFirms(a) : [],
     // The productivity ledger (Medium terms, as the sensitivities), for R2's data view.
     ledger: workflowLedger(a),
   };
@@ -1012,13 +1122,28 @@ export function migrate(fromVersion: string, inputs: unknown, baseline: Investor
     );
   }
   const { firmSizes: baseSizes, ...numbers } = baseline;
-  const merged: InvestorV5Inputs = mergeNumbers(upgradeTo0504(upgradeTo0503(inputs)), numbers as InvestorV5Numbers);
+  const merged: InvestorV5Inputs = mergeNumbers(upgradeToCurrent(inputs), numbers as InvestorV5Numbers);
   // Release 05.04: the per-size terms travel with the stored inputs; a record without them keeps the baseline's.
   const stored = isRecord(inputs) && "firmSizes" in inputs ? (inputs.firmSizes as FirmSizeTerms | undefined) : baseSizes;
   const next: InvestorV5Inputs = stored === undefined ? merged : { ...merged, firmSizes: stored };
   validate(next);
   return next;
 }
+
+/**
+ * The declared schema upgrade from release 05.04 to 05.05, as upgradeTo0504
+ * below: a record with none of the 05.05 keys gets each at its default, which
+ * reproduces 05.04 (no signings by size). A record with any 05.05 key is
+ * returned as it is.
+ */
+export function upgradeTo0505(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0505_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0505_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05. */
+export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

@@ -66,6 +66,7 @@ export const WIZARD_STEPS_V5: readonly WizardStepDef[] = [
     primary: [
       { kind: "network" },
       { kind: "fields", keys: ["launchDriver", "revenueTarget5"] },
+      { kind: "fields", keys: ["signSmall1", "signSmall2", "signSmall3", "signSmall4", "signSmall5", "signMedium1", "signMedium2", "signMedium3", "signMedium4", "signMedium5", "signLarge1", "signLarge2", "signLarge3", "signLarge4", "signLarge5", "onboardSmall", "onboardMedium", "onboardLarge", "rampSmall", "rampMedium", "rampLarge", "signQ1", "signQ2", "signQ3", "signQ4"] },
       { kind: "fields", keys: ["activationRamp", "launchDelay", "exitAfterMonths"] },
       { kind: "central" },
     ],

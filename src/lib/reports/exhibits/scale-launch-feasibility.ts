@@ -89,6 +89,7 @@ export const DRIVER_TEXT: Record<LaunchDriver, string> = {
   plan: "the launch plan",
   funnel: "the acquisition funnel's expected signings",
   target: "the Year 5 revenue target",
+  tiers: "the signings by firm size",
 };
 
 /** Version 2 (engine 05.04): names what set the launches, the plan, the funnel or the revenue target. */

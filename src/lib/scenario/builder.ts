@@ -22,7 +22,7 @@ import { scaleTopDown } from "@/lib/reports/exhibits/scale-top-down";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { CATALOG, REPORT_IDS, type BuilderStageNumber, type CatalogEntry, type CatalogReportId } from "./catalog";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type InvestorV5Inputs, type InvestorV5Key } from "./commercial/types";
-import { launchPlan, upgradeTo0503, upgradeTo0504, validate, type InvestorV5Outputs } from "./investor-v5";
+import { launchPlan, upgradeToCurrent, validate, type InvestorV5Outputs } from "./investor-v5";
 
 /** Who is using the Builder. Investors never see R6 until it is released. */
 export type BuilderAudience = "investor" | "staff";
@@ -264,7 +264,7 @@ export function reportReadiness(
   audience: BuilderAudience,
   options: { investmentTerms?: InvestmentTermsState } = {},
 ): ReportReadiness[] {
-  const current = upgradeTo0504(upgradeTo0503(inputs)) as BuilderInputs;
+  const current = upgradeToCurrent(inputs) as BuilderInputs;
   const error = engineError(inputs);
   const absent = new Set(CATALOG.filter((e) => !isSet(current[e.id])).map((e) => e.id));
   const invalid = error === null ? [] : keysOfError(error).filter((k) => !absent.has(k));

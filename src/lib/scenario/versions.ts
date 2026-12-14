@@ -21,7 +21,10 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.04 (2026-12-13): the firm mix (Small, Medium and Large cohorts), the
   // launch driver (plan, funnel or Year 5 revenue target) and the top-down
   // check. Every 05.04 input defaults to the 05.03 result.
-  "investor-v5": "05.04",
+  // 05.05 (2026-12-14): signings by firm size, with onboarding and ramp by
+  // size and a quarterly signing spread. Every 05.05 input defaults to the
+  // 05.04 result.
+  "investor-v5": "05.05",
   "mlo-v3": "03.00",
 };
 

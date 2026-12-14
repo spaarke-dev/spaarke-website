@@ -35,7 +35,7 @@ import {
 const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
 /** The outputs 05.04 added; everything else is a 05.03 output. */
-const NEW_0504 = ["launchPlan", "sizes", "topDown"];
+const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms"];
 const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(out)).filter(([k]) => !NEW_0504.includes(k)));
 
 const DIGESTS_0503 = {
@@ -59,7 +59,7 @@ const mix = (s: number, m: number, l: number, base: InvestorV5Inputs = PLAN): In
 // ---------------------------------------------------------------------------
 
 test("05.04 defaults equal 05.03: every 05.03 output is unchanged on the synthetic and catalog fixtures", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.04");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.05");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0504_KEYS) assert.equal(f[k], V5_0504_DEFAULTS[k], `${name}.${k} is at its default`);
@@ -295,7 +295,7 @@ test("the target out of reach is a clear error under driver 2, and a plain state
   assert.throws(() => calculate({ ...PLAN, launchDriver: 2, revenueTarget5: huge }), /The Year 5 revenue target is out of reach: 180 Firm-MSOs \(ten times the launch plan, at most 1,000\)/);
   assert.throws(() => calculate({ ...PLAN, launchDriver: 2, revenueTarget5: 0 }), /no Year 5 revenue target is entered/);
   assert.throws(() => calculate({ ...PLAN, launchDriver: 2, revenueTarget5: 100, launches1: 0, launches2: 0, launches3: 0, launches4: 0, launches5: 0 }), /the plan needs at least one launch/);
-  assert.throws(() => validate({ ...PLAN, launchDriver: 3 }), /launchDriver must be 0/);
+  assert.throws(() => validate({ ...PLAN, launchDriver: 4 }), /launchDriver must be 0/);
   const t = calculate({ ...PLAN, revenueTarget5: huge }).topDown;
   assert.equal(t.set, true);
   assert.deepEqual(t.needed, { reachable: false, cap: 180, capRevenue5: revenue5(PLAN, [20, 30, 40, 40, 50]) });

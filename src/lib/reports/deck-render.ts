@@ -57,7 +57,8 @@ export function prepareDeckScenario(input: { slug: string; set: DeckSet; rawInpu
     throw new DeckError(`The scenario's inputs are not valid: ${(err as Error).message}`.slice(0, 200));
   }
   const selection = sanitizeSelection(input.rawSelection, input.set, "staff");
-  const chosen = printSelections(axisChoices(input.set, "staff"), selection).selections;
+  // The case, as the lab names it; the firm mix option is not named (owner, 2026-12-14).
+  const chosen = printSelections(axisChoices(input.set, "staff").filter((c) => c.axis !== "profile"), selection).selections;
   const scenarioLabel = chosen.map((s) => s.label).join(" · ") || "Scenario Lab scenario";
   const result = calculate(inputs);
   const snapshot = makeSnapshot(
