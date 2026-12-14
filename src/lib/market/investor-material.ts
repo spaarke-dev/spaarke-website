@@ -75,8 +75,9 @@ export const MATERIAL_INFO: Record<MaterialName, { label: string; hint: string; 
     max: 2_000,
   },
   opportunity: {
-    label: "At a glance",
-    hint: "The tiles and cards under The Investment Opportunity, one line each as key: value. raise_label: the dark tile's label; raise: the amount; round: the line under it; metric: label | figure | caption | status (six at most; status illustrative adds the label, a figure of pending shows Pending financial plan); strategy_title, strategy, phase: name | line (repeat it) and strategy_note: the capitalization strategy; uses_title, use: category | percentage | amount (repeat it, for the donut) and uses_note: Capital deployment; values_title and value: headline | line (repeat it): Enterprise value creation; note: the footnote under the cards. A card shows only when it has lines. Approved figures only, or marked illustrative or pending.",
+    // Not "At a glance": the summary box above has that name (owner, 2026-12-14).
+    label: "Investment Proposition tiles",
+    hint: "The tiles and cards in Investment Proposition on Our Pitch, one line each as key: value. raise_label: the dark tile's label; raise: the amount; round: the line under it; metric: label | figure | caption | status (six at most; status illustrative adds the label, a figure of pending shows Pending financial plan); strategy_title, strategy, phase: name | line (repeat it) and strategy_note: the capitalization strategy; uses_title, use: category | percentage | amount (repeat it, for the donut) and uses_note: Capital deployment; values_title and value: headline | line (repeat it): Enterprise value creation; note: the footnote under the cards. A card shows only when it has lines. Approved figures only, or marked illustrative or pending.",
     max: 3_000,
   },
 };

@@ -44,7 +44,11 @@ export function MaterialEditor({ slug, item }: { slug: string; item: MaterialVie
     const wasApproved = status === "approved";
     const r = await send<{ status?: "draft" | "approved" }>(url, "PUT", { text, approve });
     if (!r) return;
-    setSaved(text.replace(/\r\n?/g, "\n").trim());
+    // The server stores the text trimmed with \n line endings; show that, so a pasted
+    // trailing newline does not leave the buttons reading as unsaved after a good save.
+    const stored = text.replace(/\r\n?/g, "\n").trim();
+    setText(stored);
+    setSaved(stored);
     setStatus(r.status ?? (approve ? "approved" : "draft"));
     if (!approve) setShowingEarlier(wasApproved ? Boolean(saved) : showingEarlier);
   }
