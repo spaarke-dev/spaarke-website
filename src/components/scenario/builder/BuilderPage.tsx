@@ -1,33 +1,22 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 
 /**
- * The Scenario Builder's own page (owner review of 2026-12-14): a full-window
- * view over the lab, the width of the site's content area, with an entry in
- * the browser history so Back returns to the Scenario Lab. The rest of the
- * page is inert while it is open, and the lab underneath keeps its state.
+ * The Scenario Builder's page inside the Scenario Lab (owner review of
+ * 2026-12-14): the lab's title row and toolbar stay above it, "Builder" takes
+ * the place of the report title, and the Builder runs below at the lab's
+ * width. It has an entry in the browser history, so Back returns to the
+ * reports, and the lab keeps its state while it is open.
  */
 export function BuilderPage({ children, onBack }: { children: ReactNode; onBack: () => void }) {
-  // True in the browser, false on the server: the portal needs a document.
-  const browser = useSyncExternalStore(noSubscribe, () => true, () => false);
-  const layer = useRef<HTMLDivElement | null>(null);
+  const id = useId();
   const back = useRef(onBack);
   useEffect(() => {
     back.current = onBack;
   });
 
-  // Before the first paint, so the Builder never shows inside the lab for a frame.
-  useLayoutEffect(() => {
-    const el = layer.current;
-    if (!el) return;
-    // Everything else on the page is out of reach (keyboard and screen readers) while the Builder is open.
-    const others = [...document.body.children].filter((c) => c !== el && !c.hasAttribute("inert"));
-    others.forEach((c) => c.setAttribute("inert", ""));
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
+  useEffect(() => {
     // A history entry of its own: Back closes the Builder rather than leaving the lab.
     // A close that is still pending (React remounting the page) is cancelled, and the entry is not pushed twice.
     if (pendingClose !== null) {
@@ -48,8 +37,6 @@ export function BuilderPage({ children, onBack }: { children: ReactNode; onBack:
 
     return () => {
       window.removeEventListener("popstate", onPop);
-      others.forEach((c) => c.removeAttribute("inert"));
-      document.body.style.overflow = overflow;
       if (popped) return;
       // Closed from the page: drop its history entry, then leave the lab's address clean.
       pendingClose = window.setTimeout(() => {
@@ -66,21 +53,17 @@ export function BuilderPage({ children, onBack }: { children: ReactNode; onBack:
         window.history.back();
       }, 0);
     };
-  }, [browser]);
+  }, []);
 
-  // Without a document (server rendering, tests) the Builder renders in place.
-  if (!browser) return <>{children}</>;
-  return createPortal(
-    <div ref={layer} data-builder-page="" data-tone="light" className="bg-bg text-fg fixed inset-0 z-[80] overflow-y-auto">
-      <main aria-label="Scenario Builder" className="mx-auto w-full max-w-[1480px] px-5 py-6 sm:px-8 md:py-8 xl:px-12">
-        {children}
-      </main>
-    </div>,
-    document.body,
+  return (
+    <section aria-labelledby={`${id}-t`} data-builder-page="">
+      <h2 id={`${id}-t`} className="font-display text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0]">
+        Builder
+      </h2>
+      <div className="mt-4">{children}</div>
+    </section>
   );
 }
-
-const noSubscribe = () => () => {};
 
 /** A history clean-up scheduled by an unmount, cancelled when the page mounts again at once. */
 let pendingClose: number | null = null;

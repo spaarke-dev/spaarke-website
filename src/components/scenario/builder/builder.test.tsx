@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
-import { INVESTOR_V5_KEYS, SIGN_KEYS, V5_0505_KEYS, type InvestorV5Inputs, type InvestorV5Numbers } from "@/lib/scenario/commercial/types";
+import { FIRM_SIZES as FIRM_SIZE_LIST, INVESTOR_V5_KEYS, SIGN_KEYS, V5_0505_KEYS, type InvestorV5Inputs, type InvestorV5Numbers } from "@/lib/scenario/commercial/types";
 import type { AxisSet } from "@/lib/scenario/axis-options";
 import { catalogEntry, keysOfAxis } from "@/lib/scenario/catalog";
 import { executionConditions, JOURNEY, LAUNCH_KEYS, LEVERS, leversOf, scaleSchedule, TIER_KEYS } from "@/lib/scenario/builder-journey";
@@ -12,6 +12,7 @@ import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { caseSummary, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
+import { roughMoney } from "./StageExhibit";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
@@ -174,22 +175,48 @@ test("stage 1 shows the profiles, the starting case and the mix that must add up
 
 test("stage 1 explains the firms, counts members by size, and compares spend today with the fee", () => {
   const html = render(1, TIERS);
-  // The firm figure is the whole firm's revenue; the partners are a separate input.
-  assert.match(html, /Annual revenue of the whole firm/);
-  assert.match(html, /revenue per partner/);
-  assert.match(html, /same in every starting case/);
-  // Members by size, from the engine's launches by size; the shares add up to the total.
-  assert.match(html, /data-portfolio="members"/);
   const r = runReport(TIERS as InvestorV5Inputs).result!;
+  // Each firm: revenue to operating spend, rounded (no ".00"), with the share of revenue in the title.
+  assert.match(html, /Small Firm - Operating Spend/);
+  assert.match(html, /Annual revenue → annual operating spend/);
+  assert.match(html, /Our member firms spend approximately \d+% of revenue on operations/);
+  assert.match(html, /same in every starting case/);
+  const line = html.match(/data-spend-line="small"[^>]*>(.*?)<\/p>/)![1].replace(/<[^>]+>/g, "");
+  assert.doesNotMatch(line, /\.00/);
+  // The five-year target: members by size from the engine's launches, the total as the headline.
+  assert.match(html, /Our 5 Year Target for Firm-MSO Members/);
+  assert.match(html, /data-portfolio="members"/);
   const total = Object.values(r.sizes.launchesByYear).flat().reduce((t, n) => t + n, 0);
-  assert.match(html, new RegExp(`Total: <span[^>]*>${total} Firm-MSOs`));
-  // Revenue by size only where the engine reports it.
-  assert.equal(/data-portfolio="revenue"/.test(html), "revenueByYear" in r.sizes);
+  assert.match(html, new RegExp(`data-total="">${total}</p>`));
+  // MLO service fees by size, read from the engine (sizes.revenueByYear), rounded.
+  assert.match(html, /data-portfolio="revenue"/);
+  assert.match(html, /Total MLO service fees/);
+  const fees = FIRM_SIZE_LIST.reduce((t, s) => t + (r.sizes.revenueByYear?.[s]?.[4] ?? 0), 0);
+  assert.match(html, new RegExp(`data-total="">${roughMoney(fees).replace("$", "\\$")}</p>`));
   // Spend today against the fee, per size, with the premium named and explained.
   assert.match(html, /data-spend="small"/);
   assert.match(html, /data-spend="large"/);
   assert.match(html, /Value Capture Premium: how much more, or less, the firm pays/);
   assert.doesNotMatch(html, /Target member portfolio/);
+});
+
+test("money is rounded without false precision", () => {
+  assert.equal(roughMoney(7200), "$7.2M");
+  assert.equal(roughMoney(1728), "$1.7M");
+  assert.equal(roughMoney(18000), "$18M");
+  assert.equal(roughMoney(117400), "$117M");
+  assert.equal(roughMoney(800), "$0.8M");
+  assert.equal(roughMoney(80), "$80K");
+});
+
+test("the Builder takes the report's place in the lab, under the lab's own toolbar", () => {
+  const html = renderToStaticMarkup(
+    <InvestorLab edition="v5" value={TIERS as InvestorV5Inputs} baseline={TIERS as InvestorV5Inputs} onChange={() => {}} status="reconciled" startGuided menus={<span data-menus="" />} beforeViews={<p data-before="">reports</p>} />,
+  );
+  assert.match(html, /role="toolbar"/, "the toolbar stays");
+  assert.match(html, /data-builder-page=""[\s\S]*>Builder<\/h2>/);
+  assert.match(html, /data-scenario-builder=""/);
+  assert.doesNotMatch(html, /data-before=""/, "the report is replaced while building");
 });
 
 test("the starting case says how many assumptions it changes", () => {

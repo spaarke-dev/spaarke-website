@@ -319,10 +319,11 @@ export function InvestorLab(props: InvestorLabProps) {
         : []),
     ]);
 
-  return (
-    <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
-      {guided && v5 ? (
-        <BuilderPage onBack={endGuide}>
+  // v5: the Scenario Builder in the lab's own layout (Ralph's review, 2026-12-14): the title row and
+  // toolbar stay, "Builder" takes the report title's place, and the Builder runs below it.
+  const builder =
+    guided && v5 ? (
+      <BuilderPage onBack={endGuide}>
         <ScenarioBuilder
           baseline={props.baseline as InvestorV5Inputs}
           presets={props.presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined}
@@ -346,8 +347,12 @@ export function InvestorLab(props: InvestorLabProps) {
           generating={printAnalysis?.busy}
           onClose={endGuide}
         />
-        </BuilderPage>
-      ) : guided ? (
+      </BuilderPage>
+    ) : null;
+
+  return (
+    <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
+      {guided && !v5 ? (
         <Walkthrough
           baseline={baseline}
           presets={presets}
@@ -385,8 +390,9 @@ export function InvestorLab(props: InvestorLabProps) {
         </div>
         </div>
       )}
-      {beforeViews}
+      {builder ?? beforeViews}
       </div>
+      {!builder && (
       <div data-lab-zone="models">
       {current && (
         <div className="md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:bg-bg md:px-6 md:py-3">
@@ -495,6 +501,7 @@ export function InvestorLab(props: InvestorLabProps) {
         </div>
       ) : null}
       </div>
+      )}
       </>
       )}
     </div>

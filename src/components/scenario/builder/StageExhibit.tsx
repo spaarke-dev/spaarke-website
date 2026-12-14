@@ -151,32 +151,58 @@ const sizesOf = (inputs: InvestorV5Inputs) => FIRM_SIZES.filter((s) => s === "me
 const cols = (n: number) => (n === 3 ? "sm:grid-cols-3" : n === 2 ? "sm:grid-cols-2" : "");
 
 /**
- * The representative member firm of each size, as entered: its whole annual
- * revenue and its equity partners. The same firms in every starting case.
+ * Money in $K as a rounded figure, without false precision: whole millions from
+ * $10M, one decimal below that (no trailing ".0"), thousands below $100K.
  */
-export function MarketProfiles({ inputs }: { inputs: InvestorV5Inputs }) {
-  const sizes = sizesOf(inputs);
+export function roughMoney(k: number): string {
+  const sign = k < 0 ? "-" : "";
+  const v = Math.abs(k);
+  if (v < 100) return `${sign}$${Math.round(v)}K`;
+  const m = v / 1000;
+  return `${sign}$${m >= 10 ? Math.round(m) : Number(m.toFixed(1))}M`;
+}
+
+/** A firm's comparable spend in Year 1: the engine's fee bridge for its size, else the input as entered. */
+function spendOf(inputs: InvestorV5Inputs, result: R | null, size: FirmSize): number {
+  const bridge = result?.sizes?.bySize?.[size]?.bridge ?? (size === "medium" ? result?.bridge : undefined);
+  if (bridge) return bridge.comparableBaseline;
+  const own = size === "medium" ? undefined : inputs.firmSizes?.[size];
+  return own?.comparableBaseline ?? inputs.comparableBaseline;
+}
+
+const SIZE_TITLE: Record<FirmSize, string> = { small: "Small Firm", medium: "Medium Firm", large: "Large Firm" };
+
+/**
+ * The representative member firm of each size: its annual revenue and the
+ * operating spend its Firm-MSO takes over (the comparable spend). The headline
+ * share is the firms' spend against their revenue, rounded to the nearest 5%.
+ */
+export function MarketProfiles({ inputs, result = null }: { inputs: InvestorV5Inputs; result?: R | null }) {
+  const rows = sizesOf(inputs).map((s) => ({ size: s, ...profileOf(inputs, s), spend: spendOf(inputs, result, s) }));
+  const revenue = rows.reduce((t, r) => t + r.firmRevenue, 0);
+  const spend = rows.reduce((t, r) => t + r.spend, 0);
+  const share = revenue > 0 ? Math.round((spend / revenue) * 20) * 5 : null;
   return (
     <div>
-      <Title>The representative member firms</Title>
+      <Title>{share !== null ? `Our member firms spend approximately ${share}% of revenue on operations` : "Our member firms' operating spend"}</Title>
       <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        One typical firm of each size. The figure is the whole firm&apos;s annual revenue; the partner count is a separate input, not a multiplier. These firms are the same in every starting case.
+        One typical firm of each size: its annual revenue, and what it spends a year on the operations its Firm-MSO takes over. These firms are the same in every starting case.
       </p>
-      <ul className={`mt-3 grid gap-3 ${cols(sizes.length)}`} aria-label="Representative member firms">
-        {sizes.map((s) => {
-          const p = profileOf(inputs, s);
-          return (
-            <li key={s} className={tile} data-profile={s}>
-              <p className="text-fg-mid text-[13px] font-medium">{SIZE_ONE[s]}</p>
-              <p className={big}>{formatUnit("usd", p.firmRevenue)}</p>
-              <p className="text-fg-mid text-[13px]">Annual revenue of the whole firm</p>
-              <p className="text-fg mt-1 text-[13px]">
-                {p.partners} equity partner{p.partners === 1 ? "" : "s"}
-                {p.partners > 0 && <span className="text-fg-mid">, {formatUnit("usd", p.firmRevenue / p.partners)} revenue per partner</span>}
-              </p>
-            </li>
-          );
-        })}
+      <ul className={`mt-3 grid gap-3 ${cols(rows.length)}`} aria-label="Representative member firms">
+        {rows.map((r) => (
+          <li key={r.size} className={tile} data-profile={r.size}>
+            <h4 className="text-fg text-[16px] font-semibold">{SIZE_TITLE[r.size]} - Operating Spend</h4>
+            <p className={big} data-spend-line={r.size}>
+              {roughMoney(r.firmRevenue)}
+              <span className="sr-only"> annual revenue,</span> <span aria-hidden="true">→</span> {roughMoney(r.spend)}
+              <span className="sr-only"> operating spend</span>
+            </p>
+            <p className="text-fg-mid text-[13px]">Annual revenue → annual operating spend</p>
+            <p className="text-fg-mid mt-1 text-[13px]">
+              {r.partners} equity partner{r.partners === 1 ? "" : "s"}
+            </p>
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -189,33 +215,33 @@ function Donut({ title, note, parts, total, testId }: { title: string; note: str
   const C = 2 * Math.PI * R0;
   let start = 0;
   return (
-    <figure className={`${tile} m-0`} data-portfolio={testId} aria-label={`${title}: ${parts.map((p) => `${SIZE_NAME[p.size]} ${p.text}, ${pct(sum ? (p.value / sum) * 100 : 0)}`).join("; ")}`}>
+    <figure className={`${tile} m-0`} data-portfolio={testId} aria-label={`${title}: ${total}. ${parts.map((p) => `${SIZE_NAME[p.size]} ${p.text}, ${pct(sum ? (p.value / sum) * 100 : 0)}`).join("; ")}`}>
       <figcaption>
-        <p className="text-fg text-[14px] font-semibold">{title}</p>
+        <p className="text-fg text-[16px] font-bold">{title}</p>
         <p className="text-fg-mid text-[12px] leading-snug">{note}</p>
       </figcaption>
-      <div className="mt-3 flex items-center gap-4">
-        <svg viewBox="0 0 100 100" className="size-28 shrink-0 -rotate-90" aria-hidden="true">
-          <circle cx="50" cy="50" r={R0} fill="none" stroke="#e3e8f4" strokeWidth="16" />
-          {sum > 0 &&
-            parts.map((p) => {
-              const len = (p.value / sum) * C;
-              const el = <circle key={p.size} cx="50" cy="50" r={R0} fill="none" stroke={SIZE_TONE[p.size]} strokeWidth="16" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-start} />;
-              start += len;
-              return el;
-            })}
-        </svg>
-        <div className="min-w-0 flex-1">
-          <p className="text-fg text-[13px]">
-            Total: <span className="font-semibold tabular-nums">{total}</span>
-          </p>
-          <ul className="mt-1.5 space-y-1 text-[13px]">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
+        <p className="font-display text-[clamp(40px,5vw,56px)] leading-none font-semibold tracking-[-0.02em] tabular-nums" data-total="">
+          {total}
+        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-4">
+          <svg viewBox="0 0 100 100" className="size-24 shrink-0 -rotate-90" aria-hidden="true">
+            <circle cx="50" cy="50" r={R0} fill="none" stroke="#e3e8f4" strokeWidth="16" />
+            {sum > 0 &&
+              parts.map((p) => {
+                const len = (p.value / sum) * C;
+                const el = <circle key={p.size} cx="50" cy="50" r={R0} fill="none" stroke={SIZE_TONE[p.size]} strokeWidth="16" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-start} />;
+                start += len;
+                return el;
+              })}
+          </svg>
+          <ul aria-hidden="true" className="space-y-1 text-[13px]">
             {parts.map((p) => (
               <li key={p.size} className="flex items-center gap-2" data-share={p.size}>
-                <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: SIZE_TONE[p.size] }} />
-                <span className="text-fg-mid">{SIZE_NAME[p.size].replace(" firms", "")}</span>
-                <span className="text-fg ml-auto font-semibold tabular-nums">{pct(sum ? (p.value / sum) * 100 : 0)}</span>
-                <span className="text-fg-mid w-20 text-right tabular-nums">{p.text}</span>
+                <span className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: SIZE_TONE[p.size] }} />
+                <span className="text-fg-mid w-[3.25rem]">{SIZE_NAME[p.size].replace(" firms", "")}</span>
+                <span className="text-fg w-11 text-right font-semibold tabular-nums">{pct(sum ? (p.value / sum) * 100 : 0)}</span>
+                <span className="text-fg-mid w-[3.75rem] text-right tabular-nums">{p.text}</span>
               </li>
             ))}
           </ul>
@@ -243,22 +269,22 @@ export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: b
   const y5Total = y5.reduce((t, p) => t + p.value, 0);
   return (
     <div>
-      <Title>The member portfolio by firm size</Title>
+      <Title>Our 5 Year Target for Firm-MSO Members</Title>
       <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        {bySigning ? "Set by the signing plan in Enterprise Scale. " : ""}Each size runs on its own terms, so its share of members and its share of revenue differ.
+        {bySigning ? "Set by the signing plan in Enterprise Scale. " : ""}Each size runs on its own terms, so its share of members and its share of fees differ.
       </p>
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         {members > 0 && (
           <Donut
-            title="Number of members by firm size"
-            note="Firm-MSOs launched over five years"
+            title="Number of members"
+            note="Firm-MSOs launched over five years, by firm size"
             parts={counts.map((p) => ({ ...p, text: `${p.value} firm${p.value === 1 ? "" : "s"}` }))}
-            total={`${members} Firm-MSOs`}
+            total={String(members)}
             testId="members"
           />
         )}
         {y5.length > 0 && (
-          <Donut title="Revenue by firm size" note="Spaarke revenue, Year 5" parts={y5.map((p) => ({ ...p, text: formatUnit("usd", p.value) }))} total={formatUnit("usd", y5Total)} testId="revenue" />
+          <Donut title="Total MLO service fees" note="Year 5, by firm size" parts={y5.map((p) => ({ ...p, text: roughMoney(p.value) }))} total={roughMoney(y5Total)} testId="revenue" />
         )}
       </div>
     </div>
@@ -282,7 +308,7 @@ function MarketExhibit({ result, inputs }: { result: R; inputs: InvestorV5Inputs
         <strong className="text-fg font-semibold">Spend today</strong> is what the firm already spends a year on the operations its Firm-MSO takes over: staff, technology and other costs.{" "}
         <strong className="text-fg font-semibold">The difference</strong> is the Value Capture Premium: how much more, or less, the firm pays for a technology-led operation than it spends today. It is analysis of the member&apos;s cost, not Spaarke revenue.
       </p>
-      <div className="mt-3 overflow-x-auto">
+      <div className="mt-3 overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none" tabIndex={0} role="region" aria-label="Spend today against the Firm-MSO fee, by firm size">
         <table className="w-full min-w-[30rem] border-collapse text-[14px]">
           <caption className="sr-only">Spend today against the Firm-MSO fee, Year 1, by firm size</caption>
           <thead>
@@ -298,9 +324,9 @@ function MarketExhibit({ result, inputs }: { result: R; inputs: InvestorV5Inputs
             {rows.map(({ size, bridge, revenue }) => (
               <tr key={size} className="border-line border-b last:border-0" data-spend={size}>
                 <th scope="row" className="py-2 pr-3 text-left font-medium">{SIZE_ONE[size]}</th>
-                <td className="py-2 pr-3 text-right tabular-nums">{formatUnit("usd", bridge.comparableBaseline)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{roughMoney(bridge.comparableBaseline)}</td>
                 <td className="text-fg-mid py-2 pr-3 text-right tabular-nums">{revenue > 0 ? pct((bridge.comparableBaseline / revenue) * 100) : "n/a"}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{formatUnit("usd", bridge.total)}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{roughMoney(bridge.total)}</td>
                 <td className="py-2 text-right font-semibold tabular-nums">
                   {bridge.vcpPercent === null ? "n/a" : `${bridge.vcpPercent > 0 ? "+" : ""}${pct(bridge.vcpPercent)}`}
                 </td>
