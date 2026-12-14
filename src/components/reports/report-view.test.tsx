@@ -29,9 +29,9 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
   // task 101, mounted by the integrator): its metric values, and the first exhibit's conclusion line.
   if (reportId === "summary") {
-    const read = readExhibit(exhibitById("summary.headlines")!, r);
-    // The streamlined top states the scenario in one narrative sentence in place of the KPI exhibit's conclusion.
-    return [executiveOverview(r).narrative, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
+    // The streamlined top states the scenario in one narrative sentence in place of the KPI exhibit's conclusion;
+    // the headline table opens in a modal from the header (UAT 2026-12-14), so the KPI figures stand for it here.
+    return [executiveOverview(r).narrative, ...executiveOverview(r).cards.map((c) => c.value)];
   }
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
@@ -62,11 +62,13 @@ for (const id of REPORTS) {
     else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
     if (id === "summary") {
-      assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and table");
-      // The refined layout (2026-12-14): generated exhibit headlines, and every exhibit footer opens its report's Data and Assumptions views.
+      assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
+      // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's About this exhibit opens its report, never Data or Assumptions.
       for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
-      assert.ok((html.match(/>View data<\/a>/g) ?? []).length >= 6 && (html.match(/>Assumptions<\/a>/g) ?? []).length >= 6, "exhibit footers");
-      assert.ok(html.includes("report=capital-requirements") && html.includes("tab=assumptions"), "footer targets");
+      assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7, "exhibit descriptions");
+      assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
+      assert.ok(html.includes(">Open the Capital Requirements report</a>") && html.includes("report=capital-requirements"), "report link targets");
+      assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
       assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
@@ -99,7 +101,7 @@ test("R0 links each headline's report and shows the same values as that report",
   const html = render("summary", syntheticV5);
   const r = calculate(syntheticV5);
   for (const h of SUMMARY_HEADLINES) {
-    // The dashboard's collapsed metrics table links each measure to its report (task 101).
+    // The exhibit cards link each headline's report (the metrics table itself opens in a modal).
     assert.ok(html.includes(`href="?report=${h.reportId}`), h.reportId);
     const v = h.metric.read(r);
     const shown = v === null ? "N/A" : h.metric.format(v);

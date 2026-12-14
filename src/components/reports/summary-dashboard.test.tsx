@@ -10,11 +10,11 @@ import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-reve
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryNetwork, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
-import { executiveOverview, exhibitHeadlines, troughWindow } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitDescriptions, exhibitHeadlines, troughWindow } from "@/lib/reports/executive-overview";
 import { readExhibit } from "./ExhibitView";
 import { formatUnit, SERIES_COLORS } from "./format";
 import { SvgPlot } from "./SvgChart";
-import { SUMMARY_COLORS, SummaryDashboard, SUMMARY_DASHBOARD_TITLE, SUMMARY_REPORT_NAME } from "./SummaryDashboard";
+import { FinancialMetrics, SUMMARY_COLORS, SummaryDashboard, SUMMARY_DASHBOARD_TITLE, SUMMARY_REPORT_NAME } from "./SummaryDashboard";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
 const hrefFor = (t: ReportTarget) => `?report=${t.report}&tab=${t.tab ?? "analysis"}${t.exhibit ? `&exhibit=${t.exhibit}` : ""}`;
@@ -46,7 +46,6 @@ function r6Texts(): string[] {
 
 const ORDER = [
   "summary.kpis",
-  "summary.assessment",
   "summary.network",
   "summary.trajectory",
   "member.value-capture",
@@ -54,11 +53,10 @@ const ORDER = [
   "summary.operating-leverage",
   "summary.capital",
   "summary.investment",
-  "summary.headlines",
 ];
 const PRIMARY = ["summary.network", "summary.trajectory", "member.value-capture", "summary.unit-economics", "summary.operating-leverage", "summary.capital"];
 
-test("renders the assembled layout: header, capital strip, 01 to 07 in order, the collapsed metrics row", () => {
+test("renders the assembled layout: header with the metrics button, 01 to 07 in order, no capital strip and no metrics row", () => {
   const html = render({ identity: { scenarioLabel: "Synthetic", asOf: "2026-12-13", versionLine: "Engine v00.00 | Model v00.00" } });
   assert.ok(html.includes(esc(SUMMARY_REPORT_NAME)));
   assert.ok(html.includes(esc(`${SUMMARY_DASHBOARD_TITLE}.`)));
@@ -82,15 +80,13 @@ test("renders the assembled layout: header, capital strip, 01 to 07 in order, th
   assert.match(html, /grid grid-cols-2 gap-2 lg:grid-cols-4/);
   // Every exhibit headline is the generated one.
   for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
-  // Financial Metrics & Supporting Reports: collapsed, the headline values, each linked.
-  assert.match(html, /<details[^>]*data-exhibit="summary.headlines"/);
-  assert.ok(html.includes("(expand)"));
+  // The capital assessment strip is gone (UAT 2026-12-14); the header sentence keeps its capital clause.
+  assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Capital assessment/);
+  // Financial Metrics & Supporting Reports opens from the header's list button; the bottom row is gone.
+  const header = html.slice(0, html.indexOf('data-exhibit="summary.network"'));
+  assert.match(header, /<button[^>]*aria-label="Financial metrics and supporting reports"[^>]*aria-haspopup="dialog"/);
+  assert.doesNotMatch(html, /data-exhibit="summary.headlines"|\(expand\)/);
   assert.doesNotMatch(html, /<details open/);
-  for (const h of SUMMARY_HEADLINES) {
-    const v = h.metric.read(r);
-    assert.ok(html.includes(esc(v === null ? "N/A" : h.metric.format(v))), h.metric.metricId);
-    assert.ok(html.includes(esc(hrefFor({ report: h.reportId, tab: "analysis", exhibit: h.exhibitId }))), `${h.metric.metricId} link`);
-  }
   assert.ok(html.includes("Exhibits summary.kpis v1"));
   assert.ok(html.includes("summary.unit-economics v2"));
   assert.doesNotMatch(html, /—|SCHEMATIC/);
@@ -100,18 +96,71 @@ test("renders the assembled layout: header, capital strip, 01 to 07 in order, th
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] <= levels[i - 1] + 1, `h${levels[i - 1]} then h${levels[i]}`);
 });
 
-test("every primary exhibit ends with Source report / View data / Assumptions, preserving the target report", () => {
-  const html = render();
-  for (const id of PRIMARY) {
-    const b = block(html, id);
-    const links = SUMMARY_SOURCES[id];
-    const primary = links[0].target.report;
-    for (const l of links) assert.ok(b.includes(esc(hrefFor(l.target))), `${id}: source ${l.label}`);
-    assert.ok(b.includes(esc(`?report=${primary}&tab=data`)) && b.includes(">View data</a>"), `${id}: view data`);
-    assert.ok(b.includes(esc(`?report=${primary}&tab=assumptions`)) && b.includes(">Assumptions</a>"), `${id}: assumptions`);
+test("the headline table (modal body): the headline values, each linked to its report, the supporting reports", () => {
+  const html = renderToStaticMarkup(<FinancialMetrics result={r} audience="investor" level={3} nav={{ hrefFor }} />);
+  assert.match(html, /<table[^>]*data-exhibit="summary.headlines"/);
+  for (const h of SUMMARY_HEADLINES) {
+    const v = h.metric.read(r);
+    assert.ok(html.includes(esc(v === null ? "N/A" : h.metric.format(v))), h.metric.metricId);
+    assert.ok(html.includes(esc(hrefFor({ report: h.reportId, tab: "analysis", exhibit: h.exhibitId }))), `${h.metric.metricId} link`);
   }
-  // The header and the capital strip carry no links.
-  assert.doesNotMatch(html.slice(0, html.indexOf('data-exhibit="summary.network"')), /<a /);
+  assert.ok(html.includes("Supporting reports"));
+  assert.doesNotMatch(html, /investment-value/);
+});
+
+const ALL = [...PRIMARY, "summary.investment"];
+const KEY: Record<string, keyof ReturnType<typeof exhibitDescriptions>> = {
+  "summary.network": "commercial",
+  "summary.trajectory": "financial",
+  "member.value-capture": "member",
+  "summary.unit-economics": "unitEconomics",
+  "summary.operating-leverage": "leverage",
+  "summary.capital": "capital",
+  "summary.investment": "investment",
+};
+const sentences = (t: string) => t.split(/(?<=[.])\s+(?=[A-Z])/).filter(Boolean);
+
+test("every exhibit ends with a collapsed About this exhibit: one to three generated sentences and its report link; no View data or Assumptions", () => {
+  for (const [audience, props] of [["investor", {}], ["staff", { audience: "staff" as const, staff }]] as const) {
+    for (const result of [r, short, negative]) {
+      const html = renderFor(result, props);
+      const d = exhibitDescriptions(result, audience);
+      for (const id of ALL) {
+        const b = block(html, id);
+        const text = d[KEY[id]];
+        assert.match(b, /<details class="group" data-exhibit-about=""><summary aria-controls="about-[^"]+"/, `${id}: collapsed`);
+        assert.ok(b.includes("About this exhibit"));
+        assert.ok(b.includes(esc(text)), `${id}: description`);
+        const n = sentences(text).length;
+        assert.ok(n >= 1 && n <= 3, `${id}: ${n} sentences`);
+        assert.doesNotMatch(text, /NaN|undefined|Infinity|—/);
+        assert.doesNotMatch(text, /\bpartners?\b|\boffer\b|Palantir/i);
+        assert.ok(!b.includes(">View data<") && !b.includes(">Assumptions<"), `${id}: no view data or assumptions links`);
+        const links = id === "summary.investment" && audience !== "staff" ? [] : SUMMARY_SOURCES[id];
+        for (const l of links) {
+          assert.ok(b.includes(esc(hrefFor(l.target))), `${id}: ${l.label}`);
+          assert.ok(b.includes(`>Open the ${esc(l.label)} report</a>`), `${id}: ${l.label} label`);
+        }
+        if (links.length === 0) assert.doesNotMatch(b.slice(b.indexOf("data-exhibit-about")), /<a /, `${id}: no link for investors`);
+      }
+    }
+  }
+  // 05 links both of its reports.
+  assert.deepEqual(SUMMARY_SOURCES["summary.operating-leverage"].map((l) => l.target.report), ["enterprise-scale", "mso-profitability"]);
+  assert.match(exhibitDescriptions(r, "investor").investment, /not yet available to investors/);
+  assert.doesNotMatch(exhibitDescriptions(r, "investor").investment, /\d/);
+});
+
+test("every chart has its own row and an expand button with an accessible name; none in print", () => {
+  const html = render();
+  const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(charts.length, 8);
+  for (const c of charts) assert.match(html, new RegExp(`<button type="button" aria-label="Expand chart: ${c.replace(/[$()|/]/g, "\\$&")}" aria-haspopup="dialog" class="[^"]*h-8 w-8[^"]*focus-visible:ring-2`), c);
+  // Charts never share a row: the containers holding them are single-column.
+  const stacks = [...html.matchAll(/<div class="([^"]*)" data-charts="">/g)].map((m) => m[1]);
+  assert.equal(stacks.length, 4);
+  for (const c of stacks) assert.doesNotMatch(c, /grid-cols/);
+  assert.doesNotMatch(render({ print: true }), /Expand chart|data-chart-expand/);
 });
 
 test("print: static, no links, no buttons, no collapsed sections; the more capital measures print open", () => {
@@ -121,9 +170,16 @@ test("print: static, no links, no buttons, no collapsed sections; the more capit
   assert.match(html, /data-more-capital=""/);
   assert.ok(html.includes("Initial 24-month capital requirement"));
   assert.ok(html.includes("Source: Enterprise Scale"));
+  // The descriptions print open, and the headline table prints inline at the end.
+  for (const t of Object.values(exhibitDescriptions(r, "investor"))) assert.ok(html.includes(esc(t)), t);
+  assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7);
+  assert.match(html, /<table[^>]*data-exhibit="summary.headlines"/);
+  assert.ok(html.indexOf('data-exhibit="summary.headlines"') > html.indexOf('data-exhibit="summary.investment"'));
+  assert.ok(html.includes("Financial Metrics &amp; Supporting Reports"));
+  assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Expand chart|aria-label="Financial metrics/);
 });
 
-test("the capital strip and 06 follow assessFunding: funded, shortfall and not sustainable", () => {
+test("06 follows assessFunding: funded, shortfall and not sustainable", () => {
   for (const [result, status, label] of [
     [r, "funded", "Funded through sustainability"],
     [short, "additional-funding", "Additional funding required"],
@@ -131,10 +187,10 @@ test("the capital strip and 06 follow assessFunding: funded, shortfall and not s
   ] as const) {
     assert.equal(assessFunding(result.network.funding, result.network.annual[4].ebitda).status, status);
     const html = renderFor(result);
-    assert.match(html, new RegExp(`data-exhibit="summary.assessment" data-status="${status}"`));
-    assert.ok(html.includes(label), label);
-    for (const f of executiveOverview(result).assessment.facts) assert.ok(html.includes(esc(f)), f);
+    assert.equal(executiveOverview(result).assessment.label, label);
+    assert.doesNotMatch(html, /data-exhibit="summary.assessment"/);
     assert.ok(html.includes(esc(exhibitHeadlines(result).capital)));
+    assert.ok(html.includes(esc(exhibitDescriptions(result).capital)));
     assert.doesNotMatch(html, /near fully|modest/i);
   }
   // Shortfall: the first negative month marked on both charts, the $0 and minimum lines drawn.
@@ -246,7 +302,7 @@ test("staff see Year 5 EBITDA and the valuation matrix's multiples, the middle o
   for (const t of r6Texts()) assert.ok(html.includes(esc(t)), `R6 value ${t}`);
   assert.doesNotMatch(html, /Not yet available to investors/);
   assert.ok(html.includes(esc("?report=investment-value&tab=analysis")));
-  assert.ok(html.includes(esc("?report=investment-value&tab=assumptions")));
+  assert.ok(!html.includes(esc("?report=investment-value&tab=assumptions")), "no assumptions link in the card");
   // Staff without an investment result: a labeled panel, no invented figure.
   assert.match(render({ audience: "staff" }), /Not computed for this view/);
 });

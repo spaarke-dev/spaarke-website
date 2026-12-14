@@ -421,6 +421,30 @@ export function ReportView({
     const menu = top.current?.parentElement?.querySelector<HTMLButtonElement>("button[aria-haspopup='listbox']");
     (menu ?? heading.current)?.focus({ preventScroll: true });
   }, [report.reportId]);
+  // A click on a view tab brings the report's top back into view, just under the held header,
+  // when the page is scrolled past it (Ralph's UAT, 2026-12-14). The header's scroll margin
+  // already allows for the site header, the lab toolbar and the held report header.
+  const tabJump = useRef(false);
+  // Counts tab clicks, so a click on the view already open scrolls too.
+  const [tabClicks, setTabClicks] = useState(0);
+  useEffect(() => {
+    if (!tabJump.current) return;
+    tabJump.current = false;
+    const frame = requestAnimationFrame(() => {
+      const el = top.current;
+      if (!el) return;
+      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      if (el.getBoundingClientRect().top >= margin - 1) return;
+      const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab, tabClicks]);
+  const selectTab = (t: ReportTab) => {
+    tabJump.current = true;
+    setTabClicks((n) => n + 1);
+    navigate({ report: report.reportId, tab: t });
+  };
   // A drill-down link brings its exhibit (Analysis) or table (Data) into view.
   const focusId = tab === "analysis" && exhibitTarget ? `exhibit-${exhibitTarget}` : tab === "data" && tableTarget ? `table-${tableTarget}` : null;
   useEffect(() => {
@@ -442,7 +466,7 @@ export function ReportView({
       : null;
     if (!next) return;
     e.preventDefault();
-    navigate({ report: report.reportId, tab: next });
+    selectTab(next);
     document.getElementById(tabId(next))?.focus();
   };
 
@@ -597,7 +621,7 @@ export function ReportView({
           aria-selected={t === tab}
           aria-controls={panelId(t)}
           tabIndex={t === tab ? 0 : -1}
-          onClick={() => navigate({ report: report.reportId, tab: t })}
+          onClick={() => selectTab(t)}
           className={`min-h-9 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 ${
             t === tab ? "bg-black text-white" : "text-fg hover:bg-[#f6f6f4]"
           }`}
@@ -626,7 +650,7 @@ export function ReportView({
     <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {/* The report menu, with the breadcrumb beside it, is held under the lab's toolbar while the report scrolls (Ralph's UAT, 2026-12-13). */}
       {reports && onReport && (
-        <div ref={head} className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:py-2">
+        <div ref={head} className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:pt-2 md:pb-4">
           <ViewTitleMenu
             label="Select report:"
             items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
