@@ -92,14 +92,16 @@ export const DRIVER_TEXT: Record<LaunchDriver, string> = {
   tiers: "the signings by firm size",
 };
 
-/** Version 2 (engine 05.04): names what set the launches, the plan, the funnel or the revenue target. */
+/** Version 2 (engine 05.04): names what set the launches, the plan, the funnel, the revenue target or (05.05) the signings by firm size. */
 function conclusionV2(r: R): string {
   const driver = r.launchPlan?.driver ?? "plan";
   if (driver === "plan") return conclusion(r);
   const how =
     driver === "funnel"
       ? "Launches in this scenario are set by the acquisition funnel: each year launches the whole number of members it is expected to sign."
-      : "Launches in this scenario are set by the Year 5 revenue target: the launch plan is scaled, keeping its shape, to the smallest plan that reaches it.";
+      : driver === "tiers"
+        ? "Launches in this scenario are set by the signings by firm size: each firm goes live after its size's onboarding time."
+        : "Launches in this scenario are set by the Year 5 revenue target: the launch plan is scaled, keeping its shape, to the smallest plan that reaches it.";
   return `${how} ${conclusion(r)}`;
 }
 

@@ -168,3 +168,11 @@ test("top-down: the plan reaching the target, the funnel covering it, the target
   assert.match(scaleTopDown.conclusion(out), /The target is out of reach: 310 Firm-MSOs/);
   assert.ok(scaleTopDown.table.rows(out).slice(1).every((row) => row.cells.every((c) => c === "Out of reach")));
 });
+
+test("under signings by firm size (05.05) the feasibility exhibit names the signings, not the revenue target", () => {
+  const r = calculate({ ...syntheticV5, launchDriver: 3, signMedium1: 1, signMedium2: 2, signMedium3: 3, signMedium4: 4, signMedium5: 5, onboardMedium: 5, rampMedium: 3 });
+  const text = scaleLaunchFeasibility.conclusion(r);
+  assert.match(text, /^Launches in this scenario are set by the signings by firm size: each firm goes live after its size's onboarding time\./);
+  assert.doesNotMatch(text, /revenue target/);
+  assert.ok(scaleLaunchFeasibility.table.rows(r).some((row) => row.label === "Launches by plan year, set by the signings by firm size"));
+});
