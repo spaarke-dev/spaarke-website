@@ -32,7 +32,8 @@ export type ExhibitViewProps<R> = {
    * A host's presentation choices, never its data (Our Pitch, owner UAT
    * 2026-12-14): the title's type style, shorter tile labels by metric id,
    * whether the exhibit variant prints its data table, and where line labels
-   * sit. Figures, series and the identity footer are unchanged.
+   * sit. Figures and series are unchanged; the identity footer can move to
+   * the host (the lab's report (i), Ralph's UAT 2026-12-14).
    */
   presentation?: ExhibitPresentation;
 };
@@ -42,6 +43,8 @@ export type ExhibitPresentation = {
   metricLabels?: Record<string, string>;
   showTable?: boolean;
   lineLabels?: "auto" | "below";
+  /** False: the host shows the identity line elsewhere (the lab's report (i)). Default true. */
+  identityFooter?: boolean;
 };
 
 /** The identity a host passes, filled in with the exhibit's own id and version and this renderer's version. */
@@ -189,7 +192,7 @@ function Shell<R>({ exhibit, read, identity, level, variant, presentation, child
       <p className="text-fg mt-2 text-[14px] leading-relaxed">{read.conclusion}</p>
       {/* A clear gap between the text above and the visual below it. */}
       <div className="mt-7 space-y-4">{children}</div>
-      <IdentityFooter identity={identity} />
+      {presentation?.identityFooter !== false && <IdentityFooter identity={identity} />}
     </section>
   );
 }

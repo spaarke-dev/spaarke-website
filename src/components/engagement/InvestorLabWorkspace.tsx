@@ -39,7 +39,7 @@ import { V5_0505_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/t
 import { snapshot, type Snapshot } from "@/lib/scenario/types";
 import { INVESTOR_ENGINE_VERSION } from "@/lib/scenario/investor";
 import { INVESTOR_V5_ENGINE_VERSION } from "@/lib/scenario/investor-v5";
-import { InvestorLab, LAB_ACTION, LAB_ACTION_OFF } from "@/components/scenario/investor/InvestorLab";
+import { InvestorLab, LAB_ACTION, LAB_ACTION_OFF, labDisclosure } from "@/components/scenario/investor/InvestorLab";
 import type { PrintMode } from "@/lib/reports/print-modes";
 
 /**
@@ -545,18 +545,21 @@ export function InvestorLabWorkspace({
     setHeldNote("");
   };
 
+  // The version beside the title; no lead line (Ralph's UAT, 2026-12-13).
+  const titleBlock = (
+    <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <h1 id={headingId} className={H1}>
+        {title}
+      </h1>
+      {versionLabel ? <p className="text-fg-mid text-[13px]">{versionLabel}</p> : null}
+    </div>
+  );
+  // The report's (i) notes: the activation disclosure, as InvestorLab words it.
+  const labNotes = [labDisclosure((value as { activationRamp?: number }).activationRamp ?? 1, disclosure)].filter((n): n is string => Boolean(n));
+
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-      <header className="pt-8">
-        {/* The version beside the title; no lead line (Ralph's UAT, 2026-12-13). */}
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-          <h1 id={headingId} className={H1}>
-            {title}
-          </h1>
-          {versionLabel ? <p className="text-fg-mid text-[13px]">{versionLabel}</p> : null}
-        </div>
-        <AboutScenarioLab />
-      </header>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-8">
+      {/* The title is on the action row, with Presets, Builder and Save right-justified; About follows it (Ralph's UAT, 2026-12-14). */}
 
       {(review || heldNote) && (
         <div role="status" className="border-line flex flex-wrap items-center gap-3 rounded-2xl border bg-[#f6f6f4] px-5 py-4 print:hidden">
@@ -615,6 +618,10 @@ export function InvestorLabWorkspace({
         view={activeModel ?? undefined}
         onViewChange={pickView}
         beforeViews={
+          <>
+          <div className="-mt-2 mb-4">
+            <AboutScenarioLab />
+          </div>
           <LabShell
             pending={pendingAxis ? { ...pendingAxis, label: optionLabel(pendingAxis.axis, pendingAxis.next) } : null}
             pendingRef={axisConfirm}
@@ -641,6 +648,7 @@ export function InvestorLabWorkspace({
                   exhibit={drill.exhibit}
                   table={drill.table}
                   onNavigate={navigate}
+                  notes={labNotes}
                   printMenu={
                     edition === "v5" && review === null ? (
                       <PrintAnalysisMenu analysis={{ onPrint: (mode) => void printAnalysis(mode), busy: printing }} />
@@ -660,11 +668,14 @@ export function InvestorLabWorkspace({
               ) : undefined
             }
           />
+          </>
         }
         // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;
         // the working scenario saves as you go (Ralph, 2026-12-09).
         // Segment and Method, before Wizard (Ralph's UAT, 2026-12-13).
         rowStart={undefined}
+        rowTitle={titleBlock}
+        disclosureElsewhere={Boolean(reportRun)}
         menus={
           <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} presetsLabel={axisSet && selection.scenario ? optionLabel("scenario", selection.scenario) : undefined} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />
         }

@@ -130,6 +130,13 @@ export type InvestorLabProps = EditionProps & {
   /** The start of the action row, before Wizard: the host's baseline selectors (Ralph's UAT, 2026-12-13). */
   rowStart?: ReactNode;
   /**
+   * The page title, on the action row's left with the actions right-justified
+   * (Ralph's UAT, 2026-12-14). The row is held at the top while the reports scroll.
+   */
+  rowTitle?: ReactNode;
+  /** The activation disclosure is shown by the host (the report's (i)), not under the models. */
+  disclosureElsewhere?: boolean;
+  /**
    * Between the action row and the model menu: the host's scenario bar,
    * report selector and report (BP-03 task 034). The models below are the
    * report's evidence, chosen through `views`.
@@ -166,6 +173,16 @@ export type InvestorLabProps = EditionProps & {
 };
 
 /** One width for every action in the row, so it reads as one set (Ralph, 2026-12-13). */
+/** The activation disclosure: the set's own, or the phased-activation note when services phase in over more than a month. */
+export function labDisclosure(activationRamp: number, disclosure?: string): string | undefined {
+  return (
+    disclosure ??
+    (activationRamp > 1
+      ? `This scenario phases services in over ${activationRamp} months after each launch, rather than activating them in full at launch. Figures will differ from materials that assumed immediate activation.`
+      : undefined)
+  );
+}
+
 export const LAB_ACTION =
   "inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-full border px-3 text-[13px] sm:w-[6.5rem] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50";
 export const LAB_ACTION_OFF = "border-line-strong bg-white text-fg hover:border-black";
@@ -187,6 +204,8 @@ export function InvestorLab(props: InvestorLabProps) {
   menus,
   rowEnd,
   rowStart,
+  rowTitle,
+  disclosureElsewhere = false,
   beforeViews,
   released,
   axes,
@@ -274,19 +293,13 @@ export function InvestorLab(props: InvestorLabProps) {
     onChange({ ...a, ...patch } as Values);
     setPreset(null);
   };
-
-  const phased = a.activationRamp > 1;
   const results = (id: string) =>
     props.edition === "v5" ? (
       <InvestorResultsV5 view={id as InvestorViewId} a={props.value} reference={reference} onPatch={readOnly ? undefined : set} released={released} />
     ) : (
       <InvestorResults view={id as InvestorViewId} a={props.value} reference={reference} />
     );
-  const disclosureText =
-    disclosure ??
-    (phased
-      ? `This scenario phases services in over ${a.activationRamp} months after each launch, rather than activating them in full at launch. Figures will differ from materials that assumed immediate activation.`
-      : undefined);
+  const disclosureText = labDisclosure(a.activationRamp, disclosure);
 
   const builtIn = shown.find((v) => v.id === active);
   const extra = extraViews.find((v) => v.id === active);
@@ -348,7 +361,9 @@ export function InvestorLab(props: InvestorLabProps) {
       {/* Two zones, each with a header held at the top while it scrolls: the toolbar with the reports, then the model views. */}
       <div data-lab-zone="reports">
       {menus && !readOnly && (
-        <div ref={bar} role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:-mt-3 md:bg-bg md:px-6 md:py-3 grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+        <div ref={bar} className={`relative mb-5 md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:-mt-3 md:bg-bg md:px-6 md:py-3 ${rowTitle ? "flex flex-wrap items-center justify-between gap-x-6 gap-y-3" : ""}`}>
+        {rowTitle && <div className="min-w-0 print:block">{rowTitle}</div>}
+        <div role="toolbar" aria-label="Scenario actions" className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
           {ed.walkthrough && (
             <button
@@ -363,7 +378,8 @@ export function InvestorLab(props: InvestorLabProps) {
           {menus}
           {/* Share is in the host's "Shared in your workspace" section, and Reset is an icon in its
               Presets menu (Ralph's UAT, 2026-12-13). */}
-          {rowEnd && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
+          {rowEnd && <div className={`col-span-3 flex items-center gap-3 sm:order-[90] ${rowTitle ? "" : "sm:ml-auto"}`}>{rowEnd}</div>}
+        </div>
         </div>
       )}
       {beforeViews}
@@ -441,7 +457,7 @@ export function InvestorLab(props: InvestorLabProps) {
           ))}
         </div>
       )}
-      {disclosureText && (
+      {disclosureText && !disclosureElsewhere && (
         <div className="mt-4">
           <Disclosure>{disclosureText}</Disclosure>
         </div>

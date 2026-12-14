@@ -14,7 +14,7 @@ import {
   unitEconomicsDetail,
 } from "@/lib/reports/executive-overview";
 import type { OverviewTone } from "@/lib/reports/executive-overview";
-import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
+import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION } from "@/lib/reports/summary-narrative";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
@@ -601,14 +601,14 @@ function OperatingLeverage({ result, level, nav, headline, description }: { resu
       <div className="grid gap-6" data-charts="">
         <div className={`${panel} min-w-0 space-y-2 p-3`}>
           <p className="text-[12px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Firm-MSO level</p>
-          <Chart print={nav.print} title="Fee versus delivery cost ($M per representative firm)" periods={msoMaturity.periods} series={firm} unit="usd" width={1060} />
+          <Chart print={nav.print} title="Fee versus delivery cost ($M per representative firm)" periods={msoMaturity.periods} series={firm} unit="usd" width={nav.print ? 1060 : HALF_WIDTH} />
           <p className="text-fg-mid text-[12px] tabular-nums">
             Gross margin Y1 {textOf(msoMaturity, "msoMargin1", result)}, Y5 {textOf(msoMaturity, "msoMargin5", result)} (Years 2 to 5 are targets)
           </p>
         </div>
         <div className={`${panel} min-w-0 space-y-2 p-3`}>
           <p className="text-[12px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Enterprise level</p>
-          <Chart print={nav.print} title="Network gross profit versus central operating expense ($M)" periods={scaleOperatingLeverage.periods} series={network} unit="usd" width={1060} />
+          <Chart print={nav.print} title="Network gross profit versus central operating expense ($M)" periods={scaleOperatingLeverage.periods} series={network} unit="usd" width={nav.print ? 1060 : HALF_WIDTH} />
           <p className="text-fg-mid text-[12px] tabular-nums">
             Y5 delivery margin {textOf(summaryOperatingLeverage, "margin5", result)}; Y5 central expense {textOf(summaryOperatingLeverage, "centralShare5", result)} of revenue
           </p>
@@ -648,7 +648,7 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
 
   return (
     <Card exhibitId={summaryCapital.exhibitId} eyebrow="06 / Capital & sustainability" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryCapital.exhibitId]} nav={nav}>
-      <Figures columns="grid-cols-2 lg:grid-cols-4">
+      <Figures columns="grid-cols-2">
         <Figure id="capitalSelected" label="Selected funding" value={textOf(summaryCapital, "capitalSelected", result)} />
         <Figure id="gapToZeroHeadline" label="Funding gap to zero" value={gapZero !== null && gapZero > 0 ? approxK(gapZero) : "None"} tone={gapZero !== null && gapZero > 0 ? "warning" : "plain"} />
         <Figure id="firstNegativeMonth" label="First negative cash" value={monthShort(firstNegative, "None")} tone={firstNegative !== null ? "negative" : "plain"} />
@@ -656,7 +656,7 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
       </Figures>
       <div className="grid gap-6" data-charts="">
         <div className={`${panel} min-w-0 p-3`} data-cash-chart="full">
-          <Chart print={nav.print} title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} width={1060} />
+          <Chart print={nav.print} title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} width={nav.print ? 1060 : HALF_WIDTH} />
         </div>
         <div className={`${panel} min-w-0 p-3`} data-cash-chart="trough">
           <Chart print={nav.print}
@@ -668,7 +668,7 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
             markers={zoomMarkers}
             description={describe(`Monthly cash balance, months ${w.start} to ${w.end}, around the trough`)}
             range={`${w.start}-${w.end}`}
-            width={1060}
+            width={nav.print ? 1060 : HALF_WIDTH}
           />
         </div>
       </div>
@@ -679,6 +679,9 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
   );
 }
 
+/** A chart's drawing width when it shares the row with another block (05 and 06 on screen). */
+const HALF_WIDTH = 640;
+
 // ------------------------------------------------------------------- 07
 
 const VALUATION_ID = "investment.valuation-matrix";
@@ -686,15 +689,8 @@ const VALUATION_ID = "investment.valuation-matrix";
 /** Block 07: R6 figures for staff when the host passes them; for every other audience the same frame with a labeled panel, never a figure. */
 function InvestmentValue({ audience, staff, level, nav, headline, description }: { audience: Audience; staff: SummaryDashboardProps["staff"]; level: number; nav: Nav; headline: string; description: string }) {
   const eyebrow = "07 / Enterprise & investment value";
-  if (audience !== "staff") {
-    return (
-      <Card exhibitId="summary.investment" eyebrow={eyebrow} headline={headline} description={description} level={level} nav={nav} variant="unavailable">
-        <p className={`${panel} text-fg-mid px-3 py-2.5 text-[14px]`}>
-          {VALUATION_AVAILABILITY}
-        </p>
-      </Card>
-    );
-  }
+  // Until valuation is released to investors the block is left out, on screen and on paper (Ralph's UAT, 2026-12-14).
+  if (audience !== "staff") return null;
   const exhibits = staff?.exhibits ?? [];
   const matrix = exhibits.find((e) => e.exhibitId === VALUATION_ID);
   const links = SUMMARY_SOURCES["summary.investment"];
@@ -882,8 +878,11 @@ export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff,
         <UnitEconomics result={result} level={L + 1} nav={nav} headline={h.unitEconomics} description={d.unitEconomics} />
       </div>
 
-      <OperatingLeverage result={result} level={L + 1} nav={nav} headline={h.leverage} description={d.leverage} />
-      <CapitalSustainability result={result} level={L + 1} nav={nav} headline={h.capital} description={d.capital} />
+      {/* 05 and 06 side by side, each a column of two charts (Ralph's UAT, 2026-12-14). */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <OperatingLeverage result={result} level={L + 1} nav={nav} headline={h.leverage} description={d.leverage} />
+        <CapitalSustainability result={result} level={L + 1} nav={nav} headline={h.capital} description={d.capital} />
+      </div>
       <InvestmentValue audience={audience} staff={staff} level={L + 1} nav={nav} headline={h.investment} description={d.investment} />
 
       {print && <FinancialMetrics result={result} audience={audience} level={L + 1} nav={nav} />}
