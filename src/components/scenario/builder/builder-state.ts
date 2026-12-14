@@ -10,18 +10,17 @@
  * selections' values (the preset), never to a figure of its own.
  */
 import type { AxisSet, Selection } from "@/lib/scenario/axis-options";
-import { CATALOG } from "@/lib/scenario/catalog";
-import { BUILDER_STAGES } from "@/lib/scenario/builder";
+import { JOURNEY, stageLeverKeys } from "@/lib/scenario/builder-journey";
 import { openDraft, wizardReducer, type WizardDraft } from "../investor/wizard-model";
 
 type Values = Record<string, number>;
 
-export const STAGE_COUNT = BUILDER_STAGES.length;
-/** The review stage (stage 7). */
+export const STAGE_COUNT = JOURNEY.length;
+/** The review stage (stage 6, Your Investment Case). */
 export const REVIEW_STAGE = STAGE_COUNT;
 
 export type BuilderState = {
-  /** The open stage, 1 to 7. */
+  /** The open stage, 1 to 6. */
   stage: number;
   /** Stages opened at least once. */
   visited: number[];
@@ -47,9 +46,9 @@ export type BuilderAction =
 const clamp = (n: number) => Math.max(1, Math.min(STAGE_COUNT, Math.round(n)));
 const add = (list: number[], n: number) => (list.includes(n) ? list : [...list, n].sort((a, b) => a - b));
 
-/** The catalog inputs a stage asks for (stage 1 includes the firm mix). */
+/** The engine inputs a stage's value levers write (Reset this stage); none for the review. */
 export function stageKeys(stage: number): string[] {
-  return CATALOG.filter((e) => e.builder.stage === stage).map((e) => e.id);
+  return stageLeverKeys(stage);
 }
 
 /** The Builder as it opens on the lab's scenario: a copy, so edits never reach the lab. */
@@ -98,7 +97,8 @@ export function builderReducer(set: AxisSet, state: BuilderState, action: Builde
 
 // ----- Save and resume -----
 
-export const SAVED_VERSION = 1;
+// 2: the six-stage journey (addendum v02); a draft saved by the seven-stage Builder is not resumed.
+export const SAVED_VERSION = 2;
 
 export type SavedBuilder = { v: typeof SAVED_VERSION; stage: number; visited: number[]; completed: number[]; start: WizardDraft; draft: WizardDraft };
 

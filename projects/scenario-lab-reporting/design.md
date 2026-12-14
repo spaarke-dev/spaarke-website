@@ -254,3 +254,26 @@ Readiness is assessed per report from the catalogue's report dependencies: a rep
 ### State and generation
 
 The Builder, the report Assumptions views and the lab's controls edit one scenario state; Back, Skip, named stage navigation, Reset (to the selections' baseline) and save and resume keep it. Stage 7 replaces the old review page: headline outcomes, the scenario and assumption summary, differences from the published scenario, feasibility and risk indicators, readiness by report, links to revise each assumption, and two actions, **View Financial Analysis** (applies the scenario and opens R0) and **Generate Financial Presentation** (the stored print snapshot, Standard mode), both from the same scenario snapshot.
+
+## Scenario Builder as an interactive pitch (revision of 2026-12-14)
+
+Source: owner directive of 2026-12-14 and "Scenario Builder Simplification and Strategic Engagement, Design Addendum v02" (private: `Spaarke_Scenario_Builder_Simplification_v02.pdf`, pages 3 to 8 are the reference mockups). It supersedes the experience of the revision of 2026-12-13; the engine, the parameter catalog, the Builder metadata on it, readiness and warnings stay. The Builder explains the business and exposes a few value levers; it is not a parameter editor. Detailed assumptions stay in the reports' Assumptions views and the Business Planning Lab.
+
+### Stages and levers
+
+Six stages on one working surface: the business question, a short explanation, two or three levers and one canonical exhibit at full width. No side pane, no repeated enterprise KPI strip, no Understand / Configure / Explore further headings, no exhibit identifiers or renderer versions. Investment Economics leaves the journey (R6 stays staff-only and optional). Code: `src/lib/scenario/builder-journey.ts` (stages, levers, mappings, execution conditions) and `src/components/scenario/builder/`.
+
+| # | Stage | Levers (engine inputs written) | Exhibit |
+|---|---|---|---|
+| 1 | The Market | starting case (the scenario bar's selection); portfolio mix (`mixSmall`, `mixMedium`, `mixLarge`, only when the launch driver is not signings by size, where the mix is the signings' result and is shown read-only) | firm profiles by size as entered; the mix the engine applied (`sizes.weights`); comparable spend (`member.fee-bridge`) and Year 1 VCP (`member.value-capture`) |
+| 2 | Member Value | change to the price position, in points from the starting case (`priceAdjustment` and `targetVcp`, both moved by the same points); equivalent internal investment (`avoidedInvestment`) | the commercial exchange, Year 1 (`member.alternatives`: status quo, MLO, internal build) |
+| 3 | Service Economics | annual realized cost improvement (`costDecline`); months before savings start (`readinessLag`) | margin maturity (`mso.maturity`, with `summary.unit-economics` cost share and margin change) |
+| 4 | Enterprise Scale | five-year network target (the signings by size under driver 3, else `launches1`..`launches5`; not available under the funnel driver); central capacity (`capacityMode`) | network growth (`summary.network`: launched and operating) |
+| 5 | Financial Sustainability | initial capitalization (`fundingMode`); seed amount (`seedAmount`, fixed seed only); minimum liquidity reserve (`minimumLiquidity`) | need before reserve, minimum cash, sustained cash flow (`summary.capital`), the capital assessment, need against selected capital, monthly cash (`capital.monthly-cash`) |
+| 6 | Your Investment Case | none | `summary.kpis`, key assumptions, the capital result, execution conditions, actions; the comparison with the published case and report readiness behind disclosures |
+
+Mapping rules. Every lever has `read` and `write` functions; `write(read(x))` changes nothing, so an untouched Builder hands back the starting case exactly. The network target scales the starting case's schedule (by year and size) to the target in whole Firm-MSOs: each cell's exact share rounded down, the remainder to the largest fractions, earlier cells first. A per-size cost sensitivity was considered and not used: Small and Large carry their own delivery cost lines in `firmSizes`, so a single scaling of the base lines would move Medium only; the cost improvement and savings timing apply to every size.
+
+### Execution conditions and actions
+
+The stage's material warnings show in one "Execution conditions" box, never blocking. The Year 5 revenue target comparison is left out unless the target drives the launches. The last stage never presents an infeasible scenario as an achievable plan. Actions: View Financial Analysis, Generate Financial Presentation (where printing is available) and Save Scenario (investors: a named scenario through `/api/engagement/scenarios/named`, listed under Your scenarios). A Builder draft saved by the seven-stage Builder is not resumed (saved version 2).

@@ -30,6 +30,7 @@ import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
 import { ScenarioBuilder } from "../builder/ScenarioBuilder";
 import { builderStorageKey, hasSavedBuilder } from "../builder/builder-state";
+import { saveNamedScenario } from "../builder/save-scenario";
 import type { BuilderAudience } from "@/lib/scenario/builder";
 import { axisChoices, inferSelection, NO_SELECTION, type AxisChoice } from "./shell-state";
 import type { AxisSet, Selection } from "@/lib/scenario/axis-options";
@@ -325,6 +326,8 @@ export function InvestorLab(props: InvestorLabProps) {
             endGuide();
           }}
           onPrint={printAnalysis && !readOnly ? (next, selection) => printAnalysis.onPrint("standard", { inputs: next, selection }) : undefined}
+          // Save Scenario (addendum v02): an investor's named scenarios, the lab's "Your scenarios".
+          onSave={audience !== "staff" && !readOnly && builderProgram ? (next, name) => saveNamedScenario("investor-v5", name, next) : undefined}
           generating={printAnalysis?.busy}
           onClose={endGuide}
         />
