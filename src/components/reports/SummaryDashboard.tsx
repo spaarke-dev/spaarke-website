@@ -4,6 +4,7 @@ import type { Audience, ExhibitDef, ReportTarget, Unit } from "@/lib/reports/typ
 import {
   approxK,
   approxSig,
+  capitalConclusion,
   capitalDistinction,
   executiveOverview,
   exhibitDescriptions,
@@ -12,6 +13,8 @@ import {
   troughWindow,
   unitEconomicsDetail,
 } from "@/lib/reports/executive-overview";
+import type { OverviewTone } from "@/lib/reports/executive-overview";
+import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
@@ -88,6 +91,12 @@ export type SummaryDashboardProps = {
   identity?: { scenarioLabel: string; asOf: string; versionLine: string; snapshotId?: string };
   /** Print Analysis: static markup with no controls. Links read as plain text, collapsed sections print open or are left out. */
   print?: boolean;
+  /**
+   * Repeat the Year 5 KPI tiles inside 01 and 02. Off in the composed summary,
+   * where the header already shows them (owner spec 4.2); other compositions
+   * can turn it on. The standalone reports keep their own tiles either way.
+   */
+  repeatKpis?: boolean;
 };
 
 export const SUMMARY_DASHBOARD_TITLE = "From commercial opportunity to enterprise value";
@@ -133,19 +142,32 @@ function Go({ target, nav, className = linkClass, children, label }: { target: R
   );
 }
 
+/** Each card's approved "Why this matters" paragraph, by the exhibit it shows. */
+const NARRATIVE: Record<string, string> = Object.fromEntries(Object.values(SUMMARY_NARRATIVE).map((n) => [n.exhibitId, n.text]));
+
 /**
  * The exhibit's closing disclosure, "Why this matters" (collapsed by
- * default): a generated description of what the card shows, any detail the
- * block adds (04's firm mix and productivity), then the link to its detail
- * report. In print the description, the detail and the source names print as
- * plain text.
+ * default): the approved paragraph on why the economics matter (the same in
+ * every scenario; summary-narrative.ts), then "In this scenario", the
+ * generated description of what the card shows, any detail the block adds
+ * (04's firm mix and productivity) and the link to its detail report. In
+ * print they print as plain text.
  */
 function About({ exhibitId, description, detail, links, nav }: { exhibitId: string; description: string; detail?: ReactNode; links: SummaryLink[]; nav: Nav }) {
   const id = `about-${exhibitId.replace(/[^a-z0-9]+/gi, "-")}`;
+  const narrative = NARRATIVE[exhibitId];
   const text = (
-    <p className="text-fg-mid text-[13px] leading-relaxed" data-exhibit-description="">
-      {description}
-    </p>
+    <>
+      {narrative && (
+        <p className="text-fg text-[14px] leading-relaxed" data-exhibit-narrative="">
+          {narrative}
+        </p>
+      )}
+      <p className="text-fg-mid text-[13px] leading-relaxed" data-exhibit-description="">
+        <span className="text-fg font-semibold">In this scenario: </span>
+        {description}
+      </p>
+    </>
   );
   if (nav.print)
     return (
@@ -365,26 +387,50 @@ function Header({ result, level, metrics }: { result: R; level: number; metrics?
           <Figure key={c.id} id={c.id} label={c.label} value={c.value} tone={c.id === "ebitda5" || c.id === "ebitdaMargin5" ? toneOf(valueOf(summaryKpis, c.id, result)) : "plain"} />
         ))}
       </dl>
+      <CapitalLine result={result} />
     </section>
+  );
+}
+
+const CONCLUSION_STYLE: Record<OverviewTone, { text: string; icon: string; path: string }> = {
+  good: { text: "text-[#0f6b5f]", icon: "text-[#0f6b5f]", path: "M5 10.5l3.2 3.2L15 7" },
+  caution: { text: "text-[#8a4a09]", icon: "text-[#a1560b]", path: "M10 6v5M10 14h.01" },
+  risk: { text: "text-[#b42318]", icon: "text-[#b42318]", path: "M10 6v5M10 14h.01" },
+};
+
+/** The capital sufficiency conclusion under the KPIs (owner spec 4.4): the engine's assessment in one line, its tone from the outcome. */
+function CapitalLine({ result }: { result: R }) {
+  const c = capitalConclusion(result);
+  const st = CONCLUSION_STYLE[c.tone];
+  return (
+    <p className={`mt-3 flex items-start gap-2 text-[15px] leading-snug font-semibold ${st.text}`} data-capital-conclusion={c.kind}>
+      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 shrink-0 ${st.icon}`} fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="10" cy="10" r="8.25" strokeWidth="1.5" />
+        <path d={st.path} strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      <span>{c.text}</span>
+    </p>
   );
 }
 
 // ------------------------------------------------------------- 01 and 02
 
-function CommercialScale({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+function CommercialScale({ result, level, nav, headline, description, repeatKpis }: { result: R; level: number; nav: Nav; headline: string; description: string; repeatKpis: boolean }) {
   const years = summaryNetwork.periods;
   const counts = [
-    seriesOf(summaryNetwork, "launches", result, { label: "Launched", color: SUMMARY_COLORS.blueLight }),
-    seriesOf(summaryNetwork, "live", result, { label: "Operating", color: SUMMARY_COLORS.blue }),
-    seriesOf(summaryNetwork, "fullScope", result, { label: "Fully activated", color: SUMMARY_COLORS.blueDark }),
+    seriesOf(summaryNetwork, "launches", result, { label: "New launches in year", color: SUMMARY_COLORS.blueLight }),
+    seriesOf(summaryNetwork, "live", result, { label: "Operating at year-end", color: SUMMARY_COLORS.blue }),
+    seriesOf(summaryNetwork, "fullScope", result, { label: "Fully activated at year-end", color: SUMMARY_COLORS.blueDark }),
   ];
   const revenue = [seriesOf(networkAnnualRevenue, "revenue", result, { label: "Recognized revenue", color: SUMMARY_COLORS.blue })];
   return (
     <Card exhibitId={summaryNetwork.exhibitId} eyebrow="01 / Commercial scale" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryNetwork.exhibitId]} nav={nav}>
-      <Figures>
-        <Figure id="firms5" label="Year 5 operating Firm-MSOs" value={textOf(summaryNetwork, "firms5", result)} />
-        <Figure id="revenue5" label="Year 5 recognized revenue" value={textOf(networkAnnualRevenue, "revenue5", result)} />
-      </Figures>
+      {repeatKpis && (
+        <Figures>
+          <Figure id="firms5" label="Year 5 operating Firm-MSOs" value={textOf(summaryNetwork, "firms5", result)} />
+          <Figure id="revenue5" label="Year 5 recognized revenue" value={textOf(networkAnnualRevenue, "revenue5", result)} />
+        </Figures>
+      )}
       <div className="grid gap-6" data-charts="">
         <Chart print={nav.print} title="Firm-MSOs (count)" periods={years} series={counts} unit="count" />
         <Chart print={nav.print} title="Recognized revenue ($M)" periods={networkAnnualRevenue.periods} series={revenue} unit="usd" />
@@ -393,7 +439,7 @@ function CommercialScale({ result, level, nav, headline, description }: { result
   );
 }
 
-function FinancialPerformance({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+function FinancialPerformance({ result, level, nav, headline, description, repeatKpis }: { result: R; level: number; nav: Nav; headline: string; description: string; repeatKpis: boolean }) {
   const money = [
     seriesOf(summaryTrajectory, "revenue", result, { label: "Revenue", color: SUMMARY_COLORS.blue }),
     seriesOf(summaryTrajectory, "gross", result, { label: "Gross profit", color: SUMMARY_COLORS.teal, negativeColor: SUMMARY_COLORS.red }),
@@ -405,10 +451,12 @@ function FinancialPerformance({ result, level, nav, headline, description }: { r
   ];
   return (
     <Card exhibitId={summaryTrajectory.exhibitId} eyebrow="02 / Financial performance" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryTrajectory.exhibitId]} nav={nav}>
-      <Figures>
-        <Figure id="ebitda5" label="Y5 operating EBITDA" value={textOf(summaryTrajectory, "ebitda5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitda5", result))} />
-        <Figure id="ebitdaMargin5" label="Y5 EBITDA margin" value={textOf(summaryTrajectory, "ebitdaMargin5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitdaMargin5", result))} />
-      </Figures>
+      {repeatKpis && (
+        <Figures>
+          <Figure id="ebitda5" label="Y5 operating EBITDA" value={textOf(summaryTrajectory, "ebitda5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitda5", result))} />
+          <Figure id="ebitdaMargin5" label="Y5 EBITDA margin" value={textOf(summaryTrajectory, "ebitdaMargin5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitdaMargin5", result))} />
+        </Figures>
+      )}
       <div className="grid gap-6" data-charts="">
         <Chart print={nav.print} title="Revenue / gross profit / EBITDA ($M)" periods={summaryTrajectory.periods} series={money} unit="usd" />
         <Chart print={nav.print} title="Margin trend (%)" periods={summaryTrajectory.periods} series={margins} unit="percent" width={540} />
@@ -642,7 +690,7 @@ function InvestmentValue({ audience, staff, level, nav, headline, description }:
     return (
       <Card exhibitId="summary.investment" eyebrow={eyebrow} headline={headline} description={description} level={level} nav={nav} variant="unavailable">
         <p className={`${panel} text-fg-mid px-3 py-2.5 text-[14px]`}>
-          Not yet available to investors. Enterprise value, ownership and proceeds are released separately; no multiple, value or terms are shown here until then.
+          {VALUATION_AVAILABILITY}
         </p>
       </Card>
     );
@@ -810,7 +858,7 @@ export const SUMMARY_READS: readonly AnyExhibit[] = [
   scaleOperatingLeverage,
 ];
 
-export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false }: SummaryDashboardProps) {
+export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false, repeatKpis = false }: SummaryDashboardProps) {
   const nav: Nav = { hrefFor, onNavigate, print };
   const L = headingLevel;
   const h = exhibitHeadlines(result);
@@ -825,8 +873,8 @@ export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff,
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <CommercialScale result={result} level={L + 1} nav={nav} headline={h.commercial} description={d.commercial} />
-        <FinancialPerformance result={result} level={L + 1} nav={nav} headline={h.financial} description={d.financial} />
+        <CommercialScale result={result} level={L + 1} nav={nav} headline={h.commercial} description={d.commercial} repeatKpis={repeatKpis} />
+        <FinancialPerformance result={result} level={L + 1} nav={nav} headline={h.financial} description={d.financial} repeatKpis={repeatKpis} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -847,6 +895,7 @@ export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff,
             identity.snapshotId ? `Snapshot ${identity.snapshotId}` : null,
             `Exhibits ${SUMMARY_READS.map((e) => `${e.exhibitId} v${e.version}`).join(", ")}`,
             `Renderer v${RENDERER_VERSION}`,
+            `Narrative v${SUMMARY_NARRATIVE_VERSION}`,
             `As of ${identity.asOf}`,
             identity.versionLine,
           ]

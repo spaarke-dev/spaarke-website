@@ -11,6 +11,7 @@ import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryNetwork, summaryTr
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
 import { executiveOverview, exhibitDescriptions, exhibitHeadlines, troughWindow, unitEconomicsDetail } from "@/lib/reports/executive-overview";
+import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
 import { ExpandedChart } from "./SummaryModals";
 import { readExhibit } from "./ExhibitView";
 import { formatUnit, SERIES_COLORS } from "./format";
@@ -149,7 +150,7 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
   }
   // 05 links both of its reports.
   assert.deepEqual(SUMMARY_SOURCES["summary.operating-leverage"].map((l) => l.target.report), ["enterprise-scale", "mso-profitability"]);
-  assert.match(exhibitDescriptions(r, "investor").investment, /not yet available to investors/);
+  assert.match(exhibitDescriptions(r, "investor").investment, /shows no figures to investors/);
   assert.doesNotMatch(exhibitDescriptions(r, "investor").investment, /\d/);
 });
 
@@ -282,7 +283,7 @@ test("investors never see R6 values, even if a host passes them", () => {
   const texts = r6Texts();
   assert.ok(texts.length > 0, "the staff fixture has R6 figures to look for");
   for (const html of [render(), render({ staff }), render({ audience: "investor-plan", staff }), render({ staff, print: true })]) {
-    assert.ok(html.includes("Not yet available to investors"));
+    assert.ok(html.includes(VALUATION_AVAILABILITY));
     assert.match(html, /data-exhibit="summary.investment" data-variant="unavailable"/);
     assert.ok(html.includes("07 / Enterprise &amp; investment value"));
     assert.doesNotMatch(html, /data-exhibit="investment\./);
@@ -434,4 +435,50 @@ test("SvgPlot places a positive bar's label above its top and a negative bar's b
   );
   const [a, b] = labelsOf(lines);
   assert.ok(b.y > a.y + 9, "nudged clear");
+});
+
+test("Why this matters leads with the approved paragraph, the same in every scenario, then In this scenario", () => {
+  for (const result of [r, short, negative]) {
+    for (const audience of [{}, { audience: "staff" as const, staff }]) {
+      const html = renderFor(result, audience);
+      for (const n of Object.values(SUMMARY_NARRATIVE)) {
+        const b = block(html, n.exhibitId);
+        const about = b.slice(b.indexOf("data-exhibit-about"));
+        const at = about.indexOf(esc(n.text));
+        assert.ok(at > 0, `${n.exhibitId}: narrative`);
+        assert.ok(about.indexOf("In this scenario: ") > at, `${n.exhibitId}: scenario text after the narrative`);
+      }
+    }
+  }
+  for (const n of Object.values(SUMMARY_NARRATIVE)) {
+    assert.doesNotMatch(n.text, /\u2014|\bpartners?\b|\boffer\b|Palantir/i);
+    assert.ok(n.text.split(/(?<=\.)\s+/).length <= 4, `${n.exhibitId}: one short paragraph`);
+  }
+  assert.ok(render({ identity: { scenarioLabel: "S", asOf: "2026-12-14", versionLine: "v" } }).includes(`Narrative v${SUMMARY_NARRATIVE_VERSION}`));
+});
+
+test("the composed summary does not repeat the Year 5 KPI tiles in 01 and 02 unless asked; charts stay", () => {
+  const off = render();
+  const on = render({ repeatKpis: true });
+  for (const id of ["summary.network", "summary.trajectory"]) {
+    assert.doesNotMatch(block(off, id), /<dl/, `${id}: no tiles`);
+    assert.match(block(on, id), /<dl/, `${id}: tiles when asked`);
+    assert.equal((block(off, id).match(/<svg[^>]*role="img"/g) ?? []).length, (block(on, id).match(/<svg[^>]*role="img"/g) ?? []).length, `${id}: same charts`);
+  }
+  assert.match(off, /data-exhibit="summary.kpis"/);
+});
+
+test("01 legend names the engine's series: launches in the year, stocks at year-end", () => {
+  const b = block(render(), "summary.network");
+  for (const l of ["New launches in year", "Operating at year-end", "Fully activated at year-end"]) assert.ok(b.includes(l), l);
+});
+
+test("the capital conclusion sits under the KPIs and follows the scenario", () => {
+  const kinds = [r, short, negative].map((x) => /data-capital-conclusion="([a-z-]+)"/.exec(renderFor(x))?.[1]);
+  assert.equal(kinds[0], "sustainable");
+  assert.notEqual(kinds[1], "sustainable");
+  assert.notEqual(kinds[2], "sustainable");
+  const html = render();
+  assert.ok(html.indexOf("data-capital-conclusion") > html.indexOf('data-exhibit="summary.kpis"'));
+  assert.ok(html.indexOf("data-capital-conclusion") < html.indexOf('data-exhibit="summary.network"'));
 });
