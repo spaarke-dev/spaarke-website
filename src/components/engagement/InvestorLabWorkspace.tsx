@@ -21,7 +21,7 @@ import {
   type Selection,
 } from "@/components/scenario/investor/shell-state";
 import { axisDefaults } from "@/lib/scenario/state";
-import { sanitizeSelection, segmentLaunches, type AxisOption, type AxisSet, type SetSegment, type SetSegments } from "@/lib/scenario/axis-options";
+import { sanitizeSelection, type AxisOption, type AxisSet, type SetSegments } from "@/lib/scenario/axis-options";
 import { reportForModel } from "@/lib/reports/reports";
 import type { ReportTab, ReportTarget } from "@/lib/reports/types";
 import type { LabRelease } from "@/lib/reports/release-identity";
@@ -30,14 +30,12 @@ import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus, type PresetGroup } from "./ScenarioMenus";
 import { AboutScenarioLab } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
-import { BaselineChips, methodLabel, type ChipSpec, type ChoiceFigures, type MethodDriver } from "./BaselineChips";
 import { ReportView } from "@/components/reports/ReportView";
 import { DataExport } from "@/components/reports/DataExport";
 import { PrintAnalysisMenu } from "@/components/scenario/chrome";
-import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import type { InvestorInputs } from "@/lib/scenario/investor";
-import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { V5_0505_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { snapshot, type Snapshot } from "@/lib/scenario/types";
 import { INVESTOR_ENGINE_VERSION } from "@/lib/scenario/investor";
 import { INVESTOR_V5_ENGINE_VERSION } from "@/lib/scenario/investor-v5";
@@ -98,7 +96,17 @@ const SAVE_DELAY_MS = 800;
 /** The end of the shell, just above the evidence models: where "open the model" scrolls. */
 const MODELS_ID = "lab-report-models";
 /** The growth inputs Segment and Method set (Ralph's UAT, 2026-12-13). */
-const GROWTH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5", "launchDriver", "revenueTarget5"] as const;
+const GROWTH_KEYS = [
+  "launches1",
+  "launches2",
+  "launches3",
+  "launches4",
+  "launches5",
+  "launchDriver",
+  "revenueTarget5",
+  // Engine 05.05: the signings by size and their timing travel with a case.
+  ...V5_0505_KEYS,
+] as const;
 
 async function readJson(res: Response): Promise<Record<string, unknown>> {
   try {
@@ -442,134 +450,49 @@ export function InvestorLabWorkspace({
   };
   const pickReport = (id: string) => navigate({ report: id });
 
-  // The baseline (Ralph's UAT, 2026-12-13): Segment and Method set the growth inputs (the launches,
-  // the launch driver and the revenue target); a business scenario or firm mix change keeps them
-  // and asks only about the investor's other changes. A firm mix that is not a segment (the pitch
-  // deck basis, under Presets) goes back to the set's own growth.
-  const segments = axisSet?.segments;
-  const activeSegment: SetSegment | null = segments?.options.find((s) => s.profile === selection.profile) ?? null;
+  // The lab opens on the set's cases (owner, 2026-12-14: Plan Case by default, then Downside and
+  // Upside). Segment, Method and Firm mix are gone from the action row; the Builder is where an
+  // investor models another mix or growth driver. A case brings its own growth (the launches, the
+  // launch driver, the signings by size and their timing), so choosing one never asks to keep the
+  // investor's growth: those inputs are always the chosen case's.
   const growthOf = (v: Values): Values => Object.fromEntries(GROWTH_KEYS.map((k) => [k, v[k] ?? 0]));
   const withoutGrowth = (v: Values, sel: Selection): Values => (axisSet ? { ...v, ...growthOf(axisDefaults(axisSet, sel) as unknown as Values) } : v);
-  const segmentGrowth = (s: SetSegment, driver: number): Values => {
-    const l = segmentLaunches(s.firms5, segments!.ramp);
-    return { launches1: l[0], launches2: l[1], launches3: l[2], launches4: l[3], launches5: l[4], launchDriver: driver, revenueTarget5: s.revenueTarget5 };
-  };
-  // The growth to put back after an axis change that waits for keep or replace (null: the set's own).
-  const growthAfter = useRef<Values | null>(null);
-  const withGrowth = (inputs: Values, growth: Values | null) => (growth ? { ...inputs, ...growth } : inputs);
-  /** An axis change, with the growth it leaves in place (`growth`) or the set's own (null). */
-  const applyAxis = (axis: OptionAxis, id: string | null, growth: Values | null) => {
+  /** An axis change: the chosen options' inputs, asking first about the investor's other changes. */
+  const applyAxis = (axis: OptionAxis, id: string | null) => {
     if (!axisSet) return;
     const step = requestAxisChange(axisSet, withoutGrowth(value, selection), selection, axis, id);
     if (step.kind === "confirm") {
-      growthAfter.current = growth;
       setPendingAxis(step.pending);
       return;
     }
     setPendingAxis(null);
     setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
-    change(withGrowth(step.inputs as unknown as Values, growth));
+    change(step.inputs as unknown as Values);
   };
-  // With a segment its growth stays; without one (the pitch deck basis) the options' own launches apply.
-  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id, activeSegment ? growthOf(value) : null);
+  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id);
   const answerAxis = (choice: "keep" | "replace" | "cancel") => {
     const p = pendingAxis;
     setPendingAxis(null);
     if (!p || !axisSet || choice === "cancel") return;
     const done = resolveAxisChange(axisSet, withoutGrowth(value, selection), selection, p, choice);
     setSelection({ profile: done.state.profile, scenario: done.state.scenario, investment: done.state.investment });
-    change(withGrowth(done.inputs as unknown as Values, growthAfter.current));
+    change(done.inputs as unknown as Values);
   };
-  const driverNow = value.launchDriver === 2 ? 2 : 0;
-  const chooseSegment = (s: SetSegment) => applyAxis("profile", s.profile, segmentGrowth(s, driverNow));
-  const chooseMethod = (driver: MethodDriver, target?: number) => {
-    setPendingAxis(null);
-    change(activeSegment ? { ...value, ...segmentGrowth(activeSegment, driver) } : { ...value, launchDriver: driver, ...(target !== undefined ? { revenueTarget5: target } : {}) });
-  };
-  // The Year 5 revenue and EBITDA a choice would give: the summary's own metrics, so they match the reports.
-  const revenue5 = SUMMARY_HEADLINES.find((h) => h.metric.metricId === "revenue5")!.metric;
-  const ebitda5 = SUMMARY_HEADLINES.find((h) => h.metric.metricId === "ebitda5")!.metric;
-  const figuresOf = (inputs: Values): ChoiceFigures => {
-    const run = runReport(inputs as unknown as InvestorV5Inputs);
-    if (!run.result) return null;
-    const r = revenue5.read(run.result);
-    const e = ebitda5.read(run.result);
-    return r === null || e === null ? null : { revenue: revenue5.format(r), ebitda: ebitda5.format(e) };
-  };
-  /** The inputs an axis choice gives, keeping the investor's own changes (the figures in a list). */
-  const previewAxis = (axis: OptionAxis, id: string | null, growth: Values | null): Values =>
-    withGrowth(resolveAxisChange(axisSet!, withoutGrowth(value, selection), selection, { axis, next: id, keys: [], names: [] }, "keep").inputs as unknown as Values, growth);
   useEffect(() => {
     if (pendingAxis) axisConfirm.current?.focus();
   }, [pendingAxis]);
   const optionLabel = (axis: OptionAxis, id: string | null) =>
     id === null ? "Not selected" : (choices.find((c) => c.axis === axis)?.options.find((o) => o.id === id)?.label ?? id);
-  // The scenario on each exhibit's identity line: segment (or firm mix), business scenario, method.
+  // The scenario on each exhibit's identity line: the case (and an investment case, where offered).
+  // The firm mix option is not named: under signings by size the case sets the mix itself.
   const scenarioLabel =
-    [
-      ...choices
-        .filter((c) => selection[c.axis] !== null)
-        .map((c) => (c.axis === "profile" && activeSegment ? activeSegment.label : optionLabel(c.axis, selection[c.axis]))),
-      ...(axisSet ? [methodLabel(value.launchDriver ?? 0)] : []),
-    ].join(" · ") || "Your scenario";
+    choices
+      .filter((c) => c.axis !== "profile" && selection[c.axis] !== null)
+      .map((c) => optionLabel(c.axis, selection[c.axis]))
+      .join(" · ") || "Your scenario";
   // The report screens read one engine run per set of inputs (v5 only).
   const reportRun = useMemo(() => (edition === "v5" ? runReport(value as unknown as InvestorV5Inputs) : null), [edition, value]);
-  // Without a segment, the revenue target field's suggestion: this scenario's own Year 5 revenue ($K).
-  const suggestedTarget = reportRun?.result ? (revenue5.read(reportRun.result) ?? 0) : 0;
 
-  // The chips: Segment (or Firm mix, for a set without segments) and Method.
-  const profileChoice = choices.find((c) => c.axis === "profile");
-  const segmentIds = new Set(segments?.options.map((s) => s.profile) ?? []);
-  const chips: ChipSpec[] = [];
-  if (segments && segments.options.length) {
-    chips.push({
-      name: "Segment",
-      value: activeSegment?.label ?? optionLabel("profile", selection.profile),
-      options: segments.options.map((s) => ({
-        key: s.id,
-        label: s.label,
-        on: activeSegment?.id === s.id,
-        figures: () => figuresOf(previewAxis("profile", s.profile, segmentGrowth(s, driverNow))),
-        pick: () => chooseSegment(s),
-      })),
-    });
-  } else if (profileChoice) {
-    chips.push({
-      name: profileChoice.label,
-      value: optionLabel("profile", selection.profile),
-      options: profileChoice.options.map((o) => ({
-        key: o.id,
-        label: o.label,
-        on: selection.profile === o.id,
-        figures: () => figuresOf(previewAxis("profile", o.id, null)),
-        pick: () => chooseAxis("profile", o.id),
-      })),
-    });
-  }
-  if (axisSet) {
-    const firms = (n: number) => `${n} Firm-MSOs launched by Year 5`;
-    chips.push({
-      name: "Method",
-      value: methodLabel(value.launchDriver ?? 0),
-      options: activeSegment
-        ? [
-            { key: "bottom-up", label: `Bottom-up: ${firms(activeSegment.firms5)}`, on: value.launchDriver !== 2, figures: () => figuresOf({ ...value, ...segmentGrowth(activeSegment, 0) }), pick: () => chooseMethod(0) },
-            { key: "top-down", label: `Top-down: ${revenue5.format(activeSegment.revenueTarget5)} Year 5 revenue`, on: value.launchDriver === 2, figures: () => figuresOf({ ...value, ...segmentGrowth(activeSegment, 2) }), pick: () => chooseMethod(2) },
-          ]
-        : [{ key: "bottom-up", label: "Bottom-up: launch plan", on: value.launchDriver !== 2, figures: () => figuresOf({ ...value, launchDriver: 0 }), pick: () => chooseMethod(0) }],
-      // Without a segment the target is typed.
-      ...(activeSegment
-        ? {}
-        : {
-            target: {
-              on: value.launchDriver === 2,
-              start: (value.revenueTarget5 ?? 0) > 0 ? value.revenueTarget5 : suggestedTarget,
-              figures: (k: number) => figuresOf({ ...value, launchDriver: 2, revenueTarget5: k }),
-              use: (k: number) => chooseMethod(2, k),
-            },
-          }),
-    });
-  }
   // Presets (Ralph's UAT, 2026-12-13): the business scenarios, and any firm mix that is not a segment
   // (the pitch deck basis), which goes back to the set's own launch plan.
   const presetGroups: PresetGroup[] | undefined = axisSet
@@ -577,20 +500,10 @@ export function InvestorLabWorkspace({
         ...(choices.find((c) => c.axis === "scenario")
           ? [
               {
-                heading: "Business scenario",
+                heading: "Business plan",
                 items: choices
                   .find((c) => c.axis === "scenario")!
                   .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: () => chooseAxis("scenario", o.id) })),
-              },
-            ]
-          : []),
-        ...(segments && profileChoice && profileChoice.options.some((o) => !segmentIds.has(o.id))
-          ? [
-              {
-                heading: "Firm mix",
-                items: profileChoice.options
-                  .filter((o) => !segmentIds.has(o.id))
-                  .map((o) => ({ key: o.id, label: o.label, on: selection.profile === o.id, pick: () => applyAxis("profile", o.id, null) })),
               },
             ]
           : []),
@@ -603,7 +516,7 @@ export function InvestorLabWorkspace({
   // Reset (the Presets menu's icon): back to what the segment, method and business scenario set.
   const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
   // What the selections set: the presets' values with the segment's launch plan. Reset returns here, and the\n  // Assumptions view compares against it, so a segment's own launches never read as the investor's changes.
-  const selectionBaseline = withGrowth({ ...(labBaseline as Values) }, activeSegment ? segmentGrowth(activeSegment, driverNow) : null);
+  const selectionBaseline: Values = { ...(labBaseline as Values) };
   const resetScenario = () => {
     setPendingAxis(null);
     change(selectionBaseline);
@@ -751,9 +664,9 @@ export function InvestorLabWorkspace({
         // One action row above the model menu (Ralph, 2026-12-13). Save keeps a named version;
         // the working scenario saves as you go (Ralph, 2026-12-09).
         // Segment and Method, before Wizard (Ralph's UAT, 2026-12-13).
-        rowStart={axisSet ? <BaselineChips chips={chips} locked={review !== null} /> : undefined}
+        rowStart={undefined}
         menus={
-          <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />
+          <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} presetsLabel={axisSet && selection.scenario ? optionLabel("scenario", selection.scenario) : undefined} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />
         }
         rowEnd={
           <>

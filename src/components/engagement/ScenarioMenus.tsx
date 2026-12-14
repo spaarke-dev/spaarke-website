@@ -115,6 +115,7 @@ function useDismiss(open: boolean, close: () => void, wrap: RefObject<HTMLDivEle
 
 function MenuButton({
   label,
+  wide,
   open,
   primary,
   compact,
@@ -123,6 +124,8 @@ function MenuButton({
   onClick,
 }: {
   label: string;
+  /** A label longer than the row's fixed width (the case in use): sized to it. */
+  wide?: boolean;
   open: boolean;
   primary?: boolean;
   /** The lab's action row: the row's size and width (LAB_ACTION). */
@@ -132,7 +135,7 @@ function MenuButton({
   onClick: () => void;
 }) {
   const look = compact
-    ? `${LAB_ACTION} ${primary ? LAB_ACTION_PRIMARY : LAB_ACTION_OFF}`
+    ? `${LAB_ACTION} ${wide ? "sm:w-auto sm:max-w-[22rem] sm:px-4" : ""} ${primary ? LAB_ACTION_PRIMARY : LAB_ACTION_OFF}`
     : `inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium ${FOCUS} ${
         primary ? "bg-[#4060DC] text-white hover:bg-[#3550c4]" : "border border-black bg-white text-fg hover:bg-black hover:text-white"
       }`;
@@ -145,7 +148,7 @@ function MenuButton({
       onClick={onClick}
       className={look}
     >
-      {label}
+      <span className="truncate">{label}</span>
       <Chevron open={open} />
     </button>
   );
@@ -164,7 +167,13 @@ export function ScenarioMenus({
   onReset,
   groups,
   compact = false,
+  presetsLabel,
 }: {
+  /**
+   * The Presets button's text: the case in use (owner, 2026-12-14: "Plan Case (Used in Pitch Deck)"
+   * by default), so the button says what the lab shows. Without it the button reads "Presets".
+   */
+  presetsLabel?: string;
   /** In place of the set's presets: the host's groups, each item applied by the host (Ralph's UAT, 2026-12-13). */
   groups?: PresetGroup[];
   /** Reset, as an icon at the top right of the Presets menu (Ralph's UAT, 2026-12-13). */
@@ -327,8 +336,9 @@ export function ScenarioMenus({
 
   return (
     <div className={compact ? "contents print:hidden" : "flex items-center gap-2 print:hidden"}>
-      <div ref={presetsWrap} className={compact ? "sm:relative" : "relative"}>
-        <MenuButton label="Presets" compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
+      {/* First in the lab's action row (owner, 2026-12-14), before the Builder. */}
+      <div ref={presetsWrap} className={compact ? `order-first sm:relative ${presetsLabel ? "col-span-3 sm:col-span-1" : ""}` : "relative"}>
+        <MenuButton label={presetsLabel ?? "Presets"} wide={Boolean(presetsLabel)} compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
           <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
             {onReset && (

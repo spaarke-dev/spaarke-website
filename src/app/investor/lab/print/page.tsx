@@ -56,10 +56,11 @@ export default async function InvestorPrintAnalysis({ searchParams }: { searchPa
   const opened = openPrintSnapshot(stored);
   if (!opened.ok) return <Refusal message={opened.message} />;
   const choices = axisChoices({ inputs: lab.set.inputs, profiles: lab.set.profiles ?? [], scenarios: lab.set.scenarios ?? [], investmentCases: lab.set.investmentCases ?? [] }, "investor");
-  const { scenarioLabel, selections } = printSelections(choices, stored.selection, {
-    segments: lab.set.segments?.options,
-    launchDriver: (opened.inputs as { launchDriver?: number }).launchDriver,
-  });
+  // As the lab names it (owner, 2026-12-14): the case, with no segment, method or firm mix option.
+  const { scenarioLabel, selections } = printSelections(
+    choices.filter((c) => c.axis !== "profile"),
+    stored.selection,
+  );
   const mode = stored.print.mode;
 
   return (
