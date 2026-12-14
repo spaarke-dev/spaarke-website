@@ -1,7 +1,7 @@
 import { BlobServiceClient } from "@azure/storage-blob";
 import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import { INVESTOR_ENGINE_VERSION, INVESTOR_KEYS, investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
-import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeTo0503, upgradeTo0504, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
+import { INVESTOR_V5_ENGINE_VERSION, INVESTOR_V5_KEYS, investorV5Engine, upgradeToCurrent, type InvestorV5Inputs } from "@/lib/scenario/investor-v5";
 import { V5_MATERIAL_KEYS, type FirmSizeTerms } from "@/lib/scenario/commercial/types";
 import { axisOf, type OptionAxis } from "@/lib/scenario/catalog";
 import type { AxisOption, SetSegment, SetSegments } from "@/lib/scenario/axis-options";
@@ -336,7 +336,7 @@ function parseV5Set(raw: Record<string, unknown>, base: Pick<AssumptionSet<unkno
       throw new SetError("inputs.firmSizes differs from the set's firmSizes");
     }
   }
-  const numbers = upgradeTo0504(upgradeTo0503(rawInputs)) as InvestorV5Inputs;
+  const numbers = upgradeToCurrent(rawInputs) as InvestorV5Inputs;
   if (!isRecord(numbers)) throw new SetError("inputs must be an object");
   // Engine 05.04: the Small and Large firm terms, from the set's own field; the engine checks them.
   const sizesRaw = raw.firmSizes ?? carried;

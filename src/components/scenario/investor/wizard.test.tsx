@@ -140,6 +140,6 @@ test("step 1 offers a custom firm mix when the set has small or large firm terms
 
 test("step 4 shows what sets the launches and the Year 5 revenue target", () => {
   const html = render(3);
-  assert.ok(html.includes(esc("What sets the launches (0 launch plan, 1 funnel, 2 revenue target)")));
+  assert.ok(html.includes(esc("What sets the launches (0 launch plan, 1 funnel, 2 revenue target, 3 signings by firm size)")));
   assert.ok(html.includes(esc("Year 5 revenue target (0 not set)")));
 });

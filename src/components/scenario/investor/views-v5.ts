@@ -120,10 +120,38 @@ const mixFields = [
   f("mixLarge", "Large firms in the mix", 0, 100, 1, "%"),
 ];
 const driverFields = [
-  f("launchDriver", "What sets the launches (0 launch plan, 1 funnel, 2 revenue target)", 0, 2),
+  f("launchDriver", "What sets the launches (0 launch plan, 1 funnel, 2 revenue target, 3 signings by firm size)", 0, 3),
   f("revenueTarget5", "Year 5 revenue target (0 not set)", 0, 500000, 500, "$K"),
 ];
-const networkFields = [...launchFields, ...driverFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
+// Engine 05.05: signings by firm size, with onboarding and ramp by size.
+const tierFields = [
+  f("signSmall1", "Small firms signed in Year 1", 0, 100),
+  f("signSmall2", "Small firms signed in Year 2", 0, 100),
+  f("signSmall3", "Small firms signed in Year 3", 0, 100),
+  f("signSmall4", "Small firms signed in Year 4", 0, 100),
+  f("signSmall5", "Small firms signed in Year 5", 0, 100),
+  f("signMedium1", "Medium firms signed in Year 1", 0, 100),
+  f("signMedium2", "Medium firms signed in Year 2", 0, 100),
+  f("signMedium3", "Medium firms signed in Year 3", 0, 100),
+  f("signMedium4", "Medium firms signed in Year 4", 0, 100),
+  f("signMedium5", "Medium firms signed in Year 5", 0, 100),
+  f("signLarge1", "Large firms signed in Year 1", 0, 100),
+  f("signLarge2", "Large firms signed in Year 2", 0, 100),
+  f("signLarge3", "Large firms signed in Year 3", 0, 100),
+  f("signLarge4", "Large firms signed in Year 4", 0, 100),
+  f("signLarge5", "Large firms signed in Year 5", 0, 100),
+  f("onboardSmall", "Small firm onboarding (signing to go-live)", 0, 24, 1, "months"),
+  f("onboardMedium", "Medium firm onboarding (signing to go-live)", 0, 24, 1, "months"),
+  f("onboardLarge", "Large firm onboarding (signing to go-live)", 0, 24, 1, "months"),
+  f("rampSmall", "Small firm ramp to full run-rate (0 the activation ramp)", 0, 24, 1, "months"),
+  f("rampMedium", "Medium firm ramp to full run-rate (0 the activation ramp)", 0, 24, 1, "months"),
+  f("rampLarge", "Large firm ramp to full run-rate (0 the activation ramp)", 0, 24, 1, "months"),
+  f("signQ1", "Share of signings in quarter 1", 0, 100, 5, "%"),
+  f("signQ2", "Share of signings in quarter 2", 0, 100, 5, "%"),
+  f("signQ3", "Share of signings in quarter 3", 0, 100, 5, "%"),
+  f("signQ4", "Share of signings in quarter 4", 0, 100, 5, "%"),
+];
+const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
 
 export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
 

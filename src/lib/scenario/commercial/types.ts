@@ -192,10 +192,91 @@ export const V5_0504_DEFAULTS: Readonly<Record<V50504Key, number>> = {
 /** The firm mix keys, in size order. */
 export const MIX_KEYS = ["mixSmall", "mixMedium", "mixLarge"] as const satisfies readonly V50504Key[];
 
-export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2 } as const;
+/**
+ * Keys new in engine release 05.05 (owner-approved, 2026-12-14): the launch
+ * driver "signings by firm size". New firms signed each year by size, each
+ * size's onboarding time (signing to go-live) and ramp (go-live to full
+ * run-rate), and how each year's signings spread over its quarters. Each
+ * default reproduces release 05.04 exactly (V5_0505_DEFAULTS): no signings,
+ * the scenario's activation ramp, an even spread. They are read only when the
+ * launch driver is 3.
+ */
+export const V5_0505_KEYS = [
+  "signSmall1",
+  "signSmall2",
+  "signSmall3",
+  "signSmall4",
+  "signSmall5",
+  "signMedium1",
+  "signMedium2",
+  "signMedium3",
+  "signMedium4",
+  "signMedium5",
+  "signLarge1",
+  "signLarge2",
+  "signLarge3",
+  "signLarge4",
+  "signLarge5",
+  // Months from contract signing to go-live, by size
+  "onboardSmall",
+  "onboardMedium",
+  "onboardLarge",
+  // Months from go-live to full run-rate, by size; 0 uses the scenario's activation ramp
+  "rampSmall",
+  "rampMedium",
+  "rampLarge",
+  // The share of each year's signings in each quarter, percent, summing to 100
+  "signQ1",
+  "signQ2",
+  "signQ3",
+  "signQ4",
+] as const;
+
+export type V50505Key = (typeof V5_0505_KEYS)[number];
+
+/** The 05.05 defaults: no signings by size, the activation ramp for every size, an even spread over quarters. Every output equals 05.04. */
+export const V5_0505_DEFAULTS: Readonly<Record<V50505Key, number>> = {
+  signSmall1: 0,
+  signSmall2: 0,
+  signSmall3: 0,
+  signSmall4: 0,
+  signSmall5: 0,
+  signMedium1: 0,
+  signMedium2: 0,
+  signMedium3: 0,
+  signMedium4: 0,
+  signMedium5: 0,
+  signLarge1: 0,
+  signLarge2: 0,
+  signLarge3: 0,
+  signLarge4: 0,
+  signLarge5: 0,
+  onboardSmall: 0,
+  onboardMedium: 0,
+  onboardLarge: 0,
+  rampSmall: 0,
+  rampMedium: 0,
+  rampLarge: 0,
+  signQ1: 25,
+  signQ2: 25,
+  signQ3: 25,
+  signQ4: 25,
+};
+
+/** Signings by size and year (05.05), in size then year order. */
+export const SIGN_KEYS = {
+  small: ["signSmall1", "signSmall2", "signSmall3", "signSmall4", "signSmall5"],
+  medium: ["signMedium1", "signMedium2", "signMedium3", "signMedium4", "signMedium5"],
+  large: ["signLarge1", "signLarge2", "signLarge3", "signLarge4", "signLarge5"],
+} as const satisfies Record<string, readonly V50505Key[]>;
+export const ONBOARD_KEYS = { small: "onboardSmall", medium: "onboardMedium", large: "onboardLarge" } as const satisfies Record<string, V50505Key>;
+export const RAMP_KEYS = { small: "rampSmall", medium: "rampMedium", large: "rampLarge" } as const satisfies Record<string, V50505Key>;
+export const QUARTER_KEYS = ["signQ1", "signQ2", "signQ3", "signQ4"] as const satisfies readonly V50505Key[];
+
+export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS] as const;
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 
@@ -242,6 +323,15 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "targetVcpMode",
   "exitAfterMonths",
   "launchDriver",
+  ...SIGN_KEYS.small,
+  ...SIGN_KEYS.medium,
+  ...SIGN_KEYS.large,
+  "onboardSmall",
+  "onboardMedium",
+  "onboardLarge",
+  "rampSmall",
+  "rampMedium",
+  "rampLarge",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -635,7 +725,7 @@ export type MemberAlternativesV5 = {
 /** The launches the network runs, and where they came from. */
 export type LaunchPlanV5 = {
   driver: LaunchDriver;
-  /** launches1 to launches5 as entered. */
+  /** launches1 to launches5 as entered; with driver "tiers", the signings by year (all sizes). */
   plan: number[];
   /** The launches the network runs, by plan year: the plan, the funnel's whole signings, or the plan scaled to the target. */
   launches: number[];

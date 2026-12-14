@@ -205,6 +205,33 @@ const ROWS: Row[] = [
   ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1) or the plan scaled to reach the Year 5 revenue target (2).", "choice", "code", "scenario", DRIVER, 4],
   ["revenueTarget5", "Year 5 revenue target", "The Year 5 recognized revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
 
+  // Signings by firm size, with onboarding and ramp by size (scenario, release 05.05)
+  ["signSmall1", "Small firms signed in Year 1", "The number of small member firms that sign in Year 1; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signSmall2", "Small firms signed in Year 2", "The number of small member firms that sign in Year 2; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signSmall3", "Small firms signed in Year 3", "The number of small member firms that sign in Year 3; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signSmall4", "Small firms signed in Year 4", "The number of small member firms that sign in Year 4; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signSmall5", "Small firms signed in Year 5", "The number of small member firms that sign in Year 5; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signMedium1", "Medium firms signed in Year 1", "The number of medium member firms that sign in Year 1; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signMedium2", "Medium firms signed in Year 2", "The number of medium member firms that sign in Year 2; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signMedium3", "Medium firms signed in Year 3", "The number of medium member firms that sign in Year 3; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signMedium4", "Medium firms signed in Year 4", "The number of medium member firms that sign in Year 4; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signMedium5", "Medium firms signed in Year 5", "The number of medium member firms that sign in Year 5; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signLarge1", "Large firms signed in Year 1", "The number of large member firms that sign in Year 1; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signLarge2", "Large firms signed in Year 2", "The number of large member firms that sign in Year 2; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signLarge3", "Large firms signed in Year 3", "The number of large member firms that sign in Year 3; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signLarge4", "Large firms signed in Year 4", "The number of large member firms that sign in Year 4; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signLarge5", "Large firms signed in Year 5", "The number of large member firms that sign in Year 5; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["onboardSmall", "Small firm onboarding", "Months from a small firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
+  ["onboardMedium", "Medium firm onboarding", "Months from a medium firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
+  ["onboardLarge", "Large firm onboarding", "Months from a large firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
+  ["rampSmall", "Small firm ramp to full run-rate", "Months from go-live until a small firm's Firm-MSO reaches full run-rate, rising evenly; zero uses the activation ramp.", "months", "months", "scenario", NETWORK, 4],
+  ["rampMedium", "Medium firm ramp to full run-rate", "Months from go-live until a medium firm's Firm-MSO reaches full run-rate, rising evenly; zero uses the activation ramp.", "months", "months", "scenario", NETWORK, 4],
+  ["rampLarge", "Large firm ramp to full run-rate", "Months from go-live until a large firm's Firm-MSO reaches full run-rate, rising evenly; zero uses the activation ramp.", "months", "months", "scenario", NETWORK, 4],
+  ["signQ1", "Signings in quarter 1", "The share of each year's signings that fall in quarter 1; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
+  ["signQ2", "Signings in quarter 2", "The share of each year's signings that fall in quarter 2; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
+  ["signQ3", "Signings in quarter 3", "The share of each year's signings that fall in quarter 3; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
+  ["signQ4", "Signings in quarter 4", "The share of each year's signings that fall in quarter 4; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
+
   // Funnel (scenario)
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -291,6 +318,11 @@ const LAUNCH_DRIVER_CHOICES: BuilderChoice[] = [
   { value: 0, label: "Launch schedule", description: "Launches follow the plan entered for each year." },
   { value: 1, label: "Acquisition funnel", description: "Each year launches the whole number of members the funnel is expected to sign." },
   { value: 2, label: "Year 5 revenue target", description: "The launch plan is scaled, keeping its shape by year, until the network reaches the Year 5 revenue target." },
+  {
+    value: 3,
+    label: "Signings by firm size",
+    description: "Small, Medium and Large firms signed each year. Each goes live after its size's onboarding time and ramps to full run-rate over its size's ramp.",
+  },
 ];
 const CAPACITY_CHOICES: BuilderChoice[] = [
   { value: 0, label: "Budget only", description: "Central cost follows the Year 1 and Year 2 budgets, then grows at the central budget growth rate." },
@@ -304,6 +336,8 @@ const CAPACITY_CHOICES: BuilderChoice[] = [
 const RELATIVE = { key: "pricingBasis", in: [0] } as const satisfies BuilderVisibility;
 const CATALOGUE = { key: "pricingBasis", in: [1] } as const satisfies BuilderVisibility;
 const PLAN_SHAPE = { key: "launchDriver", in: [0, 2] } as const satisfies BuilderVisibility;
+const BY_SIZE = { key: "launchDriver", in: [3] } as const satisfies BuilderVisibility;
+const NOT_BY_SIZE = { key: "launchDriver", in: [0, 1, 2] } as const satisfies BuilderVisibility;
 const FIXED_SEED = { key: "fundingMode", in: [0] } as const satisfies BuilderVisibility;
 const STEPPED = { key: "capacityMode", in: [1] } as const satisfies BuilderVisibility;
 
@@ -328,14 +362,18 @@ const G_ILLUSTRATIONS = "Illustrations outside the cash plan";
 
 const MIX_Q = "What share of the Firm-MSOs serve small, medium and large member firms?";
 const LAUNCH_Q = "How many Firm-MSOs launch in each year?";
+const SIGN_Q = "How many firms of each size sign in each year?";
+const G_SIGN = { Small: "Small firms signed", Medium: "Medium firms signed", Large: "Large firms signed" } as const;
+const G_ONBOARD = "Onboarding and ramp by firm size";
+const G_QUARTERS = "Signings by quarter";
 const BUDGET_Q = "What does the central team cost in Years 1 and 2?";
 
 /** Every input's Builder placement. A Record, so the compiler proves each input has exactly one. */
 const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   // 1 Market & Member Profile
-  mixSmall: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
-  mixMedium: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
-  mixLarge: at(1, "decision", "portfolio", "percent", { question: MIX_Q }),
+  mixSmall: at(1, "decision", "portfolio", "percent", { question: MIX_Q, visibleWhen: NOT_BY_SIZE }),
+  mixMedium: at(1, "decision", "portfolio", "percent", { question: MIX_Q, visibleWhen: NOT_BY_SIZE }),
+  mixLarge: at(1, "decision", "portfolio", "percent", { question: MIX_Q, visibleWhen: NOT_BY_SIZE }),
   firmRevenue: at(1, "material", "profile", "currency", { question: "How large is a typical member firm, by annual revenue?" }),
   partnerProfit: at(1, "material", "profile", "currency", { question: "What profit do the firm's equity partners share today?" }),
   partners: at(1, "material", "profile", "count", { question: "How many equity partners does the firm have?" }),
@@ -401,6 +439,32 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   launches3: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches4: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches5: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  // Release 05.05: signings by firm size, shown only when they drive the launches.
+  signSmall1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signSmall2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signSmall3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signSmall4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signSmall5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  onboardSmall: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
+  onboardMedium: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
+  onboardLarge: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
+  rampSmall: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long after go-live does each size reach full run-rate?" }),
+  rampMedium: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long after go-live does each size reach full run-rate?" }),
+  rampLarge: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long after go-live does each size reach full run-rate?" }),
+  signQ1: at(4, "detailed", "portfolio", "percent", { group: G_QUARTERS, visibleWhen: BY_SIZE }),
+  signQ2: at(4, "detailed", "portfolio", "percent", { group: G_QUARTERS, visibleWhen: BY_SIZE }),
+  signQ3: at(4, "detailed", "portfolio", "percent", { group: G_QUARTERS, visibleWhen: BY_SIZE }),
+  signQ4: at(4, "detailed", "portfolio", "percent", { group: G_QUARTERS, visibleWhen: BY_SIZE }),
   // Always shown: it sets the launches with the revenue target driver and is the top-down cross-check with the others.
   revenueTarget5: at(4, "material", "portfolio", "currency", { question: "What Year 5 revenue should the network reach?" }),
   // Always shown: the funnel sets the launches with the funnel driver and checks their feasibility with the others.
