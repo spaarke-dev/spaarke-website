@@ -766,6 +766,12 @@ export type SizesV5 = {
   allMedium: boolean;
   /** Launches by size and year, after the launch delay (months 1 to 60), as the cohorts were assigned. */
   launchesByYear: Record<FirmSize, number[]>;
+  /**
+   * Recognized revenue by size and plan year ($K), summed over each size's
+   * cohorts; the sizes add up to the network's annual revenue (owner request
+   * 2026-12-14). Absent from sizes built outside calculate.
+   */
+  revenueByYear?: Record<FirmSize, number[]>;
   /** Each present size's single-firm outputs. */
   bySize: Partial<Record<FirmSize, SizeOutputsV5>>;
 };
