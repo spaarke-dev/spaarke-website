@@ -40,7 +40,7 @@
 | [070](070-investment-module.md) | Investment module (staff-only) | 7 R6 staff-only | 4 | 032 | completed |
 | [071](071-r6-staff.md) | R6 exhibits in the staff preview | 7 R6 staff-only | 3 | 070, 035 | completed |
 | [080](080-approve-set-release.md) | Ralph approves the set and first release; UAT | 8 Release | 2 | 042, 052, 063 | completed |
-| [081](081-production.md) | Production deployment and verification | 8 Release | 2 | 080 | not-started |
+| [081](081-production.md) | Production deployment and verification | 8 Release | 2 | 080 | completed |
 | [100](100-contracts-for-the-summary-and-drill-down.md) | Contracts for the summary and drill-down | 10 Summary and drill-down | 3 | none | completed |
 | [101](101-r0-executive-dashboard.md) | R0 executive dashboard | 10 Summary and drill-down | 3 | 100 | completed |
 | [102](102-supporting-data-tables.md) | Supporting data tables | 10 Summary and drill-down | 3 | 100 | completed |

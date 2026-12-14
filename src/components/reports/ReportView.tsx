@@ -542,41 +542,51 @@ export function ReportView({
     />
   );
 
+  // The trail back to the summary: beside the report menu in the lab, above the title elsewhere.
+  const breadcrumb = (spacing: string) => (
+        <nav aria-label="Breadcrumb" className={`${spacing} print:hidden`}>
+          <ol className="text-fg-mid flex flex-wrap items-center gap-1.5 text-[13px]">
+            <li>
+              <a {...linkTo({ report: "summary" })} aria-label="Back to Summary" className={LINK}>
+                Summary
+              </a>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li>
+              <a {...linkTo({ report: report.reportId })} className="hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
+                {report.title}
+              </a>
+            </li>
+            <li aria-hidden="true">›</li>
+            <li aria-current="page" className="text-fg font-medium">
+              {TAB_LABELS[tab]}
+            </li>
+          </ol>
+        </nav>
+  );
+
   return (
     <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid grid-cols-[minmax(0,1fr)] gap-5">
-      <header ref={top} className="scroll-mt-32">
-        {!isSummary && (
-          <nav aria-label="Breadcrumb" className="mb-2 print:hidden">
-            <ol className="text-fg-mid flex flex-wrap items-center gap-1.5 text-[13px]">
-              <li>
-                <a {...linkTo({ report: "summary" })} aria-label="Back to Summary" className={LINK}>
-                  Summary
-                </a>
-              </li>
-              <li aria-hidden="true">›</li>
-              <li>
-                <a {...linkTo({ report: report.reportId })} className="hover:text-black hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-                  {report.title}
-                </a>
-              </li>
-              <li aria-hidden="true">›</li>
-              <li aria-current="page" className="text-fg font-medium">
-                {TAB_LABELS[tab]}
-              </li>
-            </ol>
-          </nav>
-        )}
+      {/* The report menu, with the breadcrumb beside it, is held under the lab's toolbar while the report scrolls (Ralph's UAT, 2026-12-13). */}
+      {reports && onReport && (
+        <div className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:py-2">
+          <ViewTitleMenu
+            label="Select report:"
+            items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
+            active={report.reportId}
+            onSelect={onReport}
+            aside={isSummary ? undefined : breadcrumb("")}
+          />
+        </div>
+      )}
+      <header ref={top} className={`scroll-mt-32 ${reports && onReport ? "-mt-4" : ""}`}>
+        {/* In the lab the breadcrumb sits beside the report menu (Ralph's UAT, 2026-12-13). */}
+        {!isSummary && !(reports && onReport) && breadcrumb("mb-2")}
         {reports && onReport ? (
           <>
             <h2 id={`${uid}-h`} className="sr-only">
               {report.title}
             </h2>
-            <ViewTitleMenu
-              label="Select report:"
-              items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
-              active={report.reportId}
-              onSelect={onReport}
-            />
           </>
         ) : (
           <h2 id={`${uid}-h`} ref={heading} tabIndex={-1} className="text-[22px] font-semibold tracking-tight focus:outline-none">
