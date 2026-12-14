@@ -6,6 +6,7 @@ import { isMarketConfigured } from "@/lib/market/tables";
 import { getMaterial, MATERIAL_INFO, MATERIAL_NAMES } from "@/lib/market/investor-material";
 import { fileInfo, formatSize, type FileInfo } from "@/lib/market/investor-files";
 import { MaterialEditor } from "@/components/admin/MaterialEditor";
+import { SectionNav } from "@/components/admin/SectionNav";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { formatDay, formatWhen } from "@/components/admin/format";
 
@@ -92,7 +93,14 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
         ) : null}
       </div>
 
-      <section aria-labelledby="files" className="rounded-lg border border-line bg-surface p-4 text-sm">
+      {/* A left pane of links to each box, held in view while the boxes scroll (owner request, 2026-12-14). */}
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <SectionNav
+          label="Material sections"
+          links={[{ id: "files-box", label: "Deck and video" }, ...MATERIAL_NAMES.map((name) => ({ id: `edit-${name}`, label: MATERIAL_INFO[name].label }))]}
+        />
+        <div className="min-w-0 flex-1 space-y-6">
+      <section id="files-box" aria-labelledby="files" className="scroll-mt-28 rounded-lg border border-line bg-surface p-4 text-sm">
         <h2 id="files" className="text-base font-semibold">
           Deck and video
         </h2>
@@ -110,8 +118,8 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
       {MATERIAL_NAMES.map((name) => {
         const m = material[name];
         return (
+          <div key={`${campaign.slug}-${name}`} id={`edit-${name}`} className="scroll-mt-28">
           <MaterialEditor
-            key={`${campaign.slug}-${name}`}
             slug={campaign.slug}
             item={{
               name,
@@ -124,8 +132,11 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
               audience: m.audience.class,
             }}
           />
+          </div>
         );
       })}
+        </div>
+      </div>
     </article>
   );
 }
