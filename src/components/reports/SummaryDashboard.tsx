@@ -221,7 +221,9 @@ type Legend = { label: string; color: string; kind: ChartSeries["kind"] };
 /** A chart's exact values, for assistive technology (the visible data is a click away under View data). */
 function ChartTable({ caption, periods, series, unit }: { caption: string; periods: string[]; series: ChartSeries[]; unit: Unit }) {
   return (
-    <table className="sr-only">
+    // The wrapper, not the table, is visually hidden: a table ignores sr-only's 1px width and would widen the page.
+    <div className="sr-only">
+    <table>
       <caption>{caption}</caption>
       <thead>
         <tr>
@@ -244,6 +246,7 @@ function ChartTable({ caption, periods, series, unit }: { caption: string; perio
         ))}
       </tbody>
     </table>
+    </div>
   );
 }
 
@@ -257,7 +260,10 @@ function Chart({
   markers,
   description,
   range,
+  width = 300,
 }: {
+  /** About the width the chart renders at on a wide screen, so text matches across the summary. */
+  width?: number;
   title: string;
   periods: string[];
   series: ChartSeries[];
@@ -292,6 +298,7 @@ function Chart({
           references={references}
           markers={markers}
           description={description}
+          viewWidth={width}
         />
       </div>
       <ChartTable caption={title} periods={periods} series={series} unit={unit} />
@@ -433,7 +440,7 @@ function FinancialPerformance({ result, level, nav, headline }: { result: R; lev
       </Figures>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Chart title="Revenue / gross profit / EBITDA ($M)" periods={summaryTrajectory.periods} series={money} unit="usd" />
-        <Chart title="Margin trend (%)" periods={summaryTrajectory.periods} series={margins} unit="percent" />
+        <Chart title="Margin trend (%)" periods={summaryTrajectory.periods} series={margins} unit="percent" width={220} />
       </div>
     </Card>
   );
@@ -562,14 +569,14 @@ function OperatingLeverage({ result, level, nav, headline }: { result: R; level:
       <div className="grid gap-4 lg:grid-cols-2">
         <div className={`${panel} min-w-0 space-y-2 p-3`}>
           <p className="text-[12px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Firm-MSO level</p>
-          <Chart title="Fee versus delivery cost ($M per representative firm)" periods={msoMaturity.periods} series={firm} unit="usd" />
+          <Chart title="Fee versus delivery cost ($M per representative firm)" periods={msoMaturity.periods} series={firm} unit="usd" width={480} />
           <p className="text-fg-mid text-[12px] tabular-nums">
             Gross margin Y1 {textOf(msoMaturity, "msoMargin1", result)}, Y5 {textOf(msoMaturity, "msoMargin5", result)} (Years 2 to 5 are targets)
           </p>
         </div>
         <div className={`${panel} min-w-0 space-y-2 p-3`}>
           <p className="text-[12px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Enterprise level</p>
-          <Chart title="Network gross profit versus central operating expense ($M)" periods={scaleOperatingLeverage.periods} series={network} unit="usd" />
+          <Chart title="Network gross profit versus central operating expense ($M)" periods={scaleOperatingLeverage.periods} series={network} unit="usd" width={480} />
           <p className="text-fg-mid text-[12px] tabular-nums">
             Y5 delivery margin {textOf(summaryOperatingLeverage, "margin5", result)}; Y5 central expense {textOf(summaryOperatingLeverage, "centralShare5", result)} of revenue
           </p>
@@ -639,7 +646,7 @@ function CapitalSustainability({ result, level, nav, headline }: { result: R; le
       </Figures>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className={`${panel} min-w-0 p-3`} data-cash-chart="full">
-          <Chart title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} />
+          <Chart title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} width={600} />
         </div>
         <div className={`${panel} min-w-0 p-3`} data-cash-chart="trough">
           <Chart
@@ -651,6 +658,7 @@ function CapitalSustainability({ result, level, nav, headline }: { result: R; le
             markers={zoomMarkers}
             description={describe(`Monthly cash balance, months ${w.start} to ${w.end}, around the trough`)}
             range={`${w.start}-${w.end}`}
+            width={400}
           />
         </div>
       </div>

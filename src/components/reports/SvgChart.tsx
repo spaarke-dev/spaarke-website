@@ -69,6 +69,8 @@ export type SvgChartProps = {
   description?: string;
   /** Draws the zero baseline strongly (and, compact, its tick) even when no value is negative. */
   zeroLine?: boolean;
+  /** Compact only: the drawing width, set near the width the chart renders at so its text keeps one size across a page. */
+  viewWidth?: number;
 };
 
 /** Where a plot sits inside a standalone SVG (exports): its box in the parent's coordinates. */
@@ -79,9 +81,9 @@ export type PlotPlacement = { x: number; y: number; width: number; height: numbe
  * puts it in a figure with a legend; the static export (`ExhibitSvg`) nests it
  * in a slide-sized SVG at `placement`.
  */
-export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, zeroLine = false, placement }: SvgChartProps & { placement?: PlotPlacement }) {
-  const W = compact ? 360 : 720;
-  const H = compact ? 140 : 280;
+export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, zeroLine = false, viewWidth, placement }: SvgChartProps & { placement?: PlotPlacement }) {
+  const W = compact ? (viewWidth ?? 360) : 720;
+  const H = compact ? Math.round(Math.max(140, W * 0.32)) : 280;
   const L = compact ? 44 : 60;
   const onRight = (s: ChartSeries) => s.unit !== undefined && s.unit !== unit;
   const right = series.filter(onRight);
@@ -242,7 +244,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
 }
 
 /** The chart in a figure, with a legend when it shows two or more series. */
-export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description, zeroLine }: SvgChartProps) {
+export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description, zeroLine, viewWidth }: SvgChartProps) {
   return (
     <figure className="m-0">
       {!compact && series.length > 1 && (
@@ -258,7 +260,7 @@ export function SvgChart({ label, periods, series, unit, compact = false, refere
           ))}
         </ul>
       )}
-      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} references={references} markers={markers} description={description} zeroLine={zeroLine} />
+      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} references={references} markers={markers} description={description} zeroLine={zeroLine} viewWidth={viewWidth} />
     </figure>
   );
 }
