@@ -168,8 +168,15 @@ export function SvgPlot({
   if (dataLabels) {
     const width = (text: string) => text.length * labelFont * 0.58;
     const anchorAt = (x: number, text: string): Placed["anchor"] => (x - width(text) / 2 < L ? "start" : x + width(text) / 2 > W - R ? "end" : "middle");
-    const taken = new Map<number, number[]>();
-    const take = (i: number, ly: number) => taken.set(i, [...(taken.get(i) ?? []), ly]);
+    // Every placed label's box; a later label tries a few positions and is left out (the values table has it) if all collide.
+    type Box = { x0: number; x1: number; y0: number; y1: number };
+    const boxes: Box[] = [];
+    const boxOf = (x: number, ly: number, text: string, anchor: Placed["anchor"]): Box => {
+      const w = width(text);
+      const x0 = anchor === "start" ? x : anchor === "end" ? x - w : x - w / 2;
+      return { x0: x0 - 2, x1: x0 + w + 2, y0: ly - labelFont, y1: ly + 2 };
+    };
+    const clashes = (b: Box) => boxes.some((o) => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1);
     const barTexts = bars.map(({ s }) => labeledIndices(s.values, markers).map((i) => ({ i, v: s.values[i] as number, text: labelUnit(s.unit ?? unit, s.values[i] as number) })));
     // Grouped bars whose labels are wider than a bar alternate between two rows, so neighbors do not overlap.
     const stagger = bars.length > 1 && barTexts.some((list) => list.some((l) => width(l.text) > barW));
@@ -178,8 +185,16 @@ export function SvgPlot({
         const shift = stagger && k % 2 === 1 ? labelFont + 2 : 0;
         const x = px(barX(i, k) + Math.max(1, barW - 2) / 2);
         const ly = px(v < 0 ? y(v) + labelFont + 2 + shift : y(v) - 4 - shift);
-        take(i, ly);
+        boxes.push(boxOf(x, ly, text, "middle"));
         labels.push({ key: `bar-${s.label}-${i}`, x, y: ly, text, anchor: "middle" });
+      }),
+    );
+    // Bars themselves are obstacles too, so a line label does not sit on top of a bar.
+    bars.forEach(({ s }, k) =>
+      s.values.forEach((v, i) => {
+        if (!finite(v)) return;
+        const x0 = barX(i, k);
+        boxes.push({ x0, x1: x0 + Math.max(1, barW - 2), y0: Math.min(y(v), y(0)), y1: Math.max(y(v), y(0)) });
       }),
     );
     lines.forEach(({ s }) =>
@@ -188,11 +203,14 @@ export function SvgPlot({
         const py = y(onRight(s) ? toLeft(v) : v);
         const text = labelUnit(s.unit ?? unit, v);
         const x = cx(i);
-        // Above the point; below it when another label already sits there.
-        let ly = px(py - 8);
-        if ((taken.get(i) ?? []).some((t) => Math.abs(t - ly) < labelFont + 1)) ly = px(py + labelFont + 7);
-        take(i, ly);
-        labels.push({ key: `line-${s.label}-${i}`, x, y: ly, text, anchor: anchorAt(x, text) });
+        const anchor = anchorAt(x, text);
+        const step = labelFont + 3;
+        // Above the point, then below, then further out each way.
+        const tries = [py - 8, py + labelFont + 7, py - 8 - step, py + labelFont + 7 + step, py - 8 - 2 * step].map(px);
+        const ly = tries.find((t) => t - labelFont >= 0 && t <= H && !clashes(boxOf(x, t, text, anchor)));
+        if (ly === undefined) return;
+        boxes.push(boxOf(x, ly, text, anchor));
+        labels.push({ key: `line-${s.label}-${i}`, x, y: ly, text, anchor });
       }),
     );
   }

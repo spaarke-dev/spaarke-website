@@ -401,7 +401,9 @@ test("SvgPlot draws data labels only when opted in, with compact unit formats", 
   const on = renderToStaticMarkup(<SvgPlot label="t" periods={periods} series={series} unit="usd" dataLabels />);
   assert.match(on, /<g aria-hidden="true" data-labels=""[^>]*fill="#3a3a3a"/);
   const texts = labelsOf(on).map((l) => l.text);
-  assert.deepEqual(texts, ["$101.8M", "$450K", "$1.2M", "33.3%", "40.0%", "41.2%"]);
+  // Bars are always labeled. The Year 1 margin point sits inside the tall Year 1 bar and its label would cover it
+  // or the bar's own label at every candidate position, so it is left out (the values table carries it).
+  assert.deepEqual(texts, ["$101.8M", "$450K", "$1.2M", "40.0%", "41.2%"]);
   // Count series read as whole numbers.
   const counts = renderToStaticMarkup(<SvgPlot label="t" periods={["Y1", "Y2"]} series={[{ label: "Firms", kind: "bar", values: [12, 40] }]} unit="count" dataLabels />);
   assert.deepEqual(labelsOf(counts).map((l) => l.text), ["12", "40"]);
