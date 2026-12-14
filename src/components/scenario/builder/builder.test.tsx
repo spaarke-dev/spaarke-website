@@ -11,7 +11,7 @@ import { runReport } from "../investor/report-run";
 import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
-import { ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
+import { caseSummary, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
@@ -169,7 +169,33 @@ test("stage 1 shows the profiles, the starting case and the mix that must add up
   assert.match(continueButton(bad), /disabled=""/);
   const tiers = render(1, TIERS);
   assert.doesNotMatch(tiers, /Small, %/);
-  assert.match(tiers, /set by the signing plan in Enterprise Scale/);
+  assert.match(tiers, /Set by the signing plan in Enterprise Scale/);
+});
+
+test("stage 1 explains the firms, counts members by size, and compares spend today with the fee", () => {
+  const html = render(1, TIERS);
+  // The firm figure is the whole firm's revenue; the partners are a separate input.
+  assert.match(html, /Annual revenue of the whole firm/);
+  assert.match(html, /revenue per partner/);
+  assert.match(html, /same in every starting case/);
+  // Members by size, from the engine's launches by size; the shares add up to the total.
+  assert.match(html, /data-portfolio="members"/);
+  const r = runReport(TIERS as InvestorV5Inputs).result!;
+  const total = Object.values(r.sizes.launchesByYear).flat().reduce((t, n) => t + n, 0);
+  assert.match(html, new RegExp(`Total: <span[^>]*>${total} Firm-MSOs`));
+  // Revenue by size only where the engine reports it.
+  assert.equal(/data-portfolio="revenue"/.test(html), "revenueByYear" in r.sizes);
+  // Spend today against the fee, per size, with the premium named and explained.
+  assert.match(html, /data-spend="small"/);
+  assert.match(html, /data-spend="large"/);
+  assert.match(html, /Value Capture Premium: how much more, or less, the firm pays/);
+  assert.doesNotMatch(html, /Target member portfolio/);
+});
+
+test("the starting case says how many assumptions it changes", () => {
+  assert.equal(caseSummary(undefined), "The published values, with no case applied.");
+  assert.equal(caseSummary({ id: "x", label: "X", inputs: {} } as never), "The published values: this case changes no assumption.");
+  assert.match(caseSummary({ id: "x", label: "X", inputs: { a: 1, b: 2, c: 3, d: 4 } } as never), /^Changes 4 assumptions from the published values: .*; and 1 more\. The representative firms stay the same\.$/);
 });
 
 test("choices are buttons with labels, never numeric codes; the seed only with a fixed seed", () => {

@@ -6,8 +6,6 @@ import { formatUnit, SERIES_COLORS } from "@/components/reports/format";
 import { SvgChart } from "@/components/reports/SvgChart";
 import { capitalMonthlyCash } from "@/lib/reports/exhibits/capital-monthly-cash";
 import { memberFiveYearAlternatives } from "@/lib/reports/exhibits/member-alternatives";
-import { memberFeeBridge } from "@/lib/reports/exhibits/member-fee-bridge";
-import { memberValueCapture } from "@/lib/reports/exhibits/member-value-capture";
 import { msoMaturity } from "@/lib/reports/exhibits/mso-maturity";
 import { capitalAssessment, summaryCapital, summaryNetwork, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
 import type { ExhibitDef } from "@/lib/reports/types";
@@ -138,7 +136,9 @@ function Data<T>({ exhibit, result }: { exhibit: ExhibitDef<T>; result: T }) {
 // ----- 1 The Market -----
 
 const SIZE_NAME: Record<FirmSize, string> = { small: "Small firms", medium: "Medium firms", large: "Large firms" };
-const SIZE_TONE: Record<FirmSize, string> = { small: "#2f4fa8", medium: "#7f9be0", large: "#c3d0f0" };
+const SIZE_ONE: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
+const SIZE_TONE: Record<FirmSize, string> = { small: "#2f4fa8", medium: "#6f8fe0", large: "#a9bdf0" };
+const pct = (n: number) => `${Number(n.toFixed(1))}%`;
 
 /** A size's profile as entered: Medium on the base terms, Small and Large on their own where the set has them. */
 function profileOf(inputs: InvestorV5Inputs, size: FirmSize) {
@@ -146,57 +146,169 @@ function profileOf(inputs: InvestorV5Inputs, size: FirmSize) {
   return { firmRevenue: own?.firmRevenue ?? inputs.firmRevenue, partners: own?.partners ?? inputs.partners };
 }
 
+/** The sizes the set gives terms for: Medium always, Small and Large when the set has their terms. */
+const sizesOf = (inputs: InvestorV5Inputs) => FIRM_SIZES.filter((s) => s === "medium" || Boolean(inputs.firmSizes?.[s]));
+const cols = (n: number) => (n === 3 ? "sm:grid-cols-3" : n === 2 ? "sm:grid-cols-2" : "");
+
+/**
+ * The representative member firm of each size, as entered: its whole annual
+ * revenue and its equity partners. The same firms in every starting case.
+ */
 export function MarketProfiles({ inputs }: { inputs: InvestorV5Inputs }) {
-  const sizes = FIRM_SIZES.filter((s) => s === "medium" || Boolean(inputs.firmSizes?.[s]));
+  const sizes = sizesOf(inputs);
   return (
-    <ul className={`grid gap-3 ${sizes.length === 3 ? "sm:grid-cols-3" : sizes.length === 2 ? "sm:grid-cols-2" : ""}`} aria-label="Representative member firms">
-      {sizes.map((s) => {
-        const p = profileOf(inputs, s);
-        return (
-          <li key={s} className={tile} data-profile={s}>
-            <p className="text-fg-mid text-[13px] font-medium">{SIZE_NAME[s]}</p>
-            <p className={big}>{formatUnit("usd", p.firmRevenue)}</p>
-            <p className="text-fg-mid text-[13px]">
-              Annual revenue, {p.partners} equity partner{p.partners === 1 ? "" : "s"}
-            </p>
-          </li>
-        );
-      })}
-    </ul>
+    <div>
+      <Title>The representative member firms</Title>
+      <p className="text-fg-mid mt-1 text-[13px] leading-snug">
+        One typical firm of each size. The figure is the whole firm&apos;s annual revenue; the partner count is a separate input, not a multiplier. These firms are the same in every starting case.
+      </p>
+      <ul className={`mt-3 grid gap-3 ${cols(sizes.length)}`} aria-label="Representative member firms">
+        {sizes.map((s) => {
+          const p = profileOf(inputs, s);
+          return (
+            <li key={s} className={tile} data-profile={s}>
+              <p className="text-fg-mid text-[13px] font-medium">{SIZE_ONE[s]}</p>
+              <p className={big}>{formatUnit("usd", p.firmRevenue)}</p>
+              <p className="text-fg-mid text-[13px]">Annual revenue of the whole firm</p>
+              <p className="text-fg mt-1 text-[13px]">
+                {p.partners} equity partner{p.partners === 1 ? "" : "s"}
+                {p.partners > 0 && <span className="text-fg-mid">, {formatUnit("usd", p.firmRevenue / p.partners)} revenue per partner</span>}
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
-/** The portfolio mix the engine applied: the mix shares, or under signings by size each size's share of all signings. */
-export function MixBar({ result, bySigning }: { result: R; bySigning: boolean }) {
-  const w = result.sizes?.weights ?? { small: 0, medium: 100, large: 0 };
-  const parts = FIRM_SIZES.map((s) => ({ size: s, share: w[s] ?? 0 })).filter((p) => p.share > 0);
-  const text = (n: number) => `${Number(n.toFixed(1))}%`;
+/** A donut of a few shares, with its own legend of values. */
+function Donut({ title, note, parts, total, testId }: { title: string; note: string; parts: { size: FirmSize; value: number; text: string }[]; total: string; testId: string }) {
+  const sum = parts.reduce((t, p) => t + p.value, 0);
+  const R0 = 42;
+  const C = 2 * Math.PI * R0;
+  let start = 0;
   return (
-    <figure className="m-0" aria-label={`Portfolio mix: ${parts.map((p) => `${SIZE_NAME[p.size]} ${text(p.share)}`).join(", ")}`}>
-      <div aria-hidden="true" className="flex h-4 overflow-hidden rounded-full">
-        {parts.map((p) => (
-          <div key={p.size} style={{ width: `${p.share}%`, background: SIZE_TONE[p.size] }} />
-        ))}
-      </div>
-      <figcaption className="text-fg-mid mt-1.5 flex flex-wrap justify-between gap-x-4 text-[13px]">
-        {parts.map((p) => (
-          <span key={p.size} data-mix={p.size}>
-            {SIZE_NAME[p.size].replace(" firms", "")} {text(p.share)}
-          </span>
-        ))}
+    <figure className={`${tile} m-0`} data-portfolio={testId} aria-label={`${title}: ${parts.map((p) => `${SIZE_NAME[p.size]} ${p.text}, ${pct(sum ? (p.value / sum) * 100 : 0)}`).join("; ")}`}>
+      <figcaption>
+        <p className="text-fg text-[14px] font-semibold">{title}</p>
+        <p className="text-fg-mid text-[12px] leading-snug">{note}</p>
       </figcaption>
-      {bySigning && <p className="text-fg-mid mt-1 text-[12px]">Each size&apos;s share of all signings over five years, set by the signing plan in Enterprise Scale.</p>}
+      <div className="mt-3 flex items-center gap-4">
+        <svg viewBox="0 0 100 100" className="size-28 shrink-0 -rotate-90" aria-hidden="true">
+          <circle cx="50" cy="50" r={R0} fill="none" stroke="#e3e8f4" strokeWidth="16" />
+          {sum > 0 &&
+            parts.map((p) => {
+              const len = (p.value / sum) * C;
+              const el = <circle key={p.size} cx="50" cy="50" r={R0} fill="none" stroke={SIZE_TONE[p.size]} strokeWidth="16" strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-start} />;
+              start += len;
+              return el;
+            })}
+        </svg>
+        <div className="min-w-0 flex-1">
+          <p className="text-fg text-[13px]">
+            Total: <span className="font-semibold tabular-nums">{total}</span>
+          </p>
+          <ul className="mt-1.5 space-y-1 text-[13px]">
+            {parts.map((p) => (
+              <li key={p.size} className="flex items-center gap-2" data-share={p.size}>
+                <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: SIZE_TONE[p.size] }} />
+                <span className="text-fg-mid">{SIZE_NAME[p.size].replace(" firms", "")}</span>
+                <span className="text-fg ml-auto font-semibold tabular-nums">{pct(sum ? (p.value / sum) * 100 : 0)}</span>
+                <span className="text-fg-mid w-20 text-right tabular-nums">{p.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </figure>
   );
 }
 
-function MarketExhibit({ result }: { result: R }) {
-  const spend = metric(memberFeeBridge, result, "comparableBaseline");
-  const fee = metric(memberValueCapture, result, "vcpPercent");
+/** Network revenue by size and plan year, where the engine reports it (an optional output). */
+type RevenueBySize = Partial<Record<FirmSize, number[]>>;
+
+/**
+ * The member portfolio by firm size: the number of member firms (Firm-MSOs
+ * launched over five years) and, where the engine reports it, the Year 5
+ * revenue they bring. Both read from the result, nothing calculated here.
+ */
+export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: boolean }) {
+  const sizes = result.sizes;
+  if (!sizes) return null;
+  const counts = FIRM_SIZES.map((s) => ({ size: s, value: (sizes.launchesByYear?.[s] ?? []).reduce((t, n) => t + n, 0) })).filter((p) => p.value > 0);
+  const members = counts.reduce((t, p) => t + p.value, 0);
+  const revenue = (sizes as { revenueByYear?: RevenueBySize }).revenueByYear;
+  const y5 = revenue ? FIRM_SIZES.map((s) => ({ size: s, value: revenue[s]?.[4] ?? 0 })).filter((p) => p.value > 0) : [];
+  const y5Total = y5.reduce((t, p) => t + p.value, 0);
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {spend && <Figure label="Comparable spend today, weighted by the mix" text={spend.text} note="What a member firm spends a year on the work its Firm-MSO takes over" testId="comparable" />}
-      {fee && <Figure label="Value Capture Premium, Year 1" text={fee.text} note="The fee against that spend (analysis, not revenue)" testId="vcp" />}
+    <div>
+      <Title>The member portfolio by firm size</Title>
+      <p className="text-fg-mid mt-1 text-[13px] leading-snug">
+        {bySigning ? "Set by the signing plan in Enterprise Scale. " : ""}Each size runs on its own terms, so its share of members and its share of revenue differ.
+      </p>
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        {members > 0 && (
+          <Donut
+            title="Number of members by firm size"
+            note="Firm-MSOs launched over five years"
+            parts={counts.map((p) => ({ ...p, text: `${p.value} firm${p.value === 1 ? "" : "s"}` }))}
+            total={`${members} Firm-MSOs`}
+            testId="members"
+          />
+        )}
+        {y5.length > 0 && (
+          <Donut title="Revenue by firm size" note="Spaarke revenue, Year 5" parts={y5.map((p) => ({ ...p, text: formatUnit("usd", p.value) }))} total={formatUnit("usd", y5Total)} testId="revenue" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What a member firm spends today on the work its Firm-MSO takes over, the
+ * Firm-MSO fee for that work, and the difference (the Value Capture
+ * Premium), for each size, in Year 1. Read from each size's fee bridge.
+ */
+function MarketExhibit({ result, inputs }: { result: R; inputs: InvestorV5Inputs }) {
+  const rows = sizesOf(inputs)
+    .map((s) => ({ size: s, bridge: result.sizes?.bySize?.[s]?.bridge ?? (s === "medium" ? result.bridge : undefined), revenue: profileOf(inputs, s).firmRevenue }))
+    .filter((r): r is { size: FirmSize; bridge: NonNullable<R["bridge"]>; revenue: number } => Boolean(r.bridge));
+  if (!rows.length) return null;
+  return (
+    <div data-figure="spend">
+      <Title>What a member firm spends today, and what it pays with Spaarke</Title>
+      <p className="text-fg-mid mt-1 text-[13px] leading-snug">
+        <strong className="text-fg font-semibold">Spend today</strong> is what the firm already spends a year on the operations its Firm-MSO takes over: staff, technology and other costs.{" "}
+        <strong className="text-fg font-semibold">The difference</strong> is the Value Capture Premium: how much more, or less, the firm pays for a technology-led operation than it spends today. It is analysis of the member&apos;s cost, not Spaarke revenue.
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[30rem] border-collapse text-[14px]">
+          <caption className="sr-only">Spend today against the Firm-MSO fee, Year 1, by firm size</caption>
+          <thead>
+            <tr className="text-fg-mid border-line border-b text-left text-[12px]">
+              <th scope="col" className="py-2 pr-3 font-medium">Year 1</th>
+              <th scope="col" className="py-2 pr-3 text-right font-medium">Spend today</th>
+              <th scope="col" className="py-2 pr-3 text-right font-medium">Share of firm revenue</th>
+              <th scope="col" className="py-2 pr-3 text-right font-medium">Firm-MSO fee</th>
+              <th scope="col" className="py-2 text-right font-medium">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ size, bridge, revenue }) => (
+              <tr key={size} className="border-line border-b last:border-0" data-spend={size}>
+                <th scope="row" className="py-2 pr-3 text-left font-medium">{SIZE_ONE[size]}</th>
+                <td className="py-2 pr-3 text-right tabular-nums">{formatUnit("usd", bridge.comparableBaseline)}</td>
+                <td className="text-fg-mid py-2 pr-3 text-right tabular-nums">{revenue > 0 ? pct((bridge.comparableBaseline / revenue) * 100) : "n/a"}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{formatUnit("usd", bridge.total)}</td>
+                <td className="py-2 text-right font-semibold tabular-nums">
+                  {bridge.vcpPercent === null ? "n/a" : `${bridge.vcpPercent > 0 ? "+" : ""}${pct(bridge.vcpPercent)}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -309,10 +421,10 @@ function SustainabilityExhibit({ result }: { result: R }) {
 }
 
 /** The stage's principal exhibit, from the draft's run. */
-export function StageExhibit({ stage, result }: { stage: JourneyStageId; result: R }) {
+export function StageExhibit({ stage, result, inputs }: { stage: JourneyStageId; result: R; inputs: InvestorV5Inputs }) {
   switch (stage) {
     case "market":
-      return <MarketExhibit result={result} />;
+      return <MarketExhibit result={result} inputs={inputs} />;
     case "member":
       return <MemberExhibit result={result} />;
     case "service":

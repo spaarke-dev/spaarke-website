@@ -28,6 +28,7 @@ import {
 import { InvestorResults, type InvestorReference } from "./Results";
 import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
+import { BuilderPage } from "../builder/BuilderPage";
 import { ScenarioBuilder } from "../builder/ScenarioBuilder";
 import { builderStorageKey, hasSavedBuilder } from "../builder/builder-state";
 import { saveNamedScenario } from "../builder/save-scenario";
@@ -308,6 +309,7 @@ export function InvestorLab(props: InvestorLabProps) {
   return (
     <div ref={lab} data-tone="light" className="bg-bg text-fg scroll-mt-24 rounded-3xl p-4 md:p-6">
       {guided && v5 ? (
+        <BuilderPage onBack={endGuide}>
         <ScenarioBuilder
           baseline={props.baseline as InvestorV5Inputs}
           presets={props.presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined}
@@ -331,6 +333,7 @@ export function InvestorLab(props: InvestorLabProps) {
           generating={printAnalysis?.busy}
           onClose={endGuide}
         />
+        </BuilderPage>
       ) : guided ? (
         <Walkthrough
           baseline={baseline}
