@@ -6,6 +6,7 @@ import { isMarketConfigured } from "@/lib/market/tables";
 import { getMaterial, MATERIAL_INFO, MATERIAL_NAMES } from "@/lib/market/investor-material";
 import { fileInfo, formatSize, type FileInfo } from "@/lib/market/investor-files";
 import { MaterialEditor } from "@/components/admin/MaterialEditor";
+import { CampaignPicker } from "@/components/admin/CampaignPicker";
 import { SectionNav } from "@/components/admin/SectionNav";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { formatDay, formatWhen } from "@/components/admin/format";
@@ -77,20 +78,8 @@ export default async function InvestorMaterialPage({ searchParams }: { searchPar
           . Save keeps a draft; investors see a text only once it is approved, from the next page load. Each save keeps the
           previous version for one undo.
         </p>
-        {raise.length > 1 ? (
-          <nav aria-label="Raise campaigns" className="mt-3 flex flex-wrap gap-3 text-sm">
-            {raise.map((c) => (
-              <Link
-                key={c.slug}
-                href={`/admin/investor-material?campaign=${c.slug}`}
-                aria-current={c.slug === campaign.slug ? "page" : undefined}
-                className={c.slug === campaign.slug ? "font-semibold underline" : "hover:underline"}
-              >
-                {c.name}
-              </Link>
-            ))}
-          </nav>
-        ) : null}
+        {/* Shown even with one campaign, so it is always clear which campaign's texts are open. */}
+        <CampaignPicker campaigns={raise.map((c) => ({ slug: c.slug, name: c.name }))} current={campaign.slug} basePath="/admin/investor-material" />
       </div>
 
       {/* A left pane of links to each box, held in view while the boxes scroll (owner request, 2026-12-14). */}
