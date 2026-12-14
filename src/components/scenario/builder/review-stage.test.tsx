@@ -16,96 +16,75 @@ function render(inputs: InvestorV5Inputs, extra: Partial<ReviewStageProps> = {})
   return renderToStaticMarkup(
     <ReviewStage
       inputs={inputs}
+      start={syntheticV5}
       run={runReport(inputs)}
-      baseline={syntheticV5}
       published={syntheticV5}
       scenarioLabel="Synthetic scenario"
       audience="investor"
       onRevise={noop}
       onViewAnalysis={noop}
       onGenerate={noop}
+      onSave={async () => null}
       {...extra}
     />,
   );
 }
 
-/** The opening tag of the button with this data-action. */
 const button = (html: string, action: string) => html.match(new RegExp(`<button[^>]*data-action="${action}"[^>]*>`))?.[0];
 
-test("shows the header, KPIs, capital assessment, readiness and both actions", () => {
+test("shows the headline metrics, key assumptions, the financial result, readiness and the three actions", () => {
   const html = render(syntheticV5);
-  assert.ok(html.includes("07 / Your Investment Analysis"));
-  assert.ok(html.includes("What do your assumptions add up to?"));
   const run = runReport(syntheticV5);
   assert.ok(run.result);
-  for (const m of readExhibit(summaryKpis, run.result).metrics) {
-    assert.ok(html.includes(esc(m.label)), `KPI label ${m.id}`);
-    assert.ok(html.includes(esc(m.text)), `KPI value ${m.id}`);
-  }
+  for (const m of readExhibit(summaryKpis, run.result).metrics) assert.ok(html.includes(esc(m.text)), `KPI value ${m.id}`);
   assert.ok(html.includes(esc(capitalAssessment(run.result).headline)));
-  assert.ok(html.includes("Minimum cash balance"));
-  assert.ok(html.includes("Synthetic scenario"));
-  // Readiness: every investor report, R6 not yet available.
+  assert.match(html, /Your key assumptions/);
+  assert.match(html, /data-assumption="improvement"/);
   for (const r of INVESTOR_REPORTS.filter((x) => x.reportId !== "summary")) assert.match(html, new RegExp(`data-report="${r.reportId}"`), r.reportId);
   assert.match(html, /data-report="investment-value" data-status="unavailable"/);
-  assert.ok(html.includes("Not yet available"));
-  assert.match(html, /data-report="capital-requirements" data-status="ready"/);
-  // Actions, enabled.
-  const view = button(html, "view-analysis")!;
-  const gen = button(html, "generate")!;
-  assert.ok(view && gen);
-  assert.ok(html.includes("View Financial Analysis") && html.includes("Generate Financial Presentation"));
-  assert.ok(!/ disabled=""/.test(view) && !/ disabled=""/.test(gen));
-  assert.ok(html.includes("Same as the published scenario."));
+  for (const a of ["view-analysis", "generate", "save"]) {
+    const b = button(html, a);
+    assert.ok(b, a);
+    assert.ok(!/ disabled=""/.test(b!), a);
+  }
+  assert.ok(html.includes("Every assumption matches the published case."));
+  assert.match(html, /data-outcome-compare=""/);
 });
 
 test("staff see R6 as terms required", () => {
-  const html = render(syntheticV5, { audience: "staff" });
-  assert.match(html, /data-report="investment-value" data-status="terms-required"/);
+  assert.match(render(syntheticV5, { audience: "staff" }), /data-report="investment-value" data-status="terms-required"/);
 });
 
-test("a changed input appears in the differences with a Revise control", () => {
+test("a changed input appears in the comparison with the published case", () => {
   const html = render({ ...syntheticV5, priceAdjustment: 12 });
-  assert.match(html, /data-difference="priceAdjustment"/);
   const row = html.slice(html.indexOf('data-difference="priceAdjustment"'));
-  const end = row.indexOf("</tr>");
-  const cells = row.slice(0, end);
+  const cells = row.slice(0, row.indexOf("</tr>"));
   assert.ok(cells.includes("8%") && cells.includes("12%"), "published and your value with units");
-  assert.match(cells, /<button[^>]*>Revise<\/button>/);
-  assert.ok(!html.includes("Same as the published scenario."));
+  assert.match(html, /1 assumption differs from the published case/);
+  assert.match(html, /Change to the price position:<\/span> <span[^>]*>\+4 points/);
 });
 
-test("counts own changes separately when the baseline differs from the published set", () => {
-  const baseline = { ...syntheticV5, priceAdjustment: 12 };
-  const html = render({ ...baseline, costPersonnel: 1600 }, { baseline });
-  assert.ok(html.includes("2 assumptions differ from the published scenario."));
-  assert.ok(html.includes("1 is your own change"));
-});
-
-test("an invalid input shows the error and disables both actions", () => {
+test("an invalid input shows the error and disables every action", () => {
   const inputs = { ...syntheticV5, mixSmall: 50 };
   const run = runReport(inputs);
   assert.ok(run.error);
   const html = render(inputs);
   assert.ok(html.includes("These assumptions cannot be calculated"));
   assert.ok(html.includes(esc(run.error!)));
-  assert.match(button(html, "view-analysis")!, / disabled=""/);
-  assert.match(button(html, "generate")!, / disabled=""/);
-  assert.ok(!html.includes(`data-exhibit="${summaryKpis.exhibitId}"`), "no outcome exhibits");
-  assert.match(html, /data-status="invalid"/);
-  assert.ok(html.includes('aria-label="Revise Small firms in the mix"'));
+  for (const a of ["view-analysis", "generate", "save"]) assert.match(button(html, a)!, / disabled=""/, a);
+  assert.ok(!html.includes(`data-exhibit="${summaryKpis.exhibitId}"`), "no outcomes");
 });
 
-test("a cash breach shows a risk warning and keeps the actions enabled", () => {
+test("a cash breach is the financial result, said once, never a blocked action", () => {
   const html = render({ ...syntheticV5, fundingMode: 0, seedAmount: 50 });
-  assert.match(html, /data-warning="funding" data-severity="risk"/);
+  assert.match(html, /data-assessment="(additional-funding|not-sustainable)"/);
+  assert.doesNotMatch(html, /data-warning="funding"/);
   assert.ok(!/ disabled=""/.test(button(html, "view-analysis")!));
-  assert.ok(!/ disabled=""/.test(button(html, "generate")!));
 });
 
-test("Preparing while generating", () => {
-  const html = render(syntheticV5, { generating: true });
+test("Preparing while generating; no Save Scenario without a host", () => {
+  const html = render(syntheticV5, { generating: true, onSave: undefined });
   assert.ok(html.includes("Preparing…"));
   assert.match(button(html, "generate")!, / disabled=""/);
-  assert.ok(!/ disabled=""/.test(button(html, "view-analysis")!));
+  assert.equal(button(html, "save"), undefined);
 });

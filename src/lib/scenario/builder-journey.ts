@@ -1,0 +1,292 @@
+/**
+ * The Scenario Builder as a guided pitch (design addendum v02, 2026-12-14,
+ * "Make the Builder an interactive pitch"): six stages and about ten value
+ * levers, each mapped to engine inputs by an explicit, deterministic rule.
+ *
+ * The Builder is a selective configuration surface over the one engine, not
+ * a second model: a lever only writes catalog inputs, every input it does not
+ * write keeps the value of the starting case, and every figure comes from the
+ * engine run and the report library's exhibits. Where no defensible mapping
+ * exists the lever is the engine input itself. The detailed assumptions stay
+ * in the reports' Assumptions views and the Business Planning Lab.
+ *
+ * No React, no storage, no figures.
+ */
+import { builderWarnings, type BuilderInputs, type BuilderWarning } from "./builder";
+import { MIX_KEYS, SIGN_KEYS, type InvestorV5Key } from "./commercial/types";
+import type { InvestorV5Outputs } from "./investor-v5";
+
+// ----- Stages -----
+
+export type JourneyStageId = "market" | "member" | "service" | "scale" | "sustainability" | "case";
+
+export type JourneyStage = {
+  id: JourneyStageId;
+  /** 1 to 6. Stages 1 to 5 keep the catalog's Builder stage numbers, so warnings and inputs map one to one. */
+  number: number;
+  title: string;
+  /** The business question, as the stage's heading. */
+  question: string;
+  /** A short strategic explanation under the heading. */
+  lead: string;
+};
+
+export const JOURNEY: readonly JourneyStage[] = [
+  {
+    id: "market",
+    number: 1,
+    title: "The Market",
+    question: "A market with different needs. One operating model.",
+    lead: "Spaarke serves legal organizations that need to become technology-led but lack the infrastructure, expertise or investment capacity to transform on their own. Managed Legal Operations gives them enterprise capabilities without building those capabilities alone.",
+  },
+  {
+    id: "member",
+    number: 2,
+    title: "Member Value",
+    question: "Why will firms invest in becoming technology-led?",
+    lead: "Becoming technology-led takes more than software. Spaarke delivers technology, legal engineering and operating infrastructure through Managed Operating Capacity, without the upfront investment of building those capabilities alone.",
+  },
+  {
+    id: "service",
+    number: 3,
+    title: "Service Economics",
+    question: "How does technology change delivery economics?",
+    lead: "Traditional managed services grow largely by adding people. Spaarke combines people, technology and engineered workflows. Productivity lowers delivery cost only once the service is ready and legacy cost is actually removed, so margins expand while members gain capacity and better tools.",
+  },
+  {
+    id: "scale",
+    number: 4,
+    title: "Enterprise Scale",
+    question: "How large could the network become?",
+    lead: "Each Firm-MSO is a dedicated operating entity. Spaarke shares technology, legal engineering and operating expertise across the network, which creates leverage within each entity and across the enterprise.",
+  },
+  {
+    id: "sustainability",
+    number: 5,
+    title: "Financial Sustainability",
+    question: "Can the seed fund the business through sustainability?",
+    lead: "Initial capital funds the technology foundation, the operating infrastructure and the member network. The objective is recurring operating contribution that supports operations and growth, rather than dependence on successive funding rounds.",
+  },
+  {
+    id: "case",
+    number: 6,
+    title: "Your Investment Case",
+    question: "Your perspective on the Spaarke opportunity.",
+    lead: "The commercial and financial outcomes of your assumptions, how they compare with the starting case, and the conditions the plan depends on.",
+  },
+];
+
+export const JOURNEY_REVIEW = JOURNEY.length;
+
+// ----- Levers -----
+
+type Values = Partial<Record<InvestorV5Key, number>>;
+
+export type LeverId = "mix" | "premium" | "dividend" | "improvement" | "readiness" | "network" | "capacity" | "funding" | "seed" | "liquidity";
+
+export type LeverChoice = { value: number; label: string };
+
+/**
+ * One value lever. `read` gives its value for the draft against the starting
+ * case (`start`, the selections' values); `write` gives the inputs it sets.
+ * Both are pure, and `write(read(x))` changes nothing.
+ */
+export type Lever = {
+  id: LeverId;
+  stage: number;
+  label: string;
+  /** One line under the control: what it means, in business terms. */
+  help: string;
+  control: "percent" | "points" | "currency" | "months" | "count" | "choice";
+  /** The engine inputs it writes. */
+  keys: readonly InvestorV5Key[];
+  choices?: LeverChoice[];
+  /** Whether it applies to the draft (e.g. the seed only with a fixed seed). */
+  applies: (inputs: Values) => boolean;
+  read: (inputs: Values, start: Values) => number;
+  write: (value: number, inputs: Values, start: Values) => Values;
+};
+
+const num = (v: number | undefined) => (typeof v === "number" ? v : NaN);
+const sum = (inputs: Values, keys: readonly InvestorV5Key[]) => keys.reduce((t, k) => t + num(inputs[k]), 0);
+const direct = (key: InvestorV5Key) => ({
+  keys: [key] as const,
+  read: (inputs: Values) => num(inputs[key]),
+  write: (value: number) => ({ [key]: value }) as Values,
+});
+
+export const TIER_KEYS: readonly InvestorV5Key[] = [...SIGN_KEYS.small, ...SIGN_KEYS.medium, ...SIGN_KEYS.large];
+export const LAUNCH_KEYS: readonly InvestorV5Key[] = ["launches1", "launches2", "launches3", "launches4", "launches5"];
+
+/** The schedule the network lever scales: the signings by size under driver 3, else the launch plan (driver 0 or 2). */
+export function networkKeys(inputs: Values): readonly InvestorV5Key[] | null {
+  const d = inputs.launchDriver;
+  if (d === 3) return TIER_KEYS;
+  if (d === 0 || d === 2) return LAUNCH_KEYS;
+  return null;
+}
+
+/**
+ * The network lever's rule: whole Firm-MSOs, total `target`, in the shape of
+ * `shape` (the starting case's schedule, so repeated changes never drift).
+ * Each cell gets its exact share rounded down; the units left go to the cells
+ * with the largest remainders, earlier cells first. A shape with no launches
+ * spreads the target evenly the same way.
+ */
+export function scaleSchedule(shape: readonly number[], target: number): number[] {
+  const n = Math.max(0, Math.round(target));
+  const base = shape.map((x) => (Number.isFinite(x) && x > 0 ? x : 0));
+  const total = base.reduce((a, b) => a + b, 0);
+  const weights = total > 0 ? base : base.map(() => 1);
+  const wTotal = weights.reduce((a, b) => a + b, 0);
+  const exact = weights.map((w) => (wTotal > 0 ? (n * w) / wTotal : 0));
+  const out = exact.map(Math.floor);
+  let left = n - out.reduce((a, b) => a + b, 0);
+  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+const FUNDING_CHOICES: LeverChoice[] = [
+  { value: 0, label: "Fixed seed" },
+  { value: 1, label: "Sized to the cash need" },
+];
+const CAPACITY_CHOICES: LeverChoice[] = [
+  { value: 0, label: "Base budget" },
+  { value: 1, label: "Grows in steps" },
+];
+
+export const LEVERS: readonly Lever[] = [
+  {
+    id: "mix",
+    stage: 1,
+    label: "Target member portfolio",
+    help: "The share of Firm-MSOs serving small, medium and large firms. Each size runs on its own terms.",
+    control: "percent",
+    keys: MIX_KEYS,
+    // Under signings by size the mix is the result of the signings (set in Enterprise Scale), never an input.
+    applies: (inputs) => inputs.launchDriver !== 3,
+    read: (inputs) => num(inputs.mixMedium),
+    write: () => ({}),
+  },
+  {
+    id: "premium",
+    stage: 2,
+    label: "Change to the price position",
+    help: "Percentage points above or below the starting case, applied to every firm size's price against its comparable spend today.",
+    control: "points",
+    keys: ["priceAdjustment", "targetVcp"],
+    applies: () => true,
+    // Medium firms price against today's spend (priceAdjustment); catalog quotes (Small and Large) price from the target VCP. One shift moves both.
+    read: (inputs, start) => num(inputs.priceAdjustment) - num(start.priceAdjustment),
+    write: (value, _inputs, start) => ({ priceAdjustment: num(start.priceAdjustment) + value, targetVcp: num(start.targetVcp) + value }),
+  },
+  {
+    id: "dividend",
+    stage: 2,
+    label: "Equivalent internal investment",
+    help: "What a member would otherwise invest each year to build the capability itself: the Capability Dividend, analysis rather than Spaarke revenue.",
+    control: "currency",
+    applies: () => true,
+    ...direct("avoidedInvestment"),
+  },
+  {
+    id: "improvement",
+    stage: 3,
+    label: "Annual realized cost improvement",
+    help: "How much delivery cost falls each year once productivity savings are realized.",
+    control: "percent",
+    applies: () => true,
+    ...direct("costDecline"),
+  },
+  {
+    id: "readiness",
+    stage: 3,
+    label: "Months before savings start",
+    help: "Savings count only after the service is ready; legacy cost retires on its own timing.",
+    control: "months",
+    applies: () => true,
+    ...direct("readinessLag"),
+  },
+  {
+    id: "network",
+    stage: 4,
+    label: "Five-year network target",
+    help: "Firm-MSOs signed over five years. The year-by-year and size-by-size shape of the starting case is kept.",
+    control: "count",
+    keys: [...TIER_KEYS, ...LAUNCH_KEYS],
+    applies: (inputs) => networkKeys(inputs) !== null,
+    read: (inputs) => {
+      const keys = networkKeys(inputs);
+      return keys ? sum(inputs, keys) : NaN;
+    },
+    write: (value, inputs, start) => {
+      const keys = networkKeys(inputs);
+      if (!keys) return {};
+      const shape = keys.map((k) => num(start[k]));
+      const out = scaleSchedule(shape.some((x) => x > 0) ? shape : keys.map((k) => num(inputs[k])), value);
+      return Object.fromEntries(keys.map((k, i) => [k, out[i]])) as Values;
+    },
+  },
+  {
+    id: "capacity",
+    stage: 4,
+    label: "Central capacity",
+    help: "Whether the central team grows in steps as the network grows, or stays on its base budget.",
+    control: "choice",
+    choices: CAPACITY_CHOICES,
+    applies: () => true,
+    ...direct("capacityMode"),
+  },
+  {
+    id: "funding",
+    stage: 5,
+    label: "Initial capitalization",
+    help: "A fixed seed, or a raise sized to the early cash need.",
+    control: "choice",
+    choices: FUNDING_CHOICES,
+    applies: () => true,
+    ...direct("fundingMode"),
+  },
+  {
+    id: "seed",
+    stage: 5,
+    label: "Seed amount",
+    help: "The capital raised at the start of the plan.",
+    control: "currency",
+    applies: (inputs) => inputs.fundingMode === 0,
+    ...direct("seedAmount"),
+  },
+  {
+    id: "liquidity",
+    stage: 5,
+    label: "Minimum liquidity reserve",
+    help: "The cash balance the business keeps at all times.",
+    control: "currency",
+    applies: () => true,
+    ...direct("minimumLiquidity"),
+  },
+];
+
+export const leversOf = (stage: number, inputs: Values): Lever[] => LEVERS.filter((l) => l.stage === stage && l.applies(inputs));
+
+/** Every engine input a stage's levers write, applicable or not (Reset this stage). */
+export const stageLeverKeys = (stage: number): InvestorV5Key[] => [...new Set(LEVERS.filter((l) => l.stage === stage).flatMap((l) => l.keys))];
+
+// ----- Execution conditions -----
+
+/**
+ * The material execution conditions for the active method (addendum v02,
+ * Feasibility): member acquisition, launch and activation, central capacity,
+ * service delivery, and capital and liquidity. Warnings that only compare an
+ * inactive method are left out: the Year 5 revenue target is a comparison
+ * unless it drives the launches. Nothing is repaired: these never block.
+ */
+export function executionConditions(inputs: BuilderInputs, result: InvestorV5Outputs): BuilderWarning[] {
+  const targetDrives = inputs.launchDriver === 2;
+  return builderWarnings(inputs, result).filter((w) => (w.id === "target-gap" ? false : w.id === "target-funnel" ? targetDrives : true));
+}

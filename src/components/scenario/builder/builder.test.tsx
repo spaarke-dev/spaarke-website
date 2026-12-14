@@ -2,15 +2,17 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
-import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { INVESTOR_V5_KEYS, SIGN_KEYS, V5_0505_KEYS, type InvestorV5Inputs, type InvestorV5Numbers } from "@/lib/scenario/commercial/types";
 import type { AxisSet } from "@/lib/scenario/axis-options";
-import { BUILDER_STAGES } from "@/lib/scenario/builder";
-import { CATALOG, keysOfAxis } from "@/lib/scenario/catalog";
+import { catalogEntry, keysOfAxis } from "@/lib/scenario/catalog";
+import { executionConditions, JOURNEY, LAUNCH_KEYS, LEVERS, leversOf, scaleSchedule, TIER_KEYS } from "@/lib/scenario/builder-journey";
+import { builderWarnings } from "@/lib/scenario/builder";
+import { runReport } from "../investor/report-run";
 import { axisChoices } from "../investor/shell-state";
+import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
-import { builderReducer, openBuilder, parseSaved, stageKeys, toSaved } from "./builder-state";
-import { currencyUnit, formatEntry, parseEntry } from "./BuilderControl";
+import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
 const set: AxisSet = {
@@ -22,7 +24,26 @@ const set: AxisSet = {
   ],
 };
 const selection = { profile: "medium", scenario: "standard", investment: null };
-const entry = (id: string) => CATALOG.find((e) => e.id === id)!;
+
+/** Invented Small and Large terms and a schedule by size (not Spaarke's figures), as the 05.05 tests use. */
+const zeroSign = Object.fromEntries(V5_0505_KEYS.filter((k) => k.startsWith("sign") && !k.startsWith("signQ")).map((k) => [k, 0]));
+const SMALL: Partial<InvestorV5Numbers> = { comparableBaseline: 1800, costPersonnel: 900, costTechnology: 200, costOther: 150 };
+const LARGE: Partial<InvestorV5Numbers> = { comparableBaseline: 4600, costPersonnel: 2400, costTechnology: 500, costOther: 380 };
+const TIERS: InvestorV5Inputs = {
+  ...syntheticV5,
+  ...zeroSign,
+  launchDriver: 3,
+  launchDelay: 0,
+  firmSizes: { small: SMALL, large: LARGE },
+  signSmall1: 2,
+  signMedium1: 1,
+  signSmall2: 4,
+  signMedium2: 3,
+  signLarge2: 1,
+  signSmall3: 5,
+  signMedium3: 7,
+  signLarge3: 3,
+};
 
 function render(stage: number, current: InvestorV5Inputs = syntheticV5, extra: Partial<ScenarioBuilderProps> = {}) {
   return renderToStaticMarkup(
@@ -38,159 +59,163 @@ function render(stage: number, current: InvestorV5Inputs = syntheticV5, extra: P
   );
 }
 
-/** The Continue button's markup. */
 const continueButton = (html: string) => /<button[^>]*data-builder-continue=""[^>]*>/.exec(html)?.[0] ?? "";
-const hasInput = (html: string, key: string) => new RegExp(`id="[^"]*-in-${key}"`).test(html);
+const values = (x: InvestorV5Inputs) => x as unknown as Record<string, number>;
 
-test("the rail lists the seven named stages, the current one with aria-current", () => {
+// ----- The journey and its levers -----
+
+test("six stages, the investment economics stage out of the journey", () => {
+  assert.deepEqual(
+    JOURNEY.map((s) => s.title),
+    ["The Market", "Member Value", "Service Economics", "Enterprise Scale", "Financial Sustainability", "Your Investment Case"],
+  );
+  assert.equal(REVIEW_STAGE, 6);
+});
+
+test("about ten value levers, at most three a stage, each writing real catalog inputs", () => {
+  assert.equal(LEVERS.length, 10);
+  for (let s = 1; s <= 5; s++) assert.ok(LEVERS.filter((l) => l.stage === s).length <= 3, `stage ${s}`);
+  for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
+});
+
+test("a lever written with its own value changes nothing: an untouched Builder is the starting case", () => {
+  for (const x of [syntheticV5, syntheticV5Mix, TIERS]) {
+    const v = values(x);
+    for (const l of LEVERS.filter((y) => y.applies(v) && y.id !== "mix")) {
+      const patch = l.write(l.read(v, v), v, v);
+      for (const [k, n] of Object.entries(patch)) assert.equal(n, v[k], `${l.id}: ${k}`);
+    }
+  }
+  // Opened and handed back unchanged, the draft is the lab's scenario exactly.
+  const out = generate(openBuilder(TIERS, selection).draft);
+  for (const k of INVESTOR_V5_KEYS) assert.equal(values(out.inputs as unknown as InvestorV5Inputs)[k], values(TIERS)[k], k);
+});
+
+test("scaleSchedule: whole Firm-MSOs, the target exactly, the starting shape kept, deterministic", () => {
+  assert.deepEqual(scaleSchedule([1, 2, 3, 4, 5], 30), [2, 4, 6, 8, 10]);
+  const out = scaleSchedule([1, 1, 1], 4);
+  assert.deepEqual(out, [2, 1, 1], "the earliest cell takes a tie");
+  assert.equal(scaleSchedule([3, 0, 7], 23).reduce((a, b) => a + b, 0), 23);
+  assert.equal(scaleSchedule([3, 0, 7], 23)[1], 0, "an empty cell stays empty");
+  assert.deepEqual(scaleSchedule([0, 0], 3), [2, 1], "no shape: spread evenly");
+  assert.deepEqual(scaleSchedule([2, 5], 0), [0, 0]);
+});
+
+test("the network lever scales the signings by size under driver 3, and the launch plan otherwise", () => {
+  const network = LEVERS.find((l) => l.id === "network")!;
+  const v = values(TIERS);
+  assert.equal(network.read(v, v), 26);
+  const patch = network.write(52, v, v);
+  assert.deepEqual(Object.keys(patch).sort(), [...TIER_KEYS].sort());
+  for (const k of TIER_KEYS) assert.equal(patch[k as keyof typeof patch], 2 * v[k], k);
+  const plan = values({ ...syntheticV5, launchDriver: 0 });
+  const p2 = network.write(network.read(plan, plan) + 5, plan, plan);
+  assert.deepEqual(Object.keys(p2), [...LAUNCH_KEYS]);
+  assert.equal(Object.values(p2).reduce((a, b) => a + (b as number), 0), network.read(plan, plan) + 5);
+  assert.equal(network.applies(values({ ...syntheticV5, launchDriver: 1 })), false, "the funnel sets its own launches");
+});
+
+test("the price position lever shifts every size's price by the same points from the starting case", () => {
+  const premium = LEVERS.find((l) => l.id === "premium")!;
+  const v = values(syntheticV5);
+  const patch = premium.write(2, v, v);
+  assert.equal(patch.priceAdjustment, v.priceAdjustment + 2);
+  assert.equal(patch.targetVcp, v.targetVcp + 2);
+  assert.equal(premium.read({ ...v, ...patch }, v), 2);
+});
+
+test("the portfolio mix is a lever except under signings by size, where it is their result", () => {
+  assert.ok(leversOf(1, values(syntheticV5Mix)).some((l) => l.id === "mix"));
+  assert.ok(!leversOf(1, values(TIERS)).some((l) => l.id === "mix"));
+});
+
+test("execution conditions leave out the inactive revenue target comparison", () => {
+  const inputs = { ...syntheticV5, launchDriver: 0, revenueTarget5: 10_000_000 };
+  const run = runReport(inputs);
+  assert.ok(run.result);
+  assert.ok(builderWarnings(inputs, run.result).some((w) => w.id === "target-gap"), "the comparison exists");
+  assert.ok(!executionConditions(inputs, run.result).some((w) => w.id === "target-gap" || w.id === "target-funnel"));
+});
+
+// ----- The surface -----
+
+test("the compact navigation names the six stages, the current one with aria-current", () => {
   const html = render(3);
-  for (const s of BUILDER_STAGES) assert.ok(html.includes(s.title.replace("&", "&amp;")), s.title);
+  for (const s of JOURNEY) assert.ok(html.includes(s.title), s.title);
   const current = html.match(/<button[^>]*aria-current="step"[^>]*>[\s\S]*?<\/button>/g) ?? [];
   assert.equal(current.length, 1);
   assert.match(current[0], /Service Economics/);
-  assert.match(html, /Stage 3 of 7/);
   assert.match(html, /aria-label="Scenario Builder stages"/);
 });
 
-test("each stage from 1 to 6 shows its header, Understand, Configure and the impact", () => {
-  for (const s of BUILDER_STAGES.filter((x) => x.number <= 6)) {
-    const html = render(s.number);
-    assert.match(html, new RegExp(`0${s.number} / `), s.id);
-    assert.match(html, new RegExp(`<h2[^>]*>${s.question.replace(/[?]/g, "\\?").replace(/,/g, ",")}</h2>`), s.id);
-    assert.match(html, />Understand</, s.id);
-    assert.match(html, />Configure</, s.id);
-    assert.match(html, />See the impact</, s.id);
-    // The decision and material inputs a stage asks are on it (stage 1's mix sits in its own fieldset).
-    for (const e of CATALOG.filter((x) => x.builder.stage === s.number && x.builder.tier !== "detailed" && !x.builder.visibleWhen && !x.id.startsWith("mix")))
-      assert.ok(hasInput(html, e.id), `${s.id}: ${e.id}`);
+test("each stage is one surface: its question, its levers and its exhibit, without the old pane, headings or metadata", () => {
+  for (const s of JOURNEY.filter((x) => x.number <= 5)) {
+    const html = render(s.number, syntheticV5Mix);
+    assert.ok(html.includes(s.question.replace(/'/g, "&#x27;")), s.id);
+    for (const l of leversOf(s.number, values(syntheticV5Mix))) assert.match(html, new RegExp(`data-lever="${l.id}"`), `${s.id}: ${l.id}`);
+    for (const gone of [">See the impact<", ">Understand<", ">Configure<", ">Explore further<", "Scenario summary", "data-exhibit-identity", "Renderer v", "Skip this stage"])
+      assert.ok(!html.includes(gone), `${s.id}: ${gone}`);
   }
 });
 
-test("the summary strip shows once: Year 5 revenue, Year 5 EBITDA and minimum cash", () => {
-  const html = render(2);
-  assert.equal(html.match(/aria-label="Scenario summary"/g)?.length, 1);
-  for (const label of ["Year 5 revenue", "Year 5 EBITDA", "Minimum cash"]) assert.ok(html.includes(label), label);
+test("stage 1 shows the profiles, the starting case and the mix that must add up to 100", () => {
+  const html = render(1, syntheticV5Mix);
+  assert.match(html, /Starting case/);
+  assert.match(html, /data-profile="small"/);
+  assert.match(html, /data-profile="large"/);
+  assert.match(html, /Small, %/);
+  const bad = render(1, { ...syntheticV5Mix, mixSmall: 60, mixMedium: 30, mixLarge: 5 });
+  assert.match(bad, /The three shares must add up to 100%; they add up to 95%\./);
+  assert.match(continueButton(bad), /disabled=""/);
+  const tiers = render(1, TIERS);
+  assert.doesNotMatch(tiers, /Small, %/);
+  assert.match(tiers, /set by the signing plan in Enterprise Scale/);
 });
 
-test("detailed assumptions sit under Explore further, one collapsed details per group", () => {
-  const html = render(2);
-  assert.match(html, />Explore further</);
-  assert.match(html, /<details[^>]*><summary[^>]*>Alternatives to Spaarke<\/summary>/);
-  assert.doesNotMatch(html, /<details[^>]* open/);
-});
-
-test("visibility follows the draft: the launch schedule or the revenue target driver, the seed only with a fixed seed", () => {
-  const plan = render(4, { ...syntheticV5, launchDriver: 0 });
-  assert.ok(hasInput(plan, "launches1") && hasInput(plan, "launches5"), "schedule with the launch plan");
-  assert.match(plan, /Year 5<\/th>/, "the schedule is one annual table");
-  const funnel = render(4, { ...syntheticV5, launchDriver: 1 });
-  assert.ok(!hasInput(funnel, "launches1"), "no schedule when the funnel sets the launches");
-  assert.ok(hasInput(funnel, "revenueTarget5"), "the revenue target is always asked");
-  assert.ok(hasInput(render(5, { ...syntheticV5, fundingMode: 0 }), "seedAmount"));
-  assert.ok(!hasInput(render(5, { ...syntheticV5, fundingMode: 1 }), "seedAmount"), "no seed amount with the auto-sized raise");
-  assert.ok(!hasInput(render(2, { ...syntheticV5, pricingBasis: 0 }), "baseFee"), "no catalog base fee when priced against today's spend");
-});
-
-test("choices show their labels and descriptions, never numeric codes", () => {
+test("choices are buttons with labels, never numeric codes; the seed only with a fixed seed", () => {
   const html = render(5, { ...syntheticV5, fundingMode: 0 });
-  assert.match(html, /Fixed seed/);
-  assert.match(html, /Auto-sized 24-month raise/);
-  assert.match(html, /type="radio"/);
-  assert.doesNotMatch(html, /0 fixed seed, 1 auto-sized raise/);
-  const growth = render(4);
-  assert.match(growth, /Acquisition funnel/);
-  assert.doesNotMatch(growth, /0 launch plan, 1 funnel/);
+  assert.match(html, /aria-pressed="true"[^>]*>Fixed seed/);
+  assert.match(html, /data-lever="seed"/);
+  assert.doesNotMatch(render(5, { ...syntheticV5, fundingMode: 1 }), /data-lever="seed"/);
 });
 
-test("inputs carry their scope badge, the preset value and a reset only once changed", () => {
-  const html = render(3);
-  assert.match(html, /This firm profile/);
-  assert.match(html, /Preset: \$/);
-  assert.doesNotMatch(html, /Reset Delivery personnel/i);
-  const changed = render(3, { ...syntheticV5, costPersonnel: syntheticV5.costPersonnel + 10 }, { baseline: syntheticV5 });
-  // The preset comes from the selections, so the changed working copy shows a reset for that input.
-  assert.match(changed, /aria-label="Reset [^"]*personnel[^"]* to the preset"/i);
-  assert.match(render(4), /Spaarke enterprise/);
-  assert.match(render(4), /Member portfolio/);
-});
-
-test("currency is entered in its unit and formatted; stored values are unchanged", () => {
-  assert.equal(currencyUnit(entry("costPersonnel")), "$K");
-  assert.equal(formatEntry(entry("costPersonnel"), 1250), "$1,250K");
-  assert.equal(formatEntry(entry("fundingMode"), 0), "Fixed seed");
-  assert.equal(formatEntry(entry("readinessLag"), 6), "6 months");
-  assert.equal(parseEntry("$1,250K"), 1250);
-  assert.ok(Number.isNaN(parseEntry("")));
-  const html = render(3, { ...syntheticV5, costPersonnel: 1250 });
-  assert.match(html, /value="1,250"/);
-  assert.match(html, /K \(thousands\)/);
-});
-
-test("stage 1 offers the starting point and, with firm size terms, the custom mix that must add up to 100", () => {
-  const html = render(1);
-  assert.match(html, /Starting point/);
-  assert.match(html, /Firm mix/);
-  assert.match(html, /Business scenario/);
-  const mix = render(1, { ...syntheticV5Mix, mixSmall: 60, mixMedium: 30, mixLarge: 5 });
-  assert.match(mix, /Small firms, %/);
-  assert.match(mix, /The three shares must add up to 100%; they add up to 95%\./);
-  assert.match(continueButton(mix), /disabled=""/);
-});
-
-test("stage 6 for investors explains the stage and asks for no investment inputs", () => {
-  const html = render(6);
-  assert.match(html, /Investment economics are not yet available to investors/);
-  assert.equal(stageKeys(6).length, 0);
-  assert.doesNotMatch(html, /-in-/);
-  assert.doesNotMatch(html, /Skip this stage/);
-  assert.match(render(6, syntheticV5, { audience: "staff" }), /staff tools/);
-});
-
-test("Continue is blocked by an invalid input, not by a cash breach", () => {
-  const invalid = render(2, { ...syntheticV5, partners: 0 });
+test("Continue is blocked by an invalid value, not by a cash breach, which the capital assessment explains", () => {
+  const invalid = render(2, { ...syntheticV5, avoidedInvestment: NaN });
   assert.match(continueButton(invalid), /disabled=""/);
   assert.match(invalid, /role="alert"/);
   const breach = render(5, { ...syntheticV5, fundingMode: 0, seedAmount: 0 });
   assert.doesNotMatch(continueButton(breach), /disabled=""/);
-  assert.match(breach, /Review /, "the cash warning links to its assumptions");
+  assert.match(breach, /data-assessment="(additional-funding|not-sustainable)"/);
+  assert.doesNotMatch(breach, /data-warning="funding"/, "said once, not repeated as a condition");
 });
 
-test("stage 7 renders the review contract", () => {
-  const html = render(7);
+test("stage 6 is the investment case: outcomes and the three actions", () => {
+  const html = render(6);
   assert.match(html, /data-builder-review=""/);
   assert.match(html, /View Financial Analysis/);
   assert.doesNotMatch(html, /Generate Financial Presentation/, "printing only where the host offers it");
-  assert.match(render(7, syntheticV5, { onPrint: () => assert.fail("rendering never prints") }), /Generate Financial Presentation/);
+  assert.doesNotMatch(html, /Save Scenario/, "saving only where the host offers it");
+  const all = render(6, syntheticV5, { onPrint: () => assert.fail("rendering never prints"), onSave: async () => null });
+  assert.match(all, /Generate Financial Presentation/);
+  assert.match(all, /Save Scenario/);
 });
 
-test("the reducer navigates, skips, resets and resumes without touching other inputs", () => {
+test("the reducer navigates six stages, resets a stage's levers and resumes", () => {
   const start = openBuilder(syntheticV5, selection);
-  assert.equal(start.stage, 1);
   let s = builderReducer(set, start, { type: "continue" });
   assert.deepEqual([s.stage, s.completed, s.visited], [2, [1], [1, 2]]);
-  s = builderReducer(set, s, { type: "skip" });
-  assert.deepEqual([s.stage, s.completed], [3, [1]], "skip does not complete the stage");
-  s = builderReducer(set, s, { type: "edit", patch: { costPersonnel: 1 } });
-  assert.equal(s.draft.inputs.costPersonnel, 1);
-  assert.equal(syntheticV5.costPersonnel === 1, false, "the lab's object is untouched");
-  s = builderReducer(set, s, { type: "resetStage" });
-  assert.equal(s.draft.inputs.costPersonnel, syntheticV5.costPersonnel);
+  s = builderReducer(set, s, { type: "edit", patch: { costDecline: 1, costPersonnel: 1 } });
+  s = builderReducer(set, builderReducer(set, s, { type: "go", stage: 3 }), { type: "resetStage" });
+  assert.equal(s.draft.inputs.costDecline, syntheticV5.costDecline, "a stage reset returns its levers");
+  assert.equal(s.draft.inputs.costPersonnel, 1, "and leaves other inputs alone");
+  assert.deepEqual(stageKeys(3).sort(), ["costDecline", "readinessLag"]);
+  assert.equal(stageKeys(6).length, 0);
   s = builderReducer(set, s, { type: "go", stage: 99 });
-  assert.equal(s.stage, 7);
-  s = builderReducer(set, s, { type: "back" });
   assert.equal(s.stage, 6);
-  s = builderReducer(set, s, { type: "edit", patch: { partners: NaN } });
   const saved = parseSaved(JSON.stringify(toSaved(s)));
   assert.ok(saved);
-  const resumed = builderReducer(set, openBuilder(syntheticV5, selection), { type: "resume", saved: saved! });
-  assert.equal(resumed.stage, 6);
-  assert.deepEqual(resumed.completed, [1]);
-  assert.ok(Number.isNaN(resumed.draft.inputs.partners), "an empty entry stays invalid after a reload");
-  assert.equal(parseSaved("not json"), null);
-  assert.equal(parseSaved(JSON.stringify({ v: 0 })), null);
-  const all = builderReducer(set, builderReducer(set, start, { type: "edit", patch: { costOther: 1, partners: 2 } }), { type: "resetAll" });
-  assert.equal(all.draft.inputs.costOther, syntheticV5.costOther);
-  assert.equal(all.draft.inputs.partners, syntheticV5.partners);
+  assert.equal(builderReducer(set, start, { type: "resume", saved: saved! }).stage, 6);
+  assert.equal(parseSaved(JSON.stringify({ ...toSaved(s), v: 1 })), null, "a seven-stage draft is not resumed");
 });
 
 test("the v5 lab opens the Scenario Builder; the v4 lab keeps the walkthrough", () => {
@@ -198,18 +223,16 @@ test("the v5 lab opens the Scenario Builder; the v4 lab keeps the walkthrough", 
     <InvestorLab edition="v5" value={syntheticV5} baseline={syntheticV5} onChange={() => assert.fail("the lab does not change on open")} status="reconciled" startGuided />,
   );
   assert.match(v5, /data-scenario-builder=""/);
-  assert.match(v5, /Who are we selling to\?/);
-  assert.doesNotMatch(v5, /Wizard/);
+  assert.match(v5, /A market with different needs/);
   const v4 = renderToStaticMarkup(<InvestorLab value={syntheticV5 as never} baseline={syntheticV5 as never} onChange={() => undefined} status="reconciled" startGuided />);
   assert.match(v4, /Guided walkthrough · Getting started/);
 });
 
 test("Builder copy follows the voice rules", () => {
-  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
-  // The catalog's definitions are checked by the catalog's own tests; this checks the Builder's copy.
-  let html = [1, 2, 3, 4, 5, 6, 7].map((n) => render(n)).join("");
-  for (const e of CATALOG) html = html.split(esc(e.definition)).join("");
+  const html = [1, 2, 3, 4, 5, 6].map((n) => render(n, syntheticV5Mix, { onSave: async () => null })).join("");
   assert.doesNotMatch(html, /—/);
   assert.doesNotMatch(html, /palantir/i);
   assert.doesNotMatch(html, /\boffer(s|ed)?\b/i);
+  assert.doesNotMatch(html, /\bpartners? network\b|network partner/i);
+  void SIGN_KEYS;
 });
