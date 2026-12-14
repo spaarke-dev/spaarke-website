@@ -202,7 +202,7 @@ export function ScenarioBuilder({
       </div>
 
       <header className="mt-5">
-        <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
+        <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
           {stage.question}
         </h2>
         <p className="text-fg-mid mt-2 max-w-3xl text-[15px] leading-relaxed">{stage.lead}</p>
@@ -225,7 +225,7 @@ export function ScenarioBuilder({
           />
         </div>
       ) : (
-        <div className="mt-5 grid gap-5">
+        <div className="mt-5 grid grid-cols-1 gap-5 [&>*]:min-w-0">
           {state.stage === 1 && (
             <>
               {choices.length > 0 && (
@@ -260,7 +260,7 @@ export function ScenarioBuilder({
                   })}
                 </div>
               )}
-              <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} />
+              <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} result={run.result} />
               {run.result && <MemberPortfolio result={run.result} bySigning={!mixLever.applies(draft)} />}
               {offerMix && (
               <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-lever="mix">
