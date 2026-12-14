@@ -100,12 +100,31 @@ export function ChartExpand({ chart }: { chart: ExpandableChart }) {
       </button>
       {m.open && (
         <ModalDialog title={chart.title} onClose={m.close} wide>
-          <SvgChart label={chart.label} periods={chart.periods} series={chart.series} unit={chart.unit} zeroLine references={chart.references} markers={chart.markers} description={chart.description} />
-          <div className="mt-5 overflow-x-auto" role="region" aria-label={`Values: ${chart.title}`} tabIndex={0}>
-            <ChartTable caption={chart.title} periods={chart.periods} series={chart.series} unit={chart.unit} visible />
-          </div>
+          <ExpandedChart chart={chart} />
         </ModalDialog>
       )}
+    </>
+  );
+}
+
+/** The expanded chart's body: the chart drawn larger with data labels at its values, then the values table. */
+export function ExpandedChart({ chart }: { chart: ExpandableChart }) {
+  return (
+    <>
+      <SvgChart
+        label={chart.label}
+        periods={chart.periods}
+        series={chart.series}
+        unit={chart.unit}
+        zeroLine
+        references={chart.references}
+        markers={chart.markers}
+        description={chart.description}
+        dataLabels
+      />
+      <div className="mt-5 overflow-x-auto" role="region" aria-label={`Values: ${chart.title}`} tabIndex={0}>
+        <ChartTable caption={chart.title} periods={chart.periods} series={chart.series} unit={chart.unit} visible />
+      </div>
     </>
   );
 }

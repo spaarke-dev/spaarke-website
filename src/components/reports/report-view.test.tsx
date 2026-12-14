@@ -11,7 +11,7 @@ import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/r
 import { readExhibit } from "./ExhibitView";
 import type { DataTableDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
-import { assumptionFamilies, reportParameters, ReportView, type ReportViewProps } from "./ReportView";
+import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
 import { executiveOverview, exhibitHeadlines } from "@/lib/reports/executive-overview";
 
 // React escapes text; compare against the escaped form.
@@ -63,7 +63,7 @@ for (const id of REPORTS) {
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
     if (id === "summary") {
       assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
-      // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's About this exhibit opens its report, never Data or Assumptions.
+      // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's Why this matters opens its report, never Data or Assumptions.
       for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
       assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7, "exhibit descriptions");
       assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
@@ -72,8 +72,9 @@ for (const id of REPORTS) {
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
       assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
-      assert.ok(html.includes(`aria-label="Assumptions for ${esc(exhibitById(e)!.title)}"`), `${e} assumptions`);
     }
+    // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
+    assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
     for (const text of expected(id, syntheticV5)) assert.ok(html.includes(esc(text)), `${id} shows ${text}`);
     // Identity: the scenario bar's labels, current inputs and the lab's version line.
     assert.ok(html.includes("Scenario: Medium · Standard"));
@@ -110,13 +111,16 @@ test("R0 links each headline's report and shows the same values as that report",
   assert.doesNotMatch(html, /investment-value/);
 });
 
-test("each exhibit's assumptions are catalog inputs of the report, grouped by family", () => {
-  for (const id of REPORTS) {
-    for (const e of reportById(id)!.exhibits) {
-      const fams = assumptionFamilies(id, exhibitById(e)!);
-      assert.ok(fams.length > 0, `${e} has assumptions`);
-      for (const f of fams) assert.ok(f.fields.length > 0);
-    }
+test("the Analysis view has no assumptions pane; the Assumptions view still lists and edits the report's parameters", () => {
+  for (const id of REPORTS.filter((r) => r !== "summary")) {
+    const analysis = render(id, syntheticV5);
+    assert.doesNotMatch(analysis, /Assumptions for /, `${id}: no pane`);
+    assert.doesNotMatch(analysis, /<input /, `${id}: no assumption fields on Analysis`);
+    const view = render(id, syntheticV5, { tab: "assumptions" });
+    const params = reportParameters(id).flatMap((g) => g.entries);
+    assert.ok(params.length > 0, `${id} has parameters`);
+    assert.equal((view.match(/<li data-param=/g) ?? []).length, params.length, `${id}: every parameter listed`);
+    assert.match(view, /<input /, `${id}: editable fields`);
   }
 });
 

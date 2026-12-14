@@ -252,8 +252,8 @@ const moneyOr = (k: number | null) => (k === null ? "N/A" : moneyK(k));
 const count = (n: number | null) => (n === null ? "N/A" : n.toLocaleString("en-US", { maximumFractionDigits: 2 }));
 
 /**
- * What each exhibit card shows, in one to three sentences, for its "About this
- * exhibit" disclosure. Read from the same canonical exhibits the card draws;
+ * What each exhibit card shows, in one to three sentences, for its "Why this
+ * matters" disclosure. Read from the same canonical exhibits the card draws;
  * every number goes through the exhibits' own formats or the rounding helpers
  * above, and each case (growth or none, profit or loss, funded or short) has
  * its own truthful wording. Block 07 shows figures to staff only, so for every
@@ -377,4 +377,19 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
         : `Illustrative enterprise values apply a range of hypothetical multiples to Year 5 operating EBITDA of ${moneyK(ebitda5)}. They are not market evidence, a forecast or investor proceeds.`;
 
   return { commercial, financial, member, unitEconomics, leverage, capital, investment };
+}
+
+/**
+ * Block 04's firm mix, productivity and cost retirement detail, shown in its
+ * "Why this matters" after the description (Ralph's UAT, 2026-12-14; it was
+ * a disclosure of its own): the unit economics exhibit's own conclusion, the
+ * Year 1 economics by firm size and the margin path, one sentence per item.
+ * Wording only: the sentences are the exhibit's, split where one ends.
+ */
+export function unitEconomicsDetail(r: R): string[] {
+  return summaryUnitEconomics
+    .conclusion(r)
+    .split(/(?<=\.)\s+(?=[A-Z])/)
+    .map((t) => t.trim())
+    .filter(Boolean);
 }
