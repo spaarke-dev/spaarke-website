@@ -83,7 +83,8 @@ export type PlotPlacement = { x: number; y: number; width: number; height: numbe
  */
 export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, zeroLine = false, viewWidth, placement }: SvgChartProps & { placement?: PlotPlacement }) {
   const W = compact ? (viewWidth ?? 360) : 720;
-  const H = compact ? Math.round(Math.max(140, W * 0.32)) : 280;
+  // Wide charts keep a moderate height: tall enough to read, short enough that a full-width chart doesn't fill the screen.
+  const H = compact ? Math.round(Math.min(260, Math.max(140, W * 0.32))) : 280;
   const L = compact ? 44 : 60;
   const onRight = (s: ChartSeries) => s.unit !== undefined && s.unit !== unit;
   const right = series.filter(onRight);
