@@ -28,6 +28,20 @@ export type ExhibitViewProps<R> = {
   identity: ExhibitIdentity;
   /** The exhibit title's heading level; nested levels follow it. Default 3. */
   headingLevel?: Heading;
+  /**
+   * A host's presentation choices, never its data (Our Pitch, owner UAT
+   * 2026-12-14): the title's type style, shorter tile labels by metric id,
+   * whether the exhibit variant prints its data table, and where line labels
+   * sit. Figures, series and the identity footer are unchanged.
+   */
+  presentation?: ExhibitPresentation;
+};
+
+export type ExhibitPresentation = {
+  titleClassName?: string;
+  metricLabels?: Record<string, string>;
+  showTable?: boolean;
+  lineLabels?: "auto" | "below";
 };
 
 /** The identity a host passes, filled in with the exhibit's own id and version and this renderer's version. */
@@ -121,12 +135,12 @@ function ExhibitTable({ caption, read, view }: { caption: string; read: ExhibitR
   );
 }
 
-function Chart<R>({ exhibit, read, compact = false }: { exhibit: ExhibitDef<R>; read: ExhibitRead; compact?: boolean }) {
+function Chart<R>({ exhibit, read, compact = false, lineLabels }: { exhibit: ExhibitDef<R>; read: ExhibitRead; compact?: boolean; lineLabels?: "auto" | "below" }) {
   if (!read.series.length) return null;
   const span = exhibit.periods.length > 1 ? `, ${exhibit.periods[0]} to ${exhibit.periods[exhibit.periods.length - 1]}` : "";
   const label = `${exhibit.title}: ${read.series.map((s) => s.label).join(" and ")}${span}`;
   // Full-size charts carry data labels (report pages and their print); compact cards stay clean.
-  return <SvgChart label={label} periods={exhibit.periods} series={read.series} unit={read.series[0].unit} compact={compact} dataLabels={!compact} />;
+  return <SvgChart label={label} periods={exhibit.periods} series={read.series} unit={read.series[0].unit} compact={compact} dataLabels={!compact} lineLabels={lineLabels} />;
 }
 
 function Qualifications({ items, level }: { items: string[]; level: number }) {
@@ -165,12 +179,12 @@ export function IdentityFooter({ identity }: { identity: ExhibitIdentity }) {
   );
 }
 
-type Body<R> = { exhibit: ExhibitDef<R>; read: ExhibitRead; identity: ExhibitIdentity; level: Heading };
+type Body<R> = { exhibit: ExhibitDef<R>; read: ExhibitRead; identity: ExhibitIdentity; level: Heading; presentation?: ExhibitPresentation };
 
-function Shell<R>({ exhibit, read, identity, level, variant, children }: Body<R> & { variant: Variant; children: ReactNode }) {
+function Shell<R>({ exhibit, read, identity, level, variant, presentation, children }: Body<R> & { variant: Variant; children: ReactNode }) {
   return (
     <section className={`${frame} min-w-0 p-4 md:p-5`} data-exhibit={exhibit.exhibitId} data-variant={variant}>
-      <Hx level={level} className="text-fg text-[17px] font-semibold leading-snug">{exhibit.title}</Hx>
+      <Hx level={level} className={presentation?.titleClassName ?? "text-fg text-[17px] font-semibold leading-snug"}>{exhibit.title}</Hx>
       <p className="text-fg-mid mt-1 text-[13px]">{exhibit.question}</p>
       <p className="text-fg mt-2 text-[14px] leading-relaxed">{read.conclusion}</p>
       {/* A clear gap between the text above and the visual below it. */}
@@ -204,8 +218,8 @@ function SlideBody<R>(p: Body<R>) {
   return (
     <Shell {...p} variant="exhibit">
       <MetricTiles metrics={p.read.metrics} />
-      <Chart exhibit={p.exhibit} read={p.read} />
-      <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="exhibit" />
+      <Chart exhibit={p.exhibit} read={p.read} lineLabels={p.presentation?.lineLabels} />
+      {p.presentation?.showTable !== false && <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="exhibit" />}
       <Qualifications items={p.exhibit.qualifications} level={p.level + 1} />
     </Shell>
   );
@@ -254,10 +268,13 @@ function Unavailable<R>({ exhibit, identity, level, message }: { exhibit: Exhibi
 
 type VariantProps<R> = Omit<ExhibitViewProps<R>, "variant">;
 
-function prepare<R>({ exhibit, result, identity, headingLevel = 3 }: VariantProps<R>): Body<R> {
+function prepare<R>({ exhibit, result, identity, headingLevel = 3, presentation }: VariantProps<R>): Body<R> {
   // The footer always names what was actually rendered.
   const id: ExhibitIdentity = { ...identity, exhibitId: exhibit.exhibitId, exhibitVersion: exhibit.version, rendererVersion: RENDERER_VERSION };
-  return { exhibit, read: readExhibit(exhibit, result), identity: id, level: headingLevel };
+  const read = readExhibit(exhibit, result);
+  const labels = presentation?.metricLabels;
+  const metrics = labels ? read.metrics.map((m) => (labels[m.id] ? { ...m, label: labels[m.id] } : m)) : read.metrics;
+  return { exhibit, read: { ...read, metrics }, identity: id, level: headingLevel, presentation };
 }
 
 /** Headline metrics and a compact chart; keeps period, unit and scenario label. */

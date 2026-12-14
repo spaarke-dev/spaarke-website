@@ -22,7 +22,7 @@ import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { hasOpportunity, hasStrategy, parseHighlights, parseOpportunity, parseThesisBriefDoc, type BriefIcon, type Opportunity, type PitchLink } from "@/lib/engagement/pitch";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
 import { pitchTile, type PitchExhibits } from "@/lib/engagement/pitch-source";
-import { ExhibitView, exhibitIdentity } from "@/components/reports/ExhibitView";
+import { ExhibitView, exhibitIdentity, type ExhibitPresentation } from "@/components/reports/ExhibitView";
 
 /**
  * The investor workspace's sections (Engagement Method FR-20 to FR-22). Each
@@ -404,6 +404,19 @@ const MORE = `${LINK_BLUE} mt-auto block border-t border-black/15 pt-4 text-[16p
  * asterisk and footnote. Nothing here is a default or an estimate. The links
  * open the lab's existing views on the published case.
  */
+/**
+ * How Our Pitch presents a shared exhibit (owner UAT, 2026-12-14): the title in
+ * the tiles' label style, short tile labels, no data table (the figures are a
+ * click away in the lab), and the member count labeled below its line point
+ * so revenue reads on the bars and the count on the line. Data unchanged.
+ */
+const PITCH_EXHIBIT: ExhibitPresentation = {
+  titleClassName: CARD_H,
+  metricLabels: { revenue5: "Revenue Y5", firms5: "Number of Firms" },
+  showTable: false,
+  lineLabels: "below",
+};
+
 function tileExhibit(ref: Opportunity["metrics"][number]["exhibit"], plan: PitchExhibits | null) {
   const t = pitchTile(ref, plan);
   return t === "pending-release" ? null : t;
@@ -453,6 +466,7 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
                         result={shownExhibit.result}
                         variant={shownExhibit.variant}
                         headingLevel={4}
+                        presentation={PITCH_EXHIBIT}
                         identity={exhibitIdentity(shownExhibit.exhibit, {
                           scenarioLabel: plan!.scenarioLabel,
                           asOf: plan!.asOf,

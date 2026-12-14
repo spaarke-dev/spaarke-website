@@ -78,6 +78,13 @@ export type SvgChartProps = {
    * only at its first and last values and at the marker periods.
    */
   dataLabels?: boolean;
+  /**
+   * Where line labels go. "auto" (default): above the point, moving clear of
+   * bars and other labels. "below": below the point, drawn over a bar if one
+   * is there (the labels carry a white halo), for a chart that pairs bars with
+   * one line and wants both read at a glance (Our Pitch, owner UAT 2026-12-14).
+   */
+  lineLabels?: "auto" | "below";
 };
 
 /** Series longer than this are labeled only at their ends and the marker periods. */
@@ -116,6 +123,7 @@ export function SvgPlot({
   zeroLine = false,
   viewWidth,
   dataLabels = false,
+  lineLabels = "auto",
   placement,
 }: SvgChartProps & { placement?: PlotPlacement }) {
   const W = compact ? (viewWidth ?? 360) : 720;
@@ -189,8 +197,8 @@ export function SvgPlot({
         labels.push({ key: `bar-${s.label}-${i}`, x, y: ly, text, anchor: "middle" });
       }),
     );
-    // Bars themselves are obstacles too, so a line label does not sit on top of a bar.
-    bars.forEach(({ s }, k) =>
+    // Bars themselves are obstacles too, so a line label does not sit on top of a bar (unless asked to sit below its point).
+    if (lineLabels === "auto") bars.forEach(({ s }, k) =>
       s.values.forEach((v, i) => {
         if (!finite(v)) return;
         const x0 = barX(i, k);
@@ -206,7 +214,9 @@ export function SvgPlot({
         const anchor = anchorAt(x, text);
         const step = labelFont + 3;
         // Above the point, then below, then further out each way.
-        const tries = [py - 8, py + labelFont + 7, py - 8 - step, py + labelFont + 7 + step, py - 8 - 2 * step].map(px);
+        const above = [py - 8, py - 8 - step, py - 8 - 2 * step];
+        const below = [py + labelFont + 7, py + labelFont + 7 + step];
+        const tries = (lineLabels === "below" ? [...below, ...above] : [above[0], below[0], above[1], below[1], above[2]]).map(px);
         const ly = tries.find((t) => t - labelFont >= 0 && t <= H && !clashes(boxOf(x, t, text, anchor)));
         if (ly === undefined) return;
         boxes.push(boxOf(x, ly, text, anchor));
@@ -351,7 +361,7 @@ export function SvgPlot({
 }
 
 /** The chart in a figure, with a legend when it shows two or more series. */
-export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description, zeroLine, viewWidth, dataLabels }: SvgChartProps) {
+export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description, zeroLine, viewWidth, dataLabels, lineLabels }: SvgChartProps) {
   return (
     <figure className="m-0">
       {!compact && series.length > 1 && (
@@ -379,6 +389,7 @@ export function SvgChart({ label, periods, series, unit, compact = false, refere
         zeroLine={zeroLine}
         viewWidth={viewWidth}
         dataLabels={dataLabels}
+        lineLabels={lineLabels}
       />
     </figure>
   );
