@@ -128,7 +128,6 @@ export function InvestorLabWorkspace({
   ownContactId,
   title,
   versionLabel,
-  lead,
   headingId,
   axes,
   released,
@@ -150,11 +149,10 @@ export function InvestorLabWorkspace({
   heldMissing?: boolean;
   engagementName: string;
   ownContactId: string;
-  /** The page's title and lead: the title row also carries the save line. */
+  /** The page's title. */
   title: string;
-  /** "Engine v05.02 | Model v05.01", shown small under the title (Ralph, 2026-12-12). */
+  /** "Engine v05.02 | Model v05.01", shown small beside the title (Ralph, 2026-12-12 and 2026-12-13). */
   versionLabel?: string;
-  lead: string;
   headingId: string;
   /** v5: the scenario bar's options as served to investors (hidden options are already removed on the server). */
   axes?: { profiles: AxisOption[]; scenarios: AxisOption[]; investmentCases: AxisOption[]; segments?: SetSegments };
@@ -637,11 +635,13 @@ export function InvestorLabWorkspace({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <header className="pt-8">
-        <h1 id={headingId} className={H1}>
-          {title}
-        </h1>
-        {versionLabel ? <p className="text-fg-mid mt-1 text-[13px]">{versionLabel}</p> : null}
-        <p className="text-fg-mid mt-3 text-[17px] leading-relaxed">{lead}</p>
+        {/* The version beside the title; no lead line (Ralph's UAT, 2026-12-13). */}
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h1 id={headingId} className={H1}>
+            {title}
+          </h1>
+          {versionLabel ? <p className="text-fg-mid text-[13px]">{versionLabel}</p> : null}
+        </div>
         <AboutScenarioLab />
       </header>
 

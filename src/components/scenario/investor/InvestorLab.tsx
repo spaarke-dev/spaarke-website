@@ -203,6 +203,19 @@ export function InvestorLab(props: InvestorLabProps) {
   const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
   const isInteger = (key: string) => ed.integer.includes(key);
   const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
+  // The toolbar is held at the top while the reports scroll; the report's title row rests under it,
+  // so the toolbar's height is kept in --lab-bar-h on its zone (Ralph's UAT, 2026-12-13).
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = bar.current;
+    const zone = el?.parentElement;
+    if (!el || !zone) return;
+    const set = () => zone.style.setProperty("--lab-bar-h", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [guided]);
   // v5: the Scenario Builder (task 111) over the host's scenario bar, or over the set's presets read as business scenarios.
   const v5 = props.edition === "v5";
   const showInvestment = axes?.showInvestment ?? false;
@@ -329,8 +342,10 @@ export function InvestorLab(props: InvestorLabProps) {
         />
       ) : (
       <>
+      {/* Two zones, each with a header held at the top while it scrolls: the toolbar with the reports, then the model views. */}
+      <div data-lab-zone="reports">
       {menus && !readOnly && (
-        <div role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+        <div ref={bar} role="toolbar" aria-label="Scenario actions" className="relative mb-5 grid md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:-mt-3 md:bg-bg md:px-6 md:py-3 grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
           {ed.walkthrough && (
             <button
@@ -349,7 +364,10 @@ export function InvestorLab(props: InvestorLabProps) {
         </div>
       )}
       {beforeViews}
+      </div>
+      <div data-lab-zone="models">
       {current && (
+        <div className="md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:bg-bg md:px-6 md:py-3">
         <ViewTitleMenu
           items={nav}
           active={active}
@@ -399,6 +417,7 @@ export function InvestorLab(props: InvestorLabProps) {
             )
           }
         />
+        </div>
       )}
       {!readOnly && presetPills && presets && presets.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -453,6 +472,7 @@ export function InvestorLab(props: InvestorLabProps) {
           </div>
         </div>
       ) : null}
+      </div>
       </>
       )}
     </div>

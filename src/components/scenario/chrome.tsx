@@ -163,6 +163,7 @@ export function ViewTitleMenu({
   description,
   actions,
   label = "Select model:",
+  aside,
 }: {
   items: NavItem[];
   active: string;
@@ -171,6 +172,8 @@ export function ViewTitleMenu({
   description?: string;
   actions?: ReactNode;
   label?: string;
+  /** Beside the title button, e.g. the report's breadcrumb. */
+  aside?: ReactNode;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -248,9 +251,11 @@ export function ViewTitleMenu({
     <div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div ref={box} className="relative min-w-0">
-          <span id={`${id}-l`} className="text-fg-mid block text-[13px] font-medium">
+          {/* The label names the menu for assistive technology only (Ralph's UAT, 2026-12-13: no "Select report:" or "Select model:" on screen). */}
+          <span id={`${id}-l`} className="sr-only">
             {label}
           </span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <button
             ref={button}
             type="button"
@@ -260,7 +265,7 @@ export function ViewTitleMenu({
             aria-labelledby={`${id}-l ${id}-b`}
             onClick={() => (open ? close() : show(current))}
             onKeyDown={onButtonKey}
-            className="font-display group mt-1 -ml-2 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-2 rounded-xl px-2 py-0.5 text-left text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] hover:bg-[#eef2fd] hover:text-[#1f3593] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+            className="font-display group -ml-2 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-2 rounded-xl px-2 py-0.5 text-left text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] hover:bg-[#eef2fd] hover:text-[#1f3593] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
           >
             <span id={`${id}-b`} className="truncate">
               {items[current]?.title ?? ""}
@@ -271,6 +276,8 @@ export function ViewTitleMenu({
               </svg>
             </span>
           </button>
+          {aside}
+          </div>
           {open && (
             <ul
               ref={list}

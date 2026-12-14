@@ -53,7 +53,6 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
             headingId="lab-h"
             title={TITLE}
             versionLabel={versionLabel(lab.set.engineVersion, lab.set)}
-            lead={LEAD_TEXT}
             // The model served (BP-02 FR-80): v5 only once its set is approved, with the presets marked for investors.
             edition={lab.edition}
             initialPreset={lab.edition === "v5" ? lab.set.defaultPreset : undefined}
