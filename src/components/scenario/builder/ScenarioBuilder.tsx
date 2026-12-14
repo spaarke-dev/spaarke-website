@@ -1,12 +1,12 @@
 "use client";
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { optionsOf, type AxisOption, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
 import { catalogEntry } from "@/lib/scenario/catalog";
 import { keysOfError, type BuilderAudience, type BuilderInputs } from "@/lib/scenario/builder";
 import { executionConditions, JOURNEY, JOURNEY_REVIEW, LEVERS, leversOf } from "@/lib/scenario/builder-journey";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
-import { humanize, pill, pillOff } from "../chrome";
+import { humanize, pill, pillOff, ViewTitleMenu } from "../chrome";
 import { runReport } from "../investor/report-run";
 import type { AxisChoice } from "../investor/shell-state";
 import { allInvestorFieldsV5 } from "../investor/views-v5";
@@ -16,7 +16,6 @@ import { Conditions } from "./Conditions";
 import { LeverControl } from "./LeverControl";
 import { ReviewStage } from "./ReviewStage";
 import { MarketProfiles, MemberPortfolio, StageExhibit } from "./StageExhibit";
-import { StageRail } from "./StageRail";
 
 /**
  * The Scenario Builder as an interactive pitch (design addendum v02,
@@ -64,14 +63,17 @@ export type ScenarioBuilderProps = {
   /** Saves the draft as a named scenario; resolves to an error message, or null when saved. Absent where saving is not offered. */
   onSave?: (next: InvestorV5Inputs, name: string) => Promise<string | null>;
   generating?: boolean;
-  onClose: () => void;
+  /** Kept for callers; the lab closes the Builder from its own toolbar (the case menu) or Back. */
+  onClose?: () => void;
+  /** Above the Builder Walkthrough menu, e.g. About Scenario Lab. */
+  lead?: ReactNode;
   /** The stage to open on (static renders and tests). */
   initialStage?: number;
 };
 
 const NO_SELECTION: Selection = { profile: null, scenario: null, investment: null };
 const MIX_LABELS: Record<string, string> = { mixSmall: "Small", mixMedium: "Medium", mixLarge: "Large" };
-const AXIS_LABELS: Record<string, string> = { scenario: "Starting case", profile: "Firm profile", investment: "Investment case" };
+const AXIS_LABELS: Record<string, string> = { scenario: "Choose your Financial Plan", profile: "Firm profile", investment: "Investment case" };
 
 /** What a starting case changes from the published values, in a sentence: how many assumptions, and the first few by name. */
 export function caseSummary(option: AxisOption | undefined): string {
@@ -101,14 +103,14 @@ export function ScenarioBuilder({
   onPrint,
   onSave,
   generating = false,
-  onClose,
+  lead,
   initialStage = 1,
 }: ScenarioBuilderProps) {
   const uid = useId();
   const set = useMemo<AxisSet>(() => axes?.set ?? ({ inputs: baseline, presets } as unknown as AxisSet), [axes, baseline, presets]);
   const [state, setState] = useState(() => openBuilder(current, axes?.selection ?? NO_SELECTION, initialStage));
   const dispatch = (action: BuilderAction) => setState((s) => builderReducer(set, s, action));
-  const [confirm, setConfirm] = useState<null | "leave" | "reset">(null);
+  const [confirm, setConfirm] = useState<null | "reset">(null);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const [focus, setFocus] = useState(0);
   const storageKey = program ? builderStorageKey(program) : null;
@@ -171,37 +173,29 @@ export function ScenarioBuilder({
     onUse(out.inputs as unknown as InvestorV5Inputs, out.selection);
     if (print) onPrint?.(out.inputs as unknown as InvestorV5Inputs, out.selection);
   };
-  const leave = () => {
-    if (!edited) {
-      finish();
-      onClose();
-    } else setConfirm("leave");
-  };
-
   const set1 = (key: string, n: number) => dispatch({ type: "edit", patch: { [key]: n } });
   const leverError = (keys: readonly string[]) => (keys.some((k) => errorKeys.includes(k as never)) ? errorText : null);
   const errorHere = levers.some((l) => leverError(l.keys) !== null) || mixProblem !== null;
   const choices = axes ? wizardAxes(axes.choices, showInvestment) : [];
 
   return (
-    <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} className="border-line rounded-2xl border bg-white p-4 md:p-6">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p className="font-mono-display text-xs tracking-[0.08em] text-[#3d63c4] uppercase">Scenario Builder</p>
-          <p className="text-fg-mid mt-1 text-[13px]" data-builder-basis="">
-            {scenarioLabel} <span aria-hidden="true">/</span> {edited ? "working copy" : "unchanged"}
-          </p>
-        </div>
-        <button type="button" onClick={leave} className={`${quiet} -mt-2 shrink-0`}>
-          Save &amp; exit
-        </button>
-      </div>
-
-      <div className="border-line mt-3 border-y py-2">
-        <StageRail stages={JOURNEY} current={state.stage} completed={state.completed} onGo={(n) => navigate({ type: "go", stage: n })} />
-      </div>
-
-      <header className="mt-5">
+    <div data-builder-root="">
+      {lead}
+      {/* The Builder Walkthrough (Ralph's review, 2026-12-14): a menu in the report title's place, its steps as the values. */}
+      <ViewTitleMenu
+        label="Builder Walkthrough"
+        buttonText="Builder Walkthrough"
+        items={JOURNEY.map((s) => ({ id: String(s.number), title: s.title, description: s.question }))}
+        active={String(state.stage)}
+        onSelect={(id) => navigate({ type: "go", stage: Number(id) })}
+        aside={
+          <span className="text-fg-mid text-[15px]" data-builder-step="">
+            Step {state.stage} of {JOURNEY.length}: <span className="text-fg font-medium">{stage.title}</span>
+          </span>
+        }
+      />
+    <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} data-builder-edited={edited ? "" : undefined} className="border-line mt-4 rounded-2xl border bg-white p-4 md:p-6">
+      <header>
         <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
           {stage.question}
         </h2>
@@ -229,13 +223,14 @@ export function ScenarioBuilder({
           {state.stage === 1 && (
             <>
               {choices.length > 0 && (
-                <div className={`grid gap-4 ${choices.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                // The plan to start from stands out: the first choice the walkthrough asks for (Ralph's review, 2026-12-14).
+                <div data-plan-chooser="" className={`mb-3 grid gap-4 rounded-2xl border-2 border-[#5078DC] bg-[#f3f6fd] p-4 md:p-5 ${choices.length > 1 ? "sm:grid-cols-2" : ""}`}>
                   {choices.map((c) => {
                     const chosen = state.draft.selection[c.axis];
                     const option = optionsOf(set, c.axis).find((o) => o.id === chosen);
                     return (
                       <div key={c.axis}>
-                        <label htmlFor={h(`axis-${c.axis}`)} className="text-fg block text-[14px] font-semibold">
+                        <label htmlFor={h(`axis-${c.axis}`)} className="text-fg block text-[19px] leading-snug font-semibold">
                           {AXIS_LABELS[c.axis] ?? c.label}
                         </label>
                         <select
@@ -243,7 +238,7 @@ export function ScenarioBuilder({
                           aria-describedby={h(`axis-${c.axis}-d`)}
                           value={chosen ?? ""}
                           onChange={(e) => dispatch({ type: "axis", axis: c.axis, id: e.target.value === "" ? null : e.target.value })}
-                          className="border-line-strong mt-1.5 min-h-11 w-full rounded-xl border bg-white px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+                          className="mt-2 min-h-12 w-full rounded-xl border-2 border-[#5078DC] bg-white px-3 text-[17px] font-medium text-[#1f3f99] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
                         >
                           <option value="">Published values</option>
                           {c.options.map((o) => (
@@ -252,7 +247,7 @@ export function ScenarioBuilder({
                             </option>
                           ))}
                         </select>
-                        <p id={h(`axis-${c.axis}-d`)} className="text-fg-mid mt-1.5 text-[13px] leading-snug">
+                        <p id={h(`axis-${c.axis}-d`)} className="text-fg-mid mt-2 text-[13px] leading-snug">
                           {caseSummary(option)}
                         </p>
                       </div>
@@ -338,26 +333,9 @@ export function ScenarioBuilder({
       {confirm && (
         <div role="alertdialog" aria-labelledby={h("confirm")} className="mt-6 rounded-2xl border border-[#e8c98f] bg-[#fdf6e7] p-4 text-[#6b4a12]">
           <p id={h("confirm")} className="text-[15px] font-medium">
-            {confirm === "leave" ? "Keep what you have set so far? It replaces your current scenario in the lab." : "Put every lever back to the starting case? Your changes in the Builder are lost."}
+            Put every lever back to the starting case? Your changes in the Builder are lost.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {confirm === "leave" ? (
-              <Fragment>
-                <button type="button" disabled={blocked} onClick={() => handOver()} className={primary}>
-                  Keep what I have set
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    finish();
-                    onClose();
-                  }}
-                  className={secondary}
-                >
-                  Discard and leave
-                </button>
-              </Fragment>
-            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -368,9 +346,8 @@ export function ScenarioBuilder({
               >
                 Reset to the starting case
               </button>
-            )}
             <button type="button" onClick={() => setConfirm(null)} className={secondary}>
-              {confirm === "leave" ? "Stay" : "Cancel"}
+              Cancel
             </button>
           </div>
         </div>
@@ -410,5 +387,6 @@ export function ScenarioBuilder({
         </p>
       )}
     </section>
+    </div>
   );
 }

@@ -140,13 +140,13 @@ test("execution conditions leave out the inactive revenue target comparison", ()
 
 // ----- The surface -----
 
-test("the compact navigation names the six stages, the current one with aria-current", () => {
+test("the Builder Walkthrough menu replaces the step rail and says which step is open", () => {
   const html = render(3);
-  for (const s of JOURNEY) assert.ok(html.includes(s.title), s.title);
-  const current = html.match(/<button[^>]*aria-current="step"[^>]*>[\s\S]*?<\/button>/g) ?? [];
-  assert.equal(current.length, 1);
-  assert.match(current[0], /Service Economics/);
-  assert.match(html, /aria-label="Scenario Builder stages"/);
+  // The menu's button is the fixed title; its list (opened on demand) holds the six steps.
+  assert.match(html, /aria-haspopup="listbox"[\s\S]*?>Builder Walkthrough</);
+  assert.match(html, /data-builder-step="">Step 3 of 6: <span[^>]*>Service Economics</);
+  assert.doesNotMatch(html, /aria-label="Scenario Builder stages"/);
+  assert.doesNotMatch(html, /Save &amp; exit/);
 });
 
 test("each stage is one surface: its question, its levers and its exhibit, without the old pane, headings or metadata", () => {
@@ -161,7 +161,8 @@ test("each stage is one surface: its question, its levers and its exhibit, witho
 
 test("stage 1 shows the profiles, the starting case and the mix that must add up to 100", () => {
   const html = render(1, syntheticV5Mix);
-  assert.match(html, /Starting case/);
+  assert.match(html, /Choose your Financial Plan/);
+  assert.match(html, /data-plan-chooser=""/);
   assert.match(html, /data-profile="small"/);
   assert.match(html, /data-profile="large"/);
   assert.match(html, /Small, %/);
@@ -173,7 +174,7 @@ test("stage 1 shows the profiles, the starting case and the mix that must add up
   assert.match(tiers, /Set by the signing plan in Enterprise Scale/);
 });
 
-test("stage 1 explains the firms, counts members by size, and compares spend today with the fee", () => {
+test("stage 1 explains the firms and counts members and fees by size", () => {
   const html = render(1, TIERS);
   const r = runReport(TIERS as InvestorV5Inputs).result!;
   // Each firm: revenue to operating spend, rounded (no ".00"), with the share of revenue in the title.
@@ -194,9 +195,8 @@ test("stage 1 explains the firms, counts members by size, and compares spend tod
   const fees = FIRM_SIZE_LIST.reduce((t, s) => t + (r.sizes.revenueByYear?.[s]?.[4] ?? 0), 0);
   assert.match(html, new RegExp(`data-total="">${roughMoney(fees).replace("$", "\\$")}</p>`));
   // Spend today against the fee, per size, with the premium named and explained.
-  assert.match(html, /data-spend="small"/);
-  assert.match(html, /data-spend="large"/);
-  assert.match(html, /Value Capture Premium: how much more, or less, the firm pays/);
+  // The spend table left the market stage (Ralph's review, 2026-12-14).
+  assert.doesNotMatch(html, /data-spend=/);
   assert.doesNotMatch(html, /Target member portfolio/);
 });
 
@@ -214,7 +214,7 @@ test("the Builder takes the report's place in the lab, under the lab's own toolb
     <InvestorLab edition="v5" value={TIERS as InvestorV5Inputs} baseline={TIERS as InvestorV5Inputs} onChange={() => {}} status="reconciled" startGuided menus={<span data-menus="" />} beforeViews={<p data-before="">reports</p>} />,
   );
   assert.match(html, /role="toolbar"/, "the toolbar stays");
-  assert.match(html, /data-builder-page=""[\s\S]*>Builder<\/h2>/);
+  assert.match(html, /data-builder-page=""[\s\S]*>Builder Walkthrough</);
   assert.match(html, /data-scenario-builder=""/);
   assert.doesNotMatch(html, /data-before=""/, "the report is replaced while building");
 });
@@ -276,7 +276,7 @@ test("the v5 lab opens the Scenario Builder; the v4 lab keeps the walkthrough", 
     <InvestorLab edition="v5" value={syntheticV5} baseline={syntheticV5} onChange={() => assert.fail("the lab does not change on open")} status="reconciled" startGuided />,
   );
   assert.match(v5, /data-scenario-builder=""/);
-  assert.match(v5, /A market with different needs/);
+  assert.match(v5, /Firms are rethinking budget allocation to drive greater value\./);
   const v4 = renderToStaticMarkup(<InvestorLab value={syntheticV5 as never} baseline={syntheticV5 as never} onChange={() => undefined} status="reconciled" startGuided />);
   assert.match(v4, /Guided walkthrough · Getting started/);
 });

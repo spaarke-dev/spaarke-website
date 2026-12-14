@@ -164,6 +164,7 @@ export function ViewTitleMenu({
   actions,
   label = "Select model:",
   aside,
+  buttonText,
 }: {
   items: NavItem[];
   active: string;
@@ -174,6 +175,8 @@ export function ViewTitleMenu({
   label?: string;
   /** Beside the title button, e.g. the report's breadcrumb. */
   aside?: ReactNode;
+  /** A fixed title on the button (the Builder Walkthrough) instead of the chosen item's title. */
+  buttonText?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -268,7 +271,7 @@ export function ViewTitleMenu({
             className="font-display group -ml-2 inline-flex max-w-[calc(100%+0.5rem)] min-w-0 items-center gap-2 rounded-xl px-2 py-0.5 text-left text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0] hover:bg-[#eef2fd] hover:text-[#1f3593] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
           >
             <span id={`${id}-b`} className="truncate">
-              {items[current]?.title ?? ""}
+              {buttonText ?? items[current]?.title ?? ""}
             </span>
             <span aria-hidden="true" className={`grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eef2fd] transition-transform group-hover:bg-white ${open ? "rotate-180" : ""}`}>
               <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
