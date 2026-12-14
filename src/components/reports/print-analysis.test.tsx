@@ -28,7 +28,7 @@ import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
 import { SUMMARY_DASHBOARD_TITLE } from "./SummaryDashboard";
 import { readDataTable } from "./DataTableView";
 import type { PrintTableEntry } from "@/lib/reports/print-plan";
-import { executiveOverview } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitHeadlines } from "@/lib/reports/executive-overview";
 
 type R = InvestorV5Outputs;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -210,7 +210,13 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     for (const c of executiveOverview(r).cards) assert.ok(dash.includes(esc(c.label)), `${mode}: card ${c.label}`);
     for (const m of kpis.metrics) assert.ok(dash.includes(esc(m.text)), `${mode}: KPI ${m.text}`);
     assert.ok(dash.includes("Financial Metrics &amp; Supporting Reports"));
-    // Block F for investors: the labeled panel, never a figure.
+    // The refined layout (2026-12-14): the capital strip, exhibits 01 to 07 with their generated headlines, the trough panel and the capital measures printed open.
+    assert.match(dash, /data-exhibit="summary\.assessment"/);
+    for (const h of Object.values(exhibitHeadlines(r))) assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
+    assert.match(dash, /data-cash-chart="trough"/);
+    assert.match(dash, /data-more-capital=""/);
+    assert.ok(!dash.includes(">View data<") && !dash.includes(">Assumptions<"), `${mode}: no footer links in print`);
+    // Block 07 for investors: the labeled panel, never a figure.
     assert.match(dash, /data-exhibit="summary\.investment" data-variant="unavailable"/);
     // The dashboard's exhibit ids and versions are recorded on the page.
     assert.ok(dash.includes(`Exhibits summary.kpis v${summaryKpis.version}`));

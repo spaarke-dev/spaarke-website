@@ -218,7 +218,8 @@ const margin1 = own(msoUnitEconomics, "msoMargin1");
 const margin5Target = own(msoMaturity, "msoMargin5");
 const vcp1 = own(memberValueCapture, "vcpYear1");
 
-export const summaryUnitEconomics: ExhibitDef<R> = {
+/** Version 1 (before the visual refinement of 2026-12-14). Kept so old releases re-render identically. */
+export const summaryUnitEconomicsV1: ExhibitDef<R> = {
   exhibitId: "summary.unit-economics",
   version: 1,
   engine: "investor-v5",
@@ -259,6 +260,48 @@ export const summaryUnitEconomics: ExhibitDef<R> = {
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+/** Year 1 delivery cost as a share of the Year 1 contracted fee, in percent (derived); null when the fee is not positive. */
+const costShare1: MetricDef<R> = {
+  metricId: "msoCostShare1",
+  label: "Year 1 delivery cost as a share of the contracted fee (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => derivedShare(r.maturity[0].cost, r.maturity[0].revenue),
+  format: percent,
+  empty: "Not defined",
+};
+
+/** Year 5 (target) less Year 1 gross margin, in percentage points (derived); null when either margin is not defined. */
+const marginChange: MetricDef<R> = {
+  metricId: "msoMarginChange",
+  label: "Gross margin change, Year 1 to Year 5 target, percentage points (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => {
+    const a = r.maturity[0].margin;
+    const b = r.maturity[4].margin;
+    return a === null || b === null ? null : b - a;
+  },
+  format: (n) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(n).toFixed(1)} percentage points`,
+  empty: "Not defined",
+};
+
+/**
+ * Version 2 (visual refinement, 2026-12-14): adds the Year 1 delivery-cost
+ * share of the fee and the Year 1 to Year 5 margin change, both derived from
+ * engine fields of the representative Firm-MSO, for the fee split and the
+ * margin comparison.
+ */
+export const summaryUnitEconomics: ExhibitDef<R> = {
+  ...summaryUnitEconomicsV1,
+  version: 2,
+  metrics: [...summaryUnitEconomicsV1.metrics, costShare1, marginChange],
+  methodology:
+    summaryUnitEconomicsV1.methodology +
+    " The delivery-cost share is derived as Year 1 delivery cost over the Year 1 contracted fee; the margin change is the Year 5 target gross margin less the Year 1 gross margin, in percentage points.",
+  qualifications: [...summaryUnitEconomicsV1.qualifications, "The delivery-cost share and the margin change are derived from engine outputs; neither is defined without a fee."],
 };
 
 // --------------------------------------------------- D. Operating leverage
@@ -402,27 +445,31 @@ export type SummaryLink = { label: string; target: ReportTarget };
 
 const link = (label: string, report: string, exhibit: string): SummaryLink => ({ label, target: { report, tab: "analysis", exhibit } });
 
-/** Where each block drills into: the owning report's Analysis view and exhibit (first is primary). */
+/**
+ * Where each block drills into: the owning report's Analysis view and exhibit.
+ * The first link is primary: its report's Data and Assumptions views complete
+ * the block's footer ("Source report / View data / Assumptions").
+ */
 export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   "summary.kpis": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
   "summary.assessment": [link("Capital Requirements", "capital-requirements", "capital.funding-summary")],
   "summary.trajectory": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
   "summary.network": [link("Enterprise Scale", "enterprise-scale", "network.annual-revenue")],
-  "summary.unit-economics": [
-    link("Firm-MSO Profitability", "mso-profitability", "mso.unit-economics"),
-    link("Margin maturity", "mso-profitability", "mso.maturity"),
-    link("Member Value", "member-value", "member.value-capture"),
-  ],
+  "member.value-capture": [link("Member Value", "member-value", "member.value-capture")],
+  "summary.unit-economics": [link("Firm-MSO Profitability", "mso-profitability", "mso.unit-economics")],
   "summary.operating-leverage": [
     link("Enterprise Scale", "enterprise-scale", "scale.operating-leverage"),
     link("Firm-MSO Profitability", "mso-profitability", "mso.maturity"),
   ],
-  "summary.capital": [
-    link("Capital Requirements", "capital-requirements", "capital.monthly-cash"),
-    link("Funding summary", "capital-requirements", "capital.funding-summary"),
-  ],
+  "summary.capital": [link("Capital Requirements", "capital-requirements", "capital.monthly-cash")],
   "summary.investment": [link("Enterprise & Investment Value", "investment-value", "investment.valuation-matrix")],
 };
+
+/** The Firm-MSO detail behind block 04's progressive disclosure: the margin path and the productivity ledger. */
+export const UNIT_ECONOMICS_DETAIL: SummaryLink[] = [
+  link("Margin maturity", "mso-profitability", "mso.maturity"),
+  link("Released hours and productivity", "mso-profitability", "mso.released-hours"),
+];
 
 /** Where each headline KPI drills into. */
 export const KPI_SOURCES: Record<string, SummaryLink> = {
@@ -434,3 +481,6 @@ export const KPI_SOURCES: Record<string, SummaryLink> = {
 
 /** The Data view of a link's report (level 3 of the drill-down). */
 export const dataTarget = (t: ReportTarget): ReportTarget => ({ report: t.report, tab: "data" });
+
+/** The Assumptions view of a link's report (level 4 of the drill-down). */
+export const assumptionsTarget = (t: ReportTarget): ReportTarget => ({ report: t.report, tab: "assumptions" });

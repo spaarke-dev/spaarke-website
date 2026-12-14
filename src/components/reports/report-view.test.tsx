@@ -12,7 +12,7 @@ import { readExhibit } from "./ExhibitView";
 import type { DataTableDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { assumptionFamilies, reportParameters, ReportView, type ReportViewProps } from "./ReportView";
-import { executiveOverview } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitHeadlines } from "@/lib/reports/executive-overview";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -61,7 +61,13 @@ for (const id of REPORTS) {
     if (id === "summary") assert.equal(line, undefined, "no repeated conclusion on R0");
     else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
-    if (id === "summary") assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and table");
+    if (id === "summary") {
+      assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and table");
+      // The refined layout (2026-12-14): generated exhibit headlines, and every exhibit footer opens its report's Data and Assumptions views.
+      for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
+      assert.ok((html.match(/>View data<\/a>/g) ?? []).length >= 6 && (html.match(/>Assumptions<\/a>/g) ?? []).length >= 6, "exhibit footers");
+      assert.ok(html.includes("report=capital-requirements") && html.includes("tab=assumptions"), "footer targets");
+    }
     for (const e of id === "summary" ? [] : report.exhibits) {
       assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
       assert.ok(html.includes(`aria-label="Assumptions for ${esc(exhibitById(e)!.title)}"`), `${e} assumptions`);
