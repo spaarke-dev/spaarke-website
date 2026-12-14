@@ -197,6 +197,7 @@ export function InvestorLabWorkspace({
   const axisConfirm = useRef<HTMLDivElement | null>(null);
   const [save, setSave] = useState<SaveState>("loading");
   const [message, setMessage] = useState("");
+  const [firmNotice, setFirmNotice] = useState(false);
   // A change waits a moment before it is saved; until then it is unsaved.
   const [dirty, setDirty] = useState(false);
   const [shared, setShared] = useState<Shared[] | null>(null);
@@ -267,16 +268,22 @@ export function InvestorLabWorkspace({
   // The working copy, once, then the colleagues' shared scenarios.
   useEffect(() => {
     let live = true;
+    let refreshed: Values | null = null;
     (async () => {
       try {
         const res = await fetch(`${API}/work?engine=${engine}`, { cache: "no-store" });
         const body = await readJson(res);
-        const work = body.work as { inputs: Values; etag: string; selection?: unknown } | null | undefined;
+        const work = body.work as { inputs: Values; etag: string; selection?: unknown; firmTermsFrom?: string | null } | null | undefined;
         if (!live) return;
         const saved = res.ok && work ? work.inputs : opening;
         if (res.ok && work) {
           setValue(work.inputs);
           etag.current = work.etag || null;
+          // Saved under an earlier set: it now has the current set's firm terms (Ralph, 2026-12-14); saved below so it says so once.
+          if (work.firmTermsFrom !== undefined) {
+            setFirmNotice(true);
+            refreshed = work.inputs;
+          }
           // Saved with the scenario bar: its selections; saved before it: inferred from the inputs.
           if (axisSet)
             setSelection(
@@ -303,6 +310,7 @@ export function InvestorLabWorkspace({
       } finally {
         loaded.current = true;
       }
+      if (live && refreshed && !held) void persist(refreshed);
     })();
     void loadShared();
     return () => {
@@ -621,6 +629,14 @@ export function InvestorLabWorkspace({
           <>
           <div className="-mt-2 mb-4">
             <AboutScenarioLab />
+            {firmNotice && (
+              <p role="status" data-firm-terms-notice="" className="mt-3 flex items-start gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 text-[15px] text-black/75 print:hidden">
+                <span className="flex-1">Your saved scenario now uses the current firm sizes, revenue and operating spend from the latest assumptions. Your other choices are unchanged.</span>
+                <button type="button" onClick={() => setFirmNotice(false)} className="shrink-0 font-medium text-[#2f4bc0] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]">
+                  Dismiss
+                </button>
+              </p>
+            )}
           </div>
           <LabShell
             pending={pendingAxis ? { ...pendingAxis, label: optionLabel(pendingAxis.axis, pendingAxis.next) } : null}
