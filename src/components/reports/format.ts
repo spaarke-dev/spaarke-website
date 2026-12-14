@@ -45,6 +45,30 @@ export function axisUnit(unit: Unit, n: number): string {
   return num(n);
 }
 
+/**
+ * A compact data label in the unit, short enough to sit at a bar or a line
+ * point: "$101.8M", "$450K", "33.3%", "40". Money values are $K, as everywhere.
+ */
+export function labelUnit(unit: Unit, n: number): string {
+  const sign = n < 0 ? "-" : "";
+  const abs = Math.abs(n);
+  switch (unit) {
+    case "usd":
+    case "usd-k": {
+      if (abs >= 999_950) return `${sign}$${(abs / 1_000_000).toFixed(1)}B`;
+      if (abs >= 999.5) return `${sign}$${(abs / 1000).toFixed(1)}M`;
+      const k = Math.round(abs);
+      return k === 0 ? "$0K" : `${sign}$${k}K`;
+    }
+    case "percent":
+      return `${n.toFixed(1)}%`;
+    case "multiple":
+      return `${num(Math.round(n * 10) / 10)}x`;
+    default:
+      return num(Math.round(n * 10) / 10);
+  }
+}
+
 /** What a unit is, in words, for cards and captions. */
 export const UNIT_LABELS: Record<Unit, string> = {
   usd: "US dollars",

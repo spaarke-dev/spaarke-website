@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Report renderer preview", robots: { 
 const VARIANTS: { variant: Variant; title: string; use: string }[] = [
   { variant: "card", title: "Card", use: "Tiles on Our Pitch, the investor overview and the website." },
   { variant: "exhibit", title: "Exhibit", use: "Slide-sized, for decks and Print Analysis." },
-  { variant: "interactive", title: "Interactive", use: "The labs: the host supplies the editable assumptions." },
+  { variant: "interactive", title: "Interactive", use: "The labs' report pages: chart and table at full width; assumptions are edited on the report's Assumptions view." },
   { variant: "detailed", title: "Detailed", use: "Schedules and methodology, for the Business Plan and diligence." },
   { variant: "performance", title: "Performance", use: "Approved baseline against actuals, a later phase." },
 ];
@@ -82,14 +82,6 @@ export default async function ReportPreviewPage() {
               result={result}
               variant={v.variant}
               identity={identity}
-              assumptions={
-                v.variant === "interactive" ? (
-                  <p className="text-[13px] leading-relaxed text-fg-mid">
-                    The host lab places its assumption controls here. An edit recalculates the scenario and passes the new result; the chart
-                    keeps no state of its own.
-                  </p>
-                ) : undefined
-              }
             />
           </div>
         </section>

@@ -10,10 +10,11 @@ import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-reve
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryNetwork, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
-import { executiveOverview, exhibitDescriptions, exhibitHeadlines, troughWindow } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitDescriptions, exhibitHeadlines, troughWindow, unitEconomicsDetail } from "@/lib/reports/executive-overview";
+import { ExpandedChart } from "./SummaryModals";
 import { readExhibit } from "./ExhibitView";
 import { formatUnit, SERIES_COLORS } from "./format";
-import { SvgPlot } from "./SvgChart";
+import { labeledIndices, SvgPlot } from "./SvgChart";
 import { FinancialMetrics, SUMMARY_COLORS, SummaryDashboard, SUMMARY_DASHBOARD_TITLE, SUMMARY_REPORT_NAME } from "./SummaryDashboard";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -120,7 +121,7 @@ const KEY: Record<string, keyof ReturnType<typeof exhibitDescriptions>> = {
 };
 const sentences = (t: string) => t.split(/(?<=[.])\s+(?=[A-Z])/).filter(Boolean);
 
-test("every exhibit ends with a collapsed About this exhibit: one to three generated sentences and its report link; no View data or Assumptions", () => {
+test("every exhibit ends with a collapsed Why this matters: one to three generated sentences and its report link; no View data or Assumptions", () => {
   for (const [audience, props] of [["investor", {}], ["staff", { audience: "staff" as const, staff }]] as const) {
     for (const result of [r, short, negative]) {
       const html = renderFor(result, props);
@@ -129,7 +130,8 @@ test("every exhibit ends with a collapsed About this exhibit: one to three gener
         const b = block(html, id);
         const text = d[KEY[id]];
         assert.match(b, /<details class="group" data-exhibit-about=""><summary aria-controls="about-[^"]+"/, `${id}: collapsed`);
-        assert.ok(b.includes("About this exhibit"));
+        assert.ok(b.includes("Why this matters"));
+        assert.ok(!b.includes("About this exhibit"));
         assert.ok(b.includes(esc(text)), `${id}: description`);
         const n = sentences(text).length;
         assert.ok(n >= 1 && n <= 3, `${id}: ${n} sentences`);
@@ -160,15 +162,18 @@ test("every chart has its own row and an expand button with an accessible name; 
   const stacks = [...html.matchAll(/<div class="([^"]*)" data-charts="">/g)].map((m) => m[1]);
   assert.equal(stacks.length, 4);
   for (const c of stacks) assert.doesNotMatch(c, /grid-cols/);
+  // Stacked charts sit 24px apart (UAT 2026-12-14).
+  for (const c of stacks) assert.match(c, /\bgap-6\b/);
   assert.doesNotMatch(render({ print: true }), /Expand chart|data-chart-expand/);
 });
 
-test("print: static, no links, no buttons, no collapsed sections; the more capital measures print open", () => {
+test("print: static, no links, no buttons, no collapsed sections; no more capital measures", () => {
   const html = render({ print: true });
   for (const tag of ["<a ", "<button", "<details", "<summary"]) assert.ok(!html.includes(tag), tag);
   assert.ok(!html.includes(">View data<") && !html.includes(">Assumptions<"));
-  assert.match(html, /data-more-capital=""/);
-  assert.ok(html.includes("Initial 24-month capital requirement"));
+  assert.doesNotMatch(html, /data-more-capital|More capital measures|Initial 24-month capital requirement/);
+  // 04's firm mix detail prints inside its Why this matters.
+  for (const t of unitEconomicsDetail(r)) assert.ok(block(html, "summary.unit-economics").includes(esc(t)), t);
   assert.ok(html.includes("Source: Enterprise Scale"));
   // The descriptions print open, and the headline table prints inline at the end.
   for (const t of Object.values(exhibitDescriptions(r, "investor"))) assert.ok(html.includes(esc(t)), t);
@@ -230,7 +235,8 @@ test("zero and unavailable values read N/A, None or Not within 60 months, never 
   const capital = block(html, "summary.capital");
   assert.ok(capital.includes(">None<"), "no gap reads None");
   assert.ok(capital.includes("Not within 60 months"));
-  assert.ok(capital.includes(">N/A<"), "a missing figure reads N/A");
+  // A missing minimum liquidity draws no minimum line (the measures list that read N/A is gone, UAT 2026-12-14).
+  assert.doesNotMatch(capital, /data-reference="Minimum liquidity/);
   assert.ok(block(html, "summary.unit-economics").includes("No Year 1 fee"));
 });
 
@@ -343,4 +349,89 @@ test("SvgPlot keeps its old output without references or markers, and draws them
   // The axis range includes the reference line: its y sits inside the plot, not above it.
   const y = Number(marked.match(/data-reference="High line"><line x1="[^"]+" x2="[^"]+" y1="([^"]+)"/)![1]);
   assert.ok(y >= 10, `reference at y=${y} inside the plot`);
+});
+
+test("04: no firm mix disclosure; its Why this matters carries the firm mix, productivity and cost retirement detail", () => {
+  for (const result of [r, negative]) {
+    const b = block(renderFor(result), "summary.unit-economics");
+    assert.doesNotMatch(b, /Firm mix, productivity and cost retirement/);
+    assert.equal((b.match(/<details/g) ?? []).length, 1, "only Why this matters");
+    const about = b.slice(b.indexOf("data-exhibit-about"));
+    const description = about.indexOf(esc(exhibitDescriptions(result).unitEconomics));
+    const detail = about.indexOf('data-unit-detail=""');
+    const link = about.indexOf("data-source-footer");
+    assert.ok(description >= 0 && detail > description && link > detail, "description, then the detail, then the report link");
+    const items = unitEconomicsDetail(result);
+    assert.ok(items.length >= 1);
+    for (const t of items) assert.ok(about.includes(esc(t)), t);
+    assert.ok(about.includes(">Margin maturity</a>") && about.includes(">Released hours and productivity</a>"));
+    assert.doesNotMatch(items.join(" "), /NaN|undefined|—|\bpartners?\b|\boffer\b/);
+  }
+});
+
+test("06: no More capital measures, on screen or in print", () => {
+  for (const html of [render(), render({ print: true }), renderFor(short)]) {
+    const b = block(html, "summary.capital");
+    assert.doesNotMatch(b, /More capital measures|data-more-capital|Shortfall to reserve/);
+  }
+});
+
+test("data labels: none on the summary's in-card charts; the expanded chart modal labels its values", () => {
+  assert.doesNotMatch(render(), /data-labels=""/);
+  const money = [
+    { label: "Revenue", kind: "bar" as const, values: summaryTrajectory.series.find((s) => s.seriesId === "revenue")!.values(r), color: SUMMARY_COLORS.blue },
+  ];
+  const html = renderToStaticMarkup(<ExpandedChart chart={{ title: "Revenue ($M)", label: "Revenue", periods: summaryTrajectory.periods, series: money, unit: "usd" }} />);
+  assert.match(html, /<g aria-hidden="true" data-labels=""/);
+  assert.equal((html.match(/data-label="bar-Revenue-\d+"/g) ?? []).length, 5);
+  // The values table stays.
+  assert.match(html, /<table/);
+});
+
+const labelsOf = (svg: string) => [...svg.matchAll(/<text x="([^"]+)" y="([^"]+)" text-anchor="[^"]+" data-label="([^"]+)">([^<]*)<\/text>/g)].map((m) => ({ x: Number(m[1]), y: Number(m[2]), key: m[3], text: m[4] }));
+
+test("SvgPlot draws data labels only when opted in, with compact unit formats", () => {
+  const series = [
+    { label: "Revenue", kind: "bar" as const, values: [101_800, 450, null, 1_234], unit: "usd" as const },
+    { label: "Margin", kind: "line" as const, values: [33.33, 40, 41.2, null], unit: "percent" as const },
+  ];
+  const periods = ["Y1", "Y2", "Y3", "Y4"];
+  const off = renderToStaticMarkup(<SvgPlot label="t" periods={periods} series={series} unit="usd" />);
+  assert.doesNotMatch(off, /data-label/);
+  const on = renderToStaticMarkup(<SvgPlot label="t" periods={periods} series={series} unit="usd" dataLabels />);
+  assert.match(on, /<g aria-hidden="true" data-labels=""[^>]*fill="#3a3a3a"/);
+  const texts = labelsOf(on).map((l) => l.text);
+  // Bars are always labeled. The Year 1 margin point sits inside the tall Year 1 bar and its label would cover it
+  // or the bar's own label at every candidate position, so it is left out (the values table carries it).
+  assert.deepEqual(texts, ["$101.8M", "$450K", "$1.2M", "40.0%", "41.2%"]);
+  // Count series read as whole numbers.
+  const counts = renderToStaticMarkup(<SvgPlot label="t" periods={["Y1", "Y2"]} series={[{ label: "Firms", kind: "bar", values: [12, 40] }]} unit="count" dataLabels />);
+  assert.deepEqual(labelsOf(counts).map((l) => l.text), ["12", "40"]);
+});
+
+test("SvgPlot labels a long series only at its first and last values and the marker periods", () => {
+  const values = Array.from({ length: 60 }, (_, i) => 1000 - i * 30 + (i > 30 ? (i - 30) * 60 : 0));
+  const periods = values.map((_, i) => `M${i + 1}`);
+  const markers = [{ index: 30, label: "Trough M31" }, { index: 44, label: "Sustained M45", tone: "good" as const }];
+  assert.deepEqual(labeledIndices(values, markers), [0, 30, 44, 59]);
+  const svg = renderToStaticMarkup(<SvgPlot label="cash" periods={periods} series={[{ label: "Cash", kind: "line", values }]} unit="usd" markers={markers} dataLabels />);
+  assert.deepEqual(labelsOf(svg).map((l) => l.key), ["line-Cash-0", "line-Cash-30", "line-Cash-44", "line-Cash-59"]);
+  // Twelve or fewer periods: every value.
+  assert.deepEqual(labeledIndices([1, 2, null, 4]), [0, 1, 3]);
+});
+
+test("SvgPlot places a positive bar's label above its top and a negative bar's below its end", () => {
+  const svg = renderToStaticMarkup(<SvgPlot label="t" periods={["Y1", "Y2"]} series={[{ label: "EBITDA", kind: "bar", values: [-500, 800] }]} unit="usd" dataLabels />);
+  const rects = [...svg.matchAll(/<rect x="[^"]+" y="([^"]+)" width="[^"]+" height="([^"]+)"/g)].map((m) => ({ y: Number(m[1]), h: Number(m[2]) }));
+  const [neg, pos] = labelsOf(svg);
+  assert.equal(neg.text, "-$500K");
+  assert.ok(neg.y > rects[0].y + rects[0].h, "below the negative bar's end");
+  assert.equal(pos.text, "$800K");
+  assert.ok(pos.y < rects[1].y, "above the positive bar's top");
+  // Two line series meeting at a point: the second label moves below the point.
+  const lines = renderToStaticMarkup(
+    <SvgPlot label="t" periods={["Y1"]} series={[{ label: "A", kind: "line", values: [100] }, { label: "B", kind: "line", values: [100] }]} unit="usd" dataLabels />,
+  );
+  const [a, b] = labelsOf(lines);
+  assert.ok(b.y > a.y + 9, "nudged clear");
 });

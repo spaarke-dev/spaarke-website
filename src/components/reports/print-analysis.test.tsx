@@ -210,13 +210,17 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     for (const c of executiveOverview(r).cards) assert.ok(dash.includes(esc(c.label)), `${mode}: card ${c.label}`);
     for (const m of kpis.metrics) assert.ok(dash.includes(esc(m.text)), `${mode}: KPI ${m.text}`);
     assert.ok(dash.includes("Financial Metrics &amp; Supporting Reports"));
-    // The refined layout (2026-12-14): no capital strip; exhibits 01 to 07 with their generated headlines and descriptions printed open, the trough panel, the capital measures printed open, the headline table inline.
+    // The refined layout (2026-12-14): no capital strip; exhibits 01 to 07 with their generated headlines and descriptions printed open, the trough panel, the headline table inline.
     assert.doesNotMatch(dash, /data-exhibit="summary\.assessment"/);
     for (const d of Object.values(exhibitDescriptions(r, "investor"))) assert.ok(dash.includes(esc(d)), `${mode}: description ${d}`);
     assert.match(dash, /<table[^>]*data-exhibit="summary\.headlines"/);
     for (const h of Object.values(exhibitHeadlines(r))) assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
     assert.match(dash, /data-cash-chart="trough"/);
-    assert.match(dash, /data-more-capital=""/);
+    // 06's more capital measures are gone (UAT 2026-12-14); 04's firm mix detail prints with the descriptions.
+    assert.doesNotMatch(dash, /data-more-capital|More capital measures/);
+    assert.match(dash, /data-exhibit-about=""[^]*?Why this matters[^]*?data-unit-detail=""/);
+    // The summary's in-card charts carry no data labels.
+    assert.doesNotMatch(dash, /data-labels=""/);
     assert.ok(!dash.includes(">View data<") && !dash.includes(">Assumptions<"), `${mode}: no footer links in print`);
     // Block 07 for investors: the labeled panel, never a figure.
     assert.match(dash, /data-exhibit="summary\.investment" data-variant="unavailable"/);

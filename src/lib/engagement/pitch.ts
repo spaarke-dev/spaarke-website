@@ -250,7 +250,7 @@ export function parseOpportunity(text: string): Opportunity {
       else if (when) out.goals.push({ when: "", what: when });
     }
   }
-  out.metrics = out.metrics.slice(0, 3);
+  out.metrics = out.metrics.slice(0, 6);
   out.values = out.values.slice(0, 6);
   out.terms = out.terms.slice(0, 8);
   out.strategy.phases = out.strategy.phases.slice(0, 4);

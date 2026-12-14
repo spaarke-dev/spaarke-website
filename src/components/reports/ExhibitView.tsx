@@ -6,7 +6,7 @@ import { SvgChart, type ChartSeries } from "./SvgChart";
 /**
  * The report renderers (BP-03 contract L3): one exhibit definition, four
  * variants. Card for tiles, exhibit for slides and print, interactive for the
- * labs, detailed for schedules and methodology. `performance` is defined in
+ * labs' report pages, detailed for schedules and methodology. `performance` is defined in
  * the types and shows a placeholder until actuals arrive.
  *
  * The renderer computes nothing. It only calls the exhibit's selections
@@ -26,10 +26,22 @@ export type ExhibitViewProps<R> = {
   result: R;
   variant: Variant;
   identity: ExhibitIdentity;
-  /** Interactive only: the host's editable controls. An edit changes the scenario, never the chart. */
-  assumptions?: ReactNode;
   /** The exhibit title's heading level; nested levels follow it. Default 3. */
   headingLevel?: Heading;
+  /**
+   * A host's presentation choices, never its data (Our Pitch, owner UAT
+   * 2026-12-14): the title's type style, shorter tile labels by metric id,
+   * whether the exhibit variant prints its data table, and where line labels
+   * sit. Figures, series and the identity footer are unchanged.
+   */
+  presentation?: ExhibitPresentation;
+};
+
+export type ExhibitPresentation = {
+  titleClassName?: string;
+  metricLabels?: Record<string, string>;
+  showTable?: boolean;
+  lineLabels?: "auto" | "below";
 };
 
 /** The identity a host passes, filled in with the exhibit's own id and version and this renderer's version. */
@@ -123,11 +135,12 @@ function ExhibitTable({ caption, read, view }: { caption: string; read: ExhibitR
   );
 }
 
-function Chart<R>({ exhibit, read, compact = false }: { exhibit: ExhibitDef<R>; read: ExhibitRead; compact?: boolean }) {
+function Chart<R>({ exhibit, read, compact = false, lineLabels }: { exhibit: ExhibitDef<R>; read: ExhibitRead; compact?: boolean; lineLabels?: "auto" | "below" }) {
   if (!read.series.length) return null;
   const span = exhibit.periods.length > 1 ? `, ${exhibit.periods[0]} to ${exhibit.periods[exhibit.periods.length - 1]}` : "";
   const label = `${exhibit.title}: ${read.series.map((s) => s.label).join(" and ")}${span}`;
-  return <SvgChart label={label} periods={exhibit.periods} series={read.series} unit={read.series[0].unit} compact={compact} />;
+  // Full-size charts carry data labels (report pages and their print); compact cards stay clean.
+  return <SvgChart label={label} periods={exhibit.periods} series={read.series} unit={read.series[0].unit} compact={compact} dataLabels={!compact} lineLabels={lineLabels} />;
 }
 
 function Qualifications({ items, level }: { items: string[]; level: number }) {
@@ -166,15 +179,16 @@ export function IdentityFooter({ identity }: { identity: ExhibitIdentity }) {
   );
 }
 
-type Body<R> = { exhibit: ExhibitDef<R>; read: ExhibitRead; identity: ExhibitIdentity; level: Heading };
+type Body<R> = { exhibit: ExhibitDef<R>; read: ExhibitRead; identity: ExhibitIdentity; level: Heading; presentation?: ExhibitPresentation };
 
-function Shell<R>({ exhibit, read, identity, level, variant, children }: Body<R> & { variant: Variant; children: ReactNode }) {
+function Shell<R>({ exhibit, read, identity, level, variant, presentation, children }: Body<R> & { variant: Variant; children: ReactNode }) {
   return (
     <section className={`${frame} min-w-0 p-4 md:p-5`} data-exhibit={exhibit.exhibitId} data-variant={variant}>
-      <Hx level={level} className="text-fg text-[17px] font-semibold leading-snug">{exhibit.title}</Hx>
+      <Hx level={level} className={presentation?.titleClassName ?? "text-fg text-[17px] font-semibold leading-snug"}>{exhibit.title}</Hx>
       <p className="text-fg-mid mt-1 text-[13px]">{exhibit.question}</p>
       <p className="text-fg mt-2 text-[14px] leading-relaxed">{read.conclusion}</p>
-      <div className="mt-4 space-y-4">{children}</div>
+      {/* A clear gap between the text above and the visual below it. */}
+      <div className="mt-7 space-y-4">{children}</div>
       <IdentityFooter identity={identity} />
     </section>
   );
@@ -204,34 +218,24 @@ function SlideBody<R>(p: Body<R>) {
   return (
     <Shell {...p} variant="exhibit">
       <MetricTiles metrics={p.read.metrics} />
-      <Chart exhibit={p.exhibit} read={p.read} />
-      <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="exhibit" />
+      <Chart exhibit={p.exhibit} read={p.read} lineLabels={p.presentation?.lineLabels} />
+      {p.presentation?.showTable !== false && <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="exhibit" />}
       <Qualifications items={p.exhibit.qualifications} level={p.level + 1} />
     </Shell>
   );
 }
 
 /**
- * Chart and table beside the host's editable controls (the labs). The chart
- * holds no state: the host changes the scenario and passes the new result.
+ * Chart and table at full width (the labs' report pages). The chart holds no
+ * state: the host changes the scenario (on its Assumptions view) and passes
+ * the new result.
  */
-function InteractiveBody<R>(p: Body<R> & { assumptions?: ReactNode }) {
+function InteractiveBody<R>(p: Body<R>) {
   return (
     <Shell {...p} variant="interactive">
-      <div className={p.assumptions ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]" : ""}>
-        <div className="min-w-0 space-y-4">
-          <MetricTiles metrics={p.read.metrics} />
-          <Chart exhibit={p.exhibit} read={p.read} />
-          <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="interactive" />
-        </div>
-        {p.assumptions && (
-          // A named group, not a landmark: a report shows several exhibits, each with its own assumptions.
-          <div role="group" aria-label={`Assumptions for ${p.exhibit.title}`} className="min-w-0">
-            <Hx level={p.level + 1} className="text-fg mb-2 text-[14px] font-medium">Assumptions</Hx>
-            {p.assumptions}
-          </div>
-        )}
-      </div>
+      <MetricTiles metrics={p.read.metrics} />
+      <Chart exhibit={p.exhibit} read={p.read} />
+      <ExhibitTable caption={`${p.exhibit.title}, data`} read={p.read} view="interactive" />
       <Qualifications items={p.exhibit.qualifications} level={p.level + 1} />
     </Shell>
   );
@@ -262,26 +266,29 @@ function Unavailable<R>({ exhibit, identity, level, message }: { exhibit: Exhibi
   );
 }
 
-type VariantProps<R> = Omit<ExhibitViewProps<R>, "variant" | "assumptions">;
+type VariantProps<R> = Omit<ExhibitViewProps<R>, "variant">;
 
-function prepare<R>({ exhibit, result, identity, headingLevel = 3 }: VariantProps<R>): Body<R> {
+function prepare<R>({ exhibit, result, identity, headingLevel = 3, presentation }: VariantProps<R>): Body<R> {
   // The footer always names what was actually rendered.
   const id: ExhibitIdentity = { ...identity, exhibitId: exhibit.exhibitId, exhibitVersion: exhibit.version, rendererVersion: RENDERER_VERSION };
-  return { exhibit, read: readExhibit(exhibit, result), identity: id, level: headingLevel };
+  const read = readExhibit(exhibit, result);
+  const labels = presentation?.metricLabels;
+  const metrics = labels ? read.metrics.map((m) => (labels[m.id] ? { ...m, label: labels[m.id] } : m)) : read.metrics;
+  return { exhibit, read: { ...read, metrics }, identity: id, level: headingLevel, presentation };
 }
 
 /** Headline metrics and a compact chart; keeps period, unit and scenario label. */
 export const ExhibitCard = <R,>(p: VariantProps<R>) => <CardBody {...prepare(p)} />;
 /** Slide-sized chart, data table and visible qualifications (decks, Print Analysis). */
 export const ExhibitSlide = <R,>(p: VariantProps<R>) => <SlideBody {...prepare(p)} />;
-/** Chart and table beside the host's editable controls; no chart state of its own. */
-export const ExhibitInteractive = <R,>(p: VariantProps<R> & { assumptions?: ReactNode }) => <InteractiveBody {...prepare(p)} assumptions={p.assumptions} />;
+/** Chart and table at full width; no chart state of its own. */
+export const ExhibitInteractive = <R,>(p: VariantProps<R>) => <InteractiveBody {...prepare(p)} />;
 /** Full table, methodology and qualifications. */
 export const ExhibitDetailed = <R,>(p: VariantProps<R>) => <DetailedBody {...prepare(p)} />;
 
 /** Renders an exhibit in one variant. */
 export function ExhibitView<R>(props: ExhibitViewProps<R>) {
-  const { exhibit, identity, variant, assumptions, headingLevel = 3 } = props;
+  const { exhibit, identity, variant, headingLevel = 3 } = props;
   const id: ExhibitIdentity = { ...identity, exhibitId: exhibit.exhibitId, exhibitVersion: exhibit.version, rendererVersion: RENDERER_VERSION };
   if (variant === "performance") {
     return (
@@ -302,7 +309,7 @@ export function ExhibitView<R>(props: ExhibitViewProps<R>) {
     case "exhibit":
       return <ExhibitSlide {...props} />;
     case "interactive":
-      return <ExhibitInteractive {...props} assumptions={assumptions} />;
+      return <ExhibitInteractive {...props} />;
     case "detailed":
       return <ExhibitDetailed {...props} />;
   }

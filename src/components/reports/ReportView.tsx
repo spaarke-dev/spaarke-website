@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
-import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId } from "@/lib/scenario/catalog";
 import { BUILDER_STAGES } from "@/lib/scenario/builder";
 import { exhibitById } from "@/lib/reports/registry";
@@ -22,8 +22,9 @@ import { NOT_AVAILABLE } from "./format";
  * One report screen in the investor Scenario Lab (BP-03 task 035): the
  * report's anatomy over the shared exhibits. Title and question, the computed
  * conclusion (the first exhibit's), each exhibit in the interactive variant
- * with the report's relevant assumptions beside it, grouped by family and
- * editable in place, then methodology, disclosures and the evidence models.
+ * at full width, then the evidence models. The report's assumptions are
+ * reviewed and edited on its Assumptions view (Ralph's UAT, 2026-12-14: no
+ * assumptions pane beside each exhibit).
  *
  * The host runs the engine once per set of inputs (memoized, see
  * scenario/investor/report-run.ts) and passes the result with the inputs;
@@ -48,56 +49,6 @@ type R = InvestorV5Outputs;
 const FAMILIES: { stage: number; title: string }[] = BUILDER_STAGES.filter((s) => s.number <= 6).map((s) => ({ stage: s.number, title: s.title }));
 
 const FIELD_BY_KEY = new Map<string, FieldV5>(allInvestorFieldsV5.map((f) => [f.key, f]));
-
-/**
- * The assumptions an exhibit shows: the catalog entries whose results reach
- * this report and that the exhibit depends on (all of the report's, when the
- * exhibit names none of them), in catalog order, grouped by family.
- */
-export function assumptionFamilies(reportId: string, exhibit: Pick<ExhibitDef<unknown>, "dependsOn">): { title: string; fields: FieldV5[] }[] {
-  const ofReport = CATALOG.filter((e) => e.reports.includes(reportId as CatalogReportId) && FIELD_BY_KEY.has(e.id));
-  const used = ofReport.filter((e) => exhibit.dependsOn.parameters.includes(e.id));
-  const entries = used.length ? used : ofReport;
-  return FAMILIES.map((fam) => ({ title: fam.title, fields: entries.filter((e) => e.builder.stage === fam.stage).map((e) => FIELD_BY_KEY.get(e.id)!) })).filter((g) => g.fields.length > 0);
-}
-
-function Assumptions({
-  families,
-  inputs,
-  integer,
-  onChange,
-}: {
-  families: { title: string; fields: FieldV5[] }[];
-  inputs: InvestorV5Inputs;
-  integer: (key: string) => boolean;
-  onChange?: (next: InvestorV5Inputs) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      {families.map((fam) => (
-        <details key={fam.title} className="border-line rounded-xl border bg-white px-3 py-2">
-          <summary className="text-fg min-h-8 cursor-pointer py-1 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-            {fam.title} ({fam.fields.length})
-          </summary>
-          <div className="mt-2 grid gap-5 pb-2">
-            {fam.fields.map((field) => (
-              <FieldControl
-                key={field.key}
-                field={field}
-                integer={integer(field.key)}
-                disabled={!onChange}
-                value={inputs[field.key as InvestorV5Key]}
-                onChange={(n) => onChange?.({ ...inputs, [field.key]: n })}
-              />
-            ))}
-          </div>
-        </details>
-      ))}
-    </div>
-  );
-}
-
-
 
 /** The views' names, as the tabs and the breadcrumb show them. */
 export const TAB_LABELS: Record<ReportTab, string> = { analysis: "Analysis", data: "Data", assumptions: "Assumptions" };
@@ -508,7 +459,6 @@ export function ReportView({
               variant="interactive"
               headingLevel={3}
               identity={identityOf(e)}
-              assumptions={<Assumptions families={assumptionFamilies(report.reportId, e)} inputs={inputs} integer={integer} onChange={onChange} />}
             />
           </div>
         ))

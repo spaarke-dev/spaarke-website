@@ -10,6 +10,7 @@ import {
   exhibitHeadlines,
   monthShort,
   troughWindow,
+  unitEconomicsDetail,
 } from "@/lib/reports/executive-overview";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
@@ -47,7 +48,7 @@ import { ChartExpand, METRICS_TITLE, MetricsButton } from "./SummaryModals";
  * and 02 Financial Performance; 03 Member Value and 04 Firm-MSO Unit
  * Economics; 05 Operating Leverage; 06 Capital & Sustainability; 07
  * Enterprise & Investment Value (R6, staff only). Every exhibit ends with a
- * collapsed "About this exhibit": a generated description and the link to its
+ * collapsed "Why this matters": a generated description and the link to its
  * detail report. Every chart has an expand button (a modal with the chart
  * larger and its values). In print the descriptions and the headline table
  * print inline and there are no buttons or links (UAT of 2026-12-14).
@@ -133,12 +134,13 @@ function Go({ target, nav, className = linkClass, children, label }: { target: R
 }
 
 /**
- * The exhibit's closing disclosure (collapsed by default, like 04's firm mix
- * detail): a generated description of what the card shows, then the link to
- * its detail report. In print the description and the source names print as
+ * The exhibit's closing disclosure, "Why this matters" (collapsed by
+ * default): a generated description of what the card shows, any detail the
+ * block adds (04's firm mix and productivity), then the link to its detail
+ * report. In print the description, the detail and the source names print as
  * plain text.
  */
-function About({ exhibitId, description, links, nav }: { exhibitId: string; description: string; links: SummaryLink[]; nav: Nav }) {
+function About({ exhibitId, description, detail, links, nav }: { exhibitId: string; description: string; detail?: ReactNode; links: SummaryLink[]; nav: Nav }) {
   const id = `about-${exhibitId.replace(/[^a-z0-9]+/gi, "-")}`;
   const text = (
     <p className="text-fg-mid text-[13px] leading-relaxed" data-exhibit-description="">
@@ -148,8 +150,9 @@ function About({ exhibitId, description, links, nav }: { exhibitId: string; desc
   if (nav.print)
     return (
       <div className="space-y-1" data-exhibit-about="">
-        <p className="text-fg text-[13px] font-semibold">About this exhibit</p>
+        <p className="text-fg text-[13px] font-semibold">Why this matters</p>
         {text}
+        {detail}
         {links.length > 0 && (
           <p className="text-fg-mid text-[12px]" data-source-footer="">
             Source: {links.map((l) => l.label).join(" + ")}
@@ -166,10 +169,11 @@ function About({ exhibitId, description, links, nav }: { exhibitId: string; desc
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-[#2f4bc0] transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2">
           <path d="M5 8l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-        About this exhibit
+        Why this matters
       </summary>
       <div id={id} className="mt-1 space-y-2 pb-1">
         {text}
+        {detail}
         {links.length > 0 && (
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" data-source-footer="">
             {links.map((l) => (
@@ -184,12 +188,13 @@ function About({ exhibitId, description, links, nav }: { exhibitId: string; desc
   );
 }
 
-/** One exhibit card: the numbered eyebrow, the insight headline, the body and "About this exhibit", heights balanced in a row. */
+/** One exhibit card: the numbered eyebrow, the insight headline, the body and "Why this matters", heights balanced in a row. */
 function Card({
   exhibitId,
   eyebrow,
   headline,
   description,
+  detail,
   level,
   links = [],
   nav,
@@ -201,6 +206,8 @@ function Card({
   eyebrow: string;
   headline: string;
   description: string;
+  /** Shown in "Why this matters" after the description. */
+  detail?: ReactNode;
   level: number;
   links?: SummaryLink[];
   nav: Nav;
@@ -216,7 +223,7 @@ function Card({
       </H>
       <div className="mt-3 flex flex-1 flex-col gap-4">{children}</div>
       <div className="border-line mt-4 border-t pt-2">
-        <About exhibitId={exhibitId} description={description} links={links} nav={nav} />
+        <About exhibitId={exhibitId} description={description} detail={detail} links={links} nav={nav} />
       </div>
     </section>
   );
@@ -378,7 +385,7 @@ function CommercialScale({ result, level, nav, headline, description }: { result
         <Figure id="firms5" label="Year 5 operating Firm-MSOs" value={textOf(summaryNetwork, "firms5", result)} />
         <Figure id="revenue5" label="Year 5 recognized revenue" value={textOf(networkAnnualRevenue, "revenue5", result)} />
       </Figures>
-      <div className="grid gap-4" data-charts="">
+      <div className="grid gap-6" data-charts="">
         <Chart print={nav.print} title="Firm-MSOs (count)" periods={years} series={counts} unit="count" />
         <Chart print={nav.print} title="Recognized revenue ($M)" periods={networkAnnualRevenue.periods} series={revenue} unit="usd" />
       </div>
@@ -402,7 +409,7 @@ function FinancialPerformance({ result, level, nav, headline, description }: { r
         <Figure id="ebitda5" label="Y5 operating EBITDA" value={textOf(summaryTrajectory, "ebitda5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitda5", result))} />
         <Figure id="ebitdaMargin5" label="Y5 EBITDA margin" value={textOf(summaryTrajectory, "ebitdaMargin5", result)} tone={toneOf(valueOf(summaryTrajectory, "ebitdaMargin5", result))} />
       </Figures>
-      <div className="grid gap-4" data-charts="">
+      <div className="grid gap-6" data-charts="">
         <Chart print={nav.print} title="Revenue / gross profit / EBITDA ($M)" periods={summaryTrajectory.periods} series={money} unit="usd" />
         <Chart print={nav.print} title="Margin trend (%)" periods={summaryTrajectory.periods} series={margins} unit="percent" width={540} />
       </div>
@@ -471,9 +478,35 @@ function SplitBar({ fee, cost, costShare, margin }: { fee: number | null; cost: 
 function UnitEconomics({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
   const gross = valueOf(summaryUnitEconomics, "msoGross", result);
   const change = valueOf(summaryUnitEconomics, "msoMarginChange", result);
-  const unit = readExhibit(summaryUnitEconomics, result);
+  // Firm mix, productivity and cost retirement: the exhibit's own sentences, then the detail exhibits (on screen, links).
+  const detail = (
+    <div className="text-fg-mid space-y-1 text-[13px] leading-relaxed" data-unit-detail="">
+      <ul className="m-0 list-disc space-y-0.5 pl-5">
+        {unitEconomicsDetail(result).map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <p className="flex flex-wrap gap-x-3 gap-y-1">
+        <span>More detail:</span>
+        {UNIT_ECONOMICS_DETAIL.map((l, i) => (
+          <Go key={targetKey(l.target)} target={l.target} nav={nav}>
+            {nav.print && i < UNIT_ECONOMICS_DETAIL.length - 1 ? `${l.label},` : l.label}
+          </Go>
+        ))}
+      </p>
+    </div>
+  );
   return (
-    <Card exhibitId={summaryUnitEconomics.exhibitId} eyebrow="04 / Firm-MSO unit economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryUnitEconomics.exhibitId]} nav={nav}>
+    <Card
+      exhibitId={summaryUnitEconomics.exhibitId}
+      eyebrow="04 / Firm-MSO unit economics"
+      headline={headline}
+      description={description}
+      detail={detail}
+      level={level}
+      links={SUMMARY_SOURCES[summaryUnitEconomics.exhibitId]}
+      nav={nav}
+    >
       <Figures>
         <Figure id="msoCost1" label="Y1 delivery expenditure" value={approxOf(summaryUnitEconomics, "msoCost1", result)} />
         <Figure id="msoGross" label={gross !== null && gross < 0 ? "Y1 gross loss" : "Y1 gross profit"} value={approxOf(summaryUnitEconomics, "msoGross", result)} tone={gross !== null && gross < 0 ? "negative" : "positive"} />
@@ -493,19 +526,6 @@ function UnitEconomics({ result, level, nav, headline, description }: { result: 
           {textOf(summaryUnitEconomics, "msoMarginChange", result)} <span aria-hidden="true">/</span> subject to Managed Capability Assurance
         </p>
       </div>
-      {!nav.print && (
-        <details className="text-[13px]" data-unit-detail="">
-          <summary className="text-fg min-h-8 cursor-pointer py-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">Firm mix, productivity and cost retirement</summary>
-          <p className="text-fg-mid mt-1 leading-relaxed">{unit.conclusion}</p>
-          <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
-            {UNIT_ECONOMICS_DETAIL.map((l) => (
-              <Go key={targetKey(l.target)} target={l.target} nav={nav}>
-                {l.label}
-              </Go>
-            ))}
-          </p>
-        </details>
-      )}
     </Card>
   );
 }
@@ -530,7 +550,7 @@ function OperatingLeverage({ result, level, nav, headline, description }: { resu
       links={SUMMARY_SOURCES[summaryOperatingLeverage.exhibitId]}
       nav={nav}
     >
-      <div className="grid gap-4" data-charts="">
+      <div className="grid gap-6" data-charts="">
         <div className={`${panel} min-w-0 space-y-2 p-3`}>
           <p className="text-[12px] font-semibold tracking-[0.06em] text-[#2f4bc0] uppercase">Firm-MSO level</p>
           <Chart print={nav.print} title="Fee versus delivery cost ($M per representative firm)" periods={msoMaturity.periods} series={firm} unit="usd" width={1060} />
@@ -560,7 +580,6 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
   const troughMonth = valueOf(summaryCapital, "troughMonth", result);
   const sustained = valueOf(summaryCapital, "sustainedMonth", result);
   const gapZero = valueOf(summaryCapital, "gapToZero", result);
-  const gapMin = valueOf(summaryCapital, "gapToMinimum", result);
 
   const references: ChartReference[] = [{ value: 0, label: "$0" }];
   if (minimum !== null && minimum > 0) references.push({ value: minimum, label: `Minimum liquidity ${textOf(summaryCapital, "minimumLiquidity", result)}`, tone: "warning" });
@@ -579,27 +598,6 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
       sustained !== null ? `Monthly cash flow stays positive from month ${sustained}.` : "Monthly cash flow does not turn sustainably positive within 60 months."
     }`;
 
-  const none = (v: number | null, id: string) => (v === null || v <= 0 ? "None" : textOf(summaryCapital, id, result));
-  const more: { id: string; label: string; value: string }[] = [
-    { id: "raise", label: "Initial 24-month capital requirement", value: textOf(summaryCapital, "raise", result) },
-    { id: "fundingToSustainability", label: "Funding required through financial sustainability", value: textOf(summaryCapital, "fundingToSustainability", result) },
-    { id: "trough", label: "Minimum cash balance", value: textOf(summaryCapital, "trough", result) },
-    { id: "troughMonth", label: "Cash trough month", value: monthShort(troughMonth, NOT_AVAILABLE) },
-    { id: "minimumLiquidity", label: "Minimum required liquidity", value: minimum === null ? NOT_AVAILABLE : textOf(summaryCapital, "minimumLiquidity", result) },
-    { id: "gapToZero", label: "Shortfall to zero", value: none(gapZero, "gapToZero") },
-    { id: "gapToMinimum", label: "Shortfall to reserve", value: none(gapMin, "gapToMinimum") },
-  ];
-  const moreList = (
-    <dl className="m-0 mt-2 grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
-      {more.map((m) => (
-        <div key={m.id} data-metric={m.id} className="border-line flex items-baseline justify-between gap-3 border-b py-1">
-          <dt className="text-fg-mid text-[13px]">{m.label}</dt>
-          <dd className="text-fg m-0 text-[14px] font-semibold tabular-nums">{m.value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
-
   return (
     <Card exhibitId={summaryCapital.exhibitId} eyebrow="06 / Capital & sustainability" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryCapital.exhibitId]} nav={nav}>
       <Figures columns="grid-cols-2 lg:grid-cols-4">
@@ -608,7 +606,7 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
         <Figure id="firstNegativeMonth" label="First negative cash" value={monthShort(firstNegative, "None")} tone={firstNegative !== null ? "negative" : "plain"} />
         <Figure id="sustainedMonth" label="Sustained positive cash flow" value={monthShort(sustained, "Not within 60 months")} tone={sustained !== null ? "positive" : "negative"} />
       </Figures>
-      <div className="grid gap-4" data-charts="">
+      <div className="grid gap-6" data-charts="">
         <div className={`${panel} min-w-0 p-3`} data-cash-chart="full">
           <Chart print={nav.print} title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} width={1060} />
         </div>
@@ -629,17 +627,6 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
       <p className="text-fg-mid text-[13px] leading-relaxed" data-capital-distinction="">
         {capitalDistinction(result)}
       </p>
-      {nav.print ? (
-        <section data-more-capital="">
-          <p className="text-fg text-[13px] font-semibold">More capital measures</p>
-          {moreList}
-        </section>
-      ) : (
-        <details data-more-capital="">
-          <summary className="text-fg min-h-8 cursor-pointer py-1 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">More capital measures</summary>
-          {moreList}
-        </details>
-      )}
     </Card>
   );
 }

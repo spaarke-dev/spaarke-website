@@ -13,7 +13,7 @@ const result = calculate(syntheticV5);
 const identity = exhibitIdentity(PREVIEW_EXHIBIT, { scenarioLabel: "Synthetic test scenario", asOf: "2026-12-13", versionLine: "Engine v05.02 | Model v00.00" });
 const VARIANTS: Variant[] = ["card", "exhibit", "interactive", "detailed"];
 const render = (variant: Variant) =>
-  renderToStaticMarkup(<ExhibitView exhibit={PREVIEW_EXHIBIT} result={result} variant={variant} identity={identity} assumptions={<p>controls</p>} />);
+  renderToStaticMarkup(<ExhibitView exhibit={PREVIEW_EXHIBIT} result={result} variant={variant} identity={identity} />);
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -58,11 +58,16 @@ test("the identity footer names scenario, exhibit, renderer, as-of and versions"
   }
 });
 
-test("performance renders a placeholder, and the interactive slot holds the host's controls", () => {
+test("performance renders a placeholder, and the interactive variant has no assumptions pane", () => {
   const perf = render("performance");
   assert.match(perf, /not available yet/);
   assert.doesNotMatch(perf, /<svg/);
-  assert.match(render("interactive"), /<p>controls<\/p>/);
+  assert.doesNotMatch(render("interactive"), /Assumptions for|role="group"/);
+});
+
+test("full-size exhibit charts carry data labels; the compact card chart does not", () => {
+  for (const variant of ["exhibit", "interactive"] as Variant[]) assert.match(render(variant), /<g aria-hidden="true" data-labels=""/, variant);
+  assert.doesNotMatch(render("card"), /data-labels/);
 });
 
 test("the renderer palette matches the lab's series colors", () => {
