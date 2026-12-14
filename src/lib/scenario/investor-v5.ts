@@ -462,6 +462,12 @@ export type NetworkOptions = {
    * exactly the 05.03 result. A hook passed here replaces the mix.
    */
   cohortProfiles?: (cohort: number, launchMonth: number) => Partial<InvestorV5Inputs> | undefined;
+  /**
+   * Also return recognized revenue by firm size and plan year (`revenueBySize`),
+   * summed over each size's cohorts (owner request 2026-12-14, the Builder's
+   * revenue by firm size). Left out when a `cohortProfiles` hook replaces the mix.
+   */
+  bySize?: boolean;
 };
 
 /** The fee and cost terms for one cohort's profile patch; only profile-owned keys may change. */
@@ -907,12 +913,24 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     };
   });
 
+  // Recognized revenue by firm size and plan year, from each cohort's own fees (asked for by calculate).
+  let revenueBySize: Record<FirmSize, number[]> | undefined;
+  if (options.bySize && !options.cohortProfiles) {
+    const sizeOf = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
+    revenueBySize = { small: [0, 0, 0, 0, 0], medium: [0, 0, 0, 0, 0], large: [0, 0, 0, 0, 0] };
+    for (const k of months) {
+      const y = Math.floor((k.month - 1) / 12);
+      for (const d of k.detail ?? []) revenueBySize[sizeOf[d.cohort - 1]][y] += d.fees.total;
+    }
+  }
+
   return {
     rows,
     annual,
     funding: summary,
     central24: annual[0].central + annual[1].central,
     launch24: annual[0].launchExpense + annual[1].launchExpense,
+    ...(revenueBySize ? { revenueBySize } : {}),
   };
 }
 
@@ -1072,8 +1090,9 @@ export function calculate(input: InvestorV5Inputs) {
   const a = tiers ? withTierPlan(base) : base.launchDriver === 0 ? base : withLaunches(base, resolved.plan.launches);
   if (a !== base) validate(a);
   const sens = sensitivities(a);
-  const net = network(a);
-  const sizes = sizesOf(a);
+  // Revenue by firm size rides with the sizes (owner request 2026-12-14); the network output is unchanged.
+  const { revenueBySize, ...net } = network(a, { bySize: true });
+  const sizes: SizesV5 = { ...sizesOf(a), revenueByYear: revenueBySize ?? { small: [0, 0, 0, 0, 0], medium: [0, 0, 0, 0, 0], large: [0, 0, 0, 0, 0] } };
   // The single-firm outputs: the base terms when every cohort is Medium (05.03 exactly), the mix-weighted firm otherwise.
   const firm = sizes.allMedium
     ? singleFirm(a)

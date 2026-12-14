@@ -64,8 +64,9 @@ for (const id of REPORTS) {
     if (id === "summary") {
       assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
       // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's Why this matters opens its report, never Data or Assumptions.
-      for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
-      assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7, "exhibit descriptions");
+      // Block 07 is left out for investors (Ralph's UAT, 2026-12-14).
+      for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (k !== "investment") assert.ok(html.includes(esc(h)), h);
+      assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 6, "exhibit descriptions (07 is staff only)");
       assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
       assert.ok(html.includes(">Open the Capital Requirements report</a>") && html.includes("report=capital-requirements"), "report link targets");
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
@@ -259,4 +260,19 @@ test("the summary's Assumptions view lists every family; a report lists its own 
   assert.equal((html.match(/<li data-param=/g) ?? []).length, all.length);
   assert.doesNotMatch(html, />Changed</);
   assert.doesNotMatch(html, /—/);
+});
+
+test("in the lab the report's identity, drill links and notes sit behind an (i) at the right of the report menu, not at the foot", () => {
+  const reports = REPORTS.map((id) => reportById(id)!);
+  for (const id of ["summary", "enterprise-scale"]) {
+    const html = render(id, syntheticV5, { reports, onReport: () => undefined, notes: ["A test note."] });
+    assert.match(html, /data-report-details=""/);
+    assert.match(html, /aria-label="About this report: scenario, versions and notes"/);
+    // Closed until opened: no drill paragraph or summary footer on the page.
+    assert.doesNotMatch(html, /data-drill=""/);
+    assert.doesNotMatch(html, /<footer[^>]*data-exhibit-identity=""/);
+    assert.ok(html.indexOf("data-report-details") < html.indexOf('role="tabpanel"'), `${id}: beside the report menu`);
+  }
+  // Outside the lab the links stay at the foot.
+  assert.match(render("enterprise-scale", syntheticV5), /data-drill=""/);
 });

@@ -120,3 +120,24 @@ test("signings by size are validated: quarters add up to 100%, sizes have terms,
   assert.throws(() => validate({ ...TIERS, signSmall1: 1.5 }), /signSmall1 must be a whole number/);
   validate(TIERS);
 });
+
+test("the result carries revenue by firm size and plan year, adding up to the network's revenue", () => {
+  for (const input of [TIERS, syntheticV5, { ...syntheticV5, mixSmall: 30, mixMedium: 50, mixLarge: 20, firmSizes: { small: SMALL, large: LARGE } }]) {
+    const r = calculate(input);
+    const by = r.sizes.revenueByYear!;
+    for (let y = 0; y < 5; y++) {
+      const sum = by.small[y] + by.medium[y] + by.large[y];
+      assert.ok(Math.abs(sum - r.network.annual[y].revenue) < 1e-6, `year ${y + 1}: ${sum} vs ${r.network.annual[y].revenue}`);
+    }
+  }
+  // All Medium: every dollar is Medium's.
+  const m = calculate(syntheticV5).sizes.revenueByYear!;
+  assert.ok(m.small.every((v) => v === 0) && m.large.every((v) => v === 0));
+  // Signings by size: no revenue for a size before its first go-live.
+  const t = calculate(TIERS);
+  const firstLarge = Math.min(...t.signedFirms.filter((f) => f.size === "large").map((f) => f.goLiveMonth));
+  for (let y = 0; y < Math.floor((firstLarge - 1) / 12); y++) assert.equal(t.sizes.revenueByYear!.large[y], 0);
+  assert.ok(t.sizes.revenueByYear!.large[4] > 0);
+  // The network output itself is unchanged.
+  assert.equal("revenueBySize" in t.network, false);
+});

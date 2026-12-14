@@ -11,10 +11,12 @@ import { dataTablesFor } from "@/lib/reports/data-tables";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
-import { SummaryDashboard } from "./SummaryDashboard";
+import { SUMMARY_READS, SummaryDashboard } from "./SummaryDashboard";
 import { ViewTitleMenu } from "@/components/scenario/chrome";
 import { money, num } from "@/components/scenario/format";
 import { ExhibitView, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
+import { ReportDetails } from "./ReportDetails";
+import { SUMMARY_NARRATIVE_VERSION } from "@/lib/reports/summary-narrative";
 import { DataTableView } from "./DataTableView";
 import { NOT_AVAILABLE } from "./format";
 
@@ -298,6 +300,8 @@ export type ReportViewProps = {
   renderExport?: (tableIds: string[]) => ReactNode;
   /** Shown at the right of the views (the host's Print analysis menu). */
   printMenu?: ReactNode;
+  /** In the lab: notes for the report's (i), such as the activation disclosure (Ralph's UAT, 2026-12-14). */
+  notes?: string[];
 };
 
 export function ReportView({
@@ -321,6 +325,7 @@ export function ReportView({
   dataTables,
   renderExport,
   printMenu,
+  notes = [],
 }: ReportViewProps) {
   const uid = useId();
   const integer = (key: string) => integerKeys.includes(key);
@@ -438,10 +443,33 @@ export function ReportView({
         jumped.current = target.tab === undefined && target.exhibit === undefined;
         navigate(target);
       }}
-      identity={exhibits[0] ? identityOf(exhibits[0]) : undefined}
+      // In the lab the identity line is in the report's (i) (Ralph's UAT, 2026-12-14).
+      identity={exhibits[0] && !inLab ? identityOf(exhibits[0]) : undefined}
     />
   );
 
+  const inLab = Boolean(reports && onReport);
+  const drillLinks = (
+    <>
+      <a {...linkTo({ report: report.reportId, tab: "data" })} className={LINK}>
+        See the supporting data
+      </a>
+      <a {...linkTo({ report: report.reportId, tab: "assumptions" })} className={LINK}>
+        How this is calculated
+      </a>
+    </>
+  );
+  // The report's identity for its (i): the same scenario and version line for every report in this scenario.
+  const detailLines = [
+    `Scenario: ${scenarioLabel}`,
+    `Report ${report.reportId} v${report.version}`,
+    isSummary
+      ? `Exhibits ${SUMMARY_READS.map((e) => `${e.exhibitId} v${e.version}`).join(", ")}`
+      : `Exhibits ${exhibits.map((e) => `${e.exhibitId} v${e.version}`).join(", ")}`,
+    `Renderer v${RENDERER_VERSION}${isSummary ? ` · Narrative v${SUMMARY_NARRATIVE_VERSION}` : ""}`,
+    "As of Current inputs",
+    versionLine,
+  ];
   const analysis = (
     <>
       {run.error !== null ? (
@@ -459,19 +487,18 @@ export function ReportView({
               variant="interactive"
               headingLevel={3}
               identity={identityOf(e)}
+              presentation={inLab ? { identityFooter: false } : undefined}
             />
           </div>
         ))
       )}
 
-      <p className="text-fg-mid flex flex-wrap gap-x-5 gap-y-1 text-[14px]" data-drill="">
-        <a {...linkTo({ report: report.reportId, tab: "data" })} className={LINK}>
-          See the supporting data
-        </a>
-        <a {...linkTo({ report: report.reportId, tab: "assumptions" })} className={LINK}>
-          How this is calculated
-        </a>
-      </p>
+      {/* In the lab these links sit in the report's (i), with the identity line (Ralph's UAT, 2026-12-14). */}
+      {!inLab && (
+        <p className="text-fg-mid flex flex-wrap gap-x-5 gap-y-1 text-[14px]" data-drill="">
+          {drillLinks}
+        </p>
+      )}
 
       {evidence.length > 0 && (
         <section data-evidence={report.evidence.join(" ")}>
@@ -601,13 +628,20 @@ export function ReportView({
       {/* The report menu, with the breadcrumb beside it, is held under the lab's toolbar while the report scrolls (Ralph's UAT, 2026-12-13). */}
       {reports && onReport && (
         <div ref={head} className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:pt-2 md:pb-4">
-          <ViewTitleMenu
-            label="Select report:"
-            items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
-            active={report.reportId}
-            onSelect={onReport}
-            aside={isSummary ? undefined : breadcrumb("")}
-          />
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <ViewTitleMenu
+                label="Select report:"
+                items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
+                active={report.reportId}
+                onSelect={onReport}
+                aside={isSummary ? undefined : breadcrumb("")}
+              />
+            </div>
+            <div className="ml-auto pt-1">
+              <ReportDetails lines={detailLines} links={drillLinks} notes={notes} />
+            </div>
+          </div>
           <div className="mt-2">{tabsRow}</div>
         </div>
       )}
