@@ -1,7 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
-import { optionsOf, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
+import { optionsOf, type AxisOption, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
+import { catalogEntry } from "@/lib/scenario/catalog";
 import { keysOfError, type BuilderAudience, type BuilderInputs } from "@/lib/scenario/builder";
 import { executionConditions, JOURNEY, JOURNEY_REVIEW, LEVERS, leversOf } from "@/lib/scenario/builder-journey";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -9,12 +10,12 @@ import { humanize, pill, pillOff } from "../chrome";
 import { runReport } from "../investor/report-run";
 import type { AxisChoice } from "../investor/shell-state";
 import { allInvestorFieldsV5 } from "../investor/views-v5";
-import { draftDefaults, generate, mixError, mixSizesAvailable, optionSummary, selectionChanges, wizardAxes } from "../investor/wizard-model";
+import { draftDefaults, generate, mixError, mixSizesAvailable, selectionChanges, wizardAxes } from "../investor/wizard-model";
 import { builderReducer, builderStorageKey, builderStore, clearSaved, openBuilder, readSaved, stageKeys, writeSaved, type BuilderAction } from "./builder-state";
 import { Conditions } from "./Conditions";
 import { LeverControl } from "./LeverControl";
 import { ReviewStage } from "./ReviewStage";
-import { MarketProfiles, MixBar, StageExhibit } from "./StageExhibit";
+import { MarketProfiles, MemberPortfolio, StageExhibit } from "./StageExhibit";
 import { StageRail } from "./StageRail";
 
 /**
@@ -71,6 +72,16 @@ export type ScenarioBuilderProps = {
 const NO_SELECTION: Selection = { profile: null, scenario: null, investment: null };
 const MIX_LABELS: Record<string, string> = { mixSmall: "Small", mixMedium: "Medium", mixLarge: "Large" };
 const AXIS_LABELS: Record<string, string> = { scenario: "Starting case", profile: "Firm profile", investment: "Investment case" };
+
+/** What a starting case changes from the published values, in a sentence: how many assumptions, and the first few by name. */
+export function caseSummary(option: AxisOption | undefined): string {
+  if (!option) return "The published values, with no case applied.";
+  const names = Object.keys(option.inputs).map((k) => catalogEntry(k)?.name ?? k);
+  if (!names.length) return "The published values: this case changes no assumption.";
+  const shown = names.slice(0, 3);
+  const more = names.length - shown.length;
+  return `Changes ${names.length} assumption${names.length === 1 ? "" : "s"} from the published values: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}. The representative firms stay the same.`;
+}
 const FIELD_LABELS = allInvestorFieldsV5.map((f) => ({ key: f.key as string, label: f.label }));
 const primary = `${pill} min-h-11 border-[#3d63c4] bg-[#3d63c4] px-6 text-white hover:bg-[#2f4fa8] disabled:cursor-not-allowed disabled:opacity-50`;
 const secondary = `${pill} ${pillOff} min-h-11`;
@@ -173,7 +184,7 @@ export function ScenarioBuilder({
   const choices = axes ? wizardAxes(axes.choices, showInvestment) : [];
 
   return (
-    <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} className="border-line mx-auto max-w-4xl rounded-2xl border bg-white p-4 md:p-6">
+    <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} className="border-line rounded-2xl border bg-white p-4 md:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="font-mono-display text-xs tracking-[0.08em] text-[#3d63c4] uppercase">Scenario Builder</p>
@@ -242,7 +253,7 @@ export function ScenarioBuilder({
                           ))}
                         </select>
                         <p id={h(`axis-${c.axis}-d`)} className="text-fg-mid mt-1.5 text-[13px] leading-snug">
-                          {optionSummary(option)}
+                          {caseSummary(option)}
                         </p>
                       </div>
                     );
@@ -250,14 +261,11 @@ export function ScenarioBuilder({
                 </div>
               )}
               <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} />
+              {run.result && <MemberPortfolio result={run.result} bySigning={!mixLever.applies(draft)} />}
+              {offerMix && (
               <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-lever="mix">
                 <h3 className="text-fg text-[14px] font-semibold">{mixLever.label}</h3>
                 <p className="text-fg-mid mt-0.5 text-[13px] leading-snug">{mixLever.help}</p>
-                {run.result && (
-                  <div className="mt-3">
-                    <MixBar result={run.result} bySigning={!mixLever.applies(draft)} />
-                  </div>
-                )}
                 {offerMix && (
                   <fieldset className="mt-3" aria-describedby={mixProblem ? h("mix-e") : undefined}>
                     <legend className="sr-only">Portfolio mix by firm size, percent</legend>
@@ -288,6 +296,7 @@ export function ScenarioBuilder({
                   </fieldset>
                 )}
               </div>
+              )}
             </>
           )}
 
@@ -308,7 +317,7 @@ export function ScenarioBuilder({
           )}
 
           {run.result ? (
-            <StageExhibit stage={stage.id} result={run.result} />
+            <StageExhibit stage={stage.id} result={run.result} inputs={draft as unknown as InvestorV5Inputs} />
           ) : (
             <p role="status" className="text-[14px] text-[#b42318]">
               The figures show again once the assumptions can be calculated.
