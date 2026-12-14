@@ -90,15 +90,12 @@ export const ASSESSMENT_LABEL: Record<FundingStatus, string> = {
 };
 const TONES: Record<FundingStatus, OverviewTone> = { funded: "good", "additional-funding": "caution", "not-sustainable": "risk" };
 
-const CAPITAL_CLAUSE: Record<FundingStatus, string> = {
-  funded: "the selected funding carries the plan to sustained positive cash flow.",
-  "additional-funding": "selected funding falls short of the modeled cash requirement.",
-  "not-sustainable": "monthly cash flow does not turn sustainably positive within five years.",
-};
-
-/** The header's one sentence. Margin wording only when Year 5 EBITDA is positive. */
+/**
+ * The header's one sentence. Margin wording only when Year 5 EBITDA is
+ * positive. The capital outcome is not restated here: capitalConclusion()
+ * gives it its own line under the KPIs (owner spec 4.4, 2026-12-14).
+ */
 export function headerSentence(r: R): string {
-  const a = capitalAssessment(r);
   const revenue = read(summaryKpis, "revenue5", r);
   const ebitda = read(summaryKpis, "ebitda5", r);
   const margin = read(summaryKpis, "ebitdaMargin5", r);
@@ -107,7 +104,39 @@ export function headerSentence(r: R): string {
   else if (ebitda !== null && ebitda > 0 && margin !== null)
     opening = `Year 5 modeled revenue reaches ${moneyK(revenue)} at a ${text(summaryKpis, "ebitdaMargin5", r)} operating EBITDA margin`;
   else opening = `Year 5 modeled revenue reaches ${moneyK(revenue)} with operating EBITDA of ${ebitda === null ? "N/A" : moneyK(ebitda)}`;
-  return `${opening}; ${CAPITAL_CLAUSE[a.status]}`;
+  return `${opening}.`;
+}
+
+export type CapitalConclusion = {
+  kind: "sustainable" | "below-zero" | "reserve" | "not-sustainable" | "unavailable";
+  tone: OverviewTone;
+  text: string;
+};
+
+/**
+ * The capital sufficiency conclusion under the four KPIs (owner spec 4.4,
+ * 2026-12-14), read from the engine's funding assessment, never recomputed.
+ * The scenario's funding is one initial event (a fixed seed or the month 1
+ * raise), so "initial capitalization" is the selected funding with no later
+ * round. Only a scenario that keeps cash at or above zero and above the
+ * minimum liquidity through month 60 and reaches sustained positive monthly
+ * cash flow reads as supported; the other outcomes are named apart. Exact
+ * gaps and months stay in 06 and its report.
+ */
+export function capitalConclusion(r: R): CapitalConclusion {
+  const trough = read(summaryCapital, "trough", r);
+  if (trough === null) return { kind: "unavailable", tone: "caution", text: "The capital sufficiency assessment is not available for this scenario." };
+  const a = capitalAssessment(r);
+  if (a.status === "funded") return { kind: "sustainable", tone: "good", text: "Initial capitalization supports the modeled path to financial sustainability." };
+  if (!a.sustainable)
+    return {
+      kind: "not-sustainable",
+      tone: "risk",
+      text: `Sustained positive cash flow is not achieved within the 60-month horizon${a.aboveZero ? "" : `, and cash falls below zero in ${monthShort(a.firstNegativeMonth, "N/A")}`}.`,
+    };
+  if (!a.aboveZero)
+    return { kind: "below-zero", tone: "caution", text: `Additional funding required: with the selected initial capitalization, cash falls below zero in ${monthShort(a.firstNegativeMonth, "N/A")}.` };
+  return { kind: "reserve", tone: "caution", text: "Liquidity reserve not maintained: cash stays above zero but falls below the minimum liquidity." };
 }
 
 /** The capital assessment's one line of facts, separated by " | " on screen. The shortfall is stated as computed. */
@@ -371,7 +400,7 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
   const ebitda5 = read(summaryKpis, "ebitda5", r);
   const investment =
     audience !== "staff"
-      ? "Enterprise value, ownership and proceeds are not yet available to investors, so this exhibit shows no figures."
+      ? "This exhibit shows no figures to investors."
       : ebitda5 === null || ebitda5 <= 0
         ? `Year 5 operating EBITDA is ${moneyOr(ebitda5)}, so an earnings-based enterprise value is not meaningful for this scenario.`
         : `Illustrative enterprise values apply a range of hypothetical multiples to Year 5 operating EBITDA of ${moneyK(ebitda5)}. They are not market evidence, a forecast or investor proceeds.`;

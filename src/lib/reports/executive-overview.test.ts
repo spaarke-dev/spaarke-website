@@ -9,6 +9,7 @@ import {
   assessmentFacts,
   capitalDistinction,
   executiveOverview,
+  capitalConclusion,
   exhibitDescriptions,
   exhibitHeadlines,
   headerSentence,
@@ -64,17 +65,34 @@ test("four headline cards from summary.kpis, labeled as the owner asked (2026-12
   }
 });
 
-test("header sentence: positive EBITDA uses the margin; negative EBITDA states the loss; each status has its capital clause", () => {
+test("header sentence: positive EBITDA uses the margin; negative EBITDA states the loss; no capital clause (it has its own line)", () => {
   const y5 = base.network.annual[4];
   assert.ok(base.network.annual[4].ebitda > 0);
-  assert.match(headerSentence(base), new RegExp(`^Year 5 modeled revenue reaches ${moneyK(y5.revenue).replace(/[$.]/g, "\\$&")} at a \\d+\\.\\d% operating EBITDA margin; `));
-  assert.match(headerSentence(base), /; the selected funding carries the plan to sustained positive cash flow\.$/);
-  assert.equal(capitalAssessment(short).status, "additional-funding");
-  assert.match(headerSentence(short), /; selected funding falls short of the modeled cash requirement\.$/);
+  assert.equal(headerSentence(base), `Year 5 modeled revenue reaches ${moneyK(y5.revenue)} at a ${summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.format(summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.read(base)!)} operating EBITDA margin.`);
   const n5 = negative.network.annual[4];
   assert.ok(n5.ebitda < 0, "the weak-price variant loses money in Year 5");
-  assert.equal(headerSentence(negative), `Year 5 modeled revenue reaches ${moneyK(n5.revenue)} with operating EBITDA of ${moneyK(n5.ebitda)}; monthly cash flow does not turn sustainably positive within five years.`);
+  assert.equal(headerSentence(negative), `Year 5 modeled revenue reaches ${moneyK(n5.revenue)} with operating EBITDA of ${moneyK(n5.ebitda)}.`);
   assert.doesNotMatch(headerSentence(negative), /margin/);
+  for (const x of [base, short, negative]) assert.doesNotMatch(headerSentence(x), /funding|cash flow/);
+});
+
+test("capital conclusion: supported only when the engine finds cash above zero and the reserve, and sustained positive cash flow; other outcomes named apart", () => {
+  const a = capitalAssessment(base);
+  assert.ok(a.sustainable && a.aboveZero && a.aboveReserve);
+  assert.deepEqual(capitalConclusion(base), { kind: "sustainable", tone: "good", text: "Initial capitalization supports the modeled path to financial sustainability." });
+  for (const x of [short, negative]) {
+    const c = capitalConclusion(x);
+    const s = capitalAssessment(x);
+    assert.notEqual(c.kind, "sustainable");
+    assert.doesNotMatch(c.text, /supports/);
+    if (!s.sustainable) assert.equal(c.kind, "not-sustainable");
+    else if (!s.aboveZero) assert.match(c.text, new RegExp(`^Additional funding required: .*M${s.firstNegativeMonth}\\.$`));
+    else assert.equal(c.kind, "reserve");
+  }
+  assert.equal(capitalConclusion(short).kind, "below-zero");
+  // Above zero but under the reserve reads as its own outcome.
+  const reserveOnly = { ...short, network: { ...short.network, funding: { ...base.network.funding, minimumBreaches: 3 } } };
+  assert.equal(capitalConclusion(reserveOnly).kind, "reserve");
 });
 
 test("capital assessment: status labels from assessFunding, facts as computed", () => {
