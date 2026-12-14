@@ -7,6 +7,7 @@ import { investorEngine, type InvestorInputs } from "@/lib/scenario/investor";
 import { investorV5Engine } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { sanitizeSelection, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
+import { needsSetFirmTerms, withSetFirmTerms } from "@/lib/scenario/set-refresh";
 import { memberEngine, type MemberInputs } from "@/lib/scenario/member";
 import type { Audience, EngineId, EngineModule } from "@/lib/scenario/types";
 import { packJson as pack, PackTooLarge, unpackJson } from "@/lib/scenario/pack";
@@ -141,6 +142,13 @@ export type WorkingCopy = {
    * Absent on copies saved before the bar; the lab then infers them.
    */
   selection?: Selection;
+  /**
+   * investor-v5: the assumption set the copy now follows. `firmTermsFrom` is
+   * set when the copy was saved under another set and has just taken this
+   * set's firm terms (the lab says so); null for a copy saved before sets were recorded.
+   */
+  setVersion?: string;
+  firmTermsFrom?: string | null;
 };
 
 /** The selections to store with a v5 working copy (an explicit "none" included), or nothing for other engines or no object. */
@@ -178,7 +186,22 @@ export async function getWork(owner: ScenarioOwner, e: ScenarioEngine): Promise<
   } catch {
     selection = undefined;
   }
-  return { inputs, engineVersion: current, migrated: row.engineVersion !== current, updatedAt: row.updatedAt, etag: row.etag ?? "", ...(selection ? { selection } : {}) };
+  // A newer assumption set: the copy takes its firm terms (Ralph, 2026-12-14).
+  let refresh: { firmTermsFrom: string | null } | undefined;
+  if (e.engine === "investor-v5" && needsSetFirmTerms(row.setVersion, set.version)) {
+    inputs = withSetFirmTerms(inputs as Record<string, unknown>, baseline as Record<string, unknown>) as Inputs;
+    refresh = { firmTermsFrom: typeof row.setVersion === "string" ? row.setVersion : null };
+  }
+  return {
+    inputs,
+    engineVersion: current,
+    migrated: row.engineVersion !== current,
+    updatedAt: row.updatedAt,
+    etag: row.etag ?? "",
+    ...(selection ? { selection } : {}),
+    ...(e.engine === "investor-v5" ? { setVersion: set.version } : {}),
+    ...(refresh ?? {}),
+  };
 }
 
 /**
@@ -206,6 +229,7 @@ export async function saveWork(
     engine: e.engine,
     engineVersion: engineModule(e.engine).ENGINE_VERSION,
     updatedAt,
+    ...(e.engine === "investor-v5" ? { setVersion: set.version } : {}),
     ...packJson("inputs", inputs),
     ...(selection ? { selection: JSON.stringify(selection) } : {}),
   };
