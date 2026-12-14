@@ -17,6 +17,10 @@ export type ChartSeries = {
   values: (number | null)[];
   /** A unit other than the chart's puts the series on a right-hand axis of its own. */
   unit?: Unit;
+  /** A semantic color for the series; the lab's series palette by position when absent. */
+  color?: string;
+  /** Bars below zero in this color (for example a loss in red); the series color when absent. */
+  negativeColor?: string;
 };
 
 /** Clean axis ticks covering lo..hi (the lab's rule in parts.tsx). */
@@ -40,7 +44,13 @@ const finite = (v: number | null): v is number => v !== null && Number.isFinite(
 export type ChartReference = { value: number; label: string; tone?: "neutral" | "warning" };
 
 /** A vertical marker at one period, labeled (for example the first month below zero). */
-export type ChartMarker = { index: number; label: string };
+export type ChartMarker = { index: number; label: string; tone?: "risk" | "caution" | "good" | "neutral" };
+
+/** Marker colors by tone; risk (dark red) when no tone is given, as before. */
+const MARKER_COLORS: Record<NonNullable<ChartMarker["tone"]>, string> = { risk: "#8b2525", caution: "#a1560b", good: "#14573a", neutral: "#3a3a3a" };
+
+/** A series' color: its own, or the lab's palette by position. */
+const colorOf = (s: ChartSeries, j: number) => s.color ?? SERIES_COLORS[j % SERIES_COLORS.length];
 
 export type SvgChartProps = {
   /** The accessible name: what the chart shows. */
@@ -57,6 +67,10 @@ export type SvgChartProps = {
   markers?: ChartMarker[];
   /** A longer text description for assistive technology (an SVG `desc`). */
   description?: string;
+  /** Draws the zero baseline strongly (and, compact, its tick) even when no value is negative. */
+  zeroLine?: boolean;
+  /** Compact only: the drawing width, set near the width the chart renders at so its text keeps one size across a page. */
+  viewWidth?: number;
 };
 
 /** Where a plot sits inside a standalone SVG (exports): its box in the parent's coordinates. */
@@ -67,9 +81,9 @@ export type PlotPlacement = { x: number; y: number; width: number; height: numbe
  * puts it in a figure with a legend; the static export (`ExhibitSvg`) nests it
  * in a slide-sized SVG at `placement`.
  */
-export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, placement }: SvgChartProps & { placement?: PlotPlacement }) {
-  const W = compact ? 360 : 720;
-  const H = compact ? 140 : 280;
+export function SvgPlot({ label, periods, series, unit, compact = false, references = [], markers = [], description, zeroLine = false, viewWidth, placement }: SvgChartProps & { placement?: PlotPlacement }) {
+  const W = compact ? (viewWidth ?? 360) : 720;
+  const H = compact ? Math.round(Math.max(140, W * 0.32)) : 280;
   const L = compact ? 44 : 60;
   const onRight = (s: ChartSeries) => s.unit !== undefined && s.unit !== unit;
   const right = series.filter(onRight);
@@ -95,7 +109,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
   const band = (W - L - R) / n;
   const cx = (i: number) => px(L + band * (i + 0.5));
   const y = (v: number) => px(T + ((hi - v) / (hi - lo || 1)) * (H - T - B));
-  const shownTicks = compact ? [t[0], t[t.length - 1]] : t;
+  const shownTicks = compact ? (zeroLine && lo < 0 && hi > 0 ? [t[0], 0, t[t.length - 1]] : [t[0], t[t.length - 1]]) : t;
   // Period labels thin out when they would overlap (60 months): every k-th.
   const longest = Math.max(1, ...periods.map((p) => p.length));
   const labelEvery = Math.max(1, Math.ceil((longest * font * 0.6 + 8) / band));
@@ -136,7 +150,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
             x2={W - R}
             y1={y(v)}
             y2={y(v)}
-            stroke={v === 0 && lo < 0 ? "rgba(10,10,10,0.45)" : "rgba(10,10,10,0.08)"}
+            stroke={v === 0 && (lo < 0 || zeroLine) ? "rgba(10,10,10,0.45)" : "rgba(10,10,10,0.08)"}
             strokeWidth={1}
           />
           <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize={font} fill="#6b6b6b">
@@ -169,7 +183,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
               width={px(Math.max(1, barW - 2))}
               height={px(Math.abs(y(v) - y(0)))}
               rx={2}
-              fill={SERIES_COLORS[j % SERIES_COLORS.length]}
+              fill={v < 0 && s.negativeColor ? s.negativeColor : colorOf(s, j)}
             />
           );
         }),
@@ -181,7 +195,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
               key={k}
               points={pts.join(" ")}
               fill="none"
-              stroke={SERIES_COLORS[j % SERIES_COLORS.length]}
+              stroke={colorOf(s, j)}
               strokeWidth={2}
               strokeLinejoin="round"
               strokeLinecap="round"
@@ -190,7 +204,7 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
           {!compact &&
             s.values.map((v, i) =>
               finite(v) ? (
-                <circle key={i} cx={cx(i)} cy={y(onRight(s) ? toLeft(v) : v)} r={4} fill={SERIES_COLORS[j % SERIES_COLORS.length]} stroke="#fff" strokeWidth={2} />
+                <circle key={i} cx={cx(i)} cy={y(onRight(s) ? toLeft(v) : v)} r={4} fill={colorOf(s, j)} stroke="#fff" strokeWidth={2} />
               ) : null,
             )}
         </g>
@@ -213,20 +227,24 @@ export function SvgPlot({ label, periods, series, unit, compact = false, referen
       ))}
       {markers
         .filter((m) => Number.isInteger(m.index) && m.index >= 0 && m.index < n)
-        .map((m) => (
-          <g key={`marker-${m.index}`} data-marker={m.label}>
-            <line x1={cx(m.index)} x2={cx(m.index)} y1={T} y2={H - B} stroke="#8b2525" strokeWidth={1.5} strokeDasharray="3 3" />
-            <text x={cx(m.index) + 4} y={T + font} textAnchor={cx(m.index) > W * 0.7 ? "end" : "start"} dx={cx(m.index) > W * 0.7 ? -8 : 0} fontSize={font} fill="#8b2525">
-              {m.label}
-            </text>
-          </g>
-        ))}
+        .map((m, k) => {
+          const color = MARKER_COLORS[m.tone ?? "risk"];
+          // Labels step down one line per marker so neighbors do not overlap.
+          return (
+            <g key={`marker-${m.index}-${k}`} data-marker={m.label}>
+              <line x1={cx(m.index)} x2={cx(m.index)} y1={T} y2={H - B} stroke={color} strokeWidth={1.5} strokeDasharray="3 3" />
+              <text x={cx(m.index) + 4} y={T + font * (k + 1)} textAnchor={cx(m.index) > W * 0.7 ? "end" : "start"} dx={cx(m.index) > W * 0.7 ? -8 : 0} fontSize={font} fill={color}>
+                {m.label}
+              </text>
+            </g>
+          );
+        })}
     </svg>
   );
 }
 
 /** The chart in a figure, with a legend when it shows two or more series. */
-export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description }: SvgChartProps) {
+export function SvgChart({ label, periods, series, unit, compact = false, references, markers, description, zeroLine, viewWidth }: SvgChartProps) {
   return (
     <figure className="m-0">
       {!compact && series.length > 1 && (
@@ -235,14 +253,14 @@ export function SvgChart({ label, periods, series, unit, compact = false, refere
             <li key={s.label} className="flex items-center gap-2">
               <span
                 className={`inline-block ${s.kind === "bar" ? "h-2.5 w-2.5 rounded-[2px]" : "h-[3px] w-4 rounded-full"}`}
-                style={{ background: SERIES_COLORS[i % SERIES_COLORS.length] }}
+                style={{ background: colorOf(s, i) }}
               />
               {s.label}
             </li>
           ))}
         </ul>
       )}
-      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} references={references} markers={markers} description={description} />
+      <SvgPlot label={label} periods={periods} series={series} unit={unit} compact={compact} references={references} markers={markers} description={description} zeroLine={zeroLine} viewWidth={viewWidth} />
     </figure>
   );
 }

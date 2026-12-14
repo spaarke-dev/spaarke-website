@@ -401,19 +401,33 @@ export function ReportView({
   const heading = useRef<HTMLHeadingElement | null>(null);
   const top = useRef<HTMLDivElement | null>(null);
   const jumped = useRef(false);
+  // The held report header's height, so a jump to an exhibit or table lands below it.
+  const head = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = head.current;
+    const section = el?.parentElement;
+    if (!el || !section) return;
+    const set = () => section.style.setProperty("--report-head", `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => {
     if (!jumped.current) return;
     jumped.current = false;
     top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-    const menu = top.current?.querySelector<HTMLButtonElement>("button[aria-haspopup='listbox']");
+    // The report menu sits in the held row beside the header, so look in the whole section.
+    const menu = top.current?.parentElement?.querySelector<HTMLButtonElement>("button[aria-haspopup='listbox']");
     (menu ?? heading.current)?.focus({ preventScroll: true });
   }, [report.reportId]);
   // A drill-down link brings its exhibit (Analysis) or table (Data) into view.
   const focusId = tab === "analysis" && exhibitTarget ? `exhibit-${exhibitTarget}` : tab === "data" && tableTarget ? `table-${tableTarget}` : null;
   useEffect(() => {
     if (!focusId) return;
-    const el = document.getElementById(focusId);
-    el?.scrollIntoView({ block: "start", behavior: "smooth" });
+    // After a frame, once the held header heights are measured (the lab sets its toolbar's after this effect).
+    const frame = requestAnimationFrame(() => document.getElementById(focusId)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+    return () => cancelAnimationFrame(frame);
   }, [focusId, report.reportId]);
 
   const tabId = (t: ReportTab) => `${uid}-tab-${t}`;
@@ -458,12 +472,12 @@ export function ReportView({
       {run.error !== null ? (
         failed
       ) : isSummary ? (
-        <div id={`exhibit-${report.exhibits[0]}`} className="scroll-mt-32">
+        <div id={`exhibit-${report.exhibits[0]}`} className="scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)]">
           {summaryAnalysis(run.result)}
         </div>
       ) : (
         exhibits.map((e) => (
-          <div key={e.exhibitId} id={`exhibit-${e.exhibitId}`} className="min-w-0 scroll-mt-32">
+          <div key={e.exhibitId} id={`exhibit-${e.exhibitId}`} className="min-w-0 scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)]">
             <ExhibitView
               exhibit={e}
               result={run.result}
@@ -565,11 +579,54 @@ export function ReportView({
         </nav>
   );
 
+  // The views (Analysis, Data, Assumptions) and the print menu: held with the report menu in the lab.
+  const tabsRow = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+    <div
+      role="tablist"
+      aria-label={`${report.title} views`}
+      onKeyDown={onTabKey}
+      className="border-line-strong inline-flex w-fit max-w-full flex-wrap gap-1 rounded-full border bg-white p-1 print:hidden"
+    >
+      {REPORT_TABS.map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          id={tabId(t)}
+          aria-selected={t === tab}
+          aria-controls={panelId(t)}
+          tabIndex={t === tab ? 0 : -1}
+          onClick={() => navigate({ report: report.reportId, tab: t })}
+          className={`min-h-9 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 ${
+            t === tab ? "bg-black text-white" : "text-fg hover:bg-[#f6f6f4]"
+          }`}
+        >
+          {TAB_LABELS[t]}
+        </button>
+      ))}
+    </div>
+      {printMenu}
+    </div>
+  );
+  const lab = Boolean(reports && onReport);
+  // What the report covers and, beyond R0, its computed conclusion.
+  const intro = (
+    <>
+      <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
+      {headline && !isSummary && (
+        <p data-report-conclusion="" className="mt-3 max-w-3xl rounded-xl bg-[#f6f6f4] px-4 py-3 text-[16px] leading-relaxed">
+          {headline}
+        </p>
+      )}
+    </>
+  );
+
   return (
     <section aria-labelledby={`${uid}-h`} data-report={report.reportId} data-tab={tab} className="grid grid-cols-[minmax(0,1fr)] gap-5">
       {/* The report menu, with the breadcrumb beside it, is held under the lab's toolbar while the report scrolls (Ralph's UAT, 2026-12-13). */}
       {reports && onReport && (
-        <div className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:py-2">
+        <div ref={head} className="md:sticky md:top-[calc(var(--site-h,88px)+var(--lab-bar-h,0px))] md:z-20 md:-mx-6 md:bg-bg md:px-6 md:py-2">
           <ViewTitleMenu
             label="Select report:"
             items={reports.map((r) => ({ id: r.reportId, title: r.title, description: r.question }))}
@@ -577,12 +634,13 @@ export function ReportView({
             onSelect={onReport}
             aside={isSummary ? undefined : breadcrumb("")}
           />
+          <div className="mt-2">{tabsRow}</div>
         </div>
       )}
-      <header ref={top} className={`scroll-mt-32 ${reports && onReport ? "-mt-4" : ""}`}>
+      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-2" : ""}`}>
         {/* In the lab the breadcrumb sits beside the report menu (Ralph's UAT, 2026-12-13). */}
-        {!isSummary && !(reports && onReport) && breadcrumb("mb-2")}
-        {reports && onReport ? (
+        {!isSummary && !lab && breadcrumb("mb-2")}
+        {lab ? (
           <>
             <h2 id={`${uid}-h`} className="sr-only">
               {report.title}
@@ -593,42 +651,28 @@ export function ReportView({
             {report.title}
           </h2>
         )}
-        <p className="mt-1 text-[17px] font-medium">{report.question}</p>
-        <p className="text-fg-mid mt-1 max-w-3xl text-[15px] leading-relaxed">{report.description}</p>
-        {headline && !isSummary && (
-          <p data-report-conclusion="" className="mt-3 max-w-3xl rounded-xl bg-[#f6f6f4] px-4 py-3 text-[16px] leading-relaxed">
-            {headline}
-          </p>
+        {lab ? (
+          // In the lab the introduction folds under its question, below the views (Ralph's UAT, 2026-12-13).
+          <details data-report-intro="" className="group">
+            <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-baseline gap-x-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] [&::-webkit-details-marker]:hidden">
+              <span className="text-[17px] font-medium">{report.question}</span>
+              <span className="text-[14px] font-medium text-[#2f4bc0]">
+                <span className="group-open:hidden">More</span>
+                <span className="hidden group-open:inline">Less</span>
+                <span aria-hidden="true" className="ml-1 inline-block transition-transform group-open:rotate-180">⌄</span>
+              </span>
+            </summary>
+            {intro}
+          </details>
+        ) : (
+          <>
+            <p className="mt-1 text-[17px] font-medium">{report.question}</p>
+            {intro}
+          </>
         )}
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-      <div
-        role="tablist"
-        aria-label={`${report.title} views`}
-        onKeyDown={onTabKey}
-        className="border-line-strong inline-flex w-fit max-w-full flex-wrap gap-1 rounded-full border bg-white p-1 print:hidden"
-      >
-        {REPORT_TABS.map((t) => (
-          <button
-            key={t}
-            type="button"
-            role="tab"
-            id={tabId(t)}
-            aria-selected={t === tab}
-            aria-controls={panelId(t)}
-            tabIndex={t === tab ? 0 : -1}
-            onClick={() => navigate({ report: report.reportId, tab: t })}
-            className={`min-h-9 rounded-full px-4 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 ${
-              t === tab ? "bg-black text-white" : "text-fg hover:bg-[#f6f6f4]"
-            }`}
-          >
-            {TAB_LABELS[t]}
-          </button>
-        ))}
-      </div>
-        {printMenu}
-      </div>
+      {!lab && tabsRow}
 
       {REPORT_TABS.map((t) =>
         t === tab ? (

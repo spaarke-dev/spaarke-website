@@ -87,12 +87,12 @@
     overflow: visible !important;
   }
   /* A slide-sized chart: the chart, its tiles and its table share a sheet where they fit. */
-  #print-analysis [data-print-variant="exhibit"] svg {
+  #print-analysis [data-print-variant="exhibit"] svg[role="img"] {
     max-height: 3.5in;
     width: 100%;
   }
   /* Dashboard charts sized so a block and its figures share a sheet. */
-  #print-analysis [data-print-dashboard] svg {
+  #print-analysis [data-print-dashboard] svg[role="img"] {
     max-height: 2.6in;
     width: 100%;
   }

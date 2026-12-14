@@ -21,6 +21,9 @@ import {
   summaryOperatingLeverage,
   summaryTrajectory,
   summaryUnitEconomics,
+  summaryUnitEconomicsV1,
+  assumptionsTarget,
+  dataTarget,
 } from "./exhibits/summary-dashboard";
 
 const FIXTURES = { syntheticV5, syntheticV5Catalogue, syntheticV5Mix };
@@ -150,4 +153,25 @@ test("every source link points at a report that lists the exhibit", () => {
   }
   for (const id of IDS.filter((i) => i !== "summary.kpis")) assert.ok(SUMMARY_SOURCES[id]?.length, `${id} has a source`);
   for (const m of summaryKpis.metrics) assert.ok(KPI_SOURCES[m.metricId], `${m.metricId} has a source`);
+});
+
+test("summary.unit-economics version 2 adds the derived cost share and margin change; version 1 stays registered", () => {
+  assert.equal(summaryUnitEconomics.version, 2);
+  assert.equal(exhibitById("summary.unit-economics", 1), summaryUnitEconomicsV1);
+  assert.equal(exhibitById("summary.unit-economics"), summaryUnitEconomics);
+  for (const inputs of Object.values(FIXTURES)) {
+    const r = calculate(inputs);
+    const y1 = r.maturity[0];
+    assert.equal(metric(summaryUnitEconomics, "msoCostShare1", r), y1.revenue > 0 ? (y1.cost / y1.revenue) * 100 : null);
+    assert.equal(metric(summaryUnitEconomics, "msoMarginChange", r), y1.margin === null || r.maturity[4].margin === null ? null : r.maturity[4].margin - y1.margin);
+  }
+  for (const id of ["msoCostShare1", "msoMarginChange"]) assert.match(summaryUnitEconomics.metrics.find((m) => m.metricId === id)!.label, /derived/);
+  assert.equal(summaryUnitEconomics.metrics.find((m) => m.metricId === "msoMarginChange")!.format(19.53), "+19.5 percentage points");
+  assert.equal(summaryUnitEconomics.metrics.find((m) => m.metricId === "msoMarginChange")!.format(-2), "-2.0 percentage points");
+});
+
+test("footer targets: Data and Assumptions views of the source report, the scenario left to the host", () => {
+  const t = { report: "capital-requirements", tab: "analysis" as const, exhibit: "capital.monthly-cash" };
+  assert.deepEqual(dataTarget(t), { report: "capital-requirements", tab: "data" });
+  assert.deepEqual(assumptionsTarget(t), { report: "capital-requirements", tab: "assumptions" });
 });
