@@ -54,11 +54,10 @@ const ORDER = [
   "summary.unit-economics",
   "summary.operating-leverage",
   "summary.capital",
-  "summary.investment",
 ];
 const PRIMARY = ["summary.network", "summary.trajectory", "member.value-capture", "summary.unit-economics", "summary.operating-leverage", "summary.capital"];
 
-test("renders the assembled layout: header with the metrics button, 01 to 07 in order, no capital strip and no metrics row", () => {
+test("renders the assembled layout: header with the metrics button, 01 to 06 in order (07 is staff only), 05 and 06 side by side, no capital strip and no metrics row", () => {
   const html = render({ identity: { scenarioLabel: "Synthetic", asOf: "2026-12-13", versionLine: "Engine v00.00 | Model v00.00" } });
   assert.ok(html.includes(esc(SUMMARY_REPORT_NAME)));
   assert.ok(html.includes(esc(`${SUMMARY_DASHBOARD_TITLE}.`)));
@@ -71,9 +70,11 @@ test("renders the assembled layout: header with the metrics button, 01 to 07 in 
     ["04", "Firm-MSO unit economics"],
     ["05", "Operating leverage"],
     ["06", "Capital &amp; sustainability"],
-    ["07", "Enterprise &amp; investment value"],
   ])
     assert.ok(html.includes(`${n} / ${name}`), `${n} eyebrow`);
+  assert.ok(!html.includes("07 / Enterprise &amp; investment value"), "no 07 for investors");
+  const pair = html.slice(html.lastIndexOf('<div class="grid gap-4 lg:grid-cols-2">', html.indexOf('data-exhibit="summary.operating-leverage"')));
+  assert.ok(pair.indexOf('data-exhibit="summary.capital"') > 0, "05 and 06 in one row");
   // The header: one generated sentence and the four KPI figures, read from summary.kpis.
   const o = executiveOverview(r);
   assert.ok(html.includes(esc(o.narrative)));
@@ -81,7 +82,7 @@ test("renders the assembled layout: header with the metrics button, 01 to 07 in 
   for (const m of readExhibit(summaryKpis, r).metrics) assert.ok(html.includes(esc(m.text)), `KPI ${m.id}`);
   assert.match(html, /grid grid-cols-2 gap-2 lg:grid-cols-4/);
   // Every exhibit headline is the generated one.
-  for (const h of Object.values(exhibitHeadlines(r))) assert.ok(html.includes(esc(h)), h);
+  for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (k !== "investment") assert.ok(html.includes(esc(h)), h);
   // The capital assessment strip is gone (UAT 2026-12-14); the header sentence keeps its capital clause.
   assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Capital assessment/);
   // Financial Metrics & Supporting Reports opens from the header's list button; the bottom row is gone.
@@ -120,6 +121,8 @@ const KEY: Record<string, keyof ReturnType<typeof exhibitDescriptions>> = {
   "summary.capital": "capital",
   "summary.investment": "investment",
 };
+/** The blocks an audience sees: 07 is staff only (Ralph's UAT, 2026-12-14). */
+const blocksFor = (audience: string) => (audience === "staff" ? ALL : PRIMARY);
 const sentences = (t: string) => t.split(/(?<=[.])\s+(?=[A-Z])/).filter(Boolean);
 
 test("every exhibit ends with a collapsed Why this matters: one to three generated sentences and its report link; no View data or Assumptions", () => {
@@ -127,7 +130,7 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
     for (const result of [r, short, negative]) {
       const html = renderFor(result, props);
       const d = exhibitDescriptions(result, audience);
-      for (const id of ALL) {
+      for (const id of blocksFor(audience)) {
         const b = block(html, id);
         const text = d[KEY[id]];
         assert.match(b, /<details class="group" data-exhibit-about=""><summary aria-controls="about-[^"]+"/, `${id}: collapsed`);
@@ -177,10 +180,10 @@ test("print: static, no links, no buttons, no collapsed sections; no more capita
   for (const t of unitEconomicsDetail(r)) assert.ok(block(html, "summary.unit-economics").includes(esc(t)), t);
   assert.ok(html.includes("Source: Enterprise Scale"));
   // The descriptions print open, and the headline table prints inline at the end.
-  for (const t of Object.values(exhibitDescriptions(r, "investor"))) assert.ok(html.includes(esc(t)), t);
-  assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7);
+  for (const [k, t] of Object.entries(exhibitDescriptions(r, "investor"))) if (k !== "investment") assert.ok(html.includes(esc(t)), t);
+  assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 6);
   assert.match(html, /<table[^>]*data-exhibit="summary.headlines"/);
-  assert.ok(html.indexOf('data-exhibit="summary.headlines"') > html.indexOf('data-exhibit="summary.investment"'));
+  assert.ok(html.indexOf('data-exhibit="summary.headlines"') > html.indexOf('data-exhibit="summary.capital"'));
   assert.ok(html.includes("Financial Metrics &amp; Supporting Reports"));
   assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Expand chart|aria-label="Financial metrics/);
 });
@@ -283,9 +286,10 @@ test("investors never see R6 values, even if a host passes them", () => {
   const texts = r6Texts();
   assert.ok(texts.length > 0, "the staff fixture has R6 figures to look for");
   for (const html of [render(), render({ staff }), render({ audience: "investor-plan", staff }), render({ staff, print: true })]) {
-    assert.ok(html.includes(VALUATION_AVAILABILITY));
-    assert.match(html, /data-exhibit="summary.investment" data-variant="unavailable"/);
-    assert.ok(html.includes("07 / Enterprise &amp; investment value"));
+    // Block 07 is left out for investors, on screen and on paper (Ralph's UAT, 2026-12-14).
+    assert.ok(!html.includes(VALUATION_AVAILABILITY));
+    assert.doesNotMatch(html, /data-exhibit="summary.investment"/);
+    assert.ok(!html.includes("07 / Enterprise &amp; investment value"));
     assert.doesNotMatch(html, /data-exhibit="investment\./);
     assert.doesNotMatch(html, /investment-value/);
     assert.doesNotMatch(html, /x EBITDA|Illustrative EV/);
@@ -442,6 +446,7 @@ test("Why this matters leads with the approved paragraph, the same in every scen
     for (const audience of [{}, { audience: "staff" as const, staff }]) {
       const html = renderFor(result, audience);
       for (const n of Object.values(SUMMARY_NARRATIVE)) {
+        if (n.exhibitId === "summary.investment" && !("staff" in audience)) continue;
         const b = block(html, n.exhibitId);
         const about = b.slice(b.indexOf("data-exhibit-about"));
         const at = about.indexOf(esc(n.text));
