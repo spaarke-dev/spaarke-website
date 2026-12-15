@@ -239,7 +239,8 @@ const ROWS: Row[] = [
   ["acquisitionSpend", "Allocated acquisition spend", "Central cost allocated to acquiring members, not an added charge.", "money", K_YEAR, "scenario", FUNNEL, 4],
 
   // Central cost (base)
-  ["capacityMode", "Stepped central capacity after Year 2", "Whether central capacity grows in steps after Year 2.", "choice", "code", "base", CENTRAL, 4],
+  // No longer offered in the lab (Ralph, 2026-12-14); kept at 0 for older records.
+  ["capacityMode", "Stepped central capacity after Year 2", "Whether central capacity grows in steps after Year 2.", "choice", "code", "base", CENTRAL, "advanced"],
   ["direct1", "Year 1 direct budget", "The central direct budget for Year 1.", "money", K_YEAR, "base", CENTRAL, 4],
   ["direct2", "Year 2 direct budget", "The central direct budget for Year 2.", "money", K_YEAR, "base", CENTRAL, 4],
   ["indirectShare", "Indirect expenses as a share of total", "The share of the central budget that is indirect expense.", "rate", PCT, "base", CENTRAL, 4],
@@ -262,6 +263,10 @@ const ROWS: Row[] = [
   ["minimumLiquidity", "Minimum cash balance", "The cash balance the plan keeps at all times.", "money", K_ONCE, "base", FUNDING, 5],
   ["reserve", "Reserve on peak cash need", "The reserve added to the peak cash need when the raise is sized.", "rate", PCT, "scenario", FUNDING, 5],
   ["launchExpense", "Incremental launch expense per MSO", "The one-time expense of launching each Firm-MSO.", "money", K_ONCE, "scenario", FUNDING, 5],
+  // Release 05.06: launch cost by firm size, as a share of the firm's comparable spend today
+  ["launchShareSmall", "Launch cost, small firms", "The one-time cost of launching a small firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
+  ["launchShareMedium", "Launch cost, medium firms", "The one-time cost of launching a medium firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
+  ["launchShareLarge", "Launch cost, large firms", "The one-time cost of launching a large firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
   ["otherWorkingCapital", "Other working capital per MSO", "Working capital each Firm-MSO needs, excluding receivables.", "money", K_ONCE, "base", FUNDING, 5],
 
   // Steady-state illustrations outside the axes (base)
@@ -476,6 +481,9 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   launchDelay: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
   exitAfterMonths: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
   launchExpense: at(4, "detailed", "enterprise", "currency", { group: G_LAUNCH_COST }),
+  launchShareSmall: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
+  launchShareMedium: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
+  launchShareLarge: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
   direct1: at(4, "material", "enterprise", "currency", { group: G_BUDGET, question: BUDGET_Q }),
   direct2: at(4, "material", "enterprise", "currency", { group: G_BUDGET, question: BUDGET_Q }),
   indirectShare: at(4, "detailed", "enterprise", "percent", { group: G_BUDGET }),

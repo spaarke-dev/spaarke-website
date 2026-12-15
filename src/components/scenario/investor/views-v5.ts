@@ -98,6 +98,9 @@ const fundingFields = [
   f("reserve", "Reserve on peak cash need (auto-sized raise)", 0, 40, 1, "%"),
   f("openingCash", "Available opening cash", 0, 10000, 100, "$K"),
   f("launchExpense", "Incremental launch expense per MSO", 0, 750, 25, "$K"),
+  f("launchShareSmall", "Launch cost, small firms (share of spend today)", 0, 25, 0.5, "%"),
+  f("launchShareMedium", "Launch cost, medium firms (share of spend today)", 0, 25, 0.5, "%"),
+  f("launchShareLarge", "Launch cost, large firms (share of spend today)", 0, 25, 0.5, "%"),
   f("otherWorkingCapital", "Other working capital per MSO (excluding receivables)", 0, 500, 25, "$K"),
 ];
 const capacityFields = [
@@ -110,8 +113,7 @@ const rampFields = [
   f("launchDelay", "Delay to every launch", 0, 24, 1, "months"),
   f("exitAfterMonths", "Months before a Firm-MSO exits (0 no exits)", 0, 60, 1, "months"),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
-  f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
-  ...capacityFields,
+  // Stepped central capacity is no longer offered (Ralph, 2026-12-14): the central team grows by its budget growth.
 ];
 // Engine 05.04: the firm mix and the launch driver with its revenue target.
 const mixFields = [
@@ -260,6 +262,12 @@ function groupOf(id: InvestorViewId): LabGroup {
 export { LAB_GROUPS };
 
 /** Every field once, in view order, for readable error messages. */
-export const allInvestorFieldsV5: FieldV5[] = investorViewsV5
-  .flatMap((v) => v.fields)
-  .filter((fl, i, list) => list.findIndex((x) => x.key === fl.key) === i);
+/**
+ * Stepped central capacity is off the lab's views (Ralph, 2026-12-14) but
+ * stays a field, for the staff Business Planning Lab and older records.
+ */
+const offViewFields = [f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1)];
+
+export const allInvestorFieldsV5: FieldV5[] = [...investorViewsV5.flatMap((v) => v.fields), ...offViewFields].filter(
+  (fl, i, list) => list.findIndex((x) => x.key === fl.key) === i,
+);

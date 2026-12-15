@@ -24,7 +24,9 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.05 (2026-12-14): signings by firm size, with onboarding and ramp by
   // size and a quarterly signing spread. Every 05.05 input defaults to the
   // 05.04 result.
-  "investor-v5": "05.05",
+  // 05.06 (2026-12-14): launch cost as a share of each firm's comparable
+  // spend, by firm size. Every 05.06 input defaults to the 05.05 result.
+  "investor-v5": "05.06",
   "mlo-v3": "03.00",
 };
 
