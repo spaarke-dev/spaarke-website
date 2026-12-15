@@ -390,6 +390,19 @@ export const GROWTH_KEYS = {
   large: ["growthLarge2", "growthLarge3", "growthLarge4", "growthLarge5"],
 } as const satisfies Record<string, readonly V50509Key[]>;
 
+/**
+ * Keys new in engine release 05.10 (owner-approved, 2026-12-15, financial
+ * spec Phase B): `capabilityCost`, the annual cost of delivering the new
+ * capabilities to one Firm-MSO at full scope, USD K a year. A profile input,
+ * so each firm size may set its own. Above 0 it replaces the share of the
+ * capability fee (`capabilityCostShare`), so a change to the fee no longer
+ * moves the delivery cost (the spec's cost-separation test). 0, the default,
+ * keeps the share, which reproduces 05.09.
+ */
+export const V5_0510_KEYS = ["capabilityCost"] as const;
+export type V50510Key = (typeof V5_0510_KEYS)[number];
+export const V5_0510_DEFAULTS: Readonly<Record<V50510Key, number>> = { capabilityCost: 0 };
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
@@ -403,6 +416,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0507_KEYS,
   ...V5_0508_KEYS,
   ...V5_0509_KEYS,
+  ...V5_0510_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];

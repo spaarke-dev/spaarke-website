@@ -38,7 +38,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // spent over onboarding, the sensitivities move the inputs each mode reads
   // across every firm size, the tornado ranks the 60-month funding need, and
   // the portfolio and steady-state views read the firm sizes in contract Year 5.
-  "investor-v5": "05.09",
+  // 05.10 (2026-12-15, financial spec Phase B): an own annual capability cost
+  // per firm size (capabilityCost; 0 keeps the share of the fee and reproduces
+  // 05.09), and additive investor metrics: CRR, ARR and backlog, member
+  // investment and payback by size, margin by contract age, burn multiple and
+  // capital productivity.
+  "investor-v5": "05.10",
   "mlo-v3": "03.00",
 };
 

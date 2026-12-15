@@ -17,7 +17,8 @@ import { central as v4Central, launchSchedule as v4LaunchSchedule, workflow as v
 import { billingSchedule } from "./commercial/billing";
 import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } from "./commercial/costs";
 import { feeBridge, feeProvider, validateFeeTerms } from "./commercial/fees";
-import { HORIZON, providerKernel, type ProviderCohort } from "./commercial/kernel";
+import { HORIZON, providerKernel, type KernelMonth, type ProviderCohort } from "./commercial/kernel";
+import { investorMetrics, type MemberSeries } from "./investor-metrics";
 import { fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
 import { axisOf } from "./catalog";
 import {
@@ -42,6 +43,8 @@ import {
   V5_0508_KEYS,
   V5_0509_DEFAULTS,
   V5_0509_KEYS,
+  V5_0510_DEFAULTS,
+  V5_0510_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -98,6 +101,8 @@ export {
   V5_0508_KEYS,
   V5_0509_DEFAULTS,
   V5_0509_KEYS,
+  V5_0510_DEFAULTS,
+  V5_0510_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -727,6 +732,8 @@ export type NetworkOptions = {
    * revenue by firm size). Left out when a `cohortProfiles` hook replaces the mix.
    */
   bySize?: boolean;
+  /** Release 05.10: also return each cohort's series and each size's standalone firm, for the investor metrics. */
+  metrics?: boolean;
 };
 
 /** The fee and cost terms for one cohort's profile patch; only profile-owned keys may change. */
@@ -1032,17 +1039,21 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   // months, from the signing month to the month before go-live; otherwise, and with no onboarding, in the launch month.
   const sizeOfCohort = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
   const launchCostByMonth = new Array<number>(months.length + 1).fill(0);
-  schedule.forEach((m, i) => {
-    const size = sizeOfCohort[i];
+  const launchTotal = (size: FirmSize) => {
     const share = a[LAUNCH_SHARE_KEYS[size]];
-    const total = a.launchExpense + (share > 0 ? (share / 100) * sizeInputs(a, size).comparableBaseline : 0);
+    return a.launchExpense + (share > 0 ? (share / 100) * sizeInputs(a, size).comparableBaseline : 0);
+  };
+  const spreadLaunch = (into: number[], total: number, signMonth: number, goLive: number, offset: number) => {
     if (total === 0) return;
-    const from = firms && firms[i].signMonth < m ? firms[i].signMonth : m;
-    const spread = m - from || 1;
+    const from = signMonth < goLive ? signMonth : goLive;
+    const spread = goLive - from || 1;
     for (let t = from; t < from + spread; t++)
-      if (t >= 1 && t <= months.length) launchCostByMonth[t] += total / spread;
-  });
-  const bill = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag })).months;
+      if (t >= 1 && t <= months.length) into[t - offset] += total / spread;
+  };
+  schedule.forEach((m, i) => spreadLaunch(launchCostByMonth, launchTotal(sizeOfCohort[i]), firms ? firms[i].signMonth : m, m, 0));
+  const billed = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag }));
+  const bill = billed.months;
+  const billByCohort = billed.byCohort;
   const bud = central(a);
 
   let otherWC = 0;
@@ -1202,6 +1213,45 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     }
   }
 
+  // Release 05.10: the series behind the investor metrics, from the same providers, months and billing as the network.
+  let metricsBasis: { cohorts: MemberSeries[]; standalone: Partial<Record<FirmSize, MemberSeries>> } | undefined;
+  if (options.metrics && !options.cohortProfiles) {
+    const seriesOf = (runs: KernelMonth[], billing: ReturnType<typeof billingSchedule>, c: ProviderCohort, size: FirmSize, signMonth: number): MemberSeries => {
+      const z = () => new Array<number>(HORIZON).fill(0);
+      const s: MemberSeries = { cohort: c.cohort, size, signMonth, goLiveMonth: c.launchMonth, launchCost: z(), workingCapital: z(), revenue: z(), delivery: z(), collected: z(), crr: z(), arr: z(), contractYear: new Array<number>(HORIZON).fill(-1) };
+      spreadLaunch(s.launchCost, launchTotal(size), signMonth, c.launchMonth, 1);
+      if (c.launchMonth <= HORIZON) s.workingCapital[c.launchMonth - 1] = a.otherWorkingCapital;
+      // Full contracted scope, every component started, at the contract year of the month (0 before go-live).
+      const full = (month: number, contractYear: number) => c.fee({ month, launchMonth: c.launchMonth, monthsLive: Number.MAX_SAFE_INTEGER, contractYear, activation: 1 }).contractedAnnual;
+      runs.forEach((k, i) => {
+        const d = k.detail?.find((x) => x.cohort === c.cohort);
+        const month = i + 1;
+        if (d) {
+          s.revenue[i] = d.fees.total;
+          s.delivery[i] = d.costs.total;
+          s.contractYear[i] = d.ctx.contractYear;
+          s.arr[i] = d.fees.contractedAnnual * d.ctx.activation;
+          s.crr[i] = full(month, d.ctx.contractYear);
+        } else if (month >= signMonth && month < c.launchMonth) s.crr[i] = full(month, 0);
+      });
+      const b = billing.byCohort.get(c.cohort);
+      if (b) b.forEach((x, i) => (s.collected[i] = x.collected));
+      return s;
+    };
+    const billingFor = (cohort: number) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag });
+    const cohorts = list.map((c, i) => seriesOf(months, { months: bill, byCohort: billByCohort }, c, sizeOfCohort[i], firms ? firms[i].signMonth : c.launchMonth));
+    const standalone: Partial<Record<FirmSize, MemberSeries>> = {};
+    for (const size of FIRM_SIZES) {
+      const i = sizeOfCohort.indexOf(size);
+      if (i < 0) continue;
+      const onboard = firms ? a[ONBOARD_KEYS[size]] + a.launchDelay : 0;
+      const c: ProviderCohort = { ...list[i], launchMonth: 1 + onboard, stopMonth: stopMonthFor(a, 1 + onboard) };
+      const runs = providerKernel([c], { detail: true });
+      standalone[size] = seriesOf(runs, billingSchedule(runs, billingFor), c, size, 1);
+    }
+    metricsBasis = { cohorts, standalone };
+  }
+
   return {
     rows,
     annual,
@@ -1209,6 +1259,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     central24: annual[0].central + annual[1].central,
     launch24: annual[0].launchExpense + annual[1].launchExpense,
     ...(revenueBySize ? { revenueBySize } : {}),
+    ...(metricsBasis ? { metricsBasis } : {}),
   };
 }
 
@@ -1529,7 +1580,7 @@ export function calculate(input: InvestorV5Inputs) {
   if (a !== base) validate(a);
   const sens = sensitivities(a);
   // Revenue by firm size rides with the sizes (owner request 2026-12-14); the network output is unchanged.
-  const { revenueBySize, ...net } = network(a, { bySize: true });
+  const { revenueBySize, metricsBasis, ...net } = network(a, { bySize: true, metrics: true });
   const sizes: SizesV5 = { ...sizesOf(a), revenueByYear: revenueBySize ?? { small: [0, 0, 0, 0, 0], medium: [0, 0, 0, 0, 0], large: [0, 0, 0, 0, 0] } };
   // The single-firm outputs: the base terms when every cohort is Medium (05.03 exactly), the mix-weighted firm otherwise.
   const firm = sizes.allMedium
@@ -1565,6 +1616,8 @@ export function calculate(input: InvestorV5Inputs) {
     signedFirms: tiers ? signedFirms(a) : [],
     // The productivity ledger (Medium terms, as the sensitivities), for R2's data view.
     ledger: workflowLedger(a),
+    // Release 05.10 (financial spec Phase B): CRR, ARR, member investment and payback, margin by contract year, burn multiple.
+    metrics: investorMetrics(metricsBasis!.cohorts, net.rows.map((r) => r.operatingCashFlow), net.rows.map((r) => r.revenue), metricsBasis!.standalone),
   };
 }
 
@@ -1629,8 +1682,16 @@ export function upgradeTo0509(inputs: unknown): unknown {
   return { ...V5_0509_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.09. */
-export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))));
+/** The declared schema upgrade from release 05.09 to 05.10: a record without capabilityCost gets 0 (the capability cost stays a share of its fee), which reproduces 05.09. */
+export function upgradeTo0510(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0510_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0510_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.10. */
+export const upgradeToCurrent = (inputs: unknown): unknown =>
+  upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

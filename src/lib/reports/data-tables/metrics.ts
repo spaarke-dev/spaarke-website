@@ -1,0 +1,203 @@
+/**
+ * Investor metrics tables (engine 05.10, financial spec Phase B): the
+ * contracted revenue bridge and margin by contract year (R4), member
+ * investment and payback by firm size (R2) and capital efficiency (R5).
+ * Selections of `metrics`; the engine defines every figure.
+ */
+import type { FirmSize } from "@/lib/scenario/commercial/types";
+import { ENGINE, FIRM_UNITS, ILLUSTRATIVE, INVESTOR_TABLE_AUDIENCES, NETWORK_UNITS, NOT_MEANINGFUL, VERSION, YEARS, monthText, row, type InvestorDataTable } from "./common";
+import { financeParameters, fundingParameters, msoParameters } from "./params";
+
+const or = (x: number | null, none = NOT_MEANINGFUL) => (x === null ? none : x);
+const SIZE_LABEL: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
+const SIZE_ORDER: FirmSize[] = ["small", "medium", "large"];
+
+const BRIDGE_OUTPUTS = [
+  "metrics.years.crr",
+  "metrics.years.signedNotLive",
+  "metrics.years.notYetActivated",
+  "metrics.years.arr",
+  "metrics.years.revenue",
+  "metrics.years.crrGrowth",
+  "metrics.years.arrGrowth",
+  "metrics.years.revenueGrowth",
+  "metrics.years.signed",
+  "metrics.years.newCrr",
+  "metrics.years.netNewCrr",
+  "metrics.years.netNewArr",
+  "metrics.cagr",
+];
+
+export const financeRevenueBridge: InvestorDataTable = {
+  tableId: "finance.revenue-bridge",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Contracted, in-force and recognized revenue",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Contracted recurring revenue (CRR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
+      row("Of which signed firms not yet live", "usd", y.map((x) => x.signedNotLive)),
+      row("Of which live firms' scope not yet activated", "usd", y.map((x) => x.notYetActivated)),
+      row("In-force recurring revenue (ARR) at year end", "usd", y.map((x) => x.arr), { emphasis: "subtotal" }),
+      row("Recognized revenue in the year", "usd", y.map((x) => x.revenue), { emphasis: "total" }),
+      row("CRR growth on the prior year", "percent", y.map((x) => or(x.crrGrowth))),
+      row("ARR growth on the prior year", "percent", y.map((x) => or(x.arrGrowth))),
+      row("Recognized revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
+      row("Firms signed in the year", "count", y.map((x) => x.signed)),
+      row("New CRR signed in the year", "usd", y.map((x) => x.newCrr)),
+      row("Net new CRR (change in year-end CRR)", "usd", y.map((x) => x.netNewCrr)),
+      row("Net new ARR (change in year-end ARR)", "usd", y.map((x) => x.netNewArr)),
+      row("CRR compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.crr)]),
+      row("ARR compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.arr)]),
+      row("Recognized revenue compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.revenue)]),
+    ];
+  },
+  dependsOn: { outputs: BRIDGE_OUTPUTS, parameters: financeParameters },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "CRR is the annualized contracted fee, committed fees less credits at full scope, of every firm signed and not exited, including firms still onboarding. It is a commitment, not revenue or cash.",
+    "ARR is the annualized fee of live firms at the share of scope activated so far. CRR less ARR is the signed firms not yet live plus the live firms' scope still to activate.",
+    "Expected variable fees, such as overage, are not contracted and are left out of CRR and ARR; recognized revenue includes them as earned.",
+    "Compound annual growth runs from the Year 1 figure to the Year 5 figure, over four years, and needs a Year 1 figure above zero.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeMarginByContractYear: InvestorDataTable = {
+  tableId: "finance.margin-by-contract-year",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Network gross margin by contract year: initial and mature firms",
+  period: "year",
+  columns: () => [...YEARS, "Five years"],
+  rows: (r) =>
+    r.metrics.marginByContractYear.rows.flatMap((c) => [
+      row(`Gross margin, firms in contract year ${c.contractYear}`, "percent", [...c.margin.map((m) => or(m, "No firms")), or(c.total.margin, "No firms")], c.contractYear === 1 ? { emphasis: "subtotal" } : {}),
+      row(`Revenue, firms in contract year ${c.contractYear}`, "usd", [...c.revenue, c.total.revenue]),
+    ]),
+  dependsOn: { outputs: ["metrics.marginByContractYear.rows"], parameters: financeParameters },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Recognized revenue less delivery cost of the firms in each contract year, before central cost. Contract year 1 is the initial margin, including the activation ramp and the delivery floor; later contract years show the margin as firms mature.",
+    "Each plan year mixes firms of different ages, so the network margin in the P&L moves with the mix as well as with each firm's maturity.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+const MEMBER_OUTPUTS = [
+  "metrics.bySize.contractedFee",
+  "metrics.bySize.goLiveMonth",
+  "metrics.bySize.launchCost",
+  "metrics.bySize.workingCapital",
+  "metrics.bySize.earlyLoss",
+  "metrics.bySize.tmi",
+  "metrics.bySize.peakCash",
+  "metrics.bySize.peakMonth",
+  "metrics.bySize.positiveContributionAge",
+  "metrics.bySize.paybackAge",
+];
+
+const sizesOf = (r: Parameters<InvestorDataTable["rows"]>[0]) => SIZE_ORDER.filter((s) => r.metrics.bySize[s]);
+
+export const msoMemberInvestment: InvestorDataTable = {
+  tableId: "mso.member-investment",
+  version: VERSION,
+  reportId: "mso-profitability",
+  title: "Member investment and payback by firm size",
+  period: "point",
+  columns: (r) => sizesOf(r).map((s) => SIZE_LABEL[s]),
+  rows: (r) => {
+    const e = sizesOf(r).map((s) => r.metrics.bySize[s]!);
+    return [
+      row("Contracted annual fee at signing", "usd-k", e.map((x) => x.contractedFee)),
+      row("Month the firm goes live (signing is month 1)", "months", e.map((x) => x.goLiveMonth)),
+      row("Launch cost", "usd-k", e.map((x) => x.launchCost)),
+      row("Other working capital", "usd-k", e.map((x) => x.workingCapital)),
+      row("Negative contribution before contribution turns positive", "usd-k", e.map((x) => x.earlyLoss)),
+      row("Total member investment (TMI)", "usd-k", e.map((x) => x.tmi), { emphasis: "total" }),
+      row("Peak member cash requirement", "usd-k", e.map((x) => x.peakCash), { emphasis: "subtotal" }),
+      row("Month of peak member cash", "text", e.map((x) => monthText(x.peakMonth, "None"))),
+      row("Month contribution turns positive for good", "text", e.map((x) => monthText(x.positiveContributionAge, "Not within 60 months"))),
+      row("Payback month (TMIP)", "text", e.map((x) => monthText(x.paybackAge, "Not within 60 months"))),
+    ];
+  },
+  dependsOn: {
+    outputs: MEMBER_OUTPUTS,
+    parameters: [
+      ...msoParameters,
+      "launchExpense",
+      "launchShareSmall",
+      "launchShareMedium",
+      "launchShareLarge",
+      "onboardSmall",
+      "onboardMedium",
+      "onboardLarge",
+      "rampSmall",
+      "rampMedium",
+      "rampLarge",
+      "otherWorkingCapital",
+      "collectionLag",
+      "capabilityCost",
+    ],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    FIRM_UNITS,
+    "One firm of each size, signed in month 1 and followed for 60 months on its size's terms, onboarding, ramp and collection lag. Months count from signing.",
+    "Contribution is cash collected less delivery cost. Total member investment is the launch cost, the other working capital and the negative contribution before contribution turns positive for good. Payback is the first month from which the firm's cumulative cash stays at or above zero.",
+    "Acquisition spend is part of central cost and is not added here. Central cost is not allocated to firms.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const capitalEfficiency: InvestorDataTable = {
+  tableId: "capital.efficiency",
+  version: VERSION,
+  reportId: "capital-requirements",
+  title: "Capital efficiency: burn multiple, capital consumed and member investment",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Operating cash used in the year (burn)", "usd", y.map((x) => x.burn)),
+      row("Net new ARR", "usd", y.map((x) => x.netNewArr)),
+      row("Burn multiple (burn over net new ARR)", "multiple", y.map((x) => or(x.burnMultiple, x.burn === 0 ? "Cash positive" : NOT_MEANINGFUL)), { emphasis: "subtotal" }),
+      row("Capital consumed to date (deepest cumulative operating cash need)", "usd", y.map((x) => x.capitalConsumed)),
+      row("CRR per dollar of capital consumed", "multiple", y.map((x) => or(x.crrPerCapital))),
+      row("ARR per dollar of capital consumed", "multiple", y.map((x) => or(x.arrPerCapital))),
+      row("Member investment of the firms signed in the year", "usd", y.map((x) => x.memberInvestment)),
+      row("Member investment per dollar of new CRR", "multiple", y.map((x) => or(x.tmiPerNewCrr))),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.burn",
+      "metrics.years.netNewArr",
+      "metrics.years.burnMultiple",
+      "metrics.years.capitalConsumed",
+      "metrics.years.crrPerCapital",
+      "metrics.years.arrPerCapital",
+      "metrics.years.memberInvestment",
+      "metrics.years.tmiPerNewCrr",
+    ],
+    parameters: fundingParameters,
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Burn is operating cash flow when negative; funding is excluded. Capex and tax are not modeled, so operating cash flow stands in for free cash flow.",
+    "Capital consumed is the deepest cumulative operating cash need up to year end, whatever the funding raised. It does not fall when cash flow turns positive.",
+    "Member investment per new CRR dollar uses each firm size's total member investment from Firm-MSO Profitability, for the firms signed in the year.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};

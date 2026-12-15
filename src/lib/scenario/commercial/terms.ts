@@ -90,14 +90,17 @@ function leverCostLines(a: InvestorV5Inputs): CostLine[] {
       followsActivation: true,
     },
   ];
-  if (a.capabilityPremium > 0 && a.capabilityCostShare > 0) {
+  // Release 05.10 (financial spec, cost separation): an own annual cost, when set, replaces the share of the fee,
+  // so a change to the fee no longer moves the cost. It does not escalate with the fee.
+  const own = a.capabilityCost > 0;
+  if (a.capabilityPremium > 0 && (own || a.capabilityCostShare > 0)) {
     lines.push({
       id: "capability",
       label: "New capabilities",
       classification: "technology",
       driver: "activation",
-      annual: (capabilityFee(a) * a.capabilityCostShare) / 100,
-      annualChange: a.feeEscalation,
+      annual: own ? a.capabilityCost : (capabilityFee(a) * a.capabilityCostShare) / 100,
+      annualChange: own ? 0 : a.feeEscalation,
     });
   }
   return lines;

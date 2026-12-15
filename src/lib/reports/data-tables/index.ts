@@ -16,11 +16,24 @@ import { MSO_TABLES } from "./mso";
 import { SCALE_TABLES } from "./scale";
 import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
+import { capitalEfficiency, financeMarginByContractYear, financeRevenueBridge, msoMemberInvestment } from "./metrics";
 
 export type { InvestorDataTable } from "./common";
 
 /** The investor tables (task 102), in the Data view's order: report by report, R0 to R5. */
-export const DATA_TABLES: InvestorDataTable[] = [...SUMMARY_TABLES, ...MEMBER_TABLES, ...MSO_TABLES, ...SCALE_TABLES, ...FINANCE_TABLES, ...CAPITAL_TABLES];
+export const DATA_TABLES: InvestorDataTable[] = [
+  ...SUMMARY_TABLES,
+  ...MEMBER_TABLES,
+  ...MSO_TABLES,
+  // Engine 05.10 (financial spec Phase B): the investor metrics, each in its report.
+  msoMemberInvestment,
+  ...SCALE_TABLES,
+  ...FINANCE_TABLES,
+  financeRevenueBridge,
+  financeMarginByContractYear,
+  ...CAPITAL_TABLES,
+  capitalEfficiency,
+];
 
 export const dataTableById = (id: string) => DATA_TABLES.find((t) => t.tableId === id);
 

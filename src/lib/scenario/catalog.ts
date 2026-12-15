@@ -184,7 +184,8 @@ const ROWS: Row[] = [
 
   // Delivery cost: levels (profile), decline and floor (scenario)
   // Release 05.08: delivery efficiency
-  ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee; not used when the annual cost of new capabilities is set.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["capabilityCost", "Annual cost of new capabilities", "The annual cost of delivering the new capabilities to one Firm-MSO at full scope, set on its own so a change to the fee does not change the cost. Zero uses the share of the fee instead.", "money", K_YEAR, "profile", DELIVERY, "advanced"],
   ["transformationReduction", "Delivery efficiency target", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["transformationMonths", "Transformation period", "The months from launch to reach the delivery efficiency target, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
   ["ongoingEfficiency", "Ongoing efficiency after the transformation", "How much the cost of existing operations keeps falling each year after the transformation, from continuing productivity.", "rate", PCT, "profile", DELIVERY, "advanced"],
@@ -494,6 +495,7 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   transformationMonths: at(3, "material", "profile", "months", { visibleWhen: LEVERS_ON, question: "How many months from launch does the transformation take?" }),
   ongoingEfficiency: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much does delivery keep improving each year after that?" }),
   capabilityCostShare: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What do new capabilities cost to deliver, as a share of their fee?" }),
+  capabilityCost: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_ON, question: "What do new capabilities cost to deliver each year, whatever their fee?" }),
   costPersonnel: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do the people who deliver the service cost each year?" }),
   costTechnology: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do technology and AI cost each year?" }),
   costOther: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What other delivery cost is there each year?" }),
