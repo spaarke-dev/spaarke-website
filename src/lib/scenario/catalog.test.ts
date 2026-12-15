@@ -54,7 +54,7 @@ const CODE_VALUES: Partial<Record<string, number[]>> = {
   ...Object.fromEntries(V5_FLAG_KEYS.map((k) => [k, [0, 1]])),
   ...Object.fromEntries(V5_BILLING_KEYS.map((k) => [k, [0, 1, 2]])),
   launchDriver: [0, 1, 2, 3],
-  capacityMode: [0, 1, 2],
+  capacityMode: [0, 1, 2, 3],
   signingsMode: [0, 1],
 };
 
