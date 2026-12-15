@@ -5,6 +5,7 @@ import { heldChangeFor } from "@/lib/scenario/what-if-server";
 import { versionLabel } from "@/lib/scenario/versions";
 import { releasedResult } from "@/lib/reports/released";
 import { pinnedFor, type LabRelease } from "@/lib/reports/release-identity";
+import { participantFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
@@ -27,7 +28,9 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
   const guide = params.guide === "1";
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
-  const { view, actor, lab } = gate.ws;
+  const { view, actor, lab, shown } = gate.ws;
+  // The Scenario Builder only when an admin shows it (features.ts); ?guide=1 then opens the lab without it.
+  const builder = shown.builder !== false;
   // A change the assistant modeled (FR-40, task 031): the link carries an id only; the
   // participant's own held change, under 24 hours old, opens as unsaved changes.
   const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open, lab) : null;
@@ -76,7 +79,8 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
                   }
                 : undefined
             }
-            startGuided={guide && !held}
+            startGuided={guide && builder && !held}
+            builder={builder}
             held={held ?? undefined}
             heldMissing={Boolean(lab && params.open && !held)}
             engagementName={actor.engagement.name}
@@ -87,7 +91,11 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
       ) : (
         <>
           <ViewHeader id="lab-h" title={TITLE} lead={LEAD_TEXT} />
-          <p className={NOT_YET}>The Scenario Lab opens once Spaarke publishes the model&rsquo;s assumptions.</p>
+          <p className={NOT_YET}>
+            {participantFeatures(actor).lab
+              ? "The Scenario Lab opens once Spaarke publishes the model\u2019s assumptions."
+              : "The Scenario Lab is not part of this workspace."}
+          </p>
         </>
       )}
       <PageNote disclaimer={view.material.disclaimer.text} />

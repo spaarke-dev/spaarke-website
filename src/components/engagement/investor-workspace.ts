@@ -7,6 +7,7 @@ import { investorChatEnabled } from "@/lib/market/investor-chat-log";
 import { servedInvestorLab, type ServedLab } from "@/lib/scenario/served";
 import { hasOpportunity, parseOpportunity, parseThesisBrief } from "@/lib/engagement/pitch";
 import { contactHasPlanAccess, hasPublishedPlan } from "@/lib/plan/access";
+import { participantFeatures } from "@/lib/engagement/features";
 
 /** Business Plan access (2026-12-12): granted on the contact, and a plan approved to read. Never throws. */
 async function investorMayReadPlan(contactId: string): Promise<boolean> {
@@ -39,6 +40,10 @@ export type Shown = {
   lab: boolean;
   /** The business plan (2026-12-12): this participant's contact has Business Plan access and a plan is approved. */
   plan?: boolean;
+  /** Investment Fit (features.ts): false when an admin hides it for the campaign or the engagement. Unset shows it. */
+  fit?: boolean;
+  /** The Scenario Builder (features.ts): false when hidden. Unset shows it. */
+  builder?: boolean;
 };
 
 export function shownSections(view: InvestorView, informational = false, lab = false): Shown {
@@ -93,13 +98,22 @@ export const investorWorkspace = cache(async (): Promise<InvestorWorkspace | nul
   if (!access) return null;
   const actor = await actorFor(access).catch(() => null);
   if (!actor || !authorize(actor, "read", introductory(access))) return null;
+  // What an admin shows or hides for the campaign and this engagement (Ralph, 2026-12-15).
+  // A hidden lab is no lab: the views, links and assistant all read it as unpublished.
+  const features = participantFeatures(actor);
   const [view, lab, plan] = await Promise.all([
     loadInvestorView(actor.access),
-    servedInvestorLab(access.campaign).catch(() => null),
+    features.lab ? servedInvestorLab(access.campaign).catch(() => null) : Promise.resolve(null),
     investorMayReadPlan(actor.access.member.contactId),
   ]);
   const informational = isInformational(actor.engagement);
-  return { actor, view, shown: { ...shownSections(view, informational, Boolean(lab)), plan }, informational, lab };
+  return {
+    actor,
+    view,
+    shown: { ...shownSections(view, informational, Boolean(lab)), plan, fit: features.fit, builder: features.builder },
+    informational,
+    lab,
+  };
 });
 
 /** The investor workspace's views (FR-20, contract C3). */
@@ -133,7 +147,7 @@ export function investorNav(shown: Shown): { id: string; label: string; href: st
     hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis },
     shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
     shown.plan === true && { id: "plan", label: "Business Plan", href: INVESTOR_ROUTES.plan },
-    shown.round && !shown.informational && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit },
+    shown.round && !shown.informational && shown.fit !== false && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet },
   ];
@@ -174,7 +188,8 @@ export function investorNextStep(view: InvestorView, shown: Shown): { name: stri
 export function phaseHref(href: string | undefined, shown: Shown): string | undefined {
   let to = href;
   if (to === INVESTOR_ROUTES.thesis && !hasThesis(shown)) to = undefined;
-  if (to === INVESTOR_ROUTES.fit && !shown.round) to = undefined;
+  if (to === INVESTOR_ROUTES.fit && (!shown.round || shown.fit === false)) to = undefined;
+  if (to?.startsWith(INVESTOR_ROUTES.lab) && !shown.lab) to = undefined;
   if (shown.informational && (to === INVESTOR_ROUTES.fit || to === INVESTOR_ROUTES.meet || to?.startsWith(`${INVESTOR_ROUTES.overview}#round`))) to = undefined;
   return to;
 }

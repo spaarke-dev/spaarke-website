@@ -579,9 +579,10 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
  * The fit questionnaire, this participant's own answers, with its texts from
  * the approved `fit_questions` material over the standard ones (FR-23).
  */
-export function FitSection({ view, informational = false }: { view: InvestorView; informational?: boolean }) {
+export function FitSection({ view, informational = false, lab = true }: { view: InvestorView; informational?: boolean; lab?: boolean }) {
   // The outcome in words only: the score stays on the server, for Spaarke's tracking (Ralph, 2026-12-09).
-  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult.band) : null;
+  // Its Scenario Lab suggestion only while the lab is in this workspace (features.ts).
+  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult.band, lab) : null;
   return <FitQuestions initial={view.answers} initialOutcome={outcome} texts={fitTexts(view.material.fit_questions.text)} informational={informational} />;
 }
 

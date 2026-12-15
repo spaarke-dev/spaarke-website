@@ -1,3 +1,4 @@
+import { applyFeaturePatch, featureText, parseFeatureText, type FeatureSetting, type FeatureSettings, type WorkspaceFeature } from "@/lib/engagement/features";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { isSharedSetting, type SharedSetting } from "@/lib/market/shared-inbox";
 import { isSafeKey, sha256 } from "@/lib/market/keys";
@@ -64,6 +65,8 @@ export type Campaign = {
   resultsAt?: string;
   /** Set when Ralph closes the campaign (investor raise, campaign close); unset means open. */
   closedAt?: string;
+  /** Which workspace features its participants see (features.ts); unset uses the defaults. */
+  features?: FeatureSettings;
 };
 
 export type Member = {
@@ -160,7 +163,12 @@ function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-type CampaignEntity = Omit<Campaign, "slug"> & { partitionKey: string; rowKey: string };
+type CampaignEntity = Omit<Campaign, "slug" | "features"> & {
+  partitionKey: string;
+  rowKey: string;
+  /** "lab:show,builder:hide" (features.ts). */
+  features?: string;
+};
 type MemberEntity = Omit<Member, "campaignSlug" | "contactId" | "reached"> & {
   partitionKey: string;
   rowKey: string;
@@ -185,6 +193,7 @@ function campaignFromEntity(e: CampaignEntity): Campaign {
     updatedAt: e.updatedAt,
     resultsAt: e.resultsAt,
     closedAt: e.closedAt || undefined,
+    features: parseFeatureText(e.features),
   };
 }
 
@@ -271,6 +280,7 @@ export async function upsertCampaign(input: CampaignInput, now = new Date()): Pr
     notes: clean(input.notes, 2000) ?? existing?.notes,
     codePrefix: existing?.codePrefix,
     closedAt: existing?.closedAt,
+    features: featureText(existing?.features),
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
@@ -296,6 +306,8 @@ export type CampaignPatch = Partial<Record<CampaignText, string | null>> & {
   codePrefix?: string | null;
   /** Close (true) or reopen (false) the campaign (investor raise, campaign close). */
   closed?: boolean;
+  /** Show or hide workspace features (features.ts). */
+  features?: Partial<Record<WorkspaceFeature, FeatureSetting | null>>;
 };
 
 /**
@@ -331,12 +343,13 @@ export async function editCampaign(
   next.visibility = visibilityFor(next.kind, next.visibility);
   if (patch.closed === true && !before.closedAt) next.closedAt = now.toISOString();
   if (patch.closed === false) next.closedAt = undefined;
+  if (patch.features) next.features = applyFeaturePatch(before.features, patch.features);
   if (next.startDate !== before.startDate || next.endDate !== before.endDate) next.resultsAt = undefined;
 
-  const { slug: _slug, ...fields } = next;
+  const { slug: _slug, features, ...fields } = next;
   void _slug;
   await table.upsertEntity(
-    stripUndefined({ partitionKey: CAMPAIGN_PARTITION, rowKey: slug, ...fields }) as CampaignEntity,
+    stripUndefined({ partitionKey: CAMPAIGN_PARTITION, rowKey: slug, ...fields, features: featureText(features) }) as CampaignEntity,
     "Replace",
   );
   return { before, after: next };
