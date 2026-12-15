@@ -263,10 +263,19 @@ export { LAB_GROUPS };
 
 /** Every field once, in view order, for readable error messages. */
 /**
- * Stepped central capacity is off the lab's views (Ralph, 2026-12-14) but
+ * Off the lab's views but still fields, for the staff Business Planning Lab
+ * and older records. Stepped central capacity is off the lab's views (Ralph, 2026-12-14) but
  * stays a field, for the staff Business Planning Lab and older records.
  */
-const offViewFields = [f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1)];
+const offViewFields = [
+  f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
+  // Release 05.07: the firm's cost structure, set-owned; attorneys above 0 derives revenue, partner profit and the comparable baseline
+  f("attorneys", "Attorneys (0 uses the dollar inputs)", 0, 500),
+  f("revenuePerAttorney", "Revenue per attorney", 0, 2000, 10, "$K"),
+  f("directCostShare", "Direct costs (share of revenue)", 0, 100, 0.5, "%"),
+  f("profitShare", "Partner profit (share of revenue)", 0, 100, 0.5, "%"),
+  f("transferableShare", "Transferable share of overhead", 0, 100, 1, "%"),
+];
 
 export const allInvestorFieldsV5: FieldV5[] = [...investorViewsV5.flatMap((v) => v.fields), ...offViewFields].filter(
   (fl, i, list) => list.findIndex((x) => x.key === fl.key) === i,

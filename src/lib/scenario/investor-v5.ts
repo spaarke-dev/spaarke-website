@@ -36,6 +36,8 @@ import {
   V5_0505_KEYS,
   V5_0506_DEFAULTS,
   V5_0506_KEYS,
+  V5_0507_DEFAULTS,
+  V5_0507_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
   ONBOARD_KEYS,
@@ -83,6 +85,8 @@ export {
   V5_0505_KEYS,
   V5_0506_DEFAULTS,
   V5_0506_KEYS,
+  V5_0507_DEFAULTS,
+  V5_0507_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -122,6 +126,9 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "variableShareMlo",
   ...MIX_KEYS,
   ...QUARTER_KEYS,
+  "directCostShare",
+  "profitShare",
+  "transferableShare",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -137,9 +144,62 @@ const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
  * still fails validation. The engine entry points apply it, so callers holding
  * older inputs (BP-01 seeding, stored sets) keep their results.
  */
-const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => upgradeToCurrent(a) as InvestorV5Inputs;
+const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => withDerivedProfile(upgradeToCurrent(a) as InvestorV5Inputs);
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+
+// ---------------------------------------------------------------------------
+// Release 05.07: operating spend derived from the firm's people and cost shares
+// ---------------------------------------------------------------------------
+
+export type DerivedProfile = Pick<InvestorV5Numbers, "firmRevenue" | "partnerProfit" | "comparableBaseline">;
+
+/**
+ * The dollar profile one firm's terms imply, or null while `attorneys` is 0
+ * (the dollar inputs are then used as entered). Revenue is attorneys times
+ * revenue per attorney; partner profit is the profit share of it; overhead is
+ * the residual after direct costs and profit; the comparable baseline is the
+ * transferable share of overhead.
+ */
+export function derivedProfile(x: Partial<InvestorV5Numbers>): DerivedProfile | null {
+  if (!(typeof x.attorneys === "number" && x.attorneys > 0)) return null;
+  const revenue = x.attorneys * (x.revenuePerAttorney ?? 0);
+  const direct = x.directCostShare ?? 0;
+  const profit = x.profitShare ?? 0;
+  const overhead = (revenue * (100 - direct - profit)) / 100;
+  return { firmRevenue: revenue, partnerProfit: (revenue * profit) / 100, comparableBaseline: (overhead * (x.transferableShare ?? 0)) / 100 };
+}
+
+const deriveOne = (a: InvestorV5Inputs): InvestorV5Inputs => {
+  const d = derivedProfile(a);
+  return d ? { ...a, ...d } : a;
+};
+
+/**
+ * The inputs with each derived profile applied (release 05.07): the base
+ * terms, and each firm size's terms over them, so a size that sets its own
+ * attorneys or revenue per attorney gets its own revenue, profit and spend.
+ * Where a size's terms resolve to attorneys 0, its dollar inputs stand.
+ * Idempotent; inputs that derive nothing are returned as they are. Screens
+ * that show firm revenue, partner profit or the comparable baseline read
+ * them through this.
+ */
+export function withDerivedProfile(a: InvestorV5Inputs): InvestorV5Inputs {
+  if (!isRecord(a)) return a;
+  const base = deriveOne(a);
+  const fs: unknown = a.firmSizes;
+  if (!isRecord(fs)) return base;
+  let changed = false;
+  const sizes: FirmSizeTerms = {};
+  for (const size of ["small", "large"] as const) {
+    const patch = fs[size];
+    if (patch === undefined) continue;
+    const d = isRecord(patch) ? derivedProfile({ ...a, ...(patch as Partial<InvestorV5Numbers>) }) : null;
+    sizes[size] = (d ? { ...(patch as Partial<InvestorV5Numbers>), ...d } : patch) as Partial<InvestorV5Numbers>;
+    if (d) changed = true;
+  }
+  return changed ? { ...base, firmSizes: sizes } : base;
+}
 
 const SIZE_NAMES: Record<FirmSize, string> = { small: "Small", medium: "Medium", large: "Large" };
 const MIX_OF: Record<FirmSize, (typeof MIX_KEYS)[number]> = { small: "mixSmall", medium: "mixMedium", large: "mixLarge" };
@@ -186,6 +246,12 @@ function validateFirmSizes(a: InvestorV5Inputs): void {
 }
 
 function validateNumbers(a: InvestorV5Inputs): void {
+  // Release 05.07, first: a cost structure that leaves no overhead would otherwise surface as a negative comparable baseline.
+  if (a.attorneys > 0) {
+    if (!(a.revenuePerAttorney > 0)) throw new Error("Revenue per attorney must be above zero when the firm's attorneys are set");
+    if (a.directCostShare + a.profitShare >= 100) throw new Error("Direct costs plus partner profit must be below 100% of revenue, leaving overhead");
+    if (!(a.transferableShare > 0)) throw new Error("The transferable share of overhead must be above zero when the firm's attorneys are set");
+  }
   for (const key of INVESTOR_V5_KEYS) {
     const v = a[key];
     if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`Invalid input: ${key}`);
@@ -481,7 +547,7 @@ function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, coho
   for (const k of Object.keys(patch)) {
     if (axisOf(k) !== "profile") throw new Error(`Cohort ${cohort}: ${k} is not a profile input`);
   }
-  const x = { ...a, ...patch };
+  const x = deriveOne({ ...a, ...patch });
   validate(x);
   return toTermsFromInvestor(x);
 }
@@ -508,9 +574,9 @@ export const isAllMedium = (a: InvestorV5Inputs): boolean => a.mixSmall === 0 &&
 
 /** The inputs one firm size runs on: the base inputs for Medium, the base patched with that size's terms otherwise. */
 export function sizeInputs(a: InvestorV5Inputs, size: FirmSize): InvestorV5Inputs {
-  if (size === "medium") return a;
+  if (size === "medium") return deriveOne(a);
   const patch = a.firmSizes?.[size];
-  return patch ? { ...a, ...patch } : a;
+  return deriveOne(patch ? { ...a, ...patch } : a);
 }
 
 /** Tie order of the assignment: medium, small, large. */
@@ -1182,8 +1248,15 @@ export function upgradeTo0506(inputs: unknown): unknown {
   return { ...V5_0506_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05, 05.05 to 05.06. */
-export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))));
+/** The declared schema upgrade from release 05.06 to 05.07: a record with none of the 05.07 keys gets each at 0 (attorneys 0: the dollar inputs stand), which reproduces 05.06. */
+export function upgradeTo0507(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0507_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0507_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05, 05.05 to 05.06, 05.06 to 05.07. */
+export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

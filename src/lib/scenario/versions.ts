@@ -26,7 +26,9 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.04 result.
   // 05.06 (2026-12-14): launch cost as a share of each firm's comparable
   // spend, by firm size. Every 05.06 input defaults to the 05.05 result.
-  "investor-v5": "05.06",
+  // 05.07 (2026-12-14): operating spend derived per firm size from attorneys,
+  // revenue per attorney and the cost shares. Attorneys 0 reproduces 05.06.
+  "investor-v5": "05.07",
   "mlo-v3": "03.00",
 };
 
