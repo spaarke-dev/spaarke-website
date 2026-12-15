@@ -7,8 +7,8 @@
  * Selections of `metrics`; the engine defines every figure.
  */
 import type { FirmSize } from "@/lib/scenario/commercial/types";
-import { ENGINE, FIRM_UNITS, ILLUSTRATIVE, INVESTOR_TABLE_AUDIENCES, NETWORK_UNITS, NOT_MEANINGFUL, VERSION, YEARS, monthText, row, type InvestorDataTable } from "./common";
-import { financeParameters, fundingParameters, msoParameters } from "./params";
+import { CONTRACT_YEARS, ENGINE, FIRM_UNITS, ILLUSTRATIVE, INVESTOR_TABLE_AUDIENCES, NETWORK_UNITS, NOT_MEANINGFUL, VERSION, YEARS, monthText, row, type InvestorDataTable } from "./common";
+import { financeParameters, fundingParameters, launchParameters, msoParameters, scaleParameters } from "./params";
 
 const or = (x: number | null, none = NOT_MEANINGFUL) => (x === null ? none : x);
 const SIZE_LABEL: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
@@ -451,6 +451,121 @@ export const financeConcentration: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     "Each firm is one Firm-MSO. Firms of one size share terms, so the largest firm is a large firm once one is live, and the shares fall as the network grows.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+// Engine 05.12 (financial spec Phase D): operating leverage.
+const STAFF_PARAMETERS = ["deliveryFteCost", "onboardingTeam", "centralFteCost", "costPersonnel", "comparableBaseline", "transformationReduction", "transformationMonths", "ongoingEfficiency"];
+const NOT_ENTERED_FTE = "Not entered";
+const fte = (x: number | null) => or(x, NOT_ENTERED_FTE);
+
+export const msoStaffingByContractYear: InvestorDataTable = {
+  tableId: "mso.staffing-by-contract-year",
+  version: VERSION,
+  reportId: "mso-profitability",
+  title: "Delivery FTEs per firm by contract year: initial, mature and avoided",
+  period: "year",
+  columns: () => CONTRACT_YEARS,
+  rows: (r) =>
+    sizesOf(r).flatMap((s) => {
+      const f = r.metrics.bySize[s]!.ftes;
+      return [
+        row(`${SIZE_LABEL[s]}: delivery FTEs`, "count", f.byContractYear.map(fte), { emphasis: "subtotal" }),
+        row(`${SIZE_LABEL[s]}: the firm's own FTEs for the same scope`, "count", f.baseline.map(fte)),
+        row(`${SIZE_LABEL[s]}: FTEs avoided`, "count", f.avoided.map(fte)),
+      ];
+    }),
+  dependsOn: { outputs: ["metrics.bySize.ftes"], parameters: [...msoParameters, ...STAFF_PARAMETERS, "rampSmall", "rampMedium", "rampLarge"] },
+  notes: [
+    ILLUSTRATIVE,
+    "Average FTEs over each contract year of one firm of each size, from go-live. Delivery FTEs are the delivery personnel cost over the loaded cost per delivery FTE. With the three levers on, the personnel cost is the existing operations' cost times the firm's personnel share today.",
+    "The firm's own FTEs are its personnel cost today at the same activated scope, over the same cost per FTE. FTEs avoided are the difference: capacity released by the transformation, not layoffs or cash savings.",
+    "Shown as Not entered until the loaded cost per delivery FTE is set.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const scaleStaffingLeverage: InvestorDataTable = {
+  tableId: "scale.staffing-leverage",
+  version: VERSION,
+  reportId: "enterprise-scale",
+  title: "FTEs, revenue and gross profit per FTE, and members per central FTE",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Delivery FTEs, average in the year", "count", y.map((x) => fte(x.deliveryFtes))),
+      row("Onboarding FTEs, average in the year", "count", y.map((x) => fte(x.onboardingFtes))),
+      row("Central FTEs, average in the year", "count", y.map((x) => fte(x.centralFtes))),
+      row("All FTEs, average in the year", "count", y.map((x) => fte(x.totalFtes)), { emphasis: "subtotal" }),
+      row("Recognized revenue per delivery FTE", "usd-k", y.map((x) => fte(x.revenuePerDeliveryFte))),
+      row("Gross profit per delivery FTE", "usd-k", y.map((x) => fte(x.grossPerDeliveryFte))),
+      row("Recognized revenue per FTE, all FTEs", "usd-k", y.map((x) => fte(x.revenuePerFte)), { emphasis: "subtotal" }),
+      row("Gross profit per FTE, all FTEs", "usd-k", y.map((x) => fte(x.grossPerFte))),
+      row("Contracted fee per delivery FTE at year end (capacity per FTE)", "usd-k", y.map((x) => fte(x.feePerDeliveryFte))),
+      row("Live firms per central FTE at year end", "multiple", y.map((x) => fte(x.membersPerCentralFte))),
+      row("Firms the central capacity supports at year end", "count", y.map((x) => or(x.centralSupported, "No capacity steps"))),
+      row("Central capacity used", "percent", y.map((x) => or(x.centralUtilization, "No capacity steps"))),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.deliveryFtes",
+      "metrics.years.onboardingFtes",
+      "metrics.years.centralFtes",
+      "metrics.years.totalFtes",
+      "metrics.years.revenuePerDeliveryFte",
+      "metrics.years.grossPerDeliveryFte",
+      "metrics.years.revenuePerFte",
+      "metrics.years.grossPerFte",
+      "metrics.years.feePerDeliveryFte",
+      "metrics.years.membersPerCentralFte",
+      "metrics.years.centralSupported",
+      "metrics.years.centralUtilization",
+    ],
+    parameters: [...scaleParameters, ...STAFF_PARAMETERS, "baseCapacity", "capacityIncrement", "capacityMode"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "Per-FTE amounts in US dollars thousands; FTEs are averages over the year's months.",
+    "Delivery FTEs are delivery personnel cost over the loaded cost per delivery FTE; central FTEs are central cost over the loaded cost per central FTE; onboarding FTEs are the onboarding team on each firm signed and not yet live. Each shows as Not entered until its input is set.",
+    "The model has no metered unit of delivered work yet, so the live firms' full-scope contracted fee per delivery FTE stands in for capacity per FTE.",
+    "Central capacity is shown only when central cost grows in capacity steps.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const scaleConcurrentOnboarding: InvestorDataTable = {
+  tableId: "scale.concurrent-onboarding",
+  version: VERSION,
+  reportId: "enterprise-scale",
+  title: "Concurrent onboarding and onboarding team demand",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Firms onboarding at the peak month", "count", y.map((x) => x.onboardingFirmsPeak), { emphasis: "subtotal" }),
+      row("Peak month", "text", y.map((x) => monthText(x.onboardingPeakMonth, "None onboarding"))),
+      row("Firms onboarding, average in the year", "count", y.map((x) => x.onboardingFirmsAverage)),
+      ...SIZE_ORDER.map((s) => row(`${SIZE_LABEL[s]}s onboarding at their peak`, "count", y.map((x) => x.onboardingPeakBySize[s]))),
+      row("Onboarding team FTEs at the peak month", "count", y.map((x) => fte(x.onboardingFtesPeak))),
+      row("Onboarding team FTEs, average in the year", "count", y.map((x) => fte(x.onboardingFtes))),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.onboardingFirmsPeak", "metrics.years.onboardingPeakMonth", "metrics.years.onboardingFirmsAverage", "metrics.years.onboardingPeakBySize", "metrics.years.onboardingFtesPeak", "metrics.years.onboardingFtes"],
+    parameters: [...launchParameters, "onboardSmall", "onboardMedium", "onboardLarge", "onboardingTeam"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "A firm is onboarding from the month it signs to the month before it goes live. Firm counts are whole firms; averages are over the year's months.",
+    "Onboarding team FTEs are the onboarding team per firm, by size, times the firms onboarding. They are separate from the delivery staff of live firms. Shown as Not entered until the team is set.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,

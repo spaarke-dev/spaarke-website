@@ -62,7 +62,8 @@ function rules(a: InvestorV5Inputs): [boolean, readonly InvestorV5Key[], string]
   return [
     [true, RETIRED_PORTFOLIO_KEYS, "Not used: the portfolio reads the firm sizes"],
     [levers, ["pricingBasis", "priceAdjustment", ...CATALOG_PRICE_KEYS], "Not used while the three levers set the price"],
-    [levers, PLANNED_COST_KEYS, "Not used while the three levers set the delivery cost"],
+    // Release 05.12: with the levers on, the personnel cost still sets the personnel share of operations for delivery FTEs.
+    [levers, PLANNED_COST_KEYS.filter((k) => !(k === "costPersonnel" && a.deliveryFteCost > 0)), "Not used while the three levers set the delivery cost"],
     [!levers, LEVER_KEYS, "Not used unless the three levers are on"],
     [levers && a.capabilityCost > 0, ["capabilityCostShare"], "Not used while the annual cost of new capabilities is set"],
     [a.contractTerm <= 0, ["renewalRate"], "Not used without a fixed contract term"],

@@ -127,6 +127,10 @@ const rampFields = [
   f("renewalRate", "Renewal rate at term end", 0, 100, 5, "%"),
   f("terminationNotice", "Termination notice", 0, 24, 1, "months"),
   f("terminationFee", "Early termination fee, months of fee", 0, 24, 1, "months"),
+  // Engine 05.12: staffing, for the operating leverage metrics
+  f("deliveryFteCost", "Loaded cost per delivery FTE (0 not entered)", 0, 500, 5, "$K"),
+  f("onboardingTeam", "Onboarding team per firm, FTEs", 0, 20, 0.5),
+  f("centralFteCost", "Loaded cost per central FTE (0 not entered)", 0, 500, 5, "$K"),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
   // Stepped central capacity is no longer offered (Ralph, 2026-12-14): the central team grows by its budget growth.
 ];

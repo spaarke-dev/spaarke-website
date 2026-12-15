@@ -47,6 +47,8 @@ import {
   V5_0510_KEYS,
   V5_0511_DEFAULTS,
   V5_0511_KEYS,
+  V5_0512_DEFAULTS,
+  V5_0512_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -107,6 +109,8 @@ export {
   V5_0510_KEYS,
   V5_0511_DEFAULTS,
   V5_0511_KEYS,
+  V5_0512_DEFAULTS,
+  V5_0512_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -608,6 +612,17 @@ export function capacityStepsCost(a: Pick< InvestorV5Inputs, | "baseCapacity" | 
   const r = 1 - (a.capacityStepDecline ?? 0) / 100;
   const cost = r === 1 ? steps * a.capacityCost : (a.capacityCost * (1 - r ** steps)) / (1 - r);
   return { steps, cost };
+}
+
+/**
+ * Release 05.12: the Firm-MSOs the central capacity supports in a month, with n live: the base capacity plus each capacity step's
+ * increment, from month 25 with steps after Year 2 and from month 1 with steps from Year 1. Null without capacity steps, when central
+ * cost follows the budget alone.
+ */
+export function centralSupported(a: InvestorV5Inputs, month: number, n: number): number | null {
+  if (a.capacityMode === 0) return null;
+  const steps = a.capacityMode === 1 && month <= 24 ? 0 : capacityStepsCost(a, n).steps;
+  return a.baseCapacity + steps * a.capacityIncrement;
 }
 
 /** Central capacity for n Firm-MSOs: a base budget plus the capacity steps above the base capacity. */
@@ -1276,6 +1291,19 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   // Release 05.10: the series behind the investor metrics, from the same providers, months and billing as the network.
   let metricsBasis: { cohorts: MemberSeries[]; standalone: Partial<Record<FirmSize, MemberSeries>> } | undefined;
   if (options.metrics && !options.cohortProfiles) {
+    // Release 05.12: each size's staffing basis. With the levers on, delivery personnel cost is the existing operations' cost times the
+    // firm's personnel share today; under the planned cost lines it is the personnel line. Its baseline is the firm's own personnel cost.
+    const staffBySize = new Map<FirmSize, { share: number | null; fteCost: number; team: number; baseline: number }>();
+    const staffOf = (size: FirmSize) => {
+      let x = staffBySize.get(size);
+      if (!x) {
+        const si = sizeInputs(a, size);
+        const share = si.leverMode === 1 ? (si.comparableBaseline > 0 ? Math.min(1, si.costPersonnel / si.comparableBaseline) : 0) : null;
+        x = { share, fteCost: si.deliveryFteCost, team: si.onboardingTeam, baseline: si.costPersonnel };
+        staffBySize.set(size, x);
+      }
+      return x;
+    };
     const seriesOf = (runs: KernelMonth[], billing: ReturnType<typeof billingSchedule>, c: ProviderCohort, size: FirmSize, signMonth: number, contract: ContractTermsV5, stop: ContractStop): MemberSeries => {
       const z = () => new Array<number>(HORIZON).fill(0);
       const s: MemberSeries = { cohort: c.cohort, size, signMonth, goLiveMonth: c.launchMonth, launchCost: z(), workingCapital: z(), revenue: z(), delivery: z(), collected: z(), crr: z(), arr: z(), contractYear: new Array<number>(HORIZON).fill(-1) };
@@ -1283,10 +1311,15 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       if (c.launchMonth <= HORIZON) s.workingCapital[c.launchMonth - 1] = a.otherWorkingCapital;
       // Full contracted scope, every component started, at the contract year of the month (0 before go-live).
       const full = (month: number, contractYear: number) => c.fee({ month, launchMonth: c.launchMonth, monthsLive: Number.MAX_SAFE_INTEGER, contractYear, activation: 1 }).contractedAnnual;
+      const staff = staffOf(size);
+      const personnel = z();
+      const activation = z();
       runs.forEach((k, i) => {
         const d = k.detail?.find((x) => x.cohort === c.cohort);
         const month = i + 1;
         if (d) {
+          personnel[i] = staff.share === null ? d.costs.personnel : d.costs.other * staff.share;
+          activation[i] = d.ctx.activation;
           s.revenue[i] = d.fees.total;
           s.delivery[i] = d.costs.total;
           s.contractYear[i] = d.ctx.contractYear;
@@ -1322,6 +1355,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
           secured[i] = Math.min(remaining[i], protectedMonths * monthly);
         } else secured[i] = protectedMonths * monthly;
       }
+      s.staffing = { personnel, activation, fteCost: staff.fteCost, onboardingTeam: staff.team, baselinePersonnel: staff.baseline };
       s.durability = { term: t, notice: contract.notice, terminationFee: contract.fee, stopMonth: stop.stopMonth, stopReason: stop.reason, termEnds: stop.termEnds, tcv, remaining, remainingMonths, secured };
       return s;
     };
@@ -1708,7 +1742,17 @@ export function calculate(input: InvestorV5Inputs) {
     // Release 05.10 (financial spec Phase B): CRR, ARR, member investment and payback, margin by contract year, burn multiple.
     metrics: investorMetrics(
       metricsBasis!.cohorts,
-      { revenue: net.rows.map((r) => r.revenue), gross: net.rows.map((r) => r.gross), ebitda: net.rows.map((r) => r.ebitda), operatingCashFlow: net.rows.map((r) => r.operatingCashFlow), freeCashFlow: net.rows.map((r) => r.freeCashFlow) },
+      {
+        revenue: net.rows.map((r) => r.revenue),
+        gross: net.rows.map((r) => r.gross),
+        ebitda: net.rows.map((r) => r.ebitda),
+        operatingCashFlow: net.rows.map((r) => r.operatingCashFlow),
+        freeCashFlow: net.rows.map((r) => r.freeCashFlow),
+        // Release 05.12: central cost, the Firm-MSOs its capacity supports (with capacity steps only) and the cost per central FTE.
+        central: net.rows.map((r) => r.central),
+        centralSupported: net.rows.map((r) => centralSupported(a, r.month, r.live)),
+        centralFteCost: a.centralFteCost,
+      },
       metricsBasis!.standalone,
     ),
   };
@@ -1792,9 +1836,16 @@ export function upgradeTo0511(inputs: unknown): unknown {
   return { ...V5_0511_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.11. */
+/** The declared schema upgrade from release 05.11 to 05.12: a record without the staffing inputs gets 0 (not entered), which reproduces 05.11. */
+export function upgradeTo0512(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0512_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0512_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.12. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))));
+  upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

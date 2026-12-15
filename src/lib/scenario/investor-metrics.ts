@@ -53,6 +53,22 @@
  *   renewal counts the term ends in the year that renewed.
  * - Concentration (D07) is the largest firm's and the top five firms' share of
  *   year-end ARR and of the year's recognized revenue.
+ * Release 05.12 (financial spec Phase D, operating leverage), additive:
+ * - Delivery FTEs (L03) are the delivery personnel cost over the loaded cost
+ *   per delivery FTE. With the levers on, the personnel cost is the existing
+ *   operations' cost times the firm's personnel share today (owner decision
+ *   2026-12-15), so FTEs fall along the transformation path. Avoided FTEs are
+ *   the firm's own personnel at the same activated scope less those FTEs.
+ * - Capacity per delivery FTE (L02) has no metered unit (OCU is deferred): the
+ *   live firms' full-scope contracted fee per delivery FTE stands in.
+ * - Revenue and gross profit per FTE (L04) use average FTEs in the year, for
+ *   delivery alone and for all FTEs (delivery, onboarding and central).
+ * - Concurrent onboarding (E04) counts firms signed and not yet live each
+ *   month; the onboarding team per firm turns it into FTE demand.
+ * - Members per central FTE (E05) divides year-end live firms by central FTEs
+ *   (central cost over the loaded cost per central FTE); with capacity steps,
+ *   utilization is live firms over the firms the central capacity supports.
+ * - A staffing input left at 0 is not entered, and its figures are null.
  * Pure; no figures. Amounts in USD thousands; index 0 of every series is month 1.
  */
 import type { FirmSize } from "./commercial/types";
@@ -77,6 +93,21 @@ export type MemberSeries = {
   contractYear: number[];
   /** Release 05.11: the contract terms, how the firm stops, and its commitment by month. */
   durability?: Durability;
+  /** Release 05.12: delivery personnel cost and activation by month, and the size's staffing inputs. */
+  staffing?: Staffing;
+};
+
+export type Staffing = {
+  /** Delivery personnel cost each month (USD K a month). */
+  personnel: number[];
+  /** Share of scope activated each month while live. */
+  activation: number[];
+  /** Loaded annual cost of one delivery FTE; 0 is not entered. */
+  fteCost: number;
+  /** FTEs on the firm while it onboards; 0 is not entered. */
+  onboardingTeam: number;
+  /** The firm's own annual personnel cost at full scope, before the MLO. */
+  baselinePersonnel: number;
 };
 
 export type Durability = {
@@ -237,6 +268,26 @@ export type MetricsYear = {
   topFiveArrShare: number | null;
   largestRevenueShare: number | null;
   topFiveRevenueShare: number | null;
+  // Release 05.12: operating leverage (null where a staffing input is not entered)
+  deliveryFtes: number | null;
+  deliveryFtesEnd: number | null;
+  onboardingFirmsAverage: number;
+  onboardingFirmsPeak: number;
+  onboardingPeakMonth: number | null;
+  onboardingPeakBySize: Record<FirmSize, number>;
+  onboardingFtes: number | null;
+  onboardingFtesPeak: number | null;
+  centralFtes: number | null;
+  totalFtes: number | null;
+  revenuePerDeliveryFte: number | null;
+  grossPerDeliveryFte: number | null;
+  revenuePerFte: number | null;
+  grossPerFte: number | null;
+  /** Live firms' full-scope contracted fee per delivery FTE at year end: the capacity proxy. */
+  feePerDeliveryFte: number | null;
+  membersPerCentralFte: number | null;
+  centralSupported: number | null;
+  centralUtilization: number | null;
 };
 
 /** The network's monthly P&L and cash lines the year metrics read beside the cohorts. */
@@ -246,6 +297,10 @@ export type NetworkSeries = {
   ebitda: readonly number[];
   operatingCashFlow: readonly number[];
   freeCashFlow: readonly number[];
+  /** Release 05.12: central cost by month, the Firm-MSOs central capacity supports (null without steps) and the cost per central FTE. */
+  central?: readonly number[];
+  centralSupported?: readonly (number | null)[];
+  centralFteCost?: number;
 };
 
 export type SizeEconomics = MemberEconomics & {
@@ -259,6 +314,8 @@ export type SizeEconomics = MemberEconomics & {
   positiveContributionAge: number | null;
   /** Over the 60 months from signing: revenue, delivery cost, cash collected less delivery cost, and that less the launch cost and working capital. */
   fiveYear: { revenue: number; delivery: number; contribution: number; investment: number; net: number };
+  /** Release 05.12: average delivery FTEs, the firm's own FTEs at the same scope, and FTEs avoided, by contract year 1 to 5; null when not entered or not live. */
+  ftes: { byContractYear: (number | null)[]; baseline: (number | null)[]; avoided: (number | null)[] };
 };
 
 export type MarginByContractYear = {
@@ -285,6 +342,26 @@ const median = (xs: number[]): number | null => {
   return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
 };
 
+/** Release 05.12: one firm's delivery FTEs by contract year, its own FTEs at the same activated scope, and the difference. */
+export function standaloneFtes(s: MemberSeries): SizeEconomics["ftes"] {
+  const st = s.staffing;
+  const none = (): (number | null)[] => [null, null, null, null, null];
+  if (!st || !(st.fteCost > 0)) return { byContractYear: none(), baseline: none(), avoided: none() };
+  const byContractYear = none();
+  const baseline = none();
+  const avoided = none();
+  for (let cy = 0; cy < 5; cy++) {
+    const idx = s.contractYear.flatMap((y, i) => (y === cy ? [i] : []));
+    if (!idx.length) continue;
+    const actual = sum(idx.map((i) => (st.personnel[i] * 12) / st.fteCost)) / idx.length;
+    const own = sum(idx.map((i) => (st.baselinePersonnel * st.activation[i]) / st.fteCost)) / idx.length;
+    byContractYear[cy] = actual;
+    baseline[cy] = own;
+    avoided[cy] = own - actual;
+  }
+  return { byContractYear, baseline, avoided };
+}
+
 /**
  * The network metrics from the cohorts' series, the network's monthly P&L and
  * cash lines and each size's standalone firm (signed in month 1).
@@ -296,9 +373,31 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
   for (const [size, s] of Object.entries(standalone) as [FirmSize, MemberSeries][]) {
     const e = memberEconomics(s);
     const age = (m: number | null) => (m === null ? null : m - s.signMonth + 1);
+    const ftes = standaloneFtes(s);
     const fiveYear = { revenue: sum(s.revenue), delivery: sum(s.delivery), contribution: sum(e.contribution), investment: e.launchCost + e.workingCapital, net: e.cumulative[e.cumulative.length - 1] ?? 0 };
-    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth), fiveYear };
+    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth), fiveYear, ftes };
   }
+
+  // Release 05.12: FTEs by month. Delivery is null in a month when a firm with personnel cost has no cost per FTE entered.
+  const fteOf = (c: MemberSeries, i: number): number | null => {
+    const st = c.staffing;
+    if (!st || !(st.personnel[i] > 0)) return 0;
+    return st.fteCost > 0 ? (st.personnel[i] * 12) / st.fteCost : null;
+  };
+  const deliveryFteMonths = Array.from({ length: n }, (_, i) => {
+    let x = 0;
+    for (const c of cohorts) {
+      const f = fteOf(c, i);
+      if (f === null) return null;
+      x += f;
+    }
+    return x;
+  });
+  const onboarding = (c: MemberSeries, i: number) => c.crr[i] > 0 && c.contractYear[i] < 0;
+  const teamEntered = cohorts.some((c) => (c.staffing?.onboardingTeam ?? 0) > 0);
+  const onboardingFteMonths = Array.from({ length: n }, (_, i) => sum(cohorts.filter((c) => onboarding(c, i)).map((c) => c.staffing?.onboardingTeam ?? 0)));
+  const centralFteMonths = Array.from({ length: n }, (_, i) => (network.central && (network.centralFteCost ?? 0) > 0 ? (network.central[i] * 12) / network.centralFteCost! : null));
+  const average = (xs: (number | null)[]) => (xs.some((x) => x === null) || !xs.length ? null : sum(xs as number[]) / xs.length);
 
   const months = Array.from({ length: n }, (_, i) => {
     let crr = 0;
@@ -389,6 +488,21 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const revs = cohorts.map((c) => sum(c.revenue.slice(12 * y, 12 * y + 12))).filter((x) => x > 0).sort((p, q) => q - p);
     const share = (xs: number[], k: number) => (xs.length ? (sum(xs.slice(0, k)) / sum(xs)) * 100 : null);
     const weighted = (f: (c: MemberSeries) => number) => (crrFixedTerm > 0 ? sum(fixed.map((c) => c.crr[at] * f(c))) / crrFixedTerm : null);
+
+    // Operating leverage (05.12).
+    const span = Array.from({ length: 12 }, (_, k) => 12 * y + k);
+    const onboardCounts = span.map((i) => cohorts.filter((c) => onboarding(c, i)).length);
+    const peakCount = Math.max(0, ...onboardCounts);
+    const onboardingPeakBySize = {} as Record<FirmSize, number>;
+    for (const size of ["small", "medium", "large"] as FirmSize[]) onboardingPeakBySize[size] = Math.max(0, ...span.map((i) => cohorts.filter((c) => c.size === size && onboarding(c, i)).length));
+    const deliveryFtes = average(span.map((i) => deliveryFteMonths[i]));
+    const onboardingFtes = teamEntered ? average(span.map((i) => onboardingFteMonths[i])) : null;
+    const centralFtes = average(span.map((i) => centralFteMonths[i]));
+    const totalFtes = deliveryFtes !== null && centralFtes !== null ? deliveryFtes + (onboardingFtes ?? 0) + centralFtes : null;
+    const per = (x: number, d: number | null) => (d !== null && d > 0 ? x / d : null);
+    const deliveryFtesEnd = deliveryFteMonths[at];
+    const centralFtesEnd = centralFteMonths[at];
+    const supported = network.centralSupported?.[at] ?? null;
     years.push({
       year: y + 1,
       crr: end.crr,
@@ -452,6 +566,24 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       topFiveArrShare: share(arrs, 5),
       largestRevenueShare: share(revs, 1),
       topFiveRevenueShare: share(revs, 5),
+      deliveryFtes,
+      deliveryFtesEnd,
+      onboardingFirmsAverage: sum(onboardCounts) / 12,
+      onboardingFirmsPeak: peakCount,
+      onboardingPeakMonth: peakCount > 0 ? span[onboardCounts.indexOf(peakCount)] + 1 : null,
+      onboardingPeakBySize,
+      onboardingFtes,
+      onboardingFtesPeak: teamEntered ? Math.max(0, ...span.map((i) => onboardingFteMonths[i])) : null,
+      centralFtes,
+      totalFtes,
+      revenuePerDeliveryFte: per(rev, deliveryFtes),
+      grossPerDeliveryFte: per(grossProfit, deliveryFtes),
+      revenuePerFte: per(rev, totalFtes),
+      grossPerFte: per(grossProfit, totalFtes),
+      feePerDeliveryFte: per(sum(cohorts.filter((c) => c.contractYear[at] >= 0).map((c) => c.crr[at])), deliveryFtesEnd),
+      membersPerCentralFte: per(liveFirms, centralFtesEnd),
+      centralSupported: supported,
+      centralUtilization: supported !== null && supported > 0 ? (liveFirms / supported) * 100 : null,
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {

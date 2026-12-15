@@ -424,6 +424,24 @@ export const V5_0511_KEYS = ["contractTerm", "renewalRate", "terminationNotice",
 export type V50511Key = (typeof V5_0511_KEYS)[number];
 export const V5_0511_DEFAULTS: Readonly<Record<V50511Key, number>> = { contractTerm: 0, renewalRate: 100, terminationNotice: 0, terminationFee: 0 };
 
+/**
+ * Keys new in engine release 05.12 (owner-approved, 2026-12-15, financial
+ * spec Phase D, operating leverage). They feed the staffing metrics only,
+ * never revenue, cost or cash:
+ * - `deliveryFteCost` (profile): the loaded annual cost of one delivery FTE,
+ *   USD K. Delivery FTEs are the delivery personnel cost over it: under the
+ *   levers, the existing-operations cost times the firm's personnel share
+ *   today (costPersonnel over the comparable baseline); under the planned
+ *   cost lines, the personnel line.
+ * - `onboardingTeam` (profile): FTEs on each firm while it onboards.
+ * - `centralFteCost` (enterprise): the loaded annual cost of one central FTE,
+ *   USD K. Central FTEs are central cost over it.
+ * 0, every default, is not entered: the counts show without FTEs.
+ */
+export const V5_0512_KEYS = ["deliveryFteCost", "onboardingTeam", "centralFteCost"] as const;
+export type V50512Key = (typeof V5_0512_KEYS)[number];
+export const V5_0512_DEFAULTS: Readonly<Record<V50512Key, number>> = { deliveryFteCost: 0, onboardingTeam: 0, centralFteCost: 0 };
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
@@ -439,6 +457,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0509_KEYS,
   ...V5_0510_KEYS,
   ...V5_0511_KEYS,
+  ...V5_0512_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];

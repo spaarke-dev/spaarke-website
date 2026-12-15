@@ -48,7 +48,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // renewal, none; they reproduce 05.10), and additive contract durability
   // metrics: TCV and remaining commitment, weighted term, termination
   // exposure, GRR, NRR, the ARR bridge, retention and renewal, concentration.
-  "investor-v5": "05.11",
+  // 05.12 (2026-12-15, financial spec Phase D): loaded cost per delivery FTE
+  // and per central FTE and the onboarding team per firm (0, not entered,
+  // reproduces 05.11), and additive operating leverage metrics: delivery,
+  // onboarding and central FTEs, FTEs by contract year and avoided, revenue
+  // and gross profit per FTE, concurrent onboarding and members per central FTE.
+  "investor-v5": "05.12",
   "mlo-v3": "03.00",
 };
 
