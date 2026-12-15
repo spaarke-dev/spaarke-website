@@ -214,7 +214,9 @@ test("money is rounded without false precision", () => {
   assert.equal(roughMoney(1728), "$1.7M");
   assert.equal(roughMoney(18000), "$18M");
   assert.equal(roughMoney(117400), "$117M");
-  assert.equal(roughMoney(800), "$0.8M");
+  assert.equal(roughMoney(800), "$800K");
+  assert.equal(roughMoney(173), "$170K");
+  assert.equal(roughMoney(996), "$1M");
   assert.equal(roughMoney(80), "$80K");
 });
 

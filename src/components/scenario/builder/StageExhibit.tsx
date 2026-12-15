@@ -150,12 +150,14 @@ const cols = (n: number) => (n === 3 ? "sm:grid-cols-3" : n === 2 ? "sm:grid-col
 
 /**
  * Money in $K as a rounded figure, without false precision: whole millions from
- * $10M, one decimal below that (no trailing ".0"), thousands below $100K.
+ * $10M, one decimal below that (no trailing ".0"), thousands below $1M
+ * ("$170K", to the nearest $10K from $100K).
  */
 export function roughMoney(k: number): string {
   const sign = k < 0 ? "-" : "";
   const v = Math.abs(k);
   if (v < 100) return `${sign}$${Math.round(v)}K`;
+  if (v < 995) return `${sign}$${Math.round(v / 10) * 10}K`;
   const m = v / 1000;
   return `${sign}$${m >= 10 ? Math.round(m) : Number(m.toFixed(1))}M`;
 }
