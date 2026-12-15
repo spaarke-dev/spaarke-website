@@ -58,7 +58,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.14 (2026-12-15): central SG&A as the Year 1 budget, then a share of
   // revenue that falls as revenue doubles (capacityMode 3, centralRevenueShare,
   // centralShareDecline); modes 0 to 2 reproduce 05.13.
-  "investor-v5": "05.14",
+  // 05.15 (2026-12-15, financial spec Phase E): the sales cycle per firm size
+  // and onboarding FTEs available by year (0, not entered or no limit,
+  // reproduces 05.14), and additive, report-only metrics: conversion, the
+  // opportunities the signings need and the pipeline in progress, and the
+  // gaps against the funnel, onboarding capacity and central capacity.
+  "investor-v5": "05.15",
   "mlo-v3": "03.00",
 };
 

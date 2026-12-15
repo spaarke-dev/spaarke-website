@@ -276,6 +276,13 @@ const ROWS: Row[] = [
   ["signQ4", "Signings in quarter 4", "The share of each year's signings that fall in quarter 4; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
 
   // Funnel (scenario)
+  // Release 05.15: the sales cycle and onboarding capacity, report only (financial spec Phase E)
+  ["salesCycle", "Sales cycle", "The months from a qualified opportunity to signing, by firm size. Used for the pipeline in progress, not revenue. Zero means not entered.", "months", "months", "profile", FUNNEL, 4],
+  ["onboardingCapacity1", "Onboarding FTEs available, Year 1", "The onboarding FTEs available in Year 1, against the onboarding team the firms onboarding need. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity2", "Onboarding FTEs available, Year 2", "The onboarding FTEs available in Year 2. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity3", "Onboarding FTEs available, Year 3", "The onboarding FTEs available in Year 3. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity4", "Onboarding FTEs available, Year 4", "The onboarding FTEs available in Year 4. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity5", "Onboarding FTEs available, Year 5", "The onboarding FTEs available in Year 5. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
   ["signRate", "Share of designs that sign", "The share of designs that sign as members.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -594,6 +601,12 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   // Always shown: it sets the launches with the revenue target driver and is the top-down cross-check with the others.
   revenueTarget5: at(4, "material", "portfolio", "currency", { question: "What Year 5 revenue should the network reach?" }),
   // Always shown: the funnel sets the launches with the funnel driver and checks their feasibility with the others.
+  salesCycle: at(4, "detailed", "profile", "months", { group: G_FUNNEL }),
+  onboardingCapacity1: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity2: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity3: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity4: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity5: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
   qualified: at(4, "material", "portfolio", "count", { group: G_FUNNEL, question: "How many qualified member opportunities are there each year?" }),
   designRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of them advance to design?" }),
   signRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of designs sign?" }),

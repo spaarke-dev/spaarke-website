@@ -134,6 +134,13 @@ const rampFields = [
   f("deliveryFteCost", "Loaded cost per delivery FTE (0 not entered)", 0, 500, 5, "$K"),
   f("onboardingTeam", "Onboarding team per firm, FTEs", 0, 20, 0.5),
   f("centralFteCost", "Loaded cost per central FTE (0 not entered)", 0, 500, 5, "$K"),
+  // Engine 05.15: the sales cycle and onboarding capacity, report only
+  f("salesCycle", "Sales cycle, qualified opportunity to signing (0 not entered)", 0, 24, 1, "months"),
+  f("onboardingCapacity1", "Onboarding FTEs available, Year 1 (0 no limit)", 0, 100),
+  f("onboardingCapacity2", "Onboarding FTEs available, Year 2 (0 no limit)", 0, 100),
+  f("onboardingCapacity3", "Onboarding FTEs available, Year 3 (0 no limit)", 0, 100),
+  f("onboardingCapacity4", "Onboarding FTEs available, Year 4 (0 no limit)", 0, 100),
+  f("onboardingCapacity5", "Onboarding FTEs available, Year 5 (0 no limit)", 0, 100),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
   // Stepped central capacity is no longer offered (Ralph, 2026-12-14): the central team grows by its budget growth.
 ];

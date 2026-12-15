@@ -62,7 +62,7 @@ const strip0503 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).
 
 test("05.03 defaults equal 05.02: every 05.02 output is unchanged", () => {
   // Release 05.04 since 2026-12-13; with every 05.03 and 05.04 input at its default the 05.02 outputs still hold.
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.14");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.15");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0503_KEYS) assert.equal(f[k], V5_0503_DEFAULTS[k], `${name}.${k} is at its default`);

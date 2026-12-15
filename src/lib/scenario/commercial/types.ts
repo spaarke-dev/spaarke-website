@@ -466,6 +466,21 @@ export const V5_0514_KEYS = ["centralRevenueShare", "centralShareDecline"] as co
 export type V50514Key = (typeof V5_0514_KEYS)[number];
 export const V5_0514_DEFAULTS: Readonly<Record<V50514Key, number>> = { centralRevenueShare: 0, centralShareDecline: 0 };
 
+/**
+ * Keys new in engine release 05.15 (owner-approved, 2026-12-15, financial
+ * spec Phase E, commercial engine and capacity). Report only: they never move
+ * revenue, cost or cash.
+ * - `salesCycle` (profile): months from a qualified opportunity to signing,
+ *   by firm size. 0, the default, is not entered.
+ * - `onboardingCapacity1` to `onboardingCapacity5` (enterprise): onboarding
+ *   FTEs available in each plan year. 0, the default, is no limit.
+ * The defaults reproduce 05.14.
+ */
+export const V5_0515_KEYS = ["salesCycle", "onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
+export type V50515Key = (typeof V5_0515_KEYS)[number];
+export const V5_0515_DEFAULTS: Readonly<Record<V50515Key, number>> = { salesCycle: 0, onboardingCapacity1: 0, onboardingCapacity2: 0, onboardingCapacity3: 0, onboardingCapacity4: 0, onboardingCapacity5: 0 };
+export const ONBOARDING_CAPACITY_KEYS = ["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
@@ -484,6 +499,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0512_KEYS,
   ...V5_0513_KEYS,
   ...V5_0514_KEYS,
+  ...V5_0515_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -551,6 +567,7 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "signingsMode",
   "contractTerm",
   "terminationNotice",
+  "salesCycle",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */

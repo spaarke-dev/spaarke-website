@@ -53,6 +53,9 @@ import {
   V5_0513_KEYS,
   V5_0514_DEFAULTS,
   V5_0514_KEYS,
+  V5_0515_DEFAULTS,
+  V5_0515_KEYS,
+  ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -119,6 +122,8 @@ export {
   V5_0513_KEYS,
   V5_0514_DEFAULTS,
   V5_0514_KEYS,
+  V5_0515_DEFAULTS,
+  V5_0515_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -363,6 +368,7 @@ function validateNumbers(a: InvestorV5Inputs): void {
     if (a.ongoingEfficiency >= 100) throw new Error("Ongoing efficiency must be below 100% a year");
     if (a.transformationMonths > HORIZON) throw new Error("The transformation period must be 0 to 60 months");
     if (a.transformationLead > HORIZON) throw new Error("The transformation lead must be 0 to 60 months");
+  if (a.salesCycle > HORIZON) throw new Error("The sales cycle must be 0 to 60 months");
   }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
@@ -1331,13 +1337,13 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   if (options.metrics && !options.cohortProfiles) {
     // Release 05.12: each size's staffing basis. With the levers on, delivery personnel cost is the existing operations' cost times the
     // firm's personnel share today; under the planned cost lines it is the personnel line. Its baseline is the firm's own personnel cost.
-    const staffBySize = new Map<FirmSize, { share: number | null; fteCost: number; team: number; baseline: number }>();
+    const staffBySize = new Map<FirmSize, { share: number | null; fteCost: number; team: number; baseline: number; salesCycle: number }>();
     const staffOf = (size: FirmSize) => {
       let x = staffBySize.get(size);
       if (!x) {
         const si = sizeInputs(a, size);
         const share = si.leverMode === 1 ? (si.comparableBaseline > 0 ? Math.min(1, si.costPersonnel / si.comparableBaseline) : 0) : null;
-        x = { share, fteCost: si.deliveryFteCost, team: si.onboardingTeam, baseline: si.costPersonnel };
+        x = { share, fteCost: si.deliveryFteCost, team: si.onboardingTeam, baseline: si.costPersonnel, salesCycle: si.salesCycle };
         staffBySize.set(size, x);
       }
       return x;
@@ -1394,6 +1400,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
         } else secured[i] = protectedMonths * monthly;
       }
       s.staffing = { personnel, activation, fteCost: staff.fteCost, onboardingTeam: staff.team, baselinePersonnel: staff.baseline };
+      s.salesCycle = staff.salesCycle;
       s.durability = { term: t, notice: contract.notice, terminationFee: contract.fee, stopMonth: stop.stopMonth, stopReason: stop.reason, termEnds: stop.termEnds, tcv, remaining, remainingMonths, secured };
       return s;
     };
@@ -1798,6 +1805,10 @@ export function calculate(input: InvestorV5Inputs) {
         minimumLiquidity: net.funding.minimumLiquidity,
         openingCash: a.openingCash,
         acquisitionSpend: a.acquisitionSpend,
+        // Release 05.15: the funnel and the onboarding FTEs available by year.
+        qualified: a.qualified,
+        conversion: (a.designRate / 100) * (a.signRate / 100),
+        onboardingCapacity: ONBOARDING_CAPACITY_KEYS.map((k) => a[k]),
       },
       metricsBasis!.standalone,
     ),
@@ -1896,16 +1907,23 @@ export function upgradeTo0513(inputs: unknown): unknown {
   return { ...V5_0513_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.14. */
-export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))));
-
 /** The declared schema upgrade from release 05.13 to 05.14: a record without the central share inputs gets 0, which reproduces 05.13. */
 export function upgradeTo0514(inputs: unknown): unknown {
   if (!isRecord(inputs)) return inputs;
   if (V5_0514_KEYS.some((k) => k in inputs)) return inputs;
   return { ...V5_0514_DEFAULTS, ...inputs };
 }
+
+/** The declared schema upgrade from release 05.14 to 05.15: a record without the sales cycle and onboarding capacity gets 0 (not entered, no limit), which reproduces 05.14. */
+export function upgradeTo0515(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0515_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0515_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.15. */
+export const upgradeToCurrent = (inputs: unknown): unknown =>
+  upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

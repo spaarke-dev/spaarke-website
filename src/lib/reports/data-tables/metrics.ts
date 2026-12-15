@@ -571,7 +571,7 @@ export const scaleConcurrentOnboarding: InvestorDataTable = {
   engine: ENGINE,
 };
 
-// Phase B gaps (engine 05.13, additive): member counts and acquisition cost, firm economics by contract year,
+// Phase B gaps (additive, no new release): member counts and acquisition cost, firm economics by contract year,
 // the recurring margin view, cash thresholds and break-even, and deployment of capital.
 export const scaleMemberCounts: InvestorDataTable = {
   tableId: "scale.member-counts",
@@ -758,6 +758,76 @@ export const capitalMilestones: InvestorDataTable = {
     NETWORK_UNITS,
     "Break-even months are the first month from which EBITDA, or operating cash flow, stays at or above zero through month 60.",
     "The uses of cash run from month 1 to the month of the deepest cumulative operating cash need and add to the capital consumed: central cost, launch cost and working capital, less what live firms contribute.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+// Engine 05.15 (financial spec Phase E): the pipeline and the capacity gaps, report only.
+export const scalePipeline: InvestorDataTable = {
+  tableId: "scale.pipeline",
+  version: VERSION,
+  reportId: "enterprise-scale",
+  title: "Pipeline: conversion, opportunities needed and the sales cycle",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const cycle = (x: number | null) => or(x, "Sales cycle not entered");
+    return [
+      row("Firms signed in the year", "count", y.map((x) => x.signed)),
+      row("Conversion, qualified opportunity to signing", "percent", y.map((x) => or(x.conversion, "Funnel not set"))),
+      row("Qualified opportunities needed for the signings", "count", y.map((x) => or(x.opportunitiesNeeded, "Funnel not set")), { emphasis: "subtotal" }),
+      row("Opportunities to qualify in the year, given the sales cycle", "count", y.map((x) => cycle(x.opportunitiesToQualify))),
+      row("Opportunities in progress at year end", "count", y.map((x) => cycle(x.pipelineAtYearEnd))),
+      row("Contracted annual fee of the firms in progress at year end", "usd", y.map((x) => cycle(x.pipelineValue))),
+      row("Average sales cycle of the firms signed", "months", y.map((x) => cycle(x.averageSalesCycle))),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.signed", "metrics.years.conversion", "metrics.years.opportunitiesNeeded", "metrics.years.opportunitiesToQualify", "metrics.years.pipelineAtYearEnd", "metrics.years.pipelineValue", "metrics.years.averageSalesCycle"],
+    parameters: [...launchParameters, "qualified", "designRate", "signRate", "salesCycle"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Conversion is the share of qualified opportunities that advance to design times the share of designs that sign. The opportunities needed are the year's signings over that conversion.",
+    "With a sales cycle by firm size, each signing's opportunities are qualified that many months before it signs. Signings early in Year 1 may need opportunities qualified before the plan starts, so they fall outside the years shown. Signings after month 60 are not modeled, so the late Year 5 pipeline reads low.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const scaleCapacityGaps: InvestorDataTable = {
+  tableId: "scale.capacity-gaps",
+  version: VERSION,
+  reportId: "enterprise-scale",
+  title: "Capacity gaps: signings, onboarding and central capacity",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const limit = (x: number | null) => or(x, "No limit set");
+    return [
+      row("Firms signed in the year", "count", y.map((x) => x.signed)),
+      row("Signings the funnel is expected to deliver", "count", y.map((x) => x.expectedSignings)),
+      row("Signings above the funnel", "count", y.map((x) => x.funnelShortfall), { emphasis: "subtotal" }),
+      row("Onboarding team FTEs needed at the peak month", "count", y.map((x) => fte(x.onboardingFtesPeak))),
+      row("Onboarding FTEs available", "count", y.map((x) => limit(x.onboardingCapacity))),
+      row("Onboarding FTEs short at the peak", "count", y.map((x) => limit(x.onboardingGap)), { emphasis: "subtotal" }),
+      row("Months onboarding demand exceeds the FTEs available", "count", y.map((x) => limit(x.monthsOverOnboardingCapacity))),
+      row("Live firms above central capacity at year end", "count", y.map((x) => or(x.centralGap, "No capacity steps")), { emphasis: "subtotal" }),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.signed", "metrics.years.expectedSignings", "metrics.years.funnelShortfall", "metrics.years.onboardingFtesPeak", "metrics.years.onboardingCapacity", "metrics.years.onboardingGap", "metrics.years.monthsOverOnboardingCapacity", "metrics.years.centralGap"],
+    parameters: [...launchParameters, "qualified", "designRate", "signRate", "onboardingTeam", "onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5", "baseCapacity", "capacityIncrement", "capacityMode"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "Counts of firms and FTEs. The gaps are reported only: revenue, cost and cash follow the plan as entered.",
+    "The funnel's expected signings are the qualified opportunities a year times the conversion. Onboarding demand is the onboarding team per firm times the firms onboarding each month, against the FTEs available that year; it needs both inputs.",
+    "Central capacity is shown only when central cost grows in capacity steps. Steps are added as firms go live, so a gap shows only where steps do not yet apply.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,
