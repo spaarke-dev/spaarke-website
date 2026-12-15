@@ -9,6 +9,20 @@ const API = "/api/engagement/scenarios/named";
 
 type Named = { id: string; name: string };
 
+/** One of the investor's saved scenarios; `inputs` is null for one saved by an older engine. */
+export type NamedScenario = { id: string; name: string; inputs: Record<string, unknown> | null };
+
+/** The investor's saved scenarios for an engine (the lab's "Your scenarios"); none when they cannot be read. */
+export async function listNamedScenarios(engine: string): Promise<NamedScenario[]> {
+  try {
+    const res = await fetch(`${API}?engine=${encodeURIComponent(engine)}`, { cache: "no-store" });
+    const out = await body(res);
+    return res.ok && Array.isArray(out.scenarios) ? (out.scenarios as NamedScenario[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 async function body(res: Response): Promise<Record<string, unknown>> {
   try {
     return (await res.json()) as Record<string, unknown>;
