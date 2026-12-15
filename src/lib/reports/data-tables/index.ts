@@ -18,6 +18,11 @@ import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
 import {
   capitalEfficiency,
+  capitalLiquidity,
+  capitalMilestones,
+  financeRecurringMargin,
+  msoFirmByContractYear,
+  scaleMemberCounts,
   financeConcentration,
   financeContractCommitments,
   financeContractValue,
@@ -43,10 +48,13 @@ export const DATA_TABLES: InvestorDataTable[] = [
   msoMemberInvestment,
   msoFiveYearContribution,
   msoStaffingByContractYear,
+  // Phase B gaps (engine 05.13, additive).
+  msoFirmByContractYear,
   ...SCALE_TABLES,
   // Engine 05.12 (financial spec Phase D): operating leverage.
   scaleStaffingLeverage,
   scaleConcurrentOnboarding,
+  scaleMemberCounts,
   ...FINANCE_TABLES,
   financeRevenueBridge,
   financeMarginByContractYear,
@@ -56,8 +64,11 @@ export const DATA_TABLES: InvestorDataTable[] = [
   financeContractCommitments,
   financeRetention,
   financeConcentration,
+  financeRecurringMargin,
   ...CAPITAL_TABLES,
   capitalEfficiency,
+  capitalLiquidity,
+  capitalMilestones,
 ];
 
 export const dataTableById = (id: string) => DATA_TABLES.find((t) => t.tableId === id);

@@ -570,3 +570,195 @@ export const scaleConcurrentOnboarding: InvestorDataTable = {
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,
 };
+
+// Phase B gaps (engine 05.13, additive): member counts and acquisition cost, firm economics by contract year,
+// the recurring margin view, cash thresholds and break-even, and deployment of capital.
+export const scaleMemberCounts: InvestorDataTable = {
+  tableId: "scale.member-counts",
+  version: VERSION,
+  reportId: "enterprise-scale",
+  title: "Firms signed, onboarding, live and fully active, exits, and acquisition cost",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Firms signed and not exited at year end", "count", y.map((x) => x.signedFirms), { emphasis: "subtotal" }),
+      row("Of which onboarding (signed, not yet live)", "count", y.map((x) => x.onboardingFirms)),
+      row("Of which live", "count", y.map((x) => x.liveFirms)),
+      row("Live firms at full scope", "count", y.map((x) => x.fullyActiveFirms)),
+      row("Firms signed in the year", "count", y.map((x) => x.signed)),
+      row("Firms going live in the year", "count", y.map((x) => x.wentLive)),
+      row("Firms exiting in the year", "count", y.map((x) => x.exited)),
+      row("Firms not renewing in the year", "count", y.map((x) => x.notRenewed)),
+      row("Allocated acquisition spend in the year", "usd-k", y.map((x) => x.acquisitionSpend)),
+      row("Acquisition spend per firm signed", "usd-k", y.map((x) => or(x.acquisitionPerSigned, "No firms signed"))),
+      row("Launch cost in the year", "usd-k", y.map((x) => x.launchCost)),
+      row("Launch cost per firm going live", "usd-k", y.map((x) => or(x.launchCostPerLive, "No firms went live"))),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.signedFirms",
+      "metrics.years.onboardingFirms",
+      "metrics.years.liveFirms",
+      "metrics.years.fullyActiveFirms",
+      "metrics.years.signed",
+      "metrics.years.wentLive",
+      "metrics.years.exited",
+      "metrics.years.notRenewed",
+      "metrics.years.acquisitionSpend",
+      "metrics.years.acquisitionPerSigned",
+      "metrics.years.launchCost",
+      "metrics.years.launchCostPerLive",
+    ],
+    parameters: [...launchParameters, "acquisitionSpend", "exitAfterMonths", "contractTerm", "renewalRate"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "Amounts in US dollars thousands. Counts are firms (Firm-MSOs) at year end or in the year.",
+    "Acquisition spend is an allocation of central cost, not an added cost; per firm signed it is the year's spend over the firms signed that year. Launch cost per firm going live is the year's launch cost over the firms that went live, so it mixes firm sizes and onboarding that starts in an earlier year.",
+    "Exits are firms leaving at the set exit month; firms not renewing leave at a term end.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const msoFirmByContractYear: InvestorDataTable = {
+  tableId: "mso.firm-by-contract-year",
+  version: VERSION,
+  reportId: "mso-profitability",
+  title: "One firm by contract year: contracted fee, revenue, delivery cost and gross profit",
+  period: "year",
+  columns: () => CONTRACT_YEARS,
+  rows: (r) =>
+    sizesOf(r).flatMap((s) => {
+      const c = r.metrics.bySize[s]!.byContractYear;
+      const live = (x: number | null) => or(x, "Not live");
+      return [
+        row(`${SIZE_LABEL[s]}: months of the contract year within the 60 months`, "months", c.map((x) => x.months)),
+        row(`${SIZE_LABEL[s]}: contracted annual fee`, "usd-k", c.map((x) => live(x.contractedFee))),
+        row(`${SIZE_LABEL[s]}: recognized revenue`, "usd-k", c.map((x) => live(x.revenue))),
+        row(`${SIZE_LABEL[s]}: delivery cost`, "usd-k", c.map((x) => live(x.delivery))),
+        row(`${SIZE_LABEL[s]}: gross profit`, "usd-k", c.map((x) => live(x.gross)), { emphasis: "subtotal" }),
+        row(`${SIZE_LABEL[s]}: gross margin`, "percent", c.map((x) => live(x.margin))),
+      ];
+    }),
+  dependsOn: { outputs: ["metrics.bySize.byContractYear"], parameters: [...msoParameters, "rampSmall", "rampMedium", "rampLarge", "capabilityCost", "transformationLead"] },
+  notes: [
+    ILLUSTRATIVE,
+    FIRM_UNITS,
+    "One firm of each size from go-live, on its size's terms, ramp and transformation, as in Member investment and payback. Contract year 1 includes the activation ramp; the contracted fee is at full scope.",
+    "Unlike the constant-volume maturity view, these years carry the ramp and any exit within the 60 months. A contract year that runs past month 60 is partial: its months are shown, and its revenue and cost cover those months only.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeRecurringMargin: InvestorDataTable = {
+  tableId: "finance.recurring-margin",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Recurring service margin and free cash flow",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Recognized revenue (all recurring)", "usd", y.map((x) => x.revenue)),
+      row("Delivery cost", "usd", y.map((x) => x.delivery)),
+      row("Recurring service gross margin", "percent", y.map((x) => or(x.grossMargin)), { emphasis: "subtotal" }),
+      row("Launch cost (one-time, below gross profit)", "usd", y.map((x) => x.launchCost)),
+      row("Margin after launch cost", "percent", y.map((x) => or(x.marginAfterLaunch))),
+      row("Free cash flow", "usd", y.map((x) => x.freeCashFlow)),
+      row("Free cash flow margin", "percent", y.map((x) => or(x.fcfMargin))),
+      row("Cumulative free cash flow", "usd", y.map((x) => x.cumulativeFreeCashFlow), { emphasis: "total" }),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.revenue", "metrics.years.delivery", "metrics.years.grossMargin", "metrics.years.launchCost", "metrics.years.marginAfterLaunch", "metrics.years.freeCashFlow", "metrics.years.fcfMargin", "metrics.years.cumulativeFreeCashFlow"],
+    parameters: financeParameters,
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "The model has no one-time fees, so all recognized revenue is recurring and the recurring service gross margin is the gross margin. Launch cost is the one-time cost of bringing firms live and sits below gross profit; the margin after launch cost shows its weight.",
+    "Capex and tax are not modeled, so free cash flow is operating cash flow.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const capitalLiquidity: InvestorDataTable = {
+  tableId: "capital.liquidity",
+  version: VERSION,
+  reportId: "capital-requirements",
+  title: "Cash thresholds and runway",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Cash at year end", "usd", y.map((x) => or(x.cashEnd)), { emphasis: "subtotal" }),
+      row("Lowest cash in the year", "usd", y.map((x) => or(x.lowestCash))),
+      row("Months below zero cash", "count", y.map((x) => or(x.monthsBelowZero))),
+      row("Months below the minimum cash balance", "count", y.map((x) => or(x.monthsBelowMinimum))),
+      row("Runway at year end (cash over the year's average monthly burn)", "months", y.map((x) => or(x.runwayMonths, "Cash flow positive"))),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.cashEnd", "metrics.years.lowestCash", "metrics.years.monthsBelowZero", "metrics.years.monthsBelowMinimum", "metrics.years.runwayMonths"],
+    parameters: fundingParameters,
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Cash follows the funding mode: the fixed seed or the auto-sized raise. A negative balance is a shortfall the plan does not fill.",
+    "Runway divides year-end cash by the year's average monthly operating cash used. It is shown only for years with negative operating cash flow.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const capitalMilestones: InvestorDataTable = {
+  tableId: "capital.milestones",
+  version: VERSION,
+  reportId: "capital-requirements",
+  title: "Cash and break-even milestones, and where the capital goes",
+  period: "point",
+  columns: () => ["Plan"],
+  rows: (r) => {
+    const c = r.metrics.capital;
+    const d = c.deployment;
+    return [
+      row("Month of lowest cash", "text", [monthText(c.lowestCashMonth, "None")]),
+      row("Lowest cash", "usd", [or(c.lowestCash)]),
+      row("First month below zero cash", "text", [monthText(c.firstBelowZeroMonth, "Never within 60 months")]),
+      row("First month below the minimum cash balance", "text", [monthText(c.firstBelowMinimumMonth, "Never within 60 months")]),
+      row("First month of positive EBITDA", "text", [monthText(c.firstPositiveEbitdaMonth, "Not within 60 months")]),
+      row("EBITDA break-even (positive from this month on)", "text", [monthText(c.sustainedEbitdaMonth, "Not within 60 months")], { emphasis: "subtotal" }),
+      row("Cash flow break-even (positive from this month on)", "text", [monthText(c.sustainedCashFlowMonth, "Not within 60 months")], { emphasis: "subtotal" }),
+      row("Month of the deepest cumulative operating cash need", "text", [monthText(d.month, "None")]),
+      row("Central cost to that month", "usd", [d.central]),
+      row("Launch cost to that month", "usd", [d.launch]),
+      row("Working capital placed to that month", "usd", [d.workingCapital]),
+      row("Less member contribution to that month (collections less delivery cost)", "usd", [-d.contribution]),
+      row("Capital consumed (deepest cumulative operating cash need)", "usd", [d.capitalConsumed], { emphasis: "total" }),
+      row("Opening cash", "usd", [d.openingCash]),
+      row("Funding received over the 60 months", "usd", [d.funding]),
+      row("Cash shortfall not funded (deepest negative balance)", "usd", [d.shortfall]),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.capital"],
+    parameters: fundingParameters,
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Break-even months are the first month from which EBITDA, or operating cash flow, stays at or above zero through month 60.",
+    "The uses of cash run from month 1 to the month of the deepest cumulative operating cash need and add to the capital consumed: central cost, launch cost and working capital, less what live firms contribute.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
