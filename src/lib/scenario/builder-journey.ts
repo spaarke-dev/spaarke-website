@@ -50,8 +50,8 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "service",
     number: 3,
     title: "Service Economics",
-    question: "How does technology change delivery economics?",
-    lead: "Traditional managed services grow largely by adding people. Spaarke combines people, technology and engineered workflows. Productivity lowers delivery cost only once the service is ready and legacy cost is actually removed, so margins expand while members gain capacity and better tools.",
+    question: "Member savings and Firm-MSO margins can grow together.",
+    lead: "The Firm-MSO takes over the firm's operations at what they cost today, then lowers the cost of delivering them through technology, AI and engineered workflows. The member saves from day one; the Firm-MSO's margin builds as delivery cost falls.",
   },
   {
     id: "scale",
@@ -82,7 +82,20 @@ export const JOURNEY_REVIEW = JOURNEY.length;
 
 type Values = Partial<Record<InvestorV5Key, number>>;
 
-export type LeverId = "mix" | "savings" | "premium" | "improvement" | "readiness" | "network" | "funding" | "seed" | "liquidity";
+export type LeverId =
+  | "mix"
+  | "operatingSavings"
+  | "capabilityPremium"
+  | "savings"
+  | "premium"
+  | "transformationReduction"
+  | "transformationMonths"
+  | "improvement"
+  | "readiness"
+  | "network"
+  | "funding"
+  | "seed"
+  | "liquidity";
 
 export type LeverChoice = { value: number; label: string };
 
@@ -108,6 +121,8 @@ export type Lever = {
 };
 
 const num = (v: number | undefined) => (typeof v === "number" ? v : NaN);
+/** Engine 05.08: the fee and delivery cost follow the three levers. */
+const leversOn = (inputs: Values) => inputs.leverMode === 1;
 const sum = (inputs: Values, keys: readonly InvestorV5Key[]) => keys.reduce((t, k) => t + num(inputs[k]), 0);
 const direct = (key: InvestorV5Key) => ({
   keys: [key] as const,
@@ -169,6 +184,25 @@ export const LEVERS: readonly Lever[] = [
     read: (inputs) => num(inputs.mixMedium),
     write: () => ({}),
   },
+  // Engine 05.08, the three levers (Ralph, 2026-12-14): operating savings make the proposition attractive; the Value Capture Premium prices the new capabilities.
+  {
+    id: "operatingSavings",
+    stage: 2,
+    label: "Operating savings",
+    help: "How much less the member pays for its existing operations than it spends on them today.",
+    control: "percent",
+    applies: leversOn,
+    ...direct("operatingSavings"),
+  },
+  {
+    id: "capabilityPremium",
+    stage: 2,
+    label: "Value Capture Premium",
+    help: "The fee for new capabilities the firm does not have today, as a share of its spend today.",
+    control: "percent",
+    applies: leversOn,
+    ...direct("capabilityPremium"),
+  },
   // Member savings (Ralph's review, 2026-12-14): the price against today's spend as the savings it gives, never a delta against a hidden reference.
   // When every size is priced alike (the Medium firm's price adjustment equals the catalog quotes' target), one absolute figure is true for all.
   {
@@ -178,7 +212,7 @@ export const LEVERS: readonly Lever[] = [
     help: "How much less a member firm pays each year than it spends today on the same operations, for every firm size. Below zero, the fee is higher.",
     control: "percent",
     keys: ["priceAdjustment", "targetVcp"],
-    applies: (inputs) => num(inputs.priceAdjustment) === num(inputs.targetVcp),
+    applies: (inputs) => !leversOn(inputs) && num(inputs.priceAdjustment) === num(inputs.targetVcp),
     read: (inputs) => -num(inputs.priceAdjustment),
     write: (value) => ({ priceAdjustment: -value, targetVcp: -value }),
   },
@@ -190,10 +224,29 @@ export const LEVERS: readonly Lever[] = [
     help: "Percentage points more savings than the starting case (below zero, a higher fee), for every firm size. The starting case prices each size differently; the results below show each one.",
     control: "points",
     keys: ["priceAdjustment", "targetVcp"],
-    applies: (inputs) => num(inputs.priceAdjustment) !== num(inputs.targetVcp),
+    applies: (inputs) => !leversOn(inputs) && num(inputs.priceAdjustment) !== num(inputs.targetVcp),
     // Medium firms price against today's spend (priceAdjustment); catalog quotes (Small and Large) price from the target VCP. One shift moves both.
     read: (inputs, start) => num(start.priceAdjustment) - num(inputs.priceAdjustment),
     write: (value, _inputs, start) => ({ priceAdjustment: num(start.priceAdjustment) - value, targetVcp: num(start.targetVcp) - value }),
+  },
+  // Engine 05.08, the three levers (Ralph, 2026-12-14): delivery efficiency in Step 3. The cost of existing operations starts at the firm's own cost and falls to the target over the transformation period.
+  {
+    id: "transformationReduction",
+    stage: 3,
+    label: "Delivery efficiency target",
+    help: "How far the Firm-MSO lowers the cost of running the firm's existing operations by the end of the transformation, through technology, AI and engineered workflows.",
+    control: "percent",
+    applies: leversOn,
+    ...direct("transformationReduction"),
+  },
+  {
+    id: "transformationMonths",
+    stage: 3,
+    label: "Transformation period",
+    help: "Months from launch to reach the efficiency target. Delivery keeps improving each year after that.",
+    control: "months",
+    applies: leversOn,
+    ...direct("transformationMonths"),
   },
   {
     id: "improvement",
@@ -201,7 +254,7 @@ export const LEVERS: readonly Lever[] = [
     label: "Annual realized cost improvement",
     help: "How much delivery cost falls each year once productivity savings are realized.",
     control: "percent",
-    applies: () => true,
+    applies: (inputs) => !leversOn(inputs),
     ...direct("costDecline"),
   },
   {
@@ -210,7 +263,7 @@ export const LEVERS: readonly Lever[] = [
     label: "Months before savings start",
     help: "Savings count only after the service is ready; legacy cost retires on its own timing.",
     control: "months",
-    applies: () => true,
+    applies: (inputs) => !leversOn(inputs),
     ...direct("readinessLag"),
   },
   {
