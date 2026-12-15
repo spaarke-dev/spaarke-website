@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 /**
  * The Scenario Builder's page inside the Scenario Lab (owner review of
- * 2026-12-14): the lab's title row and toolbar stay above it, "Builder" takes
- * the place of the report title, and the Builder runs below at the lab's
- * width. It has an entry in the browser history, so Back returns to the
- * reports, and the lab keeps its state while it is open.
+ * 2026-12-14): the lab's title row and toolbar stay above it, the Builder
+ * Walkthrough menu takes the place of the report title, and the Builder runs
+ * below at the lab's width. It has an entry in the browser history, so Back
+ * returns to the reports, and the lab keeps its state while it is open.
  */
 export function BuilderPage({ children, onBack }: { children: ReactNode; onBack: () => void }) {
-  const id = useId();
   const back = useRef(onBack);
   useEffect(() => {
     back.current = onBack;
@@ -55,14 +54,7 @@ export function BuilderPage({ children, onBack }: { children: ReactNode; onBack:
     };
   }, []);
 
-  return (
-    <section aria-labelledby={`${id}-t`} data-builder-page="">
-      <h2 id={`${id}-t`} className="font-display text-[clamp(24px,2.4vw,30px)] font-medium tracking-[-0.01em] text-[#2f4bc0]">
-        Builder
-      </h2>
-      <div className="mt-4">{children}</div>
-    </section>
-  );
+  return <div data-builder-page="">{children}</div>;
 }
 
 /** A history clean-up scheduled by an unmount, cancelled when the page mounts again at once. */

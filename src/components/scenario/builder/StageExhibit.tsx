@@ -136,7 +136,6 @@ function Data<T>({ exhibit, result }: { exhibit: ExhibitDef<T>; result: T }) {
 // ----- 1 The Market -----
 
 const SIZE_NAME: Record<FirmSize, string> = { small: "Small firms", medium: "Medium firms", large: "Large firms" };
-const SIZE_ONE: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
 const SIZE_TONE: Record<FirmSize, string> = { small: "#2f4fa8", medium: "#6f8fe0", large: "#a9bdf0" };
 const pct = (n: number) => `${Number(n.toFixed(1))}%`;
 
@@ -291,54 +290,6 @@ export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: b
   );
 }
 
-/**
- * What a member firm spends today on the work its Firm-MSO takes over, the
- * Firm-MSO fee for that work, and the difference (the Value Capture
- * Premium), for each size, in Year 1. Read from each size's fee bridge.
- */
-function MarketExhibit({ result, inputs }: { result: R; inputs: InvestorV5Inputs }) {
-  const rows = sizesOf(inputs)
-    .map((s) => ({ size: s, bridge: result.sizes?.bySize?.[s]?.bridge ?? (s === "medium" ? result.bridge : undefined), revenue: profileOf(inputs, s).firmRevenue }))
-    .filter((r): r is { size: FirmSize; bridge: NonNullable<R["bridge"]>; revenue: number } => Boolean(r.bridge));
-  if (!rows.length) return null;
-  return (
-    <div data-figure="spend">
-      <Title>What a member firm spends today, and what it pays with Spaarke</Title>
-      <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        <strong className="text-fg font-semibold">Spend today</strong> is what the firm already spends a year on the operations its Firm-MSO takes over: staff, technology and other costs.{" "}
-        <strong className="text-fg font-semibold">The difference</strong> is the Value Capture Premium: how much more, or less, the firm pays for a technology-led operation than it spends today. It is analysis of the member&apos;s cost, not Spaarke revenue.
-      </p>
-      <div className="mt-3 overflow-x-auto rounded-lg focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none" tabIndex={0} role="region" aria-label="Spend today against the Firm-MSO fee, by firm size">
-        <table className="w-full min-w-[30rem] border-collapse text-[14px]">
-          <caption className="sr-only">Spend today against the Firm-MSO fee, Year 1, by firm size</caption>
-          <thead>
-            <tr className="text-fg-mid border-line border-b text-left text-[12px]">
-              <th scope="col" className="py-2 pr-3 font-medium">Year 1</th>
-              <th scope="col" className="py-2 pr-3 text-right font-medium">Spend today</th>
-              <th scope="col" className="py-2 pr-3 text-right font-medium">Share of firm revenue</th>
-              <th scope="col" className="py-2 pr-3 text-right font-medium">Firm-MSO fee</th>
-              <th scope="col" className="py-2 text-right font-medium">Difference</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ size, bridge, revenue }) => (
-              <tr key={size} className="border-line border-b last:border-0" data-spend={size}>
-                <th scope="row" className="py-2 pr-3 text-left font-medium">{SIZE_ONE[size]}</th>
-                <td className="py-2 pr-3 text-right tabular-nums">{roughMoney(bridge.comparableBaseline)}</td>
-                <td className="text-fg-mid py-2 pr-3 text-right tabular-nums">{revenue > 0 ? pct((bridge.comparableBaseline / revenue) * 100) : "n/a"}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{roughMoney(bridge.total)}</td>
-                <td className="py-2 text-right font-semibold tabular-nums">
-                  {bridge.vcpPercent === null ? "n/a" : `${bridge.vcpPercent > 0 ? "+" : ""}${pct(bridge.vcpPercent)}`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
-}
-
 // ----- 2 Member Value -----
 
 function MemberExhibit({ result }: { result: R }) {
@@ -447,10 +398,11 @@ function SustainabilityExhibit({ result }: { result: R }) {
 }
 
 /** The stage's principal exhibit, from the draft's run. */
-export function StageExhibit({ stage, result, inputs }: { stage: JourneyStageId; result: R; inputs: InvestorV5Inputs }) {
+export function StageExhibit({ stage, result }: { stage: JourneyStageId; result: R; inputs?: InvestorV5Inputs }) {
   switch (stage) {
     case "market":
-      return <MarketExhibit result={result} inputs={inputs} />;
+      // The firm profiles and the five-year target (above, with the plan chooser) are the market stage's exhibits.
+      return null;
     case "member":
       return <MemberExhibit result={result} />;
     case "service":

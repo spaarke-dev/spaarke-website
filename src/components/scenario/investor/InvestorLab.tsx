@@ -28,6 +28,7 @@ import {
 import { InvestorResults, type InvestorReference } from "./Results";
 import { InvestorResultsV5 } from "./ResultsV5";
 import { Walkthrough } from "./Walkthrough";
+import { AboutScenarioLab } from "@/components/engagement/AboutScenarioLab";
 import { BuilderPage } from "../builder/BuilderPage";
 import { ScenarioBuilder } from "../builder/ScenarioBuilder";
 import { builderStorageKey, hasSavedBuilder } from "../builder/builder-state";
@@ -346,6 +347,8 @@ export function InvestorLab(props: InvestorLabProps) {
           onSave={audience !== "staff" && !readOnly && builderProgram ? (next, name) => saveNamedScenario("investor-v5", name, next) : undefined}
           generating={printAnalysis?.busy}
           onClose={endGuide}
+          // The investor lab's own "About Scenario Lab" above the walkthrough menu, as on the reports.
+          lead={rowTitle ? <div className="-mt-2 mb-4"><AboutScenarioLab /></div> : undefined}
         />
       </BuilderPage>
     ) : null;
@@ -371,13 +374,29 @@ export function InvestorLab(props: InvestorLabProps) {
       {menus && !readOnly && (
         <div ref={bar} className={`relative mb-5 md:sticky md:top-[var(--site-h,88px)] md:z-30 md:-mx-6 md:-mt-3 md:bg-bg md:px-6 md:py-3 ${rowTitle ? "flex flex-wrap items-center justify-between gap-x-6 gap-y-3" : ""}`}>
         {rowTitle && <div className="min-w-0 print:block">{rowTitle}</div>}
-        <div role="toolbar" aria-label="Scenario actions" className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
+        <div
+          role="toolbar"
+          aria-label="Scenario actions"
+          // While the Builder is open, the case menu (or any toolbar control but Builder) returns to the reports (Ralph's review, 2026-12-14).
+          onClickCapture={
+            builder
+              ? (e) => {
+                  if ((e.target as HTMLElement).closest("[data-builder-open]")) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  endGuide();
+                }
+              : undefined
+          }
+          className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
           {ed.walkthrough && (
             <button
               type="button"
               title="Build a scenario step by step, with each assumption explained"
               onClick={() => setGuided(true)}
+              data-builder-open=""
+              aria-pressed={v5 ? Boolean(builder) : undefined}
               className={`${LAB_ACTION} ${LAB_ACTION_OFF}`}
             >
               {v5 ? "Builder" : "Wizard"}

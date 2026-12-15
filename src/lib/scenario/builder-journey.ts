@@ -36,7 +36,7 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "market",
     number: 1,
     title: "The Market",
-    question: "A market with different needs. One operating model.",
+    question: "Firms are rethinking budget allocation to drive greater value.",
     lead: "Spaarke serves legal organizations that need to become technology-led but lack the infrastructure, expertise or investment capacity to transform on their own. Managed Legal Operations gives them enterprise capabilities without building those capabilities alone.",
   },
   {
