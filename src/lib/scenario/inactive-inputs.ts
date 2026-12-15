@@ -41,7 +41,7 @@ const PLANNED_COST_KEYS: readonly InvestorV5Key[] = [
   "retirementLag",
 ];
 
-const LEVER_KEYS = V5_0508_KEYS.filter((k) => k !== "leverMode");
+const LEVER_KEYS: readonly InvestorV5Key[] = [...V5_0508_KEYS.filter((k) => k !== "leverMode"), "capabilityCost"];
 const DERIVED_DOLLAR_KEYS: readonly InvestorV5Key[] = ["firmRevenue", "partnerProfit", "comparableBaseline"];
 const DERIVATION_KEYS = V5_0507_KEYS.filter((k) => k !== "attorneys");
 const SIZE_SCHEDULE_KEYS: readonly InvestorV5Key[] = [
@@ -64,6 +64,7 @@ function rules(a: InvestorV5Inputs): [boolean, readonly InvestorV5Key[], string]
     [levers, ["pricingBasis", "priceAdjustment", ...CATALOG_PRICE_KEYS], "Not used while the three levers set the price"],
     [levers, PLANNED_COST_KEYS, "Not used while the three levers set the delivery cost"],
     [!levers, LEVER_KEYS, "Not used unless the three levers are on"],
+    [levers && a.capabilityCost > 0, ["capabilityCostShare"], "Not used while the annual cost of new capabilities is set"],
     [!levers && a.pricingBasis === 0, CATALOG_PRICE_KEYS, "Not used with the relative price basis"],
     [a.attorneys > 0, DERIVED_DOLLAR_KEYS, "Not used while attorneys is above 0: derived from the firm's people"],
     [a.attorneys <= 0, DERIVATION_KEYS, "Not used while attorneys is 0: the dollar inputs stand"],

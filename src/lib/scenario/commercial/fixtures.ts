@@ -17,6 +17,7 @@ import {
   V5_0507_DEFAULTS,
   V5_0508_DEFAULTS,
   V5_0509_DEFAULTS,
+  V5_0510_DEFAULTS,
   V5_KEPT_KEYS,
   type InvestorV5Inputs,
 } from "./types";
@@ -70,6 +71,7 @@ export const convertedFromV4Fixture: InvestorV5Inputs = {
   ...V5_0507_DEFAULTS,
   ...V5_0508_DEFAULTS,
   ...V5_0509_DEFAULTS,
+  ...V5_0510_DEFAULTS,
 };
 
 /** A v5-native synthetic scenario: relative pricing at a premium, fixed seed, phased activation. */
