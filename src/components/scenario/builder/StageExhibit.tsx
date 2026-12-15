@@ -193,7 +193,7 @@ const SIZE_TITLE: Record<FirmSize, string> = { small: "Small Firm", medium: "Med
  * the whole percent, so it moves with the profile (Ralph's review, 2026-12-15).
  * Without a derived profile the operating spend is the comparable spend.
  */
-export function MarketProfiles({ inputs, result = null }: { inputs: InvestorV5Inputs; result?: R | null }) {
+export function MarketProfiles({ inputs, result = null, firmsVary = false }: { inputs: InvestorV5Inputs; result?: R | null; firmsVary?: boolean }) {
   const rows = sizesOf(inputs).map((s) => ({ size: s, ...profileOf(inputs, s), spend: spendOf(inputs, result, s) }));
   const revenue = rows.reduce((t, r) => t + r.firmRevenue, 0);
   const spend = rows.reduce((t, r) => t + (r.operating ?? r.spend), 0);
@@ -202,7 +202,8 @@ export function MarketProfiles({ inputs, result = null }: { inputs: InvestorV5In
     <div>
       <Title>{share !== null ? `Our member firms spend approximately ${share}% of revenue on operations` : "Our member firms' operating spend"}</Title>
       <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        One typical firm of each size: its annual revenue, what it spends a year on operations, and the part its Firm-MSO takes over. These firms are the same in every starting case.
+        One typical firm of each size: its annual revenue, what it spends a year on operations, and the part its Firm-MSO takes over.{" "}
+        {firmsVary ? "The Small and Large firms follow the starting case you choose." : "These firms are the same in every starting case."}
       </p>
       <ul className={`mt-3 grid gap-3 ${cols(rows.length)}`} aria-label="Representative member firms">
         {rows.map((r) => (

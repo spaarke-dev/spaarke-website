@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { optionsOf, type AxisOption, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
-import { catalogEntry } from "@/lib/scenario/catalog";
+import { catalogEntry, FIRM_SIZES_INPUT } from "@/lib/scenario/catalog";
 import { keysOfError, type BuilderAudience, type BuilderInputs } from "@/lib/scenario/builder";
 import { executionConditions, JOURNEY, JOURNEY_REVIEW, LEVERS, leversOf } from "@/lib/scenario/builder-journey";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -101,13 +101,26 @@ export function caseSummary(option: AxisOption | undefined, base?: object): stri
   if (!option) return "The published values, with no case applied.";
   // Only what the case actually changes: a key it repeats at the published value is no change.
   const own = base as Record<string, unknown> | undefined;
-  const names = Object.entries(option.inputs)
-    .filter(([k, v]) => !own || !Object.is(own[k], v))
-    .map(([k]) => catalogEntry(k)?.name ?? k);
+  const changed = Object.entries(option.inputs).filter(([k, v]) => !own || !sameValue(own[k], v));
+  // A case may carry its own Small and Large firm terms (PR 349); they lead the list.
+  const firms = changed.some(([k]) => k === FIRM_SIZES_INPUT.id);
+  const names = [...(firms ? [FIRM_SIZES_INPUT.name] : []), ...changed.filter(([k]) => k !== FIRM_SIZES_INPUT.id).map(([k]) => catalogEntry(k)?.name ?? k)];
   if (!names.length) return "The published values: this case changes no assumption.";
   const shown = names.slice(0, 3);
   const more = names.length - shown.length;
-  return `Changes ${names.length} assumption${names.length === 1 ? "" : "s"} from the published values: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}. The representative firms stay the same.`;
+  return `Changes ${names.length} assumption${names.length === 1 ? "" : "s"} from the published values: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}. ${firms ? "The Small and Large firms differ in this case." : "The representative firms stay the same."}`;
+}
+
+/** Equal values; the firm terms are an object, compared by content. */
+const sameValue = (a: unknown, b: unknown) => Object.is(a, b) || (typeof a === "object" && typeof b === "object" && JSON.stringify(a) === JSON.stringify(b));
+
+/** Whether any case carries Small and Large firm terms of its own. */
+export function casesVaryFirms(set: AxisSet): boolean {
+  const base = JSON.stringify((set.inputs as Record<string, unknown>)[FIRM_SIZES_INPUT.id]);
+  return optionsOf(set, "scenario").some((o) => {
+    const own = (o.inputs as Record<string, unknown>)[FIRM_SIZES_INPUT.id];
+    return own !== undefined && JSON.stringify(own) !== base;
+  });
 }
 const FIELD_LABELS = allInvestorFieldsV5.map((f) => ({ key: f.key as string, label: f.label }));
 const primary = `${pill} min-h-11 border-[#3d63c4] bg-[#3d63c4] px-6 text-white hover:bg-[#2f4fa8] disabled:cursor-not-allowed disabled:opacity-50`;
@@ -348,7 +361,7 @@ export function ScenarioBuilder({
                   })}
                 </div>
               )}
-              <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} result={run.result} />
+              <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} result={run.result} firmsVary={casesVaryFirms(ownSet)} />
               {run.result && <MemberPortfolio result={run.result} bySigning={!mixLever.applies(draft)} />}
               {offerMix && (
               <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-lever="mix">
