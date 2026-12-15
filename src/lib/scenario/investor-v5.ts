@@ -51,6 +51,8 @@ import {
   V5_0512_KEYS,
   V5_0513_DEFAULTS,
   V5_0513_KEYS,
+  V5_0514_DEFAULTS,
+  V5_0514_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -115,6 +117,8 @@ export {
   V5_0512_KEYS,
   V5_0513_DEFAULTS,
   V5_0513_KEYS,
+  V5_0514_DEFAULTS,
+  V5_0514_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -368,10 +372,12 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.contractTerm > 120 || a.terminationNotice > 120 || a.terminationFee > 120) throw new Error("Contract term, termination notice and termination fee must be 0 to 120 months");
   if (a.targetVcp <= -100) throw new Error("The target VCP must be above -100%");
   if (
-    a.activationRamp < 1 || a.activationRamp > 60 || a.launchDelay > 60 || a.baseCapacity < 1 || a.capacityIncrement < 1 || a.capacityMode > 2
+    a.activationRamp < 1 || a.activationRamp > 60 || a.launchDelay > 60 || a.baseCapacity < 1 || a.capacityIncrement < 1 || a.capacityMode > 3
   ) {
     throw new Error("Invalid capacity or activation schedule");
   }
+  if (a.capacityMode === 3 && !(a.centralRevenueShare > 0 && a.centralRevenueShare <= 100)) throw new Error("Central cost as a share of revenue must be above 0% and at most 100%");
+  if (a.centralShareDecline >= 50) throw new Error("The fall in the central share per doubling of revenue must be below 50%");
   // Release 05.09
   if (a.capacityStepDecline >= 100)
     throw new Error(
@@ -639,9 +645,20 @@ export function capacityStepsCost(a: Pick< InvestorV5Inputs, | "baseCapacity" | 
  * cost follows the budget alone.
  */
 export function centralSupported(a: InvestorV5Inputs, month: number, n: number): number | null {
-  if (a.capacityMode === 0) return null;
+  if (a.capacityMode !== 1 && a.capacityMode !== 2) return null;
   const steps = a.capacityMode === 1 && month <= 24 ? 0 : capacityStepsCost(a, n).steps;
   return a.baseCapacity + steps * a.capacityIncrement;
+}
+
+/**
+ * Release 05.14: annual central SG&A that holds at `floor` until it is the central share of annualized revenue, then
+ * follows that share, which falls by the decline each time revenue doubles beyond the crossover. Continuous at the crossover.
+ */
+export function centralShareCost(a: Pick<InvestorV5Inputs, "centralRevenueShare" | "centralShareDecline">, annualRevenue: number, floor: number): number {
+  const share = a.centralRevenueShare / 100;
+  if (share <= 0 || annualRevenue * share <= floor) return floor;
+  const doublings = Math.log2((annualRevenue * share) / floor);
+  return annualRevenue * share * (1 - a.centralShareDecline / 100) ** doublings;
 }
 
 /** Central capacity for n Firm-MSOs: a base budget plus the capacity steps above the base capacity. */
@@ -1161,7 +1178,8 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
               bud[1].total,
               centralCapacity(a, k.live, bud[1].total).cost,
             ) : a.capacityMode === 2 ? // Release 05.09: the core budget of the year plus capacity steps from month 1, each step cheaper than the last.
-              bud[year].total + capacityStepsCost(a, k.live).cost : bud[year].total) / 12;
+              bud[year].total + capacityStepsCost(a, k.live).cost : a.capacityMode === 3 ? // Release 05.14: the Year 1 budget, then a share of revenue.
+              centralShareCost(a, k.revenue * 12, bud[0].total) : bud[year].total) / 12;
       const launchExpense = launchCostByMonth[k.month];
       const gross = k.revenue - k.delivery;
       const ebitda = gross - centralCost - launchExpense;
@@ -1871,9 +1889,16 @@ export function upgradeTo0513(inputs: unknown): unknown {
   return { ...V5_0513_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.13. */
+/** Every declared upgrade in order, 05.02 to 05.14. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))));
+  upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))));
+
+/** The declared schema upgrade from release 05.13 to 05.14: a record without the central share inputs gets 0, which reproduces 05.13. */
+export function upgradeTo0514(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0514_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0514_DEFAULTS, ...inputs };
+}
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

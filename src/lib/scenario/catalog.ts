@@ -283,7 +283,9 @@ const ROWS: Row[] = [
 
   // Central cost (base)
   // No longer offered in the lab (Ralph, 2026-12-14); kept at 0 for older records.
-  ["capacityMode", "Stepped central capacity", "Whether central cost is the budget only (0), the Year 2 budget plus capacity steps after Year 2 (1), or each year's core budget plus capacity steps from Year 1 that each cost less than the one before (2).", "choice", "code", "base", CENTRAL, "advanced"],
+  ["capacityMode", "Stepped central capacity", "Whether central cost is the budget only (0), the Year 2 budget plus capacity steps after Year 2 (1), or each year's core budget plus capacity steps from Year 1 that each cost less than the one before (2), or the Year 1 budget until it is the central share of revenue, then that share of revenue (3).", "choice", "code", "base", CENTRAL, "advanced"],
+  ["centralRevenueShare", "Central cost as a share of revenue", "With central cost scaling with revenue, the share of annualized Firm-MSO revenue that central SG&A follows once the Year 1 budget is outgrown.", "rate", PCT, "base", CENTRAL, "advanced"],
+  ["centralShareDecline", "Fall in the central share per doubling of revenue", "With central cost scaling with revenue, how much the share falls, in percent of itself, each time revenue doubles beyond the point where it took over from the Year 1 budget.", "rate", PCT, "base", CENTRAL, "advanced"],
   ["direct1", "Year 1 direct budget", "The central direct budget for Year 1.", "money", K_YEAR, "base", CENTRAL, 4],
   ["direct2", "Year 2 direct budget", "The central direct budget for Year 2.", "money", K_YEAR, "base", CENTRAL, 4],
   ["indirectShare", "Indirect expenses as a share of total", "The share of the central budget that is indirect expense.", "rate", PCT, "base", CENTRAL, 4],
@@ -387,7 +389,14 @@ const CAPACITY_CHOICES: BuilderChoice[] = [
     description:
       "From Year 1, central cost is the year's core budget plus a capacity step for each block of operating Firm-MSOs beyond the base capacity, each step costing less than the one before.",
   },
+  {
+    value: 3,
+    label: "Year 1 budget, then a share of revenue",
+    description:
+      "Central cost holds at the Year 1 budget until that budget is the central share of annualized Firm-MSO revenue, then follows that share of revenue, the share falling each time revenue doubles.",
+  },
 ];
+const SHARE_MODE = { key: "capacityMode", in: [3] } as const satisfies BuilderVisibility;
 
 const RELATIVE = { key: "pricingBasis", in: [0] } as const satisfies BuilderVisibility;
 const LEVERS_OFF = { key: "leverMode", in: [0] } as const satisfies BuilderVisibility;
@@ -605,6 +614,8 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   capacityIncrement: at(4, "detailed", "enterprise", "count", { group: G_CAPACITY, visibleWhen: STEPPED }),
   capacityCost: at(4, "detailed", "enterprise", "currency", { group: G_CAPACITY, visibleWhen: STEPPED }),
   capacityStepDecline: at(4, "detailed", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: STEP_ECONOMIES }),
+  centralRevenueShare: at(4, "material", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: SHARE_MODE, question: "Once the business outgrows the Year 1 budget, what share of revenue does central SG&A take?" }),
+  centralShareDecline: at(4, "detailed", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: SHARE_MODE }),
   scaleMembers: at(4, "detailed", "enterprise", "count", { group: G_LEVERAGE }),
   scaleBudget: at(4, "detailed", "enterprise", "currency", { group: G_LEVERAGE }),
 

@@ -118,6 +118,8 @@ const capacityFields = [
   f("capacityIncrement", "Firm-MSOs added per capacity step", 1, 30),
   f("capacityCost", "Annual cost per capacity step", 0, 5000, 50, "$K"),
   f("capacityStepDecline", "Scale economies: each capacity step costs less by", 0, 50, 1, "%"),
+  f("centralRevenueShare", "Central cost as a share of revenue", 0, 30, 0.5, "%"),
+  f("centralShareDecline", "Fall in the central share per doubling of revenue", 0, 49, 1, "%"),
 ];
 const rampFields = [
   f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
@@ -302,7 +304,7 @@ export { LAB_GROUPS };
  * stays a field, for the staff Business Planning Lab and older records.
  */
 const offViewFields = [
-  f("capacityMode", "Central capacity steps (0 off, 1 after Year 2, 2 from Year 1 with scale economies)", 0, 2),
+  f("capacityMode", "Central capacity (0 budget, 1 steps after Year 2, 2 steps from Year 1 with scale economies, 3 share of revenue)", 0, 3),
   // Release 05.08: the set's pricing and cost model
   f("leverMode", "Three levers (1) or price position and planned cost (0)", 0, 1),
   // Release 05.07: the firm's cost structure, set-owned; attorneys above 0 derives revenue, partner profit and the comparable baseline

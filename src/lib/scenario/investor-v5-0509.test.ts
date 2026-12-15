@@ -165,7 +165,7 @@ test("capacityMode 2: the year's core budget plus steps from month 1, each step 
   r.rows.forEach((m, i) => close(m.central - base.rows[i].central, capacityStepsCost(a, m.live).cost / 12));
   assert.ok(r.annual[0].central >= base.annual[0].central, "steps can start in Year 1");
   assert.ok(r.annual[4].central > base.annual[4].central, "the network needs steps by Year 5");
-  assert.throws(() => validate({ ...a, capacityMode: 3 }), /capacity/);
+  assert.throws(() => validate({ ...a, capacityMode: 4 }), /capacity/);
   assert.throws(() => validate({ ...a, capacityStepDecline: 100 }), /less than 100%/);
 });
 
