@@ -101,6 +101,10 @@ test("no investor route or component reads plans, except through Business Plan a
     // The L6 reconciliation test (task 015) compares the plan with the lab; tests run on the server.
     /^src\/lib\/reports\/reconcile\.test\.ts$/,
     /^src\/app\/admin\/reports\//,
+    // 2026-12-15 (financial model workbook): the campaign page and its model route reuse the plan approver rule
+    // (canApprove) to publish a set, and read no plans; both are staff-only.
+    /^src\/app\/admin\/campaigns\/\[slug\]\/page\.tsx$/,
+    /^src\/app\/api\/admin\/campaigns\/\[slug\]\/model\/route\.ts$/,
   ];
   const readsPlans = /from\s+["'](@\/lib\/plan|@\/components\/plan)[/"']|getTable\(\s*["']plans["']\s*\)|["']private-plans["']/;
   const files = sources(join(process.cwd(), "src"));

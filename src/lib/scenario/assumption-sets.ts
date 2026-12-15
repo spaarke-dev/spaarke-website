@@ -137,8 +137,15 @@ function presetsOf(raw: unknown, baseline: InvestorInputs | InvestorV5Inputs, v5
     if (!label || label.length > 80) throw new SetError(`preset ${p.id} needs a short label`);
     if (!isRecord(p.inputs)) throw new SetError(`preset ${p.id} needs inputs`);
     const keys: readonly string[] = v5 ? INVESTOR_V5_KEYS : INVESTOR_KEYS;
-    const inputs: Record<string, number> = {};
+    const inputs: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(p.inputs)) {
+      // Investor-v5 presets may carry their own Small and Large firm terms (Ralph, 2026-12-15): the full
+      // terms for that case, which replace the set's when the lab opens the preset. The engine checks them below.
+      if (v5 && k === "firmSizes") {
+        if (!isRecord(v)) throw new SetError(`preset ${p.id}: firmSizes must be an object with small and large firm terms`);
+        inputs[k] = v;
+        continue;
+      }
       if (!keys.includes(k) || !isNumber(v)) throw new SetError(`preset ${p.id}: unknown or invalid ${k}`);
       inputs[k] = v;
     }

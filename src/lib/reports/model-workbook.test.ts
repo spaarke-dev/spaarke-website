@@ -110,15 +110,67 @@ test("a case edit becomes part of that case only, and the new version is approve
   );
 });
 
-test("firm size edits patch the size over the base terms", async () => {
+const publish = async (set: V5Set, buf: Buffer) =>
+  (await parseAssumptionSet(applyModelWorkbook(set, await readModelWorkbook(buf), { version: "2026-01-02", approvedAt: "2026-01-02" }), "investor-v5")) as V5Set;
+// As the lab opens a case: the set's inputs, then the preset's.
+const opened = (set: V5Set, id: string) => ({ ...set.inputs, ...set.presets!.find((p) => p.id === id)!.inputs }) as InvestorV5Inputs;
+
+test("Plan firm size edits patch the size over the base terms, and the cases follow", async () => {
   const set = await source();
-  const buf = await edit(await buildModelWorkbook(set, META), "Firm sizes", "partners", "Large", 44);
-  const next = (await parseAssumptionSet(applyModelWorkbook(set, await readModelWorkbook(buf), { version: "2026-01-02", approvedAt: "2026-01-02" }), "investor-v5")) as V5Set;
+  const next = await publish(set, await edit(await buildModelWorkbook(set, META), "Firm sizes", "partners", "Plan Large", 44));
   assert.equal((next.firmSizes as InvestorV5Inputs["firmSizes"])?.large?.partners, 44);
+  assert.equal(opened(next, "downside").firmSizes?.large?.partners, 44);
   assert.deepEqual(
     modelChanges(set, next).map((c) => `${c.area}|${c.key}`),
-    ["Large firms|partners"],
+    ["Large firms|partners", "Large firms, Downside Case|partners", "Large firms, Upside Case|partners"],
   );
+});
+
+test("a case's own firm terms apply to that case only and survive a later Plan edit", async () => {
+  const set = await source();
+  const planSmall = set.firmSizes!.small!.firmRevenue!;
+  const next = await publish(set, await edit(await buildModelWorkbook(set, META), "Firm sizes", "firmRevenue", "Downside Small", planSmall - 1000));
+  assert.equal(opened(next, "downside").firmSizes?.small?.firmRevenue, planSmall - 1000);
+  assert.equal(opened(next, "upside").firmSizes?.small?.firmRevenue, planSmall);
+  assert.equal(next.firmSizes?.small?.firmRevenue, planSmall);
+  assert.equal(caseInputs(next, "downside").firmSizes?.large?.partners, next.firmSizes?.large?.partners);
+  assert.deepEqual(
+    modelChanges(set, next).map((c) => `${c.area}|${c.key}`),
+    ["Small firms, Downside Case|firmRevenue"],
+  );
+  // Read back untouched: no changes, and the Downside cell is its own value again.
+  const again = await publish(next, await buildModelWorkbook(next, META));
+  assert.deepEqual(modelChanges(next, again), []);
+  // A Plan Small edit moves Upside, not the Downside term it pins.
+  const later = await publish(next, await edit(await buildModelWorkbook(next, META), "Firm sizes", "firmRevenue", "Plan Small", planSmall + 500));
+  assert.equal(opened(later, "upside").firmSizes?.small?.firmRevenue, planSmall + 500);
+  assert.equal(opened(later, "downside").firmSizes?.small?.firmRevenue, planSmall - 1000);
+});
+
+test("a workbook without per-case firm columns keeps each case's firm terms", async () => {
+  const set = await source();
+  const withTerms = await publish(set, await edit(await buildModelWorkbook(set, META), "Firm sizes", "firmRevenue", "Upside Large", 99999));
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await buildModelWorkbook(withTerms, META)) as unknown as ArrayBuffer);
+  const head = wb.getWorksheet("Firm sizes")!.getRow(5);
+  // The old headings: "Small", "Medium (base)", "Large", and no case columns.
+  head.eachCell((c) => {
+    const v = String(c.value);
+    c.value = v === "Plan Small" ? "Small" : v === "Plan Medium" ? "Medium (base)" : v === "Plan Large" ? "Large" : /^(Downside|Upside) /.test(v) ? `old ${v}` : v;
+  });
+  const values = await readModelWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
+  assert.deepEqual(values.caseSizes, {});
+  const next = (await parseAssumptionSet(applyModelWorkbook(withTerms, values, { version: "2026-01-03", approvedAt: "2026-01-03" }), "investor-v5")) as V5Set;
+  assert.equal(opened(next, "upside").firmSizes?.large?.firmRevenue, 99999);
+  assert.deepEqual(modelChanges(withTerms, next), []);
+});
+
+test("a preset's firm terms are checked like the set's", async () => {
+  const bad = structuredClone(RAW) as typeof RAW & { presets: { inputs: Record<string, unknown> }[] };
+  bad.presets[1].inputs.firmSizes = { small: { mixSmall: 10 } };
+  await assert.rejects(parseAssumptionSet(bad, "investor-v5"), /not a firm profile input/);
+  bad.presets[1].inputs.firmSizes = 5;
+  await assert.rejects(parseAssumptionSet(bad, "investor-v5"), /firmSizes must be an object/);
 });
 
 test("problems are listed with their cells: text, blank and fractional counts", async () => {
