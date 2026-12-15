@@ -63,6 +63,8 @@ export function costYear(t: CommercialTerms, monthsLive: number): number {
  * monthly at the ongoing rate a year.
  */
 export function pathFactor(p: NonNullable<CostLine["path"]>, monthsLive: number): number {
+  // Release 05.13: the path's clock runs from the start of the transformation, `lead` months before go-live.
+  monthsLive += p.lead ?? 0;
   const target = 1 - p.reduction / 100;
   if (monthsLive < p.months) return 1 - (p.reduction / 100) * (monthsLive / p.months);
   return target * (1 - p.ongoing / 100) ** ((monthsLive - p.months) / 12);

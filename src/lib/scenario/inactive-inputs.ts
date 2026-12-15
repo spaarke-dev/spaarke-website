@@ -41,7 +41,7 @@ const PLANNED_COST_KEYS: readonly InvestorV5Key[] = [
   "retirementLag",
 ];
 
-const LEVER_KEYS: readonly InvestorV5Key[] = [...V5_0508_KEYS.filter((k) => k !== "leverMode"), "capabilityCost"];
+const LEVER_KEYS: readonly InvestorV5Key[] = [...V5_0508_KEYS.filter((k) => k !== "leverMode"), "capabilityCost", "transformationLead"];
 const DERIVED_DOLLAR_KEYS: readonly InvestorV5Key[] = ["firmRevenue", "partnerProfit", "comparableBaseline"];
 const DERIVATION_KEYS = V5_0507_KEYS.filter((k) => k !== "attorneys");
 const SIZE_SCHEDULE_KEYS: readonly InvestorV5Key[] = [
