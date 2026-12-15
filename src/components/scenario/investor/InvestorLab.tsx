@@ -121,7 +121,7 @@ export type InvestorLabProps = EditionProps & {
   /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
   startGuided?: boolean;
   /**
-   * Whether the Scenario Builder (the v4 Wizard) is offered at all: false when
+   * Whether the Scenario Builder (the v4 Wizard) is shown at all: false when
    * an admin hides it for the campaign or the engagement (features.ts). Default true.
    */
   builder?: boolean;

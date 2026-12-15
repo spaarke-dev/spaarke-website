@@ -152,7 +152,7 @@ export function InvestorLabWorkspace({
   reference?: InvestorReference;
   /** Open the guided walkthrough on load (from Overview's link). */
   startGuided?: boolean;
-  /** Whether the Scenario Builder is offered (features.ts). Default true. */
+  /** Whether the Scenario Builder is shown (features.ts). Default true. */
   builder?: boolean;
   /** A change the assistant modeled (FR-40): applied over the working copy, unsaved until kept. */
   held?: Values;

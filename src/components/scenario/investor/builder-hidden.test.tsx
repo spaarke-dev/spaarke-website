@@ -19,7 +19,7 @@ const lab = (builder?: boolean, startGuided = false) =>
     />,
   );
 
-test("the lab offers the Builder by default", () => {
+test("the lab shows the Builder by default", () => {
   assert.match(lab(), /data-builder-open=""/);
   assert.match(lab(undefined, true), /data-scenario-builder=""/);
 });
