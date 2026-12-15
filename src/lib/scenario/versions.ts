@@ -30,7 +30,15 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // revenue per attorney and the cost shares. Attorneys 0 reproduces 05.06.
   // 05.08 (2026-12-14): the three levers, operating savings, the Value Capture
   // Premium and delivery efficiency from the firm's own spend. leverMode 0 reproduces 05.07.
-  "investor-v5": "05.08",
+  // 05.09 (2026-12-15, model review): signings from Year 1 and growth rates by
+  // size and year, and central capacity steps from month 1 that each cost less
+  // than the last (capacityMode 2). signingsMode 0 and capacityStepDecline 0
+  // reproduce 05.08's inputs. The review's corrections apply to every release:
+  // the levers' existing operations cost follows activation, launch cost is
+  // spent over onboarding, the sensitivities move the inputs each mode reads
+  // across every firm size, the tornado ranks the 60-month funding need, and
+  // the portfolio and steady-state views read the firm sizes in contract Year 5.
+  "investor-v5": "05.09",
   "mlo-v3": "03.00",
 };
 

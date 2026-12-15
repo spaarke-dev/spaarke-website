@@ -337,10 +337,73 @@ export const V5_0508_DEFAULTS: Readonly<Record<V50508Key, number>> = {
   ongoingEfficiency: 0,
 };
 
+/**
+ * Keys new in engine release 05.09 (owner-approved, 2026-12-15, model review):
+ * - `signingsMode` 1 sets each size's signings in Years 2 to 5 from its Year 1
+ *   signings (signSmall1, signMedium1, signLarge1) and a growth rate for each
+ *   year (growthSmall2 to growthLarge5, percent over the year before). The
+ *   counts round on the cumulative total, so the five-year total holds. 0 (the
+ *   default) reads the signings as typed, which reproduces 05.08.
+ * - `capacityStepDecline`, read with `capacityMode` 2: central cost is the
+ *   core budget of the year plus capacity steps from month 1, a step for each
+ *   `capacityIncrement` operating Firm-MSOs above `baseCapacity`, each step
+ *   costing `capacityStepDecline`% less than the one before (scale economies).
+ *   0 (the default) gives every step the same cost.
+ */
+export const V5_0509_KEYS = [
+  "signingsMode",
+  "growthSmall2",
+  "growthSmall3",
+  "growthSmall4",
+  "growthSmall5",
+  "growthMedium2",
+  "growthMedium3",
+  "growthMedium4",
+  "growthMedium5",
+  "growthLarge2",
+  "growthLarge3",
+  "growthLarge4",
+  "growthLarge5",
+  "capacityStepDecline",
+] as const;
+export type V50509Key = (typeof V5_0509_KEYS)[number];
+export const V5_0509_DEFAULTS: Readonly<Record<V50509Key, number>> = {
+  signingsMode: 0,
+  growthSmall2: 0,
+  growthSmall3: 0,
+  growthSmall4: 0,
+  growthSmall5: 0,
+  growthMedium2: 0,
+  growthMedium3: 0,
+  growthMedium4: 0,
+  growthMedium5: 0,
+  growthLarge2: 0,
+  growthLarge3: 0,
+  growthLarge4: 0,
+  growthLarge5: 0,
+  capacityStepDecline: 0,
+};
+/** Release 05.09: the signings growth rates by size, Years 2 to 5 in order. */
+export const GROWTH_KEYS = {
+  small: ["growthSmall2", "growthSmall3", "growthSmall4", "growthSmall5"],
+  medium: ["growthMedium2", "growthMedium3", "growthMedium4", "growthMedium5"],
+  large: ["growthLarge2", "growthLarge3", "growthLarge4", "growthLarge5"],
+} as const satisfies Record<string, readonly V50509Key[]>;
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS, ...V5_0507_KEYS, ...V5_0508_KEYS] as const;
+export const INVESTOR_V5_KEYS = [
+  ...V5_KEPT_KEYS,
+  ...V5_NEW_KEYS,
+  ...V5_0503_KEYS,
+  ...V5_0504_KEYS,
+  ...V5_0505_KEYS,
+  ...V5_0506_KEYS,
+  ...V5_0507_KEYS,
+  ...V5_0508_KEYS,
+  ...V5_0509_KEYS,
+] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 
@@ -367,7 +430,15 @@ export type FirmSizeTerms = { small?: Partial<InvestorV5Numbers>; large?: Partia
 export type InvestorV5Inputs = InvestorV5Numbers & { firmSizes?: FirmSizeTerms };
 
 /** Keys that may be negative (C3). */
-export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
+export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = [
+  "priceAdjustment",
+  "feeEscalation",
+  "costDecline",
+  "targetVcp",
+  ...GROWTH_KEYS.small,
+  ...GROWTH_KEYS.medium,
+  ...GROWTH_KEYS.large,
+];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
 export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode", "leverMode"];
@@ -396,6 +467,7 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "rampSmall",
   "rampMedium",
   "rampLarge",
+  "signingsMode",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -477,6 +549,12 @@ export type CostLine = {
    * monthly. It runs on months live, never on the readiness lags.
    */
   path?: { reduction: number; months: number; ongoing: number };
+  /**
+   * Model review 2026-12-15: the line follows activation alone, with no
+   * delivery floor. The three levers' existing operations move to the
+   * Firm-MSO as scope activates, so their cost follows scope.
+   */
+  followsActivation?: boolean;
 };
 
 export type CostFloors = {
@@ -738,12 +816,20 @@ export type SensitivityRowV5 = {
   autoRaise24: number;
   autoRaiseDelta: number;
   firstSustainedPositiveMonth: number | null;
+  /** Model review 2026-12-15: the 60-month funding need (peak cash need less opening cash), whatever the funding mode. */
+  fundingNeed60: number;
+  /** The change in the 60-month funding need against the scenario: the measure the tornado ranks. */
+  needDelta: number;
 };
 
 /** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
 export type TornadoV5 = {
-  /** The required-capital measure ranked: the auto-sized 24-month raise, by its delta to the baseline. */
-  measure: "autoRaise24";
+  /**
+   * The required-capital measure ranked: the 60-month funding need (funding
+   * through sustainability), by its delta to the baseline (model review
+   * 2026-12-15; the 24-month raise missed cash lows after month 24).
+   */
+  measure: "fundingNeed60";
   /** Largest absolute delta first; ties keep the case order. `caseIndex` is the position in sensitivityCases. */
   ranked: (SensitivityRowV5 & { rank: number; caseIndex: number })[];
   /** Every standard case applied together, on the same funding events. */

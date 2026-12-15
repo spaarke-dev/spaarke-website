@@ -115,6 +115,7 @@ const capacityFields = [
   f("baseCapacity", "Firm-MSOs the base central budget supports", 1, 30),
   f("capacityIncrement", "Firm-MSOs added per capacity step", 1, 30),
   f("capacityCost", "Annual cost per capacity step", 0, 5000, 50, "$K"),
+  f("capacityStepDecline", "Scale economies: each capacity step costs less by", 0, 50, 1, "%"),
 ];
 const rampFields = [
   f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
@@ -160,6 +161,20 @@ const tierFields = [
   f("signQ2", "Share of signings in quarter 2", 0, 100, 5, "%"),
   f("signQ3", "Share of signings in quarter 3", 0, 100, 5, "%"),
   f("signQ4", "Share of signings in quarter 4", 0, 100, 5, "%"),
+  // Release 05.09: signings from Year 1 and growth rates by size and year
+  f("signingsMode", "Signings set from Year 1 and growth rates (1) or entered by year (0)", 0, 1),
+  f("growthSmall2", "Small firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthSmall3", "Small firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthSmall4", "Small firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthSmall5", "Small firm signings growth in Year 5", -50, 200, 5, "%"),
+  f("growthMedium2", "Medium firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthMedium3", "Medium firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthMedium4", "Medium firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthMedium5", "Medium firm signings growth in Year 5", -50, 200, 5, "%"),
+  f("growthLarge2", "Large firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthLarge3", "Large firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthLarge4", "Large firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthLarge5", "Large firm signings growth in Year 5", -50, 200, 5, "%"),
 ];
 const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
 
@@ -276,7 +291,7 @@ export { LAB_GROUPS };
  * stays a field, for the staff Business Planning Lab and older records.
  */
 const offViewFields = [
-  f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
+  f("capacityMode", "Central capacity steps (0 off, 1 after Year 2, 2 from Year 1 with scale economies)", 0, 2),
   // Release 05.08: the set's pricing and cost model
   f("leverMode", "Three levers (1) or price position and planned cost (0)", 0, 1),
   // Release 05.07: the firm's cost structure, set-owned; attorneys above 0 derives revenue, partner profit and the comparable baseline

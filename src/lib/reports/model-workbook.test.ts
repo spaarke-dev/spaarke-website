@@ -224,3 +224,25 @@ test("a case's firm terms ride on its business scenario too, so the scenario bar
   bad.profiles = [{ id: "p", label: "P", inputs: { firmSizes: {} } }];
   await assert.rejects(parseAssumptionSet(bad, "investor-v5"), /not the profile axis/);
 });
+
+test("model review F7: inputs a case does not use are grey with a reason, and a change to one is flagged", async () => {
+  const set = await source();
+  let buf = await buildModelWorkbook(set, META);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  const ws = wb.getWorksheet("Assumptions")!;
+  const rowOf = (key: string) => { for (let r = 6; r <= ws.rowCount; r++) if (ws.getRow(r).getCell(1).value === key) return ws.getRow(r); throw new Error(key); };
+  // The fixture runs without the levers, so the lever inputs are unused and the planned cost lines are read.
+  const lever = rowOf("operatingSavings").getCell(4);
+  assert.match(String(lever.note), /three levers/);
+  assert.equal((lever.fill as ExcelJS.FillPattern).fgColor?.argb, "FFEDEDED");
+  assert.equal(rowOf("costPersonnel").getCell(4).note, undefined);
+  assert.match(String(rowOf("smallFee").getCell(4).note), /firm sizes/);
+
+  buf = await edit(buf, "Assumptions", "operatingSavings", "Plan Case (base)", 12);
+  buf = await edit(buf, "Assumptions", "costOther", "Plan Case (base)", 300);
+  const next = (await parseAssumptionSet(applyModelWorkbook(set, await readModelWorkbook(buf), { version: "2026-01-02", approvedAt: "2026-01-02" }), "investor-v5")) as V5Set;
+  const plan = modelChanges(set, next).filter((c) => c.area === "Plan Case (base)");
+  assert.match(plan.find((c) => c.key === "operatingSavings")?.unused ?? "", /three levers/);
+  assert.equal(plan.find((c) => c.key === "costOther")?.unused, undefined);
+});

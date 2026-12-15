@@ -38,10 +38,13 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms"];
 const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(out)).filter(([k]) => !NEW_0504.includes(k)));
 
+// Model review 2026-12-15: the digests were reset once. On these fixtures an old-versus-new comparison of every output
+// changed only the corrected views (portfolio, scale, capacity, tornado) and the funnel and sensitivity fields the review added; the
+// helper drops the corrected views, so a digest differing from here on means another figure moved.
 const DIGESTS_0503 = {
-  syntheticV5: "c0879de9221ee13f86126342aee7afadd2c4902befe5d6a23e8384e3d86c74b5",
-  syntheticV5Catalogue: "c19ecd9a6227647536aa8692fa3b926d867c930551350de59f2591eca43fd46a",
-  convertedFromV4Fixture: "19f1e1983b6686a5376aa347036c296ac414ae8a930286ff41f34b28b1fe5374",
+  syntheticV5: "4b2f8312cb446ac0ad017388073fa22949a03511ae96a2b009f0a256e91dacdb",
+  syntheticV5Catalogue: "f545cc01d061916bdbb0e4cc19c2bf0cc0d870daeddaabb1084704dff08abf19",
+  convertedFromV4Fixture: "a6d4f01cac3c39b34616dd7aa56ac90e8049a21f3dd24b61dda049ca2ab8d963",
 };
 
 const strip0504 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).filter(([k]) => !(V5_0504_KEYS as readonly string[]).includes(k))) as InvestorV5Inputs;
@@ -59,7 +62,7 @@ const mix = (s: number, m: number, l: number, base: InvestorV5Inputs = PLAN): In
 // ---------------------------------------------------------------------------
 
 test("05.04 defaults equal 05.03: every 05.03 output is unchanged on the synthetic and catalog fixtures", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.08");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.09");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0504_KEYS) assert.equal(f[k], V5_0504_DEFAULTS[k], `${name}.${k} is at its default`);

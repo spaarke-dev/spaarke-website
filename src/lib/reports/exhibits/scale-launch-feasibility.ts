@@ -105,7 +105,8 @@ function conclusionV2(r: R): string {
   return `${how} ${conclusion(r)}`;
 }
 
-export const scaleLaunchFeasibility: ExhibitDef<R> = {
+/** Version 2 (engine 05.04). Kept so old releases re-render identically. */
+export const scaleLaunchFeasibilityV2: ExhibitDef<R> = {
   ...scaleLaunchFeasibilityV1,
   version: 2,
   conclusion: conclusionV2,
@@ -125,4 +126,79 @@ export const scaleLaunchFeasibility: ExhibitDef<R> = {
   methodology:
     "Launches come from one driver (engine 05.04): the launch plan as entered, the acquisition funnel (each year launches the whole number of members the funnel is expected to sign, spread over the year like the plan) or the Year 5 revenue target (the plan scaled to the smallest plan that reaches it). " +
     scaleLaunchFeasibilityV1.methodology.replace("The check never changes the launches the network model runs.", "The check itself never changes the launches the network model runs."),
+};
+
+/**
+ * Version 3 (model review 2026-12-15, F4 and F5). Under signings by firm
+ * size the signings are the plan, so the exhibit shows the pipeline they need
+ * at the funnel's rates (business cases and qualified opportunities each
+ * year) instead of a shortfall against one fixed figure, and the firms beyond
+ * month 60 are those whose go-live, after onboarding, falls after it. Every
+ * driver gains the pipeline rows.
+ */
+const opt = (x: number | null) => (x === null ? "Not defined" : x);
+
+function conclusionV3(r: R): string {
+  if (r.launchPlan?.driver !== "tiers") return conclusionV2(r);
+  const f = r.acquisition.launchFeasibility;
+  const total = f.years.reduce((s, y) => s + y.planned, 0);
+  const first = f.years[0];
+  const last = f.years[f.years.length - 1];
+  const need = first.qualifiedNeeded !== null && last.qualifiedNeeded !== null
+      ? ` At the funnel's design and signing rates, that takes ${num(first.qualifiedNeeded)} qualified opportunities in Year 1, rising to ${num(last.qualifiedNeeded)} in Year 5.`
+      : "";
+  const tail = f.beyondHorizon > 0 ? ` ${num(f.beyondHorizon)} of the signed firms go live after month 60, outside the horizon.` : "";
+  return `Launches in this scenario are set by the signings by firm size: ${num(total)} firms sign over five years, from ${num(first.planned)} in Year 1 to ${num(last.planned)} in Year 5, and each goes live after its size's onboarding time.${need}${tail}`;
+}
+
+export const scaleLaunchFeasibility: ExhibitDef<R> = {
+  ...scaleLaunchFeasibilityV2,
+  version: 3,
+  question: "How large a pipeline does the launch plan need, and can the funnel support it?",
+  conclusion: conclusionV3,
+  metrics: [signed, designed, cac, { ...beyond, label: "Launches or signed firms going live beyond month 60" }],
+  series: [
+    {
+      seriesId: "planned",
+      label: "Launches planned, or firms signed, in the year",
+      unit: "count",
+      kind: "bar",
+      values: (r) => r.acquisition.launchFeasibility.years.map((y) => y.planned),
+    },
+    {
+      seriesId: "qualifiedNeeded",
+      label: "Qualified opportunities needed",
+      unit: "count",
+      kind: "line",
+      values: (r) => r.acquisition.launchFeasibility.years.map((y) => y.qualifiedNeeded),
+    },
+  ],
+  table: {
+    columns: YEARS,
+    rows: (r) => {
+      const y = r.acquisition.launchFeasibility.years;
+      const pipeline = [
+        { label: "Business cases needed", cells: y.map((x) => opt(x.casesNeeded)), unit: "count" as const },
+        { label: "Qualified opportunities needed", cells: y.map((x) => opt(x.qualifiedNeeded)), unit: "count" as const },
+        { label: "Allocated acquisition cost per firm launched or signed", cells: y.map((x) => opt(x.cacInYear)), unit: "usd-k" as const },
+      ];
+      const plan = r.launchPlan ? [
+            { label: `Launches by plan year, set by ${DRIVER_TEXT[r.launchPlan.driver]}`, cells: r.launchPlan.launches, unit: "count" as const },
+          ] : [];
+      if (r.launchPlan?.driver !== "tiers")
+        return [...scaleLaunchFeasibilityV1.table.rows(r), ...pipeline, ...plan];
+      return [{ label: "Firms signed in the year", cells: y.map((x) => x.planned), unit: "count" as const }, ...pipeline, ...plan];
+    },
+  },
+  dependsOn: {
+    outputs: [
+      ...scaleLaunchFeasibilityV2.dependsOn.outputs,
+      "acquisition.launchFeasibility.years.casesNeeded",
+      "acquisition.launchFeasibility.years.qualifiedNeeded",
+      "acquisition.launchFeasibility.years.cacInYear",
+    ],
+    parameters: [...scaleLaunchFeasibilityV2.dependsOn.parameters, "signingsMode", "onboardSmall", "onboardMedium", "onboardLarge"],
+  },
+  methodology: scaleLaunchFeasibilityV2.methodology +
+    " The pipeline each year needs is its launches, or under signings by firm size its signings, divided by the signing rate (business cases) and then by the design rate (qualified opportunities). Under signings by firm size the signings are the plan, so there is no shortfall; the expected signings from the qualified opportunities entered are not used, and the firms beyond month 60 are those whose go-live, after their size's onboarding, falls after it.",
 };

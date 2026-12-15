@@ -85,7 +85,9 @@ export function plannedAnnual(t: CommercialTerms, year: number, monthsLive = Inf
 
 /**
  * The v5 cost provider. Each month: activation lines times
- * max(activation, delivery floor), fixed lines in full, a resource-floor
+ * max(activation, delivery floor) (a line that follows activation, such as
+ * the firm's existing operations under the levers, takes activation alone:
+ * model review 2026-12-15, F6), fixed lines in full, a resource-floor
  * top-up when the plan falls short of it (on the ramp), and the assurance cost
  * once. The fee is never read.
  */
@@ -98,7 +100,8 @@ export function costProvider(t: CommercialTerms): CostProvider {
     const { lines, topUp } = plannedAnnual(t, year, ctx.monthsLive);
     const out: CostMonth = { personnel: 0, technology: 0, other: 0, dedicated: 0, assurance: 0, total: 0 };
     for (const { line, annual } of lines) {
-      const monthly = (annual / 12) * (line.driver === "fixed" ? 1 : ramp);
+      const monthly = (annual / 12) *
+        (line.driver === "fixed" ? 1 : line.followsActivation ? ctx.activation : ramp);
       if (line.dedicated) out.dedicated += monthly;
       else out[line.classification] += monthly;
     }

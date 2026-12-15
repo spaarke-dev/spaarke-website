@@ -12,6 +12,10 @@
  *   engine at download. Values only: editing an assumption in Excel changes no
  *   result until the workbook is uploaded and the set is published.
  *
+ * Inputs the scenario's own modes leave unread (model review 2026-12-15, F7)
+ * are greyed with a note saying why, per case and per firm size, and a change
+ * to one is flagged in the upload check.
+ *
  * Uploading reads only the blue cells back (`readModelWorkbook`), applies them
  * to the set the workbook came from (`applyModelWorkbook`), and lists every
  * change (`modelChanges`) for the person to confirm before anything is saved.
@@ -26,6 +30,7 @@ import { calculate, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { INVESTOR_V5_INTEGER_KEYS } from "@/lib/scenario/investor-v5";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type FirmSizeTerms, type InvestorV5Inputs, type InvestorV5Key } from "@/lib/scenario/commercial/types";
 import type { AxisOption } from "@/lib/scenario/axis-options";
+import { inactiveInputs } from "@/lib/scenario/inactive-inputs";
 import { DATA_TABLES, dataTableById } from "@/lib/reports/data-tables";
 import { evaluateTables, sheetNames, UNIT_FORMATS, UNIT_WORDS } from "@/lib/reports/table-export";
 
@@ -63,6 +68,17 @@ const GREY = { argb: "FF666666" };
 const FOLLOW = { argb: "FF7A8CC2" }; // a formula that follows the plan: lighter than an own value
 const INPUT_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEEF3FF" } };
 const HEAD_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE8ECF8" } };
+// An input the case's modes leave unread: grey, with a note saying why (model review 2026-12-15, F7).
+const UNUSED_FILL: ExcelJS.Fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFEDEDED" } };
+const UNUSED_FONT = { argb: "FF999999" };
+
+/** Grey a cell the engine does not read under this case's modes, and say why. */
+function markUnused(cell: ExcelJS.Cell, why: string | undefined): void {
+  if (!why) return;
+  cell.fill = UNUSED_FILL;
+  cell.font = { name: FONT, color: UNUSED_FONT };
+  cell.note = why;
+}
 
 /** Profile inputs a firm size may change (the engine's rule: no mix inputs). */
 export const SIZE_KEYS: readonly InvestorV5Key[] = keysOfAxis("profile").filter((k) => !(MIX_KEYS as readonly string[]).includes(k));
@@ -167,6 +183,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
     "5. Units are those the model uses: money in USD thousands unless the Unit column says otherwise; percentages as points (8 means 8%).",
     "6. The Results sheets are values calculated when the workbook was generated. They do not recalculate in Excel.",
     "7. To apply changes: upload the workbook on the program's admin page, review the list of changes and their effect, then publish.",
+    "8. Grey cells are inputs the case does not use under its current choices (for example the planned cost lines while the three levers are on). Each grey cell's note says why. A value typed there changes no result; the upload check flags it.",
     "Staff sensitivity cases (for example Neutral and Discount) are not in this workbook; they keep their own changes over the base values.",
   ];
   guide.forEach((line, i) => {
@@ -188,6 +205,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
   head.eachCell((c) => (c.fill = HEAD_FILL));
   const order = orderedKeys();
   const planRow = new Map<string, number>();
+  const unusedByCase = new Map(cases.map((c) => [c, inactiveInputs(caseInputs(set, c))]));
   order.forEach((key, i) => {
     const e = catalogEntry(key);
     const r = as.getRow(FIRST_ROW + i);
@@ -201,6 +219,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
       cell.value = c === "plan" || own !== undefined ? (own ?? null) : { formula: `${PLAN_COL}${r.number}`, result: base[key] };
       cell.font = { name: FONT, color: c === "plan" || own !== undefined ? BLUE : FOLLOW };
       cell.fill = INPUT_FILL;
+      markUnused(cell, unusedByCase.get(c)!.get(key));
     });
     r.getCell(4 + cases.length).value = e?.builder?.group ?? "";
     r.getCell(5 + cases.length).value = e?.definition ?? "";
@@ -230,6 +249,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
   sh.eachCell((c) => (c.fill = HEAD_FILL));
   const plan = setSizes(set);
   const sizeCol = (j: number, z: Size | "medium") => 4 + 3 * j + (z === "small" ? 0 : z === "medium" ? 1 : 2);
+  const unusedBySize = new Map(cases.flatMap((c) => SIZES.map((z) => [`${c}-${z}`, inactiveInputs(sizeValues(set, c, z) as InvestorV5Inputs)] as const), ));
   SIZE_KEYS.forEach((key, i) => {
     const r = fs.getRow(FIRST_ROW + i);
     r.values = [key, nameOf(key), catalogEntry(key)?.unit ?? ""];
@@ -239,6 +259,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
       const medium = r.getCell(sizeCol(j, "medium"));
       medium.value = { formula: `${SHEET.assumptions}!$${colLetter(4 + j)}$${planRow.get(key)}`, result: numbers[key] };
       medium.font = { name: FONT, color: FOLLOW };
+      markUnused(medium, unusedByCase.get(c)!.get(key));
       for (const size of SIZES) {
         const cell = r.getCell(sizeCol(j, size));
         const planOwn = plan[size]?.[key];
@@ -247,6 +268,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
         cell.value = own !== undefined ? own : { formula: follows, result: sizeValues(set, c, size)[key] };
         cell.font = { name: FONT, color: own !== undefined ? BLUE : FOLLOW };
         cell.fill = INPUT_FILL;
+        markUnused(cell, unusedBySize.get(`${c}-${size}`)!.get(key));
       }
     });
   });
@@ -540,16 +562,20 @@ export function applyModelWorkbook(source: V5Set, values: WorkbookValues, next: 
 // The confirmation
 // ---------------------------------------------------------------------------
 
-export type ModelChange = { area: string; key: string; name: string; unit: string; from: number | null; to: number | null };
+/** `unused`: the change is to an input the case's modes leave unread, and why; it changes no result (F7). */
+export type ModelChange = { area: string; key: string; name: string; unit: string; from: number | null; to: number | null; unused?: string; };
 
 /** Every value that differs between two sets, as each case and firm size resolves it. */
 export function modelChanges(before: V5Set, after: V5Set): ModelChange[] {
   const out: ModelChange[] = [];
   const push = (area: string, a: Numbers, b: Numbers, keys: readonly InvestorV5Key[]) => {
+    const unused = inactiveInputs(b as InvestorV5Inputs);
     for (const k of keys) {
       const from = a[k] ?? null;
       const to = b[k] ?? null;
-      if (from !== to) out.push({ area, key: k, name: nameOf(k), unit: catalogEntry(k)?.unit ?? "", from, to });
+      if (from === to) continue;
+      const why = unused.get(k);
+      out.push({ area, key: k, name: nameOf(k), unit: catalogEntry(k)?.unit ?? "", from, to, ...(why ? { unused: why } : {}) });
     }
   };
   const keys = orderedKeys();

@@ -85,6 +85,9 @@ function leverCostLines(a: InvestorV5Inputs): CostLine[] {
       annual: a.comparableBaseline,
       annualChange: 0,
       path: { reduction: a.transformationReduction, months: a.transformationMonths, ongoing: a.ongoingEfficiency },
+      // Model review 2026-12-15 (F6): the firm's operations move over as scope activates, so their cost follows scope with no floor;
+      // the delivery floor stays on Spaarke's own capability cost, staffed ahead of revenue.
+      followsActivation: true,
     },
   ];
   if (a.capabilityPremium > 0 && a.capabilityCostShare > 0) {

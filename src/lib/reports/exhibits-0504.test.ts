@@ -36,13 +36,13 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "mso.unit-economics": "287a54f91d7a1f819f8ecaf4417684150247bf5143b8ec0d2cec919455714480",
     "mso.maturity": "93d23230fd8a51f0bcd95062c9c6ba5db22ddfeb8431c28b7a49d033cc6480cf",
     "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "daeae3e9d69b8199338a1eff1308a3a04299d0a0ac3f21b617686893e27e2076",
+    "scale.operating-leverage": "15f5edc2b05ead21060df3a64372c7408f962f60bd6698652031db314e81abf7",
     "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
     "finance.five-year-summary": "330951ef75e35666b0fee9be88c19530580890eef2582f5cd9988d3cdff5bd85",
     "finance.revenue-to-cash": "9a34594c60c11d67137d44c7ada03b794716665c1c7107f75aa51deb979af2a6",
     "capital.monthly-cash": "241be6eb0dee0fb26cbf35b57ac1aeb70e6ff0e2333299f5417d054110d93351",
     "capital.funding-summary": "cd81c3bcfef67d65f8d3f1beb84cf5bea989bc109fb0c65a66744e67930edce9",
-    "capital.tornado": "47c1946476656e05658ea296a4b5c15bf2cca7e38ee7ec60a666d6edbceba573",
+    "capital.tornado": "75af852c4bbcc676491997c3dfb77493dc9d1cde64f736116f25c99cafa01e71",
     "summary.headlines": "2c9d24c5cb5a857d45ed5ca5c637fff40a81d26330caafc90e4d1645b6f102e5",
   },
   syntheticV5Catalogue: {
@@ -53,17 +53,19 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "mso.unit-economics": "d7b6915c65d25c70225a07cc9fff1c2214f75a461668d8f4947e396c7d164885",
     "mso.maturity": "518be6e81c0876e81e36e4291b08f1d42209b2fcdb6c7670c0f902c1d43b00f7",
     "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "3fda9d690e0ec6e218ca99ab13a3633f7b7d2135af272075e709840a336441e2",
+    "scale.operating-leverage": "d29b87b36267882b88f10310de72236e0a67c59b831f2194668b13745f0f6944",
     "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
     "finance.five-year-summary": "bd4aa07990830abecfaea3a2d44d6a893f5a1f8148f0afec59392aba9ae7e3a1",
     "finance.revenue-to-cash": "13f6fa5098589fa725ba4c15cc9a2e17c77d5a6fbbae9b10684b1689cbcc063b",
     "capital.monthly-cash": "9fad705936960253bf798d5a094a4d0b274d4ae6e892b038fe4488a88f6f4029",
     "capital.funding-summary": "3b42976c22cc04b485de449442f98b3aeaea3bf45cb843d3f4e778865ca5e379",
-    "capital.tornado": "fd538f17385e3a2be35800f42573950129634cc97fd7d951632f143847879313",
+    "capital.tornado": "d64c7abcfc39d8452a56bf902a80639bfe1cce7a3475536a74a8daa98b0ccccd",
     "summary.headlines": "4cfbe8a870d2d3777ed27b1224966bd05e260d5c6452f765df15c2a036f81368",
   },
 };
 
+// Model review 2026-12-15: scale.operating-leverage (steady-state firm in contract Year 5) and capital.tornado (version 2,
+// the 60-month funding need) were reset; an old-versus-new comparison showed no other exhibit moved.
 const MEMBER_LEVEL = ["member.fee-bridge", "member.value-capture", "member.alternatives", "mso.unit-economics", "mso.maturity", "mso.released-hours"];
 
 for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue })) {
@@ -78,7 +80,11 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
     const v1 = scaleLaunchFeasibilityV1.table.rows(r);
     const v2 = scaleLaunchFeasibility.table.rows(r);
     assert.deepEqual(v2.slice(0, v1.length), v1);
-    assert.deepEqual(v2.slice(v1.length).map((x) => x.label), ["Launches by plan year, set by the launch plan"]);
+    // Model review 2026-12-15: version 3 adds the pipeline the launches need before the driver row.
+    assert.deepEqual(
+      v2.slice(v1.length).map((x) => x.label),
+      ["Business cases needed", "Qualified opportunities needed", "Allocated acquisition cost per firm launched or signed", "Launches by plan year, set by the launch plan"],
+    );
     assert.equal(scaleLaunchFeasibility.conclusion(r), scaleLaunchFeasibilityV1.conclusion(r));
   });
 }
@@ -172,7 +178,13 @@ test("top-down: the plan reaching the target, the funnel covering it, the target
 test("under signings by firm size (05.05) the feasibility exhibit names the signings, not the revenue target", () => {
   const r = calculate({ ...syntheticV5, launchDriver: 3, signMedium1: 1, signMedium2: 2, signMedium3: 3, signMedium4: 4, signMedium5: 5, onboardMedium: 5, rampMedium: 3 });
   const text = scaleLaunchFeasibility.conclusion(r);
-  assert.match(text, /^Launches in this scenario are set by the signings by firm size: each firm goes live after its size's onboarding time\./);
+  // Model review 2026-12-15 (F4): the signings are the plan, so the conclusion gives them and the pipeline they need.
+  assert.match(
+    text,
+    /^Launches in this scenario are set by the signings by firm size: 15 firms sign over five years, from 1 in Year 1 to 5 in Year 5, and each goes live after its size's onboarding time\./,
+  );
+  assert.match(text, /qualified opportunities/);
+  assert.doesNotMatch(text, /[Ss]hortfall/);
   assert.doesNotMatch(text, /revenue target/);
   assert.ok(scaleLaunchFeasibility.table.rows(r).some((row) => row.label === "Launches by plan year, set by the signings by firm size"));
 });
