@@ -28,7 +28,9 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // spend, by firm size. Every 05.06 input defaults to the 05.05 result.
   // 05.07 (2026-12-14): operating spend derived per firm size from attorneys,
   // revenue per attorney and the cost shares. Attorneys 0 reproduces 05.06.
-  "investor-v5": "05.07",
+  // 05.08 (2026-12-14): the three levers, operating savings, the Value Capture
+  // Premium and delivery efficiency from the firm's own spend. leverMode 0 reproduces 05.07.
+  "investor-v5": "05.08",
   "mlo-v3": "03.00",
 };
 

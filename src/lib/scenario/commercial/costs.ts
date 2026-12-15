@@ -32,6 +32,12 @@ export function validateCostTerms(t: CommercialTerms): void {
     if (!finite(l.annual) || l.annual < 0) throw new Error(`Invalid annual cost: ${l.id}`);
     if (!finite(l.annualChange) || l.annualChange <= -100) throw new Error(`Annual cost change must be above -100%: ${l.id}`);
     if (l.startOffset !== undefined && !wholeIn(l.startOffset, 0, 59)) throw new Error(`Start offset must be whole months from 0 to 59: ${l.id}`);
+    if (l.path !== undefined) {
+      const p = l.path;
+      if (!finite(p.reduction) || p.reduction < 0 || p.reduction >= 100) throw new Error(`The transformation reduction must be 0 to below 100%: ${l.id}`);
+      if (!wholeIn(p.months, 0, 60)) throw new Error(`The transformation period must be whole months from 0 to 60: ${l.id}`);
+      if (!finite(p.ongoing) || p.ongoing < 0 || p.ongoing >= 100) throw new Error(`Ongoing efficiency must be 0 to below 100% a year: ${l.id}`);
+    }
   }
   const f = t.floors;
   if (!finite(f.deliveryFloor) || f.deliveryFloor < 0 || f.deliveryFloor > 100) throw new Error("Delivery floor must be 0 to 100%");
@@ -51,14 +57,27 @@ export function costYear(t: CommercialTerms, monthsLive: number): number {
   return Math.floor(Math.max(0, monthsLive - lag) / 12);
 }
 
-const lineAnnual = (l: CostLine, year: number) => l.annual * (1 + l.annualChange / 100) ** year;
+/**
+ * Release 05.08: a transformation path's factor on the line after `monthsLive`
+ * months: linear from 1 to (1 - reduction) over the period, then compounding
+ * monthly at the ongoing rate a year.
+ */
+export function pathFactor(p: NonNullable<CostLine["path"]>, monthsLive: number): number {
+  const target = 1 - p.reduction / 100;
+  if (monthsLive < p.months) return 1 - (p.reduction / 100) * (monthsLive / p.months);
+  return target * (1 - p.ongoing / 100) ** ((monthsLive - p.months) / 12);
+}
+
+/** A line's annual amount: on its path by months live (05.08), otherwise by cost year. */
+const lineAnnual = (l: CostLine, year: number, monthsLive: number) =>
+  l.path ? l.annual * pathFactor(l.path, Number.isFinite(monthsLive) ? monthsLive : 12 * year) : l.annual * (1 + l.annualChange / 100) ** year;
 
 /**
  * Planned annual cost at full scope in a given cost year, by line, before the
  * ramp; the resource floor tops the total up (C2.7). Used by the maturity view.
  */
 export function plannedAnnual(t: CommercialTerms, year: number, monthsLive = Infinity) {
-  const lines = t.costLines.filter((l) => monthsLive >= (l.startOffset ?? 0)).map((l) => ({ line: l, annual: lineAnnual(l, year) }));
+  const lines = t.costLines.filter((l) => monthsLive >= (l.startOffset ?? 0)).map((l) => ({ line: l, annual: lineAnnual(l, year, monthsLive) }));
   const planned = lines.reduce((s, x) => s + x.annual, 0);
   const topUp = Math.max(0, t.floors.resourceFloor - planned);
   return { lines, planned, topUp, total: planned + topUp };

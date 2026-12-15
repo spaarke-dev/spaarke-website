@@ -137,7 +137,8 @@ export const stageOfKey = (key: string): BuilderStageNumber | undefined => ENTRY
  * shows the input, so nothing is hidden for want of a value.
  */
 export function isVisible(entry: CatalogEntry, inputs: BuilderInputs, seen: ReadonlySet<string> = new Set()): boolean {
-  if (entry.builder.hidden) return false;
+  // A hidden input is never shown, but it still governs the inputs that depend on it (05.08: leverMode).
+  if (entry.builder.hidden && seen.size === 0) return false;
   const w = entry.builder.visibleWhen;
   if (!w) return true;
   const parent = ENTRY.get(w.key);

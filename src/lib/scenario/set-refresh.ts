@@ -5,7 +5,16 @@ import { axisOf } from "@/lib/scenario/catalog";
  * to saved scenarios (Ralph, 2026-12-14): the price position and the launch
  * cost. Signings, launches and funding stay the investor's.
  */
-export const SET_OWNED_KEYS: readonly string[] = ["priceAdjustment", "targetVcp", "launchExpense", "launchShareSmall", "launchShareMedium", "launchShareLarge"];
+export const SET_OWNED_KEYS: readonly string[] = [
+  "priceAdjustment",
+  "targetVcp",
+  "launchExpense",
+  "launchShareSmall",
+  "launchShareMedium",
+  "launchShareLarge",
+  // Release 05.08: the transformation period, so a saved scenario never runs the levers on an older record's 0
+  "transformationMonths",
+];
 
 /**
  * A saved investor-v5 working copy opened under a newer assumption set takes
