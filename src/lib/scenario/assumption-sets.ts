@@ -484,6 +484,20 @@ export async function servedInvestorSet(
  * included, needs a new version string. Uploading the same set again is
  * allowed and only moves current.json, so a failed upload can be retried.
  */
+/** The versions uploaded for a program's set, oldest first by name (the model workbook picks the next free one). */
+export async function listSetVersions(programSlug: string, engine: SetEngine, audience?: Audience): Promise<string[]> {
+  if (!PROGRAM_RE.test(programSlug)) throw new SetError("Invalid program");
+  const svc = client();
+  if (!svc) throw new SetError("Storage is not configured");
+  const prefix = `${programSlug}/assumptions/${setFolder(engine, audience)}/`;
+  const out: string[] = [];
+  for await (const b of svc.getContainerClient(INVESTOR_CONTAINER).listBlobsFlat({ prefix })) {
+    const v = b.name.slice(prefix.length).replace(/\.json$/, "");
+    if (VERSION_RE.test(v)) out.push(v);
+  }
+  return out.sort();
+}
+
 export async function putAssumptionSet(programSlug: string, raw: unknown, engine: SetEngine, audience?: Audience): Promise<AssumptionSet<unknown>> {
   if (!PROGRAM_RE.test(programSlug)) throw new SetError("Invalid program");
   const set = await parseAssumptionSet(raw, engine, audience);
