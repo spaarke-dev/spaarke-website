@@ -44,7 +44,8 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 }
 
 function same(a: InvestorInputs, b: InvestorInputs): boolean {
-  return Object.keys(a).every((k) => a[k] === b[k]);
+  // Values are numbers, except the firm terms (an object), which compare by content.
+  return Object.keys(a).every((k) => a[k] === b[k] || (typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k])));
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();

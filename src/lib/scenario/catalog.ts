@@ -573,7 +573,9 @@ export const axisOf = (id: string): Axis | undefined => BY_ID.get(id)?.axis;
  * numeric control or change list ever reads it: the Small and Large firm
  * terms of the firm mix, each a patch of profile-owned inputs over the base
  * (Medium) inputs. It comes from the set's `firmSizes` field (base: the
- * approved set owns it), never from an axis option or the investor.
+ * approved set owns it). A case may replace it with its own terms (2026-12-15):
+ * the Downside or Upside preset and the matching business scenario option
+ * carry the same `firmSizes`. Never from another axis or the investor.
  */
 export const FIRM_SIZES_INPUT = {
   id: "firmSizes",

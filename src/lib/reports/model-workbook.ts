@@ -5,7 +5,9 @@
  *
  * - Assumptions: every input, with the Plan Case (the base values: the
  *   official model), the Downside Case and the Upside Case side by side.
- * - Firm sizes: the Small and Large firm terms against the Medium (base) terms.
+ * - Firm sizes: for each case, the Small and Large firm terms beside the
+ *   Medium terms (the case's own values on the Assumptions sheet). A case's
+ *   Small and Large cells follow the Plan Case until given values of their own.
  * - Results: every investor data table, for the three cases, calculated by the
  *   engine at download. Values only: editing an assumption in Excel changes no
  *   result until the workbook is uploaded and the set is published.
@@ -50,7 +52,10 @@ const SHEET = { readme: "Readme", assumptions: "Assumptions", sizes: "Firm sizes
 const FIRST_ROW = 6; // the first parameter row on the Assumptions and Firm sizes sheets
 const VERSION_CELL = "B3"; // Readme: the set version the workbook was made from
 const PLAN_COL = "D"; // Assumptions: the Plan Case (base) column
-const MEDIUM_COL = "E"; // Firm sizes: the Medium (base) column
+const CASE_SHORT: Record<"plan" | EditableCase, string> = { plan: "Plan", downside: "Downside", upside: "Upside" };
+const SIZE_NAME: Record<Size | "medium", string> = { small: "Small", medium: "Medium", large: "Large" };
+/** Firm sizes: the heading of a case's column for one size ("Downside Small"). */
+const sizeHead = (c: "plan" | EditableCase, size: Size | "medium") => `${CASE_SHORT[c]} ${SIZE_NAME[size]}`;
 
 const FONT = "Arial";
 const BLUE = { argb: "FF0000FF" };
@@ -73,7 +78,30 @@ export function baseNumbers(set: V5Set): Numbers {
 
 /** A case's engine inputs: the base, the firm terms, then the case's preset (as the lab opens it). */
 export function caseInputs(set: V5Set, caseId: "plan" | EditableCase): InvestorV5Inputs {
-  return { ...set.inputs, ...((presetOf(set, caseId)?.inputs ?? {}) as Numbers) } as InvestorV5Inputs;
+  return { ...set.inputs, ...(presetOf(set, caseId)?.inputs ?? {}) } as InvestorV5Inputs;
+}
+
+/** The set's own Small and Large terms (the Plan Case's). */
+const setSizes = (set: V5Set): FirmSizeTerms => set.firmSizes ?? set.inputs.firmSizes ?? {};
+
+/**
+ * A case's own terms for one size: the terms in its preset's firm terms that
+ * differ from the Plan Case's. The rest follow the Plan Case.
+ */
+export function caseOwnSize(set: V5Set, caseId: EditableCase, size: Size): Numbers {
+  const terms = presetOf(set, caseId)?.inputs.firmSizes?.[size] as Numbers | undefined;
+  if (!terms) return {};
+  const plan = (setSizes(set)[size] ?? {}) as Numbers;
+  const out: Numbers = {};
+  for (const [k, v] of Object.entries(terms) as [InvestorV5Key, number][]) if (!(k in plan) || plan[k] !== v) out[k] = v;
+  return out;
+}
+
+/** The values one size runs on in a case: the case's inputs with that size's terms over them. */
+function sizeValues(set: V5Set, caseId: "plan" | EditableCase, size: Size): Numbers {
+  const a = caseInputs(set, caseId);
+  const { firmSizes, ...numbers } = a;
+  return { ...(numbers as Numbers), ...((firmSizes?.[size] ?? {}) as Numbers) };
 }
 
 /** The cases a set holds, Plan first; a set without a Downside or Upside preset exports only what it has. */
@@ -135,7 +163,7 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
     "1. Edit only the blue cells on the Assumptions and Firm sizes sheets. Every other cell is ignored on upload.",
     "2. The Plan Case column holds the base values: it is the official model used in the pitch deck and the Investment Opportunity.",
     `3. ${editable.map((c) => CASE_LABEL[c]).join(" and ") || "Other cases"}: dark blue numbers are the case's own values. Light blue cells are formulas that follow the Plan Case, so they change when you change the plan. Type a number to give the case its own value; put the formula back (for example =D7) to make it follow the plan again.`,
-    "4. Firm sizes: Small and Large firm terms work the same way against the Medium (base) column, which is the Plan Case.",
+    "4. Firm sizes: each case has Small, Medium and Large columns. Medium is the case's own values from the Assumptions sheet. Plan Small and Large cells follow Plan Medium until you type a value; Downside and Upside Small and Large cells follow the Plan Case the same way.",
     "5. Units are those the model uses: money in USD thousands unless the Unit column says otherwise; percentages as points (8 means 8%).",
     "6. The Results sheets are values calculated when the workbook was generated. They do not recalculate in Excel.",
     "7. To apply changes: upload the workbook on the program's admin page, review the list of changes and their effect, then publish.",
@@ -187,36 +215,45 @@ export async function buildModelWorkbook(set: V5Set, meta: WorkbookMeta): Promis
   as.getColumn(6 + cases.length).width = 40;
 
   // ----- Firm sizes -----
-  const fs = wb.addWorksheet(SHEET.sizes, { views: [{ state: "frozen", xSplit: 2, ySplit: FIRST_ROW - 1 }] });
+  // Per case: Small, Medium, Large. Medium is the case's own column on the Assumptions sheet, read live.
+  // The Plan Case's Small and Large follow its Medium until given terms; a Downside or Upside cell follows
+  // the Plan Case's term for that size, or the case's own Medium where the plan has none.
+  const fs = wb.addWorksheet(SHEET.sizes, { views: [{ state: "frozen", xSplit: 3, ySplit: FIRST_ROW - 1 }] });
   fs.getCell("A1").value = "Firm sizes";
   fs.getCell("A1").font = { name: FONT, bold: true, size: 14 };
-  fs.getCell("A2").value = "Small and Large firm terms (blue) against the Medium terms, which are the Plan Case values on the Assumptions sheet.";
+  fs.getCell("A2").value =
+    "For each case, the Small and Large firm terms (blue) beside the Medium terms, which are that case's values on the Assumptions sheet. Light blue cells follow: a Plan Small or Large cell follows Plan Medium, and a Downside or Upside cell follows the Plan Case. Which firms are Small, Medium or Large is set by the firm mix rows on the Assumptions sheet.";
   fs.getCell("A2").font = { name: FONT, italic: true, color: GREY };
   const sh = fs.getRow(FIRST_ROW - 1);
-  sh.values = ["Key", "Parameter", "Unit", "Small", "Medium (base)", "Large"];
+  sh.values = ["Key", "Parameter", "Unit", ...cases.flatMap((c) => (["small", "medium", "large"] as const).map((z) => sizeHead(c, z)))];
   sh.font = { name: FONT, bold: true };
   sh.eachCell((c) => (c.fill = HEAD_FILL));
-  const sizes = set.firmSizes ?? set.inputs.firmSizes ?? {};
+  const plan = setSizes(set);
+  const sizeCol = (j: number, z: Size | "medium") => 4 + 3 * j + (z === "small" ? 0 : z === "medium" ? 1 : 2);
   SIZE_KEYS.forEach((key, i) => {
     const r = fs.getRow(FIRST_ROW + i);
-    const b = base[key];
     r.values = [key, nameOf(key), catalogEntry(key)?.unit ?? ""];
     r.font = { name: FONT };
-    // Medium is the Plan Case value, read live from the Assumptions sheet.
-    r.getCell(5).value = { formula: `${SHEET.assumptions}!$${PLAN_COL}$${planRow.get(key)}`, result: b };
-    r.getCell(5).font = { name: FONT, color: FOLLOW };
-    ([[4, "small"], [6, "large"]] as const).forEach(([col, size]) => {
-      const own = sizes[size]?.[key];
-      const cell = r.getCell(col);
-      cell.value = own !== undefined ? own : { formula: `${MEDIUM_COL}${r.number}`, result: b };
-      cell.font = { name: FONT, color: own !== undefined ? BLUE : FOLLOW };
-      cell.fill = INPUT_FILL;
+    cases.forEach((c, j) => {
+      const numbers = caseInputs(set, c) as Numbers;
+      const medium = r.getCell(sizeCol(j, "medium"));
+      medium.value = { formula: `${SHEET.assumptions}!$${colLetter(4 + j)}$${planRow.get(key)}`, result: numbers[key] };
+      medium.font = { name: FONT, color: FOLLOW };
+      for (const size of SIZES) {
+        const cell = r.getCell(sizeCol(j, size));
+        const planOwn = plan[size]?.[key];
+        const own = c === "plan" ? planOwn : caseOwnSize(set, c, size)[key];
+        const follows = c === "plan" || planOwn === undefined ? `${colLetter(sizeCol(j, "medium"))}${r.number}` : `${colLetter(sizeCol(0, size))}${r.number}`;
+        cell.value = own !== undefined ? own : { formula: follows, result: sizeValues(set, c, size)[key] };
+        cell.font = { name: FONT, color: own !== undefined ? BLUE : FOLLOW };
+        cell.fill = INPUT_FILL;
+      }
     });
   });
   fs.getColumn(1).width = 22;
   fs.getColumn(2).width = 44;
   fs.getColumn(3).width = 18;
-  for (const c of [4, 5, 6]) fs.getColumn(c).width = 16;
+  cases.forEach((_, j) => (["small", "medium", "large"] as const).forEach((z) => (fs.getColumn(sizeCol(j, z)).width = 16)));
 
   // ----- Results: every investor table, each case in turn -----
   const results = cases.map((c) => ({ id: c, tables: evaluateTables(DATA_TABLES, calculate(caseInputs(set, c)) as InvestorV5Outputs) }));
@@ -276,8 +313,14 @@ export type WorkbookValues = {
   base: Numbers;
   /** Each case's own values; an input whose cell follows the plan is absent. */
   cases: Partial<Record<EditableCase, Numbers>>;
-  /** Each size's own terms; a term whose cell follows the Medium column is absent. */
+  /** The Plan Case's own Small and Large terms; a term whose cell follows Medium is absent. */
   sizes: Record<Size, Numbers>;
+  /**
+   * Each case's own Small and Large terms; a term whose cell follows is absent.
+   * A case is absent when the workbook has no columns for it (one downloaded
+   * before cases had their own firm terms).
+   */
+  caseSizes: Partial<Record<EditableCase, Record<Size, Numbers>>>;
 };
 
 export class WorkbookError extends Error {
@@ -336,10 +379,11 @@ export async function readModelWorkbook(data: ArrayBuffer | Buffer): Promise<Wor
   const cases: Partial<Record<EditableCase, Numbers>> = {};
   for (const c of EDITABLE_CASES) if (colOf.has(CASE_LABEL[c])) cases[c] = {};
   const seen = new Set<string>();
-  // `follows`: the formula that means "the same as the base" for this cell; such a cell is left out of `into`.
-  const read = (ws: ExcelJS.Worksheet, row: number, col: number, key: string, where: string, into: Numbers, follows?: string) => {
+  // `follows`: the formulas that mean "the same as the base" for this cell; such a cell is left out of `into`.
+  const read = (ws: ExcelJS.Worksheet, row: number, col: number, key: string, where: string, into: Numbers, follows: readonly string[] = []) => {
     const cell = ws.getRow(row).getCell(col);
-    if (follows && formulaOf(cell) === follows) return;
+    const f = formulaOf(cell);
+    if (f !== null && follows.includes(f)) return;
     const v = numberAt(cell);
     if (v === null) problems.push(`${where} ${cell.address}: ${nameOf(key)} is empty`);
     else if (v === "bad") problems.push(`${where} ${cell.address}: ${nameOf(key)} is not a number`);
@@ -362,15 +406,25 @@ export async function readModelWorkbook(data: ArrayBuffer | Buffer): Promise<Wor
     if (planCol) read(as, r, planCol, key, "Assumptions", base);
     for (const c of EDITABLE_CASES) {
       const col = colOf.get(CASE_LABEL[c]);
-      if (col && planCol) read(as, r, col, key, "Assumptions", cases[c]!, `${colLetter(planCol)}${r}`);
+      if (col && planCol) read(as, r, col, key, "Assumptions", cases[c]!, [`${colLetter(planCol)}${r}`]);
     }
   }
   const missing = INVESTOR_V5_KEYS.filter((k) => !seen.has(k));
   if (missing.length) problems.push(`The Assumptions sheet is missing ${missing.length === 1 ? "a row" : `${missing.length} rows`}: ${missing.slice(0, 5).map(nameOf).join(", ")}${missing.length > 5 ? " and more" : ""}`);
 
+  // Firm sizes: columns by heading. A workbook from before per-case terms has "Small", "Medium (base)" and "Large".
+  const sizeColOf = new Map<string, number>();
+  fs.getRow(FIRST_ROW - 1).eachCell((c, n) => sizeColOf.set(String(c.value ?? "").trim(), n));
+  const colFor = (c: "plan" | EditableCase, z: Size | "medium") =>
+    sizeColOf.get(sizeHead(c, z)) ?? (c === "plan" ? sizeColOf.get(z === "medium" ? "Medium (base)" : SIZE_NAME[z]) : undefined);
   const sizes: Record<Size, Numbers> = { small: {}, large: {} };
+  const caseSizes: Partial<Record<EditableCase, Record<Size, Numbers>>> = {};
+  const sizeCases = EDITABLE_CASES.filter((c) => colFor(c, "small") && colFor(c, "large") && colFor(c, "medium"));
+  for (const c of sizeCases) caseSizes[c] = { small: {}, large: {} };
+  const planMedium = colFor("plan", "medium");
+  if (!planMedium || !colFor("plan", "small") || !colFor("plan", "large")) problems.push("The Firm sizes sheet has lost its Plan Small, Medium or Large column; download a fresh workbook");
   const sizeSeen = new Set<string>();
-  for (let r = FIRST_ROW; r <= fs.rowCount; r++) {
+  for (let r = FIRST_ROW; r <= fs.rowCount && planMedium; r++) {
     const key = String(fs.getRow(r).getCell(1).value ?? "").trim();
     if (!key) continue;
     if (!SIZE_KEYS.includes(key as InvestorV5Key)) {
@@ -379,12 +433,17 @@ export async function readModelWorkbook(data: ArrayBuffer | Buffer): Promise<Wor
     }
     if (sizeSeen.has(key)) continue;
     sizeSeen.add(key);
-    read(fs, r, 4, key, "Firm sizes", sizes.small, `${MEDIUM_COL}${r}`);
-    read(fs, r, 6, key, "Firm sizes", sizes.large, `${MEDIUM_COL}${r}`);
+    for (const size of SIZES) {
+      read(fs, r, colFor("plan", size)!, key, "Firm sizes", sizes[size], [`${colLetter(planMedium)}${r}`]);
+      for (const c of sizeCases) {
+        const follows = [`${colLetter(colFor("plan", size)!)}${r}`, `${colLetter(colFor(c, "medium")!)}${r}`];
+        read(fs, r, colFor(c, size)!, key, "Firm sizes", caseSizes[c]![size], follows);
+      }
+    }
   }
 
   if (problems.length) throw new WorkbookError(problems.length > MAX_PROBLEMS ? [...problems.slice(0, MAX_PROBLEMS), `and ${problems.length - MAX_PROBLEMS} more`] : problems);
-  return { sourceVersion, base, cases, sizes };
+  return { sourceVersion, base, cases, sizes, caseSizes };
 }
 
 /**
@@ -411,32 +470,58 @@ function patchOver(newBase: Numbers, own: Numbers, pinned: readonly string[], al
  */
 export function applyModelWorkbook(source: V5Set, values: WorkbookValues, next: { version: string; approvedAt: string }): Record<string, unknown> {
   const newBase = { ...baseNumbers(source), ...values.base };
-  const presets = (source.presets ?? []).map((p): SetPreset => {
-    if (p.id === "plan") return { ...p, inputs: {} };
-    const edited = values.cases[p.id as EditableCase];
-    if (!edited) return p;
-    return { ...p, inputs: patchOver(newBase, edited, Object.keys(p.inputs), INVESTOR_V5_KEYS) };
-  });
-  const resolved = (id: string): Numbers | null => {
-    if (id === "plan") return newBase;
-    if (!values.cases[id as EditableCase]) return null;
-    return { ...newBase, ...(presets.find((p) => p.id === id)?.inputs as Numbers) };
-  };
-  const scenarios = source.scenarios?.map((s) => {
-    const caseValues = resolved(s.id);
-    if (!caseValues) return s;
-    const inputs: Numbers = {};
-    for (const k of Object.keys(s.inputs) as InvestorV5Key[]) inputs[k] = caseValues[k] ?? newBase[k];
-    // A scenario-axis key the case now changes is added, so the scenario bar matches the case.
-    if (s.id !== "plan") for (const k of keysOfAxis("scenario")) if (caseValues[k] !== undefined && caseValues[k] !== newBase[k]) inputs[k] = caseValues[k];
-    return { ...s, inputs };
-  });
-  const old = source.firmSizes ?? source.inputs.firmSizes ?? {};
+  const old = setSizes(source);
   const firmSizes: FirmSizeTerms = {};
   for (const size of SIZES) {
     const patch = patchOver(newBase, values.sizes[size], Object.keys(old[size] ?? {}), SIZE_KEYS);
     if (Object.keys(patch).length) firmSizes[size] = patch;
   }
+  const presets = (source.presets ?? []).map((p): SetPreset => {
+    if (p.id === "plan") return { ...p, inputs: {} };
+    const c = p.id as EditableCase;
+    const edited = values.cases[c];
+    const { firmSizes: oldTerms, ...numbers } = p.inputs;
+    const inputs: Partial<InvestorV5Inputs> = edited ? patchOver(newBase, edited, Object.keys(numbers), INVESTOR_V5_KEYS) : { ...numbers };
+    const own = values.caseSizes[c];
+    if (!own) {
+      // No firm term columns for this case (an older workbook): its terms stay as they were.
+      if (oldTerms) inputs.firmSizes = oldTerms;
+      return { ...p, inputs };
+    }
+    // The case's own terms over the new Plan Case terms; a term equal to what the case would follow anyway is dropped.
+    const caseNumbers = { ...newBase, ...inputs } as Numbers;
+    const terms: FirmSizeTerms = {};
+    let ownTerms = false;
+    for (const size of SIZES) {
+      const follows = { ...caseNumbers, ...((firmSizes[size] ?? {}) as Numbers) };
+      const patch = patchOver(follows, own[size], Object.keys(caseOwnSize(source, c, size)), SIZE_KEYS);
+      if (Object.keys(patch).length) ownTerms = true;
+      const full = { ...(firmSizes[size] ?? {}), ...patch };
+      if (Object.keys(full).length) terms[size] = full;
+    }
+    if (ownTerms) inputs.firmSizes = terms;
+    return { ...p, inputs };
+  });
+  const resolved = (id: string): Numbers | null => {
+    if (id === "plan") return newBase;
+    if (!values.cases[id as EditableCase]) return null;
+    const { firmSizes: _terms, ...numbers } = presets.find((p) => p.id === id)?.inputs ?? {};
+    void _terms;
+    return { ...newBase, ...(numbers as Numbers) };
+  };
+  const caseTerms = (id: string) => presets.find((p) => p.id === id)?.inputs.firmSizes;
+  const scenarios = source.scenarios?.map((s) => {
+    const caseValues = resolved(s.id);
+    if (!caseValues) return s;
+    const inputs: Partial<InvestorV5Inputs> = {};
+    for (const k of Object.keys(s.inputs) as InvestorV5Key[]) if (k !== ("firmSizes" as string)) inputs[k] = caseValues[k] ?? newBase[k];
+    // A scenario-axis key the case now changes is added, so the scenario bar matches the case.
+    if (s.id !== "plan") for (const k of keysOfAxis("scenario")) if (caseValues[k] !== undefined && caseValues[k] !== newBase[k]) inputs[k] = caseValues[k];
+    // The case's own firm terms ride on its scenario too, so the scenario bar and the Builder apply them.
+    const terms = s.id === "plan" ? undefined : caseTerms(s.id);
+    if (terms) inputs.firmSizes = terms;
+    return { ...s, inputs };
+  });
   const { firmSizes: _carried, ...rest } = source;
   void _carried;
   return {
@@ -473,8 +558,11 @@ export function modelChanges(before: V5Set, after: V5Set): ModelChange[] {
     if (!presetOf(before, c) || !presetOf(after, c)) continue;
     push(CASE_LABEL[c], caseInputs(before, c) as Numbers, caseInputs(after, c) as Numbers, keys);
   }
-  const sizeValues = (set: V5Set, size: Size): Numbers => ({ ...baseNumbers(set), ...((set.firmSizes ?? set.inputs.firmSizes)?.[size] ?? {}) });
-  for (const size of SIZES) push(size === "small" ? "Small firms" : "Large firms", sizeValues(before, size), sizeValues(after, size), SIZE_KEYS);
+  for (const size of SIZES) push(`${SIZE_NAME[size]} firms`, sizeValues(before, "plan", size), sizeValues(after, "plan", size), SIZE_KEYS);
+  for (const c of EDITABLE_CASES) {
+    if (!presetOf(before, c) || !presetOf(after, c)) continue;
+    for (const size of SIZES) push(`${SIZE_NAME[size]} firms, ${CASE_LABEL[c]}`, sizeValues(before, c, size), sizeValues(after, c, size), SIZE_KEYS);
+  }
   return out;
 }
 
