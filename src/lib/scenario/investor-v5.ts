@@ -1791,6 +1791,13 @@ export function calculate(input: InvestorV5Inputs) {
         central: net.rows.map((r) => r.central),
         centralSupported: net.rows.map((r) => centralSupported(a, r.month, r.live)),
         centralFteCost: a.centralFteCost,
+        // Phase B gaps: launch cost, cash, funding, the minimum cash balance, opening cash and the annual acquisition spend.
+        launchExpense: net.rows.map((r) => r.launchExpense),
+        cash: net.rows.map((r) => r.cash),
+        financing: net.rows.map((r) => r.financing),
+        minimumLiquidity: net.funding.minimumLiquidity,
+        openingCash: a.openingCash,
+        acquisitionSpend: a.acquisitionSpend,
       },
       metricsBasis!.standalone,
     ),

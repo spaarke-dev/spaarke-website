@@ -69,6 +69,25 @@
  *   (central cost over the loaded cost per central FTE); with capacity steps,
  *   utilization is live firms over the firms the central capacity supports.
  * - A staffing input left at 0 is not entered, and its figures are null.
+ * Phase B gaps (release 05.13, additive, no new inputs):
+ * - Member counts (R06) add firms onboarding, fully active and going live,
+ *   and exits split by exit and non-renewal.
+ * - Acquisition and activation cost (U02): the year's allocated acquisition
+ *   spend per firm signed (it sits in central cost), and launch cost per firm
+ *   going live.
+ * - Each size's firm by contract year (U03): contracted fee, recognized
+ *   revenue, delivery cost and gross profit, ramp included.
+ * - Recurring service gross margin (F02): all modeled revenue is recurring and
+ *   launch cost sits below gross profit, so it is the gross margin; the view
+ *   also shows the margin after launch cost. FCF (F04) is operating cash flow.
+ * - Cash thresholds (C02): first months below zero and below the minimum cash
+ *   balance, months below each, and runway at year end. Break-even (C06): the
+ *   first and the sustained positive EBITDA month beside the sustained
+ *   positive cash flow month.
+ * - Deployment (C07): the uses of cash up to the deepest cumulative operating
+ *   cash need (central cost, launch cost, working capital, less member
+ *   contribution), which add to the capital consumed, against opening cash
+ *   and funding received.
  * Pure; no figures. Amounts in USD thousands; index 0 of every series is month 1.
  */
 import type { FirmSize } from "./commercial/types";
@@ -288,6 +307,39 @@ export type MetricsYear = {
   membersPerCentralFte: number | null;
   centralSupported: number | null;
   centralUtilization: number | null;
+  // Phase B gaps
+  onboardingFirms: number;
+  fullyActiveFirms: number;
+  wentLive: number;
+  exited: number;
+  notRenewed: number;
+  acquisitionSpend: number;
+  acquisitionPerSigned: number | null;
+  launchCost: number;
+  launchCostPerLive: number | null;
+  delivery: number;
+  grossMargin: number | null;
+  marginAfterLaunch: number | null;
+  cumulativeFreeCashFlow: number;
+  cashEnd: number | null;
+  lowestCash: number | null;
+  monthsBelowZero: number | null;
+  monthsBelowMinimum: number | null;
+  /** Year-end cash over the year's average monthly operating cash used; null when cash flow was not negative. */
+  runwayMonths: number | null;
+};
+
+/** Phase B gaps: plan-wide cash and break-even milestones, and where the capital went. */
+export type CapitalMilestones = {
+  lowestCashMonth: number | null;
+  lowestCash: number | null;
+  firstBelowZeroMonth: number | null;
+  firstBelowMinimumMonth: number | null;
+  firstPositiveEbitdaMonth: number | null;
+  sustainedEbitdaMonth: number | null;
+  sustainedCashFlowMonth: number | null;
+  /** The uses of cash up to the deepest cumulative operating cash need, and that need. */
+  deployment: { month: number | null; central: number; launch: number; workingCapital: number; contribution: number; capitalConsumed: number; openingCash: number; funding: number; shortfall: number };
 };
 
 /** The network's monthly P&L and cash lines the year metrics read beside the cohorts. */
@@ -301,6 +353,13 @@ export type NetworkSeries = {
   central?: readonly number[];
   centralSupported?: readonly (number | null)[];
   centralFteCost?: number;
+  /** Phase B gaps: launch cost, cash at month end, funding received, the minimum cash balance, opening cash and annual acquisition spend. */
+  launchExpense?: readonly number[];
+  cash?: readonly number[];
+  financing?: readonly number[];
+  minimumLiquidity?: number;
+  openingCash?: number;
+  acquisitionSpend?: number;
 };
 
 export type SizeEconomics = MemberEconomics & {
@@ -316,6 +375,8 @@ export type SizeEconomics = MemberEconomics & {
   fiveYear: { revenue: number; delivery: number; contribution: number; investment: number; net: number };
   /** Release 05.12: average delivery FTEs, the firm's own FTEs at the same scope, and FTEs avoided, by contract year 1 to 5; null when not entered or not live. */
   ftes: { byContractYear: (number | null)[]; baseline: (number | null)[]; avoided: (number | null)[] };
+  /** Phase B gaps: contract years 1 to 5 from go-live; null where the firm is not live. */
+  byContractYear: { months: number; contractedFee: number | null; revenue: number | null; delivery: number | null; gross: number | null; margin: number | null }[];
 };
 
 export type MarginByContractYear = {
@@ -330,6 +391,7 @@ export type InvestorMetrics = {
   marginByContractYear: MarginByContractYear;
   /** CRR, ARR and the two parts of the gap at each month end. */
   months: { month: number; crr: number; arr: number; signedNotLive: number; notYetActivated: number }[];
+  capital: CapitalMilestones;
 };
 
 const growth = (x: number, prior: number): number | null => (prior > 0 ? (x / prior - 1) * 100 : null);
@@ -374,8 +436,15 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const e = memberEconomics(s);
     const age = (m: number | null) => (m === null ? null : m - s.signMonth + 1);
     const ftes = standaloneFtes(s);
+    const byContractYear = [0, 1, 2, 3, 4].map((cy) => {
+      const idx = s.contractYear.flatMap((y, i) => (y === cy ? [i] : []));
+      if (!idx.length) return { months: 0, contractedFee: null, revenue: null, delivery: null, gross: null, margin: null };
+      const revenue = sum(idx.map((i) => s.revenue[i]));
+      const delivery = sum(idx.map((i) => s.delivery[i]));
+      return { months: idx.length, contractedFee: s.crr[idx[0]], revenue, delivery, gross: revenue - delivery, margin: marginOf(revenue, delivery) };
+    });
     const fiveYear = { revenue: sum(s.revenue), delivery: sum(s.delivery), contribution: sum(e.contribution), investment: e.launchCost + e.workingCapital, net: e.cumulative[e.cumulative.length - 1] ?? 0 };
-    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth), fiveYear, ftes };
+    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth), fiveYear, ftes, byContractYear };
   }
 
   // Release 05.12: FTEs by month. Delivery is null in a month when a firm with personnel cost has no cost per FTE entered.
@@ -503,6 +572,15 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const deliveryFtesEnd = deliveryFteMonths[at];
     const centralFtesEnd = centralFteMonths[at];
     const supported = network.centralSupported?.[at] ?? null;
+
+    // Phase B gaps.
+    const stoppedIn = (r: "exit" | "nonRenewal") => cohorts.filter((c) => c.durability?.stopReason === r && c.durability.stopMonth !== null && inYear(c.durability.stopMonth)).length;
+    const wentLive = cohorts.filter((c) => inYear(c.goLiveMonth)).length;
+    const launchCost = network.launchExpense ? inYearSum(network.launchExpense) : sum(cohorts.map((c) => inYearSum(c.launchCost)));
+    const acquisitionSpend = network.acquisitionSpend ?? 0;
+    const delivery = sum(cohorts.map((c) => inYearSum(c.delivery)));
+    const cashYear = network.cash ? network.cash.slice(12 * y, 12 * y + 12) : null;
+    const minimum = network.minimumLiquidity ?? 0;
     years.push({
       year: y + 1,
       crr: end.crr,
@@ -584,6 +662,24 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       membersPerCentralFte: per(liveFirms, centralFtesEnd),
       centralSupported: supported,
       centralUtilization: supported !== null && supported > 0 ? (liveFirms / supported) * 100 : null,
+      onboardingFirms: cohorts.filter((c) => onboarding(c, at)).length,
+      fullyActiveFirms: cohorts.filter((c) => c.contractYear[at] >= 0 && (c.staffing ? c.staffing.activation[at] >= 1 - 1e-9 : c.arr[at] >= c.crr[at] - 1e-9)).length,
+      wentLive,
+      exited: stoppedIn("exit"),
+      notRenewed: stoppedIn("nonRenewal"),
+      acquisitionSpend,
+      acquisitionPerSigned: signedNow.length ? acquisitionSpend / signedNow.length : null,
+      launchCost,
+      launchCostPerLive: wentLive ? launchCost / wentLive : null,
+      delivery,
+      grossMargin: marginOf(rev, delivery),
+      marginAfterLaunch: rev > 0 ? ((rev - delivery - launchCost) / rev) * 100 : null,
+      cumulativeFreeCashFlow: sum(network.freeCashFlow.slice(0, 12 * y + 12)),
+      cashEnd: cashYear ? cashYear[11] : null,
+      lowestCash: cashYear ? Math.min(...cashYear) : null,
+      monthsBelowZero: cashYear ? cashYear.filter((c) => c < 0).length : null,
+      monthsBelowMinimum: cashYear ? cashYear.filter((c) => c < minimum).length : null,
+      runwayMonths: cashYear && ocf < 0 ? Math.max(0, cashYear[11]) / (-ocf / 12) : null,
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {
@@ -604,5 +700,47 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     return { contractYear: cy + 1, revenue: r, delivery: d, margin: r.map((x, i) => marginOf(x, d[i])), total: { revenue: sum(r), delivery: sum(d), margin: marginOf(sum(r), sum(d)) } };
   });
 
-  return { years, cagr: { crr: cagr((y) => y.crr), arr: cagr((y) => y.arr), revenue: cagr((y) => y.revenue) }, bySize, marginByContractYear: { rows }, months };
+  // Phase B gaps: plan-wide milestones and deployment up to the deepest cumulative operating cash need.
+  const firstMonth = (xs: readonly number[] | undefined, f: (x: number) => boolean) => {
+    if (!xs) return null;
+    const i = xs.findIndex(f);
+    return i < 0 ? null : i + 1;
+  };
+  const sustained = (xs: readonly number[]) => {
+    let from: number | null = null;
+    for (let i = xs.length - 1; i >= 0; i--) {
+      if (xs[i] < 0) break;
+      from = i + 1;
+    }
+    return xs.some((x) => x > 0) ? from : null;
+  };
+  let lowestCashMonth: number | null = null;
+  for (let i = 0; i < (network.cash?.length ?? 0); i++) if (lowestCashMonth === null || network.cash![i] < network.cash![lowestCashMonth - 1]) lowestCashMonth = i + 1;
+  const deepestNeed = consumedBy[n - 1] ?? 0;
+  const deepMonth = deepestNeed > 0 ? consumedBy.indexOf(deepestNeed) + 1 : null;
+  const upTo = (xs: readonly number[]) => (deepMonth === null ? 0 : sum(xs.slice(0, deepMonth)));
+  const funding = network.financing ? sum(network.financing) : 0;
+  const openingCash = network.openingCash ?? 0;
+  const capital: CapitalMilestones = {
+    lowestCashMonth,
+    lowestCash: lowestCashMonth === null ? null : network.cash![lowestCashMonth - 1],
+    firstBelowZeroMonth: firstMonth(network.cash, (c) => c < 0),
+    firstBelowMinimumMonth: firstMonth(network.cash, (c) => c < (network.minimumLiquidity ?? 0)),
+    firstPositiveEbitdaMonth: firstMonth(network.ebitda, (x) => x > 0),
+    sustainedEbitdaMonth: sustained(network.ebitda),
+    sustainedCashFlowMonth: sustained(operatingCashFlow),
+    deployment: {
+      month: deepMonth,
+      central: network.central ? upTo(network.central) : 0,
+      launch: sum(cohorts.map((c) => upTo(c.launchCost))),
+      workingCapital: sum(cohorts.map((c) => upTo(c.workingCapital))),
+      contribution: sum(cohorts.map((c) => upTo(c.collected) - upTo(c.delivery))),
+      capitalConsumed: deepestNeed,
+      openingCash,
+      funding,
+      shortfall: Math.max(0, -Math.min(0, ...(network.cash ?? [0]))),
+    },
+  };
+
+  return { years, cagr: { crr: cagr((y) => y.crr), arr: cagr((y) => y.arr), revenue: cagr((y) => y.revenue) }, bySize, marginByContractYear: { rows }, months, capital };
 }
