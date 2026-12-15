@@ -5,13 +5,24 @@ import { isDiligenceOpen } from "@/lib/engagement/authorize";
 import { Badge } from "@/components/admin/Badge";
 import { EngagementActions } from "@/components/admin/EngagementActions";
 import { formatDay } from "@/components/admin/format";
+import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
+import { FEATURE_LABELS, WORKSPACE_FEATURES, type FeatureSetting, type WorkspaceFeature } from "@/lib/engagement/features";
 
 /**
  * The engagements of a raise (Engagement Method FR-25, FR-26): the people at
  * one firm together, with diligence and Ralph's disposition. Diligence opens
  * only here, by Spaarke, never by a stage or a fit score.
  */
-export async function EngagementsSection({ slug, names }: { slug: string; names: Map<string, string> }) {
+export async function EngagementsSection({
+  slug,
+  names,
+  campaign,
+}: {
+  slug: string;
+  names: Map<string, string>;
+  /** The campaign's workspace features, which an engagement follows unless it overrides them. */
+  campaign: Record<WorkspaceFeature, FeatureSetting>;
+}) {
   const [engagements, members] = await Promise.all([listEngagements(slug), listMembers(slug)]);
   if (!engagements.length) return null;
   const people = new Map<string, string[]>();
@@ -44,6 +55,11 @@ export async function EngagementsSection({ slug, names }: { slug: string; names:
                   {e.disposition ? (
                     <Badge tone={isInformational(e) ? "amber" : "neutral"}>{DISPOSITION_LABELS[e.disposition.state]}</Badge>
                   ) : null}
+                  {WORKSPACE_FEATURES.filter((f) => e.features?.[f]).map((f) => (
+                    <Badge key={f} tone="neutral">
+                      {FEATURE_LABELS[f]} {e.features?.[f] === "show" ? "shown" : "hidden"}
+                    </Badge>
+                  ))}
                 </div>
                 <div className="text-xs text-fg-mid">
                   {ids.length
@@ -69,6 +85,12 @@ export async function EngagementsSection({ slug, names }: { slug: string; names:
                     {e.disposition.nextAction ? ` · Next: ${e.disposition.nextAction}` : ""}
                   </div>
                 ) : null}
+                <details className="pt-1">
+                  <summary className="cursor-pointer text-xs text-fg-mid hover:text-fg">Workspace features</summary>
+                  <div className="pt-2">
+                    <WorkspaceFeatures level="engagement" slug={slug} id={e.id} name={e.name} settings={e.features} campaign={campaign} />
+                  </div>
+                </details>
               </div>
               <EngagementActions
                 slug={slug}

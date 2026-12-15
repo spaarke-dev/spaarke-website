@@ -121,6 +121,11 @@ export type InvestorLabProps = EditionProps & {
   /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
   startGuided?: boolean;
   /**
+   * Whether the Scenario Builder (the v4 Wizard) is offered at all: false when
+   * an admin hides it for the campaign or the engagement (features.ts). Default true.
+   */
+  builder?: boolean;
+  /**
    * The host's scenario menus (Presets, Save). When given, the lab's actions
    * move into one row above the model menu, in Ralph's order (2026-12-13):
    * Wizard, Presets, Reset, each the same width, with Save at the far right.
@@ -203,6 +208,7 @@ export function InvestorLab(props: InvestorLabProps) {
   initialPreset,
   reference,
   startGuided = false,
+  builder: builderShown = true,
   menus,
   rowEnd,
   rowStart,
@@ -217,6 +223,8 @@ export function InvestorLab(props: InvestorLabProps) {
   scenarioLabel,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
+  // The Builder (or the v4 Wizard) when this edition has one and the workspace shows it.
+  const walkthrough = ed.walkthrough && builderShown;
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
   const a = props.value as unknown as Values;
   const baseline = props.baseline as unknown as Values;
@@ -224,7 +232,7 @@ export function InvestorLab(props: InvestorLabProps) {
   const onShareRequest = props.onShareRequest as ((s: Snapshot<Values>) => void) | undefined;
   const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
   const isInteger = (key: string) => ed.integer.includes(key);
-  const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
+  const [guided, setGuided] = useState(startGuided && !readOnly && walkthrough);
   // The toolbar is held at the top while the reports scroll; the report's title row rests under it,
   // so the toolbar's height is kept in --lab-bar-h on its zone (Ralph's UAT, 2026-12-13).
   const bar = useRef<HTMLDivElement>(null);
@@ -251,8 +259,8 @@ export function InvestorLab(props: InvestorLabProps) {
   }, [v5, axes, guided]);
   // A Builder draft saved for this program (a reload while building) reopens the Builder.
   useEffect(() => {
-    if (v5 && !readOnly && builderProgram && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
-  }, [v5, readOnly, builderProgram]);
+    if (v5 && !readOnly && walkthrough && builderProgram && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
+  }, [v5, readOnly, walkthrough, builderProgram]);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
     setGuided(false);
@@ -390,7 +398,7 @@ export function InvestorLab(props: InvestorLabProps) {
           }
           className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
-          {ed.walkthrough && (
+          {walkthrough && (
             <button
               type="button"
               title="Build a scenario step by step, with each assumption explained"
@@ -425,7 +433,7 @@ export function InvestorLab(props: InvestorLabProps) {
               <StatusInfo status={status} />
             ) : (
             <>
-              {!readOnly && ed.walkthrough && (
+              {!readOnly && walkthrough && (
                 <button
                   type="button"
                   title="Build a scenario step by step, with each assumption explained"

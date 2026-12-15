@@ -130,6 +130,7 @@ export function InvestorLabWorkspace({
   presets,
   reference,
   startGuided,
+  builder = true,
   held,
   heldMissing,
   engagementName,
@@ -151,6 +152,8 @@ export function InvestorLabWorkspace({
   reference?: InvestorReference;
   /** Open the guided walkthrough on load (from Overview's link). */
   startGuided?: boolean;
+  /** Whether the Scenario Builder is offered (features.ts). Default true. */
+  builder?: boolean;
   /** A change the assistant modeled (FR-40): applied over the working copy, unsaved until kept. */
   held?: Values;
   /** The link named a change that has expired or is not theirs. */
@@ -606,6 +609,7 @@ export function InvestorLabWorkspace({
         presetPills={false}
         reference={reference}
         startGuided={startGuided}
+        builder={builder}
         // The Wizard starts from the scenario bar and, on Use, sets it to the Wizard's selections (task 042).
         // Investors never see the investment case there until R6 is released (decision M10).
         axes={

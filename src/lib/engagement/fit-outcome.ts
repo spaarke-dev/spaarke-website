@@ -54,7 +54,7 @@ function lines(a: FitAnswers): { align: string[]; explore: string[] } {
 }
 
 /** The outcome for a scored questionnaire. */
-export function fitOutcome(answers: FitAnswers, band: BandId): FitOutcome {
+export function fitOutcome(answers: FitAnswers, band: BandId, lab = true): FitOutcome {
   const tier = TIER[band];
   const { align, explore } = lines(answers);
   const talk = { label: "Let's have a conversation", href: "/investor/meet" };
@@ -84,11 +84,14 @@ export function fitOutcome(answers: FitAnswers, band: BandId): FitOutcome {
       alignTitle: "Areas of mutual interest",
       align,
       explore: explore.length ? explore : ["Investment stage and timing"],
-      suggestion: {
-        title: "Suggested exploration",
-        text: "The Firm-MSO Economics and Five-Year Network models illustrate how Spaarke intends to translate technology-driven productivity into enterprise value.",
-        link: { label: "Explore Scenario Lab", href: "/investor/lab" },
-      },
+      // The lab suggestion only when the workspace has the lab (features.ts).
+      suggestion: lab
+        ? {
+            title: "Suggested exploration",
+            text: "The Firm-MSO Economics and Five-Year Network models illustrate how Spaarke intends to translate technology-driven productivity into enterprise value.",
+            link: { label: "Explore Scenario Lab", href: "/investor/lab" },
+          }
+        : undefined,
       primary: talk,
       footnote: "A conversation is always welcome.",
     };

@@ -7,6 +7,7 @@ import { sha256 } from "@/lib/market/keys";
 import type { InvestorConnector } from "./http";
 import { checkKeyToolCall } from "./limits";
 import { servedInvestorLab } from "@/lib/scenario/served";
+import { participantFeatures } from "@/lib/engagement/features";
 import { ownerOf } from "@/lib/scenario/route-context";
 import { participantScenarioRunner } from "@/lib/scenario/what-if-server";
 import type { InvestorMaterialTexts } from "./tools";
@@ -59,7 +60,8 @@ export async function investorConnectorFor(key: string, base: string): Promise<I
   let material: InvestorMaterialTexts | null = null;
   let pending: Promise<unknown> | null = null;
   // The scenario tools only when the program has a published investor set; the runner loads on first use.
-  const lab = await servedInvestorLab(access.campaign).catch(() => null);
+  // Not when an admin hid the lab for the campaign or the engagement (features.ts).
+  const lab = participantFeatures(actor).lab ? await servedInvestorLab(access.campaign).catch(() => null) : null;
   let runner: Awaited<ReturnType<typeof participantScenarioRunner>> | undefined;
   return {
     pageUrl: `${base}/investor`,
