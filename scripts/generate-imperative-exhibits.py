@@ -584,6 +584,58 @@ def _():
             body, 1200, 600)
 
 
+# ================================================================== Beyond cost savings (companion)
+S6 = "beyond-cost-savings"
+
+
+@exhibit(S6, 2)
+def _():
+    base, saving, new_cap = 1000, 200, 100
+    existing = base - saving
+    total = existing + new_cap
+    ax = Axes(200, 110, 1100, 470, 0, 1100, 0, 1100)
+    body = ax.ygrid(range(0, 1001, 250), lambda t: f"${t:,}K", "Annual fee")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    step = (ax.x1 - ax.x0) / 4
+    bw = 150
+    bars = [(["Today's fee for", "the portfolio"], 0, base, SLATE, f"${base:,}K"),
+            (["Lower price for", "the same work"], existing, base, NAVY, f"-${saving}K"),
+            (["New capabilities,", "priced separately"], existing, existing + new_cap, BLUE, f"+${new_cap}K"),
+            (["New total fee"], 0, total, SLATE, f"${total:,}K")]
+    for i, (lab, lo, hi, col, val) in enumerate(bars):
+        cx = ax.x0 + step * (i + 0.5)
+        body += rect(cx - bw / 2, ax.Y(hi), bw, ax.Y(lo) - ax.Y(hi), col, 4)
+        body += text(cx, ax.Y(hi) - 12, val, 19, NAVY, "middle", 600)
+        body += lines(cx, ax.y1 + 30, lab, 17, NAVY, "middle", 400, 22)
+        if i < 3:
+            yv = ax.Y(hi if i != 1 else lo)
+            body += line(cx + bw / 2, yv, cx + step - bw / 2, yv, GRID, 2)
+    body += note(f"Hypothetical. Existing scope priced {saving / base:.0%} lower; new capabilities priced at "
+                 f"{new_cap / base:.0%} of today's fee. The client pays {1 - total / base:.0%} less in total and "
+                 "receives more.", h=600)
+    return ("A lower price for today's work and a separate price for new capabilities can reduce the total fee",
+            f"A bridge of four bars. Today's fee for the portfolio is ${base:,},000. A lower price for the same work "
+            f"removes ${saving},000, leaving ${existing},000. New capabilities, priced separately, add ${new_cap},000. "
+            f"The new total fee is ${total},000, {1 - total / base:.0%} below today's.",
+            body, 1200, 600)
+
+
+@exhibit(S6, 3)
+def _():
+    body = flow([("Access", ["Technology, data,", "engineering and", "governed AI"]),
+                 (["Better", "operations"], ["Throughput, quality", "and responsiveness"]),
+                 (["Economic", "benefit"], ["Expenditure removed", "or capacity put", "to paid use"]),
+                 (["Competitive", "position"], ["New services and", "stronger client", "relationships"])],
+                y=60, h=250, focus=3)
+    body += lines(600, 360, ["Illustrative pattern of realization rather than a timetable. Each stage depends on how "
+                             "the organization uses the capability."], 17, MUTED, "middle")
+    return ("Access to capability comes first, and economic and competitive benefits follow from how it is used",
+            "Four boxes joined by arrows. Access: technology, data, engineering and governed AI. Better operations: "
+            "throughput, quality and responsiveness. Economic benefit: expenditure removed or capacity put to paid "
+            "use. Competitive position, highlighted: new services and stronger client relationships.",
+            body, 1200, 400)
+
+
 # ================================================================== IP companion
 S5 = "the-imperative-to-transform-ip-law"
 
