@@ -273,10 +273,21 @@ export const ONBOARD_KEYS = { small: "onboardSmall", medium: "onboardMedium", la
 export const RAMP_KEYS = { small: "rampSmall", medium: "rampMedium", large: "rampLarge" } as const satisfies Record<string, V50505Key>;
 export const QUARTER_KEYS = ["signQ1", "signQ2", "signQ3", "signQ4"] as const satisfies readonly V50505Key[];
 
+/**
+ * Keys new in engine release 05.06 (owner-approved, 2026-12-14): each
+ * Firm-MSO's one-time launch (implementation) cost as a percent of its firm's
+ * comparable operating spend today, by firm size. It is added to the flat
+ * `launchExpense` per launch. Each defaults to 0, which reproduces 05.05.
+ */
+export const V5_0506_KEYS = ["launchShareSmall", "launchShareMedium", "launchShareLarge"] as const;
+export type V50506Key = (typeof V5_0506_KEYS)[number];
+export const V5_0506_DEFAULTS: Readonly<Record<V50506Key, number>> = { launchShareSmall: 0, launchShareMedium: 0, launchShareLarge: 0 };
+export const LAUNCH_SHARE_KEYS = { small: "launchShareSmall", medium: "launchShareMedium", large: "launchShareLarge" } as const satisfies Record<string, V50506Key>;
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS] as const;
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 

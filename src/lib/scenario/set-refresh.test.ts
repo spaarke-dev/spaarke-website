@@ -5,9 +5,9 @@ import { needsSetFirmTerms, withSetFirmTerms } from "./set-refresh";
 const SMALL = { firmRevenue: 10, comparableBaseline: 2 };
 const NEW_SMALL = { firmRevenue: 20, comparableBaseline: 4 };
 
-test("a copy saved under an earlier set takes the set's firm terms and keeps the investor's other choices", () => {
-  const saved = { firmRevenue: 100, comparableBaseline: 25, costPersonnel: 18, partners: 5, signSmall1: 9, priceAdjustment: 7, seedAmount: 3, firmSizes: { small: SMALL } };
-  const baseline = { firmRevenue: 200, comparableBaseline: 40, costPersonnel: 30, partners: 8, signSmall1: 2, priceAdjustment: 10, seedAmount: 1, firmSizes: { small: NEW_SMALL } };
+test("a copy saved under an earlier set takes the set's firm terms, pricing and launch costs and keeps the investor's other choices", () => {
+  const saved = { firmRevenue: 100, comparableBaseline: 25, costPersonnel: 18, partners: 5, signSmall1: 9, priceAdjustment: 7, targetVcp: 0, launchShareSmall: 0, seedAmount: 3, firmSizes: { small: SMALL } };
+  const baseline = { firmRevenue: 200, comparableBaseline: 40, costPersonnel: 30, partners: 8, signSmall1: 2, priceAdjustment: -10, targetVcp: -10, launchShareSmall: 6, seedAmount: 1, firmSizes: { small: NEW_SMALL } };
   const out = withSetFirmTerms(saved, baseline);
   // Firm profile: from the set.
   assert.equal(out.firmRevenue, 200);
@@ -15,9 +15,12 @@ test("a copy saved under an earlier set takes the set's firm terms and keeps the
   assert.equal(out.costPersonnel, 30);
   assert.equal(out.partners, 8);
   assert.deepEqual(out.firmSizes, { small: NEW_SMALL });
-  // Launch plan, pricing and funding: the investor's.
+  // Pricing and launch cost: from the set.
+  assert.equal(out.priceAdjustment, -10);
+  assert.equal(out.targetVcp, -10);
+  assert.equal(out.launchShareSmall, 6);
+  // Launch plan and funding: the investor's.
   assert.equal(out.signSmall1, 9);
-  assert.equal(out.priceAdjustment, 7);
   assert.equal(out.seedAmount, 3);
 });
 

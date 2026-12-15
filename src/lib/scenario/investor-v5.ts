@@ -34,6 +34,9 @@ import {
   V5_0504_KEYS,
   V5_0505_DEFAULTS,
   V5_0505_KEYS,
+  V5_0506_DEFAULTS,
+  V5_0506_KEYS,
+  LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
   ONBOARD_KEYS,
   QUARTER_KEYS,
@@ -78,6 +81,8 @@ export {
   V5_0504_KEYS,
   V5_0505_DEFAULTS,
   V5_0505_KEYS,
+  V5_0506_DEFAULTS,
+  V5_0506_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -192,6 +197,7 @@ function validateNumbers(a: InvestorV5Inputs): void {
   for (const key of V5_BILLING_KEYS) if (a[key] > 2) throw new Error(`${key} must be 0, 1 or 2`);
   if (LAUNCH_KEYS.some((k) => a[k] > 1000)) throw new Error("Launch count exceeds the reference model limit");
   if (a.priceAdjustment <= -100 || a.feeEscalation <= -100) throw new Error("Price adjustment and escalation must be above -100%");
+  if (V5_0506_KEYS.some((k) => a[k] > 100)) throw new Error("A launch cost share exceeds 100% of the firm's operating spend");
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
@@ -768,6 +774,14 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     };
   });
   const months = providerKernel(list, { detail: true });
+  // Release 05.06: each launch also costs a share of its firm's comparable spend today, by size, in its launch month.
+  const sizeOfCohort = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
+  const launchCostByMonth = new Array<number>(months.length + 1).fill(0);
+  schedule.forEach((m, i) => {
+    const size = sizeOfCohort[i];
+    const share = a[LAUNCH_SHARE_KEYS[size]];
+    if (share > 0 && m >= 1 && m <= months.length) launchCostByMonth[m] += (share / 100) * sizeInputs(a, size).comparableBaseline;
+  });
   const bill = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag })).months;
   const bud = central(a);
 
@@ -779,7 +793,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       (a.capacityMode === 1 && k.month > 24
         ? Math.max(bud[1].total, centralCapacity(a, k.live, bud[1].total).cost)
         : bud[Math.floor((k.month - 1) / 12)].total) / 12;
-    const launchExpense = k.launches * a.launchExpense;
+    const launchExpense = k.launches * a.launchExpense + launchCostByMonth[k.month];
     const gross = k.revenue - k.delivery;
     const ebitda = gross - centralCost - launchExpense;
     const wc = k.launches * a.otherWorkingCapital;
@@ -1161,8 +1175,15 @@ export function upgradeTo0505(inputs: unknown): unknown {
   return { ...V5_0505_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05. */
-export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)));
+/** The declared schema upgrade from release 05.05 to 05.06: a record with none of the 05.06 keys gets each at 0, which reproduces 05.05. */
+export function upgradeTo0506(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0506_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0506_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05, 05.05 to 05.06. */
+export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
