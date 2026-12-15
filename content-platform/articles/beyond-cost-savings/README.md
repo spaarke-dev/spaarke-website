@@ -14,7 +14,7 @@ provider of legal services (and a buyer of its own operations), and the
 corporate legal department as a buyer of legal services and as an internal
 function making its own case to the business.
 
-- Draft: `content/blog/2027-01-08-beyond-cost-savings.mdx`, `draft: true`.
+- Draft: `content/blog/2026-12-21-beyond-cost-savings.mdx`, `draft: true`.
   The date is a placeholder after the series' last article (2027-01-01).
 - Exhibits 2 and 3: `scripts/generate-imperative-exhibits.py` (slug
   `beyond-cost-savings`). Exhibit 1 is a markdown table in the MDX.
