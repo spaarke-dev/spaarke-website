@@ -2,6 +2,8 @@
  * Investor metrics tables (engine 05.10, financial spec Phase B): the
  * contracted revenue bridge and margin by contract year (R4), member
  * investment and payback by firm size (R2) and capital efficiency (R5).
+ * Phase B leftovers: Rule of 40 and incremental margins and contract value
+ * across firms (R4), and five-year contribution per firm (R2).
  * Selections of `metrics`; the engine defines every figure.
  */
 import type { FirmSize } from "@/lib/scenario/commercial/types";
@@ -197,6 +199,119 @@ export const capitalEfficiency: InvestorDataTable = {
     "Burn is operating cash flow when negative; funding is excluded. Capex and tax are not modeled, so operating cash flow stands in for free cash flow.",
     "Capital consumed is the deepest cumulative operating cash need up to year end, whatever the funding raised. It does not fall when cash flow turns positive.",
     "Member investment per new CRR dollar uses each firm size's total member investment from Firm-MSO Profitability, for the firms signed in the year.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeGrowthEfficiency: InvestorDataTable = {
+  tableId: "finance.growth-efficiency",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Rule of 40 and incremental margins",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    return [
+      row("Recognized revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
+      row("Free cash flow in the year", "usd", y.map((x) => x.freeCashFlow)),
+      row("Free cash flow margin", "percent", y.map((x) => or(x.fcfMargin))),
+      row("Rule of 40 (revenue growth plus free cash flow margin, in points)", "percent", y.map((x) => or(x.ruleOf40)), { emphasis: "subtotal" }),
+      row("Gross profit in the year", "usd", y.map((x) => x.grossProfit)),
+      row("EBITDA in the year", "usd", y.map((x) => x.ebitda)),
+      row("Incremental gross margin (change in gross profit over change in revenue)", "percent", y.map((x) => or(x.incrementalGrossMargin))),
+      row("Incremental EBITDA margin (change in EBITDA over change in revenue)", "percent", y.map((x) => or(x.incrementalEbitdaMargin))),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.revenueGrowth",
+      "metrics.years.freeCashFlow",
+      "metrics.years.fcfMargin",
+      "metrics.years.ruleOf40",
+      "metrics.years.grossProfit",
+      "metrics.years.ebitda",
+      "metrics.years.incrementalGrossMargin",
+      "metrics.years.incrementalEbitdaMargin",
+    ],
+    parameters: financeParameters,
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "The Rule of 40 adds the year's recognized revenue growth to its free cash flow margin. Capex and tax are not modeled, so free cash flow is operating cash flow. It is a software-company yardstick, shown for context; a services network with launch costs and a ramp reads differently.",
+    "Incremental margins compare each year with the one before. They are not meaningful in Year 1 or when revenue did not grow.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeContractValue: InvestorDataTable = {
+  tableId: "finance.contract-value",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Annual contract value (ACV) and its spread across firms",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const none = (x: number | null) => or(x, "No firms");
+    return [
+      row("Firms signed and not exited at year end", "count", y.map((x) => x.signedFirms)),
+      row("ACV per signed firm (CRR over signed firms)", "usd-k", y.map((x) => none(x.acvSigned)), { emphasis: "subtotal" }),
+      row("Live firms at year end", "count", y.map((x) => x.liveFirms)),
+      row("ACV per live firm (ARR over live firms)", "usd-k", y.map((x) => none(x.acvLive)), { emphasis: "subtotal" }),
+      row("Lowest contracted annual fee, one firm", "usd-k", y.map((x) => none(x.acvLowest))),
+      row("Median contracted annual fee, one firm", "usd-k", y.map((x) => none(x.acvMedian))),
+      row("Highest contracted annual fee, one firm", "usd-k", y.map((x) => none(x.acvHighest))),
+      ...SIZE_ORDER.flatMap((s) => [
+        row(`${SIZE_LABEL[s]}s signed and not exited`, "count", y.map((x) => x.acvBySize[s].firms)),
+        row(`ACV per ${SIZE_LABEL[s].toLowerCase()}`, "usd-k", y.map((x) => none(x.acvBySize[s].average))),
+      ]),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.signedFirms", "metrics.years.liveFirms", "metrics.years.acvSigned", "metrics.years.acvLive", "metrics.years.acvLowest", "metrics.years.acvMedian", "metrics.years.acvHighest", "metrics.years.acvBySize"],
+    parameters: [...financeParameters, ...msoParameters],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "Amounts in US dollars thousands, per firm.",
+    "ACV per signed firm divides year-end CRR by the firms signed and not exited, including firms still onboarding. ACV per live firm divides ARR, the fee at the scope activated so far, by the live firms.",
+    "Firms of one size share terms, so the spread across firms comes from the firm mix and from each firm's contract year, as fees escalate.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const msoFiveYearContribution: InvestorDataTable = {
+  tableId: "mso.five-year-contribution",
+  version: VERSION,
+  reportId: "mso-profitability",
+  title: "Five-year contribution per firm, by firm size",
+  period: "point",
+  columns: (r) => sizesOf(r).map((s) => SIZE_LABEL[s]),
+  rows: (r) => {
+    const e = sizesOf(r).map((s) => r.metrics.bySize[s]!.fiveYear);
+    return [
+      row("Recognized revenue over the five years", "usd-k", e.map((x) => x.revenue)),
+      row("Delivery cost over the five years", "usd-k", e.map((x) => x.delivery)),
+      row("Contribution (cash collected less delivery cost)", "usd-k", e.map((x) => x.contribution), { emphasis: "subtotal" }),
+      row("Launch cost and other working capital", "usd-k", e.map((x) => x.investment)),
+      row("Five-year contribution net of member investment", "usd-k", e.map((x) => x.net), { emphasis: "total" }),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.bySize.fiveYear"],
+    parameters: [...msoParameters, "launchExpense", "launchShareSmall", "launchShareMedium", "launchShareLarge", "onboardSmall", "onboardMedium", "onboardLarge", "rampSmall", "rampMedium", "rampLarge", "otherWorkingCapital", "collectionLag", "capabilityCost", "exitAfterMonths"],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    FIRM_UNITS,
+    "One firm of each size over the 60 months from signing, including onboarding and the ramp, on the same terms as Member investment and payback. A firm set to exit earlier stops contributing when it exits.",
+    "Contribution counts cash collected, so revenue billed but not yet collected at month 60 is left out. Central cost is not allocated to firms.",
+    "This is a finite five-year figure, not a lifetime value. A risk-adjusted figure would need a discount rate and scenario weights, which the model does not hold.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,

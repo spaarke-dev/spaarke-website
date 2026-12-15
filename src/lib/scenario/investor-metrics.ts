@@ -19,6 +19,21 @@
  * - Capital productivity divides by capital consumed to date (the deepest
  *   cumulative operating cash need so far), not by funds raised, because the
  *   raise is an input or is sized to the need.
+ * Release 05.10 follow-up (financial spec Phase B leftovers), additive again:
+ * - Rule of 40 (F05) is revenue growth plus free cash flow margin in the same
+ *   year. Capex is not modeled, so free cash flow is operating cash flow.
+ * - Incremental gross and EBITDA margin (L07) are the change in gross profit or
+ *   EBITDA over the change in recognized revenue on the prior year; not
+ *   meaningful when revenue did not grow.
+ * - ACV (R07) is CRR per signed firm not exited and ARR per live firm, at year
+ *   end. Firms of one size share terms, so the distribution across firms comes
+ *   from the size mix and each firm's contract age (escalation): reported as
+ *   the lowest, median and highest firm and the average by size.
+ * - Five-year contribution per firm (U07) is each size's standalone firm over
+ *   the 60 months from signing: collections less delivery cost, then net of
+ *   the launch cost and working capital. Central cost is not allocated. The
+ *   risk-adjusted (discounted, scenario-weighted) form needs a discount rate
+ *   and scenario weights the model does not hold, so it is not built.
  * Pure; no figures. Amounts in USD thousands; index 0 of every series is month 1.
  */
 import type { FirmSize } from "./commercial/types";
@@ -125,6 +140,36 @@ export type MetricsYear = {
   /** Member investment of the firms signed in the year, each at its size's standalone TMI. */
   memberInvestment: number;
   tmiPerNewCrr: number | null;
+  /** Gross profit, EBITDA and free cash flow in the year (FCF equals operating cash flow: no capex). */
+  grossProfit: number;
+  ebitda: number;
+  freeCashFlow: number;
+  fcfMargin: number | null;
+  /** Revenue growth plus FCF margin, in points; null in Year 1 or without revenue. */
+  ruleOf40: number | null;
+  /** Change in gross profit (or EBITDA) over the change in revenue on the prior year, percent; null when revenue did not grow. */
+  incrementalGrossMargin: number | null;
+  incrementalEbitdaMargin: number | null;
+  /** Firms signed and not exited (CRR above zero) and live firms (ARR basis) at year end. */
+  signedFirms: number;
+  liveFirms: number;
+  /** ACV: CRR per signed firm and ARR per live firm, at year end. */
+  acvSigned: number | null;
+  acvLive: number | null;
+  /** The distribution of contracted annual fee (CRR) across the signed firms at year end. */
+  acvLowest: number | null;
+  acvMedian: number | null;
+  acvHighest: number | null;
+  acvBySize: Record<FirmSize, { firms: number; average: number | null }>;
+};
+
+/** The network's monthly P&L and cash lines the year metrics read beside the cohorts. */
+export type NetworkSeries = {
+  revenue: readonly number[];
+  gross: readonly number[];
+  ebitda: readonly number[];
+  operatingCashFlow: readonly number[];
+  freeCashFlow: readonly number[];
 };
 
 export type SizeEconomics = MemberEconomics & {
@@ -136,6 +181,8 @@ export type SizeEconomics = MemberEconomics & {
   /** Payback and positive contribution counted from signing (the signing month is month 1). */
   paybackAge: number | null;
   positiveContributionAge: number | null;
+  /** Over the 60 months from signing: revenue, delivery cost, cash collected less delivery cost, and that less the launch cost and working capital. */
+  fiveYear: { revenue: number; delivery: number; contribution: number; investment: number; net: number };
 };
 
 export type MarginByContractYear = {
@@ -155,18 +202,26 @@ export type InvestorMetrics = {
 const growth = (x: number, prior: number): number | null => (prior > 0 ? (x / prior - 1) * 100 : null);
 const ratio = (n: number, d: number): number | null => (d > 0 ? n / d : null);
 const marginOf = (revenue: number, delivery: number): number | null => (revenue > 0 ? ((revenue - delivery) / revenue) * 100 : null);
+const median = (xs: number[]): number | null => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const h = Math.floor(s.length / 2);
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+};
 
 /**
- * The network metrics from the cohorts' series, the network's operating cash
- * flow by month and each size's standalone firm (signed in month 1).
+ * The network metrics from the cohorts' series, the network's monthly P&L and
+ * cash lines and each size's standalone firm (signed in month 1).
  */
-export function investorMetrics(cohorts: readonly MemberSeries[], operatingCashFlow: readonly number[], revenue: readonly number[], standalone: Partial<Record<FirmSize, MemberSeries>>): InvestorMetrics {
+export function investorMetrics(cohorts: readonly MemberSeries[], network: NetworkSeries, standalone: Partial<Record<FirmSize, MemberSeries>>): InvestorMetrics {
+  const { operatingCashFlow, revenue } = network;
   const n = operatingCashFlow.length;
   const bySize: InvestorMetrics["bySize"] = {};
   for (const [size, s] of Object.entries(standalone) as [FirmSize, MemberSeries][]) {
     const e = memberEconomics(s);
     const age = (m: number | null) => (m === null ? null : m - s.signMonth + 1);
-    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth) };
+    const fiveYear = { revenue: sum(s.revenue), delivery: sum(s.delivery), contribution: sum(e.contribution), investment: e.launchCost + e.workingCapital, net: e.cumulative[e.cumulative.length - 1] ?? 0 };
+    bySize[size] = { ...e, size, signMonth: s.signMonth, goLiveMonth: s.goLiveMonth, contractedFee: s.crr[s.signMonth - 1] ?? 0, paybackAge: age(e.paybackMonth), positiveContributionAge: age(e.positiveContributionMonth), fiveYear };
   }
 
   const months = Array.from({ length: n }, (_, i) => {
@@ -203,6 +258,24 @@ export function investorMetrics(cohorts: readonly MemberSeries[], operatingCashF
     const burn = Math.max(0, -ocf);
     const netNewArr = end.arr - prior.arr;
     const capitalConsumed = consumedBy[12 * y + 11];
+    const inYearSum = (xs: readonly number[], at = y) => sum(xs.slice(12 * at, 12 * at + 12));
+    const grossProfit = inYearSum(network.gross);
+    const ebitda = inYearSum(network.ebitda);
+    const freeCashFlow = inYearSum(network.freeCashFlow);
+    const revenueGrowth = y > 0 ? growth(rev, priorRev) : null;
+    const fcfMargin = rev > 0 ? (freeCashFlow / rev) * 100 : null;
+    const deltaRev = rev - priorRev;
+    const incremental = (xs: readonly number[]) => (y > 0 && deltaRev > 0 ? ((inYearSum(xs) - inYearSum(xs, y - 1)) / deltaRev) * 100 : null);
+    // ACV: each firm's CRR at year end, signed and not exited; ARR over the live firms.
+    const at = 12 * y + 11;
+    const signedFees = cohorts.filter((c) => c.crr[at] > 0);
+    const liveFirms = cohorts.filter((c) => c.contractYear[at] >= 0).length;
+    const acvBySize = {} as MetricsYear["acvBySize"];
+    for (const size of ["small", "medium", "large"] as FirmSize[]) {
+      const of = signedFees.filter((c) => c.size === size);
+      acvBySize[size] = { firms: of.length, average: of.length ? sum(of.map((c) => c.crr[at])) / of.length : null };
+    }
+    const fees = signedFees.map((c) => c.crr[at]);
     years.push({
       year: y + 1,
       crr: end.crr,
@@ -212,7 +285,7 @@ export function investorMetrics(cohorts: readonly MemberSeries[], operatingCashF
       revenue: rev,
       crrGrowth: y > 0 ? growth(end.crr, prior.crr) : null,
       arrGrowth: y > 0 ? growth(end.arr, prior.arr) : null,
-      revenueGrowth: y > 0 ? growth(rev, priorRev) : null,
+      revenueGrowth,
       signed: signedNow.length,
       newCrr,
       netNewCrr: end.crr - prior.crr,
@@ -224,6 +297,21 @@ export function investorMetrics(cohorts: readonly MemberSeries[], operatingCashF
       arrPerCapital: ratio(end.arr, capitalConsumed),
       memberInvestment,
       tmiPerNewCrr: ratio(memberInvestment, newCrr),
+      grossProfit,
+      ebitda,
+      freeCashFlow,
+      fcfMargin,
+      ruleOf40: revenueGrowth !== null && fcfMargin !== null ? revenueGrowth + fcfMargin : null,
+      incrementalGrossMargin: incremental(network.gross),
+      incrementalEbitdaMargin: incremental(network.ebitda),
+      signedFirms: signedFees.length,
+      liveFirms,
+      acvSigned: signedFees.length ? end.crr / signedFees.length : null,
+      acvLive: liveFirms ? end.arr / liveFirms : null,
+      acvLowest: fees.length ? Math.min(...fees) : null,
+      acvMedian: median(fees),
+      acvHighest: fees.length ? Math.max(...fees) : null,
+      acvBySize,
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {

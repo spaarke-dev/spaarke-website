@@ -1617,7 +1617,11 @@ export function calculate(input: InvestorV5Inputs) {
     // The productivity ledger (Medium terms, as the sensitivities), for R2's data view.
     ledger: workflowLedger(a),
     // Release 05.10 (financial spec Phase B): CRR, ARR, member investment and payback, margin by contract year, burn multiple.
-    metrics: investorMetrics(metricsBasis!.cohorts, net.rows.map((r) => r.operatingCashFlow), net.rows.map((r) => r.revenue), metricsBasis!.standalone),
+    metrics: investorMetrics(
+      metricsBasis!.cohorts,
+      { revenue: net.rows.map((r) => r.revenue), gross: net.rows.map((r) => r.gross), ebitda: net.rows.map((r) => r.ebitda), operatingCashFlow: net.rows.map((r) => r.operatingCashFlow), freeCashFlow: net.rows.map((r) => r.freeCashFlow) },
+      metricsBasis!.standalone,
+    ),
   };
 }
 

@@ -16,7 +16,7 @@ import { MSO_TABLES } from "./mso";
 import { SCALE_TABLES } from "./scale";
 import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
-import { capitalEfficiency, financeMarginByContractYear, financeRevenueBridge, msoMemberInvestment } from "./metrics";
+import { capitalEfficiency, financeContractValue, financeGrowthEfficiency, financeMarginByContractYear, financeRevenueBridge, msoFiveYearContribution, msoMemberInvestment } from "./metrics";
 
 export type { InvestorDataTable } from "./common";
 
@@ -27,10 +27,13 @@ export const DATA_TABLES: InvestorDataTable[] = [
   ...MSO_TABLES,
   // Engine 05.10 (financial spec Phase B): the investor metrics, each in its report.
   msoMemberInvestment,
+  msoFiveYearContribution,
   ...SCALE_TABLES,
   ...FINANCE_TABLES,
   financeRevenueBridge,
   financeMarginByContractYear,
+  financeGrowthEfficiency,
+  financeContractValue,
   ...CAPITAL_TABLES,
   capitalEfficiency,
 ];
