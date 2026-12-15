@@ -12,7 +12,7 @@ import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { caseSummary, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
-import { roughMoney } from "./StageExhibit";
+import { MarketProfiles, roughMoney } from "./StageExhibit";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
@@ -315,4 +315,13 @@ test("Enterprise Scale shows the operating network and revenue against central c
   assert.match(html, /Spaarke central cost/);
   assert.match(html, /New member firms over five years/);
   for (const gone of ["Grows in steps", "Base budget", "Fully activated", "Launched in the year"]) assert.ok(!html.includes(gone), gone);
+});
+
+test("the firm cards read a derived profile (engine 05.07), never the stale stored dollars", () => {
+  // Synthetic: 20 attorneys at $500K, direct 35%, profit 35%, 60% of overhead transferable: $10M revenue, $1.8M spend.
+  const derived = { ...syntheticV5, attorneys: 20, revenuePerAttorney: 500, directCostShare: 35, profitShare: 35, transferableShare: 60, firmRevenue: 99_999, comparableBaseline: 99_999 } as InvestorV5Inputs;
+  const html = renderToStaticMarkup(<MarketProfiles inputs={derived} />);
+  assert.match(html, /\$10M/);
+  assert.match(html, /\$1\.8M/);
+  assert.ok(!html.includes("$100M"), "the stored revenue is not shown");
 });

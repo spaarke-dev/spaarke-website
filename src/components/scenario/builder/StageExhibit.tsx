@@ -10,7 +10,7 @@ import { capitalAssessment, summaryCapital, summaryUnitEconomics } from "@/lib/r
 import type { ExhibitDef } from "@/lib/reports/types";
 import type { JourneyStageId } from "@/lib/scenario/builder-journey";
 import { FIRM_SIZES, type FirmSize, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
-import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { sizeInputs, withDerivedProfile, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 
 /**
  * The one principal exhibit of each Builder stage (design addendum v02,
@@ -138,10 +138,15 @@ const SIZE_NAME: Record<FirmSize, string> = { small: "Small firms", medium: "Med
 const SIZE_TONE: Record<FirmSize, string> = { small: "#2f4fa8", medium: "#6f8fe0", large: "#a9bdf0" };
 const pct = (n: number) => `${Number(n.toFixed(1))}%`;
 
-/** A size's profile as entered: Medium on the base terms, Small and Large on their own where the set has them. */
+/**
+ * A size's profile: Medium on the base terms, Small and Large on their own
+ * where the set has them. Read through the engine's derivation (05.07): when
+ * a set derives revenue and spend from attorneys and cost shares, the stored
+ * dollars are stale.
+ */
 function profileOf(inputs: InvestorV5Inputs, size: FirmSize) {
-  const own = size === "medium" ? undefined : inputs.firmSizes?.[size];
-  return { firmRevenue: own?.firmRevenue ?? inputs.firmRevenue, partners: own?.partners ?? inputs.partners };
+  const own = sizeInputs(withDerivedProfile(inputs), size);
+  return { firmRevenue: own.firmRevenue, partners: own.partners };
 }
 
 /** The sizes the set gives terms for: Medium always, Small and Large when the set has their terms. */
@@ -166,8 +171,7 @@ export function roughMoney(k: number): string {
 function spendOf(inputs: InvestorV5Inputs, result: R | null, size: FirmSize): number {
   const bridge = result?.sizes?.bySize?.[size]?.bridge ?? (size === "medium" ? result?.bridge : undefined);
   if (bridge) return bridge.comparableBaseline;
-  const own = size === "medium" ? undefined : inputs.firmSizes?.[size];
-  return own?.comparableBaseline ?? inputs.comparableBaseline;
+  return sizeInputs(withDerivedProfile(inputs), size).comparableBaseline;
 }
 
 const SIZE_TITLE: Record<FirmSize, string> = { small: "Small Firm", medium: "Medium Firm", large: "Large Firm" };
