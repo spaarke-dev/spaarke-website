@@ -171,7 +171,7 @@ test("each stage is one surface: its question, its levers and its exhibit, witho
 
 test("stage 1 shows the profiles, the starting case and the mix that must add up to 100", () => {
   const html = render(1, syntheticV5Mix);
-  assert.match(html, /Choose your Financial Plan/);
+  assert.match(html, /Choose your starting Scenario/);
   assert.match(html, /data-plan-chooser=""/);
   assert.match(html, /data-profile="small"/);
   assert.match(html, /data-profile="large"/);
@@ -235,6 +235,9 @@ test("the starting case says how many assumptions it changes", () => {
   assert.equal(caseSummary(undefined), "The published values, with no case applied.");
   assert.equal(caseSummary({ id: "x", label: "X", inputs: {} } as never), "The published values: this case changes no assumption.");
   assert.match(caseSummary({ id: "x", label: "X", inputs: { a: 1, b: 2, c: 3, d: 4 } } as never), /^Changes 4 assumptions from the published values: .*; and 1 more\. The representative firms stay the same\.$/);
+  // A case that repeats the published values (the Plan Case) changes nothing.
+  assert.equal(caseSummary({ id: "plan", label: "Plan", inputs: { a: 1, b: 2 } } as never, { a: 1, b: 2 }), "The published values: this case changes no assumption.");
+  assert.match(caseSummary({ id: "x", label: "X", inputs: { a: 1, b: 3 } } as never, { a: 1, b: 2 }), /^Changes 1 assumption from/);
 });
 
 test("choices are buttons with labels, never numeric codes; the seed only with a fixed seed", () => {
@@ -355,4 +358,26 @@ test("the firm cards read a derived profile (engine 05.07), never the stale stor
   assert.match(html, /\$10M/);
   assert.match(html, /\$1\.8M/);
   assert.ok(!html.includes("$100M"), "the stored revenue is not shown");
+});
+
+test("the operations share in Step 1 follows the profile: revenue less direct costs and profit, to the whole percent", () => {
+  // Synthetic: 20 attorneys at $500K, direct 35%, profit 35%: 30% of revenue on operations, 60% of it transferable.
+  const derived = { ...syntheticV5, attorneys: 20, revenuePerAttorney: 500, directCostShare: 35, profitShare: 35, transferableShare: 60 } as InvestorV5Inputs;
+  const html = renderToStaticMarkup(<MarketProfiles inputs={derived} />);
+  assert.match(html, /spend approximately 30% of revenue on operations/);
+  assert.match(html, /\$10M[\s\S]*?\$3M/, "revenue to operating spend");
+  assert.match(html, /Firm-MSO takes over \$1\.8M \(60%\)/);
+  const leaner = renderToStaticMarkup(<MarketProfiles inputs={{ ...derived, directCostShare: 40 } as InvestorV5Inputs} />);
+  assert.match(leaner, /approximately 25% of revenue/, "it moves with the inputs, not in steps of 5");
+});
+
+test("open starts the draft again from a saved scenario and keeps the stage; Leave still compares with the lab's scenario", () => {
+  const start = builderReducer(set, openBuilder(syntheticV5, selection), { type: "go", stage: 2 });
+  const saved = { ...syntheticV5, operatingSavings: 12 } as unknown as Record<string, number>;
+  const s = builderReducer(set, start, { type: "open", inputs: saved, selection: { profile: null, scenario: null, investment: null } });
+  assert.equal(s.stage, 2);
+  assert.equal(s.draft.inputs.operatingSavings, 12);
+  assert.equal(s.draft.selection.scenario, null);
+  assert.deepEqual(s.start, start.start, "the Builder's own start is unchanged");
+  assert.notEqual(s.draft.inputs, saved, "a copy, so edits never reach the saved scenario");
 });
