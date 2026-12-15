@@ -176,10 +176,17 @@ const OPTION_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9.-]{0,19}$/;
  */
 export function validateAxisPatch(axis: OptionAxis, patch: unknown): Partial<InvestorV5Inputs> {
   if (!isRecord(patch)) throw new SetError(`The ${axis} patch must be an object`);
-  const out: Record<string, number> = {};
+  const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch)) {
     const owner = axisOf(k);
-    if (k === "firmSizes") throw new SetError("firmSizes belongs to the set (its firmSizes field), not to an axis option");
+    // A business scenario may carry its case's own Small and Large terms (Ralph, 2026-12-15), the same terms as
+    // the matching preset, so the scenario bar and the Builder apply them too. The engine checks them.
+    if (k === "firmSizes" && axis === "scenario") {
+      if (!isRecord(v)) throw new SetError("firmSizes must be an object with small and large firm terms");
+      out[k] = v;
+      continue;
+    }
+    if (k === "firmSizes") throw new SetError(`firmSizes belongs to the set or a business scenario, not the ${axis} axis`);
     if (!owner) throw new SetError(`${k} is not an input`);
     if (owner !== axis) throw new SetError(`${k} belongs to the ${owner} ${owner === "base" ? "set" : "axis"}, not the ${axis} axis`);
     if (!isNumber(v)) throw new SetError(`${k} must be a number`);

@@ -4,6 +4,8 @@ import ExcelJS from "exceljs";
 import { currentEngineVersion, parseAssumptionSet } from "@/lib/scenario/assumption-sets";
 import { syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import type { AxisSet } from "@/lib/scenario/axis-options";
+import { resolveInputs, stateFromInputs } from "@/lib/scenario/state";
 import {
   applyModelWorkbook,
   buildModelWorkbook,
@@ -194,4 +196,31 @@ test("next version: today, then lettered", () => {
   assert.equal(nextSetVersion("2026-12-16", ["2026-12-15"]), "2026-12-16");
   assert.equal(nextSetVersion("2026-12-16", ["2026-12-16"]), "2026-12-16b");
   assert.equal(nextSetVersion("2026-12-16", ["2026-12-16", "2026-12-16b"]), "2026-12-16c");
+});
+
+test("a case's firm terms ride on its business scenario too, so the scenario bar applies them", async () => {
+  const raw = structuredClone(RAW) as typeof RAW & { scenarios?: unknown };
+  raw.scenarios = [
+    { id: "plan", label: "Plan Case", inputs: {}, investors: true },
+    { id: "downside", label: "Downside Case", inputs: {}, investors: true },
+    { id: "upside", label: "Upside Case", inputs: {}, investors: true },
+  ];
+  const set = (await parseAssumptionSet(raw, "investor-v5")) as V5Set;
+  const planSmall = set.firmSizes!.small!.firmRevenue!;
+  const next = await publish(set, await edit(await buildModelWorkbook(set, META), "Firm sizes", "firmRevenue", "Downside Small", planSmall - 1000));
+  const scenario = (id: string) => next.scenarios!.find((o) => o.id === id)!;
+  assert.deepEqual(scenario("downside").inputs.firmSizes, next.presets!.find((p) => p.id === "downside")!.inputs.firmSizes);
+  assert.equal(scenario("upside").inputs.firmSizes, undefined);
+  const axes = next as unknown as AxisSet;
+  const pick = (id: string) => ({ profile: null, scenario: id, investment: null });
+  const down = resolveInputs(axes, { ...pick("downside"), overrides: {} });
+  assert.equal(down.firmSizes?.small?.firmRevenue, planSmall - 1000);
+  const plan = resolveInputs(axes, { ...pick("plan"), overrides: {} });
+  assert.equal(plan.firmSizes?.small?.firmRevenue, planSmall);
+  // Back on Plan with the Plan terms: no override left behind.
+  assert.deepEqual(stateFromInputs(axes, plan, pick("plan")).overrides, {});
+  // Only a business scenario may carry firm terms.
+  const bad = structuredClone(raw) as typeof raw & { profiles?: unknown };
+  bad.profiles = [{ id: "p", label: "P", inputs: { firmSizes: {} } }];
+  await assert.rejects(parseAssumptionSet(bad, "investor-v5"), /not the profile axis/);
 });

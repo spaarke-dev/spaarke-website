@@ -509,13 +509,17 @@ export function applyModelWorkbook(source: V5Set, values: WorkbookValues, next: 
     void _terms;
     return { ...newBase, ...(numbers as Numbers) };
   };
+  const caseTerms = (id: string) => presets.find((p) => p.id === id)?.inputs.firmSizes;
   const scenarios = source.scenarios?.map((s) => {
     const caseValues = resolved(s.id);
     if (!caseValues) return s;
-    const inputs: Numbers = {};
-    for (const k of Object.keys(s.inputs) as InvestorV5Key[]) inputs[k] = caseValues[k] ?? newBase[k];
+    const inputs: Partial<InvestorV5Inputs> = {};
+    for (const k of Object.keys(s.inputs) as InvestorV5Key[]) if (k !== ("firmSizes" as string)) inputs[k] = caseValues[k] ?? newBase[k];
     // A scenario-axis key the case now changes is added, so the scenario bar matches the case.
     if (s.id !== "plan") for (const k of keysOfAxis("scenario")) if (caseValues[k] !== undefined && caseValues[k] !== newBase[k]) inputs[k] = caseValues[k];
+    // The case's own firm terms ride on its scenario too, so the scenario bar and the Builder apply them.
+    const terms = s.id === "plan" ? undefined : caseTerms(s.id);
+    if (terms) inputs.firmSizes = terms;
     return { ...s, inputs };
   });
   const { firmSizes: _carried, ...rest } = source;
