@@ -197,7 +197,8 @@ export function ScenarioMenus({
   const [menu, setMenu] = useState<"presets" | "save" | null>(null);
   const [named, setNamed] = useState<Named[] | null>(null);
   // The saved scenario last put in the lab: Save offers its name, to update it.
-  const [openedId, setOpenedId] = useState<string | null>(null);
+  // The saved scenario chosen or saved on this visit; null once a case is chosen; undefined before either.
+  const [openedId, setOpenedId] = useState<string | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -321,7 +322,18 @@ export function ScenarioMenus({
 
   // The saved scenario now open, if any (Ralph's review, 2026-12-15): it alone takes the check and names
   // the menu button; the case it was built on is marked as its starting point, not checked as well.
-  const ownOpen = named?.find((n) => n.inputs && same(n.inputs, value)) ?? null;
+  // A saved scenario with the same values as a case (one saved without changes) must not hold the menu
+  // (Ralph, 2026-12-15): once a case is chosen it is the case; before any choice on this visit, a case
+  // whose values match wins over a saved scenario that matches too.
+  const caseShown = cases.some((c) => same(c.inputs, value));
+  const ownOpen =
+    openedId === null
+      ? null
+      : openedId !== undefined
+        ? (named?.find((n) => n.id === openedId && n.inputs && same(n.inputs, value)) ?? null)
+        : caseShown
+          ? null
+          : (named?.find((n) => n.inputs && same(n.inputs, value)) ?? null);
 
   const item = (key: string, label: string, inputs: InvestorInputs, savedId: string | null, extra?: ReactNode) => {
     const on = same(inputs, value);
@@ -384,6 +396,7 @@ export function ScenarioMenus({
                               presetsButton.current?.focus();
                               // Choosing a case opens that case on its own values (Ralph, 2026-12-15), the checked one
                               // included: any changes on screen would otherwise still win and nothing would switch.
+                              setOpenedId(null);
                               it.pick();
                             }}
                             className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${on ? "font-medium" : ""} ${FOCUS}`}
