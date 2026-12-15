@@ -11,7 +11,7 @@ import { runReport } from "../investor/report-run";
 import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
-import { caseSummary, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
+import { caseSummary, casesVaryFirms, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
 import { MarketProfiles, roughMoney } from "./StageExhibit";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
@@ -380,4 +380,30 @@ test("open starts the draft again from a saved scenario and keeps the stage; Lea
   assert.equal(s.draft.selection.scenario, null);
   assert.deepEqual(s.start, start.start, "the Builder's own start is unchanged");
   assert.notEqual(s.draft.inputs, saved, "a copy, so edits never reach the saved scenario");
+});
+
+test("a case with its own Small and Large firm terms says so, and the Builder applies them when it is picked", () => {
+  // Synthetic (not Spaarke's figures): Downside's Small firm earns 1000 less than the Plan's.
+  const plan = syntheticV5Mix as InvestorV5Inputs;
+  const downSizes = { ...plan.firmSizes, small: { ...plan.firmSizes!.small, firmRevenue: plan.firmSizes!.small!.firmRevenue! - 1000 } };
+  const cases = {
+    inputs: plan,
+    scenarios: [
+      { id: "plan", label: "Plan Case", inputs: {} },
+      { id: "downside", label: "Downside Case", inputs: { firmSizes: downSizes } },
+    ],
+  } as unknown as AxisSet;
+  assert.equal(casesVaryFirms(cases), true);
+  assert.equal(casesVaryFirms({ ...cases, scenarios: [{ id: "plan", label: "Plan Case", inputs: { firmSizes: plan.firmSizes } }] } as unknown as AxisSet), false, "an equal copy is no change");
+  assert.match(caseSummary({ id: "downside", label: "Downside", inputs: { firmSizes: downSizes } } as never, plan), /^Changes 1 assumption from the published values: Small and large firm terms\. The Small and Large firms differ in this case\.$/);
+  assert.match(caseSummary({ id: "plan", label: "Plan", inputs: { firmSizes: plan.firmSizes } } as never, plan), /changes no assumption/);
+  // Picking Downside swaps its terms in; back on Plan, the set's.
+  let s = openBuilder(plan, { profile: null, scenario: "plan", investment: null });
+  s = builderReducer(cases, s, { type: "axis", axis: "scenario", id: "downside" });
+  assert.equal((s.draft.inputs as unknown as InvestorV5Inputs).firmSizes?.small?.firmRevenue, plan.firmSizes!.small!.firmRevenue! - 1000);
+  s = builderReducer(cases, s, { type: "axis", axis: "scenario", id: "plan" });
+  assert.equal((s.draft.inputs as unknown as InvestorV5Inputs).firmSizes?.small?.firmRevenue, plan.firmSizes!.small!.firmRevenue);
+  const html = renderToStaticMarkup(<MarketProfiles inputs={plan} firmsVary />);
+  assert.match(html, /follow the starting case you choose/);
+  assert.ok(!html.includes("same in every starting case"));
 });
