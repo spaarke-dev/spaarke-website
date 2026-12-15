@@ -144,9 +144,19 @@ const pct = (n: number) => `${Number(n.toFixed(1))}%`;
  * a set derives revenue and spend from attorneys and cost shares, the stored
  * dollars are stale.
  */
+const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
 function profileOf(inputs: InvestorV5Inputs, size: FirmSize) {
   const own = sizeInputs(withDerivedProfile(inputs), size);
-  return { firmRevenue: own.firmRevenue, partners: own.partners };
+  // Engine 05.07: with attorneys entered, operating spend is revenue less direct costs and profit (all of it, before the transferable share).
+  const derived = num(own.attorneys) > 0;
+  const operatingShare = derived ? 100 - num(own.directCostShare) - num(own.profitShare) : null;
+  return {
+    firmRevenue: own.firmRevenue,
+    partners: own.partners,
+    operating: operatingShare !== null ? (own.firmRevenue * operatingShare) / 100 : null,
+    transferable: derived ? num(own.transferableShare) : null,
+  };
 }
 
 /** The sizes the set gives terms for: Medium always, Small and Large when the set has their terms. */
@@ -177,20 +187,22 @@ function spendOf(inputs: InvestorV5Inputs, result: R | null, size: FirmSize): nu
 const SIZE_TITLE: Record<FirmSize, string> = { small: "Small Firm", medium: "Medium Firm", large: "Large Firm" };
 
 /**
- * The representative member firm of each size: its annual revenue and the
- * operating spend its Firm-MSO takes over (the comparable spend). The headline
- * share is the firms' spend against their revenue, rounded to the nearest 5%.
+ * The representative member firm of each size: its annual revenue, its
+ * operating spend and the part its Firm-MSO takes over (the comparable spend).
+ * The headline share is the firms' operating spend against their revenue, to
+ * the whole percent, so it moves with the profile (Ralph's review, 2026-12-15).
+ * Without a derived profile the operating spend is the comparable spend.
  */
 export function MarketProfiles({ inputs, result = null }: { inputs: InvestorV5Inputs; result?: R | null }) {
   const rows = sizesOf(inputs).map((s) => ({ size: s, ...profileOf(inputs, s), spend: spendOf(inputs, result, s) }));
   const revenue = rows.reduce((t, r) => t + r.firmRevenue, 0);
-  const spend = rows.reduce((t, r) => t + r.spend, 0);
-  const share = revenue > 0 ? Math.round((spend / revenue) * 20) * 5 : null;
+  const spend = rows.reduce((t, r) => t + (r.operating ?? r.spend), 0);
+  const share = revenue > 0 ? Math.round((spend / revenue) * 100) : null;
   return (
     <div>
       <Title>{share !== null ? `Our member firms spend approximately ${share}% of revenue on operations` : "Our member firms' operating spend"}</Title>
       <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        One typical firm of each size: its annual revenue, and what it spends a year on the operations its Firm-MSO takes over. These firms are the same in every starting case.
+        One typical firm of each size: its annual revenue, what it spends a year on operations, and the part its Firm-MSO takes over. These firms are the same in every starting case.
       </p>
       <ul className={`mt-3 grid gap-3 ${cols(rows.length)}`} aria-label="Representative member firms">
         {rows.map((r) => (
@@ -198,10 +210,16 @@ export function MarketProfiles({ inputs, result = null }: { inputs: InvestorV5In
             <h4 className="text-fg text-[16px] font-semibold">{SIZE_TITLE[r.size]} - Operating Spend</h4>
             <p className={big} data-spend-line={r.size}>
               {roughMoney(r.firmRevenue)}
-              <span className="sr-only"> annual revenue,</span> <span aria-hidden="true">→</span> {roughMoney(r.spend)}
+              <span className="sr-only"> annual revenue,</span> <span aria-hidden="true">→</span> {roughMoney(r.operating ?? r.spend)}
               <span className="sr-only"> operating spend</span>
             </p>
             <p className="text-fg-mid text-[13px]">Annual revenue → annual operating spend</p>
+            {r.operating !== null && (
+              <p className="text-fg mt-1 text-[13px]" data-transferable={r.size}>
+                Firm-MSO takes over {roughMoney(r.spend)}
+                {r.transferable !== null ? ` (${Math.round(r.transferable)}%)` : ""}
+              </p>
+            )}
             <p className="text-fg-mid mt-1 text-[13px]">
               {r.partners} equity partner{r.partners === 1 ? "" : "s"}
             </p>

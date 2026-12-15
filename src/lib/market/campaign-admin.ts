@@ -1,3 +1,4 @@
+import { parseFeaturePatch } from "@/lib/engagement/features";
 import { audit } from "@/lib/market/audit";
 import { findContactByEmail, getContact } from "@/lib/market/contacts";
 import { normalizeEmail } from "@/lib/market/keys";
@@ -38,7 +39,7 @@ export class CampaignError extends Error {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TEXT_FIELDS = ["name", "utmCampaign", "startDate", "endDate", "notes"] as const;
-const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix", "closed"]);
+const FIELDS = new Set<string>([...TEXT_FIELDS, "slug", "kind", "visibility", "codePrefix", "closed", "features"]);
 const MAX: Record<(typeof TEXT_FIELDS)[number], number> = {
   name: 200,
   utmCampaign: 100,
@@ -87,6 +88,12 @@ export function parseCampaign(body: unknown): CampaignPatch & { slug?: string } 
   if ("closed" in input) {
     if (typeof input.closed !== "boolean") throw new CampaignError("closed must be true or false");
     out.closed = input.closed;
+  }
+  if ("features" in input) {
+    // A campaign has no level above it: show or hide only.
+    const r = parseFeaturePatch(input.features, false);
+    if (!r.ok) throw new CampaignError(r.error);
+    out.features = r.patch;
   }
   if ("codePrefix" in input) {
     const v = input.codePrefix;

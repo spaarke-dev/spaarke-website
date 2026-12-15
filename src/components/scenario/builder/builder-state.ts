@@ -41,7 +41,9 @@ export type BuilderAction =
   | { type: "reset"; keys: readonly string[] }
   | { type: "resetStage" }
   | { type: "resetAll" }
-  | { type: "resume"; saved: SavedBuilder };
+  | { type: "resume"; saved: SavedBuilder }
+  /** Start the draft again from other values: a saved scenario, or the lab's scenario as the Builder opened. */
+  | { type: "open"; inputs: Values; selection: Selection };
 
 const clamp = (n: number) => Math.max(1, Math.min(STAGE_COUNT, Math.round(n)));
 const add = (list: number[], n: number) => (list.includes(n) ? list : [...list, n].sort((a, b) => a - b));
@@ -84,6 +86,8 @@ export function builderReducer(set: AxisSet, state: BuilderState, action: Builde
       return { ...state, draft: wizardReducer(set, state.draft, { type: "reset", keys: stageKeys(state.stage) }) };
     case "resetAll":
       return { ...state, draft: wizardReducer(set, state.draft, { type: "clear" }) };
+    case "open":
+      return { ...state, draft: openDraft(action.inputs, action.selection) };
     case "resume":
       return {
         stage: clamp(action.saved.stage),

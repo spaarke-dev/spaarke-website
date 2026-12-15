@@ -5,6 +5,7 @@ import { investorFail, investorJson, investorRequest } from "@/lib/market/invest
 import { getFitRules, scoreFit } from "@/lib/engagement/fit-score";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer } from "@/lib/market/investor-actions";
+import { participantFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ const who = (a: { campaign: { slug: string }; member: { contactId: string } }) =
 export async function POST(request: Request) {
   const ctx = await investorRequest(request, { body: true, bucket: "fit", perMinute: 30, action: "write", resource: (a) => ownOrganization(a) });
   if (ctx instanceof NextResponse) return ctx;
+  // An admin can hide Fit for the campaign or the engagement (features.ts): nothing new is saved then.
+  const features = participantFeatures(ctx.actor);
+  if (!features.fit) return investorFail(404, "Investment Fit is not part of this workspace.");
   try {
     const body = (ctx.body ?? {}) as Record<string, unknown>;
     if ("question" in body || "comments" in body) {
@@ -30,7 +34,7 @@ export async function POST(request: Request) {
       // Scored here, never in the browser; read by nothing that grants or limits access (FR-24).
       // The participant gets the outcome in words; the score stays with Spaarke (Ralph, 2026-12-09).
       const result = scoreFit(answers, (await getFitRules(ctx.access.campaign.slug)).rules);
-      return investorJson({ ok: true, answers, outcome: result ? fitOutcome(answers, result.band) : null });
+      return investorJson({ ok: true, answers, outcome: result ? fitOutcome(answers, result.band, features.lab) : null });
     }
     const input = parseFit(body);
     const changed = await answerFit(ctx.access, input);

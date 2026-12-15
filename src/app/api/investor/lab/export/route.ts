@@ -24,6 +24,7 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { calculate, migrate } from "@/lib/scenario/investor-v5";
 import { INVESTOR_V5_ENGINE_VERSION } from "@/lib/scenario/commercial/types";
 import { servedInvestorLab } from "@/lib/scenario/served";
+import { participantFeatures } from "@/lib/engagement/features";
 import { getCampaign, type Campaign } from "@/lib/market/campaigns";
 import { versionLabel } from "@/lib/scenario/versions";
 
@@ -110,6 +111,8 @@ export async function POST(request: Request) {
   if (!plan.ok) return investorFail(plan.status, plan.error);
 
   if (!caller.campaign) return investorFail(404, "No such program");
+  // Not when an admin hid the lab for the campaign or the engagement (features.ts).
+  if (actor.kind === "participant" && !participantFeatures(actor).lab) return investorFail(404, "The Scenario Lab is not part of this workspace");
   // The served lab applies the approval gate: v5 only once Ralph approves its set (BP-02 FR-80).
   let lab: Awaited<ReturnType<typeof servedInvestorLab>>;
   try {

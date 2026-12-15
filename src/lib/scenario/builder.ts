@@ -147,6 +147,17 @@ export function isVisible(entry: CatalogEntry, inputs: BuilderInputs, seen: Read
   return typeof v !== "number" || w.in.includes(v);
 }
 
+/**
+ * Whether an input applies under these inputs: the Builder's visibleWhen
+ * conditions, without its own `hidden` flag. The reports' Assumptions view
+ * lists only the parameters that apply (Ralph, 2026-12-15): under signings by
+ * firm size the mix and the launch plan do not, under the three levers the
+ * cost lines they replace do not.
+ */
+export function appliesTo(entry: CatalogEntry, inputs: BuilderInputs): boolean {
+  return isVisible(entry, inputs, new Set([entry.id]));
+}
+
 export type BuilderFieldGroup = { group: string; entries: CatalogEntry[] };
 
 export type BuilderFields = {

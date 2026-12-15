@@ -15,6 +15,7 @@ import { builderReducer, builderStorageKey, builderStore, clearSaved, openBuilde
 import { Conditions } from "./Conditions";
 import { LeverControl } from "./LeverControl";
 import { ReviewStage } from "./ReviewStage";
+import { listNamedScenarios, type NamedScenario } from "./save-scenario";
 import { MarketProfiles, MemberPortfolio, StageExhibit } from "./StageExhibit";
 
 /**
@@ -73,12 +74,36 @@ export type ScenarioBuilderProps = {
 
 const NO_SELECTION: Selection = { profile: null, scenario: null, investment: null };
 const MIX_LABELS: Record<string, string> = { mixSmall: "Small", mixMedium: "Medium", mixLarge: "Large" };
-const AXIS_LABELS: Record<string, string> = { scenario: "Choose your Financial Plan", profile: "Firm profile", investment: "Investment case" };
+const AXIS_LABELS: Record<string, string> = { scenario: "Choose your starting Scenario", profile: "Firm profile", investment: "Investment case" };
+
+/** The page's sticky bars (site header, engagement bar): what a scroll to an anchor must clear. */
+function stickyBottom(): number {
+  let bottom = 0;
+  for (const el of document.querySelectorAll<HTMLElement>("header, .sticky, .fixed")) {
+    const pos = getComputedStyle(el).position;
+    const r = el.getBoundingClientRect();
+    if ((pos === "sticky" || pos === "fixed") && r.top <= 1 && r.height > 0 && r.height < window.innerHeight / 2) bottom = Math.max(bottom, r.bottom);
+  }
+  return bottom;
+}
+
+/** Scroll so `el` sits just below the sticky bars (Ralph's review, 2026-12-15: the Builder anchors on its Walkthrough row). */
+export function scrollBelowBars(el: HTMLElement | null) {
+  if (!el || typeof window === "undefined") return;
+  const top = el.getBoundingClientRect().top + window.scrollY - stickyBottom() - 12;
+  window.scrollTo({ top: Math.max(0, top) });
+}
+
+const SAVED = "saved:";
 
 /** What a starting case changes from the published values, in a sentence: how many assumptions, and the first few by name. */
-export function caseSummary(option: AxisOption | undefined): string {
+export function caseSummary(option: AxisOption | undefined, base?: object): string {
   if (!option) return "The published values, with no case applied.";
-  const names = Object.keys(option.inputs).map((k) => catalogEntry(k)?.name ?? k);
+  // Only what the case actually changes: a key it repeats at the published value is no change.
+  const own = base as Record<string, unknown> | undefined;
+  const names = Object.entries(option.inputs)
+    .filter(([k, v]) => !own || !Object.is(own[k], v))
+    .map(([k]) => catalogEntry(k)?.name ?? k);
   if (!names.length) return "The published values: this case changes no assumption.";
   const shown = names.slice(0, 3);
   const more = names.length - shown.length;
@@ -107,7 +132,23 @@ export function ScenarioBuilder({
   initialStage = 1,
 }: ScenarioBuilderProps) {
   const uid = useId();
-  const set = useMemo<AxisSet>(() => axes?.set ?? ({ inputs: baseline, presets } as unknown as AxisSet), [axes, baseline, presets]);
+  // A saved scenario chosen as the start becomes the base a reset returns to.
+  const [savedBase, setSavedBase] = useState<{ id: string; inputs: InvestorV5Inputs } | null>(null);
+  const ownSet = useMemo<AxisSet>(() => axes?.set ?? ({ inputs: baseline, presets } as unknown as AxisSet), [axes, baseline, presets]);
+  const set = useMemo<AxisSet>(() => (savedBase ? ({ ...ownSet, inputs: savedBase.inputs } as unknown as AxisSet) : ownSet), [ownSet, savedBase]);
+  // The investor's saved scenarios ("Your scenarios"), offered as starting points where saving is offered.
+  const [named, setNamed] = useState<NamedScenario[]>([]);
+  useEffect(() => {
+    if (!onSave) return;
+    let live = true;
+    void listNamedScenarios("investor-v5").then((list) => live && setNamed(list));
+    return () => {
+      live = false;
+    };
+    // Read once, when the Builder opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const walk = useRef<HTMLDivElement | null>(null);
   const [state, setState] = useState(() => openBuilder(current, axes?.selection ?? NO_SELECTION, initialStage));
   const dispatch = (action: BuilderAction) => setState((s) => builderReducer(set, s, action));
   const [confirm, setConfirm] = useState<null | "reset">(null);
@@ -142,6 +183,8 @@ export function ScenarioBuilder({
       if (saved) setState((s) => builderReducer(set, s, { type: "resume", saved }));
     }
     loaded.current = true;
+    // The Builder opens at its Walkthrough row, not the lab's title row.
+    requestAnimationFrame(() => scrollBelowBars(walk.current));
     // Read once, when the Builder opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -152,8 +195,8 @@ export function ScenarioBuilder({
   // A stage change moves focus to its heading.
   useEffect(() => {
     if (focus > 0) {
-      heading.current?.focus();
-      heading.current?.scrollIntoView?.({ block: "nearest" });
+      heading.current?.focus({ preventScroll: true });
+      scrollBelowBars(walk.current);
     }
   }, [focus]);
 
@@ -182,6 +225,7 @@ export function ScenarioBuilder({
     <div data-builder-root="">
       {lead}
       {/* The Builder Walkthrough (Ralph's review, 2026-12-14): a menu in the report title's place, its steps as the values. */}
+      <div ref={walk} data-builder-walkthrough="">
       <ViewTitleMenu
         label="Builder Walkthrough"
         buttonText="Builder Walkthrough"
@@ -194,6 +238,7 @@ export function ScenarioBuilder({
           </span>
         }
       />
+      </div>
     <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} data-builder-edited={edited ? "" : undefined} className="border-line mt-4 rounded-2xl border bg-white p-4 md:p-6">
       <header>
         <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
@@ -228,6 +273,16 @@ export function ScenarioBuilder({
                   {choices.map((c) => {
                     const chosen = state.draft.selection[c.axis];
                     const option = optionsOf(set, c.axis).find((o) => o.id === chosen);
+                    // The starting Scenario also offers the investor's saved scenarios, and the lab's own scenario when it is not a case.
+                    const isScenario = c.axis === "scenario";
+                    const fromSaved = isScenario && savedBase && chosen === null ? named.find((n) => n.id === savedBase.id) : undefined;
+                    const labOwn = isScenario && state.start.selection.scenario === null;
+                    const value = fromSaved ? SAVED + fromSaved.id : (chosen ?? "");
+                    const summary = fromSaved
+                      ? `Your saved scenario “${fromSaved.name}”, as you saved it. Reset returns to it.`
+                      : isScenario && chosen === null
+                        ? "The scenario in the lab when you opened the Builder, with any changes you made there."
+                        : caseSummary(option, ownSet.inputs);
                     return (
                       <div key={c.axis}>
                         <label htmlFor={h(`axis-${c.axis}`)} className="text-fg block text-[19px] leading-snug font-semibold">
@@ -236,19 +291,57 @@ export function ScenarioBuilder({
                         <select
                           id={h(`axis-${c.axis}`)}
                           aria-describedby={h(`axis-${c.axis}-d`)}
-                          value={chosen ?? ""}
-                          onChange={(e) => dispatch({ type: "axis", axis: c.axis, id: e.target.value === "" ? null : e.target.value })}
+                          value={value}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            const saved = v.startsWith(SAVED) ? named.find((n) => SAVED + n.id === v) : undefined;
+                            if (saved?.inputs) {
+                              setSavedBase({ id: saved.id, inputs: saved.inputs as unknown as InvestorV5Inputs });
+                              dispatch({ type: "open", inputs: saved.inputs as unknown as Record<string, number>, selection: NO_SELECTION });
+                            } else if (isScenario && v === "") {
+                              setSavedBase(null);
+                              dispatch({ type: "open", inputs: state.start.inputs, selection: state.start.selection });
+                            } else if (savedBase) {
+                              // From a saved scenario to a case: the case's own values, not the saved scenario's.
+                              const selection = { ...state.draft.selection, [c.axis]: v === "" ? null : v };
+                              setSavedBase(null);
+                              dispatch({ type: "open", inputs: draftDefaults(ownSet, { inputs: draft, selection }), selection });
+                            } else {
+                              dispatch({ type: "axis", axis: c.axis, id: v === "" ? null : v });
+                            }
+                          }}
                           className="mt-2 min-h-12 w-full rounded-xl border-2 border-[#5078DC] bg-white px-3 text-[17px] font-medium text-[#1f3f99] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
                         >
-                          <option value="">Published values</option>
-                          {c.options.map((o) => (
-                            <option key={o.id} value={o.id}>
-                              {o.label}
-                            </option>
-                          ))}
+                          {(!isScenario || labOwn) && <option value="">{isScenario ? "Your lab scenario" : "Published values"}</option>}
+                          {isScenario && named.some((n) => n.inputs) ? (
+                            <>
+                              <optgroup label="Cases">
+                                {c.options.map((o) => (
+                                  <option key={o.id} value={o.id}>
+                                    {o.label}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="Your scenarios">
+                                {named
+                                  .filter((n) => n.inputs)
+                                  .map((n) => (
+                                    <option key={n.id} value={SAVED + n.id}>
+                                      {n.name}
+                                    </option>
+                                  ))}
+                              </optgroup>
+                            </>
+                          ) : (
+                            c.options.map((o) => (
+                              <option key={o.id} value={o.id}>
+                                {o.label}
+                              </option>
+                            ))
+                          )}
                         </select>
                         <p id={h(`axis-${c.axis}-d`)} className="text-fg-mid mt-2 text-[13px] leading-snug">
-                          {caseSummary(option)}
+                          {summary}
                         </p>
                       </div>
                     );

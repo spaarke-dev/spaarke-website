@@ -118,9 +118,10 @@ test("the Analysis view has no assumptions pane; the Assumptions view still list
     assert.doesNotMatch(analysis, /Assumptions for /, `${id}: no pane`);
     assert.doesNotMatch(analysis, /<input /, `${id}: no assumption fields on Analysis`);
     const view = render(id, syntheticV5, { tab: "assumptions" });
-    const params = reportParameters(id).flatMap((g) => g.entries);
+    // Only the parameters that apply to these inputs (the launch switch, 2026-12-15).
+    const params = reportParameters(id, syntheticV5).flatMap((g) => g.entries);
     assert.ok(params.length > 0, `${id} has parameters`);
-    assert.equal((view.match(/<li data-param=/g) ?? []).length, params.length, `${id}: every parameter listed`);
+    assert.equal((view.match(/<li data-param=/g) ?? []).length, params.length, `${id}: every parameter that applies is listed`);
     assert.match(view, /<input /, `${id}: editable fields`);
   }
 });
@@ -257,7 +258,8 @@ test("the summary's Assumptions view lists every family; a report lists its own 
   const all = reportParameters("summary").flatMap((g) => g.entries.map((e) => e.id));
   for (const id of REPORTS.slice(1)) for (const g of reportParameters(id)) for (const e of g.entries) assert.ok(all.includes(e.id), `${e.id} in the summary`);
   const html = render("summary", syntheticV5, { tab: "assumptions", baseline: syntheticV5 });
-  assert.equal((html.match(/<li data-param=/g) ?? []).length, all.length);
+  // Of those, the ones that apply to the inputs (the launch switch, 2026-12-15).
+  assert.equal((html.match(/<li data-param=/g) ?? []).length, reportParameters("summary", syntheticV5).flatMap((g) => g.entries).length);
   assert.doesNotMatch(html, />Changed</);
   assert.doesNotMatch(html, /—/);
 });

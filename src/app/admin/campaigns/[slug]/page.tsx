@@ -39,6 +39,11 @@ import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/mar
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
 import { FIT_QUESTIONS, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
 import { EngagementsSection } from "./EngagementsSection";
+import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
+import { ModelWorkbook } from "@/components/admin/ModelWorkbook";
+import { currentSet } from "@/lib/scenario/assumption-sets";
+import { canApprove } from "@/lib/plan/approval";
+import { campaignFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
 
@@ -442,7 +447,34 @@ export default async function CampaignPage({
         </section>
       ) : null}
 
-      {pipeline ? <EngagementsSection slug={campaign.slug} names={names} /> : null}
+      {pipeline ? (
+        <section aria-labelledby="workspace" className="space-y-3">
+          <h2 id="workspace" className="text-lg font-semibold">
+            Investor workspace
+          </h2>
+          <p className="text-sm text-fg-mid">
+            What investors in this campaign see. Hiding the Scenario Lab also hides the Scenario Builder. An engagement below can
+            override any of these for its firm. A change applies at each investor&apos;s next page load; the Scenario Lab preview always shows
+            everything.
+          </p>
+          <WorkspaceFeatures level="campaign" slug={campaign.slug} settings={campaignFeatures(campaign.features)} />
+        </section>
+      ) : null}
+
+      {pipeline ? (
+        <section aria-labelledby="model" className="space-y-3">
+          <h2 id="model" className="text-lg font-semibold">
+            Financial model
+          </h2>
+          <p className="text-sm text-fg-mid">
+            The assumptions behind the Scenario Lab, the reports and the pitch deck. Download the workbook to review the assumptions and the results of
+            the Plan, Downside and Upside Cases; upload an edited copy to see every change and its effect, then publish it as a new version.
+          </p>
+          <ModelWorkbook slug={campaign.slug} liveVersion={(await currentSet(campaign.slug, "investor-v5"))?.version ?? null} mayPublish={canApprove(access.principal)} />
+        </section>
+      ) : null}
+
+      {pipeline ? <EngagementsSection slug={campaign.slug} names={names} campaign={campaignFeatures(campaign.features)} /> : null}
 
       <section aria-labelledby="brief" className="space-y-3">
         <h2 id="brief" className="text-lg font-semibold">
