@@ -20,7 +20,7 @@ import {
   type PendingAxisChange,
   type Selection,
 } from "@/components/scenario/investor/shell-state";
-import { axisDefaults } from "@/lib/scenario/state";
+import { axisDefaults, resolveInputs } from "@/lib/scenario/state";
 import { sanitizeSelection, type AxisOption, type AxisSet, type SetSegments } from "@/lib/scenario/axis-options";
 import { reportForModel } from "@/lib/reports/reports";
 import type { ReportTab, ReportTarget } from "@/lib/reports/types";
@@ -481,6 +481,14 @@ export function InvestorLabWorkspace({
     change(step.inputs as unknown as Values);
   };
   const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id);
+  /** A case opened on its own values: the other selections stay, every change of the investor's goes. */
+  const openCase = (id: string) => {
+    if (!axisSet) return;
+    const next = { ...selection, scenario: id };
+    setPendingAxis(null);
+    setSelection(next);
+    change(resolveInputs(axisSet, { ...next, overrides: {} }) as unknown as Values);
+  };
   const answerAxis = (choice: "keep" | "replace" | "cancel") => {
     const p = pendingAxis;
     setPendingAxis(null);
@@ -514,7 +522,7 @@ export function InvestorLabWorkspace({
                 heading: "Business plan",
                 items: choices
                   .find((c) => c.axis === "scenario")!
-                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: () => chooseAxis("scenario", o.id) })),
+                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: (fresh?: boolean) => (fresh ? openCase(o.id) : chooseAxis("scenario", o.id)) })),
               },
             ]
           : []),

@@ -155,8 +155,12 @@ function MenuButton({
   );
 }
 
-/** Spaarke's presets as the host groups them (the v5 lab: business scenarios, and firm mixes that are not segments). */
-export type PresetGroup = { heading: string; items: { key: string; label: string; on: boolean; pick: () => void }[] };
+/**
+ * Spaarke's presets as the host groups them (the v5 lab: business scenarios, and firm mixes that are not segments).
+ * `pick(fresh)`: with `fresh` the case opens on its own values, dropping every change (a saved scenario is open,
+ * so the investor is leaving it for the case); without it the host keeps or asks about the investor's changes.
+ */
+export type PresetGroup = { heading: string; items: { key: string; label: string; on: boolean; pick: (fresh?: boolean) => void }[] };
 
 export function ScenarioMenus({
   engine = "investor",
@@ -379,7 +383,9 @@ export function ScenarioMenus({
                             onClick={() => {
                               close();
                               presetsButton.current?.focus();
-                              if (!on) it.pick();
+                              // Leaving a saved scenario for a case opens the case itself (Ralph, 2026-12-15): the saved
+                              // scenario's changes would otherwise still win and nothing would switch.
+                              if (!on) it.pick(Boolean(ownOpen));
                             }}
                             className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${on ? "font-medium" : ""} ${FOCUS}`}
                           >
