@@ -16,7 +16,21 @@ import { MSO_TABLES } from "./mso";
 import { SCALE_TABLES } from "./scale";
 import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
-import { capitalEfficiency, financeConcentration, financeContractCommitments, financeContractValue, financeRetention, financeGrowthEfficiency, financeMarginByContractYear, financeRevenueBridge, msoFiveYearContribution, msoMemberInvestment } from "./metrics";
+import {
+  capitalEfficiency,
+  financeConcentration,
+  financeContractCommitments,
+  financeContractValue,
+  financeGrowthEfficiency,
+  financeMarginByContractYear,
+  financeRetention,
+  financeRevenueBridge,
+  msoFiveYearContribution,
+  msoMemberInvestment,
+  msoStaffingByContractYear,
+  scaleConcurrentOnboarding,
+  scaleStaffingLeverage,
+} from "./metrics";
 
 export type { InvestorDataTable } from "./common";
 
@@ -28,7 +42,11 @@ export const DATA_TABLES: InvestorDataTable[] = [
   // Engine 05.10 (financial spec Phase B): the investor metrics, each in its report.
   msoMemberInvestment,
   msoFiveYearContribution,
+  msoStaffingByContractYear,
   ...SCALE_TABLES,
+  // Engine 05.12 (financial spec Phase D): operating leverage.
+  scaleStaffingLeverage,
+  scaleConcurrentOnboarding,
   ...FINANCE_TABLES,
   financeRevenueBridge,
   financeMarginByContractYear,
