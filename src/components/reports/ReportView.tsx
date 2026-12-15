@@ -4,7 +4,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId } from "@/lib/scenario/catalog";
-import { BUILDER_STAGES } from "@/lib/scenario/builder";
+import { appliesTo, BUILDER_STAGES } from "@/lib/scenario/builder";
+import { launchMode, signedMix, signingsBySize, toBottomUp, toTopDown, type LaunchMode } from "@/lib/scenario/launch-mode";
 import { exhibitById } from "@/lib/reports/registry";
 import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
 import { dataTablesFor } from "@/lib/reports/data-tables";
@@ -60,10 +61,15 @@ const FIELD_ENTRIES = CATALOG.filter((e) => FIELD_BY_KEY.has(e.id));
 /**
  * The parameters a report's Assumptions view lists: the catalog entries whose
  * results reach the report (every family for the summary), in catalog order,
- * grouped by family.
+ * grouped by family. Given the inputs, only those that apply to them
+ * (appliesTo): bottom up drops the mix and the launch plan, top down the
+ * signings by size, and the launch driver itself is the switch under bottom up.
  */
-export function reportParameters(reportId: string): { title: string; entries: CatalogEntry[] }[] {
-  const entries = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
+export function reportParameters(reportId: string, inputs?: InvestorV5Inputs): { title: string; entries: CatalogEntry[] }[] {
+  const all = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
+  const entries = inputs
+    ? all.filter((e) => appliesTo(e, inputs as unknown as Record<string, number>) && !(e.id === "launchDriver" && launchMode(inputs) === "bottom-up"))
+    : all;
   return FAMILIES.map((fam) => ({ title: fam.title, entries: entries.filter((e) => e.builder.stage === fam.stage) })).filter((g) => g.entries.length > 0);
 }
 
@@ -110,6 +116,73 @@ function DependsOn({ outputs, parameters }: { outputs: string[]; parameters: str
   );
 }
 
+/** The parameters that depend on how the launches are set; the switch shows only where a report reads one. */
+const LAUNCH_SWITCH_KEYS = new Set<string>([
+  "launchDriver",
+  "mixSmall",
+  "mixMedium",
+  "mixLarge",
+  "launches1",
+  "launches2",
+  "launches3",
+  "launches4",
+  "launches5",
+  "signSmall1",
+  "signMedium1",
+  "signLarge1",
+]);
+
+const MODES: { mode: LaunchMode; label: string; hint: string }[] = [
+  { mode: "bottom-up", label: "Bottom up", hint: "Firms signed each year by size; the firm mix follows from them." },
+  { mode: "top-down", label: "Top down", hint: "A launch plan, funnel or revenue target, split by the firm mix." },
+];
+
+const pct = (x: number) => `${Math.round(x)}%`;
+
+/**
+ * Bottom up or top down (Ralph, 2026-12-15), above the parameters: it sets
+ * the launch driver, and the list below shows only the parameters that
+ * apply. Switching carries the current launches across (launch-mode.ts).
+ * Under bottom up it states the mix the signings make, which the engine uses.
+ */
+function LaunchSwitch({ inputs, onChange }: { inputs: InvestorV5Inputs; onChange?: (next: InvestorV5Inputs) => void }) {
+  const mode = launchMode(inputs);
+  const mix = signedMix(inputs);
+  const firms = signingsBySize(inputs);
+  return (
+    <div className="border-line grid gap-3 rounded-2xl border bg-white p-4 md:p-5" data-launch-switch={mode}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h4 className="text-fg text-[15px] font-semibold">How the launches are set</h4>
+          <p className="text-fg-mid mt-1 text-[13px] leading-relaxed">{MODES.find((m) => m.mode === mode)!.hint}</p>
+        </div>
+        <div role="group" aria-label="How the launches are set" className="border-line inline-flex rounded-full border p-1">
+          {MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              aria-pressed={mode === m.mode}
+              disabled={!onChange}
+              title={m.hint}
+              onClick={() => mode !== m.mode && onChange?.(m.mode === "bottom-up" ? toBottomUp(inputs) : toTopDown(inputs))}
+              className={`rounded-full px-4 py-1.5 text-[13px] font-semibold ${mode === m.mode ? "bg-fg text-bg" : "text-fg-mid hover:text-fg"} disabled:cursor-default`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {mode === "bottom-up" && (
+        <p className="text-[13px] leading-relaxed" data-signed-mix="">
+          {mix
+            ? `Firm mix from the signings: Small ${pct(mix.small)}, Medium ${pct(mix.medium)}, Large ${pct(mix.large)} (${firms.total.toLocaleString("en-US")} firms signed over five years).`
+            : "No firms are signed yet: set the signings by size below."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Level 4: the report's parameters, current against the preset, editable in place; then methodology and dependencies. */
 function AssumptionsPanel({
   report,
@@ -130,7 +203,9 @@ function AssumptionsPanel({
   onChange?: (next: InvestorV5Inputs) => void;
   versionLine: string;
 }) {
-  const groups = reportParameters(report.reportId);
+  const groups = reportParameters(report.reportId, inputs);
+  // The switch shows where the report depends on how the launches are set.
+  const launchSwitch = reportParameters(report.reportId).some((g) => g.entries.some((e) => LAUNCH_SWITCH_KEYS.has(e.id)));
   const changed = baseline ? groups.flatMap((g) => g.entries).filter((e) => differs(inputs[e.id], baseline[e.id])).length : 0;
   return (
     <div className="grid gap-6">
@@ -141,6 +216,7 @@ function AssumptionsPanel({
           {baseline ? ` ${changed === 0 ? "None is changed." : changed === 1 ? "One is changed." : `${changed} are changed.`}` : ""} An edit here changes
           the one scenario, so every report and the summary move with it.
         </p>
+        {launchSwitch && <LaunchSwitch inputs={inputs} onChange={onChange} />}
         {groups.map((g) => (
           <section key={g.title} className="border-line rounded-2xl border bg-white p-4 md:p-5">
             <h4 className="text-fg text-[15px] font-semibold">{g.title}</h4>
