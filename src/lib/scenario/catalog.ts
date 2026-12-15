@@ -85,6 +85,8 @@ export type BuilderMeta = {
   visibleWhen?: BuilderVisibility;
   /** A short plain-language prompt, for decision and material inputs. */
   question?: string;
+  /** Never shown in the Builder: an assumption the set owns and the engine calculates from (release 05.07). */
+  hidden?: boolean;
 };
 
 export type CatalogEntry = {
@@ -140,6 +142,12 @@ const ROWS: Row[] = [
   ["partnerProfit", "Current annual partner profit", "The profit the firm's equity partners share today, before the MLO.", "money", K_YEAR, "profile", MEMBER, 2],
   ["partners", "Equity partners", "The number of equity partners in the member firm.", "count", "partners", "profile", MEMBER, 2],
   ["comparableBaseline", "Comparable baseline spend", "What the firm spends today on the work the MLO takes over.", "money", K_YEAR, "profile", MEMBER, 2],
+  // Release 05.07: the dollar profile derived from people and cost shares while attorneys is above 0
+  ["attorneys", "Attorneys", "The firm's attorneys (full-time equivalents). Above 0, the firm's revenue, partner profit and comparable baseline are calculated from the shares below.", "count", "attorneys", "profile", MEMBER, "advanced"],
+  ["revenuePerAttorney", "Revenue per attorney", "The firm's annual revenue per attorney.", "money", K_YEAR, "profile", MEMBER, "advanced"],
+  ["directCostShare", "Direct costs", "Attorney and timekeeper compensation as a share of the firm's revenue.", "rate", PCT, "profile", MEMBER, "advanced"],
+  ["profitShare", "Partner profit", "Equity partner profit as a share of the firm's revenue. Overhead is what remains after direct costs and partner profit.", "rate", PCT, "profile", MEMBER, "advanced"],
+  ["transferableShare", "Transferable share of overhead", "The share of the firm's overhead that is the work its Firm-MSO takes over: the comparable baseline.", "rate", PCT, "profile", MEMBER, "advanced"],
   ["baselineGrowth", "Annual growth of the comparable baseline", "How fast the comparable baseline spend would grow without the MLO.", "rate", PCT, "profile", MEMBER, 2],
 
   // Commercial quote: components (profile), price position (scenario)
@@ -286,7 +294,7 @@ const ROWS: Row[] = [
 
 // ----- Builder placement: one per input (task 110) -----
 
-type Extra = Pick<BuilderMeta, "group" | "choices" | "visibleWhen" | "question">;
+type Extra = Pick<BuilderMeta, "group" | "choices" | "visibleWhen" | "question" | "hidden">;
 const at = (stage: BuilderStageNumber, tier: BuilderTier, scope: BuilderScope, control: BuilderControl, extra: Extra = {}): BuilderMeta => ({ stage, tier, scope, control, ...extra });
 
 // Choice lists, read from the engine (investor-v5.ts and commercial/terms.ts).
@@ -358,6 +366,7 @@ const G_PLAN = "Launch plan";
 const G_FUNNEL = "Acquisition funnel";
 const G_TIMING = "Launch timing and exits";
 const G_LAUNCH_COST = "Launch costs";
+const G_DERIVED = "Firm cost structure";
 const G_BUDGET = "Central operating budget";
 const G_CAPACITY = "Central operating capacity";
 const G_LEVERAGE = "Operating leverage illustration";
@@ -382,6 +391,12 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   firmRevenue: at(1, "material", "profile", "currency", { question: "How large is a typical member firm, by annual revenue?" }),
   partnerProfit: at(1, "material", "profile", "currency", { question: "What profit do the firm's equity partners share today?" }),
   partners: at(1, "material", "profile", "count", { question: "How many equity partners does the firm have?" }),
+  // Release 05.07: set-owned, not in the Builder
+  attorneys: at(1, "detailed", "profile", "count", { group: G_DERIVED, hidden: true }),
+  revenuePerAttorney: at(1, "detailed", "profile", "currency", { group: G_DERIVED, hidden: true }),
+  directCostShare: at(1, "detailed", "profile", "percent", { group: G_DERIVED, hidden: true }),
+  profitShare: at(1, "detailed", "profile", "percent", { group: G_DERIVED, hidden: true }),
+  transferableShare: at(1, "detailed", "profile", "percent", { group: G_DERIVED, hidden: true }),
   small: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
   mid: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),
   large: at(1, "detailed", "portfolio", "count", { group: G_PORTFOLIO }),

@@ -79,7 +79,8 @@ test("each catalog input is asked in the step its wizardStep names, once", () =>
   // The "advanced" inputs the steps add are catalog "advanced"; the rest are the steady-state illustrations outside the axes.
   for (const s of WIZARD_STEPS_V5) for (const k of s.advancedExtra ?? []) assert.equal(CATALOG.find((e) => e.id === k)?.wizardStep, "advanced", k);
   const left = CATALOG.filter((e) => !owner.has(e.id));
-  assert.ok(left.every((e) => e.wizardStep === "advanced" && e.axis === "base"), left.map((e) => e.id).join(", "));
+  // Release 05.07: the firm cost structure is set-owned and never asked (builder.hidden).
+  assert.ok(left.every((e) => e.wizardStep === "advanced" && (e.axis === "base" || e.builder.hidden)), left.map((e) => e.id).join(", "));
   // Every input a step shows has a field control.
   for (const s of WIZARD_STEPS_V5) for (const k of stepKeys(s)) assert.ok(fields.has(k), `${s.id}: ${k}`);
 });

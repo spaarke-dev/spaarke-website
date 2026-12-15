@@ -284,10 +284,25 @@ export type V50506Key = (typeof V5_0506_KEYS)[number];
 export const V5_0506_DEFAULTS: Readonly<Record<V50506Key, number>> = { launchShareSmall: 0, launchShareMedium: 0, launchShareLarge: 0 };
 export const LAUNCH_SHARE_KEYS = { small: "launchShareSmall", medium: "launchShareMedium", large: "launchShareLarge" } as const satisfies Record<string, V50506Key>;
 
+/**
+ * Keys new in engine release 05.07 (owner-approved, 2026-12-14): each firm
+ * size's operating spend derived from its people and cost structure instead
+ * of entered in dollars. With `attorneys` above 0, the engine sets
+ * firmRevenue = attorneys x revenuePerAttorney, partnerProfit = firmRevenue x
+ * profitShare, and comparableBaseline = overhead x transferableShare, where
+ * overhead is the residual: firmRevenue x (100 - directCostShare -
+ * profitShare). `attorneys` 0 (the default) keeps the dollar inputs as
+ * entered, which reproduces 05.06. All are profile inputs, so a firm size's
+ * terms may set them.
+ */
+export const V5_0507_KEYS = ["attorneys", "revenuePerAttorney", "directCostShare", "profitShare", "transferableShare"] as const;
+export type V50507Key = (typeof V5_0507_KEYS)[number];
+export const V5_0507_DEFAULTS: Readonly<Record<V50507Key, number>> = { attorneys: 0, revenuePerAttorney: 0, directCostShare: 0, profitShare: 0, transferableShare: 0 };
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS] as const;
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS, ...V5_0507_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 
