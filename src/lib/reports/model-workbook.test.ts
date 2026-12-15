@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { currentEngineVersion, parseAssumptionSet } from "@/lib/scenario/assumption-sets";
 import { syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
-import { V5_0509_KEYS, V5_0510_KEYS, V5_0511_KEYS, V5_0512_KEYS, V5_0513_KEYS, V5_0515_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { V5_0509_KEYS, V5_0510_KEYS, V5_0511_KEYS, V5_0512_KEYS, V5_0513_KEYS, V5_0514_KEYS, V5_0515_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { AxisSet } from "@/lib/scenario/axis-options";
 import { resolveInputs, stateFromInputs } from "@/lib/scenario/state";
 import {
@@ -253,7 +253,7 @@ test("a workbook from before engine 05.09 to 05.15 still uploads: the newer inpu
   await wb.xlsx.load((await buildModelWorkbook(set, META)) as unknown as ArrayBuffer);
   const ws = wb.getWorksheet("Assumptions")!;
   // Take out the 05.09 to 05.15 rows, as in a workbook downloaded on 05.08: a row without a key is not read.
-  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS, ...V5_0511_KEYS, ...V5_0512_KEYS, ...V5_0513_KEYS, ...V5_0515_KEYS];
+  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS, ...V5_0511_KEYS, ...V5_0512_KEYS, ...V5_0513_KEYS, ...V5_0514_KEYS, ...V5_0515_KEYS];
   for (let r = 6; r <= ws.rowCount; r++) if (later.includes(String(ws.getRow(r).getCell(1).value))) ws.getRow(r).getCell(1).value = null;
   const values = await readModelWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
   for (const k of later) assert.equal(values.base[k as keyof typeof values.base], undefined, k);

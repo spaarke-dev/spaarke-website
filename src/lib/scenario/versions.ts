@@ -55,6 +55,9 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // and gross profit per FTE, concurrent onboarding and members per central FTE.
   // 05.13 (2026-12-15): the transformation can start during onboarding
   // (transformationLead, months before go-live, per firm size); 0 reproduces 05.12.
+  // 05.14 (2026-12-15): central SG&A as the Year 1 budget, then a share of
+  // revenue that falls as revenue doubles (capacityMode 3, centralRevenueShare,
+  // centralShareDecline); modes 0 to 2 reproduce 05.13.
   // 05.15 (2026-12-15, financial spec Phase E): the sales cycle per firm size
   // and onboarding FTEs available by year (0, not entered or no limit,
   // reproduces 05.14), and additive, report-only metrics: conversion, the

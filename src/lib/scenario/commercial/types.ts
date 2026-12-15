@@ -455,6 +455,18 @@ export type V50513Key = (typeof V5_0513_KEYS)[number];
 export const V5_0513_DEFAULTS: Readonly<Record<V50513Key, number>> = { transformationLead: 0 };
 
 /**
+ * Keys new in engine release 05.14 (owner-approved, 2026-12-15): central SG&A
+ * as a floor that scales with revenue (`capacityMode` 3). Central cost holds
+ * at the Year 1 budget until that budget is `centralRevenueShare`% of
+ * annualized Firm-MSO revenue, then follows that share of revenue, with the
+ * share falling by `centralShareDecline`% each time revenue doubles beyond
+ * that point. Both 0 by default; capacityMode 0 to 2 reproduce 05.13.
+ */
+export const V5_0514_KEYS = ["centralRevenueShare", "centralShareDecline"] as const;
+export type V50514Key = (typeof V5_0514_KEYS)[number];
+export const V5_0514_DEFAULTS: Readonly<Record<V50514Key, number>> = { centralRevenueShare: 0, centralShareDecline: 0 };
+
+/**
  * Keys new in engine release 05.15 (owner-approved, 2026-12-15, financial
  * spec Phase E, commercial engine and capacity). Report only: they never move
  * revenue, cost or cash.
@@ -486,6 +498,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0511_KEYS,
   ...V5_0512_KEYS,
   ...V5_0513_KEYS,
+  ...V5_0514_KEYS,
   ...V5_0515_KEYS,
 ] as const;
 
