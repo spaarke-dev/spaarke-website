@@ -63,14 +63,27 @@ article links to a piece with a later display date.
 - **No series numbering** in the text (writer's rule for companion pieces);
   articles link back only to pieces with earlier display dates.
 
+- **Aligned with the v05 commercial model (2026-12-15).** The strategy
+  paper "Strategic Value and Commercial Economics v05" splits the fee into
+  two levers: a lower price for existing operations and a separately priced
+  set of new capabilities. The Capability Dividend now defines the value
+  capture premium as the price of new capabilities ($514,000 in the
+  example) and calls the $257,000 net increase the net additional
+  investment; its Exhibit 2 is the v05 crossover curve. Financing the
+  Transformation shows the two levers and the $50,000 internal transition
+  cost (five-year managed total $14.185 million). From Human Capital adds
+  that fees follow capacity, not firm revenue or provider headcount.
+- **Equity removed.** The equity paragraphs in The Capability Dividend and
+  Financing the Transformation were cut (equity is off the public site,
+  2026-12-08). The MSO structure section in Financing is unchanged pending
+  the owner's call.
+
 ## Open questions
 
 - Holiday Fridays: 2026-12-25 and 2027-01-01 are Christmas and New Year's
   Day. Keep, or move to the following Monday or Tuesday?
 - The exact day for the IP article in the week of 2026-12-21.
-- The financing article keeps the draft's MSO section and its paragraph on
-  equity participation (framed as separate and uncertain). Earlier rulings
-  said not to emphasize MSO structure and took member equity off the public
-  site. Keep both?
+- The financing article keeps the draft's MSO structure section. Earlier
+  rulings said not to emphasize MSO structure. Keep, trim or cut?
 - Bot-blocked source links (ABA, McKinsey, OECD, the QJE and AEJ DOIs)
   return 403 to automated checks and need a click-test in a browser.
