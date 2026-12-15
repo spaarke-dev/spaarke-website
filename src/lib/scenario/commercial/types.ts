@@ -403,6 +403,27 @@ export const V5_0510_KEYS = ["capabilityCost"] as const;
 export type V50510Key = (typeof V5_0510_KEYS)[number];
 export const V5_0510_DEFAULTS: Readonly<Record<V50510Key, number>> = { capabilityCost: 0 };
 
+/**
+ * Keys new in engine release 05.11 (owner-approved, 2026-12-15, financial
+ * spec Phase C, contract durability). Profile inputs, so each firm size may
+ * set its own:
+ * - `contractTerm`: the initial contract term in months, counted from
+ *   go-live; each renewal runs another term. 0, the default, is no fixed term
+ *   (today's behavior): the firm stays until `exitAfterMonths`.
+ * - `renewalRate`: the share of firms that renew at each term end, %. Firms
+ *   that do not renew exit at the term end, picked deterministically in
+ *   launch order so the count tracks the rate. 100, the default, renews all.
+ * - `terminationNotice`: months of notice a firm must give to end early.
+ * - `terminationFee`: the fee due on early termination, in months of the
+ *   contracted fee.
+ * Notice and fee feed the termination exposure only, never revenue. The
+ * enforceable minimum is the contracted fee (committed fees less credits).
+ * The defaults reproduce 05.10.
+ */
+export const V5_0511_KEYS = ["contractTerm", "renewalRate", "terminationNotice", "terminationFee"] as const;
+export type V50511Key = (typeof V5_0511_KEYS)[number];
+export const V5_0511_DEFAULTS: Readonly<Record<V50511Key, number>> = { contractTerm: 0, renewalRate: 100, terminationNotice: 0, terminationFee: 0 };
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
@@ -417,6 +438,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0508_KEYS,
   ...V5_0509_KEYS,
   ...V5_0510_KEYS,
+  ...V5_0511_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -482,6 +504,8 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "rampMedium",
   "rampLarge",
   "signingsMode",
+  "contractTerm",
+  "terminationNotice",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */

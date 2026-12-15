@@ -16,7 +16,7 @@ import { MSO_TABLES } from "./mso";
 import { SCALE_TABLES } from "./scale";
 import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
-import { capitalEfficiency, financeContractValue, financeGrowthEfficiency, financeMarginByContractYear, financeRevenueBridge, msoFiveYearContribution, msoMemberInvestment } from "./metrics";
+import { capitalEfficiency, financeConcentration, financeContractCommitments, financeContractValue, financeRetention, financeGrowthEfficiency, financeMarginByContractYear, financeRevenueBridge, msoFiveYearContribution, msoMemberInvestment } from "./metrics";
 
 export type { InvestorDataTable } from "./common";
 
@@ -34,6 +34,10 @@ export const DATA_TABLES: InvestorDataTable[] = [
   financeMarginByContractYear,
   financeGrowthEfficiency,
   financeContractValue,
+  // Engine 05.11 (financial spec Phase C): contract durability.
+  financeContractCommitments,
+  financeRetention,
+  financeConcentration,
   ...CAPITAL_TABLES,
   capitalEfficiency,
 ];

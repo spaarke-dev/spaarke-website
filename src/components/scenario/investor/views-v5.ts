@@ -122,6 +122,11 @@ const rampFields = [
   f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
   f("launchDelay", "Delay to every launch", 0, 24, 1, "months"),
   f("exitAfterMonths", "Months before a Firm-MSO exits (0 no exits)", 0, 60, 1, "months"),
+  // Engine 05.11: contract term, renewal and early termination
+  f("contractTerm", "Contract term from go-live (0 no fixed term)", 0, 120, 1, "months"),
+  f("renewalRate", "Renewal rate at term end", 0, 100, 5, "%"),
+  f("terminationNotice", "Termination notice", 0, 24, 1, "months"),
+  f("terminationFee", "Early termination fee, months of fee", 0, 24, 1, "months"),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
   // Stepped central capacity is no longer offered (Ralph, 2026-12-14): the central team grows by its budget growth.
 ];

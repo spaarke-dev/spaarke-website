@@ -65,6 +65,7 @@ function rules(a: InvestorV5Inputs): [boolean, readonly InvestorV5Key[], string]
     [levers, PLANNED_COST_KEYS, "Not used while the three levers set the delivery cost"],
     [!levers, LEVER_KEYS, "Not used unless the three levers are on"],
     [levers && a.capabilityCost > 0, ["capabilityCostShare"], "Not used while the annual cost of new capabilities is set"],
+    [a.contractTerm <= 0, ["renewalRate"], "Not used without a fixed contract term"],
     [!levers && a.pricingBasis === 0, CATALOG_PRICE_KEYS, "Not used with the relative price basis"],
     [a.attorneys > 0, DERIVED_DOLLAR_KEYS, "Not used while attorneys is above 0: derived from the firm's people"],
     [a.attorneys <= 0, DERIVATION_KEYS, "Not used while attorneys is 0: the dollar inputs stand"],

@@ -316,3 +316,142 @@ export const msoFiveYearContribution: InvestorDataTable = {
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,
 };
+
+// Engine 05.11 (financial spec Phase C): contract durability.
+const CONTRACT_PARAMETERS = ["contractTerm", "renewalRate", "terminationNotice", "terminationFee", "exitAfterMonths", "feeEscalation"];
+
+export const financeContractCommitments: InvestorDataTable = {
+  tableId: "finance.contract-commitments",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Contract commitments, term and termination exposure",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const term = (x: number | null) => or(x, "No fixed term");
+    return [
+      row("Contracted recurring revenue (CRR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
+      row("Of which on a fixed term", "usd", y.map((x) => x.crrFixedTerm)),
+      row("Of which with no fixed term (may leave after notice)", "usd", y.map((x) => x.crrNoTerm)),
+      row("Total contract value (TCV) signed in the year, initial terms", "usd", y.map((x) => x.tcvSigned)),
+      row("Remaining minimum commitment, to the end of each current term", "usd", y.map((x) => x.remainingCommitment), { emphasis: "subtotal" }),
+      row("Fee-weighted remaining term", "months", y.map((x) => term(x.weightedRemainingTerm))),
+      row("Fee-weighted original term", "months", y.map((x) => term(x.weightedOriginalTerm))),
+      row("Still paid on early termination (notice and termination fee)", "usd", y.map((x) => x.securedOnTermination)),
+      row("Termination exposure (remaining commitment early termination could avoid)", "usd", y.map((x) => x.terminationExposure), { emphasis: "total" }),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.crr",
+      "metrics.years.crrFixedTerm",
+      "metrics.years.crrNoTerm",
+      "metrics.years.tcvSigned",
+      "metrics.years.remainingCommitment",
+      "metrics.years.weightedRemainingTerm",
+      "metrics.years.weightedOriginalTerm",
+      "metrics.years.securedOnTermination",
+      "metrics.years.terminationExposure",
+    ],
+    parameters: [...financeParameters, ...CONTRACT_PARAMETERS],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "The minimum commitment is the contracted fee, committed fees less credits at full scope, for the term. A term runs from go-live, and each renewal runs another term. TCV is that fee over the initial term, escalation included; it is a nominal contract value, not revenue recognized or backlog under accounting rules.",
+    "The remaining commitment runs from the month after year end to the end of each firm's current term. A firm with no fixed term has none.",
+    "Termination exposure is the remaining commitment less what a firm ending early would still pay: its notice months and the termination fee. Firms with no fixed term are shown apart.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeRetention: InvestorDataTable = {
+  tableId: "finance.retention",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Revenue retention: GRR, NRR and the ARR bridge",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const opening = (x: number | null) => or(x, "No opening firms");
+    return [
+      row("Opening ARR of the firms live at the prior year end", "usd", y.map((x) => x.openingArr), { emphasis: "subtotal" }),
+      row("Expansion: price (contractual escalation)", "usd", y.map((x) => x.expansionPrice)),
+      row("Expansion: scope (capabilities starting and the activation ramp)", "usd", y.map((x) => x.expansionScope)),
+      row("Contraction", "usd", y.map((x) => -x.contraction)),
+      row("Churn: firms that exited", "usd", y.map((x) => -x.churnExit)),
+      row("Churn: firms that did not renew", "usd", y.map((x) => -x.churnNonRenewal)),
+      row("Closing ARR of the same firms", "usd", y.map((x) => x.closingArrRetained), { emphasis: "total" }),
+      row("Gross revenue retention (GRR)", "percent", y.map((x) => opening(x.grr)), { emphasis: "subtotal" }),
+      row("Net revenue retention (NRR)", "percent", y.map((x) => opening(x.nrr)), { emphasis: "subtotal" }),
+      row("Firms live at the prior year end", "count", y.map((x) => x.openingFirms)),
+      row("Of which still live at year end", "count", y.map((x) => x.retainedFirms)),
+      row("Firm retention", "percent", y.map((x) => opening(x.firmRetention))),
+      row("Contract terms ending in the year", "count", y.map((x) => x.renewalsDue)),
+      row("Of which renewed", "count", y.map((x) => x.renewed)),
+      row("Renewal rate", "percent", y.map((x) => or(x.renewalRate, "No renewals due"))),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "metrics.years.openingArr",
+      "metrics.years.expansionPrice",
+      "metrics.years.expansionScope",
+      "metrics.years.contraction",
+      "metrics.years.churnExit",
+      "metrics.years.churnNonRenewal",
+      "metrics.years.closingArrRetained",
+      "metrics.years.grr",
+      "metrics.years.nrr",
+      "metrics.years.openingFirms",
+      "metrics.years.retainedFirms",
+      "metrics.years.firmRetention",
+      "metrics.years.renewalsDue",
+      "metrics.years.renewed",
+      "metrics.years.renewalRate",
+    ],
+    parameters: [...financeParameters, ...CONTRACT_PARAMETERS],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "The bridge follows only the firms live at the prior year end; firms that go live during the year are new business and are left out.",
+    "Price expansion is the change in each firm's full-scope contracted fee, mostly escalation. Scope expansion is the rest of the change in ARR: capabilities that start later in the contract and the activation ramp. The model has no step-downs, so contraction is zero unless a fee falls.",
+    "GRR is opening ARR less churn and contraction, over opening ARR, capped at 100%. NRR adds expansion. Churn is a firm leaving at the exit month or at a term end it does not renew.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const financeConcentration: InvestorDataTable = {
+  tableId: "finance.concentration",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Revenue concentration",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const y = r.metrics.years;
+    const none = (x: number | null) => or(x, "No firms");
+    return [
+      row("Largest firm's share of year-end ARR", "percent", y.map((x) => none(x.largestArrShare)), { emphasis: "subtotal" }),
+      row("Top five firms' share of year-end ARR", "percent", y.map((x) => none(x.topFiveArrShare))),
+      row("Largest firm's share of the year's recognized revenue", "percent", y.map((x) => none(x.largestRevenueShare))),
+      row("Top five firms' share of the year's recognized revenue", "percent", y.map((x) => none(x.topFiveRevenueShare))),
+      row("Live firms at year end", "count", y.map((x) => x.liveFirms)),
+    ];
+  },
+  dependsOn: {
+    outputs: ["metrics.years.largestArrShare", "metrics.years.topFiveArrShare", "metrics.years.largestRevenueShare", "metrics.years.topFiveRevenueShare", "metrics.years.liveFirms"],
+    parameters: [...financeParameters, ...msoParameters],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    "Each firm is one Firm-MSO. Firms of one size share terms, so the largest firm is a large firm once one is live, and the shares fall as the network grows.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
