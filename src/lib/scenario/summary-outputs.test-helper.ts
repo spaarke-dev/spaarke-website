@@ -2,6 +2,8 @@
 export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T): T {
   const o = { ...out } as Record<string, unknown>;
   delete o.ledger;
+  // Release 05.08: the levers summary (null unless leverMode is 1).
+  delete o.levers;
   const net = o.network as { annual: Record<string, unknown>[]; funding: Record<string, unknown> } | undefined;
   if (net) {
     const funding = { ...net.funding };

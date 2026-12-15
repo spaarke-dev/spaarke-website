@@ -38,6 +38,8 @@ import {
   V5_0506_KEYS,
   V5_0507_DEFAULTS,
   V5_0507_KEYS,
+  V5_0508_DEFAULTS,
+  V5_0508_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
   ONBOARD_KEYS,
@@ -47,6 +49,8 @@ import {
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
   type FeeBridge,
+  type LeverPointV5,
+  type LeversV5,
   type FirmSize,
   type FirmSizeTerms,
   type InvestorV5Numbers,
@@ -87,6 +91,8 @@ export {
   V5_0506_KEYS,
   V5_0507_DEFAULTS,
   V5_0507_KEYS,
+  V5_0508_DEFAULTS,
+  V5_0508_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -111,6 +117,7 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "activationRamp",
   "launchDelay",
   ...V5_NEW_INTEGER_KEYS,
+  "transformationMonths",
 ];
 
 /** Percentages capped at 100. */
@@ -129,6 +136,8 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "directCostShare",
   "profitShare",
   "transferableShare",
+  "capabilityPremium",
+  "capabilityCostShare",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -264,6 +273,12 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (LAUNCH_KEYS.some((k) => a[k] > 1000)) throw new Error("Launch count exceeds the reference model limit");
   if (a.priceAdjustment <= -100 || a.feeEscalation <= -100) throw new Error("Price adjustment and escalation must be above -100%");
   if (V5_0506_KEYS.some((k) => a[k] > 100)) throw new Error("A launch cost share exceeds 100% of the firm's operating spend");
+  if (a.leverMode === 1) {
+    if (a.operatingSavings >= 100) throw new Error("Operating savings must be below 100% of today's spend");
+    if (a.transformationReduction >= 100) throw new Error("The transformation reduction must be below 100% of today's spend");
+    if (a.ongoingEfficiency >= 100) throw new Error("Ongoing efficiency must be below 100% a year");
+    if (a.transformationMonths > HORIZON) throw new Error("The transformation period must be 0 to 60 months");
+  }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
@@ -1082,7 +1097,96 @@ export function tornado(a: InvestorV5Inputs, rows: readonly SensitivityRowV5[] =
 
 /** One firm's single-firm outputs on these inputs. */
 function singleFirm(a: InvestorV5Inputs): SizeOutputsV5 {
-  return { bridge: feeBridge(toTermsFromInvestor(a)), member: member(a), maturity: maturity(a), workflow: workflow(a), alternatives: memberAlternatives(a) };
+  return { bridge: feeBridge(toTermsFromInvestor(a)), member: member(a), maturity: maturity(a), workflow: workflow(a), alternatives: memberAlternatives(a), levers: levers(a) };
+}
+
+// ---------------------------------------------------------------------------
+// Release 05.08: the three levers
+// ---------------------------------------------------------------------------
+
+const pct = (n: number, d: number) => (d > 0 ? (n / d) * 100 : null);
+
+/** A lever point's ratios from its amounts. */
+function leverPoint(x: Omit<LeverPointV5, "fee" | "cost" | "grossProfit" | "margin" | "marginExisting" | "marginCapability">): LeverPointV5 {
+  const fee = x.feeExisting + x.feeCapability;
+  const cost = x.costExisting + x.costCapability + x.costOther;
+  return {
+    ...x,
+    fee,
+    cost,
+    grossProfit: fee - cost,
+    margin: margin(fee, cost),
+    marginExisting: margin(x.feeExisting, x.costExisting),
+    marginCapability: margin(x.feeCapability, x.costCapability),
+  };
+}
+
+/** One Firm-MSO at full scope over the months given, summed and scaled by `scale` (12 for one month annualized, 1 for a year). */
+function leverAt(terms: CommercialTerms, months: number[], scale: number): LeverPointV5 {
+  const fee = feeProvider(terms);
+  const cost = costProvider(terms);
+  const sum = { feeExisting: 0, feeCapability: 0, costExisting: 0, costCapability: 0, costOther: 0 };
+  for (const m of months) {
+    const f = fee(full(m));
+    const c = cost(full(m));
+    sum.feeExisting += f.base;
+    sum.feeCapability += f.options;
+    sum.costExisting += c.other;
+    sum.costCapability += c.technology;
+    sum.costOther += c.total - c.other - c.technology;
+  }
+  return leverPoint({
+    feeExisting: sum.feeExisting * scale,
+    feeCapability: sum.feeCapability * scale,
+    costExisting: sum.costExisting * scale,
+    costCapability: sum.costCapability * scale,
+    costOther: sum.costOther * scale,
+  });
+}
+
+/**
+ * The three levers for one firm, at full scope (release 05.08): the fee split
+ * against today's spend, and the Firm-MSO's fee, cost and gross margin at
+ * launch, when the transformation completes, and over contract Year 5. Null
+ * unless leverMode is 1.
+ */
+export function levers(input: InvestorV5Inputs): LeversV5 | null {
+  const a = asCurrent(input);
+  if (a.leverMode !== 1) return null;
+  const terms = toTermsFromInvestor(a);
+  const b = a.comparableBaseline;
+  const bridge = feeBridge(terms);
+  const operatingSavings = (b * a.operatingSavings) / 100;
+  const capabilityPremium = (b * a.capabilityPremium) / 100;
+  const T = a.transformationMonths;
+  return {
+    baseline: b,
+    operatingSavings,
+    operatingSavingsPercent: a.operatingSavings,
+    capabilityPremium,
+    capabilityPremiumPercent: a.capabilityPremium,
+    netChange: bridge.total - b,
+    netChangePercent: pct(bridge.total - b, b),
+    transformationMonths: T,
+    inception: leverAt(terms, [0], 12),
+    afterTransformation: leverAt(terms, [Math.min(T, HORIZON - 1)], 12),
+    year5: leverAt(terms, Array.from({ length: 12 }, (_, i) => 48 + i), 1),
+  };
+}
+
+/** The mix-weighted levers, with each ratio taken from its weighted parts. */
+function weightedLevers(w: LeversV5 | null): LeversV5 | null {
+  if (!w) return null;
+  const again = (p: LeverPointV5) => leverPoint({ feeExisting: p.feeExisting, feeCapability: p.feeCapability, costExisting: p.costExisting, costCapability: p.costCapability, costOther: p.costOther });
+  return {
+    ...w,
+    operatingSavingsPercent: pct(w.operatingSavings, w.baseline) ?? 0,
+    capabilityPremiumPercent: pct(w.capabilityPremium, w.baseline) ?? 0,
+    netChangePercent: pct(w.netChange, w.baseline),
+    inception: again(w.inception),
+    afterTransformation: again(w.afterTransformation),
+    year5: again(w.year5),
+  };
 }
 
 /**
@@ -1111,7 +1215,7 @@ function weightedFirm(parts: SizeOutputsV5[], weights: number[]): SizeOutputsV5 
   const flow: WorkflowV5 = { ...w.workflow, reduction: w.workflow.before ? ((w.workflow.before - w.workflow.after) / w.workflow.before) * 100 : null };
   // The scale crossover belongs to one firm's fee and spend; across sizes it is not meaningful.
   const alternatives = { ...w.alternatives, crossoverGrowth: null };
-  return { bridge, member: w.member, maturity: maturityRows, workflow: flow, alternatives };
+  return { bridge, member: w.member, maturity: maturityRows, workflow: flow, alternatives, levers: weightedLevers(w.levers) };
 }
 
 /** The firm mix in the result: weights, launches by size and year, and each present size's single-firm outputs. */
@@ -1196,6 +1300,8 @@ export function calculate(input: InvestorV5Inputs) {
     sensitivities: sens,
     tornado: tornado(a, sens),
     alternatives: firm.alternatives,
+    // Release 05.08: the three levers (null unless leverMode is 1); per size in sizes.bySize.
+    levers: firm.levers,
     costNote: COST_CLASSIFICATION_NOTE,
     // Release 05.04
     launchPlan: resolved.plan,
@@ -1255,8 +1361,15 @@ export function upgradeTo0507(inputs: unknown): unknown {
   return { ...V5_0507_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order: 05.02 to 05.03, 05.03 to 05.04, 05.04 to 05.05, 05.05 to 05.06, 05.06 to 05.07. */
-export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))));
+/** The declared schema upgrade from release 05.07 to 05.08: a record with none of the 05.08 keys gets each at 0 (leverMode 0: the price position and planned cost lines stand), which reproduces 05.07. */
+export function upgradeTo0508(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0508_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0508_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.08. */
+export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

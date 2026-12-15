@@ -39,6 +39,12 @@ export const relativeFee = (comparableBaseline: number, priceAdjustment: number)
 export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
   const baseTerm = billingTerm(a.baseBilling);
   const advance = { advanceMonths: a.advanceMonths };
+  if (a.leverMode === 1) {
+    // Release 05.08: existing operations at the operating savings, new capabilities at the premium; one rule for every size.
+    const list: FeeComponent[] = [{ id: "base", kind: "base", annual: existingFee(a), billing: baseTerm, ...advance }];
+    if (a.capabilityPremium > 0) list.push({ id: "capability", kind: "option", annual: capabilityFee(a), billing: baseTerm, ...advance });
+    return list;
+  }
   if (pricingBasis(a.pricingBasis) === "relative") {
     return [{ id: "base", kind: "base", annual: relativeFee(a.comparableBaseline, a.priceAdjustment), billing: baseTerm, ...advance }];
   }
@@ -57,8 +63,46 @@ export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
   return [{ id: "base", kind: "base", annual: base, billing: baseTerm, ...advance }, ...list];
 }
 
+/** Release 05.08: the existing-operations fee, today's spend less the operating savings. */
+export const existingFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "operatingSavings">) => a.comparableBaseline * (1 - a.operatingSavings / 100);
+/** Release 05.08: the capability fee, the Value Capture Premium on today's spend. */
+export const capabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityPremium">) => (a.comparableBaseline * a.capabilityPremium) / 100;
+
+/**
+ * Release 05.08 cost lines: existing operations from the firm's own spend on
+ * the transformation path, and new capabilities at their share of the
+ * capability fee, escalating with it. Existing operations are classed as
+ * "other" (the firm's whole operating cost base), capabilities as
+ * "technology".
+ */
+function leverCostLines(a: InvestorV5Inputs): CostLine[] {
+  const lines: CostLine[] = [
+    {
+      id: "existing",
+      label: "Existing operations",
+      classification: "other",
+      driver: "activation",
+      annual: a.comparableBaseline,
+      annualChange: 0,
+      path: { reduction: a.transformationReduction, months: a.transformationMonths, ongoing: a.ongoingEfficiency },
+    },
+  ];
+  if (a.capabilityPremium > 0 && a.capabilityCostShare > 0) {
+    lines.push({
+      id: "capability",
+      label: "New capabilities",
+      classification: "technology",
+      driver: "activation",
+      annual: (capabilityFee(a) * a.capabilityCostShare) / 100,
+      annualChange: a.feeEscalation,
+    });
+  }
+  return lines;
+}
+
 /** Cost lines from flat investor inputs: three planned lines, plus dedicated capacity when not already in personnel (C2.5, C2.6). */
 export function investorCostLines(a: InvestorV5Inputs): CostLine[] {
+  if (a.leverMode === 1) return leverCostLines(a);
   const change = -a.costDecline;
   const lines: CostLine[] = [
     { id: "personnel", label: "Personnel", classification: "personnel", driver: "activation", annual: a.costPersonnel, annualChange: change },
@@ -80,19 +124,22 @@ export function investorCostLines(a: InvestorV5Inputs): CostLine[] {
 }
 
 export function toTermsFromInvestor(a: InvestorV5Inputs): CommercialTerms {
+  const levers = a.leverMode === 1;
   return {
-    basis: pricingBasis(a.pricingBasis),
+    // Release 05.08: the levers build the fee from components, so they read as the catalog basis.
+    basis: levers ? "catalogue" : pricingBasis(a.pricingBasis),
     comparableBaseline: a.comparableBaseline,
-    priceAdjustment: a.priceAdjustment,
+    priceAdjustment: levers ? 0 : a.priceAdjustment,
     feeEscalation: a.feeEscalation,
     components: investorComponents(a),
     costLines: investorCostLines(a),
     floors: {
       deliveryFloor: a.deliveryFloor,
-      resourceFloor: a.resourceFloor,
+      // One clock under the levers: no resource floor and no readiness or retirement lag.
+      resourceFloor: levers ? 0 : a.resourceFloor,
       assuranceCost: a.assuranceCost,
-      readinessLag: a.readinessLag,
-      retirementLag: a.retirementLag,
+      readinessLag: levers ? 0 : a.readinessLag,
+      retirementLag: levers ? 0 : a.retirementLag,
     },
     collectionLag: a.collectionLag,
     avoidedInvestment: a.avoidedInvestment,

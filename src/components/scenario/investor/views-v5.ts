@@ -27,6 +27,9 @@ const f = (key: InvestorV5Key, label: string, min: number, max: number, step = 1
 
 const feeFields = [
   f("comparableBaseline", "Comparable baseline spend", 100, 10000, 10, "$K"),
+  // Release 05.08: the three levers (read when the set's leverMode is 1)
+  f("operatingSavings", "Operating savings on existing operations", 0, 60, 0.5, "%"),
+  f("capabilityPremium", "Premium for new capabilities (Value Capture Premium)", 0, 60, 0.5, "%"),
   f("pricingBasis", "Pricing basis (0 relative to the baseline, 1 catalog)", 0, 1),
   f("priceAdjustment", "Price against the comparable baseline", -40, 40, 0.5, "%"),
   f("feeEscalation", "Annual contractual escalation", -10, 10, 0.5, "%"),
@@ -46,6 +49,11 @@ const catalogFields = [
   f("targetVcp", "Target VCP against the comparable baseline (analysis)", -40, 40, 0.5, "%"),
 ];
 const costFields = [
+  // Release 05.08: delivery efficiency (read when the set's leverMode is 1)
+  f("transformationReduction", "Delivery efficiency target", 0, 80, 1, "%"),
+  f("transformationMonths", "Transformation period", 0, 48, 1, "months"),
+  f("ongoingEfficiency", "Ongoing efficiency after the transformation, a year", 0, 20, 0.5, "%"),
+  f("capabilityCostShare", "Cost of new capabilities, share of their fee", 0, 100, 1, "%"),
   f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
   f("costTechnology", "Technology and AI cost per year", 0, 5000, 10, "$K"),
   f("costOther", "Other delivery cost per year", 0, 5000, 10, "$K"),
@@ -269,6 +277,8 @@ export { LAB_GROUPS };
  */
 const offViewFields = [
   f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
+  // Release 05.08: the set's pricing and cost model
+  f("leverMode", "Three levers (1) or price position and planned cost (0)", 0, 1),
   // Release 05.07: the firm's cost structure, set-owned; attorneys above 0 derives revenue, partner profit and the comparable baseline
   f("attorneys", "Attorneys (0 uses the dollar inputs)", 0, 500),
   f("revenuePerAttorney", "Revenue per attorney", 0, 2000, 10, "$K"),

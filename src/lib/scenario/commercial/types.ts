@@ -299,10 +299,48 @@ export const V5_0507_KEYS = ["attorneys", "revenuePerAttorney", "directCostShare
 export type V50507Key = (typeof V5_0507_KEYS)[number];
 export const V5_0507_DEFAULTS: Readonly<Record<V50507Key, number>> = { attorneys: 0, revenuePerAttorney: 0, directCostShare: 0, profitShare: 0, transferableShare: 0 };
 
+/**
+ * Keys new in engine release 05.08 (owner-approved, 2026-12-14): the
+ * three-lever pricing and cost model. With `leverMode` 1, every firm size is
+ * priced by one rule and costed from its own spend:
+ * - existing-operations fee = comparable baseline x (100 - operatingSavings)%;
+ * - capability fee (the Value Capture Premium) = comparable baseline x capabilityPremium%;
+ * - existing-operations cost starts at the comparable baseline at launch and
+ *   falls linearly, month by month, by transformationReduction% over
+ *   transformationMonths, then keeps falling by ongoingEfficiency% a year
+ *   (compounding monthly);
+ * - capability cost = capabilityCostShare% of the capability fee.
+ * The price position (pricingBasis, priceAdjustment, the catalog quote, the
+ * target VCP), the planned cost lines (costPersonnel, costTechnology,
+ * costOther, dedicated capacity), costDecline, the resource floor and the
+ * readiness and retirement lags are not read: the transformation period is
+ * the only clock. The ramp floor and assurance cost still apply. `leverMode`
+ * 0 (the default) reproduces 05.07.
+ */
+export const V5_0508_KEYS = [
+  "leverMode",
+  "operatingSavings",
+  "capabilityPremium",
+  "capabilityCostShare",
+  "transformationReduction",
+  "transformationMonths",
+  "ongoingEfficiency",
+] as const;
+export type V50508Key = (typeof V5_0508_KEYS)[number];
+export const V5_0508_DEFAULTS: Readonly<Record<V50508Key, number>> = {
+  leverMode: 0,
+  operatingSavings: 0,
+  capabilityPremium: 0,
+  capabilityCostShare: 0,
+  transformationReduction: 0,
+  transformationMonths: 0,
+  ongoingEfficiency: 0,
+};
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS, ...V5_0507_KEYS] as const;
+export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS, ...V5_0507_KEYS, ...V5_0508_KEYS] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 
@@ -332,7 +370,7 @@ export type InvestorV5Inputs = InvestorV5Numbers & { firmSizes?: FirmSizeTerms }
 export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
-export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode"];
+export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode", "leverMode"];
 export const V5_BILLING_KEYS: readonly InvestorV5Key[] = ["baseBilling", "optionBilling"];
 
 /** Keys that must be whole numbers, beyond the v4 integer keys that are kept. */
@@ -432,6 +470,13 @@ export type CostLine = {
   note?: string;
   /** The loaded cost of dedicated capacity, reported apart from personnel (C2.6). */
   dedicated?: boolean;
+  /**
+   * Release 05.08: a transformation path in place of `annualChange`. From
+   * `annual` at launch the line falls linearly to (100 - reduction)% of it
+   * over `months` months live, then by `ongoing`% a year, compounding
+   * monthly. It runs on months live, never on the readiness lags.
+   */
+  path?: { reduction: number; months: number; ongoing: number };
 };
 
 export type CostFloors = {
@@ -766,6 +811,47 @@ export type SizeOutputsV5 = {
   maturity: MaturityYearV5[];
   workflow: WorkflowV5;
   alternatives: MemberAlternativesV5;
+  /** Release 05.08: the three levers, at full scope; null unless leverMode is 1. */
+  levers: LeversV5 | null;
+};
+
+/** One Firm-MSO's economics at a point, annualized, K (release 05.08). */
+export type LeverPointV5 = {
+  /** Fee for existing operations and for new capabilities, and their total. */
+  feeExisting: number;
+  feeCapability: number;
+  fee: number;
+  /** Delivery cost of existing operations, of new capabilities, and other (assurance); and the total. */
+  costExisting: number;
+  costCapability: number;
+  costOther: number;
+  cost: number;
+  grossProfit: number;
+  /** Gross margin, percent; null unless the fee is positive. */
+  margin: number | null;
+  /** Gross margin of existing operations and of new capabilities, percent; null unless that fee is positive. */
+  marginExisting: number | null;
+  marginCapability: number | null;
+};
+
+/** Release 05.08: the three levers for one firm (or the mix-weighted firm), at full scope. */
+export type LeversV5 = {
+  /** Today's comparable spend, Year 1. */
+  baseline: number;
+  /** The member's operating savings on existing operations, and the Value Capture Premium, K and percent of today's spend. */
+  operatingSavings: number;
+  operatingSavingsPercent: number;
+  capabilityPremium: number;
+  capabilityPremiumPercent: number;
+  /** Net change against today: total fee less today's spend (negative is a saving), K and percent. */
+  netChange: number;
+  netChangePercent: number | null;
+  /** Months to reach the transformation target. */
+  transformationMonths: number;
+  /** At launch, when the transformation completes, and over contract Year 5 (summed). */
+  inception: LeverPointV5;
+  afterTransformation: LeverPointV5;
+  year5: LeverPointV5;
 };
 
 /** The one repeatable process (the v4 workflow helper's result). */

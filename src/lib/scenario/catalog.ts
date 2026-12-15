@@ -151,6 +151,10 @@ const ROWS: Row[] = [
   ["baselineGrowth", "Annual growth of the comparable baseline", "How fast the comparable baseline spend would grow without the MLO.", "rate", PCT, "profile", MEMBER, 2],
 
   // Commercial quote: components (profile), price position (scenario)
+  // Release 05.08: the three levers
+  ["leverMode", "Pricing and cost model", "Whether the fee and delivery cost follow the three levers (operating savings, the Value Capture Premium and delivery efficiency) or the price position and planned cost lines.", "choice", "code", "profile", QUOTE, "advanced"],
+  ["operatingSavings", "Operating savings", "How much less the member pays for its existing operations than it spends on them today.", "rate", PCT, "profile", QUOTE, "advanced"],
+  ["capabilityPremium", "Value Capture Premium", "The fee for new capabilities, as a share of the member's spend today.", "rate", PCT, "profile", QUOTE, "advanced"],
   ["pricingBasis", "Pricing basis", "Whether the fee is priced relative to the comparable baseline or built from catalog components.", "choice", "code", "profile", QUOTE, 2],
   ["priceAdjustment", "Price against the comparable baseline", "The target price position: the fee above or below the comparable baseline.", "rate", PCT, "scenario", QUOTE, 2],
   ["baseFee", "Catalog base fee", "The annual base fee in a catalog-priced quote.", "money", K_YEAR, "profile", QUOTE, 2],
@@ -179,6 +183,11 @@ const ROWS: Row[] = [
   ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
   // Delivery cost: levels (profile), decline and floor (scenario)
+  // Release 05.08: delivery efficiency
+  ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["transformationReduction", "Delivery efficiency target", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["transformationMonths", "Transformation period", "The months from launch to reach the delivery efficiency target, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
+  ["ongoingEfficiency", "Ongoing efficiency after the transformation", "How much the cost of existing operations keeps falling each year after the transformation, from continuing productivity.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["costPersonnel", "Delivery personnel cost per year", "The annual cost of the people who deliver the service.", "money", K_YEAR, "profile", DELIVERY, 3],
   ["costTechnology", "Technology and AI cost per year", "The annual technology and AI cost of delivery.", "money", K_YEAR, "profile", DELIVERY, 3],
   ["costOther", "Other delivery cost per year", "Annual delivery cost outside personnel and technology.", "money", K_YEAR, "profile", DELIVERY, 3],
@@ -347,6 +356,12 @@ const CAPACITY_CHOICES: BuilderChoice[] = [
 ];
 
 const RELATIVE = { key: "pricingBasis", in: [0] } as const satisfies BuilderVisibility;
+const LEVERS_OFF = { key: "leverMode", in: [0] } as const satisfies BuilderVisibility;
+const LEVERS_ON = { key: "leverMode", in: [1] } as const satisfies BuilderVisibility;
+const LEVER_CHOICES: BuilderChoice[] = [
+  { value: 0, label: "Price position and planned cost", description: "The fee is set against today's spend or built from the service catalog; delivery cost is planned line by line." },
+  { value: 1, label: "Three levers", description: "Operating savings and the Value Capture Premium set the fee; delivery starts at the firm's own cost and becomes more efficient over the transformation." },
+];
 const CATALOGUE = { key: "pricingBasis", in: [1] } as const satisfies BuilderVisibility;
 const PLAN_SHAPE = { key: "launchDriver", in: [0, 2] } as const satisfies BuilderVisibility;
 const BY_SIZE = { key: "launchDriver", in: [3] } as const satisfies BuilderVisibility;
@@ -409,7 +424,11 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   // 2 Commercial Model
   comparableBaseline: at(2, "material", "profile", "currency", { question: "What does the firm spend today on the work its Firm-MSO takes over?" }),
   baselineGrowth: at(2, "material", "profile", "percent", { question: "How fast would that spend grow without the MLO?" }),
-  pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, question: "How is the fee set?" }),
+  // Release 05.08: the model is the set's choice; the levers show under it, the price position and planned cost lines under the other.
+  leverMode: at(2, "decision", "profile", "choice", { choices: LEVER_CHOICES, hidden: true, question: "How are the fee and delivery cost set?" }),
+  operatingSavings: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much should the member save on its existing operations?" }),
+  capabilityPremium: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What premium does the member pay for new capabilities?" }),
+  pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, visibleWhen: LEVERS_OFF, question: "How is the fee set?" }),
   priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
   feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
   targetVcpMode: at(2, "material", "profile", "choice", { choices: TARGET_VCP_CHOICES, visibleWhen: CATALOGUE, question: "Is the base fee quoted directly or set from a target price position?" }),
@@ -435,14 +454,18 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   realizedMarginGain: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
 
   // 3 Service Economics
-  costPersonnel: at(3, "material", "profile", "currency", { question: "What do the people who deliver the service cost each year?" }),
-  costTechnology: at(3, "material", "profile", "currency", { question: "What do technology and AI cost each year?" }),
-  costOther: at(3, "material", "profile", "currency", { question: "What other delivery cost is there each year?" }),
-  costDecline: at(3, "decision", "profile", "percent", { question: "How much does delivery cost fall each year as productivity improves?" }),
-  readinessLag: at(3, "material", "profile", "months", { question: "How long before productivity savings start?" }),
-  retirementLag: at(3, "material", "profile", "months", { question: "How long before the firm's legacy cost retires?" }),
+  transformationReduction: at(3, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much more efficient does delivery of existing operations become?" }),
+  transformationMonths: at(3, "material", "profile", "months", { visibleWhen: LEVERS_ON, question: "How many months from launch does the transformation take?" }),
+  ongoingEfficiency: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much does delivery keep improving each year after that?" }),
+  capabilityCostShare: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What do new capabilities cost to deliver, as a share of their fee?" }),
+  costPersonnel: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do the people who deliver the service cost each year?" }),
+  costTechnology: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do technology and AI cost each year?" }),
+  costOther: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What other delivery cost is there each year?" }),
+  costDecline: at(3, "decision", "profile", "percent", { visibleWhen: LEVERS_OFF, question: "How much does delivery cost fall each year as productivity improves?" }),
+  readinessLag: at(3, "material", "profile", "months", { visibleWhen: LEVERS_OFF, question: "How long before productivity savings start?" }),
+  retirementLag: at(3, "material", "profile", "months", { visibleWhen: LEVERS_OFF, question: "How long before the firm's legacy cost retires?" }),
   deliveryFloor: at(3, "detailed", "profile", "percent", { group: G_FLOORS }),
-  resourceFloor: at(3, "detailed", "profile", "currency", { group: G_FLOORS }),
+  resourceFloor: at(3, "detailed", "profile", "currency", { group: G_FLOORS, visibleWhen: LEVERS_OFF }),
   assuranceCost: at(3, "detailed", "profile", "currency", { group: G_ASSURANCE }),
   workflowVolume: at(3, "detailed", "profile", "count", { group: G_LEDGER }),
   beforeMinutes: at(3, "detailed", "profile", "number", { group: G_LEDGER }),
