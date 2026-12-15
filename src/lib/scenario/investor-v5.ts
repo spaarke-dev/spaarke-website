@@ -49,6 +49,8 @@ import {
   V5_0511_KEYS,
   V5_0512_DEFAULTS,
   V5_0512_KEYS,
+  V5_0513_DEFAULTS,
+  V5_0513_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -111,6 +113,8 @@ export {
   V5_0511_KEYS,
   V5_0512_DEFAULTS,
   V5_0512_KEYS,
+  V5_0513_DEFAULTS,
+  V5_0513_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -283,6 +287,20 @@ export function validate(input: InvestorV5Inputs): void {
 }
 
 /**
+ * Release 05.13: the transformation can start during onboarding, never before signing. Checked on the
+ * scenario as entered (network runs it), because a size's merged inputs no longer say which size they are.
+ */
+export function validateTransformationLead(input: InvestorV5Inputs): void {
+  const a = asCurrent(input);
+  if (a.leverMode === 1)
+    for (const size of FIRM_SIZES) {
+      const lead = size === "medium" ? a.transformationLead : (a.firmSizes?.[size]?.transformationLead ?? a.transformationLead);
+      const room = a.launchDriver === LAUNCH_DRIVER.tiers ? a[ONBOARD_KEYS[size]] + a.launchDelay : a.launchDelay;
+      if (lead > room) throw new Error(`${SIZE_NAMES[size]} firms: the transformation can start at most ${room} months before go-live, the months from signing to go-live`);
+    }
+}
+
+/**
  * Release 05.04: the per-size terms. Only Small and Large, each a patch of
  * firm profile inputs (never a mix key), each valid over the base inputs; a
  * size with a weight above zero needs its terms.
@@ -340,6 +358,7 @@ function validateNumbers(a: InvestorV5Inputs): void {
     if (a.transformationReduction >= 100) throw new Error("The transformation reduction must be below 100% of today's spend");
     if (a.ongoingEfficiency >= 100) throw new Error("Ongoing efficiency must be below 100% a year");
     if (a.transformationMonths > HORIZON) throw new Error("The transformation period must be 0 to 60 months");
+    if (a.transformationLead > HORIZON) throw new Error("The transformation lead must be 0 to 60 months");
   }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
@@ -1069,6 +1088,7 @@ function resolveLaunches(a: InvestorV5Inputs): InvestorV5Inputs {
 export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const base = asCurrent(input);
   validate(base);
+  validateTransformationLead(base);
   const a = resolveLaunches(base);
   if (a !== base) validate(a);
   const terms = toTermsFromInvestor(a);
@@ -1597,7 +1617,8 @@ export function levers(input: InvestorV5Inputs): LeversV5 | null {
     netChangePercent: pct(bridge.total - b, b),
     transformationMonths: T,
     inception: leverAt(terms, [0], 12),
-    afterTransformation: leverAt(terms, [Math.min(T, HORIZON - 1)], 12),
+    // Release 05.13: the transformation completes T months after it starts, transformationLead months before go-live.
+    afterTransformation: leverAt(terms, [Math.min(Math.max(0, T - a.transformationLead), HORIZON - 1)], 12),
     year5: leverAt(terms, Array.from({ length: 12 }, (_, i) => 48 + i), 1),
   };
 }
@@ -1843,9 +1864,16 @@ export function upgradeTo0512(inputs: unknown): unknown {
   return { ...V5_0512_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.12. */
+/** The declared schema upgrade from release 05.12 to 05.13: a record without transformationLead gets 0 (the transformation starts at go-live), which reproduces 05.12. */
+export function upgradeTo0513(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0513_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0513_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.13. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))));
+  upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

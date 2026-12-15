@@ -53,7 +53,9 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // reproduces 05.11), and additive operating leverage metrics: delivery,
   // onboarding and central FTEs, FTEs by contract year and avoided, revenue
   // and gross profit per FTE, concurrent onboarding and members per central FTE.
-  "investor-v5": "05.12",
+  // 05.13 (2026-12-15): the transformation can start during onboarding
+  // (transformationLead, months before go-live, per firm size); 0 reproduces 05.12.
+  "investor-v5": "05.13",
   "mlo-v3": "03.00",
 };
 

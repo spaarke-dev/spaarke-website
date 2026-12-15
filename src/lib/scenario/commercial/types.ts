@@ -442,6 +442,18 @@ export const V5_0512_KEYS = ["deliveryFteCost", "onboardingTeam", "centralFteCos
 export type V50512Key = (typeof V5_0512_KEYS)[number];
 export const V5_0512_DEFAULTS: Readonly<Record<V50512Key, number>> = { deliveryFteCost: 0, onboardingTeam: 0, centralFteCost: 0 };
 
+/**
+ * Keys new in engine release 05.13 (owner-approved, 2026-12-15): `transformationLead`,
+ * the months of the transformation done before go-live, during onboarding.
+ * A profile input, so each firm size may set its own; under signings by size
+ * it can be at most the months from signing to go-live. The existing
+ * operations then start at go-live already that far along their path. 0, the
+ * default, starts the transformation at go-live and reproduces 05.12.
+ */
+export const V5_0513_KEYS = ["transformationLead"] as const;
+export type V50513Key = (typeof V5_0513_KEYS)[number];
+export const V5_0513_DEFAULTS: Readonly<Record<V50513Key, number>> = { transformationLead: 0 };
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
@@ -458,6 +470,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0510_KEYS,
   ...V5_0511_KEYS,
   ...V5_0512_KEYS,
+  ...V5_0513_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -605,7 +618,7 @@ export type CostLine = {
    * over `months` months live, then by `ongoing`% a year, compounding
    * monthly. It runs on months live, never on the readiness lags.
    */
-  path?: { reduction: number; months: number; ongoing: number };
+  path?: { reduction: number; months: number; ongoing: number; lead?: number };
   /**
    * Model review 2026-12-15: the line follows activation alone, with no
    * delivery floor. The three levers' existing operations move to the

@@ -53,6 +53,7 @@ const costFields = [
   f("transformationReduction", "Delivery efficiency target", 0, 80, 1, "%"),
   f("transformationMonths", "Transformation period", 0, 48, 1, "months"),
   f("ongoingEfficiency", "Ongoing efficiency after the transformation, a year", 0, 20, 0.5, "%"),
+  f("transformationLead", "Transformation months before go-live", 0, 12, 1, "months"),
   f("capabilityCostShare", "Cost of new capabilities, share of their fee", 0, 100, 1, "%"),
   f("capabilityCost", "Annual cost of new capabilities", 0, 10000, 10, "$K"),
   f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
