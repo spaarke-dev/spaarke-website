@@ -61,7 +61,7 @@ test("a changed input appears in the comparison with the published case", () => 
   const cells = row.slice(0, row.indexOf("</tr>"));
   assert.ok(cells.includes("8%") && cells.includes("12%"), "published and your value with units");
   assert.match(html, /1 assumption differs from the published case/);
-  assert.match(html, /Change to the price position:<\/span> <span[^>]*>\+4 points/);
+  assert.match(html, /Change to member savings, every firm size:<\/span> <span[^>]*>-4 points/);
 });
 
 test("an invalid input shows the error and disables every action", () => {

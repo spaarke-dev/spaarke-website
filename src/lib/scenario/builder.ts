@@ -360,16 +360,7 @@ export function builderWarnings(inputs: BuilderInputs, result: InvestorV5Outputs
     });
 
   // A network larger than the base central budget supports, with central cost on the budget alone.
-  const peakLive = Math.max(0, ...r.network.rows.map((m) => m.live));
-  if (inputs.capacityMode === 0 && isNumber(inputs.baseCapacity) && peakLive > inputs.baseCapacity)
-    out.push({
-      id: "capacity",
-      severity: "warning",
-      stage: 4,
-      keys: ["capacityMode", "baseCapacity", "direct2", "centralGrowth"],
-      title: "Central capacity shortfall",
-      message: `The network reaches ${peakLive} operating Firm-MSOs, more than the ${inputs.baseCapacity} the base central budget supports, and central cost follows the budget alone. Consider stepped capacity or a larger central budget.`,
-    });
+  // No central capacity warning (Ralph's review, 2026-12-14): the central team has room in its first 24 months and then grows with the plan's central budget; delivery cost sits in each Firm-MSO.
 
   // Year 5 operating EBITDA below zero.
   const y5 = r.network.annual[4];

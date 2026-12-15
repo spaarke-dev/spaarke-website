@@ -43,8 +43,8 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "member",
     number: 2,
     title: "Member Value",
-    question: "Why will firms invest in becoming technology-led?",
-    lead: "Becoming technology-led takes more than software. Spaarke delivers technology, legal engineering and operating infrastructure through Managed Operating Capacity, without the upfront investment of building those capabilities alone.",
+    question: "Gain the capabilities to compete, without building them alone.",
+    lead: "A member firm gains enterprise technology, AI and professional operations management, priced against what it already spends on those operations. Compare it with building the same capabilities yourself, not only with today's budget.",
   },
   {
     id: "service",
@@ -57,8 +57,8 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "scale",
     number: 4,
     title: "Enterprise Scale",
-    question: "How large could the network become?",
-    lead: "Each Firm-MSO is a dedicated operating entity. Spaarke shares technology, legal engineering and operating expertise across the network, which creates leverage within each entity and across the enterprise.",
+    question: "Build once. Deploy across the network.",
+    lead: "Every Firm-MSO draws on Spaarke's shared technology and operating expertise. Delivery cost sits in each Firm-MSO, so Spaarke's central team grows far more slowly than the network and its revenue.",
   },
   {
     id: "sustainability",
@@ -82,7 +82,7 @@ export const JOURNEY_REVIEW = JOURNEY.length;
 
 type Values = Partial<Record<InvestorV5Key, number>>;
 
-export type LeverId = "mix" | "premium" | "dividend" | "improvement" | "readiness" | "network" | "capacity" | "funding" | "seed" | "liquidity";
+export type LeverId = "mix" | "savings" | "premium" | "improvement" | "readiness" | "network" | "funding" | "seed" | "liquidity";
 
 export type LeverChoice = { value: number; label: string };
 
@@ -155,10 +155,6 @@ const FUNDING_CHOICES: LeverChoice[] = [
   { value: 0, label: "Fixed seed" },
   { value: 1, label: "Sized to the cash need" },
 ];
-const CAPACITY_CHOICES: LeverChoice[] = [
-  { value: 0, label: "Base budget" },
-  { value: 1, label: "Grows in steps" },
-];
 
 export const LEVERS: readonly Lever[] = [
   {
@@ -173,26 +169,31 @@ export const LEVERS: readonly Lever[] = [
     read: (inputs) => num(inputs.mixMedium),
     write: () => ({}),
   },
+  // Member savings (Ralph's review, 2026-12-14): the price against today's spend as the savings it gives, never a delta against a hidden reference.
+  // When every size is priced alike (the Medium firm's price adjustment equals the catalog quotes' target), one absolute figure is true for all.
+  {
+    id: "savings",
+    stage: 2,
+    label: "Member savings against today's spend",
+    help: "How much less a member firm pays each year than it spends today on the same operations, for every firm size. Below zero, the fee is higher.",
+    control: "percent",
+    keys: ["priceAdjustment", "targetVcp"],
+    applies: (inputs) => num(inputs.priceAdjustment) === num(inputs.targetVcp),
+    read: (inputs) => -num(inputs.priceAdjustment),
+    write: (value) => ({ priceAdjustment: -value, targetVcp: -value }),
+  },
+  // When the starting case prices the sizes differently, one figure would flatten them: the lever moves every size by the same points instead, and the results show each size.
   {
     id: "premium",
     stage: 2,
-    label: "Change to the price position",
-    help: "Percentage points above or below the starting case, applied to every firm size's price against its comparable spend today.",
+    label: "Change to member savings, every firm size",
+    help: "Percentage points more savings than the starting case (below zero, a higher fee), for every firm size. The starting case prices each size differently; the results below show each one.",
     control: "points",
     keys: ["priceAdjustment", "targetVcp"],
-    applies: () => true,
+    applies: (inputs) => num(inputs.priceAdjustment) !== num(inputs.targetVcp),
     // Medium firms price against today's spend (priceAdjustment); catalog quotes (Small and Large) price from the target VCP. One shift moves both.
-    read: (inputs, start) => num(inputs.priceAdjustment) - num(start.priceAdjustment),
-    write: (value, _inputs, start) => ({ priceAdjustment: num(start.priceAdjustment) + value, targetVcp: num(start.targetVcp) + value }),
-  },
-  {
-    id: "dividend",
-    stage: 2,
-    label: "Equivalent internal investment",
-    help: "What a member would otherwise invest each year to build the capability itself: the Capability Dividend, analysis rather than Spaarke revenue.",
-    control: "currency",
-    applies: () => true,
-    ...direct("avoidedInvestment"),
+    read: (inputs, start) => num(start.priceAdjustment) - num(inputs.priceAdjustment),
+    write: (value, _inputs, start) => ({ priceAdjustment: num(start.priceAdjustment) - value, targetVcp: num(start.targetVcp) - value }),
   },
   {
     id: "improvement",
@@ -215,8 +216,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "network",
     stage: 4,
-    label: "Five-year network target",
-    help: "Firm-MSOs signed over five years. The year-by-year and size-by-size shape of the starting case is kept.",
+    label: "New member firms over five years",
+    help: "Member firms signed over the five years. The starting case's pattern by year and by firm size is kept.",
     control: "count",
     keys: [...TIER_KEYS, ...LAUNCH_KEYS],
     applies: (inputs) => networkKeys(inputs) !== null,
@@ -231,16 +232,6 @@ export const LEVERS: readonly Lever[] = [
       const out = scaleSchedule(shape.some((x) => x > 0) ? shape : keys.map((k) => num(inputs[k])), value);
       return Object.fromEntries(keys.map((k, i) => [k, out[i]])) as Values;
     },
-  },
-  {
-    id: "capacity",
-    stage: 4,
-    label: "Central capacity",
-    help: "Whether the central team grows in steps as the network grows, or stays on its base budget.",
-    control: "choice",
-    choices: CAPACITY_CHOICES,
-    applies: () => true,
-    ...direct("capacityMode"),
   },
   {
     id: "funding",

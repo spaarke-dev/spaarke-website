@@ -2,12 +2,11 @@
 
 import type { ReactNode } from "react";
 import { readExhibit } from "@/components/reports/ExhibitView";
-import { formatUnit, SERIES_COLORS } from "@/components/reports/format";
+import { SERIES_COLORS } from "@/components/reports/format";
 import { SvgChart } from "@/components/reports/SvgChart";
 import { capitalMonthlyCash } from "@/lib/reports/exhibits/capital-monthly-cash";
-import { memberFiveYearAlternatives } from "@/lib/reports/exhibits/member-alternatives";
 import { msoMaturity } from "@/lib/reports/exhibits/mso-maturity";
-import { capitalAssessment, summaryCapital, summaryNetwork, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
+import { capitalAssessment, summaryCapital, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
 import type { ExhibitDef } from "@/lib/reports/types";
 import type { JourneyStageId } from "@/lib/scenario/builder-journey";
 import { FIRM_SIZES, type FirmSize, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -151,12 +150,14 @@ const cols = (n: number) => (n === 3 ? "sm:grid-cols-3" : n === 2 ? "sm:grid-col
 
 /**
  * Money in $K as a rounded figure, without false precision: whole millions from
- * $10M, one decimal below that (no trailing ".0"), thousands below $100K.
+ * $10M, one decimal below that (no trailing ".0"), thousands below $1M
+ * ("$170K", to the nearest $10K from $100K).
  */
 export function roughMoney(k: number): string {
   const sign = k < 0 ? "-" : "";
   const v = Math.abs(k);
   if (v < 100) return `${sign}$${Math.round(v)}K`;
+  if (v < 995) return `${sign}$${Math.round(v / 10) * 10}K`;
   const m = v / 1000;
   return `${sign}$${m >= 10 ? Math.round(m) : Number(m.toFixed(1))}M`;
 }
@@ -292,26 +293,109 @@ export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: b
 
 // ----- 2 Member Value -----
 
+/** A small table of yearly figures: the stage's "Show the data", for a chart the stage draws itself. */
+function YearTable({ caption, rows }: { caption: string; rows: { label: string; values: string[] }[] }) {
+  return (
+    <details className="text-[13px]">
+      <summary className="text-fg-mid min-h-8 cursor-pointer py-1 font-medium hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+        Show the data
+      </summary>
+      <div role="region" aria-label={`${caption}, data, scrolls sideways`} tabIndex={0} className="mt-2 overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+        <table className="w-full border-collapse text-[13px] tabular-nums">
+          <caption className="text-fg-mid pb-2 text-left">{caption}</caption>
+          <thead>
+            <tr className="bg-[#f6f6f4]">
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-left font-medium" />
+              {YEARS.map((y) => (
+                <th key={y} scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">
+                  {y}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label} className="border-line border-b last:border-b-0">
+                <th scope="row" className="text-fg px-2.5 py-2 text-left font-normal">
+                  {r.label}
+                </th>
+                {r.values.map((c, j) => (
+                  <td key={j} className="text-fg px-2.5 py-2 text-right whitespace-nowrap">
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+const YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5"];
+const SIZE_LABEL: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
+
+/** A signed amount in words: "$170K less" or "$430K more". */
+const lessOrMore = (k: number) => `${roughMoney(Math.abs(k))} ${k >= 0 ? "less" : "more"}`;
+
+/**
+ * Member Value (Ralph's review, 2026-12-14, after "Beyond cost savings"):
+ * expected savings against today's spend for each firm size, then the three
+ * ways a firm can get the capabilities over five years (keep today's
+ * operations, build them, or Managed Legal Operations) for one typical
+ * member. Every figure is the engine's member and alternatives output.
+ */
 function MemberExhibit({ result }: { result: R }) {
-  const read = readExhibit(memberFiveYearAlternatives, result);
-  const at = (id: string) => {
-    const i = memberFiveYearAlternatives.series.findIndex((s) => s.seriesId === id);
-    const v = i >= 0 ? read.series[i].values[0] : null;
-    return typeof v === "number" && Number.isFinite(v) ? v : null;
-  };
+  const sizes = FIRM_SIZES.filter((s) => result.sizes?.bySize[s]);
+  const typical: FirmSize | undefined = sizes.includes("medium") ? "medium" : sizes[0];
+  const firm = typical ? result.sizes!.bySize[typical]! : null;
+  const alt = firm?.alternatives ?? result.alternatives;
+  const t = alt.totals;
+  const transition = alt.years[0].mlo - (firm?.member[0].fee ?? result.member[0].fee);
   const rows = [
-    { id: "statusQuo", label: "Current comparable spend", tone: "#8a94a6" },
-    { id: "mlo", label: "Managed Legal Operations fee and transition", tone: "#3d63c4" },
-    { id: "internalBuild", label: "Build equivalent capabilities", tone: "#c08a2e" },
-  ]
-    .map((r) => ({ ...r, value: at(r.id) }))
-    .filter((r): r is typeof r & { value: number } => r.value !== null && (r.id !== "internalBuild" || r.value > 0))
-    .map((r) => ({ label: r.label, value: r.value, text: formatUnit("usd-k", r.value), tone: r.tone }));
+    { id: "statusQuo", label: "Keep today's operations, without the new capabilities", value: t.statusQuo, tone: "#8a94a6" },
+    ...(alt.entered.internalBuild ? [{ id: "internalBuild", label: "Build the capabilities yourself", value: t.internalBuild, tone: "#c08a2e" }] : []),
+    { id: "mlo", label: transition > 0 ? "Managed Legal Operations, including the one-time transition" : "Managed Legal Operations", value: t.mlo, tone: "#3d63c4" },
+  ].map((r) => ({ label: r.label, value: r.value, text: roughMoney(r.value), tone: r.tone }));
+  const sentence = [
+    `Over five years, Managed Legal Operations costs ${lessOrMore(t.statusQuo - t.mlo)} than keeping today's operations`,
+    alt.entered.internalBuild ? ` and ${lessOrMore(t.internalBuild - t.mlo)} than building the same capabilities` : "",
+    transition > 0 ? `, including a one-time transition cost of ${roughMoney(transition)}.` : ".",
+  ].join("");
   return (
     <div className="grid gap-4">
-      <Title>The commercial exchange, Year 1</Title>
-      <Bars label="The commercial exchange, Year 1" rows={rows} />
-      <Data exhibit={memberFiveYearAlternatives} result={result} />
+      <div>
+        <Title>Expected annual savings against today&apos;s spend</Title>
+        <ul className="mt-3 grid gap-3 sm:grid-cols-3" data-member-savings="">
+          {sizes.map((s) => {
+            const m = result.sizes!.bySize[s]!.member[0];
+            const saving = m.baseline - m.fee;
+            const share = m.baseline > 0 ? Math.round((Math.abs(saving) / m.baseline) * 100) : 0;
+            return (
+              <li key={s} className={tile} data-saving={s}>
+                <p className="text-fg-mid text-[13px] leading-snug">{SIZE_LABEL[s]}</p>
+                <p className={big}>{Math.round(saving) === 0 ? "Same as today" : saving > 0 ? `Saves ${roughMoney(saving)}` : `${roughMoney(-saving)} more`}</p>
+                <p className="text-fg-mid mt-0.5 text-[12px] leading-snug">
+                  {Math.round(saving) === 0 ? "The fee matches today's spend" : `${share}% ${saving > 0 ? "below" : "above"} today's spend of ${roughMoney(m.baseline)} a year`}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      {typical && (
+        <div className="grid gap-3">
+          <Title>Three ways to get the capabilities: five-year cost for a {SIZE_LABEL[typical].toLowerCase()}</Title>
+          <Bars label={`Five-year cost of three ways to get the capabilities, ${SIZE_LABEL[typical].toLowerCase()}`} rows={rows} />
+          <p className="text-[14px]" data-member-sentence="">
+            {sentence}
+          </p>
+        </div>
+      )}
+      <p className="text-[14px] font-medium text-[#1f3f99]">
+        Beyond savings: enterprise AI, legal engineering and professional operations management. Access, then transform, realize and compete.
+      </p>
     </div>
   );
 }
@@ -351,12 +435,86 @@ function ServiceExhibit({ result }: { result: R }) {
 
 // ----- 4 Enterprise Scale -----
 
+/**
+ * Enterprise Scale (Ralph's review, 2026-12-14): the operating network at each
+ * year end, one figure per year (no split by stage of activation), then the
+ * network's revenue against Spaarke's central cost, the point that the
+ * central team grows far more slowly than the network.
+ */
 function ScaleExhibit({ result }: { result: R }) {
+  const annual = result.network.annual;
+  const live = annual.map((y) => y.live);
+  const revenue = annual.map((y) => y.revenue);
+  const central = annual.map((y) => y.central);
+  const share = (i: number) => (revenue[i] > 0 ? Math.round((central[i] / revenue[i]) * 100) : null);
+  const first = annual.findIndex((y) => y.revenue > 0);
+  const growth = (xs: number[]) => (first >= 0 && xs[first] > 0 ? xs[4] / xs[first] : null);
+  const times = (x: number | null) => (x === null ? null : x >= 10 ? `${Math.round(x)} times` : `${Number(x.toFixed(1))} times`);
+  const revenueGrowth = times(growth(revenue));
+  const centralGrowth = times(growth(central));
+  const s5 = share(4);
   return (
-    <div className="grid gap-4">
-      <Title>Network growth: Firm-MSOs launched and operating</Title>
-      <Chart exhibit={summaryNetwork} result={result} only={["launches", "live"]} />
-      <Data exhibit={summaryNetwork} result={result} />
+    <div className="grid gap-6">
+      <div className="grid gap-3">
+        <Title>Operating Firm-MSOs at year end</Title>
+        <p className="text-fg text-[15px]" data-network-sentence="">
+          <span className="font-display text-[clamp(28px,3.4vw,36px)] font-semibold tabular-nums">{live[4]}</span> operating Firm-MSOs by the end of Year 5.
+        </p>
+        <div className="max-w-[760px]">
+        <SvgChart
+            label={`Operating Firm-MSOs at year end, Years 1 to 5: ${live.join(", ")}`}
+            periods={YEARS}
+            series={[{ label: "Operating Firm-MSOs", kind: "bar", values: live, color: "#3d63c4" }]}
+            unit="count"
+            compact
+            dataLabels
+            viewWidth={760}
+          />
+        </div>
+      </div>
+      <div className="grid gap-3">
+        <Title>The network grows; Spaarke&apos;s central team grows far more slowly</Title>
+        <p className="text-fg-mid text-[13px] leading-snug">
+          Delivery cost sits in each Firm-MSO. The central team has room to support the first Firm-MSOs in its first two years, then grows with the plan.
+        </p>
+        <div className="max-w-[760px]">
+        <SvgChart
+            label="MLO service revenue and Spaarke central cost, Years 1 to 5"
+            periods={YEARS}
+            series={[
+              { label: "MLO service revenue", kind: "bar", values: revenue, color: "#3d63c4" },
+              { label: "Spaarke central cost", kind: "bar", values: central, color: "#8a94a6" },
+            ]}
+            unit="usd"
+            compact
+            viewWidth={760}
+          />
+        </div>
+        <ul aria-hidden="true" className="text-fg-mid -mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+          <li className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-sm bg-[#3d63c4]" />
+            MLO service revenue
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-sm bg-[#8a94a6]" />
+            Spaarke central cost
+          </li>
+        </ul>
+        {revenueGrowth && centralGrowth && (
+          <p className="text-[14px]" data-scale-sentence="">
+            From Year {first + 1} to Year 5, MLO service revenue grows {revenueGrowth} while Spaarke&apos;s central cost grows {centralGrowth}
+            {s5 !== null ? `, to ${s5}% of revenue in Year 5.` : "."}
+          </p>
+        )}
+      </div>
+      <YearTable
+        caption="Operating network, revenue and central cost by year"
+        rows={[
+          { label: "Operating Firm-MSOs at year end", values: live.map(String) },
+          { label: "MLO service revenue", values: revenue.map(roughMoney) },
+          { label: "Spaarke central cost", values: central.map(roughMoney) },
+        ]}
+      />
     </div>
   );
 }

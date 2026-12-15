@@ -191,9 +191,7 @@ test("a launch plan above expected signings and a cash breach are warned about, 
   assert.equal(JSON.stringify(a), before, "inputs unchanged");
 });
 
-test("a central capacity shortfall is warned about only with central cost on the budget alone", () => {
+test("no central capacity warning: the central team grows with the plan's budget (Ralph's review, 2026-12-14)", () => {
   const a: InvestorV5Inputs = { ...syntheticV5, launches1: 2, launches2: 3, launches3: 3, launches4: 3, launches5: 3, capacityMode: 0, baseCapacity: 2 };
-  assert.ok(builderWarnings(a, run(a)).some((w) => w.id === "capacity"));
-  const stepped = { ...a, capacityMode: 1 };
-  assert.ok(!builderWarnings(stepped, run(stepped)).some((w) => w.id === "capacity"));
+  assert.ok(!builderWarnings(a, run(a)).some((w) => w.id === "capacity"));
 });

@@ -73,8 +73,11 @@ test("six stages, the investment economics stage out of the journey", () => {
   assert.equal(REVIEW_STAGE, 6);
 });
 
-test("about ten value levers, at most three a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 10);
+test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
+  assert.equal(LEVERS.length, 9);
+  // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
+  for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
+  assert.equal(leversOf(4, values(syntheticV5)).length <= 1, true, "no central capacity choice");
   for (let s = 1; s <= 5; s++) assert.ok(LEVERS.filter((l) => l.stage === s).length <= 3, `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
 });
@@ -116,12 +119,18 @@ test("the network lever scales the signings by size under driver 3, and the laun
   assert.equal(network.applies(values({ ...syntheticV5, launchDriver: 1 })), false, "the funnel sets its own launches");
 });
 
-test("the price position lever shifts every size's price by the same points from the starting case", () => {
+test("member savings: one figure when every size is priced alike, else the same shift for every size", () => {
+  const alike = values({ ...syntheticV5, targetVcp: syntheticV5.priceAdjustment });
+  const savings = LEVERS.find((l) => l.id === "savings")!;
+  assert.ok(savings.applies(alike));
+  assert.equal(savings.read(alike, alike), -alike.priceAdjustment!);
+  assert.deepEqual(savings.write(10, alike, alike), { priceAdjustment: -10, targetVcp: -10 });
   const premium = LEVERS.find((l) => l.id === "premium")!;
   const v = values(syntheticV5);
+  assert.ok(premium.applies(v) && !savings.applies(v));
   const patch = premium.write(2, v, v);
-  assert.equal(patch.priceAdjustment, v.priceAdjustment + 2);
-  assert.equal(patch.targetVcp, v.targetVcp + 2);
+  assert.equal(patch.priceAdjustment, v.priceAdjustment! - 2, "two points more savings is a lower price");
+  assert.equal(patch.targetVcp, v.targetVcp! - 2);
   assert.equal(premium.read({ ...v, ...patch }, v), 2);
 });
 
@@ -205,7 +214,9 @@ test("money is rounded without false precision", () => {
   assert.equal(roughMoney(1728), "$1.7M");
   assert.equal(roughMoney(18000), "$18M");
   assert.equal(roughMoney(117400), "$117M");
-  assert.equal(roughMoney(800), "$0.8M");
+  assert.equal(roughMoney(800), "$800K");
+  assert.equal(roughMoney(173), "$170K");
+  assert.equal(roughMoney(996), "$1M");
   assert.equal(roughMoney(80), "$80K");
 });
 
@@ -288,4 +299,20 @@ test("Builder copy follows the voice rules", () => {
   assert.doesNotMatch(html, /\boffer(s|ed)?\b/i);
   assert.doesNotMatch(html, /\bpartners? network\b|network partner/i);
   void SIGN_KEYS;
+});
+
+test("Member Value shows savings by firm size and the three ways to get the capabilities, without the old terms", () => {
+  const html = render(2, syntheticV5Mix);
+  assert.match(html, /data-member-savings=""/);
+  assert.match(html, /Three ways to get the capabilities/);
+  assert.match(html, /data-member-sentence="">Over five years, Managed Legal Operations costs \$/);
+  for (const gone of ["Value Capture Premium", "Capability Dividend", "Equivalent internal investment", "price position", "comparable spend"]) assert.ok(!html.includes(gone), gone);
+});
+
+test("Enterprise Scale shows the operating network and revenue against central cost, with no central capacity choice", () => {
+  const html = render(4, syntheticV5Mix);
+  assert.match(html, /data-network-sentence=""/);
+  assert.match(html, /Spaarke central cost/);
+  assert.match(html, /New member firms over five years/);
+  for (const gone of ["Grows in steps", "Base budget", "Fully activated", "Launched in the year"]) assert.ok(!html.includes(gone), gone);
 });
