@@ -9,7 +9,7 @@ import { syntheticV5 } from "./commercial/fixtures";
 import type { InvestorV5Inputs, InvestorV5Numbers } from "./commercial/types";
 import { V5_0505_KEYS, V5_0510_DEFAULTS } from "./commercial/types";
 import { calculate, network, upgradeTo0510 } from "./investor-v5";
-import { memberEconomics, type MemberSeries } from "./investor-metrics";
+import { investorMetrics, memberEconomics, type MemberSeries } from "./investor-metrics";
 import { inactiveInputs } from "./inactive-inputs";
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -208,4 +208,99 @@ test("each size's standalone firm signs in month 1 and goes live after its onboa
     assert.ok(s.tmi > 0 && s.peakCash > 0 && s.peakCash <= s.tmi + 1e-6);
     if (s.paybackAge !== null) assert.ok(s.paybackAge > s.goLiveMonth);
   }
+});
+
+// ---------------------------------------------------------------------------
+// Phase B leftovers: Rule of 40, incremental margins, ACV and five-year contribution
+// ---------------------------------------------------------------------------
+
+test("Rule of 40 and incremental margins follow the network's annual P&L and cash flow", () => {
+  for (const a of [PLAN, syntheticV5]) {
+    const m = calculate(a).metrics;
+    const annual = network(a).annual;
+    m.years.forEach((y, i) => {
+      const n = annual[i];
+      close(y.grossProfit, n.gross, 1e-6);
+      close(y.ebitda, n.ebitda, 1e-6);
+      close(y.freeCashFlow, n.freeCashFlow, 1e-6);
+      close(y.freeCashFlow, n.operatingCashFlow, 1e-6);
+      if (n.revenue > 0) close(y.fcfMargin!, (n.freeCashFlow / n.revenue) * 100);
+      if (i === 0) {
+        assert.equal(y.ruleOf40, null);
+        assert.equal(y.incrementalGrossMargin, null);
+        assert.equal(y.incrementalEbitdaMargin, null);
+        return;
+      }
+      const p = annual[i - 1];
+      if (y.revenueGrowth !== null && y.fcfMargin !== null) close(y.ruleOf40!, y.revenueGrowth + y.fcfMargin);
+      if (n.revenue > p.revenue) {
+        close(y.incrementalGrossMargin!, ((n.gross - p.gross) / (n.revenue - p.revenue)) * 100);
+        close(y.incrementalEbitdaMargin!, ((n.ebitda - p.ebitda) / (n.revenue - p.revenue)) * 100);
+      } else assert.equal(y.incrementalGrossMargin, null);
+    });
+  }
+});
+
+test("incremental margins are not meaningful when revenue does not grow; Rule of 40 adds growth and FCF margin", () => {
+  // Synthetic network: revenue 100 a month in Year 1, 150 in Year 2, flat after; gross half of revenue, EBITDA and FCF a tenth.
+  const rev = Array.from({ length: 60 }, (_, i) => (i < 12 ? 100 : 150));
+  const of = (k: number) => rev.map((r) => r * k);
+  const m = investorMetrics([], { revenue: rev, gross: of(0.5), ebitda: of(0.1), operatingCashFlow: of(0.1), freeCashFlow: of(0.1) }, {});
+  close(m.years[1].revenueGrowth!, 50);
+  close(m.years[1].fcfMargin!, 10);
+  close(m.years[1].ruleOf40!, 60);
+  close(m.years[1].incrementalGrossMargin!, 50);
+  close(m.years[1].incrementalEbitdaMargin!, 10);
+  for (const y of m.years.slice(2)) {
+    assert.equal(y.incrementalGrossMargin, null);
+    assert.equal(y.incrementalEbitdaMargin, null);
+    close(y.ruleOf40!, 10);
+  }
+  assert.equal(m.years[0].ruleOf40, null);
+  assert.equal(m.years[1].signedFirms, 0);
+  assert.equal(m.years[1].acvSigned, null);
+});
+
+test("ACV: CRR per signed firm, ARR per live firm, and the spread across firms reconciles to CRR", () => {
+  const m = calculate(PLAN).metrics;
+  const b = network(PLAN, { metrics: true }).metricsBasis!;
+  m.years.forEach((y, i) => {
+    const at = 12 * i + 11;
+    const signed = b.cohorts.filter((c) => c.crr[at] > 0);
+    assert.equal(y.signedFirms, signed.length);
+    assert.equal(y.liveFirms, b.cohorts.filter((c) => c.contractYear[at] >= 0).length);
+    if (signed.length) {
+      close(y.acvSigned!, y.crr / signed.length);
+      assert.ok(y.acvLowest! <= y.acvMedian! + 1e-9 && y.acvMedian! <= y.acvHighest! + 1e-9);
+      assert.ok(y.acvLowest! <= y.acvSigned! + 1e-9 && y.acvSigned! <= y.acvHighest! + 1e-9);
+    } else assert.equal(y.acvSigned, null);
+    if (y.liveFirms) close(y.acvLive!, y.arr / y.liveFirms);
+    // The sizes add back to the signed firms and their CRR.
+    const sizes = Object.values(y.acvBySize);
+    assert.equal(sizes.reduce((s, x) => s + x.firms, 0), y.signedFirms);
+    close(sizes.reduce((s, x) => s + (x.average ?? 0) * x.firms, 0), y.crr, 1e-6);
+  });
+  // Year 1 signs only small and medium firms in this fixture.
+  assert.equal(m.years[0].acvBySize.large.firms, 0);
+  assert.equal(m.years[0].acvBySize.large.average, null);
+});
+
+test("five-year contribution per firm: collections less delivery cost, net of launch cost and working capital", () => {
+  for (const a of [PLAN, { ...PLAN, otherWorkingCapital: 30, collectionLag: 1 }]) {
+    const m = calculate(a).metrics;
+    for (const s of Object.values(m.bySize)) {
+      const f = s.fiveYear;
+      close(f.contribution, s.contribution.reduce((x, c) => x + c, 0));
+      close(f.investment, s.launchCost + s.workingCapital);
+      close(f.net, f.contribution - f.investment, 1e-6);
+      close(f.net, s.cumulative[59], 1e-6);
+      assert.ok(f.revenue > 0 && f.delivery > 0);
+    }
+  }
+});
+
+test("five-year contribution stops at an earlier exit", () => {
+  const all = calculate(PLAN).metrics.bySize.medium!.fiveYear;
+  const exit = calculate({ ...PLAN, exitAfterMonths: 24 }).metrics.bySize.medium!.fiveYear;
+  assert.ok(exit.revenue < all.revenue);
 });
