@@ -43,7 +43,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.09), and additive investor metrics: CRR, ARR and backlog, member
   // investment and payback by size, margin by contract age, burn multiple and
   // capital productivity.
-  "investor-v5": "05.10",
+  // 05.11 (2026-12-15, financial spec Phase C): contract term, renewal rate,
+  // termination notice and fee per firm size (defaults: no fixed term, full
+  // renewal, none; they reproduce 05.10), and additive contract durability
+  // metrics: TCV and remaining commitment, weighted term, termination
+  // exposure, GRR, NRR, the ARR bridge, retention and renewal, concentration.
+  "investor-v5": "05.11",
   "mlo-v3": "03.00",
 };
 

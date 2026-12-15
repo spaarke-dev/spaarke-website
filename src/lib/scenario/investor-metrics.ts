@@ -34,6 +34,25 @@
  *   the launch cost and working capital. Central cost is not allocated. The
  *   risk-adjusted (discounted, scenario-weighted) form needs a discount rate
  *   and scenario weights the model does not hold, so it is not built.
+ * Release 05.11 (financial spec Phase C, contract durability), additive:
+ * - A contract term runs from go-live; each renewal runs another term. The
+ *   enforceable minimum is the contracted fee (committed fees less credits at
+ *   full scope), owner decision 2026-12-15. TCV (R08) is that fee over the
+ *   initial term, escalation included; the remaining minimum commitment runs
+ *   to the end of the current term. Firms with no fixed term have none.
+ * - Termination exposure (D02) is the remaining commitment a firm could avoid
+ *   by ending early: what is left after the notice months and termination fee
+ *   it would still pay. Firms with no fixed term are shown apart, since they
+ *   may leave after notice.
+ * - GRR, NRR and the ARR bridge (D03 to D05) follow the firms live at the
+ *   prior year end over the year. Expansion is price (escalation of the
+ *   contracted fee) and scope (later-starting capabilities and the activation
+ *   ramp); churn is exits and non-renewals. The model has no step-downs, so
+ *   contraction is zero unless a fee falls.
+ * - Retention (D06) counts the opening live firms still live at year end;
+ *   renewal counts the term ends in the year that renewed.
+ * - Concentration (D07) is the largest firm's and the top five firms' share of
+ *   year-end ARR and of the year's recognized revenue.
  * Pure; no figures. Amounts in USD thousands; index 0 of every series is month 1.
  */
 import type { FirmSize } from "./commercial/types";
@@ -56,6 +75,26 @@ export type MemberSeries = {
   arr: number[];
   /** Contract year (0 is the first) while live, -1 otherwise. */
   contractYear: number[];
+  /** Release 05.11: the contract terms, how the firm stops, and its commitment by month. */
+  durability?: Durability;
+};
+
+export type Durability = {
+  /** Contract term in months from go-live; 0 is no fixed term. */
+  term: number;
+  notice: number;
+  /** Termination fee in months of the contracted fee. */
+  terminationFee: number;
+  stopMonth: number | null;
+  stopReason: "exit" | "nonRenewal" | null;
+  termEnds: { month: number; renewed: boolean }[];
+  /** The contracted fee over the initial term (0 without a fixed term). */
+  tcv: number;
+  /** Minimum fees still due to the end of the current term, after this month. */
+  remaining: number[];
+  remainingMonths: number[];
+  /** What early termination would still pay: notice months and the fee, at most the remaining commitment. */
+  secured: number[];
 };
 
 export type MemberEconomics = {
@@ -161,6 +200,43 @@ export type MetricsYear = {
   acvMedian: number | null;
   acvHighest: number | null;
   acvBySize: Record<FirmSize, { firms: number; average: number | null }>;
+  // Release 05.11: contract durability
+  /** TCV of the firms signed in the year that have a fixed term. */
+  tcvSigned: number;
+  /** CRR at year end of firms on a fixed term and with no fixed term. */
+  crrFixedTerm: number;
+  crrNoTerm: number;
+  /** Remaining minimum commitment at year end, to the end of each current term. */
+  remainingCommitment: number;
+  /** Fee-weighted remaining and original term of the fixed-term firms, months; null without any. */
+  weightedRemainingTerm: number | null;
+  weightedOriginalTerm: number | null;
+  /** What early termination would still pay (notice and fee), all signed firms. */
+  securedOnTermination: number;
+  /** Remaining commitment not secured by notice and fee: what early termination could avoid. */
+  terminationExposure: number;
+  /** ARR bridge of the firms live at the prior year end. */
+  openingArr: number;
+  expansionPrice: number;
+  expansionScope: number;
+  contraction: number;
+  churnExit: number;
+  churnNonRenewal: number;
+  closingArrRetained: number;
+  /** Percent; null without opening ARR. */
+  grr: number | null;
+  nrr: number | null;
+  openingFirms: number;
+  retainedFirms: number;
+  firmRetention: number | null;
+  renewalsDue: number;
+  renewed: number;
+  renewalRate: number | null;
+  /** Shares of year-end ARR and of the year's revenue, percent; null without any. */
+  largestArrShare: number | null;
+  topFiveArrShare: number | null;
+  largestRevenueShare: number | null;
+  topFiveRevenueShare: number | null;
 };
 
 /** The network's monthly P&L and cash lines the year metrics read beside the cohorts. */
@@ -276,6 +352,43 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       acvBySize[size] = { firms: of.length, average: of.length ? sum(of.map((c) => c.crr[at])) / of.length : null };
     }
     const fees = signedFees.map((c) => c.crr[at]);
+
+    // Contract durability (05.11).
+    const d = (c: MemberSeries) => c.durability;
+    const fixed = signedFees.filter((c) => (d(c)?.term ?? 0) > 0);
+    const crrFixedTerm = sum(fixed.map((c) => c.crr[at]));
+    const remainingCommitment = sum(fixed.map((c) => d(c)!.remaining[at]));
+    const securedOnTermination = sum(signedFees.map((c) => d(c)?.secured[at] ?? 0));
+    const terminationExposure = sum(fixed.map((c) => Math.max(0, d(c)!.remaining[at] - d(c)!.secured[at])));
+    const opening = y > 0 ? cohorts.filter((c) => c.contractYear[12 * y - 1] >= 0) : [];
+    let openingArr = 0, expansionPrice = 0, expansionScope = 0, contraction = 0, churnExit = 0, churnNonRenewal = 0, retainedFirms = 0;
+    for (const c of opening) {
+      const p = 12 * y - 1;
+      const arr0 = c.arr[p];
+      openingArr += arr0;
+      if (c.contractYear[at] < 0) {
+        if (d(c)?.stopReason === "nonRenewal") churnNonRenewal += arr0;
+        else churnExit += arr0;
+        continue;
+      }
+      retainedFirms += 1;
+      // Price: the change in the full-scope contracted fee at the opening share; scope: the rest of the change.
+      const price = c.crr[p] > 0 ? (c.crr[at] - c.crr[p]) * (arr0 / c.crr[p]) : 0;
+      const scope = c.arr[at] - arr0 - price;
+      for (const [x, into] of [[price, "price"], [scope, "scope"]] as const) {
+        if (x >= 0) {
+          if (into === "price") expansionPrice += x;
+          else expansionScope += x;
+        } else contraction -= x;
+      }
+    }
+    const churn = churnExit + churnNonRenewal;
+    const termEnds = cohorts.flatMap((c) => (d(c)?.termEnds ?? []).filter((e) => inYear(e.month)));
+    const renewed = termEnds.filter((e) => e.renewed).length;
+    const arrs = cohorts.map((c) => c.arr[at]).filter((x) => x > 0).sort((p, q) => q - p);
+    const revs = cohorts.map((c) => sum(c.revenue.slice(12 * y, 12 * y + 12))).filter((x) => x > 0).sort((p, q) => q - p);
+    const share = (xs: number[], k: number) => (xs.length ? (sum(xs.slice(0, k)) / sum(xs)) * 100 : null);
+    const weighted = (f: (c: MemberSeries) => number) => (crrFixedTerm > 0 ? sum(fixed.map((c) => c.crr[at] * f(c))) / crrFixedTerm : null);
     years.push({
       year: y + 1,
       crr: end.crr,
@@ -312,6 +425,33 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       acvMedian: median(fees),
       acvHighest: fees.length ? Math.max(...fees) : null,
       acvBySize,
+      tcvSigned: sum(signedNow.map((c) => d(c)?.tcv ?? 0)),
+      crrFixedTerm,
+      crrNoTerm: end.crr - crrFixedTerm,
+      remainingCommitment,
+      weightedRemainingTerm: weighted((c) => d(c)!.remainingMonths[at]),
+      weightedOriginalTerm: weighted((c) => d(c)!.term),
+      securedOnTermination,
+      terminationExposure,
+      openingArr,
+      expansionPrice,
+      expansionScope,
+      contraction,
+      churnExit,
+      churnNonRenewal,
+      closingArrRetained: openingArr + expansionPrice + expansionScope - contraction - churn,
+      grr: openingArr > 0 ? Math.min(100, Math.max(0, ((openingArr - churn - contraction) / openingArr) * 100)) : null,
+      nrr: openingArr > 0 ? ((openingArr - churn - contraction + expansionPrice + expansionScope) / openingArr) * 100 : null,
+      openingFirms: opening.length,
+      retainedFirms,
+      firmRetention: opening.length ? (retainedFirms / opening.length) * 100 : null,
+      renewalsDue: termEnds.length,
+      renewed,
+      renewalRate: termEnds.length ? (renewed / termEnds.length) * 100 : null,
+      largestArrShare: share(arrs, 1),
+      topFiveArrShare: share(arrs, 5),
+      largestRevenueShare: share(revs, 1),
+      topFiveRevenueShare: share(revs, 5),
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {

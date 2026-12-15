@@ -45,6 +45,8 @@ import {
   V5_0509_KEYS,
   V5_0510_DEFAULTS,
   V5_0510_KEYS,
+  V5_0511_DEFAULTS,
+  V5_0511_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
@@ -103,6 +105,8 @@ export {
   V5_0509_KEYS,
   V5_0510_DEFAULTS,
   V5_0510_KEYS,
+  V5_0511_DEFAULTS,
+  V5_0511_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -149,6 +153,7 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "capabilityPremium",
   "capabilityCostShare",
   "capacityStepDecline",
+  "renewalRate",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -337,6 +342,7 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
   if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
   if (a.exitAfterMonths > HORIZON) throw new Error("Months before exit must be 0 (no exits) to 60");
+  if (a.contractTerm > 120 || a.terminationNotice > 120 || a.terminationFee > 120) throw new Error("Contract term, termination notice and termination fee must be 0 to 120 months");
   if (a.targetVcp <= -100) throw new Error("The target VCP must be above -100%");
   if (
     a.activationRamp < 1 || a.activationRamp > 60 || a.launchDelay > 60 || a.baseCapacity < 1 || a.capacityIncrement < 1 || a.capacityMode > 2
@@ -538,8 +544,10 @@ export function operatingBySize(input: InvestorV5Inputs): Record<FirmSize, numbe
   const schedule = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
   const sizes = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
   const out: Record<FirmSize, number> = { small: 0, medium: 0, large: 0 };
+  const bySize = Object.fromEntries(FIRM_SIZES.map((s) => [s, contractTermsOf(s === "medium" ? a : { ...a, ...a.firmSizes?.[s] })])) as Record<FirmSize, ContractTermsV5>;
+  const stops = contractStops(a, schedule.map((m, i) => ({ launchMonth: m, contract: bySize[sizes[i]] })));
   schedule.forEach((m, i) => {
-    const stop = stopMonthFor(a, m);
+    const stop = stops[i].stopMonth;
     if (m <= HORIZON && (stop === null || stop >= HORIZON)) out[sizes[i]] += 1;
   });
   return out;
@@ -756,6 +764,52 @@ function cohortTerms(a: InvestorV5Inputs, patch: Partial<InvestorV5Inputs>, coho
  */
 export const stopMonthFor = (a: Pick<InvestorV5Inputs, "exitAfterMonths">, launchMonth: number): number | null =>
   a.exitAfterMonths > 0 ? launchMonth + a.exitAfterMonths - 1 : null;
+
+/** One cohort's contract terms (release 05.11), from its size's inputs. */
+export type ContractTermsV5 = { term: number; renewalRate: number; notice: number; fee: number };
+export const contractTermsOf = (a: Pick<InvestorV5Inputs, "contractTerm" | "renewalRate" | "terminationNotice" | "terminationFee">): ContractTermsV5 => ({ term: a.contractTerm, renewalRate: a.renewalRate, notice: a.terminationNotice, fee: a.terminationFee });
+
+export type ContractStop = { stopMonth: number | null; reason: "exit" | "nonRenewal" | null; termEnds: { month: number; renewed: boolean }[] };
+
+/**
+ * Release 05.11: each cohort's stop month under its contract term and renewal
+ * rate, with the exit input as before. A firm with a fixed term reaches a term
+ * end every `term` months from go-live; at each, it renews or exits. Firms on
+ * the same term and rate are decided together, in month then launch order: a
+ * firm does not renew when the cumulative non-renewals would otherwise fall
+ * half a firm or more below the rate's share of the decisions so far. No
+ * randomness; 100% renewal or no fixed term leaves every firm to the exit input.
+ */
+export function contractStops(a: Pick<InvestorV5Inputs, "exitAfterMonths">, cohorts: readonly { launchMonth: number; contract: ContractTermsV5 }[]): ContractStop[] {
+  const out: ContractStop[] = cohorts.map((c) => {
+    const stop = stopMonthFor(a, c.launchMonth);
+    return { stopMonth: stop, reason: stop === null ? null : "exit", termEnds: [] };
+  });
+  const tally = new Map<string, { decisions: number; lapsed: number }>();
+  for (let m = 1; m <= HORIZON; m++) {
+    cohorts.forEach((c, i) => {
+      const t = c.contract.term;
+      if (t <= 0 || m < c.launchMonth || (m - c.launchMonth + 1) % t !== 0) return;
+      const o = out[i];
+      if (o.stopMonth !== null && o.stopMonth < m) return;
+      if (o.reason === "nonRenewal") return;
+      // A firm whose exit falls on the term end leaves anyway; it is not a renewal decision.
+      if (o.stopMonth === m) return;
+      const key = `${t}|${c.contract.renewalRate}`;
+      const g = tally.get(key) ?? { decisions: 0, lapsed: 0 };
+      g.decisions += 1;
+      const lapses = ((100 - c.contract.renewalRate) / 100) * g.decisions - g.lapsed >= 0.5 - 1e-9;
+      if (lapses) {
+        g.lapsed += 1;
+        o.stopMonth = m;
+        o.reason = "nonRenewal";
+      }
+      o.termEnds.push({ month: m, renewed: !lapses });
+      tally.set(key, g);
+    });
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------------------
 // Release 05.04: the firm mix
@@ -1014,9 +1068,12 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     options.cohortProfiles ?? (firms ? (cohort) => (firms[cohort - 1].size === "medium" ? undefined : a.firmSizes?.[firms[cohort - 1].size as "small" | "large"]) : mixProfiles(a, schedule.length));
   // One set of terms per distinct patch: the firm mix hands each size's patch to many cohorts.
   const termsOfPatch = new Map<object, CommercialTerms>();
+  // Release 05.11: each cohort's contract term, renewal rate and termination terms, from its size's inputs.
+  const contracts: ContractTermsV5[] = [];
   const list: ProviderCohort[] = schedule.map((launchMonth, i) => {
     const cohort = i + 1;
     const patch = profiles?.(cohort, launchMonth);
+    contracts.push(contractTermsOf(patch ? { ...a, ...patch } : a));
     let own: CommercialTerms | null = null;
     if (patch && Object.keys(patch).length) {
       own = termsOfPatch.get(patch) ?? cohortTerms(a, patch, cohort);
@@ -1033,6 +1090,9 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       cost: own ? costProvider(own) : cost,
     };
   });
+  // Release 05.11: firms that do not renew at a term end stop there; with no fixed term or full renewal, the exit input alone.
+  const stops = contractStops(a, list.map((c, i) => ({ launchMonth: c.launchMonth, contract: contracts[i] })));
+  list.forEach((c, i) => (c.stopMonth = stops[i].stopMonth));
   const months = providerKernel(list, { detail: true });
   // Release 05.06: each launch also costs a share of its firm's comparable spend today, by size.
   // Model review 2026-12-15 (F8): under signings by size the launch cost (flat and share) is spent evenly over the onboarding
@@ -1216,7 +1276,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   // Release 05.10: the series behind the investor metrics, from the same providers, months and billing as the network.
   let metricsBasis: { cohorts: MemberSeries[]; standalone: Partial<Record<FirmSize, MemberSeries>> } | undefined;
   if (options.metrics && !options.cohortProfiles) {
-    const seriesOf = (runs: KernelMonth[], billing: ReturnType<typeof billingSchedule>, c: ProviderCohort, size: FirmSize, signMonth: number): MemberSeries => {
+    const seriesOf = (runs: KernelMonth[], billing: ReturnType<typeof billingSchedule>, c: ProviderCohort, size: FirmSize, signMonth: number, contract: ContractTermsV5, stop: ContractStop): MemberSeries => {
       const z = () => new Array<number>(HORIZON).fill(0);
       const s: MemberSeries = { cohort: c.cohort, size, signMonth, goLiveMonth: c.launchMonth, launchCost: z(), workingCapital: z(), revenue: z(), delivery: z(), collected: z(), crr: z(), arr: z(), contractYear: new Array<number>(HORIZON).fill(-1) };
       spreadLaunch(s.launchCost, launchTotal(size), signMonth, c.launchMonth, 1);
@@ -1236,18 +1296,47 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       });
       const b = billing.byCohort.get(c.cohort);
       if (b) b.forEach((x, i) => (s.collected[i] = x.collected));
+      // Release 05.11: the contract's value and what remains of it. The monthly fee of contract month k (0 at go-live), at full scope.
+      const t = contract.term;
+      const fees = Array.from({ length: HORIZON + t + 1 }, (_, k) => full(c.launchMonth + k, Math.floor(k / 12)) / 12);
+      const after = (k: number, end: number) => { let x = 0; for (let j = k + 1; j <= end; j++) x += fees[j]; return x; };
+      const tcv = t > 0 ? after(-1, t - 1) : 0;
+      const remaining = z();
+      const remainingMonths = z();
+      const secured = z();
+      const protectedMonths = contract.notice + contract.fee;
+      for (let i = 0; i < HORIZON; i++) {
+        if (!(s.crr[i] > 0)) continue;
+        const month = i + 1;
+        const monthly = s.crr[i] / 12;
+        if (t > 0) {
+          if (month < c.launchMonth) {
+            remaining[i] = tcv;
+            remainingMonths[i] = t;
+          } else {
+            const k = month - c.launchMonth;
+            const end = (Math.floor(k / t) + 1) * t - 1;
+            remaining[i] = after(k, end);
+            remainingMonths[i] = end - k;
+          }
+          secured[i] = Math.min(remaining[i], protectedMonths * monthly);
+        } else secured[i] = protectedMonths * monthly;
+      }
+      s.durability = { term: t, notice: contract.notice, terminationFee: contract.fee, stopMonth: stop.stopMonth, stopReason: stop.reason, termEnds: stop.termEnds, tcv, remaining, remainingMonths, secured };
       return s;
     };
     const billingFor = (cohort: number) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag });
-    const cohorts = list.map((c, i) => seriesOf(months, { months: bill, byCohort: billByCohort }, c, sizeOfCohort[i], firms ? firms[i].signMonth : c.launchMonth));
+    const cohorts = list.map((c, i) => seriesOf(months, { months: bill, byCohort: billByCohort }, c, sizeOfCohort[i], firms ? firms[i].signMonth : c.launchMonth, contracts[i], stops[i]));
     const standalone: Partial<Record<FirmSize, MemberSeries>> = {};
     for (const size of FIRM_SIZES) {
       const i = sizeOfCohort.indexOf(size);
       if (i < 0) continue;
       const onboard = firms ? a[ONBOARD_KEYS[size]] + a.launchDelay : 0;
-      const c: ProviderCohort = { ...list[i], launchMonth: 1 + onboard, stopMonth: stopMonthFor(a, 1 + onboard) };
+      // The standalone firm renews at every term end: it shows one firm's economics, not the renewal rate.
+      const stop = stopMonthFor(a, 1 + onboard);
+      const c: ProviderCohort = { ...list[i], launchMonth: 1 + onboard, stopMonth: stop };
       const runs = providerKernel([c], { detail: true });
-      standalone[size] = seriesOf(runs, billingSchedule(runs, billingFor), c, size, 1);
+      standalone[size] = seriesOf(runs, billingSchedule(runs, billingFor), c, size, 1, contracts[i], { stopMonth: stop, reason: stop === null ? null : "exit", termEnds: [] });
     }
     metricsBasis = { cohorts, standalone };
   }
@@ -1693,9 +1782,19 @@ export function upgradeTo0510(inputs: unknown): unknown {
   return { ...V5_0510_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.10. */
+/**
+ * The declared schema upgrade from release 05.10 to 05.11: a record without the contract inputs gets no fixed term,
+ * full renewal and no notice or termination fee, which reproduces 05.10.
+ */
+export function upgradeTo0511(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0511_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0511_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.11. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))));
+  upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

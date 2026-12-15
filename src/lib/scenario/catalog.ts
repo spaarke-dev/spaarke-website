@@ -124,6 +124,7 @@ const PORTFOLIO: CatalogReportId[] = ["mso-profitability"];
 const SCALE: CatalogReportId[] = ["enterprise-scale"];
 const MIX: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
 const DRIVER: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const DURABILITY: CatalogReportId[] = ["financial-performance", "capital-requirements", "summary"];
 
 const K_YEAR = "USD K a year";
 const K_ONCE = "USD K";
@@ -168,6 +169,11 @@ const ROWS: Row[] = [
   ["reimbursables", "Annual reimbursables", "Costs passed through to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["credits", "Annual credits", "Credits granted to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["feeEscalation", "Annual contractual escalation", "The yearly change applied to committed fees under the contract.", "rate", PCT, "profile", QUOTE, 2],
+  // Release 05.11: contract term, renewal and early termination (financial spec Phase C)
+  ["contractTerm", "Contract term", "The initial contract term in months, counted from go-live; each renewal runs another term. Zero means no fixed term: the firm stays until it exits.", "months", "months", "profile", DURABILITY, 2],
+  ["renewalRate", "Renewal rate at term end", "The share of firms that renew at the end of each term; the rest exit then. Not used without a fixed term.", "rate", PCT, "profile", DURABILITY, 2],
+  ["terminationNotice", "Termination notice", "The months of notice a firm must give to end its contract early. Used for the termination exposure, not revenue.", "months", "months", "profile", DURABILITY, 2],
+  ["terminationFee", "Early termination fee", "The fee due on early termination, in months of the contracted fee. Used for the termination exposure, not revenue.", "months", "months of fee", "profile", DURABILITY, 2],
   ["targetVcpMode", "Catalog base fee from a target VCP", "Whether a catalog quote's base fee is set from the target VCP (1) or entered directly as a quote (0).", "choice", "code", "profile", QUOTE, 2],
   ["targetVcp", "Target VCP", "The target price position of a catalog quote against the comparable baseline; it sets the base fee when the target VCP is used (analysis, never revenue).", "rate", PCT, "scenario", QUOTE, 2],
 
@@ -432,6 +438,7 @@ const SIGN_Q = "How many firms of each size sign in each year?";
 const G_SIGN = { Small: "Small firms signed", Medium: "Medium firms signed", Large: "Large firms signed" } as const;
 const G_ONBOARD = "Onboarding and ramp by firm size";
 const G_QUARTERS = "Signings by quarter";
+const G_CONTRACT = "Contract term and renewal";
 const BUDGET_Q = "What does the central team cost in Years 1 and 2?";
 
 /** Every input's Builder placement. A Record, so the compiler proves each input has exactly one. */
@@ -468,6 +475,10 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, visibleWhen: LEVERS_OFF, question: "How is the fee set?" }),
   priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
   feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
+  contractTerm: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
+  renewalRate: at(2, "detailed", "profile", "percent", { group: G_CONTRACT }),
+  terminationNotice: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
+  terminationFee: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
   targetVcpMode: at(2, "material", "profile", "choice", { choices: TARGET_VCP_CHOICES, visibleWhen: CATALOGUE, question: "Is the base fee quoted directly or set from a target price position?" }),
   targetVcp: at(2, "material", "profile", "percent", { visibleWhen: { key: "targetVcpMode", in: [1] }, question: "Where should the quote sit against today's spend?" }),
   baseFee: at(2, "material", "profile", "currency", { visibleWhen: { key: "targetVcpMode", in: [0] }, question: "What is the catalog base fee?" }),

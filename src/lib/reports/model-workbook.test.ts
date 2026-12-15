@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { currentEngineVersion, parseAssumptionSet } from "@/lib/scenario/assumption-sets";
 import { syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
-import { V5_0509_KEYS, V5_0510_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { V5_0509_KEYS, V5_0510_KEYS, V5_0511_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { AxisSet } from "@/lib/scenario/axis-options";
 import { resolveInputs, stateFromInputs } from "@/lib/scenario/state";
 import {
@@ -247,13 +247,13 @@ test("model review F7: inputs a case does not use are grey with a reason, and a 
   assert.equal(plan.find((c) => c.key === "costOther")?.unused, undefined);
 });
 
-test("a workbook from before engine 05.09 or 05.10 still uploads: the newer inputs keep the live values", async () => {
+test("a workbook from before engine 05.09, 05.10 or 05.11 still uploads: the newer inputs keep the live values", async () => {
   const set = await source();
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await buildModelWorkbook(set, META)) as unknown as ArrayBuffer);
   const ws = wb.getWorksheet("Assumptions")!;
-  // Take out the 05.09 and 05.10 rows, as in a workbook downloaded on 05.08: a row without a key is not read.
-  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS];
+  // Take out the 05.09 to 05.11 rows, as in a workbook downloaded on 05.08: a row without a key is not read.
+  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS, ...V5_0511_KEYS];
   for (let r = 6; r <= ws.rowCount; r++) if (later.includes(String(ws.getRow(r).getCell(1).value))) ws.getRow(r).getCell(1).value = null;
   const values = await readModelWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
   for (const k of later) assert.equal(values.base[k as keyof typeof values.base], undefined, k);
