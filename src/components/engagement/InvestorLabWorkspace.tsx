@@ -15,7 +15,6 @@ import {
   parseLabLink,
   reportById,
   reportsFor,
-  requestAxisChange,
   resolveAxisChange,
   type PendingAxisChange,
   type Selection,
@@ -468,19 +467,6 @@ export function InvestorLabWorkspace({
   // investor's growth: those inputs are always the chosen case's.
   const growthOf = (v: Values): Values => Object.fromEntries(GROWTH_KEYS.map((k) => [k, v[k] ?? 0]));
   const withoutGrowth = (v: Values, sel: Selection): Values => (axisSet ? { ...v, ...growthOf(axisDefaults(axisSet, sel) as unknown as Values) } : v);
-  /** An axis change: the chosen options' inputs, asking first about the investor's other changes. */
-  const applyAxis = (axis: OptionAxis, id: string | null) => {
-    if (!axisSet) return;
-    const step = requestAxisChange(axisSet, withoutGrowth(value, selection), selection, axis, id);
-    if (step.kind === "confirm") {
-      setPendingAxis(step.pending);
-      return;
-    }
-    setPendingAxis(null);
-    setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
-    change(step.inputs as unknown as Values);
-  };
-  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id);
   /** A case opened on its own values: the other selections stay, every change of the investor's goes. */
   const openCase = (id: string) => {
     if (!axisSet) return;
@@ -522,7 +508,7 @@ export function InvestorLabWorkspace({
                 heading: "Business plan",
                 items: choices
                   .find((c) => c.axis === "scenario")!
-                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: (fresh?: boolean) => (fresh ? openCase(o.id) : chooseAxis("scenario", o.id)) })),
+                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: () => openCase(o.id) })),
               },
             ]
           : []),
