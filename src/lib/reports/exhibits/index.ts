@@ -11,13 +11,13 @@ import { msoUnitEconomics, msoUnitEconomicsV1 } from "./mso-unit-economics";
 import { msoMaturity, msoMaturityV1 } from "./mso-maturity";
 import { msoReleasedHours, msoReleasedHoursV1 } from "./mso-released-hours";
 import { scaleOperatingLeverage } from "./scale-operating-leverage";
-import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1 } from "./scale-launch-feasibility";
+import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1, scaleLaunchFeasibilityV2 } from "./scale-launch-feasibility";
 import { scaleTopDown } from "./scale-top-down";
 import { financeFiveYearSummary } from "./finance-five-year-summary";
 import { financeRevenueToCash } from "./finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./capital-monthly-cash";
 import { capitalFundingSummary } from "./capital-funding-summary";
-import { capitalTornado } from "./capital-tornado";
+import { capitalTornado, capitalTornadoV1 } from "./capital-tornado";
 import { summaryHeadlines } from "./summary";
 import { summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryUnitEconomicsV1, summaryOperatingLeverage, summaryCapital } from "./summary-dashboard";
 
@@ -60,4 +60,8 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   summaryCapital,
   // Visual refinement (2026-12-14): summary.unit-economics version 2; version 1 stays registered for old releases.
   summaryUnitEconomicsV1,
+  // Model review (2026-12-15): capital.tornado version 2 ranks the 60-month funding need; scale.launch-feasibility version 3
+  // shows the pipeline the signings by size need. The earlier versions stay registered for old releases.
+  capitalTornadoV1,
+  scaleLaunchFeasibilityV2,
 ];

@@ -31,9 +31,14 @@ function resolve(root: unknown, path: string): unknown {
 test("R3 to R5 exhibits are registered, version 1, approved, and listed in their reports", () => {
   for (const e of EXHIBITS) {
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
-    // Engine 05.04: the launch feasibility names the launch driver (version 2); version 1 stays resolvable.
-    assert.equal(e.version, e === scaleLaunchFeasibility ? 2 : 1);
-    if (e === scaleLaunchFeasibility) assert.equal(exhibitById(e.exhibitId, 1)?.version, 1);
+    // Engine 05.04: the launch feasibility names the launch driver (version 2). Model review 2026-12-15: it shows the pipeline
+    // (version 3) and the tornado ranks the 60-month funding need (version 2). Earlier versions stay resolvable.
+    assert.equal(e.version, e === scaleLaunchFeasibility ? 3 : e === capitalTornado ? 2 : 1);
+    if (e === scaleLaunchFeasibility)
+      for (const v of [1, 2])
+        assert.equal(exhibitById(e.exhibitId, v)?.version, v);
+    if (e === capitalTornado)
+      assert.equal(exhibitById(e.exhibitId, 1)?.version, 1);
     assert.equal(e.engine, "investor-v5");
     assert.equal(e.status, "approved");
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
@@ -67,7 +72,7 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     const f = scaleLaunchFeasibility;
     const lf = r.acquisition.launchFeasibility;
     assert.deepEqual(f.series[0].values(r), lf.years.map((y) => y.planned));
-    assert.deepEqual(f.series[1].values(r), lf.years.map((y) => y.expectedSigned));
+    assert.deepEqual(f.series[1].values(r), lf.years.map((y) => y.qualifiedNeeded));
     assert.deepEqual(f.table.rows(r)[2].cells, lf.years.map((y) => (y.shortfall ? "Shortfall" : "None")));
     assert.equal(f.metrics[0].read(r), r.acquisition.signed);
     assert.equal(f.metrics[3].read(r), lf.beyondHorizon);
@@ -104,12 +109,12 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     assert.deepEqual(sustained?.cells, [f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`]);
 
     const t = capitalTornado;
-    assert.deepEqual(t.series[0].values(r), [...r.tornado.ranked.map((x) => x.autoRaiseDelta), r.tornado.combined.autoRaiseDelta]);
+    assert.deepEqual(t.series[0].values(r), [...r.tornado.ranked.map((x) => x.needDelta), r.tornado.combined.needDelta]);
     const rows = t.table.rows(r);
     assert.equal(rows.length, r.tornado.ranked.length + 1);
     assert.equal(rows[0].label, `1. ${r.tornado.ranked[0].label}`);
     assert.equal(rows[rows.length - 1].label, r.tornado.combined.label);
-    assert.equal(t.metrics[1].read(r), r.tornado.combined.autoRaiseDelta);
+    assert.equal(t.metrics[1].read(r), r.tornado.combined.needDelta);
     assert.match(t.conclusion(r), new RegExp(r.tornado.ranked[0].label.replace(/[+$]/g, "\\$&")));
   });
 }

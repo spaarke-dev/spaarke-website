@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 
-type Change = { area: string; key: string; name: string; unit: string; from: number | null; to: number | null };
-type Headline = { label: string; unit: string; from: number | string | null; to: number | string | null };
+type Change = { area: string; key: string; name: string; unit: string; from: number | null; to: number | null; unused?: string; };
+type Headline = { label: string; unit: string; from: number | string | null; to: number | string | null; };
 type Checked = {
   ok: true;
   sourceVersion: string;
@@ -147,6 +147,13 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
               model, so it may undo changes made since. Download a fresh workbook and make your changes again.
             </p>
           ) : null}
+          {checked.changes.some((c) => c.unused) ? (
+            <p role="status" className="text-amber-700">
+              {checked.changes.filter((c) => c.unused).length} of these changes
+              are to inputs the case does not use under its current choices, so
+              they change no result. Check that the right cells were edited.
+            </p>
+          ) : null}
 
           {groups.map((area) => (
             <div key={area}>
@@ -164,8 +171,14 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
                   {checked.changes
                     .filter((c) => c.area === area)
                     .map((c) => (
-                      <tr key={`${area}-${c.key}`} className="border-b border-line/60">
-                        <td className="py-1 pr-3">{c.name}</td>
+                      <tr
+                        key={`${area}-${c.key}`}
+                        className="border-b border-line/60"
+                      >
+                        <td className="py-1 pr-3">
+                          {c.name}
+                          {c.unused ? (<span className="block text-xs text-amber-700"> {c.unused}. This change has no effect on the results. </span>) : null}
+                        </td>
                         <td className="py-1 pr-3 text-fg-mid">{c.unit}</td>
                         <td className="py-1 pr-3 text-right tabular-nums">{num(c.from)}</td>
                         <td className="py-1 text-right font-medium tabular-nums">{num(c.to)}</td>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import ExcelJS from "exceljs";
 import { currentEngineVersion, parseAssumptionSet } from "@/lib/scenario/assumption-sets";
 import { syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
-import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { V5_0509_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import type { AxisSet } from "@/lib/scenario/axis-options";
 import { resolveInputs, stateFromInputs } from "@/lib/scenario/state";
 import {
@@ -223,4 +223,42 @@ test("a case's firm terms ride on its business scenario too, so the scenario bar
   const bad = structuredClone(raw) as typeof raw & { profiles?: unknown };
   bad.profiles = [{ id: "p", label: "P", inputs: { firmSizes: {} } }];
   await assert.rejects(parseAssumptionSet(bad, "investor-v5"), /not the profile axis/);
+});
+
+test("model review F7: inputs a case does not use are grey with a reason, and a change to one is flagged", async () => {
+  const set = await source();
+  let buf = await buildModelWorkbook(set, META);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buf as unknown as ArrayBuffer);
+  const ws = wb.getWorksheet("Assumptions")!;
+  const rowOf = (key: string) => { for (let r = 6; r <= ws.rowCount; r++) if (ws.getRow(r).getCell(1).value === key) return ws.getRow(r); throw new Error(key); };
+  // The fixture runs without the levers, so the lever inputs are unused and the planned cost lines are read.
+  const lever = rowOf("operatingSavings").getCell(4);
+  assert.match(String(lever.note), /three levers/);
+  assert.equal((lever.fill as ExcelJS.FillPattern).fgColor?.argb, "FFEDEDED");
+  assert.equal(rowOf("costPersonnel").getCell(4).note, undefined);
+  assert.match(String(rowOf("smallFee").getCell(4).note), /firm sizes/);
+
+  buf = await edit(buf, "Assumptions", "operatingSavings", "Plan Case (base)", 12);
+  buf = await edit(buf, "Assumptions", "costOther", "Plan Case (base)", 300);
+  const next = (await parseAssumptionSet(applyModelWorkbook(set, await readModelWorkbook(buf), { version: "2026-01-02", approvedAt: "2026-01-02" }), "investor-v5")) as V5Set;
+  const plan = modelChanges(set, next).filter((c) => c.area === "Plan Case (base)");
+  assert.match(plan.find((c) => c.key === "operatingSavings")?.unused ?? "", /three levers/);
+  assert.equal(plan.find((c) => c.key === "costOther")?.unused, undefined);
+});
+
+test("a workbook from before engine 05.09 still uploads: the 05.09 inputs keep the live values", async () => {
+  const set = await source();
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load((await buildModelWorkbook(set, META)) as unknown as ArrayBuffer);
+  const ws = wb.getWorksheet("Assumptions")!;
+  // Take out the 05.09 rows, as in a workbook downloaded on 05.08: a row without a key is not read.
+  for (let r = 6; r <= ws.rowCount; r++) if ((V5_0509_KEYS as readonly string[]).includes(String(ws.getRow(r).getCell(1).value))) ws.getRow(r).getCell(1).value = null;
+  const values = await readModelWorkbook(Buffer.from(await wb.xlsx.writeBuffer()));
+  for (const k of V5_0509_KEYS) assert.equal(values.base[k], undefined, k);
+  const next = (await parseAssumptionSet(applyModelWorkbook(set, values, { version: "2026-01-02", approvedAt: "2026-01-02" }), "investor-v5")) as V5Set;
+  assert.deepEqual(modelChanges(set, next), []);
+  // Any other missing row is still a problem.
+  ws.getRow(6).getCell(1).value = null;
+  await assert.rejects(readModelWorkbook(Buffer.from(await wb.xlsx.writeBuffer())), /missing a row/);
 });

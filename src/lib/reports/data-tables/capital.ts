@@ -140,20 +140,54 @@ export const capitalSensitivities: InvestorDataTable = {
   reportId: "capital-requirements",
   title: "Sensitivity results",
   period: "point",
-  columns: () => ["Change in auto-sized raise", "Auto-sized 24-month raise", "Lowest cash balance", "Gap to zero", "First month below zero", "First month operating cash flow stays positive", "Rank by change in required capital"],
+  columns: () => [
+    "Change in 60-month funding need",
+    "60-month funding need",
+    "Change in auto-sized raise",
+    "Auto-sized 24-month raise",
+    "Lowest cash balance",
+    "Gap to zero",
+    "First month below zero",
+    "First month operating cash flow stays positive",
+    "Rank by change in funding need",
+  ],
   rows: (r) => {
     const f = r.network.funding;
     const rank = (i: number) => r.tornado.ranked.find((x) => x.caseIndex === i)?.rank ?? null;
-    const cells = (x: (typeof r.sensitivities)[number]) => [x.autoRaiseDelta, x.autoRaise24, x.troughCash, x.gapToZero, monthText(x.firstBreachMonth, "None"), monthText(x.firstSustainedPositiveMonth, "Not within 60 months")];
+    const need = f.fundingToSustainability ?? Math.max(0, f.peak60 - (f.openingCash ?? 0));
+    const cells = (x: (typeof r.sensitivities)[number]) => [
+      x.needDelta,
+      x.fundingNeed60,
+      x.autoRaiseDelta,
+      x.autoRaise24,
+      x.troughCash,
+      x.gapToZero,
+      monthText(x.firstBreachMonth, "None"),
+      monthText(x.firstSustainedPositiveMonth, "Not within 60 months"),
+    ];
     return [
-      row("Scenario as entered", "usd", ["Baseline", f.autoRaise24, f.troughCash, f.gapToZero, monthText(f.firstBreachMonth, "None"), monthText(f.firstSustainedPositiveMonth, "Not within 60 months"), "Baseline"]),
-      ...r.sensitivities.map((x, i) => row(x.label, "usd", [...cells(x), rank(i) === null ? "Not ranked" : String(rank(i))])),
+      row("Scenario as entered", "usd", [
+        "Baseline",
+        need,
+        "Baseline",
+        f.autoRaise24,
+        f.troughCash,
+        f.gapToZero,
+        monthText(f.firstBreachMonth, "None"),
+        monthText(f.firstSustainedPositiveMonth, "Not within 60 months"),
+        "Baseline",
+      ]),
+      ...r.sensitivities.map((x, i) => row(x.label, "usd", [...cells(x), rank(i) === null ? "Not ranked" : String(rank(i))]),
+      ),
       row(r.tornado.combined.label, "usd", [...cells(r.tornado.combined), "Combined"], { emphasis: "total" }),
     ];
   },
   dependsOn: {
     outputs: [
       "sensitivities.label",
+      "sensitivities.needDelta",
+      "sensitivities.fundingNeed60",
+      "network.funding.fundingToSustainability",
       "sensitivities.autoRaiseDelta",
       "sensitivities.autoRaise24",
       "sensitivities.troughCash",
@@ -174,8 +208,9 @@ export const capitalSensitivities: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
-    "Each case changes one assumption and keeps the scenario's funding events; the combined downside applies every case at once. Rank orders the cases by the absolute change in the auto-sized 24-month raise.",
-    "The sensitivities use Medium terms for a firm mix: each case changes the base (Medium) terms, and Small and Large cohorts keep their own terms.",
+    "Each case changes one assumption and keeps the scenario's funding events; the combined downside applies every case at once. Rank orders the cases by the absolute change in the 60-month funding need: the peak cash need through month 60 less opening cash.",
+    "Each case applies to every firm size: it changes the base (Medium) terms and the same input in the Small and Large terms where those sizes set their own value.",
+    "With the three levers, the price, delivery cost and readiness cases are operating savings +5 points, the delivery efficiency target 10 points lower and the transformation 6 months longer.",
     NOT_ADVICE,
     HORIZON,
   ],

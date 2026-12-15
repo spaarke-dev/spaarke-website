@@ -40,6 +40,9 @@ import {
   V5_0507_KEYS,
   V5_0508_DEFAULTS,
   V5_0508_KEYS,
+  V5_0509_DEFAULTS,
+  V5_0509_KEYS,
+  GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
   LAUNCH_DRIVER,
   ONBOARD_KEYS,
@@ -93,6 +96,8 @@ export {
   V5_0507_KEYS,
   V5_0508_DEFAULTS,
   V5_0508_KEYS,
+  V5_0509_DEFAULTS,
+  V5_0509_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -138,6 +143,7 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "transferableShare",
   "capabilityPremium",
   "capabilityCostShare",
+  "capacityStepDecline",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -153,7 +159,49 @@ const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
  * still fails validation. The engine entry points apply it, so callers holding
  * older inputs (BP-01 seeding, stored sets) keep their results.
  */
-const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => withDerivedProfile(upgradeToCurrent(a) as InvestorV5Inputs);
+const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => withGrowthSignings(withDerivedProfile(upgradeToCurrent(a) as InvestorV5Inputs));
+
+// ---------------------------------------------------------------------------
+// Release 05.09: signings from Year 1 and a growth rate for each later year
+// ---------------------------------------------------------------------------
+
+/**
+ * One size's signings by year from its Year 1 signings and the growth rate of
+ * each later year (percent over the year before). Each year's exact signings
+ * are the year before's times one plus its rate; the counts round on the
+ * cumulative total, so the five-year total is the rounded exact total and no
+ * year's rounding is lost. Year 1 is returned as entered.
+ */
+export function growthSignings(year1: number, growth: readonly number[]): number[] {
+  const out = [year1];
+  let exact = year1;
+  let cumulative = year1;
+  let rounded = year1;
+  for (const g of growth) {
+    exact *= 1 + g / 100;
+    cumulative += exact;
+    // A small tolerance keeps 2.4999999 from rounding down when it is 2.5 exactly.
+    const next = Math.round(cumulative + 1e-9);
+    out.push(Math.max(0, next - rounded));
+    rounded = next;
+  }
+  return out;
+}
+
+/**
+ * With `signingsMode` 1, the inputs with each size's signings in Years 2 to 5
+ * set from its Year 1 signings and growth rates (growthSignings). Idempotent;
+ * with `signingsMode` 0 the inputs are returned as they are.
+ */
+export function withGrowthSignings(a: InvestorV5Inputs): InvestorV5Inputs {
+  if (!isRecord(a) || a.signingsMode !== 1) return a;
+  const out: InvestorV5Inputs = { ...a };
+  for (const size of FIRM_SIZES) {
+    const counts = growthSignings(a[SIGN_KEYS[size][0]], GROWTH_KEYS[size].map((k) => a[k]));
+    SIGN_KEYS[size].forEach((k, i) => (out[k] = counts[i]));
+  }
+  return out;
+}
 
 const isRecord = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 
@@ -286,16 +334,26 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.exitAfterMonths > HORIZON) throw new Error("Months before exit must be 0 (no exits) to 60");
   if (a.targetVcp <= -100) throw new Error("The target VCP must be above -100%");
   if (
-    a.activationRamp < 1 ||
-    a.activationRamp > 60 ||
-    a.launchDelay > 60 ||
-    a.baseCapacity < 1 ||
-    a.capacityIncrement < 1 ||
-    a.capacityMode > 1
+    a.activationRamp < 1 || a.activationRamp > 60 || a.launchDelay > 60 || a.baseCapacity < 1 || a.capacityIncrement < 1 || a.capacityMode > 2
   ) {
     throw new Error("Invalid capacity or activation schedule");
   }
-  if (a.indirectShare >= 100 || a.partners < 1 || a.targetFirms < 1 || a.firmRevenue <= 0 || a.comparableBaseline <= 0) {
+  // Release 05.09
+  if (a.capacityStepDecline >= 100)
+    throw new Error(
+      "Each capacity step must cost less than 100% less than the one before",
+    );
+  if (a.signingsMode !== 0 && a.signingsMode !== 1)
+    throw new Error(
+      "signingsMode must be 0 (signings as entered) or 1 (Year 1 and growth rates)",
+    );
+  for (const size of FIRM_SIZES) {
+    if (GROWTH_KEYS[size].some((k) => a[k] <= -100))
+      throw new Error(`${SIZE_NAMES[size]} signings growth must be above -100% a year`);
+  }
+  if (
+    a.indirectShare >= 100 || a.partners < 1 || a.targetFirms < 1 || a.firmRevenue <= 0 || a.comparableBaseline <= 0
+  ) {
     throw new Error("Positive denominators and valid rates required");
   }
   if (a.partnerProfit + a.comparableBaseline > a.firmRevenue) {
@@ -340,9 +398,6 @@ function representativeYear(terms: CommercialTerms, year: number) {
 
 /** The year-one contracted fee at full scope (the fee bridge total). */
 export const contractedFee = (a: InvestorV5Inputs) => feeBridge(toTermsFromInvestor(a)).total;
-
-/** Year-one cost of one Firm-MSO at full scope. */
-const representativeCost = (a: InvestorV5Inputs) => representativeYear(toTermsFromInvestor(a), 0).cost.total;
 
 /** The member firm over five years: the comparable baseline against the fee; VCP and the Capability Dividend as analysis. */
 export function member(a: InvestorV5Inputs): MemberYearV5[] {
@@ -444,13 +499,63 @@ export function maturity(a: InvestorV5Inputs): MaturityYearV5[] {
   });
 }
 
-/** A steady-state portfolio with explicit cost per segment: a price and capacity sensitivity, not booked revenue. */
+/** The contract year the steady-state views read (0-based): contract Year 5, after any transformation. */
+export const STEADY_YEAR = 4;
+
+/** One firm size's fee and delivery cost at full scope in contract Year 5: its steady state. */
+export function steadySize(a: InvestorV5Inputs, size: FirmSize) {
+  const { fee, cost } = representativeYear(toTermsFromInvestor(sizeInputs(a, size)), STEADY_YEAR);
+  return { fee: fee.total, cost: cost.total };
+}
+
+/** The inputs whose firm mix weights the sizes as launched: under signings by size, each size's share of the signings. */
+const mixed = (a: InvestorV5Inputs): InvestorV5Inputs => a.launchDriver === LAUNCH_DRIVER.tiers ? withTierPlan(asCurrent(a)) : asCurrent(a);
+
+/**
+ * The mix-weighted Firm-MSO at steady state (model review 2026-12-15): each
+ * size's fee and delivery cost in contract Year 5, weighted by the firm mix.
+ * The steady-state views read it in place of one Medium firm's year-one cost,
+ * which fell inside the transformation.
+ */
+export function steadyFirm(input: InvestorV5Inputs) {
+  const a = mixed(input);
+  const w = weightsOf(a);
+  let fee = 0;
+  let cost = 0;
+  for (const s of FIRM_SIZES) { if (!(w[s] > 0)) continue; const x = steadySize(a, s); fee += (x.fee * w[s]) / 100; cost += (x.cost * w[s]) / 100; }
+  return { fee, cost };
+}
+
+/** Operating Firm-MSOs at the end of month 60 by firm size, as the network launches and sizes them. */
+export function operatingBySize(input: InvestorV5Inputs): Record<FirmSize, number> {
+  const a = resolveLaunches(asCurrent(input));
+  const firms = a.launchDriver === LAUNCH_DRIVER.tiers ? signedFirms(a) : null;
+  const schedule = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
+  const sizes = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
+  const out: Record<FirmSize, number> = { small: 0, medium: 0, large: 0 };
+  schedule.forEach((m, i) => {
+    const stop = stopMonthFor(a, m);
+    if (m <= HORIZON && (stop === null || stop >= HORIZON)) out[sizes[i]] += 1;
+  });
+  return out;
+}
+
+const SEGMENT: Record<FirmSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+
+/**
+ * The portfolio at the end of Year 5 on steady-state economics (model review
+ * 2026-12-15): the operating Firm-MSOs by size at month 60, each at its size's
+ * fee and delivery cost in contract Year 5. A view of the network's run-rate,
+ * not booked revenue. It reads the firm sizes; the older illustration inputs
+ * (small, mid, large, smallFee, smallCost, largeFee, largeCost) are not read.
+ */
 export function portfolio(a: InvestorV5Inputs) {
-  const rows = [
-    { segment: "Small", count: a.small, fee: a.smallFee, cost: a.smallCost },
-    { segment: "Mid-sized", count: a.mid, fee: contractedFee(a), cost: representativeCost(a) },
-    { segment: "Large", count: a.large, fee: a.largeFee, cost: a.largeCost },
-  ].map((r) => ({ ...r, revenue: r.count * r.fee, gross: r.count * (r.fee - r.cost), margin: margin(r.fee, r.cost) }));
+  const counts = operatingBySize(a);
+  const base = mixed(a);
+  const rows = FIRM_SIZES.map((s) => {
+    const { fee, cost } = steadySize(base, s);
+    return { segment: SEGMENT[s], count: counts[s], fee, cost };
+  }).map((r) => ({ ...r, revenue: r.count * r.fee, gross: r.count * (r.fee - r.cost), margin: margin(r.fee, r.cost) }));
   const count = rows.reduce((s, r) => s + r.count, 0);
   const revenue = rows.reduce((s, r) => s + r.revenue, 0);
   const gross = rows.reduce((s, r) => s + r.gross, 0);
@@ -459,10 +564,11 @@ export function portfolio(a: InvestorV5Inputs) {
 
 const targetShare = (n: number, d: number) => (d === 0 ? null : (n / d) * 100);
 
-/** Lean operator: a fixed central budget spread across a network; gross from explicit cost. */
+/** Lean operator: a fixed central budget spread across a network, on the mix-weighted firm at steady state. */
 export function scale(a: InvestorV5Inputs, members = a.scaleMembers) {
-  const fee = contractedFee(a);
-  const perMsoGross = fee - representativeCost(a);
+  const firm = steadyFirm(a);
+  const fee = firm.fee;
+  const perMsoGross = fee - firm.cost;
   const revenue = members * fee;
   const gross = members * perMsoGross;
   return {
@@ -477,18 +583,38 @@ export function scale(a: InvestorV5Inputs, members = a.scaleMembers) {
   };
 }
 
-/** Central capacity steps for n Firm-MSOs: a base budget plus a cost per added step (v4's rule). */
-export function centralCapacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
+/**
+ * The annual cost of the capacity steps n Firm-MSOs need: a step for each
+ * `capacityIncrement` Firm-MSOs above `baseCapacity`, the first at
+ * `capacityCost` and each later one `capacityStepDecline`% cheaper than the
+ * one before (release 05.09; 0, the default, keeps every step at the same
+ * cost, v4's rule).
+ */
+export function capacityStepsCost(a: Pick< InvestorV5Inputs, | "baseCapacity" | "capacityIncrement" | "capacityCost" | "capacityStepDecline" >, n: number) {
   const steps = Math.ceil(Math.max(0, n - a.baseCapacity) / a.capacityIncrement);
-  return { steps, cost: base + steps * a.capacityCost };
+  const r = 1 - (a.capacityStepDecline ?? 0) / 100;
+  const cost = r === 1 ? steps * a.capacityCost : (a.capacityCost * (1 - r ** steps)) / (1 - r);
+  return { steps, cost };
 }
 
-/** Stepped central capacity for n Firm-MSOs; gross from explicit cost. */
+/** Central capacity for n Firm-MSOs: a base budget plus the capacity steps above the base capacity. */
+export function centralCapacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) { const { steps, cost } = capacityStepsCost(a, n); return { steps, cost: base + cost }; }
+
+/** Stepped central capacity for n Firm-MSOs, on the mix-weighted firm at steady state. */
 export function capacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
   const { steps, cost } = centralCapacity(a, n, base);
-  const revenue = n * contractedFee(a);
-  const gross = n * (contractedFee(a) - representativeCost(a));
-  return { n, steps, cost, revenue, gross, contribution: gross - cost, share: revenue ? (cost / revenue) * 100 : null };
+  const firm = steadyFirm(a);
+  const revenue = n * firm.fee;
+  const gross = n * (firm.fee - firm.cost);
+  return {
+    n,
+    steps,
+    cost,
+    revenue,
+    gross,
+    contribution: gross - cost,
+    share: revenue ? (cost / revenue) * 100 : null,
+  };
 }
 
 /**
@@ -500,21 +626,67 @@ export function capacity(a: InvestorV5Inputs, n: number, base = a.scaleBudget) {
  * check only and never changes the launches.
  */
 export function acquisition(a: InvestorV5Inputs) {
+  // Model review 2026-12-15 (F4): under signings by size the signings are the plan, so the funnel is what they need, not a fixed pipeline.
+  if (a.launchDriver === LAUNCH_DRIVER.tiers) {
+    const signings = signingsByYear(asCurrent(a));
+    const signed = signings.reduce((t, x) => t + x, 0) / signings.length;
+    const designed = a.signRate > 0 ? (signed * 100) / a.signRate : 0;
+    return {
+      designed,
+      signed,
+      cac: signed ? a.acquisitionSpend / signed : null,
+      contractValue: signed * contractedFee(a),
+      launchFeasibility: launchFeasibility(a),
+    };
+  }
   const designed = (a.qualified * a.designRate) / 100;
   const signed = (designed * a.signRate) / 100;
   return { designed, signed, cac: signed ? a.acquisitionSpend / signed : null, contractValue: signed * contractedFee(a), launchFeasibility: launchFeasibility(a, signed) };
 }
 
-export type LaunchFeasibilityYear = { year: number; planned: number; expectedSigned: number; shortfall: boolean };
+export type LaunchFeasibilityYear = {
+  year: number;
+  /** Launches in the year after the delay; under signings by size, the firms signed in the year. */
+  planned: number;
+  expectedSigned: number;
+  shortfall: boolean;
+  /** Model review 2026-12-15: the business cases and qualified opportunities the year's launches or signings need at the funnel's rates (null at a rate of 0). */
+  casesNeeded: number | null;
+  qualifiedNeeded: number | null;
+  /** The allocated acquisition spend per firm launched or signed in the year (null with none). */
+  cacInYear: number | null;
+};
 
-/** Planned launches by year (launch month after the delay; later than month 60 is outside the horizon) against expected signings. */
+/**
+ * Planned launches by year (launch month after the delay; later than month 60
+ * is outside the horizon) against expected signings, with the pipeline each
+ * year needs. Under signings by size (model review 2026-12-15, F4 and F5) a
+ * year's figure is the firms signed in it, there is no shortfall because the
+ * signings are the plan, and the firms beyond the horizon are those whose
+ * go-live, after onboarding, falls after month 60.
+ */
 export function launchFeasibility(a: InvestorV5Inputs, expectedSigned = expectedSignings(a)) {
-  const months = launchSchedule(a);
-  const years: LaunchFeasibilityYear[] = Array.from({ length: 5 }, (_, i) => {
-    const planned = months.filter((m) => m > 12 * i && m <= 12 * i + 12).length;
-    return { year: i + 1, planned, expectedSigned, shortfall: planned > expectedSigned };
+  const tiers = a.launchDriver === LAUNCH_DRIVER.tiers;
+  const current = tiers ? asCurrent(a) : a;
+  const months = tiers ? [] : launchSchedule(a);
+  const byYear = tiers ? signingsByYear(current) : Array.from(
+        { length: 5 },
+        (_, i) => months.filter((m) => m > 12 * i && m <= 12 * i + 12).length,
+      );
+  const years: LaunchFeasibilityYear[] = byYear.map((planned, i) => {
+    const casesNeeded = a.signRate > 0 ? (planned * 100) / a.signRate : null;
+    return {
+      year: i + 1,
+      planned,
+      expectedSigned,
+      shortfall: !tiers && planned > expectedSigned,
+      casesNeeded,
+      qualifiedNeeded: casesNeeded !== null && a.designRate > 0 ? (casesNeeded * 100) / a.designRate : null,
+      cacInYear: planned > 0 ? a.acquisitionSpend / planned : null,
+    };
   });
-  return { years, beyondHorizon: months.filter((m) => m > HORIZON).length, anyShortfall: years.some((y) => y.shortfall) };
+  const beyondHorizon = tiers ? signedFirms(current).filter((f) => f.goLiveMonth > HORIZON).length : months.filter((m) => m > HORIZON).length;
+  return { years, beyondHorizon, anyShortfall: years.some((y) => y.shortfall) };
 }
 
 export const central = (a: InvestorV5Inputs) => v4Central(kept(a));
@@ -855,61 +1027,72 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     };
   });
   const months = providerKernel(list, { detail: true });
-  // Release 05.06: each launch also costs a share of its firm's comparable spend today, by size, in its launch month.
+  // Release 05.06: each launch also costs a share of its firm's comparable spend today, by size.
+  // Model review 2026-12-15 (F8): under signings by size the launch cost (flat and share) is spent evenly over the onboarding
+  // months, from the signing month to the month before go-live; otherwise, and with no onboarding, in the launch month.
   const sizeOfCohort = firms ? firms.map((f) => f.size) : assignSizes(schedule.length, weightsOf(a));
   const launchCostByMonth = new Array<number>(months.length + 1).fill(0);
   schedule.forEach((m, i) => {
     const size = sizeOfCohort[i];
     const share = a[LAUNCH_SHARE_KEYS[size]];
-    if (share > 0 && m >= 1 && m <= months.length) launchCostByMonth[m] += (share / 100) * sizeInputs(a, size).comparableBaseline;
+    const total = a.launchExpense + (share > 0 ? (share / 100) * sizeInputs(a, size).comparableBaseline : 0);
+    if (total === 0) return;
+    const from = firms && firms[i].signMonth < m ? firms[i].signMonth : m;
+    const spread = m - from || 1;
+    for (let t = from; t < from + spread; t++)
+      if (t >= 1 && t <= months.length) launchCostByMonth[t] += total / spread;
   });
   const bill = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag })).months;
   const bud = central(a);
 
   let otherWC = 0;
   let cumulative = 0;
-  const operating: Omit<NetworkMonthV5, "financing" | "cash">[] = months.map((k, i) => {
-    const b = bill[i];
-    const centralCost =
-      (a.capacityMode === 1 && k.month > 24
-        ? Math.max(bud[1].total, centralCapacity(a, k.live, bud[1].total).cost)
-        : bud[Math.floor((k.month - 1) / 12)].total) / 12;
-    const launchExpense = k.launches * a.launchExpense + launchCostByMonth[k.month];
-    const gross = k.revenue - k.delivery;
-    const ebitda = gross - centralCost - launchExpense;
-    const wc = k.launches * a.otherWorkingCapital;
-    otherWC += wc;
-    const operatingCashFlow = b.collected - k.delivery - centralCost - launchExpense - wc;
-    cumulative += operatingCashFlow;
-    const { byComponent: _omit, ...fees } = k.fees as FeeMonth;
-    void _omit;
-    return {
-      month: k.month,
-      launches: k.launches,
-      live: k.live,
-      fullScope: k.fullScope,
-      fees,
-      revenue: k.revenue,
-      costs: k.costs as CostMonth,
-      delivery: k.delivery,
-      gross,
-      central: centralCost,
-      launchExpense,
-      ebitda,
-      ebita: ebitda,
-      billed: b.billed,
-      collected: b.collected,
-      receivables: b.receivables,
-      contractAssets: b.contractAssets,
-      contractLiabilities: b.contractLiabilities,
-      otherWC,
-      operatingCashFlow,
-      freeCashFlow: operatingCashFlow,
-      cumulative,
-      exitFees: k.exitFees,
-      contractedFees: k.contractedFees,
-    };
-  });
+  const operating: Omit<NetworkMonthV5, "financing" | "cash">[] = months.map(
+    (k, i) => {
+      const b = bill[i];
+      const year = Math.floor((k.month - 1) / 12);
+      const centralCost = (a.capacityMode === 1 && k.month > 24 ? Math.max(
+              bud[1].total,
+              centralCapacity(a, k.live, bud[1].total).cost,
+            ) : a.capacityMode === 2 ? // Release 05.09: the core budget of the year plus capacity steps from month 1, each step cheaper than the last.
+              bud[year].total + capacityStepsCost(a, k.live).cost : bud[year].total) / 12;
+      const launchExpense = launchCostByMonth[k.month];
+      const gross = k.revenue - k.delivery;
+      const ebitda = gross - centralCost - launchExpense;
+      const wc = k.launches * a.otherWorkingCapital;
+      otherWC += wc;
+      const operatingCashFlow = b.collected - k.delivery - centralCost - launchExpense - wc;
+      cumulative += operatingCashFlow;
+      const { byComponent: _omit, ...fees } = k.fees as FeeMonth;
+      void _omit;
+      return {
+        month: k.month,
+        launches: k.launches,
+        live: k.live,
+        fullScope: k.fullScope,
+        fees,
+        revenue: k.revenue,
+        costs: k.costs as CostMonth,
+        delivery: k.delivery,
+        gross,
+        central: centralCost,
+        launchExpense,
+        ebitda,
+        ebita: ebitda,
+        billed: b.billed,
+        collected: b.collected,
+        receivables: b.receivables,
+        contractAssets: b.contractAssets,
+        contractLiabilities: b.contractLiabilities,
+        otherWC,
+        operatingCashFlow,
+        freeCashFlow: operatingCashFlow,
+        cumulative,
+        exitFees: k.exitFees,
+        contractedFees: k.contractedFees,
+      };
+    },
+  );
 
   const peakOver = (n: number) => Math.max(0, ...operating.slice(0, n).map((r) => -r.cumulative));
   const peak24 = peakOver(24);
@@ -1031,26 +1214,94 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
 
 export type SensitivityCase = [label: string, patch: Partial<InvestorV5Inputs>];
 
-/** The standard v5 cases (contract C6): a label naming the change and a patch. */
-export function sensitivityCases(a: InvestorV5Inputs): SensitivityCase[] {
+/** One standard case: its label and the change it makes to one firm's numeric inputs (the base terms, or a size's terms over them). */
+type CaseRule = [label: string, change: (x: InvestorV5Inputs) => Partial<InvestorV5Numbers>];
+
+/**
+ * The standard v5 cases (contract C6), in a fixed order. Model review
+ * 2026-12-15 (F1): under the three levers the price, delivery cost and
+ * readiness cases move the inputs the levers read (the price position, the
+ * planned cost lines and the readiness lag are not read there), so no case is
+ * a no-op.
+ */
+function caseRules(a: InvestorV5Inputs): CaseRule[] {
+  const levers = a.leverMode === 1;
   return [
-    ["Price at the comparable baseline", a.pricingBasis === 0 ? { priceAdjustment: Math.min(0, a.priceAdjustment) } : { pricingBasis: 0, priceAdjustment: 0 }],
-    ["Staffing and AI cost +15%", { costPersonnel: a.costPersonnel * 1.15, costTechnology: a.costTechnology * 1.15 }],
-    ["Collection lag +1 month", { collectionLag: a.collectionLag + 1 }],
-    ["Launch delay +3 months", { launchDelay: Math.min(60, a.launchDelay + 3) }],
+    levers ? [
+          "Operating savings +5 points",
+          (x) => ({ operatingSavings: Math.min(99, x.operatingSavings + 5) }),
+        ] : ["Price at the comparable baseline", (x) => x.pricingBasis === 0 ? { priceAdjustment: Math.min(0, x.priceAdjustment) } : { pricingBasis: 0, priceAdjustment: 0 }],
+    levers ? [
+          "Delivery efficiency target 10 points lower",
+          (x) => ({ transformationReduction: Math.max(0, x.transformationReduction - 10) }),
+        ] : ["Staffing and AI cost +15%", (x) => ({ costPersonnel: x.costPersonnel * 1.15, costTechnology: x.costTechnology * 1.15 })],
+    [
+      "Collection lag +1 month",
+      (x) => ({ collectionLag: x.collectionLag + 1 }),
+    ],
+    [
+      "Launch delay +3 months",
+      (x) => ({ launchDelay: Math.min(60, x.launchDelay + 3) }),
+    ],
     [
       "Activation ramp +3 months",
-      {
-        activationRamp: Math.min(60, a.activationRamp + 3),
+      (x) => ({
+        activationRamp: Math.min(60, x.activationRamp + 3),
         // Release 05.05: sizes with their own ramp move with it.
-        ...Object.fromEntries(Object.values(RAMP_KEYS).filter((k) => a[k] > 0).map((k) => [k, Math.min(60, a[k] + 3)])),
-      },
+        ...Object.fromEntries(Object.values(RAMP_KEYS) .filter((k) => x[k] > 0) .map((k) => [k, Math.min(60, x[k] + 3)])),
+      }),
     ],
-    ["Central direct budget +15%", { direct1: a.direct1 * 1.15, direct2: a.direct2 * 1.15 }],
-    ["Launch expense +$100K", { launchExpense: a.launchExpense + 100 }],
-    // Release 2 (task 092): readiness accepted six months later; cost retirement waits for it.
-    ["Readiness delayed 6 months", { readinessLag: Math.min(60, a.readinessLag + 6) }],
+    [
+      "Central direct budget +15%",
+      (x) => ({ direct1: x.direct1 * 1.15, direct2: x.direct2 * 1.15 }),
+    ],
+    [
+      "Launch expense +$100K",
+      (x) => ({ launchExpense: x.launchExpense + 100 }),
+    ],
+    levers ? [
+          "Transformation 6 months longer",
+          (x) => ({ transformationMonths: Math.min(60, x.transformationMonths + 6) }),
+        ] : // Release 2 (task 092): readiness accepted six months later; cost retirement waits for it.
+        ["Readiness delayed 6 months", (x) => ({ readinessLag: Math.min(60, x.readinessLag + 6) })],
   ];
+}
+
+/**
+ * The size terms after a set of case changes: each case changes the profile
+ * inputs a size sets for itself, on that size's own values (model review
+ * 2026-12-15, F1). An input a size does not set follows the base change.
+ */
+function sizesAfter(a: InvestorV5Inputs, changes: CaseRule[1][]): FirmSizeTerms | undefined {
+  const fs = a.firmSizes;
+  if (!fs) return undefined;
+  const out: FirmSizeTerms = {};
+  for (const size of ["small", "large"] as const) {
+    const patch = fs[size];
+    if (!patch) continue;
+    let next: Partial<InvestorV5Numbers> = { ...patch };
+    for (const change of changes) {
+      const own = change({ ...a, ...next } as InvestorV5Inputs);
+      for (const [k, v] of Object.entries(own))
+        if (k in next && axisOf(k) === "profile") next = { ...next, [k]: v };
+    }
+    out[size] = next;
+  }
+  return out;
+}
+
+/** A patch from case changes: the base changes in turn, then each size's own changes. */
+function patchOf(a: InvestorV5Inputs, changes: CaseRule[1][]): Partial<InvestorV5Inputs> {
+  let base: Partial<InvestorV5Numbers> = {};
+  for (const change of changes)
+    base = { ...base, ...change({ ...a, ...base } as InvestorV5Inputs) };
+  const sizes = sizesAfter(a, changes);
+  return sizes ? { ...base, firmSizes: sizes } : base;
+}
+
+/** The standard v5 cases (contract C6): a label naming the change and a patch, applied to the base terms and every firm size's own terms. */
+export function sensitivityCases(a: InvestorV5Inputs): SensitivityCase[] {
+  return caseRules(a).map(([label, change]) => [label, patchOf(a, [change])]);
 }
 
 /** Runs each case against the baseline. In fixed-seed mode every case keeps the same seed. */
@@ -1066,6 +1317,9 @@ export function sensitivityRows(a: InvestorV5Inputs, cases: readonly Sensitivity
       autoRaise24: f.autoRaise24,
       autoRaiseDelta: f.autoRaise24 - baseline.autoRaise24,
       firstSustainedPositiveMonth: f.firstSustainedPositiveMonth,
+      fundingNeed60: Math.max(0, f.peak60 - a.openingCash),
+      needDelta: Math.max(0, f.peak60 - a.openingCash) -
+        Math.max(0, baseline.peak60 - a.openingCash),
     };
   });
 }
@@ -1074,25 +1328,25 @@ export const sensitivities = (a: InvestorV5Inputs) => sensitivityRows(a, sensiti
 
 export const COMBINED_DOWNSIDE_LABEL = "Combined downside: every case together";
 
-/** Every standard case applied together, later cases winning on a shared key (none share one today). */
-export const combinedDownsidePatch = (a: InvestorV5Inputs): Partial<InvestorV5Inputs> =>
-  Object.assign({}, ...sensitivityCases(a).map(([, patch]) => patch));
+/** Every standard case applied together, in order, on the base terms and every firm size's own terms. */
+export const combinedDownsidePatch = (a: InvestorV5Inputs): Partial<InvestorV5Inputs> => patchOf(a, caseRules(a).map(([, change]) => change));
 
 /**
  * Task 023: the tornado. The standard cases ranked by the absolute change in
- * required capital, measured as the auto-sized 24-month raise against the
- * baseline (`autoRaiseDelta`, the same field in both funding modes); ties keep
- * the case order, so the ranking is stable. Plus one combined downside that
- * applies every adverse case at once on the same funding events. The case
- * list and its order are unchanged (BP-01 reuses them).
+ * required capital, measured as the 60-month funding need (peak cash need
+ * less opening cash) against the baseline (`needDelta`, the same in both
+ * funding modes; model review 2026-12-15, F2: the 24-month raise missed cash
+ * lows after month 24); ties keep the case order, so the ranking is stable.
+ * Plus one combined downside that applies every adverse case at once on the
+ * same funding events. The case order is unchanged.
  */
 export function tornado(a: InvestorV5Inputs, rows: readonly SensitivityRowV5[] = sensitivities(a)): TornadoV5 {
   const ranked = rows
     .map((row, index) => ({ row, index }))
-    .sort((x, y) => Math.abs(y.row.autoRaiseDelta) - Math.abs(x.row.autoRaiseDelta) || x.index - y.index)
+    .sort((x, y) => Math.abs(y.row.needDelta) - Math.abs(x.row.needDelta) || x.index - y.index)
     .map(({ row, index }, i) => ({ ...row, rank: i + 1, caseIndex: index }));
   const combined = sensitivityRows(a, [[COMBINED_DOWNSIDE_LABEL, combinedDownsidePatch(a)]])[0];
-  return { measure: "autoRaise24", ranked, combined };
+  return { measure: "fundingNeed60", ranked, combined };
 }
 
 /** One firm's single-firm outputs on these inputs. */
@@ -1368,8 +1622,15 @@ export function upgradeTo0508(inputs: unknown): unknown {
   return { ...V5_0508_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.08. */
-export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))));
+/** The declared schema upgrade from release 05.08 to 05.09: a record with none of the 05.09 keys gets each at 0 (signings as entered, every capacity step at the same cost), which reproduces 05.08. */
+export function upgradeTo0509(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0509_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0509_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.09. */
+export const upgradeToCurrent = (inputs: unknown): unknown => upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
