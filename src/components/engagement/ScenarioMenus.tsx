@@ -315,6 +315,10 @@ export function ScenarioMenus({
     presetsButton.current?.focus();
   };
 
+  // The saved scenario now open, if any (Ralph's review, 2026-12-15): it alone takes the check and names
+  // the menu button; the case it was built on is marked as its starting point, not checked as well.
+  const ownOpen = named?.find((n) => n.inputs && same(n.inputs, value)) ?? null;
+
   const item = (key: string, label: string, inputs: InvestorInputs, savedId: string | null, extra?: ReactNode) => {
     const on = same(inputs, value);
     return (
@@ -338,7 +342,7 @@ export function ScenarioMenus({
     <div className={compact ? "contents print:hidden" : "flex items-center gap-2 print:hidden"}>
       {/* First in the lab's action row (owner, 2026-12-14), before the Builder. */}
       <div ref={presetsWrap} className={compact ? `order-first sm:relative ${presetsLabel ? "col-span-3 sm:col-span-1" : ""}` : "relative"}>
-        <MenuButton label={presetsLabel ?? "Presets"} wide={Boolean(presetsLabel)} compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
+        <MenuButton label={ownOpen?.name ?? presetsLabel ?? "Presets"} wide={Boolean(ownOpen || presetsLabel)} compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
           <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
             {onReset && (
@@ -362,24 +366,35 @@ export function ScenarioMenus({
                 <div key={g.heading} className={gi > 0 ? "mt-4" : ""}>
                   <h3 className={heading}>{g.heading}</h3>
                   <ul className="mt-1">
-                    {g.items.map((it) => (
-                      <li key={it.key}>
-                        <button
-                          type="button"
-                          disabled={busy || locked}
-                          aria-current={it.on ? "true" : undefined}
-                          onClick={() => {
-                            close();
-                            presetsButton.current?.focus();
-                            if (!it.on) it.pick();
-                          }}
-                          className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${it.on ? "font-medium" : ""} ${FOCUS}`}
-                        >
-                          <Check on={it.on} />
-                          <span className="[overflow-wrap:anywhere]">{it.label}</span>
-                        </button>
-                      </li>
-                    ))}
+                    {g.items.map((it) => {
+                      const on = it.on && !ownOpen;
+                      const startsHere = it.on && Boolean(ownOpen);
+                      return (
+                        <li key={it.key}>
+                          <button
+                            type="button"
+                            disabled={busy || locked}
+                            aria-current={on ? "true" : undefined}
+                            onClick={() => {
+                              close();
+                              presetsButton.current?.focus();
+                              if (!on) it.pick();
+                            }}
+                            className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${on ? "font-medium" : ""} ${FOCUS}`}
+                          >
+                            <Check on={on} />
+                            <span className="min-w-0">
+                              <span className="block [overflow-wrap:anywhere]">{it.label}</span>
+                              {startsHere && (
+                                <span className="text-fg-low block text-[12px]" data-starts-here="">
+                                  Starting point of {ownOpen!.name}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))
