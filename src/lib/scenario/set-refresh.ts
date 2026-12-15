@@ -1,15 +1,22 @@
 import { axisOf } from "@/lib/scenario/catalog";
 
 /**
+ * The set-owned inputs outside the firm profile that a newer set also brings
+ * to saved scenarios (Ralph, 2026-12-14): the price position and the launch
+ * cost. Signings, launches and funding stay the investor's.
+ */
+export const SET_OWNED_KEYS: readonly string[] = ["priceAdjustment", "targetVcp", "launchExpense", "launchShareSmall", "launchShareMedium", "launchShareLarge"];
+
+/**
  * A saved investor-v5 working copy opened under a newer assumption set takes
- * that set's firm terms (Ralph, 2026-12-14): every firm-profile input, the
- * firm mix and the Small and Large terms come from the set, so a new set's
- * firm size, revenue and operating spend reach saved scenarios. The
- * investor's other choices (launch plan, pricing, funding) are kept.
+ * that set's firm terms and pricing and launch costs (Ralph, 2026-12-14):
+ * every firm-profile input, the firm mix, the Small and Large terms and
+ * SET_OWNED_KEYS come from the set. The investor's other choices (launch
+ * plan, funding) are kept.
  */
 export function withSetFirmTerms<T extends Record<string, unknown>>(inputs: T, baseline: Record<string, unknown>): T {
   const out: Record<string, unknown> = { ...inputs };
-  for (const [k, v] of Object.entries(baseline)) if (axisOf(k) === "profile") out[k] = v;
+  for (const [k, v] of Object.entries(baseline)) if (axisOf(k) === "profile" || SET_OWNED_KEYS.includes(k)) out[k] = v;
   if (baseline.firmSizes !== undefined) out.firmSizes = baseline.firmSizes;
   else delete out.firmSizes;
   return out as T;

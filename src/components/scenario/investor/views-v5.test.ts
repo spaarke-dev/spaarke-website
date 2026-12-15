@@ -17,7 +17,9 @@ test("the v5 views keep the v4 ids and use only v5 assumptions", () => {
     assert.ok(f.min <= f.max, f.key);
   }
   const shown = new Set(allInvestorFieldsV5.map((f) => f.key));
-  assert.deepEqual(INVESTOR_V5_KEYS.filter((k) => !shown.has(k)), [], "every v5 assumption is on some view");
+  assert.deepEqual(INVESTOR_V5_KEYS.filter((k) => !shown.has(k)), [], "every v5 assumption has a field");
+  // Stepped central capacity is off the lab's views (Ralph, 2026-12-14).
+  assert.equal(investorViewsV5.some((v) => v.fields.some((fl) => fl.key === "capacityMode")), false);
 });
 
 test("no fee decline, VCP and the Capability Dividend always labeled as analysis", () => {

@@ -631,7 +631,7 @@ export function InvestorLabWorkspace({
             <AboutScenarioLab />
             {firmNotice && (
               <p role="status" data-firm-terms-notice="" className="mt-3 flex items-start gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 text-[15px] text-black/75 print:hidden">
-                <span className="flex-1">Your saved scenario now uses the current firm sizes, revenue and operating spend from the latest assumptions. Your other choices are unchanged.</span>
+                <span className="flex-1">Your saved scenario now uses the latest assumptions for firm sizes, revenue, operating spend, pricing and launch costs. Your signings and funding choices are unchanged.</span>
                 <button type="button" onClick={() => setFirmNotice(false)} className="shrink-0 font-medium text-[#2f4bc0] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]">
                   Dismiss
                 </button>
