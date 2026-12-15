@@ -55,7 +55,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // and gross profit per FTE, concurrent onboarding and members per central FTE.
   // 05.13 (2026-12-15): the transformation can start during onboarding
   // (transformationLead, months before go-live, per firm size); 0 reproduces 05.12.
-  "investor-v5": "05.13",
+  // 05.14 (2026-12-15, financial spec Phase E): the sales cycle per firm size
+  // and onboarding FTEs available by year (0, not entered or no limit,
+  // reproduces 05.13), and additive, report-only metrics: conversion, the
+  // opportunities the signings need and the pipeline in progress, and the
+  // gaps against the funnel, onboarding capacity and central capacity.
+  "investor-v5": "05.14",
   "mlo-v3": "03.00",
 };
 

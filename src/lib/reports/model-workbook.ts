@@ -28,7 +28,7 @@ import ExcelJS from "exceljs";
 import { CATALOG, catalogEntry, keysOfAxis } from "@/lib/scenario/catalog";
 import { calculate, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { INVESTOR_V5_INTEGER_KEYS } from "@/lib/scenario/investor-v5";
-import { INVESTOR_V5_KEYS, MIX_KEYS, V5_0509_KEYS, V5_0510_KEYS, V5_0511_KEYS, V5_0512_KEYS, V5_0513_KEYS, type FirmSizeTerms, type InvestorV5Inputs, type InvestorV5Key } from "@/lib/scenario/commercial/types";
+import { INVESTOR_V5_KEYS, MIX_KEYS, V5_0509_KEYS, V5_0510_KEYS, V5_0511_KEYS, V5_0512_KEYS, V5_0513_KEYS, V5_0514_KEYS, type FirmSizeTerms, type InvestorV5Inputs, type InvestorV5Key } from "@/lib/scenario/commercial/types";
 import type { AxisOption } from "@/lib/scenario/axis-options";
 import { inactiveInputs } from "@/lib/scenario/inactive-inputs";
 import { DATA_TABLES, dataTableById } from "@/lib/reports/data-tables";
@@ -431,8 +431,8 @@ export async function readModelWorkbook(data: ArrayBuffer | Buffer): Promise<Wor
       if (col && planCol) read(as, r, col, key, "Assumptions", cases[c]!, [`${colLetter(planCol)}${r}`]);
     }
   }
-  // A workbook downloaded before engine 05.09 to 05.12 has no rows for that release's inputs: they keep the live set's values.
-  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS, ...V5_0511_KEYS, ...V5_0512_KEYS, ...V5_0513_KEYS];
+  // A workbook downloaded before engine 05.09 to 05.14 has no rows for that release's inputs: they keep the live set's values.
+  const later: readonly string[] = [...V5_0509_KEYS, ...V5_0510_KEYS, ...V5_0511_KEYS, ...V5_0512_KEYS, ...V5_0513_KEYS, ...V5_0514_KEYS];
   const missing = INVESTOR_V5_KEYS.filter((k) => !seen.has(k) && !later.includes(k));
   if (missing.length) problems.push(`The Assumptions sheet is missing ${missing.length === 1 ? "a row" : `${missing.length} rows`}: ${missing.slice(0, 5).map(nameOf).join(", ")}${missing.length > 5 ? " and more" : ""}`);
 

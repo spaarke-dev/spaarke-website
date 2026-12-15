@@ -88,6 +88,16 @@
  *   cash need (central cost, launch cost, working capital, less member
  *   contribution), which add to the capital consumed, against opening cash
  *   and funding received.
+ * Release 05.14 (financial spec Phase E), additive and report only:
+ * - Pipeline (E01): conversion is the design rate times the sign rate. The
+ *   opportunities the signings need are the signings over the conversion.
+ *   With a sales cycle per size, each signing implies its opportunities were
+ *   qualified that many months earlier: the opportunities to qualify in each
+ *   year, those in progress at year end and their contracted value.
+ * - Capacity gaps (E06): signings against the funnel's expected signings,
+ *   onboarding team demand against the onboarding FTEs available each year,
+ *   and live firms against central capacity when it grows in steps. Gaps are
+ *   reported, never acted on: revenue, cost and cash follow the plan.
  * Pure; no figures. Amounts in USD thousands; index 0 of every series is month 1.
  */
 import type { FirmSize } from "./commercial/types";
@@ -114,6 +124,8 @@ export type MemberSeries = {
   durability?: Durability;
   /** Release 05.12: delivery personnel cost and activation by month, and the size's staffing inputs. */
   staffing?: Staffing;
+  /** Release 05.14: months from a qualified opportunity to signing; 0 is not entered. */
+  salesCycle?: number;
 };
 
 export type Staffing = {
@@ -327,6 +339,25 @@ export type MetricsYear = {
   monthsBelowMinimum: number | null;
   /** Year-end cash over the year's average monthly operating cash used; null when cash flow was not negative. */
   runwayMonths: number | null;
+  // Release 05.14: pipeline and capacity gaps (null where an input is not entered)
+  /** Design rate times sign rate, percent; null when either is 0. */
+  conversion: number | null;
+  qualifiedAvailable: number;
+  expectedSignings: number;
+  opportunitiesNeeded: number | null;
+  /** Signings above the funnel's expected signings (0 when the funnel covers them). */
+  funnelShortfall: number;
+  opportunitiesToQualify: number | null;
+  pipelineAtYearEnd: number | null;
+  /** Contracted annual fee of the firms whose opportunities are in progress at year end. */
+  pipelineValue: number | null;
+  averageSalesCycle: number | null;
+  onboardingCapacity: number | null;
+  /** Peak onboarding team demand above the FTEs available; null without a limit or a team. */
+  onboardingGap: number | null;
+  monthsOverOnboardingCapacity: number | null;
+  /** Live firms above the firms central capacity supports; null without capacity steps. */
+  centralGap: number | null;
 };
 
 /** Phase B gaps: plan-wide cash and break-even milestones, and where the capital went. */
@@ -360,6 +391,10 @@ export type NetworkSeries = {
   minimumLiquidity?: number;
   openingCash?: number;
   acquisitionSpend?: number;
+  /** Release 05.14: qualified opportunities a year, the funnel's conversion (0 to 1) and the onboarding FTEs available by plan year (0 no limit). */
+  qualified?: number;
+  conversion?: number;
+  onboardingCapacity?: readonly number[];
 };
 
 export type SizeEconomics = MemberEconomics & {
@@ -580,6 +615,17 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const acquisitionSpend = network.acquisitionSpend ?? 0;
     const delivery = sum(cohorts.map((c) => inYearSum(c.delivery)));
     const cashYear = network.cash ? network.cash.slice(12 * y, 12 * y + 12) : null;
+
+    // Pipeline and capacity gaps (05.14).
+    const conv = network.conversion ?? 0;
+    const cycleEntered = cohorts.some((c) => (c.salesCycle ?? 0) > 0);
+    const qualifyMonth = (c: MemberSeries) => c.signMonth - (c.salesCycle ?? 0);
+    const yearEndMonth = at + 1;
+    const inPipeline = cohorts.filter((c) => qualifyMonth(c) <= yearEndMonth && yearEndMonth < c.signMonth);
+    const qualified = network.qualified ?? 0;
+    const expectedSignings = qualified * conv;
+    const cap = network.onboardingCapacity?.[y] ?? 0;
+    const capacityApplies = cap > 0 && teamEntered;
     const minimum = network.minimumLiquidity ?? 0;
     years.push({
       year: y + 1,
@@ -680,6 +726,20 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       monthsBelowZero: cashYear ? cashYear.filter((c) => c < 0).length : null,
       monthsBelowMinimum: cashYear ? cashYear.filter((c) => c < minimum).length : null,
       runwayMonths: cashYear && ocf < 0 ? Math.max(0, cashYear[11]) / (-ocf / 12) : null,
+      conversion: conv > 0 ? conv * 100 : null,
+      qualifiedAvailable: qualified,
+      expectedSignings,
+      opportunitiesNeeded: conv > 0 ? signedNow.length / conv : null,
+      funnelShortfall: Math.max(0, signedNow.length - expectedSignings),
+      opportunitiesToQualify: cycleEntered && conv > 0 ? cohorts.filter((c) => inYear(qualifyMonth(c))).length / conv : null,
+      pipelineAtYearEnd: cycleEntered && conv > 0 ? inPipeline.length / conv : null,
+      pipelineValue: cycleEntered ? sum(inPipeline.map((c) => c.crr[c.signMonth - 1] ?? 0)) : null,
+      averageSalesCycle: cycleEntered && signedNow.length ? sum(signedNow.map((c) => c.salesCycle ?? 0)) / signedNow.length : null,
+      // Shown only with a team per firm, as the workbook greys the limit without one.
+      onboardingCapacity: capacityApplies ? cap : null,
+      onboardingGap: capacityApplies ? Math.max(0, Math.max(0, ...span.map((i) => onboardingFteMonths[i])) - cap) : null,
+      monthsOverOnboardingCapacity: capacityApplies ? span.filter((i) => onboardingFteMonths[i] > cap + 1e-9).length : null,
+      centralGap: supported !== null ? Math.max(0, liveFirms - supported) : null,
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {

@@ -18,6 +18,8 @@ import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
 import {
   capitalEfficiency,
+  scaleCapacityGaps,
+  scalePipeline,
   capitalLiquidity,
   capitalMilestones,
   financeRecurringMargin,
@@ -55,6 +57,9 @@ export const DATA_TABLES: InvestorDataTable[] = [
   scaleStaffingLeverage,
   scaleConcurrentOnboarding,
   scaleMemberCounts,
+  // Engine 05.14 (financial spec Phase E): pipeline and capacity gaps.
+  scalePipeline,
+  scaleCapacityGaps,
   ...FINANCE_TABLES,
   financeRevenueBridge,
   financeMarginByContractYear,
