@@ -51,8 +51,8 @@ import {
   V5_0512_KEYS,
   V5_0513_DEFAULTS,
   V5_0513_KEYS,
-  V5_0514_DEFAULTS,
-  V5_0514_KEYS,
+  V5_0515_DEFAULTS,
+  V5_0515_KEYS,
   ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
@@ -118,8 +118,8 @@ export {
   V5_0512_KEYS,
   V5_0513_DEFAULTS,
   V5_0513_KEYS,
-  V5_0514_DEFAULTS,
-  V5_0514_KEYS,
+  V5_0515_DEFAULTS,
+  V5_0515_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -1787,7 +1787,7 @@ export function calculate(input: InvestorV5Inputs) {
         minimumLiquidity: net.funding.minimumLiquidity,
         openingCash: a.openingCash,
         acquisitionSpend: a.acquisitionSpend,
-        // Release 05.14: the funnel and the onboarding FTEs available by year.
+        // Release 05.15: the funnel and the onboarding FTEs available by year.
         qualified: a.qualified,
         conversion: (a.designRate / 100) * (a.signRate / 100),
         onboardingCapacity: ONBOARDING_CAPACITY_KEYS.map((k) => a[k]),
@@ -1889,16 +1889,16 @@ export function upgradeTo0513(inputs: unknown): unknown {
   return { ...V5_0513_DEFAULTS, ...inputs };
 }
 
-/** The declared schema upgrade from release 05.13 to 05.14: a record without the sales cycle and onboarding capacity gets 0 (not entered, no limit), which reproduces 05.13. */
-export function upgradeTo0514(inputs: unknown): unknown {
+/** The declared schema upgrade from release 05.14 to 05.15: a record without the sales cycle and onboarding capacity gets 0 (not entered, no limit), which reproduces 05.14. */
+export function upgradeTo0515(inputs: unknown): unknown {
   if (!isRecord(inputs)) return inputs;
-  if (V5_0514_KEYS.some((k) => k in inputs)) return inputs;
-  return { ...V5_0514_DEFAULTS, ...inputs };
+  if (V5_0515_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0515_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.14. */
+/** Every declared upgrade in order, 05.02 to 05.15. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))));
+  upgradeTo0515(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

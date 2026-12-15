@@ -276,7 +276,7 @@ const ROWS: Row[] = [
   ["signQ4", "Signings in quarter 4", "The share of each year's signings that fall in quarter 4; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
 
   // Funnel (scenario)
-  // Release 05.14: the sales cycle and onboarding capacity, report only (financial spec Phase E)
+  // Release 05.15: the sales cycle and onboarding capacity, report only (financial spec Phase E)
   ["salesCycle", "Sales cycle", "The months from a qualified opportunity to signing, by firm size. Used for the pipeline in progress, not revenue. Zero means not entered.", "months", "months", "profile", FUNNEL, 4],
   ["onboardingCapacity1", "Onboarding FTEs available, Year 1", "The onboarding FTEs available in Year 1, against the onboarding team the firms onboarding need. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
   ["onboardingCapacity2", "Onboarding FTEs available, Year 2", "The onboarding FTEs available in Year 2. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],

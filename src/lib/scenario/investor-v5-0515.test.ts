@@ -1,5 +1,5 @@
 /**
- * Engine 05.14 (financial spec Phase E): the sales cycle, onboarding capacity,
+ * Engine 05.15 (financial spec Phase E): the sales cycle, onboarding capacity,
  * the pipeline and the capacity gaps. Report only. Synthetic figures only:
  * none of these are Spaarke's set values.
  */
@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { syntheticV5 } from "./commercial/fixtures";
 import type { InvestorV5Inputs } from "./commercial/types";
-import { V5_0505_KEYS, V5_0514_DEFAULTS, V5_0514_KEYS } from "./commercial/types";
-import { calculate, network, upgradeTo0514 } from "./investor-v5";
+import { V5_0505_KEYS, V5_0515_DEFAULTS, V5_0515_KEYS } from "./commercial/types";
+import { calculate, network, upgradeTo0515 } from "./investor-v5";
 import { inactiveInputs } from "./inactive-inputs";
 import { ENGINE_RELEASES } from "./versions";
 
@@ -43,11 +43,11 @@ const PLAN: InvestorV5Inputs = {
 };
 const CYCLED: InvestorV5Inputs = { ...PLAN, salesCycle: 6, firmSizes: { ...PLAN.firmSizes, large: { ...PLAN.firmSizes!.large, salesCycle: 9 } } };
 
-test("05.14 upgrade: a record without the new inputs gets 0, and the inputs never move revenue, cost or cash", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.14");
-  const old = Object.fromEntries(Object.entries(PLAN).filter(([k]) => !(V5_0514_KEYS as readonly string[]).includes(k)));
-  const up = upgradeTo0514(old) as InvestorV5Inputs;
-  for (const k of V5_0514_KEYS) assert.equal(up[k], V5_0514_DEFAULTS[k], k);
+test("05.15 upgrade: a record without the new inputs gets 0, and the inputs never move revenue, cost or cash", () => {
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.15");
+  const old = Object.fromEntries(Object.entries(PLAN).filter(([k]) => !(V5_0515_KEYS as readonly string[]).includes(k)));
+  const up = upgradeTo0515(old) as InvestorV5Inputs;
+  for (const k of V5_0515_KEYS) assert.equal(up[k], V5_0515_DEFAULTS[k], k);
   const all = { ...CYCLED, onboardingTeam: 2, onboardingCapacity1: 1, onboardingCapacity3: 3 };
   assert.equal(digest(network(all).rows), digest(network(PLAN).rows));
   assert.equal(digest(network(all).funding), digest(network(PLAN).funding));

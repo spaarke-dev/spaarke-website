@@ -50,14 +50,14 @@ export const DATA_TABLES: InvestorDataTable[] = [
   msoMemberInvestment,
   msoFiveYearContribution,
   msoStaffingByContractYear,
-  // Phase B gaps (engine 05.13, additive).
+  // Phase B gaps (additive, no new release).
   msoFirmByContractYear,
   ...SCALE_TABLES,
   // Engine 05.12 (financial spec Phase D): operating leverage.
   scaleStaffingLeverage,
   scaleConcurrentOnboarding,
   scaleMemberCounts,
-  // Engine 05.14 (financial spec Phase E): pipeline and capacity gaps.
+  // Engine 05.15 (financial spec Phase E): pipeline and capacity gaps.
   scalePipeline,
   scaleCapacityGaps,
   ...FINANCE_TABLES,

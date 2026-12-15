@@ -69,7 +69,7 @@
  *   (central cost over the loaded cost per central FTE); with capacity steps,
  *   utilization is live firms over the firms the central capacity supports.
  * - A staffing input left at 0 is not entered, and its figures are null.
- * Phase B gaps (release 05.13, additive, no new inputs):
+ * Phase B gaps (additive, no new inputs or release):
  * - Member counts (R06) add firms onboarding, fully active and going live,
  *   and exits split by exit and non-renewal.
  * - Acquisition and activation cost (U02): the year's allocated acquisition
@@ -88,7 +88,7 @@
  *   cash need (central cost, launch cost, working capital, less member
  *   contribution), which add to the capital consumed, against opening cash
  *   and funding received.
- * Release 05.14 (financial spec Phase E), additive and report only:
+ * Release 05.15 (financial spec Phase E), additive and report only:
  * - Pipeline (E01): conversion is the design rate times the sign rate. The
  *   opportunities the signings need are the signings over the conversion.
  *   With a sales cycle per size, each signing implies its opportunities were
@@ -124,7 +124,7 @@ export type MemberSeries = {
   durability?: Durability;
   /** Release 05.12: delivery personnel cost and activation by month, and the size's staffing inputs. */
   staffing?: Staffing;
-  /** Release 05.14: months from a qualified opportunity to signing; 0 is not entered. */
+  /** Release 05.15: months from a qualified opportunity to signing; 0 is not entered. */
   salesCycle?: number;
 };
 
@@ -339,7 +339,7 @@ export type MetricsYear = {
   monthsBelowMinimum: number | null;
   /** Year-end cash over the year's average monthly operating cash used; null when cash flow was not negative. */
   runwayMonths: number | null;
-  // Release 05.14: pipeline and capacity gaps (null where an input is not entered)
+  // Release 05.15: pipeline and capacity gaps (null where an input is not entered)
   /** Design rate times sign rate, percent; null when either is 0. */
   conversion: number | null;
   qualifiedAvailable: number;
@@ -391,7 +391,7 @@ export type NetworkSeries = {
   minimumLiquidity?: number;
   openingCash?: number;
   acquisitionSpend?: number;
-  /** Release 05.14: qualified opportunities a year, the funnel's conversion (0 to 1) and the onboarding FTEs available by plan year (0 no limit). */
+  /** Release 05.15: qualified opportunities a year, the funnel's conversion (0 to 1) and the onboarding FTEs available by plan year (0 no limit). */
   qualified?: number;
   conversion?: number;
   onboardingCapacity?: readonly number[];
@@ -616,7 +616,7 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const delivery = sum(cohorts.map((c) => inYearSum(c.delivery)));
     const cashYear = network.cash ? network.cash.slice(12 * y, 12 * y + 12) : null;
 
-    // Pipeline and capacity gaps (05.14).
+    // Pipeline and capacity gaps (05.15).
     const conv = network.conversion ?? 0;
     const cycleEntered = cohorts.some((c) => (c.salesCycle ?? 0) > 0);
     const qualifyMonth = (c: MemberSeries) => c.signMonth - (c.salesCycle ?? 0);

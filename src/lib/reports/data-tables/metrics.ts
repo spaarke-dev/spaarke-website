@@ -571,7 +571,7 @@ export const scaleConcurrentOnboarding: InvestorDataTable = {
   engine: ENGINE,
 };
 
-// Phase B gaps (engine 05.13, additive): member counts and acquisition cost, firm economics by contract year,
+// Phase B gaps (additive, no new release): member counts and acquisition cost, firm economics by contract year,
 // the recurring margin view, cash thresholds and break-even, and deployment of capital.
 export const scaleMemberCounts: InvestorDataTable = {
   tableId: "scale.member-counts",
@@ -763,7 +763,7 @@ export const capitalMilestones: InvestorDataTable = {
   engine: ENGINE,
 };
 
-// Engine 05.14 (financial spec Phase E): the pipeline and the capacity gaps, report only.
+// Engine 05.15 (financial spec Phase E): the pipeline and the capacity gaps, report only.
 export const scalePipeline: InvestorDataTable = {
   tableId: "scale.pipeline",
   version: VERSION,
