@@ -74,11 +74,12 @@ test("six stages, the investment economics stage out of the journey", () => {
 });
 
 test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 9);
+  assert.equal(LEVERS.length, 13);
   // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
   for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
   assert.equal(leversOf(4, values(syntheticV5)).length <= 1, true, "no central capacity choice");
-  for (let s = 1; s <= 5; s++) assert.ok(LEVERS.filter((l) => l.stage === s).length <= 3, `stage ${s}`);
+  // At most two levers show on a stage, under either pricing model (engine 05.08 adds the three levers).
+  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 ? 3 : 2), `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
 });
 
@@ -272,7 +273,7 @@ test("the reducer navigates six stages, resets a stage's levers and resumes", ()
   s = builderReducer(set, builderReducer(set, s, { type: "go", stage: 3 }), { type: "resetStage" });
   assert.equal(s.draft.inputs.costDecline, syntheticV5.costDecline, "a stage reset returns its levers");
   assert.equal(s.draft.inputs.costPersonnel, 1, "and leaves other inputs alone");
-  assert.deepEqual(stageKeys(3).sort(), ["costDecline", "readinessLag"]);
+  assert.deepEqual(stageKeys(3).sort(), ["costDecline", "readinessLag", "transformationMonths", "transformationReduction"]);
   assert.equal(stageKeys(6).length, 0);
   s = builderReducer(set, s, { type: "go", stage: 99 });
   assert.equal(s.stage, 6);
@@ -315,6 +316,36 @@ test("Enterprise Scale shows the operating network and revenue against central c
   assert.match(html, /Spaarke central cost/);
   assert.match(html, /New member firms over five years/);
   for (const gone of ["Grows in steps", "Base budget", "Fully activated", "Launched in the year"]) assert.ok(!html.includes(gone), gone);
+});
+
+/** Synthetic three levers (engine 05.08; not Spaarke's figures): 15% savings, 5% premium at 40% cost, 30% over 10 months, then 6% a year. */
+const THREE_LEVERS = { ...syntheticV5Mix, leverMode: 1, operatingSavings: 15, capabilityPremium: 5, capabilityCostShare: 40, transformationReduction: 30, transformationMonths: 10, ongoingEfficiency: 6 } as InvestorV5Inputs;
+
+test("under the three levers, Steps 2 and 3 ask for savings, premium, efficiency and the period, and nothing else", () => {
+  const v = values(THREE_LEVERS);
+  assert.deepEqual(leversOf(2, v).map((l) => l.id), ["operatingSavings", "capabilityPremium"]);
+  assert.deepEqual(leversOf(3, v).map((l) => l.id), ["transformationReduction", "transformationMonths"]);
+  const off = values(syntheticV5);
+  assert.ok(!leversOf(2, off).some((l) => l.id === "operatingSavings"));
+  assert.ok(leversOf(3, off).some((l) => l.id === "improvement"));
+});
+
+test("Member Value under the three levers shows today, existing operations through MLO, and MLO with new capabilities", () => {
+  const html = render(2, THREE_LEVERS);
+  assert.match(html, /data-member-spend=""/);
+  assert.match(html, /Existing operations through MLO/);
+  assert.match(html, /MLO including new capabilities/);
+  assert.match(html, /data-figure="net-change"[\s\S]*?Saves \$/, "15% savings less a 5% premium is a net saving");
+  assert.ok(!html.includes("Expected annual savings"), "the price position view is gone");
+});
+
+test("Service Economics under the three levers shows the margin at launch, after the transformation and in Year 5", () => {
+  const html = render(3, THREE_LEVERS);
+  assert.match(html, /data-service-table=""/);
+  assert.match(html, /Gross margin, at launch/);
+  assert.match(html, /After 10 months/);
+  assert.match(html, /data-figure="margin-inception"[\s\S]*?>-/, "the Firm-MSO starts at a loss on the firm's own cost");
+  assert.ok(!html.includes("Months before savings start") && !html.includes("Annual realized cost improvement"));
 });
 
 test("the firm cards read a derived profile (engine 05.07), never the stale stored dollars", () => {

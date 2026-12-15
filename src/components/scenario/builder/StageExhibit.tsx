@@ -309,7 +309,9 @@ function YearTable({ caption, rows }: { caption: string; rows: { label: string; 
           <caption className="text-fg-mid pb-2 text-left">{caption}</caption>
           <thead>
             <tr className="bg-[#f6f6f4]">
-              <th scope="col" className="text-fg-mid px-2.5 py-2 text-left font-medium" />
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-left font-medium">
+                <span className="sr-only">Line</span>
+              </th>
               {YEARS.map((y) => (
                 <th key={y} scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">
                   {y}
@@ -400,6 +402,176 @@ function MemberExhibit({ result }: { result: R }) {
       <p className="text-[14px] font-medium text-[#1f3f99]">
         Beyond savings: enterprise AI, legal engineering and professional operations management. Access, then transform, realize and compete.
       </p>
+    </div>
+  );
+}
+
+// ----- 2 Member Value, three levers (engine 05.08) -----
+
+/** One horizontal bar of the member's annual expenditure, scaled to `max`, in up to two parts. */
+function SpendBar({ label, total, parts, max, note }: { label: string; total: number; parts: { value: number; tone: string; text?: string }[]; max: number; note?: ReactNode }) {
+  return (
+    <li>
+      <div className="flex items-baseline justify-between gap-3 text-[14px]">
+        <span className="text-fg font-medium">{label}</span>
+        <span className="text-fg font-semibold tabular-nums">{roughMoney(total)}</span>
+      </div>
+      <div aria-hidden="true" className="mt-1 flex h-7 overflow-hidden rounded-md bg-[#eef0f4]">
+        {parts.map((p, i) => (
+          <div key={i} className="grid place-items-center text-[12px] font-medium text-white" style={{ width: `${Math.max(0, (p.value / max) * 100)}%`, background: p.tone }}>
+            {p.text}
+          </div>
+        ))}
+      </div>
+      {note}
+    </li>
+  );
+}
+
+/**
+ * Member Value under the three levers (Ralph, 2026-12-14): a typical member's
+ * annual expenditure today, for its existing operations through the MLO
+ * (the operating savings), and with the new capabilities (the Value Capture
+ * Premium); then the operating savings and the net change against today.
+ * Funding transformation through operating efficiency.
+ */
+function MemberLevers({ result }: { result: R }) {
+  const sizes = FIRM_SIZES.filter((s) => result.sizes?.bySize[s]?.levers);
+  const typical: FirmSize | undefined = sizes.includes("medium") ? "medium" : sizes[0];
+  const l = (typical && result.sizes!.bySize[typical]!.levers) || result.levers!;
+  const p = l.inception;
+  const max = Math.max(l.baseline, p.fee);
+  const net = l.netChange;
+  const firm = typical ? SIZE_LABEL[typical].toLowerCase() : "typical member firm";
+  const alt = typical ? result.sizes!.bySize[typical]!.alternatives : result.alternatives;
+  const build = alt.entered.internalBuild ? alt.totals.internalBuild - alt.totals.mlo : null;
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-3">
+        <Title>Annual expenditure for a {firm}</Title>
+        <ul className="grid gap-4" aria-label={`Annual expenditure for a ${firm}: today ${roughMoney(l.baseline)}; existing operations through the MLO ${roughMoney(p.feeExisting)}; with new capabilities ${roughMoney(p.fee)}`} data-member-spend="">
+          <SpendBar label="Current operations" total={l.baseline} max={max} parts={[{ value: l.baseline, tone: "#646e82" }]} />
+          <SpendBar
+            label="Existing operations through MLO"
+            total={p.feeExisting}
+            max={max}
+            parts={[
+              { value: p.feeExisting, tone: "#646e82" },
+              { value: l.operatingSavings, tone: "#13786a", text: l.operatingSavings > 0 ? "Saved" : undefined },
+            ]}
+            note={
+              <p className="mt-1 text-[13px] text-[#0b6b5d]">
+                {roughMoney(l.operatingSavings)} operating savings ({Math.round(l.operatingSavingsPercent)}%)
+              </p>
+            }
+          />
+          <SpendBar
+            label="MLO including new capabilities"
+            total={p.fee}
+            max={max}
+            parts={[
+              { value: p.feeExisting, tone: "#646e82", text: roughMoney(p.feeExisting) },
+              { value: p.feeCapability, tone: "#3d63c4", text: p.feeCapability > 0 ? roughMoney(p.feeCapability) : undefined },
+            ]}
+          />
+        </ul>
+        <ul aria-hidden="true" className="text-fg-mid flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#646e82]" />Existing operations</li>
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#13786a]" />Operating savings</li>
+          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#3d63c4]" />Value Capture Premium (new capabilities)</li>
+        </ul>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Figure label="Operating savings" text={roughMoney(l.operatingSavings)} note="A year, on the firm's existing operations" testId="operating-savings" />
+        <Figure
+          label="Net change against today"
+          text={Math.round(net) === 0 ? "No change" : net < 0 ? `Saves ${roughMoney(-net)}` : `${roughMoney(net)} more`}
+          note={`${roughMoney(p.feeCapability)} of new capabilities included${l.netChangePercent !== null && Math.round(net) !== 0 ? `; ${Math.abs(Math.round(l.netChangePercent))}% ${net < 0 ? "below" : "above"} today's spend` : ""}`}
+          testId="net-change"
+        />
+      </div>
+      <p className="text-[14px]" data-member-sentence="">
+        {net <= 0
+          ? `The firm gains ${roughMoney(p.feeCapability)} a year of new capabilities and still spends ${Math.round(net) === 0 ? "the same as" : `${roughMoney(-net)} less than`} today: transformation funded by operating efficiency.`
+          : `The firm gains ${roughMoney(p.feeCapability)} a year of new capabilities for ${roughMoney(net)} more than it spends today, after ${roughMoney(l.operatingSavings)} of operating savings.`}
+        {build !== null && build > 0 ? ` Over five years that is ${roughMoney(build)} less than building the same capabilities itself.` : ""}
+      </p>
+      <p className="text-[14px] font-medium text-[#1f3f99]">New capabilities: enterprise AI and intelligence, legal engineering and process transformation, and advanced client-facing services.</p>
+    </div>
+  );
+}
+
+// ----- 3 Service Economics, three levers (engine 05.08) -----
+
+const pctText = (n: number | null) => (n === null ? "N/A" : `${Number(n.toFixed(1))}%`);
+
+/**
+ * Service Economics under the three levers (Ralph, 2026-12-14): the Firm-MSO
+ * takes over the firm's operations at their own cost, so it starts at a loss;
+ * delivery efficiency lowers that cost over the transformation and every year
+ * after. The mix-weighted Firm-MSO at launch, after the transformation and in
+ * Year 5, then the yearly path.
+ */
+function ServiceLevers({ result }: { result: R }) {
+  const l = result.levers!;
+  // Mix-weighted, the period can carry float noise (9.000000000000002).
+  const months = Math.round(l.transformationMonths);
+  const cols = [
+    { key: "inception", label: "At launch", tile: "at launch", p: l.inception },
+    { key: "after", label: `After ${months} months`, tile: `after ${months} months`, p: l.afterTransformation },
+    { key: "year5", label: "Year 5", tile: "Year 5", p: l.year5 },
+  ] as const;
+  const rows: { label: string; read: (p: (typeof cols)[number]["p"]) => string; strong?: boolean }[] = [
+    { label: "Revenue: existing operations", read: (p) => roughMoney(p.feeExisting) },
+    { label: "Revenue: new capabilities", read: (p) => roughMoney(p.feeCapability) },
+    { label: "Delivery cost: existing operations", read: (p) => roughMoney(-p.costExisting) },
+    { label: "Delivery cost: new capabilities and assurance", read: (p) => roughMoney(-(p.costCapability + p.costOther)) },
+    { label: "Gross profit", read: (p) => roughMoney(p.grossProfit), strong: true },
+    { label: "Gross margin", read: (p) => pctText(p.margin), strong: true },
+  ];
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-3 sm:grid-cols-3">
+        {cols.map((c) => (
+          <Figure key={c.key} label={`Gross margin, ${c.tile}`} text={pctText(c.p.margin)} note={c.key === "inception" ? "Takes over the firm's own cost" : c.key === "after" ? "Efficiency target reached" : "With ongoing improvement"} testId={`margin-${c.key}`} />
+        ))}
+      </div>
+      <div className="grid gap-2">
+        <Title>Firm-MSO annual economics, average across firm sizes</Title>
+        <div role="region" aria-label="Firm-MSO annual economics, scrolls sideways" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+          <table className="w-full border-collapse text-[14px] tabular-nums" data-service-table="">
+            <thead>
+              <tr className="border-line border-b">
+                <th scope="col" className="text-fg-mid py-2 pr-3 text-left font-medium">
+                  <span className="sr-only">Line</span>
+                </th>
+                {cols.map((c) => (
+                  <th key={c.key} scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className="border-line border-b last:border-b-0">
+                  <th scope="row" className={`py-2 pr-3 text-left ${r.strong ? "text-fg font-semibold" : "text-fg font-normal"}`}>
+                    {r.label}
+                  </th>
+                  {cols.map((c) => (
+                    <td key={c.key} className={`px-2.5 py-2 text-right whitespace-nowrap ${r.strong ? "font-semibold" : ""}`}>
+                      {r.read(c.p)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="text-fg-mid text-[13px] leading-snug">Mix-weighted Firm-MSO at full scope, before Spaarke central cost. At launch and after the transformation: one month, annualized. Year 5: the contract&apos;s fifth year.</p>
+      </div>
+      <Chart exhibit={msoMaturity} result={result} />
+      <p className="text-[14px] font-medium text-[#1f3f99]">Operating savings make the proposition attractive, the Value Capture Premium pays for new capabilities, and delivery efficiency makes the relationship profitable for Spaarke.</p>
     </div>
   );
 }
@@ -566,9 +738,9 @@ export function StageExhibit({ stage, result }: { stage: JourneyStageId; result:
       // The firm profiles and the five-year target (above, with the plan chooser) are the market stage's exhibits.
       return null;
     case "member":
-      return <MemberExhibit result={result} />;
+      return result.levers ? <MemberLevers result={result} /> : <MemberExhibit result={result} />;
     case "service":
-      return <ServiceExhibit result={result} />;
+      return result.levers ? <ServiceLevers result={result} /> : <ServiceExhibit result={result} />;
     case "scale":
       return <ScaleExhibit result={result} />;
     case "sustainability":
