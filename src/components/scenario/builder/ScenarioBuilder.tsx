@@ -87,7 +87,16 @@ function stickyBottom(): number {
   return bottom;
 }
 
-/** Scroll so `el` sits just below the sticky bars (Ralph's review, 2026-12-15: the Builder anchors on its Walkthrough row). */
+/**
+ * The Builder's anchor (Ralph's review, 2026-12-16): the lab's title row and
+ * toolbar with the Walkthrough row below them, so the lab panel's top (its own
+ * padding included); the Walkthrough row alone outside the lab.
+ */
+function anchorOf(walkRow: HTMLElement | null): HTMLElement | null {
+  return walkRow?.closest<HTMLElement>('[data-tone="light"]') ?? walkRow;
+}
+
+/** Scroll so `el` sits just below the sticky bars. */
 export function scrollBelowBars(el: HTMLElement | null) {
   if (!el || typeof window === "undefined") return;
   const top = el.getBoundingClientRect().top + window.scrollY - stickyBottom() - 12;
@@ -197,7 +206,7 @@ export function ScenarioBuilder({
     }
     loaded.current = true;
     // The Builder opens at its Walkthrough row, not the lab's title row.
-    requestAnimationFrame(() => scrollBelowBars(walk.current));
+    requestAnimationFrame(() => scrollBelowBars(anchorOf(walk.current)));
     // Read once, when the Builder opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -209,7 +218,7 @@ export function ScenarioBuilder({
   useEffect(() => {
     if (focus > 0) {
       heading.current?.focus({ preventScroll: true });
-      scrollBelowBars(walk.current);
+      scrollBelowBars(anchorOf(walk.current));
     }
   }, [focus]);
 
