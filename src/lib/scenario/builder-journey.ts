@@ -50,9 +50,10 @@ export const JOURNEY: readonly JourneyStage[] = [
   {
     id: "service",
     number: 3,
-    title: "Service Economics",
-    question: "Member savings and Firm-MSO margins can grow together.",
-    lead: "The Firm-MSO takes over the firm's operations at what they cost today, then lowers the cost of delivering them through technology, AI and engineered workflows. The member saves from day one; the Firm-MSO's margin builds as delivery cost falls.",
+    // Ralph's Builder brief (2026-12-16).
+    title: "Firm-MSO Economics",
+    question: "Creating value. Capturing value.",
+    lead: "AI, technology and legal engineering improve delivery economics over the life of each recurring relationship. Member savings and Spaarke profitability can coexist, but only if delivery costs actually fall.",
   },
   {
     id: "scale",

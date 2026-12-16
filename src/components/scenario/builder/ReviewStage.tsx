@@ -4,9 +4,11 @@
  * v02; it replaces the seven-stage Builder's review of BP-03 task 112). The
  * payoff: the Executive Financial Summary's headline metrics, the key
  * assumptions as the levers set them, the capital result, the execution
- * conditions, and three actions (View Financial Analysis, Generate Financial
- * Presentation, Save Scenario). The comparison with the published case and
- * the report readiness sit behind disclosures.
+ * conditions, and three actions (Explore Full Financial Analysis, Generate
+ * Financial Presentation, Save Scenario). Ralph's Builder brief (2026-12-16):
+ * six headline metrics, then the Steps 2 to 5 charts themselves (the same
+ * components, the same run), each with why it matters, then the comparison
+ * with the published case before the actions.
  *
  * Every figure is a canonical exhibit selection (`summary.kpis`) or the
  * deterministic capital assessment, from the draft's run and, for the
@@ -31,6 +33,7 @@ import type { FieldSpec } from "../parts";
 import { Conditions } from "./Conditions";
 import { leverText } from "./LeverControl";
 import { Readiness, reviseLinkClass } from "./Readiness";
+import { CashChart, MemberCharts, ScaleCharts, ServiceCharts } from "./StageExhibit";
 
 export type ReviewStageProps = {
   /** The Builder's draft scenario and its engine run (the one state). */
@@ -92,7 +95,23 @@ const STATUS_STYLE: Record<FundingStatus, string> = {
 };
 
 /** Shorter tile labels for the Executive Financial Summary's headline metrics, by metric id. */
-const KPI_LABELS: Record<string, string> = { firms5: "Operating Firm-MSOs, Year 5", revenue5: "Year 5 revenue", ebitda5: "Year 5 EBITDA", ebitdaMargin5: "Year 5 EBITDA margin" };
+const KPI_LABELS: Record<string, string> = {
+  firms5: "Operating Firm-MSOs, Year 5",
+  revenue5: "Year 5 revenue",
+  ebitda5: "Year 5 EBITDA",
+  ebitdaMargin5: "Year 5 EBITDA margin",
+  capitalNeeded: "Capital needed, before reserve",
+  cashPositive: "Operating cash flow positive from",
+};
+const HIDDEN_KPIS = new Set(["fundingSelected"]);
+
+/** The case in charts: the Steps 2 to 5 components, each with why it matters (Ralph's Builder brief, 2026-12-16). */
+const CASE_CHARTS: { id: string; stage: number; title: string; why: string }[] = [
+  { id: "member", stage: 2, title: "Member Value", why: "Members gain capabilities and a more scalable operating model while controlling costs, so the proposition holds against keeping today's operations and against building the same capabilities alone." },
+  { id: "service", stage: 3, title: "Firm-MSO Economics", why: "Member savings and Spaarke's margin coexist only if delivery cost actually falls. A repeatable member investment pays back, and the recurring margin after it funds growth." },
+  { id: "scale", stage: 4, title: "Enterprise Scale", why: "Recurring member economics and reusable capabilities, not only new members, drive operating leverage: the central team grows far more slowly than revenue." },
+  { id: "cash", stage: 5, title: "Financial Sustainability", why: "Capital establishes the foundation. The cash path shows the lowest point the plan reaches and when operating cash flow sustains the business." },
+];
 
 type Assumption = { id: string; name: string; text: string; stage: number };
 
@@ -185,6 +204,8 @@ export function ReviewStage(props: ReviewStageProps) {
   const result = run.result;
   const publishedRun = useMemo(() => runReport(published), [published]);
   const kpis = result ? readExhibit(summaryKpis, result) : null;
+  // Six headline metrics (the brief); the selected funding is in the financial result and the comparison.
+  const headline = kpis ? kpis.metrics.filter((m) => !HIDDEN_KPIS.has(m.id)) : [];
   const publishedKpis = publishedRun.result ? readExhibit(summaryKpis, publishedRun.result) : null;
   const assessment = result ? capitalAssessment(result) : null;
   // The capital result has its own line, so the funding warning is not repeated among the conditions.
@@ -195,7 +216,7 @@ export function ReviewStage(props: ReviewStageProps) {
   const reasonId = `${uid}-reason`;
 
   return (
-    <div data-builder-review="" className="grid gap-5">
+    <div data-builder-review="" className="grid grid-cols-1 gap-5">
       {blocked && (
         <div role="alert" className="rounded-2xl border border-[#8b2525]/40 bg-[#fdf3f3] p-4" data-review-error="">
           <p className="text-[15px] font-semibold text-[#8b2525]">These assumptions cannot be calculated</p>
@@ -204,8 +225,8 @@ export function ReviewStage(props: ReviewStageProps) {
       )}
 
       {kpis && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-exhibit={summaryKpis.exhibitId}>
-          {kpis.metrics.map((m) => (
+        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3" data-exhibit={summaryKpis.exhibitId}>
+          {headline.map((m) => (
             <div key={m.id} data-metric={m.id} className="rounded-2xl bg-[#eef2fb] px-4 py-3">
               <dt className="text-fg-mid text-[13px] leading-snug">{KPI_LABELS[m.id] ?? m.label}</dt>
               <dd className="font-display m-0 mt-1 text-[clamp(22px,2.6vw,30px)] font-semibold tabular-nums tracking-[-0.02em]">{m.text}</dd>
@@ -240,6 +261,29 @@ export function ReviewStage(props: ReviewStageProps) {
         </p>
       )}
 
+      {result && (
+        <section aria-labelledby={`${uid}-charts`} className="grid grid-cols-1 gap-5" data-case-charts="">
+          <h3 id={`${uid}-charts`} className="text-fg text-[17px] font-semibold">
+            The case, step by step
+          </h3>
+          {CASE_CHARTS.filter((c) => c.id === "scale" || c.id === "cash" || result.levers).map((c) => (
+            <div key={c.id} className={`${frame} grid grid-cols-1 gap-3 p-4 md:p-5`} data-case-chart={c.id}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-fg text-[16px] font-semibold">{c.title}</h4>
+                <button type="button" className={`${reviseLinkClass} text-[13px]`} onClick={() => onRevise(c.stage)}>
+                  Revise in Step {c.stage}
+                </button>
+              </div>
+              {c.id === "member" ? <MemberCharts result={result} /> : c.id === "service" ? <ServiceCharts result={result} /> : c.id === "scale" ? <ScaleCharts result={result} /> : <CashChart result={result} />}
+              <details className="text-[13px]">
+                <summary className="text-fg-mid min-h-8 cursor-pointer py-1 font-medium hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">Why this matters</summary>
+                <p className="text-fg mt-1 text-[14px] leading-relaxed">{c.why}</p>
+              </details>
+            </div>
+          ))}
+        </section>
+      )}
+
       {result &&
         (conditions.length > 0 ? (
           <Conditions warnings={conditions} id={`${uid}-conditions`} />
@@ -249,52 +293,11 @@ export function ReviewStage(props: ReviewStageProps) {
           </p>
         ))}
 
-      <section aria-labelledby={`${uid}-actions`} className={`${frame} p-4 md:p-5`} data-review-actions="">
-        <h3 id={`${uid}-actions`} className="text-fg text-[16px] font-semibold">
-          Use this scenario
-        </h3>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onViewAnalysis}
-            disabled={blocked}
-            aria-describedby={blocked ? reasonId : undefined}
-            data-action="view-analysis"
-            className={`${button} bg-[#3d63c4] text-white hover:bg-[#2f4fa8]`}
-          >
-            View Financial Analysis
-          </button>
-          {onGenerate && (
-            <button
-              type="button"
-              onClick={onGenerate}
-              disabled={blocked || generating}
-              aria-describedby={blocked ? reasonId : undefined}
-              aria-busy={generating || undefined}
-              data-action="generate"
-              className={`${button} border-line text-fg border bg-white hover:bg-[#f6f6f4]`}
-            >
-              {generating ? "Preparing…" : "Generate Financial Presentation"}
-            </button>
-          )}
-        </div>
-        {onSave && (
-          <div className="border-line mt-4 border-t pt-4">
-            <SaveScenario onSave={onSave} disabled={blocked} />
-          </div>
-        )}
-        {blocked && (
-          <p id={reasonId} className="mt-2 text-[13px] text-[#8b2525]">
-            Not available while the assumptions cannot be calculated.
-          </p>
-        )}
-      </section>
-
       <details className={`${frame} px-4 py-3`} data-compare="">
         <summary className="text-fg min-h-8 cursor-pointer py-1 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
           Compare with the published case
         </summary>
-        <div className="mt-3 grid gap-4">
+        <div className="mt-3 grid grid-cols-1 gap-4">
           {kpis && publishedKpis && (
             <div role="region" aria-label="Outcomes against the published case, scrolls sideways" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
               <table className="w-full border-collapse text-[13px] tabular-nums" data-outcome-compare="">
@@ -365,6 +368,47 @@ export function ReviewStage(props: ReviewStageProps) {
           )}
         </div>
       </details>
+
+      <section aria-labelledby={`${uid}-actions`} className={`${frame} p-4 md:p-5`} data-review-actions="">
+        <h3 id={`${uid}-actions`} className="text-fg text-[16px] font-semibold">
+          Use this scenario
+        </h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={onViewAnalysis}
+            disabled={blocked}
+            aria-describedby={blocked ? reasonId : undefined}
+            data-action="view-analysis"
+            className={`${button} bg-[#3d63c4] text-white hover:bg-[#2f4fa8]`}
+          >
+            Explore Full Financial Analysis
+          </button>
+          {onGenerate && (
+            <button
+              type="button"
+              onClick={onGenerate}
+              disabled={blocked || generating}
+              aria-describedby={blocked ? reasonId : undefined}
+              aria-busy={generating || undefined}
+              data-action="generate"
+              className={`${button} border-line text-fg border bg-white hover:bg-[#f6f6f4]`}
+            >
+              {generating ? "Preparing…" : "Generate Financial Presentation"}
+            </button>
+          )}
+        </div>
+        {onSave && (
+          <div className="border-line mt-4 border-t pt-4">
+            <SaveScenario onSave={onSave} disabled={blocked} />
+          </div>
+        )}
+        {blocked && (
+          <p id={reasonId} className="mt-2 text-[13px] text-[#8b2525]">
+            Not available while the assumptions cannot be calculated.
+          </p>
+        )}
+      </section>
 
       <details className={`${frame} px-4 py-3`}>
         <summary className="text-fg min-h-8 cursor-pointer py-1 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
