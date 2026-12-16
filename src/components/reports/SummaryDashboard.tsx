@@ -554,7 +554,7 @@ function Operating({ result, level, nav, headline, description }: { result: R; l
  * The member value waterfall per $1M of comparable spend (owner mock, 2026-12-16): savings, the capability
  * investment (the premium), the net operating savings, then the economic value, a dashed box until it is entered.
  */
-export function Waterfall({ result }: { result: R }) {
+export function Waterfall({ result, caption = true }: { result: R; caption?: boolean }) {
   const s = valueOf(memberValueWaterfall, "savings", result);
   const p = valueOf(memberValueWaterfall, "premium", result);
   const n = valueOf(memberValueWaterfall, "netSavings", result);
@@ -584,10 +584,12 @@ export function Waterfall({ result }: { result: R }) {
   const summary = `Per $1M of comparable spend: operating savings ${moneyK(s)}, capability investment ${moneyK(-p)}, net operating savings ${moneyK(n)}, economic value realization ${v === null ? "not quantified" : moneyK(v)}.`;
   return (
     <figure className="m-0" data-chart="Member value waterfall">
-      <figcaption>
-        <span className="text-fg block text-[13px] leading-snug font-semibold">The economics of member value</span>
-        <span className="text-fg-mid block text-[11px]">Annual impact per $1M of comparable operating expenditure</span>
-      </figcaption>
+      {caption && (
+        <figcaption>
+          <span className="text-fg block text-[13px] leading-snug font-semibold">The economics of member value</span>
+          <span className="text-fg-mid block text-[11px]">Annual impact per $1M of comparable operating expenditure</span>
+        </figcaption>
+      )}
       <svg viewBox={`0 0 ${W} ${H + 95}`} className="mt-1 block h-auto w-full" role="img" aria-label={summary}>
         <line x1={10} x2={W - 10} y1={base} y2={base} stroke="#c9ced6" />
         {bars.map((b, i) => {

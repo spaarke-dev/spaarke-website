@@ -3,7 +3,7 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { moneyK } from "@/lib/reports/executive-overview";
 import { memberValueCaptureV3 as valueCapture } from "@/lib/reports/exhibits/member-value-capture";
 import { GROWTH_STEPS, memberScaleEconomicsV3 as growth, memberValueWaterfallV2 as waterfall, primarySize, sizeLabel } from "@/lib/reports/exhibits/pitch";
-import { AdvantageChart, millionTicks, SUMMARY_COLORS, textOf, valueOf, Waterfall } from "./SummaryDashboard";
+import { AdvantageChart, SUMMARY_COLORS, textOf, valueOf, Waterfall } from "./SummaryDashboard";
 import { ChartTable } from "./SummaryChartTable";
 import type { ChartSeries } from "./SvgChart";
 
@@ -90,17 +90,25 @@ function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   );
 }
 
+/** $M axis ticks for 0..hi in $K: at most six, on a round step. */
+function axisTicks(hi: number): number[] {
+  const step = [500, 1000, 2000, 5000, 10000, 20000, 50000].find((st) => hi / st <= 5) ?? 100000;
+  const out: number[] = [];
+  for (let t = 0; t <= Math.ceil(hi / step) * step + 1e-9; t += step) out.push(t);
+  return out;
+}
+
 /** Vertical bars on a $M axis; a bar may be stacked. Geometry only. */
-function Columns({ label, bars, height = 330 }: { label: string; bars: { name: string; parts: { k: number; color: string; text?: string }[]; dashed?: boolean; note?: string }[]; height?: number }) {
+function Columns({ label, bars, height = 380 }: { label: string; bars: { name: string; parts: { k: number; color: string; text?: string }[]; dashed?: boolean; note?: string }[]; height?: number }) {
   const totals = bars.map((b) => b.parts.reduce((a, p) => a + Math.max(0, p.k), 0));
-  const ticks = millionTicks(0, Math.max(1, ...totals));
+  const ticks = axisTicks(Math.max(1, ...totals));
   const hi = ticks[ticks.length - 1] || 1;
-  const W = 640;
+  const W = 1000;
   const top = 36;
   const base = height - 60;
   const left = 70;
   const slot = (W - left - 20) / bars.length;
-  const bw = Math.min(150, slot * 0.6);
+  const bw = Math.min(170, slot * 0.5);
   const y = (k: number) => base - (k / hi) * (base - top);
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="block h-auto w-full" role="img" aria-label={label}>
@@ -131,11 +139,16 @@ function Columns({ label, bars, height = 330 }: { label: string; bars: { name: s
                 const el = (
                   <g key={j}>
                     <rect x={x} y={y1} width={bw} height={h} rx={3} fill={p.color} />
-                    {p.text && h > 30 && (
-                      <text x={x + bw / 2} y={y1 + h / 2 + 5} textAnchor="middle" fontSize={15} fontWeight={600} fill="#fff">
-                        {p.text}
-                      </text>
-                    )}
+                    {p.text &&
+                      (h > 30 ? (
+                        <text x={x + bw / 2} y={y1 + h / 2 + 5} textAnchor="middle" fontSize={15} fontWeight={600} fill="#fff">
+                          {p.text}
+                        </text>
+                      ) : (
+                        <text x={x + bw + 12} y={y1 + h / 2 + 5} fontSize={15} fontWeight={600} fill={p.color}>
+                          {p.text}
+                        </text>
+                      ))}
                   </g>
                 );
                 at += p.k;
@@ -184,8 +197,8 @@ function Proposition({ result }: { result: R }) {
       </Kpis>
       <div>
         <ChartTitle>From operating savings to strategic value</ChartTitle>
-        <div className="mt-2">
-          <Waterfall result={result} />
+        <div className="mx-auto mt-2 max-w-[680px]">
+          <Waterfall result={result} caption={false} />
           <ChartTable caption="From operating savings to strategic value, per $1M of comparable spend" periods={waterfall.periods} series={[rows("Annual impact", waterfall.series[0].values(result))]} unit="usd-k" />
         </div>
         <Basis>
@@ -228,7 +241,7 @@ function Membership({ result }: { result: R }) {
   // canonical exhibit; the fee splits into existing scope and the premium only under the three-lever model.
   const vcp = result.levers ? valueOf(valueCapture, "vcpYear1", result) : null;
   const existing = vcp === null ? null : fee - vcp;
-  const net = shownK(baseline) - shownK(fee);
+  const net = baseline - fee;
   const netPct = baseline > 0 ? Math.round(((baseline - fee) / baseline) * 100) : null;
   return (
     <Section
@@ -278,7 +291,7 @@ function Membership({ result }: { result: R }) {
         <Basis>
           Portfolio-weighted representative member, Year 1 at full scope.{" "}
           <span id="exhibit-member.value-capture" className="scroll-mt-32" data-exhibit="member.value-capture">
-            {vcp !== null && existing !== null ? `The fee is ${moneyK(existing)} for the existing scope plus the Value Capture Premium of ${textOf(valueCapture, "vcpYear1", result)} for enhanced capabilities.` : `Value Capture Premium, Year 1: ${textOf(valueCapture, "vcpYear1", result)}.`}
+            {vcp !== null && existing !== null ? `The fee is ${moneyK(existing)} for the existing scope plus the Value Capture Premium of ${moneyK(vcp)} for enhanced capabilities.` : `Value Capture Premium, Year 1: ${textOf(valueCapture, "vcpYear1", result)}.`}
           </span>{" "}
           The fee components, overages and reimbursements are on the Data tab.
         </Basis>
@@ -371,7 +384,7 @@ function ExpenditureChart({ result }: { result: R }) {
   if (conv.some((v) => v === null) || mlo.some((v) => v === null)) return null;
   const c = conv as number[];
   const m = mlo as number[];
-  const ticks = millionTicks(0, Math.max(...c, ...m));
+  const ticks = axisTicks(Math.max(...c, ...m));
   const hi = ticks[ticks.length - 1] || 1;
   const W = 620;
   const top = 30;
