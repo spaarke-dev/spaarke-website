@@ -154,7 +154,7 @@ const ROWS: Row[] = [
 
   // Commercial quote: components (profile), price position (scenario)
   // Release 05.08: the three levers
-  ["leverMode", "Pricing and cost model", "Whether the fee and delivery cost follow the three levers (operating savings, the Value Capture Premium and delivery efficiency) or the price position and planned cost lines.", "choice", "code", "profile", QUOTE, "advanced"],
+  ["leverMode", "Pricing and cost model", "Whether the fee and delivery cost follow the three levers (operating savings, the Value Capture Premium and process efficiency) or the price position and planned cost lines.", "choice", "code", "profile", QUOTE, "advanced"],
   ["operatingSavings", "Operating savings", "How much less the member pays for its existing operations than it spends on them today.", "rate", PCT, "profile", QUOTE, "advanced"],
   ["capabilityPremium", "Value Capture Premium", "The fee for new capabilities, as a share of the member's spend today.", "rate", PCT, "profile", QUOTE, "advanced"],
   ["pricingBasis", "Pricing basis", "Whether the fee is priced relative to the comparable baseline or built from catalog components.", "choice", "code", "profile", QUOTE, 2],
@@ -197,8 +197,8 @@ const ROWS: Row[] = [
   // Release 05.08: delivery efficiency
   ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee; not used when the annual cost of new capabilities is set.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["capabilityCost", "Annual cost of new capabilities", "The annual cost of delivering the new capabilities to one Firm-MSO at full scope, set on its own so a change to the fee does not change the cost. Zero uses the share of the fee instead.", "money", K_YEAR, "profile", DELIVERY, "advanced"],
-  ["transformationReduction", "Delivery efficiency target", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
-  ["transformationMonths", "Transformation period", "The months from launch to reach the delivery efficiency target, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
+  ["transformationReduction", "Process efficiency gain", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["transformationMonths", "Transformation period", "The months from launch to reach the process efficiency gain, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
   ["transformationLead", "Transformation months before go-live", "How many months of the transformation are done during onboarding, before the firm goes live, so its existing operations start at go-live already that far along. At most the months from signing to go-live; zero starts the transformation at go-live.", "months", "months", "profile", DELIVERY, "advanced"],
   ["ongoingEfficiency", "Ongoing efficiency after the transformation", "How much the cost of existing operations keeps falling each year after the transformation, from continuing productivity.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["costPersonnel", "Delivery personnel cost per year", "The annual cost of the people who deliver the service.", "money", K_YEAR, "profile", DELIVERY, 3],

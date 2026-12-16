@@ -179,7 +179,7 @@ test("F1: under the levers every case moves the result, and each changes the siz
     rows.map((r) => r.label),
     [
       "Operating savings +5 points",
-      "Delivery efficiency target 10 points lower",
+      "Process efficiency gain 10 points lower",
       "Collection lag +1 month",
       "Launch delay +3 months",
       "Activation ramp +3 months",

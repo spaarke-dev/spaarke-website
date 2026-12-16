@@ -1460,7 +1460,7 @@ function caseRules(a: InvestorV5Inputs): CaseRule[] {
           (x) => ({ operatingSavings: Math.min(99, x.operatingSavings + 5) }),
         ] : ["Price at the comparable baseline", (x) => x.pricingBasis === 0 ? { priceAdjustment: Math.min(0, x.priceAdjustment) } : { pricingBasis: 0, priceAdjustment: 0 }],
     levers ? [
-          "Delivery efficiency target 10 points lower",
+          "Process efficiency gain 10 points lower",
           (x) => ({ transformationReduction: Math.max(0, x.transformationReduction - 10) }),
         ] : ["Staffing and AI cost +15%", (x) => ({ costPersonnel: x.costPersonnel * 1.15, costTechnology: x.costTechnology * 1.15 })],
     [
