@@ -347,10 +347,24 @@ function Dependencies({ entries, staff }: { entries: PrintEntry[]; staff?: Staff
   );
 }
 
-/** Page margin boxes: the identity at the bottom left and the page number at the bottom right of every printed page. */
-function MarginBoxes({ identity }: { identity: string }) {
-  const css = `@page print-analysis{@bottom-left{content:${cssString(identity)};font:8pt Inter,Arial,sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Inter,Arial,sans-serif;color:#555}}`;
-  return <style data-print-margins="" dangerouslySetInnerHTML={{ __html: css }} />;
+/**
+ * The running header and footer (Ralph, 2026-12-16). The pages have no margin, so the browser prints none of
+ * its own date, title, address or page count; these two lines, fixed in print, repeat on every sheet instead.
+ * Hidden on screen and from assistive technology (the cover and each page carry the same identity).
+ */
+function Running({ identity, scenarioLabel }: { identity: string; scenarioLabel: string }) {
+  return (
+    <>
+      <div className="pa-running pa-running-head" aria-hidden="true" data-print-running="head">
+        <span>{PRINT_TITLE}</span>
+        <span>{scenarioLabel}</span>
+      </div>
+      <div className="pa-running pa-running-foot" aria-hidden="true" data-print-running="foot">
+        <span>{identity}</span>
+        <span>Illustrative scenario, not a forecast</span>
+      </div>
+    </>
+  );
 }
 
 export function PrintAnalysis(p: PrintAnalysisProps) {
@@ -360,7 +374,7 @@ export function PrintAnalysis(p: PrintAnalysisProps) {
   const base = { scenarioLabel: p.scenarioLabel, asOf: p.asOf, versionLine: p.versionLine, ...(p.snapshotId ? { snapshotId: p.snapshotId } : {}) };
   return (
     <article id="print-analysis" data-print-mode={p.mode} data-print-viewer={p.viewer} data-tone="light" className="text-fg bg-white">
-      <MarginBoxes identity={identity} />
+      <Running identity={identity} scenarioLabel={p.scenarioLabel} />
       {entries.map((entry) => {
         switch (entry.kind) {
           case "cover":

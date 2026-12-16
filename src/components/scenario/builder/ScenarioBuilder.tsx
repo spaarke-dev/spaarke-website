@@ -178,6 +178,8 @@ export function ScenarioBuilder({
   const [state, setState] = useState(() => openBuilder(current, axes?.selection ?? NO_SELECTION, initialStage));
   const dispatch = (action: BuilderAction) => setState((s) => builderReducer(set, s, action));
   const [confirm, setConfirm] = useState<null | "reset">(null);
+  // Report tools, Save: the save form shows at the top of Your Investment Case.
+  const [saveOpen, setSaveOpen] = useState(false);
   // The detailed settings groups the investor opened (a group with an error is open too, and stays open once fixed).
   const [openGroups, setOpenGroups] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement | null>(null);
@@ -320,6 +322,7 @@ export function ScenarioBuilder({
             onPrint={onPrint ? () => handOver(true) : undefined}
             onShare={onShare ? () => onShare(generate(state.draft).inputs as unknown as InvestorV5Inputs) : undefined}
             canSave={Boolean(onSave)}
+            onSaveRequest={() => setSaveOpen(true)}
             onAnalysis={() => handOver()}
             disabled={run.error !== null}
           />
@@ -342,6 +345,8 @@ export function ScenarioBuilder({
             onGenerate={onPrint ? () => handOver(true) : undefined}
             onSave={onSave ? (name) => onSave(generate(state.draft).inputs as unknown as InvestorV5Inputs, name) : undefined}
             generating={generating}
+            saveOpen={saveOpen}
+            onSaveClose={() => setSaveOpen(false)}
           />
         </div>
       ) : (

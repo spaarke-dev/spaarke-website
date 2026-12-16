@@ -260,25 +260,20 @@ test("Continue is blocked by an invalid value, not by a cash breach, which the c
   assert.doesNotMatch(breach, /data-warning="funding"/, "said once, not repeated as a condition");
 });
 
-test("stage 6 is the investment case: outcomes and the three actions", () => {
+test("stage 6 is the investment case: its actions are Report tools in the title row", () => {
   const html = render(6);
   assert.match(html, /data-builder-review=""/);
-  assert.match(html, /Explore Full Financial Analysis/);
-  assert.doesNotMatch(html, /Generate Financial Presentation/, "printing only where the host offers it");
-  assert.doesNotMatch(html, /Save Scenario/, "saving only where the host offers it");
-  const all = render(6, syntheticV5, { onPrint: () => assert.fail("rendering never prints"), onSave: async () => null });
-  assert.match(all, /Generate Financial Presentation/);
-  assert.match(all, /Save Scenario/);
+  assert.match(html, /data-report-tools=""/);
+  for (const gone of ["Explore Full Financial Analysis", "Generate Financial Presentation", "data-review-actions", "data-compare", "Report readiness"]) assert.ok(!html.includes(gone), gone);
 });
 
-test("Your Investment Case shows six headline metrics and the Steps 2 to 5 charts, then the comparison before the actions", () => {
+test("Your Investment Case shows six headline metrics and the Steps 2 to 5 charts", () => {
   const html = render(6, THREE_LEVERS);
-  // Six metrics: the selected funding is left to the financial result and the comparison (Ralph's Builder brief, 2026-12-16).
+  // Six metrics: the selected funding is left to the financial result (Ralph's Builder brief, 2026-12-16).
   assert.equal((html.match(/data-metric="/g) ?? []).length, 6);
   assert.doesNotMatch(html, /data-metric="fundingSelected"/);
   for (const id of ["member", "service", "scale", "cash"]) assert.match(html, new RegExp(`data-case-chart="${id}"`), id);
   assert.match(html, /data-member-panel="alternatives"[\s\S]*data-member-panel="service-margin"[\s\S]*data-member-panel="scale-network"/);
-  assert.ok(html.indexOf('data-compare=""') < html.indexOf("data-review-actions"), "the comparison comes before the actions");
   assert.match(html, /Why this matters/);
 });
 
