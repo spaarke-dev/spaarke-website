@@ -260,7 +260,9 @@ function bridgeConclusion(r: R): string {
         ? "Firm-MSO contribution covers central SG&A and launch cost from Year 1."
         : `Firm-MSO contribution covers central SG&A and launch cost from Year ${covers + 1}.`;
   const share = centralShare5.read(r);
-  return `${turn} In Year 5, contribution of ${millions(y5.gross)} less central SG&A of ${millions(y5.central)}${share === null ? "" : ` (${pct(share)} of revenue)`} and launch cost of ${millions(y5.launchExpense)} gives operating EBITDA of ${millions(y5.ebitda)}.`;
+  // Engine 05.19: bad debt, when entered, is a further deduction before operating EBITDA.
+  const bad = r.network.financials.entered.badDebt ? `, launch cost of ${millions(y5.launchExpense)} and bad debt of ${millions(y5.badDebt)}` : ` and launch cost of ${millions(y5.launchExpense)}`;
+  return `${turn} In Year 5, contribution of ${millions(y5.gross)} less central SG&A of ${millions(y5.central)}${share === null ? "" : ` (${pct(share)} of revenue)`}${bad} gives operating EBITDA of ${millions(y5.ebitda)}.`;
 }
 
 export const financeContributionBridge: ExhibitDef<R> = {
@@ -287,6 +289,8 @@ export const financeContributionBridge: ExhibitDef<R> = {
       { label: "Firm-MSO contribution", cells: annual(r).map((y) => y.gross), unit: "usd" },
       { label: "Central SG&A", cells: annual(r).map((y) => y.central), unit: "usd" },
       { label: "Launch cost", cells: annual(r).map((y) => y.launchExpense), unit: "usd" },
+      // Engine 05.19: bad debt is deducted before operating EBITDA when the scenario enters it.
+      ...(r.network.financials.entered.badDebt ? [{ label: "Bad debt", cells: annual(r).map((y) => y.badDebt), unit: "usd" as const }] : []),
       { label: "Operating EBITDA, before capex and tax", cells: annual(r).map((y) => y.ebitda), unit: "usd" },
       { label: "Central SG&A, share of revenue (derived)", cells: annual(r).map(centralShare), unit: "percent" },
     ],
