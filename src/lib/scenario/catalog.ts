@@ -192,6 +192,8 @@ const ROWS: Row[] = [
   ["realizedMarginGain", "Realized margin gain", "Annual margin the firm actually realizes on existing work from the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
   ["variableShareBaseline", "Variable share of today's spend", "The share of the comparable baseline spend that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
   ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  // Release 05.17: member side only; it never moves Spaarke's revenue, cost or capital.
+  ["demandGrowth", "Growth in operating demand", "How much the member's operating demand grows over the analysis period, in total. Today's spend grows by its variable share and the MLO fee by its own, so the gap between them shows what growth is worth to the member. Illustrative and linear; it does not change Spaarke's revenue, cost or capital.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
   // Delivery cost: levels (profile), decline and floor (scenario)
   // Release 05.08: delivery efficiency
@@ -495,6 +497,7 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   leverMode: at(2, "decision", "profile", "choice", { choices: LEVER_CHOICES, hidden: true, question: "How are the fee and delivery cost set?" }),
   operatingSavings: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much should the member save on its existing operations?" }),
   capabilityPremium: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What premium does the member pay for new capabilities?" }),
+  demandGrowth: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much could the member's operating demand grow?" }),
   pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, visibleWhen: LEVERS_OFF, question: "How is the fee set?" }),
   priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
   feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
