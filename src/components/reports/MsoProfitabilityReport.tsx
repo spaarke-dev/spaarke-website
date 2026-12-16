@@ -246,7 +246,8 @@ function CashRecoveryChart({ result }: { result: R }) {
   const hi = ticks[ticks.length - 1] || 1;
   const W = 680;
   const H = 370;
-  const top = 24;
+  // Room above the plot for the recovery label, clear of the lines' end labels.
+  const top = 36;
   const base = H - 64;
   const left = 78;
   const right = W - 84;
@@ -292,7 +293,7 @@ function CashRecoveryChart({ result }: { result: R }) {
         {marker !== null && (
           <g data-recovery-marker="">
             <line x1={x(marker)} x2={x(marker)} y1={top} y2={base} stroke={SIZE_COLORS[main]} strokeDasharray="5 4" strokeWidth={1.5} />
-            <text x={markerRight ? x(marker) - 8 : x(marker) + 8} y={top + 16} textAnchor={markerRight ? "end" : "start"} fontSize={15} fontWeight={700} fill={SIZE_COLORS[main]}>
+            <text x={markerRight ? x(marker) - 8 : x(marker) + 8} y={top - 12} textAnchor={markerRight ? "end" : "start"} fontSize={15} fontWeight={700} fill={SIZE_COLORS[main]}>
               {name}: month {marker} recovery
             </text>
           </g>

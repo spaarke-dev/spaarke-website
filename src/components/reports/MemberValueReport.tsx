@@ -142,7 +142,15 @@ function Columns({ label, bars, height = 380 }: { label: string; bars: { name: s
                   <g key={j}>
                     <rect x={x} y={y1} width={bw} height={h} rx={3} fill={p.color} />
                     {p.text &&
-                      (h > 30 ? (
+                      (h > 56 && p.text.includes(" ") ? (
+                        // Two lines inside the bar (the amount, then what it is), so the label fits the bar's width.
+                        <text x={x + bw / 2} y={y1 + h / 2 - 6} textAnchor="middle" fontSize={18} fontWeight={600} fill="#fff">
+                          <tspan x={x + bw / 2}>{p.text.slice(0, p.text.indexOf(" "))}</tspan>
+                          <tspan x={x + bw / 2} dy={22}>
+                            {p.text.slice(p.text.indexOf(" ") + 1)}
+                          </tspan>
+                        </text>
+                      ) : h > 30 ? (
                         <text x={x + bw / 2} y={y1 + h / 2 + 5} textAnchor="middle" fontSize={18} fontWeight={600} fill="#fff">
                           {p.text}
                         </text>

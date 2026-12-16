@@ -3,6 +3,7 @@ import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ReportTarget } from "@/lib/reports/types";
 import { millions, pct } from "@/components/scenario/format";
+import { moneyK } from "@/lib/reports/executive-overview";
 import { financeFiveYearSummaryV2 as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
 import { financeRevenueToCashV2 as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
 import { financeContributionBridge as bridge } from "@/lib/reports/exhibits/story";
@@ -130,6 +131,8 @@ function YearPanel({ title, values, color, zero = false }: { title: string; valu
   // The annotation sits above and left of the first positive point, inside the plot.
   const noteX = turn < 0 ? 0 : Math.min(Math.max(cx(turn) - 60, left + 70), right - 70);
   const noteY = turn < 0 ? 0 : Math.max(top + 12, y(values[turn]) - 78);
+  // With no room above the point (the turn is the highest point), the note sits beside it, to its left, with no leader.
+  const beside = turn >= 0 && y(values[turn]) - 78 < top + 12;
   const label = `${title}: ${values.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.${turn >= 0 ? ` First positive year: ${YEARS[turn]}.` : zero ? " Not positive within five years." : ""}`;
   return (
     <figure className="m-0 min-w-0" data-chart={title}>
@@ -174,10 +177,18 @@ function YearPanel({ title, values, color, zero = false }: { title: string; valu
         })}
         {turn >= 0 && (
           <g data-first-positive="">
-            <text x={noteX} y={noteY} textAnchor="middle" fontSize={14} fill="currentColor">
-              First positive year
-            </text>
-            <line x1={noteX} y1={noteY + 6} x2={cx(turn) - 3} y2={y(values[turn]) - 8} stroke="#6b7280" strokeWidth={1.25} />
+            {beside ? (
+              <text x={cx(turn) - 14} y={y(values[turn]) + 5} textAnchor="end" fontSize={14} fill="currentColor">
+                First positive year
+              </text>
+            ) : (
+              <>
+                <text x={noteX} y={noteY} textAnchor="middle" fontSize={14} fill="currentColor">
+                  First positive year
+                </text>
+                <line x1={noteX} y1={noteY + 6} x2={cx(turn) - 3} y2={y(values[turn]) - 8} stroke="#6b7280" strokeWidth={1.25} />
+              </>
+            )}
           </g>
         )}
       </svg>
@@ -203,7 +214,7 @@ function firstYearLoss(result: R): string | null {
   const timing = firstRevenue > 1 ? `, carried from month 1 while recognized revenue starts in month ${firstRevenue}` : firstRevenue === 0 ? ", carried from month 1" : "";
   if (y1.gross >= 0)
     return `${opening} Member contribution after direct delivery costs is ${millions(y1.gross)}; the loss comes from central SG&A of ${millions(y1.central)}${timing}, and from member launch costs of ${millions(y1.launchExpense)}${bad}. It is investment ahead of scale in the central organization and new members, not a loss on member delivery.`;
-  return `${opening} Direct delivery costs exceed recognized revenue by ${millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
+  return `${opening} Direct delivery costs exceed recognized revenue by ${tenths(-y1.gross) === 0 ? moneyK(-y1.gross) : millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
 }
 
 function Growth({ result, link }: { result: R; link?: Link }) {
@@ -235,7 +246,7 @@ function Growth({ result, link }: { result: R; link?: Link }) {
       {loss && <Note data="first-year-loss">{loss}</Note>}
       <Note data="ebitda-not-cash">
         Positive annual EBITDA is not monthly cash sustainability or free cash flow. Operating cash flow{" "}
-        {cash.startsWith("Month") ? `turns positive and stays positive from ${cash}` : "does not turn sustainably positive within 60 months"}
+        {cash.startsWith("Month") ? `turns positive and stays positive from ${cash.replace(/^Month/, "month")}` : "does not turn sustainably positive within 60 months"}
         {link ? (
           <>
             {" "}

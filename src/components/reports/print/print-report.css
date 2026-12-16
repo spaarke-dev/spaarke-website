@@ -288,6 +288,9 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 /* Capital productivity: the funding box over four parallel outcomes, in one row with their connectors. */
+.print-report .pr-body [data-chart="Capital productivity"] {
+  break-inside: avoid;
+}
 .print-report .pr-body [data-chart="Capital productivity"] .md\:grid-cols-4 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
