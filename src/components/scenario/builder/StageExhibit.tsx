@@ -452,7 +452,7 @@ function MemberExhibit({ result }: { result: R }) {
 
 // ----- Line charts drawn here (Ralph's Builder brief, 2026-12-16): live, labeled, with a text alternative -----
 
-type LineSeries = { label: string; values: (number | null)[]; color: string; area?: boolean; endLabel?: string; pointLabels?: (v: number, i: number) => string | null };
+type LineSeries = { label: string; values: (number | null)[]; color: string; area?: boolean; dash?: boolean; width?: number; endLabel?: string; pointLabels?: (v: number, i: number) => string | null };
 type LineMark = { at: number; value: number; text: string; color: string; below?: boolean };
 
 /**
@@ -505,7 +505,9 @@ function LineChart({
       .map((pt, i) => `${i ? "L" : "M"}${pt}`)
       .join(" ");
   const grid = [lo, (lo + hi) / 2, hi];
-  const shown = ticks ?? x.map((_, i) => i);
+  const all_ = ticks ?? x.map((_, i) => i);
+  // Narrow: every other label, the last kept, and none crowding it.
+  const shown = W < 420 && all_.length > 4 ? all_.filter((_, k) => k === 0 || k === all_.length - 1 || (k % 2 === 0 && all_.length - 1 - k >= 2)) : all_;
   return (
     <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" aria-hidden="true">
       {grid.map((v) => (
@@ -535,7 +537,7 @@ function LineChart({
       )}
       {series.map((s) => (
         <g key={s.label}>
-          <path d={path(s.values)} fill="none" stroke={s.color} strokeWidth="2.5" />
+          <path d={path(s.values)} fill="none" stroke={s.color} strokeWidth={s.width ?? (s.dash ? 1.5 : 2.5)} strokeDasharray={s.dash ? "6 4" : undefined} />
           {s.pointLabels &&
             s.values.map((v, i) => {
               if (v === null) return null;
@@ -1099,18 +1101,113 @@ function ScaleExhibit({ result }: { result: R }) {
 
 // ----- 5 Financial Sustainability -----
 
-function SustainabilityExhibit({ result }: { result: R }) {
+/** One case for Step 5's comparison: the set's Downside, Plan or Upside Case (or the investor's own scenario) with the investor's capital. */
+export type FundingCase = { id: string; label: string; result: R; own?: boolean };
+
+const CASE_COLORS = ["#b45309", "#1f2937", TEAL, "#7c3aed"];
+const STATUS_TEXT: Record<string, string> = { funded: "Funded", "additional-funding": "Needs more capital", "not-sustainable": "Not sustainable in five years" };
+const monthText = (m: number | null | undefined) => (m === null || m === undefined ? "Not within 60 months" : `Month ${m}`);
+
+/**
+ * The capital tested across the cases (Ralph, 2026-12-16): one chart of the
+ * monthly cash balance for each case against the minimum reserve, and a table
+ * of the funding need, the lowest cash and the month operating cash flow turns
+ * positive and stays positive. The same capital in every case, so the rows
+ * show whether it carries the plan when the plan runs slow or fast.
+ */
+export function FundingCases({ cases }: { cases: FundingCase[] }) {
+  if (cases.length === 0) return null;
+  const reserve = cases[0].result.network.funding.minimumLiquidity ?? 0;
+  const months = cases[0].result.network.rows.map((_, i) => `Month ${i + 1}`);
+  const ticks = months.map((_, i) => i).filter((i) => i === 0 || (i + 1) % 12 === 0);
+  // Each case keeps its color (Downside amber, Plan dark, Upside teal); the investor's own scenario is blue.
+  const caseColor = (label: string) => (/downside/i.test(label) ? CASE_COLORS[0] : /upside/i.test(label) ? CASE_COLORS[2] : /plan/i.test(label) ? CASE_COLORS[1] : CASE_COLORS[3]);
+  const lines = cases.map((c) => ({ ...c, color: c.own ? BLUE : caseColor(c.label) }));
+  const rows = lines.map((c) => {
+    const f = c.result.network.funding;
+    const a = capitalAssessment(c.result);
+    return { c, f, a };
+  });
+  const lowest = rows.reduce((m, r) => (r.f.troughCash < m.f.troughCash ? r : m), rows[0]);
+  return (
+    <div className="grid grid-cols-1 gap-3" data-funding-cases="">
+      <figure className="border-line m-0 grid min-w-0 content-start gap-3 rounded-2xl border bg-white p-4" data-member-panel="funding-cases">
+        <figcaption className="text-fg text-[16px] font-semibold">Cash balance by case, with your capital</figcaption>
+        <div
+          role="img"
+          aria-label={`Monthly cash balance over 60 months against the ${roughMoney(reserve)} minimum reserve. ${rows
+            .map((r) => `${r.c.label}: lowest ${roughMoney(r.f.troughCash)} in month ${r.f.troughMonth}`)
+            .join("; ")}.`}
+        >
+          <LineChart
+            x={months}
+            ticks={ticks}
+            series={[
+              ...lines.map((c) => ({ label: c.label, values: c.result.network.rows.map((m) => m.cash), color: c.color, width: c.own ? 3 : 2 })),
+              ...(reserve > 0 ? [{ label: "Minimum reserve", values: months.map(() => reserve), color: GREY, dash: true }] : []),
+            ]}
+            marks={[{ at: lowest.f.troughMonth - 1, value: lowest.f.troughCash, text: `Lowest ${roughMoney(lowest.f.troughCash)}`, color: lowest.c.own ? BLUE : lines[rows.indexOf(lowest)].color, below: true }]}
+            fmt={roughMoney}
+            zero
+          />
+        </div>
+        <ul aria-hidden="true" className="text-fg-mid flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+          {lines.map((c) => (
+            <li key={c.id} className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-0.5 w-4" style={{ background: c.color }} />
+              {c.label}
+            </li>
+          ))}
+          {reserve > 0 && (
+            <li className="inline-flex items-center gap-1.5">
+              <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: GREY }} />
+              Minimum reserve
+            </li>
+          )}
+        </ul>
+      </figure>
+      <div role="region" aria-label="Funding by case, scrolls sideways" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none" data-funding-table="">
+        <table className="w-full border-collapse text-[14px] tabular-nums">
+          <caption className="text-fg-mid pb-2 text-left text-[13px]">The same capital in every case: funding need, lowest cash and sustained cash flow</caption>
+          <thead>
+            <tr className="bg-[#f6f6f4]">
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-left font-medium">Case</th>
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">Need before reserve</th>
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">Lowest cash</th>
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-right font-medium whitespace-nowrap">Cash flow positive from</th>
+              <th scope="col" className="text-fg-mid px-2.5 py-2 text-left font-medium whitespace-nowrap">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ c, f, a }) => (
+              <tr key={c.id} className="border-line border-b last:border-b-0" data-case={c.id}>
+                <th scope="row" className={`text-fg px-2.5 py-2 text-left ${c.own ? "font-semibold" : "font-normal"}`}>
+                  {c.label}
+                </th>
+                <td className="text-fg px-2.5 py-2 text-right whitespace-nowrap">{f.fundingToSustainability === null || f.fundingToSustainability === undefined ? "N/A" : roughMoney(f.fundingToSustainability)}</td>
+                <td className="text-fg px-2.5 py-2 text-right whitespace-nowrap">
+                  {roughMoney(f.troughCash)}, M{f.troughMonth}
+                </td>
+                <td className="text-fg px-2.5 py-2 text-right whitespace-nowrap">{monthText(f.firstSustainedPositiveMonth)}</td>
+                <td className={`px-2.5 py-2 text-left font-medium whitespace-nowrap ${a.status === "funded" ? "text-[#14573a]" : a.status === "additional-funding" ? "text-[#7a3a06]" : "text-[#8b2525]"}`} data-status={a.status}>
+                  {STATUS_TEXT[a.status]}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function SustainabilityExhibit({ result, cases }: { result: R; cases?: FundingCase[] }) {
   const need = metric(summaryCapital, result, "fundingToSustainability");
-  const selected = metric(summaryCapital, result, "capitalSelected");
   const trough = metric(summaryCapital, result, "trough");
   const troughMonth = metric(summaryCapital, result, "troughMonth");
   const sustained = metric(summaryCapital, result, "sustainedMonth");
   const a = capitalAssessment(result);
   const tone = a.status === "funded" ? "border-[#1f7a4d]/35 bg-[#eef7f1] text-[#14573a]" : a.status === "additional-funding" ? "border-[#b45309]/40 bg-[#fdf6e7] text-[#7a3a06]" : "border-[#8b2525]/35 bg-[#fdf3f3] text-[#8b2525]";
-  const bars = [
-    need && typeof need.value === "number" ? { label: "Funding need through sustainability, before reserve", value: need.value, text: need.text, tone: "#8a94a6" } : null,
-    selected && typeof selected.value === "number" ? { label: "Selected capitalization", value: selected.value, text: selected.text, tone: "#3d63c4" } : null,
-  ].filter((b): b is NonNullable<typeof b> => b !== null);
   return (
     <div className="grid grid-cols-1 gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1121,13 +1218,7 @@ function SustainabilityExhibit({ result }: { result: R }) {
       <p className={`rounded-xl border px-3 py-2.5 text-[14px] ${tone}`} data-assessment={a.status}>
         <span className="font-semibold">{a.headline}.</span> <span className="text-fg">{a.detail}</span>
       </p>
-      {bars.length > 0 && (
-        <>
-          <Title>Funding need against selected capital</Title>
-          <Bars label="Funding need against selected capital" rows={bars} />
-        </>
-      )}
-      <Chart exhibit={capitalMonthlyCash} result={result} only={["cash"]} />
+      {cases && cases.length > 1 ? <FundingCases cases={cases} /> : <Chart exhibit={capitalMonthlyCash} result={result} only={["cash"]} />}
       <Data exhibit={capitalMonthlyCash} result={result} />
     </div>
   );
@@ -1144,7 +1235,7 @@ export function CashChart({ result }: { result: R }) {
 }
 
 /** The stage's principal exhibit, from the draft's run. */
-export function StageExhibit({ stage, result }: { stage: JourneyStageId; result: R; inputs?: InvestorV5Inputs }) {
+export function StageExhibit({ stage, result, cases }: { stage: JourneyStageId; result: R; inputs?: InvestorV5Inputs; cases?: FundingCase[] }) {
   switch (stage) {
     case "market":
       // The firm profiles and the five-year target (above, with the plan chooser) are the market stage's exhibits.
@@ -1156,7 +1247,7 @@ export function StageExhibit({ stage, result }: { stage: JourneyStageId; result:
     case "scale":
       return <ScaleExhibit result={result} />;
     case "sustainability":
-      return <SustainabilityExhibit result={result} />;
+      return <SustainabilityExhibit result={result} cases={cases} />;
     default:
       return null;
   }

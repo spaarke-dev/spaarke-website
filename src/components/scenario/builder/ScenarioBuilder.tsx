@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { optionsOf, type AxisOption, type AxisSet, type Selection } from "@/lib/scenario/axis-options";
 import { catalogEntry, FIRM_SIZES_INPUT } from "@/lib/scenario/catalog";
 import { keysOfError, type BuilderAudience, type BuilderInputs } from "@/lib/scenario/builder";
-import { executionConditions, JOURNEY, JOURNEY_REVIEW, LEVERS, leversOf } from "@/lib/scenario/builder-journey";
+import { executionConditions, JOURNEY, JOURNEY_REVIEW, LEVERS, leversOf, stageLeverKeys } from "@/lib/scenario/builder-journey";
 import { INVESTOR_V5_KEYS, MIX_KEYS, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { humanize, pill, pillOff, ViewTitleMenu } from "../chrome";
 import { runReport } from "../investor/report-run";
@@ -16,7 +16,8 @@ import { Conditions } from "./Conditions";
 import { LeverControl } from "./LeverControl";
 import { ReportTools, ReviewStage } from "./ReviewStage";
 import { listNamedScenarios, type NamedScenario } from "./save-scenario";
-import { MarketProfiles, MemberPortfolio, StageExhibit } from "./StageExhibit";
+import { MarketProfiles, MemberPortfolio, StageExhibit, type FundingCase } from "./StageExhibit";
+import { resolveInputs } from "@/lib/scenario/state";
 
 /**
  * The Scenario Builder as an interactive pitch (design addendum v02,
@@ -194,6 +195,30 @@ export function ScenarioBuilder({
   const mixProblem = offerMix ? mixError(draft, sizes) : null;
   const blocked = run.error !== null || mixProblem !== null;
   const levers = isReview ? [] : leversOf(state.stage, draft).filter((l) => l.id !== "mix");
+  // Step 5 tests the investor's capital across the set's cases (Downside, Plan, Upside): each case's own values with this capital.
+  const caseOptions = axes?.choices.find((c) => c.axis === "scenario")?.options;
+  const fundingCases = useMemo<FundingCase[] | undefined>(() => {
+    if (state.stage !== 5 || !run.result || !caseOptions || caseOptions.length === 0) return undefined;
+    const capital = Object.fromEntries(stageLeverKeys(5).map((k) => [k, draft[k]]).filter(([, v]) => v !== undefined));
+    const rank = (label: string) => (/downside/i.test(label) ? 0 : /plan/i.test(label) ? 1 : /upside/i.test(label) ? 2 : 3);
+    const same = (a: Record<string, unknown>) => INVESTOR_V5_KEYS.every((k) => Object.is(a[k], draft[k])) && JSON.stringify(a.firmSizes ?? null) === JSON.stringify(draft.firmSizes ?? null);
+    const out: FundingCase[] = [];
+    let matched = false;
+    for (const o of [...caseOptions].sort((a, b) => rank(a.label) - rank(b.label))) {
+      const inputs = { ...resolveInputs(set as never, { ...state.draft.selection, scenario: o.id, overrides: {} }), ...capital } as InvestorV5Inputs;
+      const label = o.label.replace(/\s*\(.*\)\s*$/, "");
+      // A case the draft equals is the investor's scenario: one row, marked as theirs, not two lines on top of each other.
+      if (!matched && same(inputs as unknown as Record<string, unknown>)) {
+        matched = true;
+        out.push({ id: o.id, label: `${label} (your scenario)`, result: run.result, own: true });
+        continue;
+      }
+      const r = runReport(inputs);
+      if (r.result) out.push({ id: o.id, label, result: r.result });
+    }
+    if (!matched) out.unshift({ id: "own", label: "Your scenario", result: run.result, own: true });
+    return out;
+  }, [state.stage, run.result, caseOptions, draft, set, state.draft.selection]);
   // The capital assessment is the Financial Sustainability exhibit itself, so its warning is not repeated below it.
   const conditions = run.result ? executionConditions(draft as BuilderInputs, run.result).filter((w) => w.stage === state.stage && w.id !== "funding") : [];
   const edited =
@@ -441,7 +466,7 @@ export function ScenarioBuilder({
           )}
 
           {run.result ? (
-            <StageExhibit stage={stage.id} result={run.result} inputs={draft as unknown as InvestorV5Inputs} />
+            <StageExhibit stage={stage.id} result={run.result} inputs={draft as unknown as InvestorV5Inputs} cases={fundingCases} />
           ) : (
             <p role="status" className="text-[14px] text-[#b42318]">
               The figures show again once the assumptions can be calculated.

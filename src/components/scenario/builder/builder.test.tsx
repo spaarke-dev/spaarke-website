@@ -494,3 +494,36 @@ test("a case with its own Small and Large firm terms says so, and the Builder ap
   assert.match(html, /follow the starting case you choose/);
   assert.ok(!html.includes("same in every starting case"));
 });
+
+test("Step 5 tests the investor's capital across the set's cases: a cash chart and a table, Downside, Plan, Upside", () => {
+  // Synthetic (not Spaarke's figures): Downside and Upside move one scenario input either way.
+  const cases = {
+    inputs: syntheticV5,
+    scenarios: [
+      { id: "upside", label: "Upside Case", inputs: { [sKey]: syntheticV5[sKey] + 3 } },
+      { id: "plan", label: "Plan Case (Used in Pitch Deck)", inputs: {} },
+      { id: "downside", label: "Downside Case", inputs: { [sKey]: Math.max(0, syntheticV5[sKey] - 3) } },
+    ],
+  } as unknown as AxisSet;
+  const capital = { fundingMode: 0, seedAmount: syntheticV5.seedAmount + 500 } as Partial<InvestorV5Inputs>;
+  const step5 = (current: InvestorV5Inputs) =>
+    renderToStaticMarkup(
+      <ScenarioBuilder baseline={syntheticV5} current={current} axes={{ set: cases, choices: axisChoices(cases, "investor"), selection: { profile: null, scenario: "plan", investment: null } }} onUse={() => undefined} initialStage={5} />,
+    );
+  // The investor's own change (beyond capital) makes a scenario of its own, listed first.
+  const html = step5({ ...syntheticV5, ...capital, [sKey]: syntheticV5[sKey] + 1 } as InvestorV5Inputs);
+  assert.ok(html.includes('data-funding-cases=""'));
+  assert.deepEqual([...html.matchAll(/data-case="([^"]+)"/g)].map((m) => m[1]), ["own", "downside", "plan", "upside"]);
+  assert.match(html, /Your scenario/);
+  assert.match(html, />Plan Case</, "the case's note in brackets is left off");
+  assert.match(html, /Minimum reserve/);
+  // Each case runs on its own values with the investor's capital.
+  const down = runReport({ ...syntheticV5, [sKey]: Math.max(0, syntheticV5[sKey] - 3), ...capital } as InvestorV5Inputs).result!;
+  assert.match(html, new RegExp(`data-case="downside"[\\s\\S]*?${roughMoney(down.network.funding.troughCash).replace("$", "\\$")}, M${down.network.funding.troughMonth}`));
+  // Only the capital changed: the investor's scenario is the Plan Case with that capital, one row, marked.
+  const same = step5({ ...syntheticV5, ...capital } as InvestorV5Inputs);
+  assert.deepEqual([...same.matchAll(/data-case="([^"]+)"/g)].map((m) => m[1]), ["downside", "plan", "upside"]);
+  assert.match(same, /Plan Case \(your scenario\)/);
+  // Other steps do not run the cases.
+  assert.ok(!render(4).includes("data-funding-cases"));
+});
