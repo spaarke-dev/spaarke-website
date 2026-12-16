@@ -475,6 +475,35 @@ function MemberExhibit({ result }: { result: R }) {
 type LineSeries = { label: string; values: (number | null)[]; color: string; area?: boolean; dash?: boolean; width?: number; endLabel?: string; pointLabels?: (v: number, i: number) => string | null };
 type LineMark = { at: number; value: number; text: string; color: string; below?: boolean };
 
+const GAP_AHEAD = "#e1f1ec";
+const GAP_BEHIND = "#fbe3c4";
+
+/**
+ * The area between two series, split where they cross (fractional index,
+ * linear between points): each region knows whether the first series is
+ * ahead (a gross profit, say) or behind (a loss), so the two never share one
+ * fill. Points with a missing value end a region.
+ */
+export function gapRegions(a: (number | null)[], b: (number | null)[]): { ahead: boolean; pts: [number, number][] }[] {
+  const out: { ahead: boolean; pts: [number, number][] }[] = [];
+  for (let i = 0; i + 1 < Math.min(a.length, b.length); i++) {
+    const [a0, a1, b0, b1] = [a[i], a[i + 1], b[i], b[i + 1]];
+    if (a0 === null || a1 === null || b0 === null || b1 === null) continue;
+    const d0 = a0 - b0;
+    const d1 = a1 - b1;
+    if (d0 * d1 < 0) {
+      const t = d0 / (d0 - d1);
+      const x = i + t;
+      const y = a0 + (a1 - a0) * t;
+      out.push({ ahead: d0 > 0, pts: [[i, a0], [x, y], [i, b0]] });
+      out.push({ ahead: d1 > 0, pts: [[x, y], [i + 1, a1], [i + 1, b1]] });
+    } else {
+      out.push({ ahead: d0 + d1 >= 0, pts: [[i, a0], [i + 1, a1], [i + 1, b1], [i, b0]] });
+    }
+  }
+  return out;
+}
+
 /**
  * A small line chart on one scale: equally spaced points, optional area under
  * a series, an optional shaded gap between two series, a zero line when the
@@ -539,17 +568,15 @@ function LineChart({
         </g>
       ))}
       {zero && lo < 0 && hi > 0 && <line x1={L} x2={W - R} y1={py(0)} y2={py(0)} stroke="#8a94a6" strokeDasharray="4 4" />}
-      {gap && (
-        <path
-          d={`${path(series[gap[0]].values)} ${[...series[gap[1]].values]
-            .map((v, i) => ({ v, i }))
-            .reverse()
-            .filter((p) => p.v !== null)
-            .map((p) => `L${px(p.i).toFixed(1)},${py(p.v as number).toFixed(1)}`)
-            .join(" ")} Z`}
-          fill="#e1f1ec"
-        />
-      )}
+      {gap &&
+        gapRegions(series[gap[0]].values, series[gap[1]].values).map((g, k) => (
+          <path
+            key={k}
+            d={`M${g.pts.map(([i, v]) => `${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(" L")} Z`}
+            fill={g.ahead ? GAP_AHEAD : GAP_BEHIND}
+            data-gap={g.ahead ? "ahead" : "behind"}
+          />
+        ))}
       {series.map((s) =>
         s.area ? (
           <path key={`a-${s.label}`} d={`${path(s.values)} L${px(n - 1).toFixed(1)},${py(Math.max(lo, 0)).toFixed(1)} L${px(0).toFixed(1)},${py(Math.max(lo, 0)).toFixed(1)} Z`} fill={s.color} opacity="0.14" />
@@ -936,6 +963,12 @@ export function ServiceCharts({ result }: { result: R }) {
             <span className="inline-block size-2.5 rounded-sm bg-[#e1f1ec]" />
             Gross profit
           </li>
+          {pts.some((c) => c.p.fee < c.p.cost) && (
+            <li className="inline-flex items-center gap-1.5">
+              <span className="inline-block size-2.5 rounded-sm bg-[#fbe3c4]" />
+              Gross loss
+            </li>
+          )}
         </ul>
         <p className="text-fg-mid text-[13px]">Milestones, not to scale: launch, the end of the transformation, and contract Year 5.</p>
       </Panel>

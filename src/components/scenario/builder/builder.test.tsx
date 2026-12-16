@@ -12,7 +12,7 @@ import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { caseSummary, casesVaryFirms, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
-import { MarketProfiles, roughMoney } from "./StageExhibit";
+import { gapRegions, MarketProfiles, roughMoney } from "./StageExhibit";
 import { clampLever, leverText } from "./LeverControl";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
@@ -613,4 +613,21 @@ test("Your Investment Case groups its six headline metrics by scale, profitabili
   assert.match(html, new RegExp(`${signed} signed`));
   assert.equal((html.match(/data-takeaway="/g) ?? []).length, 4);
   assert.match(html, /That is not validated feasibility|data-warning=/);
+});
+
+test("the gap between two lines is split where they cross: profit and loss never share a fill", () => {
+  // Fee 10, 10, 10 against cost 14, 8, 6: a loss, a crossing at index 0.5, then profit.
+  const g = gapRegions([10, 10, 10], [14, 8, 6]);
+  assert.deepEqual(g.map((r) => r.ahead), [false, true, true]);
+  assert.deepEqual(g[0].pts[1], [0 + 4 / 6, 10]);
+  assert.equal(gapRegions([5, 6], [1, 2]).length, 1);
+  assert.equal(gapRegions([5, null, 6], [1, 2, 3]).length, 0, "a missing point draws nothing");
+  // Firm-MSO Economics labels a launch loss when the run has one.
+  const loss = runReport({ ...THREE_LEVERS, operatingSavings: 40 } as InvestorV5Inputs).result!;
+  const html = render(3, { ...THREE_LEVERS, operatingSavings: 40 } as InvestorV5Inputs);
+  const l = loss.sizes.bySize.medium!.levers!;
+  if (l.inception.fee < l.inception.cost) {
+    assert.match(html, /data-gap="behind"/);
+    assert.match(html, /Gross loss/);
+  }
 });
