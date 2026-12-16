@@ -400,6 +400,8 @@ export function InvestorLab(props: InvestorLabProps) {
           }
           className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
+          {/* Beside the title, the save line sits left of the buttons, ahead of the case menu (Ralph, 2026-12-16). */}
+          {rowEnd && rowTitle && <div className="order-last col-span-3 flex items-center gap-3 sm:order-first sm:mr-1">{rowEnd}</div>}
           {walkthrough && (
             <button
               type="button"
@@ -415,7 +417,7 @@ export function InvestorLab(props: InvestorLabProps) {
           {menus}
           {/* Share is in the host's "Shared in your workspace" section, and Reset is an icon in its
               Presets menu (Ralph's UAT, 2026-12-13). */}
-          {rowEnd && <div className={`col-span-3 flex items-center gap-3 sm:order-[90] ${rowTitle ? "" : "sm:ml-auto"}`}>{rowEnd}</div>}
+          {rowEnd && !rowTitle && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
         </div>
         </div>
       )}
