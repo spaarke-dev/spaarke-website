@@ -14,6 +14,7 @@ import {
   exhibitDescriptions,
   exhibitHeadlines,
   headerSentence,
+  scenarioCaseName,
   moneyK,
   troughWindow,
 } from "./executive-overview";
@@ -237,4 +238,13 @@ test("exhibit descriptions: one to three sentences, from the exhibits, truthful 
   assert.doesNotMatch(exhibitDescriptions(base, "investor").investment, /\d/);
   assert.ok(exhibitDescriptions(base, "staff").investment.includes(moneyK(y[4].ebitda)));
   assert.match(exhibitDescriptions(negative, "staff").investment, /not meaningful/);
+});
+
+test("the header sentence names the selected plan (owner, 2026-12-16): In the Plan Case scenario, ...", () => {
+  assert.equal(scenarioCaseName("Plan Case"), "the Plan Case scenario");
+  assert.equal(scenarioCaseName("Downside Case (conservative)"), "the Downside Case scenario");
+  assert.equal(scenarioCaseName("Your scenario"), "your scenario");
+  assert.equal(scenarioCaseName(""), "your scenario");
+  assert.equal(scenarioCaseName("Plan Case · Fixed seed"), "the Plan Case scenario");
+  assert.match(headerSentence(base, scenarioCaseName("Plan Case")), /^In the Plan Case scenario, by Year 5 we add /);
 });
