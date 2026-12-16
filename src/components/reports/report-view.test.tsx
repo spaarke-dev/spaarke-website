@@ -402,7 +402,7 @@ test("Data shows each table with its units, emphasis, negatives, notes and the e
   assert.ok(html.includes(">Unit<"));
   assert.ok(html.includes(">USD K<") && html.includes(">%<"), "units per row");
   assert.ok(html.includes(">Year 1<") && html.includes(">Year 2<") && html.includes(">Line<"), "columns");
-  assert.ok(html.includes("-$800.0K") && html.includes("-$250.0K"), "negatives keep their minus sign");
+  assert.ok(html.includes("-$800K") && html.includes("-$250K"), "negatives keep their minus sign");
   assert.ok(html.includes("12.5%") && html.includes(">N/A<"), "percent and a missing figure");
   assert.match(html, /data-emphasis="total"[^>]*font-semibold/);
   assert.match(html, /data-emphasis="subtotal"[^>]*font-semibold/);

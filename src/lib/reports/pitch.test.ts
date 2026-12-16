@@ -308,7 +308,7 @@ test("03 version 2: the gross margin change and the owner's wording, from the sc
     // The change is taken from the margins as shown, so the cards add up.
     assert.ok(Math.abs(gain - (r1(g5) - r1(g1))) < 1e-9);
     const c = scaleRevenueDeliveryV2.conclusion(r);
-    assert.match(c, /^Over five years, revenue grows from \$[\d.]+M to \$[\d.]+M, while gross margin /);
+    assert.match(c, /^Over five years, revenue grows from \$[\d.]+[MK] to \$[\d.]+[MK], while gross margin /);
     assert.match(c, /\. Combined with central operating leverage, this produces a Year 5 EBITDA margin of -?[\d.]+%\.$/);
     if (gain > 0) assert.ok(c.includes(`gross margin expands by ${gain.toFixed(1)} percentage points, reaching ${r1(g5).toFixed(1)}%`), c);
   }

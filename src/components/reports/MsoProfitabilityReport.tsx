@@ -135,7 +135,7 @@ function Bridge({
   label: string;
   steps: { name: string; k: number; kind: "start" | "less" | "end"; color: string; strong?: boolean }[];
   height?: number;
-  /** "auto": every label in $M once any step reaches $1M, else $0.1K. "mixed": each label $M at one decimal from $1M, whole $K below. */
+  /** "auto": every label in $M once any step reaches $1M, else whole $K. "mixed": each label $M at one decimal from $1M, whole $K below. */
   units?: "auto" | "mixed";
 }) {
   // Each bar's top and bottom in $K: start and end stand on zero; a deduction hangs from the running total.
@@ -145,10 +145,10 @@ function Bridge({
     const from = before ? (before.kind === "less" ? before.lo : before.k) : 0;
     bars.push(s.kind === "less" ? { ...s, hi: from, lo: from - s.k } : { ...s, hi: Math.max(0, s.k), lo: Math.min(0, s.k) });
   }
-  // Labels as shown: $0.1M once any step reaches $1M, else $0.1K; the largest deduction takes the rounding residual so the
+  // Labels as shown: $0.1M once any step reaches $1M, else whole $K; the largest deduction takes the rounding residual so the
   // shown steps add up to the shown result.
   const inMillions = Math.max(...steps.map((x) => Math.abs(x.k))) >= 999.5;
-  const shown = (k: number) => (units === "mixed" ? (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k)) : inMillions ? Math.round(k / 100) * 100 : Math.round(k * 10) / 10);
+  const shown = (k: number) => (units === "mixed" ? (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k)) : inMillions ? Math.round(k / 100) * 100 : Math.round(k));
   const fmt = (k: number) => (units === "mixed" ? moneyK(k) : inMillions ? `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M` : money(k));
   // Long step names wrap onto two lines so neighbors never overlap.
   const lines = (name: string): string[] => {

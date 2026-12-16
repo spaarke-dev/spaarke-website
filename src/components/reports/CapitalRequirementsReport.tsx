@@ -113,9 +113,7 @@ function FundingBridge({ need, reserve, floor, selected, label }: { need: number
   const left = 30;
   const right = W - 30;
   const x = (k: number) => left + (k / hi) * (right - left);
-  const top = 52;
   const bar = 84;
-  const H = top + bar + 110;
   const pieces: { from: number; to: number; name: string; color: string; ink: string }[] = [
     { from: 0, to: need, name: "Modeled need", color: SUMMARY_COLORS.blue, ink: "#fff" },
     { from: need, to: need + reserve, name: "Reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
@@ -123,7 +121,11 @@ function FundingBridge({ need, reserve, floor, selected, label }: { need: number
   ];
   if (selected > req) pieces.push({ from: req, to: selected, name: "Unallocated headroom", color: "#dbe4f3", ink: NAVY });
   const short = selected < req ? { from: selected, to: req } : null;
-  // Labels of narrow pieces sit above the bar: the first from its left edge, the next back from its right edge, so they do not collide.
+  // Labels of narrow pieces sit above the bar, one row each (the reserve and the minimum cash are often both narrow), each
+  // from its piece's left edge, or back from its right edge near the end of the axis, so they never collide.
+  const narrow = pieces.filter((p) => p.to > p.from && x(p.to) - x(p.from) < 170).length;
+  const top = 52 + 22 * Math.max(0, narrow - 1);
+  const H = top + bar + 110;
   let above = 0;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
@@ -132,7 +134,8 @@ function FundingBridge({ need, reserve, floor, selected, label }: { need: number
         .map((p) => {
           const w = x(p.to) - x(p.from);
           const inside = w >= 170;
-          const side = inside ? 0 : above++ % 2;
+          const row = inside ? 0 : above++;
+          const fromEnd = x(p.from) > W * 0.75;
           return (
             <g key={p.name}>
               <rect x={x(p.from)} y={top} width={w} height={bar} fill={p.color} />
@@ -146,7 +149,7 @@ function FundingBridge({ need, reserve, floor, selected, label }: { need: number
                   </text>
                 </>
               ) : (
-                <text x={side === 0 ? x(p.from) : x(p.to)} y={top - 12} textAnchor={side === 0 ? "start" : "end"} fontSize={15} fontWeight={600} fill="currentColor">
+                <text x={fromEnd ? x(p.to) : x(p.from)} y={top - 12 - 22 * (narrow - 1 - row)} textAnchor={fromEnd ? "end" : "start"} fontSize={15} fontWeight={600} fill="currentColor">
                   {p.name} {millions(p.to - p.from)}
                 </text>
               )}

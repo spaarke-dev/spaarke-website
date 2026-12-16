@@ -27,7 +27,8 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 // Engine 05.20 (owner, 2026-12-16): the sized requirement holds the minimum cash balance, so capital.funding-summary
 // reads differently by design; it is checked in investor-v5-0520.test.ts and no longer frozen here. summary.headlines' two hashes
 // were reset after checking only its 24-month raise moved, by exactly the minimum cash balance, and again after the
-// Capital report took its new name (owner, 2026-12-16), the only other cell that changed.
+// Capital report took its new name (owner, 2026-12-16), and again for the house money format ("$240K", "$1.1M"), text
+// cells only: its metrics and series are numbers and did not move.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const rendered = (e: Any, r: any) => digest({ rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
 
@@ -51,7 +52,7 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "finance.revenue-to-cash": "a9de99dd3a61c8b8294a7d5b47778e0be3e1c768e60440723e851c9aab9c1da5",
     "capital.monthly-cash": "a0580fe1dbf3076dea047e0f95617ac1aba09759dfa71643e0a432f7faed453e",
     "capital.tornado": "000917a176d7e3e08f4363949ff10ef6c4aa794f40976dc84a3d86cf356cdaf4",
-    "summary.headlines": "4e0304da89b5056321e5f1dc7de55e305b2ab7f352d4f5abdb2b2cb2779b14c9",
+    "summary.headlines": "ae953b6b649a6f619437a0a44641c4a8ba3a73123bcfad32f8de89840c7a9a7f",
   },
   syntheticV5Catalogue: {
     "network.annual-revenue": "df760a2ada0b2090677ebfb23336d56ae1c55393feb13db6125c7fc7ca274210",
@@ -67,7 +68,7 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "finance.revenue-to-cash": "5891867129827e58b0917b0ce7a392cf5f037201eec79f2e6b46f4464eb3d22b",
     "capital.monthly-cash": "f06dce6538a3be7935ce8bec1e39851d2aef2da748dbaa232f15033e90c39a99",
     "capital.tornado": "e20779c421dc94ac73e9362f1d86c4c7e82b00a6ae5269ef7abd8d81684cc46a",
-    "summary.headlines": "9711103944d6988ca0c8b9cb63421b502f30b812ea26634cc60278e9722a9f7e",
+    "summary.headlines": "250ea3477572d87799270f1157c2e57569f190e1bf86103199a25f7efc6475d9",
   },
 };
 
