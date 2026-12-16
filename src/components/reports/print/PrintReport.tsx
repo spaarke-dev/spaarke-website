@@ -109,7 +109,7 @@ export function PrintReport({
     ["Report", `${report.reportId} v${report.version}`],
   ];
   return (
-    <section className="print-report" data-print-entry={id} data-print-report={reportId} aria-labelledby={`pr-${id}`} style={{ page: reportPageName(reportId) }}>
+    <section className="print-report" data-tone="light" data-print-entry={id} data-print-report={reportId} aria-labelledby={`pr-${id}`} style={{ page: reportPageName(reportId) }}>
       <style data-print-report-page="" dangerouslySetInnerHTML={{ __html: reportPageCss(reportId, report.title, footer) }} />
       <header className="pr-title" data-print-title="">
         <p className="pr-kicker">{PRINT_TITLE}</p>

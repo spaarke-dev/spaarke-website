@@ -602,8 +602,8 @@ function Resilience({ result }: { result: R }) {
         </p>
         <Basis>
           Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies all {t.ranked.length} together on the same funding.
-          {shown(c.needDelta) > sumOfCases ? ` Its effect is larger than the sum of the individual cases (${signed(sumOfCases)}) because the changes compound.` : ""} The cases keep the scenario&rsquo;s launch plan: the model does not slow launches when cash runs short, so the stressed gap assumes unconstrained launches. The base need,
-          the combined requirement and the gap are all before any reserve. Every case&rsquo;s full results are on the Data tab.
+          {shown(c.needDelta) > sumOfCases ? ` Its effect is larger than the sum of the individual cases (${signed(sumOfCases)}) because the changes compound.` : ""} The cases keep the scenario&rsquo;s launch plan: the model does not slow launches when cash runs short, so the stressed gap assumes unconstrained launches. The case impacts
+          are changes in the 60-month need before reserve; the base and combined requirements, the headroom and the stressed gap include the scenario&rsquo;s reserve, the funding bridge&rsquo;s basis. Every case&rsquo;s full results are on the Data tab.
         </Basis>
       </div>
     </Section>

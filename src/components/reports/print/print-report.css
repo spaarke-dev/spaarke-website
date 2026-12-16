@@ -125,8 +125,15 @@
 .print-report .pr-body > div > section > p:first-child {
   margin: 0;
   color: var(--pr-accent);
-  font-size: 8pt;
+  font-size: 0;
   letter-spacing: 0.1em;
+}
+/* The screen's "Report 01" eyebrow prints as the chapter's section number, the one the figure numbers use. */
+.print-report .pr-body > div > section > p:first-child::before {
+  content: "Section " counter(pr-section);
+  font-size: 8pt;
+  font-weight: 600;
+  text-transform: uppercase;
 }
 .print-report .pr-body > div > section > h3 {
   margin: 3pt 0 0;
@@ -159,9 +166,7 @@
 .print-report .pr-body > div > section > div.grid > * + * {
   margin-top: 12pt;
 }
-.print-report .pr-body > div > section > div.grid > dl.grid {
-  break-after: avoid;
-}
+/* A KPI row stays with its section opening (the opening never ends a page); the figure after it may start the next page. */
 
 /* Body copy inside a section. */
 .print-report .pr-body section p {
@@ -244,9 +249,10 @@
   min-height: 2.6em;
 }
 
-/* Figures never split from their caption, chart, values and notes. */
-.print-report .pr-body > div > section > div.grid > div:has(> h4),
-.print-report .pr-body figure,
+/*
+ * A caption never ends a page and a chart, table or panel never splits. The values table and basis note
+ * under a chart may run on to the next page, so a figure that does not fit no longer leaves half a page empty.
+ */
 .print-report .pr-body table,
 .print-report .pr-body [data-sensitivity-panel],
 .print-report .pr-body svg {
@@ -255,13 +261,21 @@
 .print-report .pr-body figure {
   margin: 0;
 }
+/* A chart's caption and legend stay with the chart under it. */
+.print-report .pr-body figure > p:first-child,
+.print-report .pr-body p:has(+ svg[role="img"]) {
+  break-after: avoid;
+}
+.print-report .pr-body svg[role="img"] {
+  break-before: avoid;
+}
 .print-report .pr-body figcaption {
   font-size: 8.5pt;
 }
 
 /* Charts sized for the page; side-by-side figures stay side by side at the page's width. */
 .print-report .pr-body svg[role="img"] {
-  max-height: 2.9in;
+  max-height: 2.3in;
 }
 .print-report .pr-body .grid.lg\:grid-cols-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));

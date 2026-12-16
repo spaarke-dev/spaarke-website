@@ -551,8 +551,8 @@ function RevenueDeliveryChart({ result }: { result: R }) {
       <ChartTable
         caption="Recognized revenue, delivery cost and gross profit by year"
         periods={YEARS}
-        series={[{ ...rows("Recognized revenue", revenue), unit: "usd-k" }, { ...rows("Delivery cost", delivery), unit: "usd-k" }, { ...rows("Gross profit", a.map((y) => y.gross)), unit: "usd-k" }]}
-        unit="usd-k"
+        series={[rows("Recognized revenue", revenue), rows("Delivery cost", delivery), rows("Gross profit", a.map((y) => y.gross))]}
+        unit="usd"
       />
     </figure>
   );
@@ -739,7 +739,7 @@ function CashConversion({ result }: { result: R }) {
         <Basis>
           Revenue is earned as services are delivered, billed under the billing terms and collected after the collection lag. {result.network.financials.entered.badDebt
             ? `Bad debt of ${result.network.financials.badDebtRate}% of billed revenue is written off (${textOf(toCash, "badDebt5", result)} in Year 5); delayed collections beyond the lag are not modeled, so`
-            : "Collections assume every invoice is paid after the lag; delayed collections and bad debt are not entered, so"}
+            : "Collections assume every invoice is paid after the lag; delayed collections and bad debt are not entered, so"}{" "}
           the figures do not imply that cash conversion is certain. The five-year earned, billed and collected schedule and the year-end balances are on the Data tab.
         </Basis>
       </div>
