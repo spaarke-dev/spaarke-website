@@ -59,7 +59,8 @@ export function leverText(lever: Lever, value: number): string {
   if (value === 0 && lever.zeroText) return lever.zeroText;
   switch (lever.control) {
     case "choice":
-      return lever.choices?.find((c) => c.value === value)?.label ?? String(value);
+      // A value no preset gives (a scenario saved before the presets): shown as it is.
+      return lever.choices?.find((c) => c.value === value)?.label ?? `Custom (${value > 0 ? "+" : ""}${value})`;
     case "currency":
       return formatUnit("usd", value);
     case "percent":

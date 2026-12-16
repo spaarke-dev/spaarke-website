@@ -36,45 +36,46 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "market",
     number: 1,
     title: "The Market",
-    question: "Firms are rethinking budget allocation to drive greater value.",
-    lead: "Spaarke serves legal organizations that need to become technology-led but lack the infrastructure, expertise or investment capacity to transform on their own. Managed Legal Operations gives them enterprise capabilities without building those capabilities alone.",
+    // Round 2 revision brief (2026-12-16): each step makes one economic proposition.
+    question: "A substantial market for technology-led legal operations.",
+    lead: "Legal organizations face increasing pressure to become technology-led. A meaningful share of their existing operating expenditure can be redirected into an integrated operating relationship that provides the capabilities needed to compete.",
   },
   {
     id: "member",
     number: 2,
     title: "Member Value",
-    // Ralph's Step 2 design brief (2026-12-16): why a firm becomes a member, not only how Spaarke prices the relationship.
-    question: "Spend less. Gain more. Earn more.",
-    lead: "Gain enterprise technology, AI and professional operating capabilities without building them independently. As demand grows, technology-led operations can support more work without proportionally increasing expenditure.",
+    // Round 2 revision brief (2026-12-16): lead with the capability decision, not the discount.
+    question: "Firms acquire the capabilities to compete without building them alone.",
+    lead: "Managed Legal Operations provides enterprise technology, AI, legal engineering and professional operations management without each firm building those capabilities independently. Operating savings can help finance the transformation; the strategic return is greater capability and operating leverage.",
   },
   {
     id: "service",
     number: 3,
     // Ralph's Builder brief (2026-12-16).
     title: "Firm-MSO Economics",
-    question: "Creating value. Capturing value.",
-    lead: "AI, technology and legal engineering improve delivery economics over the life of each recurring relationship. Member savings and Spaarke profitability can coexist, but only if delivery costs actually fall.",
+    question: "Each Firm-MSO creates a valuable, recurring economic relationship.",
+    lead: "Each Firm-MSO is established through an initial investment in activation and transformation. Technology-led delivery improvements expand recurring gross profit, while cash recovery enables capital to be redeployed into new member relationships.",
   },
   {
     id: "scale",
     number: 4,
     title: "Enterprise Scale",
-    question: "Build once. Deploy across the network.",
-    lead: "Every Firm-MSO draws on Spaarke's shared technology and operating expertise. Delivery cost sits in each Firm-MSO, so Spaarke's central team grows far more slowly than the network and its revenue.",
+    question: "A repeatable operating model creates a scalable enterprise.",
+    lead: "Spaarke replicates a common technology and operating model across dedicated Firm-MSOs. Shared intellectual property, legal engineering and central infrastructure can support a growing network without proportional increases in central expenditure.",
   },
   {
     id: "sustainability",
     number: 5,
-    title: "Financial Sustainability",
-    question: "Can the seed fund the business through sustainability?",
-    lead: "Initial capital funds the technology foundation, the operating infrastructure and the member network. The objective is recurring operating contribution that supports operations and growth, rather than dependence on successive funding rounds.",
+    title: "Capital Productivity",
+    question: "Initial capital establishes the business. Recurring earnings fuel its growth.",
+    lead: "The operating plan determines the capital required to establish the platform and member network. Additional capital should provide financial resilience or enable a credible accelerated operating plan, rather than simply increase the cash balance.",
   },
   {
     id: "case",
     number: 6,
     title: "Your Investment Case",
-    question: "Your perspective on the Spaarke opportunity.",
-    lead: "The commercial and financial outcomes of your assumptions, how they compare with the starting case, and the conditions the plan depends on.",
+    question: "The Spaarke investment opportunity, through your assumptions.",
+    lead: "Your selected assumptions establish a five-year view of the member proposition, repeatable Firm-MSO economics, enterprise growth and capital requirements. Explore the supporting financial analysis from Report tools.",
   },
 ];
 
@@ -155,6 +156,7 @@ export const G_CAPEX = "Capital expenditure and depreciation";
 export const G_TAX = "Income tax";
 export const G_CASH = "Payables and bad debt";
 export const G_ONBOARDING = "Onboarding capacity";
+export const G_FUNDING = "Funding and reserve policy";
 const direct = (key: InvestorV5Key) => ({
   keys: [key] as const,
   read: (inputs: Values) => num(inputs[key]),
@@ -197,6 +199,20 @@ export function scaleSchedule(shape: readonly number[], target: number): number[
   return out;
 }
 
+/**
+ * Acquisition timing (Round 2 revision brief, 2026-12-16): three presets in
+ * place of the pace percentage, each an engine 05.18 pace. Earlier and Later
+ * move signings by this share of the gap to the ends of the period; the
+ * five-year total and the mix are kept. A provisional setting, for Ralph to
+ * confirm.
+ */
+export const TIMING_PACE = 25;
+const TIMING_CHOICES: LeverChoice[] = [
+  { value: TIMING_PACE, label: "Earlier" },
+  { value: 0, label: "Planned" },
+  { value: -TIMING_PACE, label: "Later" },
+];
+
 const FUNDING_CHOICES: LeverChoice[] = [
   { value: 0, label: "Fixed seed" },
   { value: 1, label: "Sized to the cash need" },
@@ -219,8 +235,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "operatingSavings",
     stage: 2,
-    label: "Savings on existing operations",
-    help: "Reduction in the fee charged for the firm's existing, comparable operating scope.",
+    label: "Existing-scope savings",
+    help: "Fee reduction on the firm's existing, comparable operating scope.",
     control: "percent",
     applies: leversOn,
     ...direct("operatingSavings"),
@@ -228,8 +244,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "capabilityPremium",
     stage: 2,
-    label: "Investment in new capabilities",
-    help: "The enhanced capability fee (Value Capture Premium), as a share of today's in-scope spend.",
+    label: "New capabilities",
+    help: "The Value Capture Premium: the fee for enhanced capabilities, as a share of today's in-scope spend. A fee, not a measure of the benefit received.",
     control: "percent",
     applies: leversOn,
     ...direct("capabilityPremium"),
@@ -238,8 +254,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "demandGrowth",
     stage: 2,
-    label: "Growth in operating demand",
-    help: "Increase in workload over the analysis period, not growth in legal fees.",
+    label: "Demand growth",
+    help: "Growth in the member's operating workload, not its revenue. A sensitivity on the member's costs only: Spaarke's capacity, pricing and cost schedules do not change.",
     control: "percent",
     applies: leversOn,
     ...direct("demandGrowth"),
@@ -274,8 +290,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "transformationReduction",
     stage: 3,
-    label: "Process efficiency gain",
-    help: "How far the Firm-MSO lowers the cost of running the firm's existing operations by the end of the transformation, through technology, AI and engineered workflows.",
+    label: "Process efficiency target",
+    help: "Target reduction in the cost of the firm's existing operating scope, against its cost today, by the end of the transformation. It applies to existing operations only, not to new capabilities.",
     control: "percent",
     applies: leversOn,
     ...direct("transformationReduction"),
@@ -310,8 +326,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "network",
     stage: 4,
-    label: "New member firms over five years",
-    help: "Member firms signed over the five years. The starting case's pattern by year and by firm size is kept.",
+    label: "Five-year signed members",
+    help: "Total new member commitments over five years. The starting case's pattern by year and by firm size is kept.",
     control: "count",
     keys: [...TIER_KEYS, ...LAUNCH_KEYS],
     applies: (inputs) => networkKeys(inputs) !== null,
@@ -331,11 +347,10 @@ export const LEVERS: readonly Lever[] = [
     // Engine 05.18 (Ralph, 2026-12-16): signings sooner or later, the five-year total kept. Not under the funnel driver.
     id: "acquisitionPace",
     stage: 4,
-    label: "Acquisition pace",
-    help: "Moves member signings earlier (positive) or later (negative) while keeping the five-year total. A timing profile, not a growth rate.",
-    control: "percent",
-    min: -50,
-    max: 50,
+    label: "Acquisition timing",
+    help: "Signings earlier or later than planned, with the five-year total and the mix kept. A timing profile, not a growth rate.",
+    control: "choice",
+    choices: TIMING_CHOICES,
     keys: ["acquisitionPace"],
     applies: (inputs) => [0, 2, 3].includes(inputs.launchDriver as number),
     // A set from before 05.18 has no pace: it reads as 0 and, left at 0, writes nothing.
@@ -357,6 +372,7 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "funding",
     stage: 5,
+    group: G_FUNDING,
     label: "Initial capitalization",
     help: "A fixed seed, or a raise sized to the early cash need.",
     control: "choice",
@@ -367,8 +383,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "seed",
     stage: 5,
-    label: "Seed amount",
-    help: "The capital raised at the start of the plan.",
+    label: "Selected funding",
+    help: "The seed raised at the start of the plan.",
     control: "currency",
     applies: (inputs) => inputs.fundingMode === 0,
     ...direct("seedAmount"),
@@ -376,8 +392,9 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "liquidity",
     stage: 5,
-    label: "Minimum liquidity reserve",
-    help: "The cash balance the business keeps at all times.",
+    group: G_FUNDING,
+    label: "Required reserve",
+    help: "The minimum cash balance the plan keeps at all times.",
     control: "currency",
     applies: () => true,
     ...direct("minimumLiquidity"),

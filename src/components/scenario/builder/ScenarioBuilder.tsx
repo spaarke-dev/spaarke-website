@@ -13,7 +13,7 @@ import { allInvestorFieldsV5 } from "../investor/views-v5";
 import { draftDefaults, generate, mixError, mixSizesAvailable, selectionChanges, wizardAxes } from "../investor/wizard-model";
 import { builderReducer, builderStorageKey, builderStore, clearSaved, openBuilder, readSaved, stageKeys, writeSaved, type BuilderAction } from "./builder-state";
 import { Conditions } from "./Conditions";
-import { LeverControl } from "./LeverControl";
+import { LeverControl, leverText } from "./LeverControl";
 import { ReportTools, ReviewStage } from "./ReviewStage";
 import { listNamedScenarios, type NamedScenario } from "./save-scenario";
 import { MarketProfiles, MemberPortfolio, StageExhibit, type FundingCase } from "./StageExhibit";
@@ -77,7 +77,7 @@ export type ScenarioBuilderProps = {
 
 const NO_SELECTION: Selection = { profile: null, scenario: null, investment: null };
 const MIX_LABELS: Record<string, string> = { mixSmall: "Small", mixMedium: "Medium", mixLarge: "Large" };
-const AXIS_LABELS: Record<string, string> = { scenario: "Choose your starting Scenario", profile: "Firm profile", investment: "Investment case" };
+const AXIS_LABELS: Record<string, string> = { scenario: "Starting scenario", profile: "Firm profile", investment: "Investment case" };
 
 /** The page's sticky bars (site header, engagement bar): what a scroll to an anchor must clear. */
 function stickyBottom(): number {
@@ -108,7 +108,12 @@ export function scrollBelowBars(el: HTMLElement | null) {
 
 const SAVED = "saved:";
 
-/** What a starting case changes from the published values, in a sentence: how many assumptions, and the first few by name. */
+/**
+ * A starting case in a short sentence (Round 2 revision brief, 2026-12-16: a
+ * short scenario description in place of the list of changed inputs): what
+ * kind of case it is, by its name, and how many assumptions differ from the
+ * published values.
+ */
 export function caseSummary(option: AxisOption | undefined, base?: object): string {
   if (!option) return "The published values, with no case applied.";
   // Only what the case actually changes: a key it repeats at the published value is no change.
@@ -117,10 +122,13 @@ export function caseSummary(option: AxisOption | undefined, base?: object): stri
   // A case may carry its own Small and Large firm terms (PR 349); they lead the list.
   const firms = changed.some(([k]) => k === FIRM_SIZES_INPUT.id);
   const names = [...(firms ? [FIRM_SIZES_INPUT.name] : []), ...changed.filter(([k]) => k !== FIRM_SIZES_INPUT.id).map(([k]) => catalogEntry(k)?.name ?? k)];
-  if (!names.length) return "The published values: this case changes no assumption.";
-  const shown = names.slice(0, 3);
-  const more = names.length - shown.length;
-  return `Changes ${names.length} assumption${names.length === 1 ? "" : "s"} from the published values: ${shown.join("; ")}${more > 0 ? `; and ${more} more` : ""}. ${firms ? "The Small and Large firms differ in this case." : "The representative firms stay the same."}`;
+  if (!names.length) return "The published case, as modeled.";
+  const kind = /downside/i.test(option.label)
+    ? "The published plan under more conservative assumptions"
+    : /upside/i.test(option.label)
+      ? "The published plan under more favorable assumptions"
+      : "A variation on the published plan";
+  return `${kind} (${names.length} assumption${names.length === 1 ? "" : "s"} differ${names.length === 1 ? "s" : ""}).${firms ? " Its Small and Large firms differ too." : ""}`;
 }
 
 /** Equal values; the firm terms are an object, compared by content. */
@@ -314,7 +322,7 @@ export function ScenarioBuilder({
     <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} data-builder-edited={edited ? "" : undefined} className="border-line mt-4 rounded-2xl border bg-white p-4 md:p-6">
       <header>
         <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
+        <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(26px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
           {stage.question}
         </h2>
         {isReview && (
@@ -354,8 +362,8 @@ export function ScenarioBuilder({
           {state.stage === 1 && (
             <>
               {choices.length > 0 && (
-                // The plan to start from stands out: the first choice the walkthrough asks for (Ralph's review, 2026-12-14).
-                <div data-plan-chooser="" className={`mb-3 grid gap-4 rounded-2xl border-2 border-[#5078DC] bg-[#f3f6fd] p-4 md:p-5 ${choices.length > 1 ? "sm:grid-cols-2" : ""}`}>
+                // Round 2 (2026-12-16): kept, but quieter than the market evidence below it.
+                <div data-plan-chooser="" className={`mb-1 grid gap-4 rounded-2xl bg-[#f3f6fd] px-4 py-3 ${choices.length > 1 ? "sm:grid-cols-2" : ""}`}>
                   {choices.map((c) => {
                     const chosen = state.draft.selection[c.axis];
                     const option = optionsOf(set, c.axis).find((o) => o.id === chosen);
@@ -371,7 +379,7 @@ export function ScenarioBuilder({
                         : caseSummary(option, ownSet.inputs);
                     return (
                       <div key={c.axis}>
-                        <label htmlFor={h(`axis-${c.axis}`)} className="text-fg block text-[19px] leading-snug font-semibold">
+                        <label htmlFor={h(`axis-${c.axis}`)} className="text-fg block text-[15px] leading-snug font-semibold">
                           {AXIS_LABELS[c.axis] ?? c.label}
                         </label>
                         <select
@@ -396,7 +404,7 @@ export function ScenarioBuilder({
                               dispatch({ type: "axis", axis: c.axis, id: v === "" ? null : v });
                             }
                           }}
-                          className="mt-2 min-h-12 w-full rounded-xl border-2 border-[#5078DC] bg-white px-3 text-[17px] font-medium text-[#1f3f99] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+                          className="mt-1.5 min-h-11 w-full max-w-md rounded-xl border border-[#c9d3ea] bg-white px-3 text-[16px] font-medium text-[#1f3f99] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
                         >
                           {(!isScenario || labOwn) && <option value="">{isScenario ? "Your lab scenario" : "Published values"}</option>}
                           {isScenario && named.some((n) => n.inputs) ? (
@@ -435,7 +443,7 @@ export function ScenarioBuilder({
                 </div>
               )}
               <MarketProfiles inputs={draft as unknown as InvestorV5Inputs} result={run.result} firmsVary={casesVaryFirms(ownSet)} />
-              {run.result && <MemberPortfolio result={run.result} bySigning={!mixLever.applies(draft)} />}
+              {run.result && <MemberPortfolio result={run.result} bySigning={!mixLever.applies(draft)} inputs={draft as unknown as InvestorV5Inputs} />}
               {offerMix && (
               <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-lever="mix">
                 <h3 className="text-fg text-[14px] font-semibold">{mixLever.label}</h3>
@@ -481,7 +489,10 @@ export function ScenarioBuilder({
           )}
           {/* Engine 05.19: the detailed settings, in collapsed groups (open when one is in use or has an error). */}
           {leverGroups.map(([group, ls]) => {
+            // An optional feature reads In use or Off; a policy group (no "off" value) shows its settings.
+            const optionalGroup = ls.some((l) => l.zeroText);
             const used = ls.some((l) => l.read(draft, start) !== 0);
+            const status = optionalGroup ? (used ? "In use" : "Off") : ls.map((l) => leverText(l, l.read(draft, start))).join(", ");
             const wrong = ls.some((l) => leverError(l.keys) !== null);
             return (
               <details
@@ -496,7 +507,7 @@ export function ScenarioBuilder({
               >
                 <summary className="text-fg flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-[14px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
                   <span>{group}</span>
-                  <span className="text-fg-mid text-[13px] font-normal">{used ? "In use" : "Off"}</span>
+                  <span className="text-fg-mid text-[13px] font-normal">{status}</span>
                 </summary>
                 <div className={`grid gap-3 px-3 pb-3 ${ls.length >= 3 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>{ls.map(control)}</div>
               </details>
