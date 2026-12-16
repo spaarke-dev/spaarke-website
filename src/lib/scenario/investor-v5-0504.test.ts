@@ -36,7 +36,8 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 
 /** The outputs 05.04 added; everything else is a 05.03 output. */
 // Release 05.10 added the investor metrics, an additive output.
-const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms", "metrics"];
+// Release 05.18 added acquisitionPace, an additive report of what the pace moved.
+const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms", "metrics", "acquisitionPace"];
 // The pitch exhibits (2026-12-16) added alternatives.variableShares, an output that echoes two inputs; it is left out here.
 const withoutAdditions = (out: ReturnType<typeof calculate>) => {
   const alternatives: Partial<typeof out.alternatives> = { ...out.alternatives };
@@ -69,7 +70,7 @@ const mix = (s: number, m: number, l: number, base: InvestorV5Inputs = PLAN): In
 // ---------------------------------------------------------------------------
 
 test("05.04 defaults equal 05.03: every 05.03 output is unchanged on the synthetic and catalog fixtures", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.17");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.18");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0504_KEYS) assert.equal(f[k], V5_0504_DEFAULTS[k], `${name}.${k} is at its default`);

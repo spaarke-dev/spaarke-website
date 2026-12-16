@@ -70,7 +70,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // (demandGrowth, member side only) and levers.growth, the conventional and
   // MLO spend and the gap at that growth and on a 0 to 100% curve. 0
   // reproduces 05.16; Spaarke's revenue, cost, network and capital never move.
-  "investor-v5": "05.17",
+  // 05.18 (2026-12-16, Builder Step 4): the acquisition pace
+  // (acquisitionPace), a timing profile that moves a share of each year's
+  // signings one year earlier or later, keeping the five-year total unless
+  // firms move past Year 5; acquisitionPace in the result reports the move
+  // and the years over onboarding capacity or the funnel. 0 reproduces 05.17.
+  "investor-v5": "05.18",
   "mlo-v3": "03.00",
 };
 

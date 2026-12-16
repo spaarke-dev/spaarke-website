@@ -492,6 +492,41 @@ export const V5_0517_KEYS = ["demandGrowth"] as const;
 export type V50517Key = (typeof V5_0517_KEYS)[number];
 export const V5_0517_DEFAULTS: Readonly<Record<V50517Key, number>> = { demandGrowth: 0 };
 
+/**
+ * Keys new in engine release 05.18 (owner-approved, 2026-12-16, Builder
+ * Step 4): `acquisitionPace`, percent, -100 to 100. A timing profile, not a
+ * growth rate: at +p, p% of each year's signings in Years 2 to 5 move one year
+ * earlier; at -p, p% of each year's signings in Years 1 to 4 move one year
+ * later, and those moved past Year 5 drop out (reported). Whole firms, largest
+ * remainder, by firm size under signings by size, otherwise on the launch
+ * plan; the funnel driver sets its own launches and is not moved. 0, the
+ * default, reproduces 05.17.
+ */
+export const V5_0518_KEYS = ["acquisitionPace"] as const;
+export type V50518Key = (typeof V5_0518_KEYS)[number];
+export const V5_0518_DEFAULTS: Readonly<Record<V50518Key, number>> = { acquisitionPace: 0 };
+
+/** Release 05.18: what the acquisition pace did to the signings (or launches) by year. */
+export type AcquisitionPaceV5 = {
+  /** The pace, percent; 0 leaves the signings as they are. */
+  pace: number;
+  /** What it moved: signings by firm size, the launch plan, or nothing (the funnel driver, or pace 0). */
+  appliedTo: "signings" | "launches" | null;
+  /** Signings (or launches) by year, all sizes, before and after the pace. */
+  before: number[];
+  after: number[];
+  /** Firms moved to another year, and firms moved past Year 5 (out of the plan). */
+  moved: number;
+  dropped: number;
+  /** True when the five-year total is kept (no firm moved past Year 5). */
+  totalKept: boolean;
+  /** Plan years (1 to 5) whose signings exceed the onboarding FTEs available, or the funnel's expected signings. */
+  overOnboardingCapacity: number[];
+  overFunnel: number[];
+  /** True when any year is over onboarding capacity or the funnel. */
+  infeasible: boolean;
+};
+
 export const ONBOARDING_CAPACITY_KEYS = ["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
@@ -514,6 +549,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0514_KEYS,
   ...V5_0515_KEYS,
   ...V5_0517_KEYS,
+  ...V5_0518_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -549,6 +585,7 @@ export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = [
   ...GROWTH_KEYS.small,
   ...GROWTH_KEYS.medium,
   ...GROWTH_KEYS.large,
+  "acquisitionPace",
 ];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
