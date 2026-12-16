@@ -1657,6 +1657,8 @@ export function sensitivityRows(a: InvestorV5Inputs, cases: readonly Sensitivity
       fundingNeed60: Math.max(0, f.peak60 - a.openingCash),
       needDelta: Math.max(0, f.peak60 - a.openingCash) -
         Math.max(0, baseline.peak60 - a.openingCash),
+      troughMonth: f.troughMonth,
+      autoRaise60: f.autoRaise60,
     };
   });
 }

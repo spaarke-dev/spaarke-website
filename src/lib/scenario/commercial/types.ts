@@ -971,6 +971,10 @@ export type SensitivityRowV5 = {
   fundingNeed60: number;
   /** The change in the 60-month funding need against the scenario: the measure the tornado ranks. */
   needDelta: number;
+  /** 2026-12-16, additive: the month of the lowest cash balance in this case. */
+  troughMonth: number;
+  /** 2026-12-16, additive: the 60-month requirement with the scenario's reserve in this case (the base plan's `autoRaise60` basis). */
+  autoRaise60: number;
 };
 
 /** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */

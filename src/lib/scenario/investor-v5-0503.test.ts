@@ -260,9 +260,9 @@ test("tornado: the cases ranked by the absolute change in the 60-month funding n
 
 test("tornado: ties keep the case order", () => {
   const rows = [
-    { label: "x", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: 5 },
-    { label: "y", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -9 },
-    { label: "z", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -5 },
+    { label: "x", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: 5, troughMonth: 1, autoRaise60: 0 },
+    { label: "y", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -9, troughMonth: 1, autoRaise60: 0 },
+    { label: "z", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -5, troughMonth: 1, autoRaise60: 0 },
   ];
   assert.deepEqual(tornado(syntheticV5, rows).ranked.map((r) => r.label), ["y", "x", "z"]);
 });
