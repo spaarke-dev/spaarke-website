@@ -30,12 +30,14 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "member-value",
-    version: 3,
+    version: 4,
     title: "Member Value",
     question: "Why will firms join?",
     description: "What a member firm pays, what it gains in capability and capacity, and how that compares with building the capability itself.",
-    // The pitch exhibits (2026-12-16): the member value waterfall leads; the economics of growth follows the premium.
-    exhibits: ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.scale-economics", "member.alternatives"],
+    // Owner brief "02 Member Value" (2026-12-16): four questions in order. The Value Capture Premium and net savings
+    // merge into the economics of membership (the fee bridge); the Capability Dividend analysis waits for defensible inputs.
+    // member.value-capture stays listed: its premium is the canonical source the summary headline, metrics and Builder read.
+    exhibits: ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.alternatives", "member.scale-economics"],
     evidence: ["member"],
     methodology:
       "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",

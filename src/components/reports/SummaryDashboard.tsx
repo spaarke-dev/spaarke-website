@@ -7,7 +7,6 @@ import {
   CAPITAL_LEAD,
   SENSITIVITY_CASE_TEXT,
   SENSITIVITY_LEAD,
-  capitalDistinction,
   executiveOverview,
   exhibitDescriptions,
   exhibitHeadlines,
@@ -349,12 +348,12 @@ const metricOf = (e: AnyExhibit, id: string) => {
 };
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 /** A metric's value, or null. */
-const valueOf = (e: AnyExhibit, id: string, result: unknown): number | null => {
+export const valueOf = (e: AnyExhibit, id: string, result: unknown): number | null => {
   const v = metricOf(e, id).read(result);
   return finite(v) ? v : null;
 };
 /** A metric in the exhibit's own format, or its empty text. */
-const textOf = (e: AnyExhibit, id: string, result: unknown): string => {
+export const textOf = (e: AnyExhibit, id: string, result: unknown): string => {
   const m = metricOf(e, id);
   const v = m.read(result);
   return finite(v) ? m.format(v) : (m.empty ?? NOT_AVAILABLE);
@@ -555,7 +554,7 @@ function Operating({ result, level, nav, headline, description }: { result: R; l
  * The member value waterfall per $1M of comparable spend (owner mock, 2026-12-16): savings, the capability
  * investment (the premium), the net operating savings, then the economic value, a dashed box until it is entered.
  */
-function Waterfall({ result }: { result: R }) {
+export function Waterfall({ result }: { result: R }) {
   const s = valueOf(memberValueWaterfall, "savings", result);
   const p = valueOf(memberValueWaterfall, "premium", result);
   const n = valueOf(memberValueWaterfall, "netSavings", result);
@@ -657,7 +656,7 @@ function MemberValue({ result, level, nav, headline, description }: { result: R;
 // ------------------------------------------ 06 Member scale economics
 
 /** $M axis ticks for a range in $K: whole millions, or halves under $2M. */
-function millionTicks(lo: number, hi: number): number[] {
+export function millionTicks(lo: number, hi: number): number[] {
   const step = hi - lo > 2000 ? 1000 : 500;
   const out: number[] = [];
   for (let t = Math.floor(lo / step) * step; t <= Math.ceil(hi / step) * step + 1e-9; t += step) out.push(t);
@@ -665,7 +664,7 @@ function millionTicks(lo: number, hi: number): number[] {
 }
 
 /** 06's chart (owner mock, 2026-12-16): the member's annual advantage today, at +50% and when demand doubles. Geometry only. */
-function AdvantageChart({ result }: { result: R }) {
+export function AdvantageChart({ result, title = "The economic advantage expands as members grow", multiple = true }: { result: R; title?: string; multiple?: boolean }) {
   const pts = [0, 50, 100].map((g) => ({ g, k: valueOf(memberScaleEconomics, g === 0 ? "advantage0" : g === 50 ? "advantage50" : "advantage100", result) }));
   if (pts.some((p) => p.k === null)) return null;
   const ks = pts.map((p) => p.k!);
@@ -687,8 +686,8 @@ function AdvantageChart({ result }: { result: R }) {
   return (
     <figure className="m-0" data-chart="Member advantage as demand grows">
       <figcaption>
-        <span className="text-fg block text-[13px] leading-snug font-semibold">The economic advantage expands as members grow</span>
-        {m !== null && (
+        <span className="text-fg block text-[13px] leading-snug font-semibold">{title}</span>
+        {multiple && m !== null && (
           <span className="mt-1 block" data-advantage-multiple="">
             <span className={`font-display block text-[22px] font-semibold ${TONE_TEXT.positive}`}>{textOf(memberScaleEconomics, "advantageMultiple", result)}</span>
             <span className="text-fg block text-[12px] font-semibold">Greater annual expenditure advantage when operating demand doubles</span>
@@ -920,9 +919,6 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
         />
       </Figures>
       <Chart print={nav.print} title="Monthly cash against the minimum reserve ($M)" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe} range={`1-${months.length}`} width={nav.print ? 1060 : HALF_WIDTH} />
-      <p className="text-fg-mid text-[13px] leading-relaxed" data-capital-distinction="">
-        {capitalDistinction(result)}
-      </p>
     </Card>
   );
 }

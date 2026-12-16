@@ -9,10 +9,10 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { reportsFor } from "@/components/scenario/investor/shell-state";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import { readExhibit } from "./ExhibitView";
-import type { DataTableDef } from "@/lib/reports/types";
+import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
-import { executiveOverview, exhibitHeadlines } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -24,6 +24,25 @@ const render = (reportId: string, inputs: InvestorV5Inputs, extra: Partial<Repor
   );
 
 /** What a report shows for a result: each exhibit's conclusion, metric values and table cells. */
+/** The figures the Member Value report shows: the first exhibit's conclusion, then each section's cards. */
+function memberValueShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (e: ExhibitDef<ReturnType<typeof calculate>>, id: string) => readExhibit(e, r).metrics.find((m) => m.id === id)!.text;
+  const wf = exhibitById("member.value-waterfall")!;
+  const gr = exhibitById("member.scale-economics")!;
+  const t = r.alternatives.totals;
+  const growth = gr.metrics.find((m) => m.metricId === "advantage0")!.read(r) === null ? [gr.conclusion(r)] : ["advantage0", "advantage50", "advantage100"].map((id) => text(gr, id));
+  return [
+    wf.conclusion(r),
+    ...["savingsPercent", "premiumPercent", "netPercent"].map((id) => text(wf, id)),
+    moneyK(r.bridge.comparableBaseline),
+    moneyK(r.bridge.total),
+    text(exhibitById("member.value-capture")!, "vcpYear1"),
+    moneyK(t.statusQuo),
+    moneyK(t.mlo),
+    ...growth,
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -33,6 +52,9 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
     // the headline table opens in a modal from the header (UAT 2026-12-14), so the KPI figures stand for it here.
     return [executiveOverview(r).narrative, ...executiveOverview(r).cards.map((c) => c.value)];
   }
+  // R1 is the four-question Member Value report (owner brief, 2026-12-16): its cards' figures and the header's
+  // conclusion line; each exhibit's own conclusion and rows are on the Data tab.
+  if (reportId === "member-value") return memberValueShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -73,8 +95,10 @@ for (const id of REPORTS) {
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
-      assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
+      if (id === "member-value") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
+      else assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
     }
+    if (id === "member-value") for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
     for (const text of expected(id, syntheticV5)) assert.ok(html.includes(esc(text)), `${id} shows ${text}`);
