@@ -495,7 +495,7 @@ function GrowthEconomics({ result }: { result: R }) {
 /** The four sections in order, with the identity line when the host does not show it elsewhere. */
 export function MemberValueAnalysis({ result, identity }: { result: R; identity?: string[] }) {
   return (
-    <div className="grid gap-5" data-member-value="">
+    <div className="grid gap-5 [&_svg[role=img]]:max-h-[400px]" data-member-value="">
       <Proposition result={result} />
       <Membership result={result} />
       <Decision result={result} />

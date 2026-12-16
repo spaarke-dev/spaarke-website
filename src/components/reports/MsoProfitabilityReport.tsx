@@ -568,7 +568,7 @@ function Productivity({ result }: { result: R }) {
 /** The four sections in order, with the identity line when the host does not show it elsewhere. */
 export function MsoProfitabilityAnalysis({ result, identity }: { result: R; identity?: string[] }) {
   return (
-    <div className="grid gap-5" data-mso-profitability="">
+    <div className="grid gap-5 [&_svg[role=img]]:max-h-[400px]" data-mso-profitability="">
       <Payback result={result} />
       <UnitEconomics result={result} />
       <Margin result={result} />

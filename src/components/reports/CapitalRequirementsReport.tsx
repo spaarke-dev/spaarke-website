@@ -610,7 +610,7 @@ function Resilience({ result }: { result: R }) {
 /** The four sections in order, with the identity line when the host does not show it elsewhere. */
 export function CapitalRequirementsAnalysis({ result, identity }: { result: R; identity?: string[] }) {
   return (
-    <div className="grid gap-5" data-capital-requirements="">
+    <div className="grid gap-5 [&_svg[role=img]]:max-h-[400px]" data-capital-requirements="">
       <Requirements result={result} />
       <Sustainability result={result} />
       <Productivity result={result} />

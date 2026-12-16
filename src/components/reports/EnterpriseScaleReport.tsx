@@ -531,7 +531,7 @@ function Moved({ result }: { result: R }) {
 /** The five sections in order, then where the relocated analysis sits, with the identity line when the host does not show it elsewhere. */
 export function EnterpriseScaleAnalysis({ result, identity }: { result: R; identity?: string[] }) {
   return (
-    <div className="grid gap-5" data-enterprise-scale="">
+    <div className="grid gap-5 [&_svg[role=img]]:max-h-[400px]" data-enterprise-scale="">
       <Recurring result={result} />
       <Network result={result} />
       <Leverage result={result} />
