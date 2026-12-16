@@ -5,7 +5,7 @@
 import type { ExhibitDef } from "../types";
 import { networkAnnualRevenue } from "./network-annual-revenue";
 import { memberFeeBridge, memberFeeBridgeV1 } from "./member-fee-bridge";
-import { memberValueCapture, memberValueCaptureV1 } from "./member-value-capture";
+import { memberValueCapture, memberValueCaptureV1, memberValueCaptureV3 } from "./member-value-capture";
 import { memberFiveYearAlternatives, memberFiveYearAlternativesV1 } from "./member-alternatives";
 import { msoUnitEconomics, msoUnitEconomicsV1 } from "./mso-unit-economics";
 import { msoMaturity, msoMaturityV1 } from "./mso-maturity";
@@ -20,6 +20,7 @@ import { capitalFundingSummary, capitalFundingSummaryV2 } from "./capital-fundin
 import { capitalTornado, capitalTornadoV1 } from "./capital-tornado";
 import { summaryHeadlines } from "./summary";
 import { msoContractYear, scaleSeasonedMargin, financeContributionBridge } from "./story";
+import { revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics } from "./pitch";
 import { summaryKpisV1, summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryUnitEconomicsV1, summaryOperatingLeverage, summaryCapital } from "./summary-dashboard";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -73,4 +74,12 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   capitalFundingSummaryV2,
   // summary.kpis version 2 adds the capital needed and the month cash flow turns positive; version 1 stays registered.
   summaryKpisV1,
+  // The six pitch exhibits (2026-12-16): recurring revenue, one Firm-MSO's payback, revenue against delivery cost, the member
+  // value waterfall and the economics of growth. member.value-capture version 3 shows the premium as the capability fee.
+  revenueRecurring,
+  msoMemberPayback,
+  scaleRevenueDelivery,
+  memberValueWaterfall,
+  memberScaleEconomics,
+  memberValueCaptureV3,
 ];

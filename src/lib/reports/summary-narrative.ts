@@ -14,28 +14,38 @@
  * (scale.seasoned-margin), operating leverage on The parent
  * (finance.contribution-bridge). "What has to be true" (capital.tornado) is a
  * draft for the owner's wording.
+ *
+ * Version 3 (the six pitch exhibits, 2026-12-16): the owner's paragraphs move
+ * again. The long-term relationship paragraph sits on recurring revenue
+ * (revenue.recurring), capability-based pricing on one Firm-MSO's payback
+ * (mso.member-payback), Services as Software on revenue against delivery cost
+ * (scale.revenue-delivery). The member paragraph is rewritten to the owner's
+ * direction (cost savings, no upfront technology investment, long-term
+ * capabilities for margin and growth) on the member value waterfall, and the
+ * economics of growth (member.scale-economics) is new: both are drafts for the
+ * owner's wording.
  */
 
-export const SUMMARY_NARRATIVE_VERSION = "2";
+export const SUMMARY_NARRATIVE_VERSION = "3";
 
-export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "risks";
+export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "risks" | "growth";
 
 /** Each block's paragraph, with the canonical exhibit its card shows. */
 export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: string }> = {
   commercial: {
-    exhibitId: "summary.network",
+    exhibitId: "revenue.recurring",
     text: "Each Firm-MSO represents a long-term commercial relationship encompassing the agreed operating capabilities of a law firm, rather than an individual software subscription. As the network expands, Spaarke deploys its technology, intellectual property and operating expertise across a larger revenue base. Growth can come from both new members and expanded contracted capabilities.",
   },
   financial: {
-    exhibitId: "scale.seasoned-margin",
+    exhibitId: "scale.revenue-delivery",
     text: "Traditional services businesses grow largely by adding people. Spaarke's Services as Software model is designed to decouple revenue growth from proportional growth in delivery expenditure. Reusable technology, governed AI and engineered workflows create the opportunity for expanding margins. The investment thesis depends on converting technology-led productivity into realized operating earnings.",
   },
   member: {
-    exhibitId: "member.value-capture",
-    text: "The imperative for law firms is not simply to reduce costs, but to become technology-led legal services businesses. Through Managed Operating Capacity, members acquire capabilities they would otherwise need to finance, build and maintain themselves. The Value Capture Premium monetizes these capabilities, while the Capability Dividend enables members to scale, compete and earn differently.",
+    exhibitId: "member.value-waterfall",
+    text: "Members save on what they spend today to run their existing operations, from the first year. They gain AI, platform and legal engineering capabilities without investing in technology upfront: the Value Capture Premium pays for those capabilities out of part of the savings. Over the long term, the same capabilities let a firm raise its margins and grow its practice, so the relationship creates value well beyond the savings.",
   },
   unitEconomics: {
-    exhibitId: "mso.contract-year",
+    exhibitId: "mso.member-payback",
     text: "Capability-based pricing allows Spaarke to capture the economic value of improving service delivery rather than simply monetizing human effort. As technology replaces or augments manual processes, Spaarke can retain realized delivery efficiencies while members benefit from enhanced capabilities and operating capacity. Managed Capability Assurance is designed to protect service quality, capacity and access to human support as delivery evolves.",
   },
   leverage: {
@@ -45,6 +55,10 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   capital: {
     exhibitId: "summary.capital",
     text: "Our capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Initial capital builds the reusable technology foundation, operating infrastructure and member network. The objective is for recurring operating contribution to fund continued growth, with future capital serving as an accelerator of expansion rather than a requirement for survival.",
+  },
+  growth: {
+    exhibitId: "member.scale-economics",
+    text: "A law firm's operating cost rises almost in step with its workload. Under the MLO, more of the cost sits in a fee that grows more slowly than demand, so a member can take on growth without a matching rise in spending. This is the member's own operating leverage; the revenue and delivery cost exhibit shows Spaarke's.",
   },
   risks: {
     exhibitId: "capital.tornado",

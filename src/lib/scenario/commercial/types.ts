@@ -972,6 +972,8 @@ export type MemberAlternativesV5 = {
    * rate lies within 0 to 100%.
    */
   crossoverGrowth: number | null;
+  /** The variable shares behind the crossover, percent, as entered: today's spend (v) and the MLO fee (w). Zero is "not entered". */
+  variableShares: { baseline: number; mlo: number };
   netCapabilityBenefit: CapabilityBenefitYearV5[];
 };
 

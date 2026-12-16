@@ -37,7 +37,13 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 /** The outputs 05.04 added; everything else is a 05.03 output. */
 // Release 05.10 added the investor metrics, an additive output.
 const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms", "metrics"];
-const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(out)).filter(([k]) => !NEW_0504.includes(k)));
+// The pitch exhibits (2026-12-16) added alternatives.variableShares, an output that echoes two inputs; it is left out here.
+const withoutAdditions = (out: ReturnType<typeof calculate>) => {
+  const alternatives: Partial<typeof out.alternatives> = { ...out.alternatives };
+  delete alternatives.variableShares;
+  return { ...out, alternatives: alternatives as typeof out.alternatives };
+};
+const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(withoutAdditions(out))).filter(([k]) => !NEW_0504.includes(k)));
 
 // Model review 2026-12-15: the digests were reset once. On these fixtures an old-versus-new comparison of every output
 // changed only the corrected views (portfolio, scale, capacity, tornado) and the funnel and sensitivity fields the review added; the
