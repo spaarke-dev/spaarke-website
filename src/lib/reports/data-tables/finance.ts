@@ -4,7 +4,7 @@
  * figures are the engine's own sums of its months.
  */
 import { ENGINE, ILLUSTRATIVE, INVESTOR_TABLE_AUDIENCES, MONTHS, NETWORK_UNITS, NOT_DEFINED, NOT_MODELED, VERSION, YEARS, derivedPercent, row, type InvestorDataTable } from "./common";
-import { financeParameters } from "./params";
+import { cashParameters, financeParameters } from "./params";
 
 const EBITDA = "Consolidated operating EBITDA, before capex and tax";
 
@@ -34,6 +34,7 @@ export const financeAnnualPl: InvestorDataTable = {
       row("Firm-MSO gross profit, before central cost", "usd", a.map((y) => y.gross), { emphasis: "subtotal" }),
       row("Gross margin", "percent", a.map((y) => y.margin)),
       row("Less central cost", "usd", a.map((y) => y.central)),
+      row("Central cost, share of revenue (derived)", "percent", a.map((y) => derivedPercent(y.central, y.revenue) ?? NOT_DEFINED)),
       row("Less launch expense", "usd", a.map((y) => y.launchExpense)),
       row(EBITDA, "usd", a.map((y) => y.ebitda), { emphasis: "total" }),
       row("EBITDA margin (derived: EBITDA over recognized revenue)", "percent", a.map((y) => derivedPercent(y.ebitda, y.revenue) ?? NOT_DEFINED)),
@@ -107,4 +108,59 @@ export const financeMonthly: InvestorDataTable = {
   engine: ENGINE,
 };
 
-export const FINANCE_TABLES: InvestorDataTable[] = [financeAnnualPl, financeMonthly];
+/**
+ * Revenue to cash by year (owner brief "05 Financial Performance", 2026-12-16): earned, billed and collected, the
+ * year-end balances between them, and operating EBITDA to operating cash flow. The year's other working capital is
+ * the change in the engine's cumulative balance; every other cell is an engine output.
+ */
+export const financeCashConversion: InvestorDataTable = {
+  tableId: "finance.cash-conversion",
+  version: VERSION,
+  reportId: "financial-performance",
+  title: "Revenue earned, billed and collected, and operating EBITDA to operating cash flow",
+  period: "year",
+  columns: () => YEARS,
+  rows: (r) => {
+    const a = r.network.annual;
+    return [
+      row("Revenue earned", "usd", a.map((y) => y.revenue)),
+      row("Billed", "usd", a.map((y) => y.billed)),
+      row("Collected", "usd", a.map((y) => y.collected)),
+      row("Collected less earned (derived)", "usd", a.map((y) => y.collected - y.revenue)),
+      row("Receivables at year end", "usd", a.map((y) => y.receivables)),
+      row("Contract assets at year end", "usd", a.map((y) => y.contractAssets)),
+      row("Contract liabilities at year end", "usd", a.map((y) => y.contractLiabilities)),
+      row(EBITDA, "usd", a.map((y) => y.ebitda), { emphasis: "subtotal" }),
+      row("Other working capital in the year (derived)", "usd", a.map((y, i) => y.otherWC - (i === 0 ? 0 : a[i - 1].otherWC))),
+      row("Operating cash flow", "usd", a.map((y) => y.operatingCashFlow), { emphasis: "total" }),
+      row("Capital expenditure", "text", a.map(() => NOT_MODELED)),
+      row("Income tax", "text", a.map(() => NOT_MODELED)),
+      row("Payables", "text", a.map(() => NOT_MODELED)),
+    ];
+  },
+  dependsOn: {
+    outputs: [
+      "network.annual.revenue",
+      "network.annual.billed",
+      "network.annual.collected",
+      "network.annual.receivables",
+      "network.annual.contractAssets",
+      "network.annual.contractLiabilities",
+      "network.annual.ebitda",
+      "network.annual.otherWC",
+      "network.annual.operatingCashFlow",
+    ],
+    parameters: [...new Set([...financeParameters, ...cashParameters])],
+  },
+  notes: [
+    ILLUSTRATIVE,
+    NETWORK_UNITS,
+    "Operating cash flow is operating EBITDA plus cash collected less revenue earned, less the year's other working capital.",
+    "Contract liabilities are a year-end balance of services billed in advance and not yet delivered, not additional revenue. Collections assume every invoice is paid after the collection lag; bad debt is not modeled.",
+    "Capex, tax and payables are not modeled in the investor engine, so they read Not modeled, never zero, and no free cash flow is shown.",
+  ],
+  audiences: INVESTOR_TABLE_AUDIENCES,
+  engine: ENGINE,
+};
+
+export const FINANCE_TABLES: InvestorDataTable[] = [financeAnnualPl, financeCashConversion, financeMonthly];

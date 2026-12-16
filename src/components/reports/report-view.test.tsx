@@ -9,10 +9,11 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { reportsFor } from "@/components/scenario/investor/shell-state";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
 import { readExhibit } from "./ExhibitView";
-import type { DataTableDef } from "@/lib/reports/types";
+import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
-import { executiveOverview, exhibitHeadlines } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
+import { millions } from "@/components/scenario/format";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -24,6 +25,107 @@ const render = (reportId: string, inputs: InvestorV5Inputs, extra: Partial<Repor
   );
 
 /** What a report shows for a result: each exhibit's conclusion, metric values and table cells. */
+/** The figures the Member Value report shows: the first exhibit's conclusion, then each section's cards. */
+function memberValueShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (e: ExhibitDef<ReturnType<typeof calculate>>, id: string) => readExhibit(e, r).metrics.find((m) => m.id === id)!.text;
+  const wf = exhibitById("member.value-waterfall")!;
+  const gr = exhibitById("member.scale-economics")!;
+  const t = r.alternatives.totals;
+  const growth = gr.metrics.find((m) => m.metricId === "advantage0")!.read(r) === null ? [gr.conclusion(r)] : ["advantage0", "advantage50", "advantage100"].map((id) => text(gr, id));
+  return [
+    wf.conclusion(r),
+    ...["savingsPercent", "premiumPercent", "netPercent"].map((id) => text(wf, id)),
+    moneyK(r.bridge.comparableBaseline),
+    moneyK(r.bridge.total),
+    text(exhibitById("member.value-capture")!, "vcpYear1"),
+    moneyK(t.statusQuo),
+    moneyK(t.mlo),
+    ...growth,
+  ];
+}
+
+/** The figures the Capital Requirements report shows: the first exhibit's conclusion, then each section's cards. */
+function capitalShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const f = r.network.funding;
+  const m = (k: number) => millions(Math.round(k / 100) * 100);
+  return [
+    exhibitById("capital.funding-summary")!.conclusion(r),
+    m(f.fundingToSustainability!),
+    m(f.capitalSelected!),
+    m(f.autoRaise60),
+    text("capital.monthly-cash", "trough"),
+    text("capital.monthly-cash", "cash60"),
+    f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`,
+    text("revenue.recurring", "crr5"),
+    text("revenue.recurring", "arr5"),
+    text("finance.five-year-summary", "ebitda5"),
+    m(r.tornado.combined.fundingNeed60),
+  ];
+}
+
+/** The figures the Financial Performance report shows: the first exhibit's conclusion, then each section's cards. */
+function financialPerformanceShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (e: ExhibitDef<ReturnType<typeof calculate>>, id: string) => readExhibit(e, r).metrics.find((m) => m.id === id)!.text;
+  const five = exhibitById("finance.five-year-summary")!;
+  const bridge = exhibitById("finance.contribution-bridge")!;
+  const cash = exhibitById("finance.revenue-to-cash")!;
+  const lev = exhibitById("scale.revenue-delivery")!;
+  const turn = r.network.annual.findIndex((y) => y.ebitda >= 0);
+  return [
+    five.conclusion(r),
+    text(cash, "earned5"),
+    text(five, "ebitda5"),
+    turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`,
+    text(bridge, "contribution5"),
+    text(bridge, "centralShare5"),
+    ...["grossMargin1", "grossMargin5", "ebitdaMargin5"].map((id) => text(lev, id)),
+    ...["collected5", "contractLiabilities5", "receivables5"].map((id) => text(cash, id)),
+  ];
+}
+
+/** The reports whose Analysis is a set of numbered sections (owner briefs, 2026-12-16) rather than generic exhibits. */
+const SECTIONED = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"];
+
+/** The figures the Enterprise Scale report shows: each section's cards, read from the canonical exhibits and engine outputs. */
+function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const a = r.network.annual;
+  const f = r.acquisition.launchFeasibility;
+  return [
+    exhibitById("revenue.recurring")!.conclusion(r),
+    text("revenue.recurring", "crr5"),
+    text("revenue.recurring", "arr5"),
+    text("revenue.recurring", "signed5"),
+    text("revenue.recurring", "live5"),
+    text("network.annual-revenue", "revenue5"),
+    text("finance.contribution-bridge", "central5"),
+    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
+    ...(a[0].revenue > 0 && a[0].central > 0 ? [`${(a[4].central / a[0].central).toFixed(1)}\u00d7`] : []),
+    text("scale.seasoned-margin", "blended5"),
+    text("scale.seasoned-margin", "seasoned5"),
+    text("scale.seasoned-margin", "firstYearShare5"),
+    String(f.years[4].planned),
+    text("scale.launch-feasibility", "beyondHorizon"),
+  ];
+}
+
+/** The figures the Firm-MSO Profitability report shows: each section's cards, read from the canonical exhibits. */
+function msoShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const hours = exhibitById("mso.released-hours")!.metrics.find((m) => m.metricId === "releasedHours")!.read(r) as number;
+  return [
+    readExhibit(exhibitById("mso.member-payback", 1)!, r).metrics.find((m) => m.id === "payback")!.text,
+    ...["tmi", "peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
+    ...["msoFee1", "msoGross", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
+    moneyK(r.maturity[0].cost),
+    ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
+    moneyK(r.maturity[4].gross),
+    text("mso.contract-year", "cyMargin1"),
+    ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -33,6 +135,19 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
     // the headline table opens in a modal from the header (UAT 2026-12-14), so the KPI figures stand for it here.
     return [executiveOverview(r).narrative, ...executiveOverview(r).cards.map((c) => c.value)];
   }
+  // R1 is the four-question Member Value report (owner brief, 2026-12-16): its cards' figures and the header's
+  // conclusion line; each exhibit's own conclusion and rows are on the Data tab.
+  if (reportId === "member-value") return memberValueShown(r);
+  // R5 is the four-section Capital Requirements report (owner brief "06 Capital Efficiency", 2026-12-16): its cards'
+  // figures and the header's conclusion line; each exhibit's own rows are on the Data tab.
+  if (reportId === "capital-requirements") return capitalShown(r);
+  // R4 is the four-section Financial Performance report (owner brief, 2026-12-16): its cards' figures and the header's
+  // conclusion line; the schedules are on the Data tab.
+  if (reportId === "financial-performance") return financialPerformanceShown(r);
+  // R3 is the five-section Enterprise Scale report (owner brief, 2026-12-16): its cards' figures and the header's conclusion.
+  if (reportId === "enterprise-scale") return enterpriseScaleShown(r);
+  // R2 is the four-section Firm-MSO Profitability report (owner brief, 2026-12-16): its cards' figures.
+  if (reportId === "mso-profitability") return msoShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -73,7 +188,36 @@ for (const id of REPORTS) {
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
-      assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
+      if (SECTIONED.includes(id)) assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
+      else assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
+    }
+    if (id === "member-value") for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
+    if (id === "capital-requirements") {
+      for (const t of capitalShown(r)) assert.ok(html.includes(esc(t)), t);
+      // Four sections in the brief's order; all eight sensitivity cases by name; no controls on Analysis.
+      assert.deepEqual([...html.matchAll(/>Report (0[1-4])</g)].map((x) => x[1]), ["01", "02", "03", "04"]);
+      assert.equal((html.match(/data-sensitivities=""[\s\S]*?<\/ul>/)?.[0].match(/<li /g) ?? []).length, r.tornado.ranked.length, "every case");
+      assert.doesNotMatch(html.split('data-evidence=')[0], /<input|<select/, "no controls in the sections");
+    }
+    if (id === "financial-performance") {
+      assert.equal((html.match(/data-financial-performance=""/g) ?? []).length, 1, "four-section analysis");
+      assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
+      assert.ok(html.includes('id="exhibit-finance.margins"'), "margins section");
+      assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
+      assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
+    }
+    if (id === "enterprise-scale") {
+      // Five numbered sections, then the two analyses held in other reports; no empty target card.
+      assert.equal((html.match(/data-section-lead=""/g) ?? []).length, 5, "five sections");
+      assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
+      for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
+    }
+    if (id === "mso-profitability") {
+      // Each section names its basis; the margin section keeps the contract-year view apart; no realized-cash claim.
+      assert.equal((html.match(/data-basis=""/g) ?? []).length >= 4, true, "bases");
+      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("not combined with the figures above"), "contract-year basis kept apart");
+      assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");

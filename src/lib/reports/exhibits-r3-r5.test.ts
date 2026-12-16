@@ -45,17 +45,18 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  // The pitch exhibits (2026-12-16): recurring revenue leads R3; revenue against delivery cost follows the annual revenue.
+  // Enterprise Scale v5 (owner brief, 2026-12-16): the five sections in order, then the two analyses that move to other reports.
   assert.deepEqual(reportById("enterprise-scale")?.exhibits, [
     "revenue.recurring",
     "network.annual-revenue",
-    "scale.revenue-delivery",
-    "scale.seasoned-margin",
     "scale.operating-leverage",
+    "scale.seasoned-margin",
     "scale.launch-feasibility",
+    "scale.revenue-delivery",
     "scale.top-down",
   ]);
-  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"]);
+  // Financial Performance v3 (owner brief, 2026-12-16): growth and profitability leads, then the bridge and cash conversion.
+  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.contribution-bridge", "finance.revenue-to-cash"]);
   assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });
 

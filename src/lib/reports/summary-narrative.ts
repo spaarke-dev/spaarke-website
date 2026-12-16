@@ -26,9 +26,9 @@
  * owner's wording.
  */
 
-export const SUMMARY_NARRATIVE_VERSION = "4";
+export const SUMMARY_NARRATIVE_VERSION = "5";
 
-export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "risks" | "growth";
+export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "growth";
 
 /** Each block's paragraph, with the canonical exhibit its card shows. */
 export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: string }> = {
@@ -89,10 +89,6 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
       "Spaarke's Managed Legal Operations model is designed to change that relationship. Technology, AI, engineered workflows and shared expertise enable members to support greater operating demand without a proportional increase in operating expenditure.",
       "For members, this creates the potential for expanding practice margins and greater competitive flexibility. For Spaarke, it strengthens the long-term value of the commercial relationship and creates opportunities to provide additional operating capabilities as member requirements evolve.",
     ].join("\n\n"),
-  },
-  risks: {
-    exhibitId: "capital.tornado",
-    text: "The plan rests on a small number of assumptions: how quickly technology-led transformation reduces delivery cost, how fast Firm-MSOs launch and go live, and how promptly members pay. Each is set out in the Scenario Lab, where it can be tested on its own or together with the others. The sensitivities show how much room the initial funding leaves if several of them fall short together.",
   },
   investment: {
     exhibitId: "summary.investment",
