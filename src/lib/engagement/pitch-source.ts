@@ -17,6 +17,8 @@ export type PitchExhibits = {
   scenarioLabel: string;
   asOf: string;
   versionLine: string;
+  /** The assumption set the figures come from, for the version tag; absent when it cannot be told. */
+  setVersion?: string;
   /** The released snapshot, printed with each exhibit (task 063). */
   snapshotId?: string;
   visible: (exhibit: ExhibitDef<unknown>, variant: Variant) => boolean;
@@ -48,13 +50,22 @@ export function pitchTile(ref: Opportunity["metrics"][number]["exhibit"], plan: 
   return result === null ? null : { exhibit, result, variant: ref.variant };
 }
 
+/** The case official material uses: the pitch deck, Thesis in Brief and the Investment Proposition (Ralph, 2026-12-16). */
+export const PLAN_CASE = "plan";
+
+/** A v5 lab's inputs for one of its cases: the set's inputs with that preset applied; the opening inputs when it has none. */
+function caseInputs(lab: Extract<ServedLab, { edition: "v5" }>, caseId: string | undefined) {
+  const preset = (lab.set.presets ?? []).find((p) => p.id === caseId);
+  return preset ? { ...lab.set.inputs, ...(preset.inputs as Partial<typeof lab.set.inputs>) } : lab.opening;
+}
+
 /**
  * Where Our Pitch's exhibits read from (BP-03 task 012, task 063). The rule,
  * in order:
  *
  * 1. No investor release published (`released` is null): the set the
- *    Scenario Lab shows, opened on its default case, as before the first
- *    release. Its footnote marks the figures illustrative unless the set is
+ *    Scenario Lab shows, on its Plan Case (its default case when it has
+ *    none). Its footnote marks the figures illustrative unless the set is
  *    reconciled.
  * 2. A release published and verified: the released snapshot's result, and
  *    only the exhibits its manifest pins for Our Pitch (id, version and
@@ -93,6 +104,7 @@ export function pitchExhibitsFor(
       asOf: id.asOf,
       snapshotId: id.snapshotId,
       versionLine: versionLabel(snapshot.engineVersion, { modelVersion: snapshot.modelVersion, version: snapshot.setId }),
+      ...(snapshot.setId ? { setVersion: snapshot.setId } : {}),
       visible,
       release: {
         releaseId: release.releaseId,
@@ -102,15 +114,18 @@ export function pitchExhibitsFor(
     };
   }
   if (!lab) return null;
-  // Before the first release: a v5 lab opens on the set's default case, so the exhibits read the same opening inputs.
-  const plan = planResult(lab.edition === "v5" ? { ...lab.set, inputs: lab.opening } : lab.set);
+  // Before the first release: the Plan Case, the case every official material uses (Ralph, 2026-12-16), or the
+  // set's default case when the set has no Plan Case.
+  const caseId = lab.edition === "v5" ? (lab.cases.some((c) => c.id === PLAN_CASE) ? PLAN_CASE : lab.set.defaultPreset) : undefined;
+  const plan = planResult(lab.edition === "v5" ? { ...lab.set, inputs: caseInputs(lab, caseId) } : lab.set);
   if (!plan) return null;
-  const preset = lab.edition === "v5" ? lab.cases.find((c) => c.id === lab.set.defaultPreset)?.label : undefined;
+  const preset = lab.edition === "v5" ? lab.cases.find((c) => c.id === caseId)?.label : undefined;
   return {
     plan,
     scenarioLabel: preset ?? "Standard plan",
     asOf: lab.set.approvedAt ?? `set ${lab.set.version}`,
     versionLine: versionLabel(lab.set.engineVersion, lab.set),
+    setVersion: lab.set.version,
     visible,
   };
 }
