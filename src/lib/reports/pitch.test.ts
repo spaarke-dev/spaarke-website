@@ -144,7 +144,7 @@ test("primarySize: always the Medium firm (owner, 2026-12-16); the largest share
   assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "medium");
   const noMedium = (w: Record<string, number>) => {
     const r = withWeights(w);
-    const { medium: _m, ...rest } = r.metrics.bySize;
+    const rest = Object.fromEntries(Object.entries(r.metrics.bySize).filter(([k]) => k !== "medium"));
     return { ...r, metrics: { ...r.metrics, bySize: rest } } as unknown as R;
   };
   assert.equal(primarySize(noMedium({ small: 50, medium: 0, large: 20 })), "small");
