@@ -61,7 +61,7 @@ function capitalShown(r: ReturnType<typeof calculate>): string[] {
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
     text("finance.five-year-summary", "ebitda5"),
-    m(r.tornado.combined.fundingNeed60),
+    m(r.tornado.combined.autoRaise60),
   ];
 }
 

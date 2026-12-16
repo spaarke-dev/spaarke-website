@@ -821,18 +821,25 @@ export function SensitivityCases({ result, level, count = 4 }: { result: R; leve
  * (exported for the Capital Requirements report). Widths are display geometry.
  */
 export function DownsidePanel({ result, level }: { result: R; level: number }) {
-  const base = valueOf(summaryKpis, "capitalNeeded", result);
-  const selected = valueOf(summaryCapital, "capitalSelected", result);
-  const downside = result.tornado.combined.fundingNeed60;
-  const scale = Math.max(1e-9, base ?? 0, selected ?? 0, downside);
-  const headroom = base !== null && selected !== null ? selected - base : null;
-  const gap = selected !== null ? downside - selected : null;
+  // One basis throughout (owner decision 2026-12-16): requirements include the scenario's reserve, the same basis as the
+  // Capital Requirements funding bridge, and headroom and gaps are taken from the figures as shown ($0.1M).
+  const shown = (k: number) => Math.round(k / 100) * 100;
+  const base = result.network.funding.autoRaise60;
+  const selectedK = valueOf(summaryCapital, "capitalSelected", result);
+  const selected = selectedK === null ? null : shown(selectedK);
+  const downside = result.tornado.combined.autoRaise60;
+  const reserve = result.network.funding.reservePercent;
+  const scale = Math.max(1e-9, base, selected ?? 0, downside);
+  const headroom = selected !== null ? selected - shown(base) : null;
+  const gap = selected !== null ? shown(downside) - selected : null;
   const orange = "text-[#c2410c]";
   const H = `h${Math.min(6, level)}` as "h3";
   return (
     <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
       <H className="text-fg m-0 text-[15px] font-semibold">Capital resilience under combined downside</H>
-      <p className="text-fg-mid m-0 mt-1 text-[12px]">Total modeled capitalization requirement by scenario</p>
+      <p className="text-fg-mid m-0 mt-1 text-[12px]">
+        Capital required through month 60 by scenario{reserve ? `, including the ${reserve}% reserve` : ""}
+      </p>
       <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-downside="">
         {(
           [
@@ -856,13 +863,13 @@ export function DownsidePanel({ result, level }: { result: R; level: number }) {
         {headroom !== null && (
           <p className="m-0" data-headroom="">
             <span className={`block text-[18px] font-semibold tabular-nums ${headroom < 0 ? orange : "text-fg"}`}>{m1(headroom)}</span>
-            <span className="text-fg-mid block text-[12px]">{headroom < 0 ? "Base plan funding gap" : "Base plan funding headroom"}</span>
+            <span className="text-fg-mid block text-[12px]">{headroom < 0 ? "Base plan funding gap, after reserve" : "Base plan funding headroom, after reserve"}</span>
           </p>
         )}
         {gap !== null && (
           <p className="m-0" data-downside-gap="">
             <span className={`block text-[18px] font-semibold tabular-nums ${gap > 0 ? orange : "text-fg"}`}>{m1(gap)}</span>
-            <span className="text-fg-mid block text-[12px]">{gap > 0 ? "Combined downside funding gap" : "Combined downside funding headroom"}</span>
+            <span className="text-fg-mid block text-[12px]">{gap > 0 ? "Combined downside funding gap, after reserve" : "Combined downside funding headroom, after reserve"}</span>
           </p>
         )}
       </div>

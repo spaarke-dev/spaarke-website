@@ -550,7 +550,8 @@ function Resilience({ result }: { result: R }) {
   const top = t.ranked[0] ?? null;
   const c = t.combined;
   const selectedK = valueOf(summaryCapital, "capitalSelected", result);
-  const gap = selectedK === null ? null : shown(c.fundingNeed60) - shown(selectedK);
+  // Against the requirement with reserve, the same basis as section 01's headroom (owner decision 2026-12-16).
+  const gap = selectedK === null ? null : shown(c.autoRaise60) - shown(selectedK);
   const sumOfCases = t.ranked.reduce((a, x) => a + shown(x.needDelta), 0);
   const singles = t.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => (SENSITIVITY_CASE_TEXT[x.label] ?? [x.label])[0]);
   return (
@@ -572,7 +573,7 @@ function Resilience({ result }: { result: R }) {
         <Kpi id="combinedDelta" label="Combined downside" value={signed(shown(c.needDelta))} note="Incremental 60-month need" tone={c.needDelta > 0 ? "warning" : "plain"} />
         <Kpi
           id="stressedGap"
-          label={gap !== null && gap <= 0 ? "Stressed funding headroom" : "Stressed funding gap"}
+          label={gap !== null && gap <= 0 ? "Stressed funding headroom, after reserve" : "Stressed funding gap, after reserve"}
           value={gap === null ? "Not available" : millions(Math.abs(gap))}
           note={selectedK === null ? undefined : `Against ${millions(shown(selectedK))} ${fixed(result.network.funding) ? "seed" : "raise"}`}
           tone={gap !== null && gap > 0 ? "warning" : "plain"}
@@ -592,8 +593,8 @@ function Resilience({ result }: { result: R }) {
         />
         <p className="text-fg m-0 mt-3 text-[15px]" data-stress-schedule="">
           {c.firstBreachMonth !== null
-            ? `Under the combined downside, with the scenario's funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(shown(c.troughCash))} at its lowest.`
-            : `Under the combined downside, with the scenario's funding, cash stays above zero, at ${money(shown(c.troughCash))} at its lowest.`}{" "}
+            ? `Under the combined downside, with the scenario's funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`
+            : `Under the combined downside, with the scenario's funding, cash stays above zero, at ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`}{" "}
           {c.firstSustainedPositiveMonth === null ? "Operating cash flow does not stay positive within 60 months." : `Operating cash flow stays positive from month ${c.firstSustainedPositiveMonth}.`}
           {singles.length ? ` On its own, cash goes below zero under: ${singles.join("; ")}.` : " No single case takes cash below zero."}
         </p>

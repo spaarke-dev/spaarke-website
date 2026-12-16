@@ -496,7 +496,7 @@ test("01 and 03 legends name their series", () => {
   for (const t of ["What increases our capital requirements?", "Capital resilience under combined downside", "Base plan requirement", "Proposed capitalization", "Combined downside requirement"]) assert.ok(sv.includes(t), t);
   assert.equal((sv.match(/<li /g) ?? []).length, Math.min(4, r.tornado.ranked.length) + 3);
   const m1 = (k: number) => `${"$"}${(Math.abs(k) / 1000).toFixed(1)}M`;
-  assert.ok(sv.includes(m1(r.tornado.combined.fundingNeed60)));
+  assert.ok(sv.includes(m1(r.tornado.combined.autoRaise60)), "downside requirement with reserve");
   // 04: the owner's lead and card labels (2026-12-16).
   const cp = block(html, "summary.capital");
   assert.ok(cp.includes(esc(CAPITAL_LEAD)));
