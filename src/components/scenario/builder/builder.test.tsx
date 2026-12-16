@@ -13,6 +13,7 @@ import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { caseSummary, casesVaryFirms, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
 import { MarketProfiles, roughMoney } from "./StageExhibit";
+import { clampLever } from "./LeverControl";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
@@ -293,6 +294,35 @@ test("Enterprise Scale offers the acquisition pace (engine 05.18) and says what 
   const over = runReport(thin).result!.acquisitionPace!.overFunnel;
   assert.ok(over.length > 0);
   assert.match(render(4, thin), new RegExp(`data-pace-infeasible="">[^<]*Not feasible at this pace: [a-z]+ exceed the funnel&#x27;s expected signings in Years? ${over.join(", ")}`));
+});
+
+test("lever cards show the default top right with a reset, and hold entries to their limits", () => {
+  const html = render(2, THREE_LEVERS);
+  // The starting case here is the published set (0%); the draft's 15% is a change, so its reset is live.
+  assert.match(html, /data-lever-default=""><span[^>]*>Default 0%<\/span>/);
+  assert.match(html, /<button type="button" aria-label="Reset Savings on existing operations to the default, 0%"/);
+  assert.match(html, /<button type="button" disabled="" aria-label="Reset Growth in operating demand to the default, 0%"/, "unchanged: nothing to reset");
+  assert.doesNotMatch(html, /Starting case:/);
+  const lever = (id: string) => LEVERS.find((l) => l.id === id)!;
+  assert.equal(clampLever(lever("operatingSavings"), -5), 0);
+  assert.equal(clampLever(lever("operatingSavings"), 140), 100);
+  assert.equal(clampLever(lever("transformationMonths"), -3), 0);
+  assert.equal(clampLever(lever("acquisitionPace"), -80), -50, "the pace may go negative, to its own limit");
+  assert.ok(Number.isNaN(clampLever(lever("operatingSavings"), NaN)), "an empty field stays empty for validation");
+});
+
+test("Your Investment Case: report tools in the title row, assumptions collapsed and read-only, no revise links", () => {
+  const html = render(6, THREE_LEVERS, { onPrint: () => assert.fail("rendering never prints"), onSave: async () => null });
+  assert.match(html, /data-report-tools=""/);
+  assert.ok(html.indexOf("data-report-tools") < html.indexOf("data-builder-review"), "in the title row, above the report");
+  assert.match(html, /<details[^>]*data-assumptions-section=""/);
+  assert.doesNotMatch(html, /<details[^>]*data-assumptions-section=""[^>]*open/);
+  assert.doesNotMatch(html, /Revise in Step/);
+  assert.doesNotMatch(html, /data-assumption="[^"]*"><button/);
+  assert.match(html, /data-why=""/);
+  const whys = [...html.matchAll(/data-why=""[\s\S]*?<p[^>]*>([^<]*)<\/p>/g)].map((m) => m[1]);
+  assert.equal(whys.length, 4);
+  for (const w of whys) assert.ok(w.split(/\. /).length >= 3, "three or more sentences");
 });
 
 test("the reducer navigates six stages, resets a stage's levers and resumes", () => {
