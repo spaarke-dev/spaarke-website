@@ -19,7 +19,7 @@ import { COST_CLASSIFICATION_NOTE, costProvider, margin, validateCostTerms } fro
 import { feeBridge, feeProvider, validateFeeTerms } from "./commercial/fees";
 import { HORIZON, providerKernel, type KernelMonth, type ProviderCohort } from "./commercial/kernel";
 import { investorMetrics, type MemberSeries } from "./investor-metrics";
-import { fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
+import { billingTerm, fundingFromInvestor, toTermsFromInvestor } from "./commercial/terms";
 import { axisOf } from "./catalog";
 import {
   COMMERCIAL_SCHEMA,
@@ -763,11 +763,18 @@ export const central = (a: InvestorV5Inputs) => v4Central(kept(a));
 export const workflow = (a: InvestorV5Inputs) => v4Workflow(kept(a));
 export const launchSchedule = (a: InvestorV5Inputs) => v4LaunchSchedule(kept(a));
 
-/** First month from which monthly operating cash flow stays at or above zero through month 60; null if none. */
-export function firstSustainedPositive(flows: readonly number[]): number | null {
+/**
+ * First month from which operating cash flow stays at or above zero through month 60; null if none. Engine 05.16: with
+ * invoices covering `period` months, cash flow is judged over each billing period (a rolling sum of `period` months), so the
+ * months between invoices do not read as losses; the month given ends the first such period. A period of 1 is month by month.
+ */
+export function firstSustainedPositive(flows: readonly number[], period = 1): number | null {
+  const w = Math.max(1, Math.floor(period));
   let from: number | null = null;
-  for (let i = flows.length - 1; i >= 0; i--) {
-    if (flows[i] < 0) break;
+  for (let i = flows.length - 1; i >= w - 1; i--) {
+    let sum = 0;
+    for (let j = i - w + 1; j <= i; j++) sum += flows[j];
+    if (sum < 0) break;
     from = i + 1;
   }
   return from;
@@ -1169,7 +1176,9 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       if (t >= 1 && t <= months.length) into[t - offset] += total / spread;
   };
   schedule.forEach((m, i) => spreadLaunch(launchCostByMonth, launchTotal(sizeOfCohort[i]), firms ? firms[i].signMonth : m, m, 0));
-  const billed = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag }));
+  // Engine 05.16: a firm still under contract after month 60 keeps its advance invoices going past the horizon.
+  const continues = (stop: number | null) => stop === null || stop > HORIZON;
+  const billed = billingSchedule(months, (cohort) => ({ components: (termsBy.get(cohort) ?? terms).components, collectionLag: a.collectionLag, continues: continues(list[cohort - 1].stopMonth) }));
   const bill = billed.months;
   const billByCohort = billed.byCohort;
   const bud = central(a);
@@ -1257,7 +1266,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     gapToZero: Math.max(0, -trough.cash),
     gapToMinimum: Math.max(0, funding.minimumLiquidity - trough.cash),
     minimumBreaches: rows.filter((r) => r.cash < funding.minimumLiquidity).length,
-    firstSustainedPositiveMonth: firstSustainedPositive(rows.map((r) => r.operatingCashFlow)),
+    firstSustainedPositiveMonth: firstSustainedPositive(rows.map((r) => r.operatingCashFlow), billingTerm(a.baseBilling) === "advance" ? a.advanceMonths : 1),
     cash24: rows[23].cash,
     horizonNote: HORIZON_NOTE,
     // Executive summary (2026-12-13): the capital assessment's inputs and totals, additive outputs.
@@ -1415,7 +1424,7 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       const stop = stopMonthFor(a, 1 + onboard);
       const c: ProviderCohort = { ...list[i], launchMonth: 1 + onboard, stopMonth: stop };
       const runs = providerKernel([c], { detail: true });
-      standalone[size] = seriesOf(runs, billingSchedule(runs, billingFor), c, size, 1, contracts[i], { stopMonth: stop, reason: stop === null ? null : "exit", termEnds: [] });
+      standalone[size] = seriesOf(runs, billingSchedule(runs, (cohort) => ({ ...billingFor(cohort), continues: continues(stop) })), c, size, 1, contracts[i], { stopMonth: stop, reason: stop === null ? null : "exit", termEnds: [] });
     }
     metricsBasis = { cohorts, standalone };
   }

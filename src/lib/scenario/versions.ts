@@ -63,7 +63,10 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // reproduces 05.14), and additive, report-only metrics: conversion, the
   // opportunities the signings need and the pipeline in progress, and the
   // gaps against the funnel, onboarding capacity and central capacity.
-  "investor-v5": "05.15",
+  // 05.16 (2026-12-16): advance billing continues past month 60 for firms
+  // still under contract, so the last advance invoice is not lost at the
+  // horizon. No new inputs; same-month and arrears billing are unchanged.
+  "investor-v5": "05.16",
   "mlo-v3": "03.00",
 };
 
