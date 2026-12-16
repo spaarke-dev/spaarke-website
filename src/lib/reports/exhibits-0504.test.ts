@@ -22,6 +22,8 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 // Figures only (owner, 2026-12-16): conclusions now print money to one decimal, so the digest leaves out the wording; the
 // rows, metrics and series it hashes are the raw figures, unchanged since the 05.03 engine (recomputed on main, fc736324).
 // summary.headlines formats some cells as text, so its two hashes were reset after checking only the rounding changed.
+// Pitch exhibits (2026-12-16): summary.headlines reads the premium from member.value-capture version 3; the values are equal
+// with the levers off and only the row label changed, so its two hashes were reset again.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const rendered = (e: Any, r: any) => digest({ rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
 
@@ -46,7 +48,7 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "capital.monthly-cash": "a0580fe1dbf3076dea047e0f95617ac1aba09759dfa71643e0a432f7faed453e",
     "capital.funding-summary": "41d5efc2c2de3c8468f88c8bcf5b3068f53651611bb398111eb85cc76acfb5a7",
     "capital.tornado": "000917a176d7e3e08f4363949ff10ef6c4aa794f40976dc84a3d86cf356cdaf4",
-    "summary.headlines": "685eb7496c9b4b13d0e4e04fae3508b3ef7bc50fd5eeec415bc44d5466c0c121",
+    "summary.headlines": "740ba0d09493069195cdddd0c0370e56c70ce6d62a8fb50cb8b434e3bc8f7d50",
   },
   syntheticV5Catalogue: {
     "network.annual-revenue": "df760a2ada0b2090677ebfb23336d56ae1c55393feb13db6125c7fc7ca274210",
@@ -63,7 +65,7 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "capital.monthly-cash": "f06dce6538a3be7935ce8bec1e39851d2aef2da748dbaa232f15033e90c39a99",
     "capital.funding-summary": "9adc0e06ce2a83c5021dc0b86d283fd8652cad14757acde53f01a3e2355a1e86",
     "capital.tornado": "e20779c421dc94ac73e9362f1d86c4c7e82b00a6ae5269ef7abd8d81684cc46a",
-    "summary.headlines": "9097ebee0d5e46ef3aead513686fede8b373dc4a58e0f3de1ee31b6b1fb4e458",
+    "summary.headlines": "99e1452c03830cc4442d00d605e95fb1cc57fcd778ebdd114d1377937fcc4f29",
   },
 };
 
@@ -77,7 +79,9 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
     for (const [id, before] of Object.entries(BEFORE_0504[name])) {
       // The launch feasibility adds one row naming the driver; version 1 is the comparison.
       // The investor story (2026-12-16) adds capital.funding-summary version 2; version 1 is the comparison.
-      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : id === "capital.funding-summary" ? exhibitById(id, 1)! : exhibitById(id)!;
+      // The pitch exhibits (2026-12-16) add member.value-capture version 3 (the premium as the capability fee); version 2 is the comparison.
+      const e =
+        id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : id === "capital.funding-summary" ? exhibitById(id, 1)! : id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
       assert.equal(rendered(e, r), before, id);
     }
     // Version 2 of the launch feasibility: the same conclusion, metrics and series, plus the driver row.
@@ -96,7 +100,8 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
 test("with a firm mix, the member-level exhibits add one row per size and state the size differences", () => {
   const r = calculate(syntheticV5Mix);
   for (const id of MEMBER_LEVEL) {
-    const e = exhibitById(id)!;
+    // member.value-capture version 3 (2026-12-16) is tested in story.test.ts; version 2 adds the rows by size.
+    const e = id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
     assert.equal(e.version, 2, id);
     const v1 = exhibitById(id, 1)!;
     const rows = e.table.rows(r);

@@ -1,0 +1,202 @@
+/**
+ * The investor pitch exhibits (owner review, 2026-12-16): recurring revenue,
+ * one Firm-MSO's cash recovery, revenue against delivery cost, the member value
+ * waterfall and the economics of growth, and the value capture's version 3.
+ * Synthetic fixtures only.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { calculate, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { catalogEntry } from "@/lib/scenario/catalog";
+import { exhibitById, reportById } from "./registry";
+import type { ExhibitDef } from "./types";
+import {
+  firstYearSentence,
+  memberScaleEconomics,
+  memberValueWaterfall,
+  msoMemberPayback,
+  NOT_IN_PLAN,
+  PAYBACK_MONTHS,
+  PITCH_EXHIBITS,
+  primarySize,
+  revenueRecurring,
+  scaleRevenueDelivery,
+  WATERFALL_BUDGET,
+} from "./exhibits/pitch";
+import { memberValueCapture, memberValueCaptureV3 } from "./exhibits/member-value-capture";
+
+type R = InvestorV5Outputs;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = ExhibitDef<any>;
+const LEVERS = { leverMode: 1, operatingSavings: 20, capabilityPremium: 10, capabilityCostShare: 50, transformationMonths: 12 };
+const MEMBER = { newServiceRevenue: 600, newServiceMargin: 30, realizedMarginGain: 90, variableShareBaseline: 60, variableShareMlo: 20 };
+const plain = calculate(syntheticV5);
+const levers = calculate({ ...syntheticV5, ...LEVERS } as InvestorV5Inputs);
+const entered = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER } as InvestorV5Inputs);
+const mix = calculate({ ...syntheticV5Mix, ...LEVERS, ...MEMBER } as InvestorV5Inputs);
+const RESULTS: [string, R][] = [
+  ["plain", plain],
+  ["levers", levers],
+  ["entered", entered],
+  ["firm mix", mix],
+];
+const metric = (e: Any, id: string) => e.metrics.find((m: { metricId: string }) => m.metricId === id)!;
+const read = (e: Any, id: string, r: R) => metric(e, id).read(r) as number | null;
+
+/** Resolves an output path such as `metrics.years.crr`; arrays resolve through their first row. */
+function resolves(r: R, path: string): boolean {
+  let v: unknown = r;
+  for (const seg of path.split(".")) {
+    if (Array.isArray(v)) v = v[0];
+    if (v && typeof v === "object" && !Array.isArray(v) && !(seg in (v as object))) {
+      // Records keyed by firm size (metrics.bySize) resolve through their first entry.
+      const first = Object.values(v as object)[0];
+      if (first && typeof first === "object" && seg in first) v = first;
+    }
+    if (v === null || typeof v !== "object" || !(seg in (v as object))) return false;
+    v = (v as Record<string, unknown>)[seg];
+  }
+  return true;
+}
+
+test("registered at version 1, approved, listed in their reports, with real outputs and catalog parameters", () => {
+  for (const e of PITCH_EXHIBITS) {
+    assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
+    assert.equal(e.version, 1);
+    assert.equal(e.status, "approved");
+    assert.equal(e.engine, "investor-v5");
+    for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
+    for (const p of e.dependsOn.parameters) assert.ok(catalogEntry(p), `${e.exhibitId}: parameter ${p}`);
+  }
+  assert.ok(reportById("enterprise-scale")?.exhibits.includes("revenue.recurring"));
+  assert.ok(reportById("enterprise-scale")?.exhibits.includes("scale.revenue-delivery"));
+  assert.equal(reportById("mso-profitability")?.exhibits[0], "mso.member-payback");
+  assert.equal(reportById("member-value")?.exhibits[0], "member.value-waterfall");
+  assert.ok(reportById("member-value")?.exhibits.includes("member.scale-economics"));
+});
+
+test("series match periods, rows are uniform, figures are numbers or null, and the wording keeps the house rules", () => {
+  for (const [name, r] of RESULTS) {
+    for (const e of PITCH_EXHIBITS as readonly Any[]) {
+      for (const s of e.series) assert.equal(s.values(r).length, e.periods.length, `${name} ${e.exhibitId} ${s.seriesId}`);
+      const rows = e.table.rows(r);
+      assert.ok(rows.length > 0);
+      for (const row of rows) assert.equal(row.cells.length, e.table.columns.length, `${name} ${e.exhibitId} ${row.label}`);
+      for (const m of e.metrics) {
+        const v = m.read(r);
+        assert.ok(v === null || Number.isFinite(v), `${name} ${e.exhibitId} ${m.metricId}`);
+        // Money at most one decimal; thousands whole (owner, 2026-12-16).
+        if (v !== null && (m.unit === "usd" || m.unit === "usd-k")) assert.match(m.format(v), /^-?\$\d[\d,]*(\.\d)?M$|^-?\$\d+K$/, `${e.exhibitId} ${m.metricId}: ${m.format(v)}`);
+      }
+      const text = [e.conclusion(r), ...rows.map((x: { label: string }) => x.label)].join(" ");
+      assert.doesNotMatch(text, /NaN|undefined|Infinity|—|~|\bpartners?\b|\boffer\b/, `${name} ${e.exhibitId}`);
+    }
+  }
+});
+
+test("01: recurring revenue is the engine's CRR and ARR; the first-year sentence counts members", () => {
+  for (const [, r] of RESULTS) {
+    assert.deepEqual(revenueRecurring.series[0].values(r), r.metrics.years.map((y) => y.crr));
+    assert.deepEqual(revenueRecurring.series[1].values(r), r.metrics.years.map((y) => y.arr));
+    assert.equal(read(revenueRecurring, "signed5", r), r.metrics.years[4].signedFirms);
+  }
+  const y1 = plain.metrics.years[0];
+  const one = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 1 }, ...plain.metrics.years.slice(1)] } };
+  const none = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 0 }, ...plain.metrics.years.slice(1)] } };
+  assert.match(firstYearSentence(one), /^In the first year we close 1 new Firm-MSO member and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\.$/);
+  assert.equal(firstYearSentence(none), "No Firm-MSO member signs in the first year.");
+  assert.ok(revenueRecurring.conclusion(plain).endsWith(firstYearSentence(plain)));
+});
+
+test("02: the payback lines are each size's cumulative cash from its signing month; the figures are the main size's", () => {
+  for (const [, r] of RESULTS) {
+    const main = primarySize(r);
+    const e = r.metrics.bySize[main]!;
+    assert.equal(read(msoMemberPayback, "payback", r), e.paybackAge);
+    assert.equal(read(msoMemberPayback, "peakExposure", r), e.peakCash);
+    assert.equal(read(msoMemberPayback, "tmi", r), e.tmi);
+    for (const s of ["small", "medium", "large"] as const) {
+      const econ = r.metrics.bySize[s];
+      const values = msoMemberPayback.series.find((x) => x.seriesId === s)!.values(r);
+      assert.equal(values.length, PAYBACK_MONTHS);
+      if (!econ) assert.ok(values.every((v) => v === null));
+      else assert.deepEqual(values, Array.from({ length: PAYBACK_MONTHS }, (_, i) => econ.cumulative[econ.signMonth - 1 + i] ?? null));
+    }
+  }
+});
+
+test("primarySize: the largest share of launches, ties to medium, then small", () => {
+  const withWeights = (w: Record<string, number>) => ({ ...plain, sizes: { ...plain.sizes, weights: w } }) as R;
+  assert.equal(primarySize(withWeights({ small: 50, medium: 30, large: 20 })), "small");
+  assert.equal(primarySize(withWeights({ small: 40, medium: 40, large: 20 })), "medium");
+  assert.equal(primarySize(withWeights({ small: 30, medium: 0, large: 30 })), "small");
+  assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "large");
+});
+
+test("03: margins are derived from the same year's engine figures", () => {
+  for (const [, r] of RESULTS) {
+    const a = r.network.annual;
+    assert.deepEqual(scaleRevenueDelivery.series[0].values(r), a.map((y) => y.revenue));
+    assert.deepEqual(scaleRevenueDelivery.series[1].values(r), a.map((y) => y.delivery));
+    assert.equal(read(scaleRevenueDelivery, "grossMargin5", r), a[4].revenue > 0 ? (a[4].gross / a[4].revenue) * 100 : null);
+    assert.equal(read(scaleRevenueDelivery, "ebitdaMargin5", r), a[4].revenue > 0 ? (a[4].ebitda / a[4].revenue) * 100 : null);
+  }
+});
+
+test("05: the waterfall scales the levers to $1M; the premium is positive; value realization only when entered", () => {
+  // Without the three levers: no figure, a plain statement.
+  for (const id of ["savings", "premium", "netSavings", "valueRealization", "totalBenefit"]) assert.equal(read(memberValueWaterfall, id, plain), null, id);
+  assert.match(memberValueWaterfall.conclusion(plain), /needs the three-lever pricing model/);
+  for (const r of [levers, entered]) {
+    const l = r.levers!;
+    const s = read(memberValueWaterfall, "savings", r)!;
+    const p = read(memberValueWaterfall, "premium", r)!;
+    assert.ok(Math.abs(s - (l.operatingSavings / l.baseline) * WATERFALL_BUDGET) < 1e-9);
+    assert.ok(Math.abs(p - (l.capabilityPremium / l.baseline) * WATERFALL_BUDGET) < 1e-9);
+    assert.ok(p > 0, "the premium is the capability fee, never the net fee change");
+    assert.ok(Math.abs(read(memberValueWaterfall, "netSavings", r)! - (s - p)) < 1e-9);
+  }
+  assert.equal(read(memberValueWaterfall, "valueRealization", levers), null);
+  assert.equal(metric(memberValueWaterfall, "valueRealization").empty, NOT_IN_PLAN);
+  assert.match(memberValueWaterfall.conclusion(levers), /not yet in the plan\.$/);
+  const rows = memberValueWaterfall.table.rows(levers);
+  assert.deepEqual(rows.find((x) => x.label === "Economic value realization")!.cells, [NOT_IN_PLAN]);
+  // Entered: the member's new contribution and realized margin gain, scaled the same way.
+  const b = entered.alternatives.netCapabilityBenefit[0];
+  const v = read(memberValueWaterfall, "valueRealization", entered)!;
+  assert.ok(Math.abs(v - ((b.newContribution + b.realizedMarginGain) / entered.levers!.baseline) * WATERFALL_BUDGET) < 1e-9);
+  assert.ok(Math.abs(read(memberValueWaterfall, "totalBenefit", entered)! - (read(memberValueWaterfall, "netSavings", entered)! + v)) < 1e-9);
+});
+
+test("06: today's cost and the MLO fees grow with their variable shares; nothing is drawn until they are entered", () => {
+  for (const r of [plain, levers]) {
+    assert.ok(memberScaleEconomics.series.every((s) => s.values(r).every((v) => v === null)));
+    assert.equal(read(memberScaleEconomics, "advantage100", r), null);
+    assert.match(memberScaleEconomics.conclusion(r), /not yet in the plan/);
+  }
+  for (const r of [entered, mix]) {
+    const f = r.sizes?.bySize?.[primarySize(r)];
+    const m = f?.member?.[0] ?? r.member[0];
+    const [conv, mlo] = memberScaleEconomics.series.map((s) => s.values(r));
+    assert.ok(Math.abs(conv[0]! - m.baseline) < 1e-9, "today's model at today's demand is the comparable spend");
+    assert.ok(Math.abs(mlo[0]! - m.fee) < 1e-9, "the MLO at today's demand is the Year 1 fee");
+    assert.ok(Math.abs(read(memberScaleEconomics, "advantage100", r)! - (m.baseline * (1 + 0.6) - m.fee * (1 + 0.2))) < 1e-6);
+  }
+  assert.deepEqual(entered.alternatives.variableShares, { baseline: 60, mlo: 20 });
+});
+
+test("value capture version 3: the premium is the capability fee; version 2 read the net fee change", () => {
+  assert.equal(exhibitById("member.value-capture"), memberValueCaptureV3);
+  assert.equal(exhibitById("member.value-capture", 2), memberValueCapture);
+  const v3 = read(memberValueCaptureV3, "vcpYear1", levers)!;
+  assert.equal(v3, levers.levers!.capabilityPremium);
+  assert.ok(v3 > 0);
+  // With 20% savings and a 10% premium the fee is below today's spend: the net change is negative, and it is labeled as such.
+  assert.ok(read(memberValueCapture, "vcpYear1", levers)! < 0);
+  assert.equal(read(memberValueCaptureV3, "netChangeYear1", levers), levers.member[0].vcp);
+  assert.match(memberValueCaptureV3.conclusion(levers), /Value Capture Premium of [\d.]+% \(\$[\d.]+K\)[^]*below today.s spend, a net saving\./);
+  // Without the levers both versions read the same premium.
+  assert.equal(read(memberValueCaptureV3, "vcpYear1", plain), read(memberValueCapture, "vcpYear1", plain));
+});

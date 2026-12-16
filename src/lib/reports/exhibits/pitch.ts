@@ -1,0 +1,436 @@
+/**
+ * The investor pitch exhibits (owner direction, 2026-12-16, from the design
+ * brief "Six financial exhibits for the investor pitch", revision 2): recurring
+ * revenue, one Firm-MSO's cash recovery, revenue against delivery cost, the
+ * member value waterfall and the economics of growth. Exhibit 04 (cash and
+ * capital) is `summary.capital`.
+ *
+ * Selections of investor-v5 outputs (`metrics.years`, `metrics.bySize`,
+ * `network.annual`, `levers`, `alternatives` and `sizes.bySize`). Figures the
+ * engine does not output are derived here from engine fields and labeled
+ * "derived": the member waterfall per $1M of comparable spend (the lever
+ * percentages scaled), and the two cost lines of the economics of growth,
+ * B x (1 + v x g) and F x (1 + w x g), from one firm's baseline, fee and
+ * variable shares. A figure whose inputs are not entered is null, "not yet in
+ * the plan", never zero.
+ */
+import { millions, num, pct } from "@/components/scenario/format";
+import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import type { ExhibitDef, MetricDef } from "../types";
+
+type R = InvestorV5Outputs;
+export type PitchSize = "small" | "medium" | "large";
+
+const YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5"];
+const AUDIENCES: ExhibitDef<R>["audiences"] = ["investor", "investor-plan", "staff"];
+const VARIANTS: ExhibitDef<R>["variants"] = ["card", "exhibit", "interactive", "detailed"];
+const ILLUSTRATIVE = "Illustrative scenario, not a forecast or an offer of securities.";
+export const NOT_IN_PLAN = "Not yet in the plan";
+const SIZE_LABEL: Record<PitchSize, string> = { small: "Small", medium: "Medium", large: "Large" };
+const monthText = (n: number) => `Month ${num(n)}`;
+/** Money from $K with at most one decimal (owner, 2026-12-16): $1.2M from $1M up, whole $K below it. */
+const money = (k: number): string => {
+  const sign = k < 0 ? "-" : "";
+  const a = Math.abs(k);
+  return a >= 999.5 ? `${sign}$${(a / 1000).toFixed(1)}M` : `${sign}$${Math.round(a)}K`;
+};
+
+/** The size with the largest share of launches (ties: medium, then small, then large); medium when the result names none. */
+export function primarySize(r: R): PitchSize {
+  const w = r.sizes?.weights as Partial<Record<PitchSize, number>> | undefined;
+  const order: PitchSize[] = ["medium", "small", "large"];
+  if (!w) return "medium";
+  let best: PitchSize = "medium";
+  let top = -1;
+  for (const s of order) {
+    const x = w[s] ?? 0;
+    if (x > top) {
+      top = x;
+      best = s;
+    }
+  }
+  return best;
+}
+export const sizeLabel = (s: PitchSize) => SIZE_LABEL[s];
+
+// ------------------------------------------------- 01 recurring revenue
+
+const years = (r: R) => r.metrics.years;
+const crr5: MetricDef<R> = { metricId: "crr5", label: "Contracted recurring revenue (CRR) at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].crr, format: millions };
+const arr5: MetricDef<R> = { metricId: "arr5", label: "Activated recurring revenue (ARR) at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].arr, format: millions };
+const signed5: MetricDef<R> = { metricId: "signed5", label: "Firm-MSO members signed by Year 5 end", unit: "count", period: "year", read: (r) => years(r)[4].signedFirms, format: num };
+const live5: MetricDef<R> = { metricId: "live5", label: "Firm-MSO members operating at Year 5 end", unit: "count", period: "year", read: (r) => years(r)[4].liveFirms, format: num };
+const signed1: MetricDef<R> = { metricId: "signed1", label: "Firm-MSO members signed in Year 1", unit: "count", period: "year", read: (r) => years(r)[0].signedFirms, format: num };
+const crr1: MetricDef<R> = { metricId: "crr1", label: "Contracted recurring revenue (CRR) at Year 1 end", unit: "usd", period: "year", read: (r) => years(r)[0].crr, format: millions };
+
+/** "In the first year we close N new Firm-MSO members and contract $X of recurring revenue." Empty when none sign in Year 1. */
+export function firstYearSentence(r: R): string {
+  const n = years(r)[0].signedFirms;
+  if (!(n > 0)) return "No Firm-MSO member signs in the first year.";
+  return `In the first year we close ${num(n)} new Firm-MSO ${n === 1 ? "member" : "members"} and generate ${millions(years(r)[0].crr)} in contracted recurring revenue (CRR).`;
+}
+
+function recurringConclusion(r: R): string {
+  const y = years(r)[4];
+  if (!(y.crr > 0)) return "No recurring revenue is contracted within the five years.";
+  const gap = y.crr - y.arr;
+  const awaiting = gap > 0 ? `; the ${millions(gap)} gap is signed scope awaiting activation` : "";
+  return `By Year 5, ${num(y.signedFirms)} Firm-MSO members have signed ${millions(y.crr)} of contracted recurring revenue, of which ${millions(y.arr)} is activated${awaiting}. ${firstYearSentence(r)}`;
+}
+
+export const revenueRecurring: ExhibitDef<R> = {
+  exhibitId: "revenue.recurring",
+  version: 1,
+  engine: "investor-v5",
+  title: "Building a durable recurring revenue base",
+  question: "How large can Spaarke become, and how much of that revenue is contractually committed?",
+  conclusion: recurringConclusion,
+  metrics: [crr5, arr5, signed5, live5, signed1, crr1],
+  periods: YEARS,
+  series: [
+    { seriesId: "crr", label: "CRR, contracted", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.crr) },
+    { seriesId: "arr", label: "ARR, activated", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.arr) },
+  ],
+  table: {
+    columns: YEARS,
+    rows: (r) => [
+      { label: "Contracted recurring revenue (CRR) at year end", cells: years(r).map((y) => y.crr), unit: "usd" },
+      { label: "Activated recurring revenue (ARR) at year end", cells: years(r).map((y) => y.arr), unit: "usd" },
+      { label: "Signed, awaiting activation", cells: years(r).map((y) => y.crr - y.arr), unit: "usd" },
+      { label: "Firm-MSO members signed (cumulative)", cells: years(r).map((y) => y.signedFirms), unit: "count" },
+      { label: "Firm-MSO members operating", cells: years(r).map((y) => y.liveFirms), unit: "count" },
+    ],
+  },
+  dependsOn: {
+    outputs: ["metrics.years.crr", "metrics.years.arr", "metrics.years.signedFirms", "metrics.years.liveFirms"],
+    parameters: ["baseFee", "comparableBaseline", "operatingSavings", "capabilityPremium", "launches1", "launches2", "launches3", "launches4", "launches5", "activationRamp", "launchDelay", "contractTerm", "renewalRate"],
+  },
+  methodology:
+    "CRR is the annualized recurring fee every signed Firm-MSO member has contracted, live or awaiting activation, at year end. ARR is the annualized recurring fee in force from activated scope at year end. The gap is signed scope not yet activated. Recognized revenue is a separate measure of fees earned in the period.",
+  qualifications: [ILLUSTRATIVE, "A member with no fixed term may leave after notice; CRR is not a measure of contract duration."],
+  variants: VARIANTS,
+  audiences: AUDIENCES,
+  status: "approved",
+};
+
+// ----------------------------------------------- 02 one Firm-MSO's payback
+
+/** Months after signing shown for one firm's recovery. */
+export const PAYBACK_MONTHS = 18;
+const econ = (r: R, s: PitchSize) => r.metrics.bySize[s] ?? null;
+const primaryEcon = (r: R) => econ(r, primarySize(r));
+
+const paybackPrimary: MetricDef<R> = { metricId: "payback", label: "Cash recovery, months after signing (main firm size)", unit: "months", period: "month", read: (r) => primaryEcon(r)?.paybackAge ?? null, format: monthText, empty: "Not within 60 months" };
+const peakPrimary: MetricDef<R> = { metricId: "peakExposure", label: "Peak cash exposure (main firm size)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.peakCash ?? null, format: money };
+const tmiPrimary: MetricDef<R> = { metricId: "tmi", label: "Total member investment (main firm size)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.tmi ?? null, format: money };
+const feePrimary: MetricDef<R> = { metricId: "annualFee", label: "Annual contracted fee (main firm size)", unit: "usd", period: "year", read: (r) => primaryEcon(r)?.contractedFee ?? null, format: millions };
+
+/** One size's cumulative cash from its signing month, for PAYBACK_MONTHS months; nulls past the horizon. */
+const cumulativeFromSigning = (r: R, s: PitchSize): (number | null)[] => {
+  const e = econ(r, s);
+  if (!e) return Array(PAYBACK_MONTHS).fill(null);
+  const from = e.signMonth - 1;
+  return Array.from({ length: PAYBACK_MONTHS }, (_, i) => e.cumulative[from + i] ?? null);
+};
+
+function paybackConclusion(r: R): string {
+  const s = primarySize(r);
+  const e = primaryEcon(r);
+  if (!e) return "No Firm-MSO of this size is in the scenario.";
+  const recover =
+    e.paybackAge === null
+      ? "its cumulative cash does not recover within 60 months"
+      : `it recovers its cash in month ${num(e.paybackAge)} after signing`;
+  return `A ${SIZE_LABEL[s].toLowerCase()} Firm-MSO needs a peak of ${money(e.peakCash)} of cash (total member investment ${money(e.tmi)}), and ${recover}, on an annual fee of ${millions(e.contractedFee)}.`;
+}
+
+export const msoMemberPayback: ExhibitDef<R> = {
+  exhibitId: "mso.member-payback",
+  version: 1,
+  engine: "investor-v5",
+  title: "A repeatable, high-value economic unit",
+  question: "Does investing in the next Firm-MSO produce an attractive, repeatable economic return?",
+  conclusion: paybackConclusion,
+  metrics: [paybackPrimary, peakPrimary, tmiPrimary, feePrimary],
+  periods: Array.from({ length: PAYBACK_MONTHS }, (_, i) => `M${i + 1}`),
+  series: (["small", "medium", "large"] as PitchSize[]).map((s) => ({
+    seriesId: s,
+    label: `${SIZE_LABEL[s]} Firm-MSO`,
+    unit: "usd-k" as const,
+    kind: "line" as const,
+    values: (r: R) => cumulativeFromSigning(r, s),
+  })),
+  table: {
+    columns: ["Small", "Medium", "Large"],
+    rows: (r) => {
+      const all = (["small", "medium", "large"] as PitchSize[]).map((s) => econ(r, s));
+      const cell = (f: (e: NonNullable<ReturnType<typeof econ>>) => number | null) => all.map((e) => (e ? f(e) : null));
+      return [
+        { label: "Annual contracted fee", cells: cell((e) => e.contractedFee), unit: "usd" as const },
+        { label: "Total member investment (TMI)", cells: cell((e) => e.tmi), unit: "usd-k" as const },
+        { label: "Peak cash exposure", cells: cell((e) => e.peakCash), unit: "usd-k" as const },
+        { label: "Cash recovery, months after signing", cells: cell((e) => e.paybackAge), unit: "months" as const },
+      ];
+    },
+  },
+  dependsOn: {
+    outputs: ["metrics.bySize.cumulative", "metrics.bySize.tmi", "metrics.bySize.peakCash", "metrics.bySize.paybackAge", "metrics.bySize.contractedFee"],
+    parameters: ["baseFee", "comparableBaseline", "operatingSavings", "capabilityPremium", "transformationReduction", "transformationMonths", "collectionLag", "onboardSmall", "onboardMedium", "onboardLarge", "launchShareSmall", "launchShareMedium", "launchShareLarge"],
+  },
+  methodology:
+    "One Firm-MSO of each size, signed in month 1, followed month by month: cash collected less delivery cost, launch cost and working capital, accumulated. Total member investment is the launch cost, working capital and the early losses before contribution turns positive for good. Cash recovery is the first month after signing from which the cumulative cash stays at or above zero. The figures show the size with the largest share of launches.",
+  qualifications: [ILLUSTRATIVE, "Before central cost."],
+  variants: VARIANTS,
+  audiences: AUDIENCES,
+  status: "approved",
+};
+
+// --------------------------------------- 03 revenue against delivery cost
+
+const annual = (r: R) => r.network.annual;
+const derivedShare = (part: number, whole: number): number | null => (whole > 0 ? (part / whole) * 100 : null);
+const grossMargin1: MetricDef<R> = { metricId: "grossMargin1", label: "Gross margin, Year 1 (derived)", unit: "percent", period: "year", read: (r) => derivedShare(annual(r)[0].gross, annual(r)[0].revenue), format: pct, empty: "Not defined" };
+const grossMargin5: MetricDef<R> = { metricId: "grossMargin5", label: "Gross margin, Year 5 (derived)", unit: "percent", period: "year", read: (r) => derivedShare(annual(r)[4].gross, annual(r)[4].revenue), format: pct, empty: "Not defined" };
+const ebitdaMargin5: MetricDef<R> = { metricId: "ebitdaMargin5", label: "Operating EBITDA margin, Year 5 (derived)", unit: "percent", period: "year", read: (r) => derivedShare(annual(r)[4].ebitda, annual(r)[4].revenue), format: pct, empty: "Not defined" };
+
+function leverageConclusion(r: R): string {
+  const a = annual(r);
+  if (!(a[4].revenue > 0)) return "The network earns no revenue by Year 5, so no margin is defined.";
+  const m1 = grossMargin1.read(r);
+  const m5 = grossMargin5.read(r)!;
+  const path =
+    m1 === null
+      ? `gross margin is ${pct(m5)} in Year 5`
+      : m5 > m1
+        ? `gross margin widens from ${pct(m1)} to ${pct(m5)}`
+        : `gross margin does not widen: ${pct(m1)} in Year 1, ${pct(m5)} in Year 5`;
+  return `Revenue grows from ${millions(a[0].revenue)} in Year 1 to ${millions(a[4].revenue)} in Year 5 while delivery cost grows from ${millions(a[0].delivery)} to ${millions(a[4].delivery)}: ${path}.`;
+}
+
+export const scaleRevenueDelivery: ExhibitDef<R> = {
+  exhibitId: "scale.revenue-delivery",
+  version: 1,
+  engine: "investor-v5",
+  title: "Scaling through technology, not headcount",
+  question: "Can Spaarke grow revenue faster than the resources needed to deliver it?",
+  conclusion: leverageConclusion,
+  metrics: [grossMargin1, grossMargin5, ebitdaMargin5],
+  periods: YEARS,
+  series: [
+    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "line", values: (r) => annual(r).map((y) => y.revenue) },
+    { seriesId: "delivery", label: "Delivery cost", unit: "usd", kind: "line", values: (r) => annual(r).map((y) => y.delivery) },
+  ],
+  table: {
+    columns: YEARS,
+    rows: (r) => [
+      { label: "Recognized revenue", cells: annual(r).map((y) => y.revenue), unit: "usd" },
+      { label: "Delivery cost", cells: annual(r).map((y) => y.delivery), unit: "usd" },
+      { label: "Gross profit", cells: annual(r).map((y) => y.gross), unit: "usd" },
+      { label: "Gross margin (derived)", cells: annual(r).map((y) => derivedShare(y.gross, y.revenue)), unit: "percent" },
+      { label: "Operating EBITDA margin (derived)", cells: annual(r).map((y) => derivedShare(y.ebitda, y.revenue)), unit: "percent" },
+    ],
+  },
+  dependsOn: {
+    outputs: ["network.annual.revenue", "network.annual.delivery", "network.annual.gross", "network.annual.ebitda"],
+    parameters: ["transformationReduction", "transformationMonths", "transformationLead", "ongoingEfficiency", "capabilityCostShare", "operatingSavings", "capabilityPremium"],
+  },
+  methodology:
+    "Recognized revenue and delivery cost of every Firm-MSO, by plan year. The space between the lines is gross profit, before central cost and launch cost. Margins are derived from the same year's engine figures.",
+  qualifications: [ILLUSTRATIVE, "Delivery cost falls with the process efficiency gain over the transformation and with ongoing efficiency after it."],
+  variants: VARIANTS,
+  audiences: AUDIENCES,
+  status: "approved",
+};
+
+// ---------------------------------------------- 05 member value waterfall
+
+/** Comparable operating spend the waterfall is scaled to, K. */
+export const WATERFALL_BUDGET = 1000;
+const lev = (r: R) => r.levers;
+/** New service contribution and realized margin gain, Year 1, K, as entered; null when neither is entered. */
+const realized = (r: R): number | null => {
+  const e = r.alternatives.entered;
+  if (!e.newService && !e.marginGain) return null;
+  const b = r.alternatives.netCapabilityBenefit[0];
+  return b ? b.newContribution + b.realizedMarginGain : null;
+};
+const per1M = (k: number, baseline: number): number | null => (baseline > 0 ? (k / baseline) * WATERFALL_BUDGET : null);
+
+const savingsPer1M: MetricDef<R> = { metricId: "savings", label: "Operating savings per $1M of comparable spend (derived)", unit: "usd-k", period: "year", read: (r) => (lev(r) ? per1M(lev(r)!.operatingSavings, lev(r)!.baseline) : null), format: money, analysis: true };
+const premiumPer1M: MetricDef<R> = { metricId: "premium", label: "Value Capture Premium per $1M of comparable spend (derived)", unit: "usd-k", period: "year", read: (r) => (lev(r) ? per1M(lev(r)!.capabilityPremium, lev(r)!.baseline) : null), format: money, analysis: true };
+const netSavingsPer1M: MetricDef<R> = {
+  metricId: "netSavings",
+  label: "Net savings per $1M of comparable spend (derived)",
+  unit: "usd-k",
+  period: "year",
+  read: (r) => {
+    const s = savingsPer1M.read(r);
+    const p = premiumPer1M.read(r);
+    return s === null || p === null ? null : s - p;
+  },
+  format: money,
+  analysis: true,
+};
+const valuePer1M: MetricDef<R> = { metricId: "valueRealization", label: "Economic value realization per $1M of comparable spend (derived)", unit: "usd-k", period: "year", read: (r) => { const v = realized(r); return v === null || !lev(r) ? null : per1M(v, lev(r)!.baseline); }, format: money, analysis: true, empty: NOT_IN_PLAN };
+const totalPer1M: MetricDef<R> = {
+  metricId: "totalBenefit",
+  label: "Total member financial benefit per $1M of comparable spend (derived)",
+  unit: "usd-k",
+  period: "year",
+  read: (r) => {
+    const n = netSavingsPer1M.read(r);
+    const v = valuePer1M.read(r);
+    return n === null || v === null ? null : n + v;
+  },
+  format: money,
+  analysis: true,
+  empty: NOT_IN_PLAN,
+};
+const savingsPercent: MetricDef<R> = { metricId: "savingsPercent", label: "Operating savings, share of comparable spend", unit: "percent", period: "year", read: (r) => lev(r)?.operatingSavingsPercent ?? null, format: pct, analysis: true };
+const premiumPercent: MetricDef<R> = { metricId: "premiumPercent", label: "Value Capture Premium, share of comparable spend", unit: "percent", period: "year", read: (r) => lev(r)?.capabilityPremiumPercent ?? null, format: pct, analysis: true };
+
+export const WATERFALL_STEPS = ["Operating savings", "Expanded capabilities", "Economic value realization", "Total member financial benefit"];
+
+function waterfallConclusion(r: R): string {
+  const s = savingsPer1M.read(r);
+  const p = premiumPer1M.read(r);
+  const n = netSavingsPer1M.read(r);
+  if (s === null || p === null || n === null) return "The member waterfall needs the three-lever pricing model (operating savings and the Value Capture Premium).";
+  const v = valuePer1M.read(r);
+  const head = `For every $1M a member spends today on comparable operations, it saves ${money(s)} and reinvests ${money(p)} in new capabilities through the Value Capture Premium, a net saving of ${money(n)}.`;
+  return v === null
+    ? `${head} The economic value it realizes from those capabilities is not yet in the plan.`
+    : `${head} The capabilities add ${money(v)} of practice contribution, a total financial benefit of ${money(n + v)}.`;
+}
+
+export const memberValueWaterfall: ExhibitDef<R> = {
+  exhibitId: "member.value-waterfall",
+  version: 1,
+  engine: "investor-v5",
+  title: "From cost savings to value creation",
+  question: "Why will a legal organization commit to a long-term operating relationship with Spaarke?",
+  conclusion: waterfallConclusion,
+  metrics: [savingsPer1M, premiumPer1M, netSavingsPer1M, valuePer1M, totalPer1M, savingsPercent, premiumPercent],
+  periods: WATERFALL_STEPS,
+  series: [
+    {
+      seriesId: "step",
+      label: "Annual impact per $1M of comparable spend",
+      unit: "usd-k",
+      kind: "bar",
+      values: (r) => {
+        const s = savingsPer1M.read(r);
+        const p = premiumPer1M.read(r);
+        return [s, p === null ? null : -p, valuePer1M.read(r), totalPer1M.read(r)];
+      },
+    },
+  ],
+  table: {
+    columns: ["Per $1M of comparable spend"],
+    rows: (r) => [
+      { label: "Operating savings", cells: [savingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Expanded capabilities (Value Capture Premium)", cells: [premiumPer1M.read(r) === null ? null : -premiumPer1M.read(r)!], unit: "usd-k" },
+      { label: "Net savings", cells: [netSavingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Economic value realization", cells: [valuePer1M.read(r) ?? NOT_IN_PLAN], unit: valuePer1M.read(r) === null ? "text" : "usd-k" },
+      { label: "Total member financial benefit", cells: [totalPer1M.read(r) ?? NOT_IN_PLAN], unit: totalPer1M.read(r) === null ? "text" : "usd-k" },
+    ],
+  },
+  dependsOn: {
+    outputs: ["levers.baseline", "levers.operatingSavings", "levers.capabilityPremium", "alternatives.entered", "alternatives.netCapabilityBenefit"],
+    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "newServiceRevenue", "newServiceMargin", "realizedMarginGain"],
+  },
+  methodology:
+    "The three levers scaled to $1M of a member's comparable operating spend: operating savings (today's spend less the fee for the same scope), the Value Capture Premium (the fee for new capabilities) and the net savings between them. Economic value realization is the member's new service contribution and realized margin gain as entered, net of its own costs, and excludes the fee changes already shown. The premium is an investment the member makes, not a benefit added to the total.",
+  qualifications: [ILLUSTRATIVE, "Analysis of the member's economics, never Spaarke revenue."],
+  variants: VARIANTS,
+  audiences: AUDIENCES,
+  status: "approved",
+};
+
+// ------------------------------------------ 06 the economics of growth
+
+/** Demand growth steps shown, percent. */
+export const GROWTH_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+const firmOf = (r: R) => r.sizes?.bySize?.[primarySize(r)] ?? null;
+/** One firm's baseline B, fee F and variable shares v and w (decimals), Year 1; null when the variable shares are not entered. */
+function growthTerms(r: R): { B: number; F: number; v: number; w: number } | null {
+  const f = firmOf(r);
+  const m = f?.member?.[0] ?? r.member[0];
+  const vs = (f?.alternatives ?? r.alternatives).variableShares;
+  if (!vs || !(vs.baseline > 0 || vs.mlo > 0)) return null;
+  return { B: m.baseline, F: m.fee, v: vs.baseline / 100, w: vs.mlo / 100 };
+}
+const conventionalAt = (t: { B: number; v: number }, g: number) => t.B * (1 + t.v * g);
+const mloAt = (t: { F: number; w: number }, g: number) => t.F * (1 + t.w * g);
+const advantageAt = (r: R, g: number): number | null => {
+  const t = growthTerms(r);
+  return t ? conventionalAt(t, g) - mloAt(t, g) : null;
+};
+
+const crossover: MetricDef<R> = {
+  metricId: "crossover",
+  label: "Demand growth at which the MLO costs the same as today's model (main firm size)",
+  unit: "percent",
+  period: "point",
+  read: (r) => (growthTerms(r) ? (firmOf(r)?.alternatives ?? r.alternatives).crossoverGrowth : null),
+  format: pct,
+  analysis: true,
+  empty: "None",
+};
+const advantage50: MetricDef<R> = { metricId: "advantage50", label: "Annual advantage at 50% demand growth (derived)", unit: "usd-k", period: "year", read: (r) => advantageAt(r, 0.5), format: money, analysis: true, empty: NOT_IN_PLAN };
+const advantage100: MetricDef<R> = { metricId: "advantage100", label: "Annual advantage at 100% demand growth (derived)", unit: "usd-k", period: "year", read: (r) => advantageAt(r, 1), format: money, analysis: true, empty: NOT_IN_PLAN };
+
+function growthConclusion(r: R): string {
+  const t = growthTerms(r);
+  if (!t) return "The economics of growth need the share of today's spend and of the MLO fee that varies with demand; those are not yet in the plan.";
+  const a0 = t.B - t.F;
+  const a100 = advantageAt(r, 1)!;
+  const x = crossover.read(r);
+  const start =
+    a0 >= 0
+      ? `The MLO costs ${money(a0)} less than today's model at today's demand`
+      : x !== null
+        ? `The MLO costs ${money(-a0)} more at today's demand and the same at ${pct(x)} demand growth`
+        : `The MLO costs ${money(-a0)} more at today's demand`;
+  const end = a100 >= 0 ? `, and ${money(a100)} less a year if demand doubles.` : `, and still ${money(-a100)} more a year if demand doubles.`;
+  return `${start}${end}`;
+}
+
+export const memberScaleEconomics: ExhibitDef<R> = {
+  exhibitId: "member.scale-economics",
+  version: 1,
+  engine: "investor-v5",
+  title: "Changing the economics of growth",
+  question: "Why does the Firm-MSO relationship become more attractive as member demand grows?",
+  conclusion: growthConclusion,
+  metrics: [crossover, advantage50, advantage100],
+  periods: GROWTH_STEPS.map((g) => `${g}%`),
+  series: [
+    { seriesId: "conventional", label: "Today's model (derived)", unit: "usd", kind: "line", values: (r) => { const t = growthTerms(r); return GROWTH_STEPS.map((g) => (t ? conventionalAt(t, g / 100) : null)); } },
+    { seriesId: "mlo", label: "MLO fees (derived)", unit: "usd", kind: "line", values: (r) => { const t = growthTerms(r); return GROWTH_STEPS.map((g) => (t ? mloAt(t, g / 100) : null)); } },
+  ],
+  table: {
+    columns: GROWTH_STEPS.map((g) => `${g}%`),
+    rows: (r) => {
+      const t = growthTerms(r);
+      const row = (f: (g: number) => number | null) => GROWTH_STEPS.map((g) => (t ? f(g / 100) : null));
+      return [
+        { label: "Today's model, annual cost", cells: row((g) => conventionalAt(t!, g)), unit: "usd" as const },
+        { label: "MLO fees, annual", cells: row((g) => mloAt(t!, g)), unit: "usd" as const },
+        { label: "Annual advantage", cells: row((g) => advantageAt(r, g)), unit: "usd" as const },
+      ];
+    },
+  },
+  dependsOn: {
+    outputs: ["member.baseline", "member.fee", "alternatives.variableShares", "alternatives.crossoverGrowth"],
+    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo"],
+  },
+  methodology:
+    "For the main firm size, today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. Straight lines omit capacity step-ups and inflation.",
+  qualifications: [ILLUSTRATIVE, "Analysis of the member's economics, never Spaarke revenue."],
+  variants: VARIANTS,
+  audiences: AUDIENCES,
+  status: "approved",
+};
+
+export const PITCH_EXHIBITS = [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics] as const;

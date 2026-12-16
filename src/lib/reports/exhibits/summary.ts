@@ -14,7 +14,7 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ExhibitDef, MetricDef } from "../types";
 import { INVESTOR_REPORTS } from "../reports";
 import { memberFeeBridge } from "./member-fee-bridge";
-import { memberValueCapture } from "./member-value-capture";
+import { memberValueCaptureV3 } from "./member-value-capture";
 import { msoUnitEconomics } from "./mso-unit-economics";
 import { networkAnnualRevenue } from "./network-annual-revenue";
 import { financeFiveYearSummary } from "./finance-five-year-summary";
@@ -43,7 +43,8 @@ function from(reportId: string, exhibit: ExhibitDef<any>, metricId: string): Sum
 /** The headlines in report order, R1 to R5. */
 export const SUMMARY_HEADLINES: readonly SummaryHeadline[] = [
   from("member-value", memberFeeBridge, "fee"),
-  from("member-value", memberValueCapture, "vcpYear1"),
+  // Version 3 (2026-12-16): the premium is the capability fee, never the net fee change (which reads negative under levers).
+  from("member-value", memberValueCaptureV3, "vcpYear1"),
   from("mso-profitability", msoUnitEconomics, "msoGross"),
   from("mso-profitability", msoUnitEconomics, "msoMargin1"),
   from("enterprise-scale", networkAnnualRevenue, "firms5"),
@@ -88,7 +89,7 @@ function conclusion(r: R): string {
 }
 
 /** The parts of the result the headlines and the conclusion read, from their source exhibits. */
-const SOURCES = [memberFeeBridge, memberValueCapture, msoUnitEconomics, networkAnnualRevenue, financeFiveYearSummary, capitalFundingSummary];
+const SOURCES = [memberFeeBridge, memberValueCaptureV3, msoUnitEconomics, networkAnnualRevenue, financeFiveYearSummary, capitalFundingSummary];
 const unique = (xs: string[]) => [...new Set(xs)];
 
 export const summaryHeadlines: ExhibitDef<R> = {

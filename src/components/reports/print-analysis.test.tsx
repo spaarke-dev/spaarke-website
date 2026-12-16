@@ -213,14 +213,17 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     // The refined layout (2026-12-14): no capital strip; exhibits 01 to 07 with their generated headlines and descriptions printed open, the trough panel, the headline table inline.
     assert.doesNotMatch(dash, /data-exhibit="summary\.assessment"/);
     // Block 07 is left out for investors (Ralph's UAT, 2026-12-14).
-    for (const [k, d] of Object.entries(exhibitDescriptions(r, "investor"))) if (["member", "firm", "portfolio", "parent", "capital", "risks"].includes(k)) assert.ok(dash.includes(esc(d)), `${mode}: description ${d}`);
+    for (const [k, d] of Object.entries(exhibitDescriptions(r, "investor"))) if (["recurring", "payback", "operating", "capital", "value", "growth", "risks"].includes(k)) assert.ok(dash.includes(esc(d)), `${mode}: description ${d}`);
     assert.doesNotMatch(dash, /data-exhibit="summary\.investment"/);
     assert.match(dash, /<table[^>]*data-exhibit="summary\.headlines"/);
-    for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["member", "firm", "portfolio", "parent", "capital", "risks"].includes(k)) assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
-    assert.match(dash, /data-cash-chart="trough"/);
+    for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["recurring", "payback", "operating", "capital", "value", "growth", "risks"].includes(k)) assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
+    // The six pitch exhibits (2026-12-16): one cash chart, no magnified trough.
+    assert.doesNotMatch(dash, /data-cash-chart="trough"/);
     // 06's more capital measures are gone (UAT 2026-12-14); 04's firm mix detail prints with the descriptions.
     assert.doesNotMatch(dash, /data-more-capital|More capital measures/);
-    assert.match(dash, /data-exhibit-about=""[^]*?Why this matters[^]*?data-unit-detail=""/);
+    assert.match(dash, /data-exhibit-about=""[^]*?Why this matters/);
+    // 05 defines the Value Capture Premium in the card (owner review, 2026-12-16).
+    assert.match(dash, /data-vcp-definition=""/);
     // The summary's in-card charts carry no data labels.
     assert.doesNotMatch(dash, /data-labels=""/);
     assert.ok(!dash.includes(">View data<") && !dash.includes(">Assumptions<"), `${mode}: no footer links in print`);

@@ -3,34 +3,36 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { Audience, ExhibitDef, ReportTarget, Unit } from "@/lib/reports/types";
 import {
   approxK,
-  approxSig,
   capitalConclusion,
   capitalDistinction,
   executiveOverview,
   exhibitDescriptions,
   exhibitHeadlines,
+  moneyK,
   monthShort,
-  troughWindow,
-  unitEconomicsDetail,
 } from "@/lib/reports/executive-overview";
 import type { OverviewTone } from "@/lib/reports/executive-overview";
 import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION } from "@/lib/reports/summary-narrative";
 import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
-import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
-import { memberFeeBridge } from "@/lib/reports/exhibits/member-fee-bridge";
-import { memberValueCapture } from "@/lib/reports/exhibits/member-value-capture";
 import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
-import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "@/lib/reports/exhibits/story";
+import {
+  firstYearSentence,
+  memberScaleEconomics,
+  memberValueWaterfall,
+  msoMemberPayback,
+  NOT_IN_PLAN,
+  PAYBACK_MONTHS,
+  primarySize,
+  revenueRecurring,
+  scaleRevenueDelivery,
+  sizeLabel,
+} from "@/lib/reports/exhibits/pitch";
 import {
   dataTarget,
   SUMMARY_SOURCES,
   summaryCapital,
   summaryKpis,
-  summaryNetwork,
-  summaryTrajectory,
-  summaryUnitEconomics,
-  UNIT_ECONOMICS_DETAIL,
   type SummaryLink,
 } from "@/lib/reports/exhibits/summary-dashboard";
 import { readExhibit, RENDERER_VERSION } from "./ExhibitView";
@@ -90,12 +92,8 @@ export type SummaryDashboardProps = {
   identity?: { scenarioLabel: string; asOf: string; versionLine: string; snapshotId?: string };
   /** Print Analysis: static markup with no controls. Links read as plain text, collapsed sections print open or are left out. */
   print?: boolean;
-  /**
-   * Repeat the Year 5 KPI tiles inside 01 and 02. Off in the composed summary,
-   * where the header already shows them (owner spec 4.2); other compositions
-   * can turn it on. The standalone reports keep their own tiles either way.
-   */
-  repeatKpis?: boolean;
+  /** Names the case in the header sentence, for example "our Plan Case"; without it the sentence says "this scenario". */
+  caseName?: string;
 };
 
 export const SUMMARY_DASHBOARD_TITLE = "From commercial opportunity to enterprise value";
@@ -350,11 +348,6 @@ const textOf = (e: AnyExhibit, id: string, result: unknown): string => {
   const v = m.read(result);
   return finite(v) ? m.format(v) : (m.empty ?? NOT_AVAILABLE);
 };
-/** A rounded money figure (~$1.67M), or N/A. */
-const approxOf = (e: AnyExhibit, id: string, result: unknown): string => {
-  const v = valueOf(e, id, result);
-  return v === null ? NOT_AVAILABLE : approxSig(v);
-};
 /** One series of a canonical exhibit, as drawn: its values unchanged, with a display label and a semantic color. */
 function seriesOf(e: AnyExhibit, id: string, result: unknown, style: { label?: string; color: string; negativeColor?: string; kind?: ChartSeries["kind"] }): ChartSeries {
   const s = e.series.find((x) => x.seriesId === id);
@@ -365,8 +358,8 @@ const toneOf = (v: number | null): Tone => (v !== null && v < 0 ? "negative" : "
 
 // ------------------------------------------------------------------- header
 
-function Header({ result, level, metrics }: { result: R; level: number; metrics?: ReactNode }) {
-  const o = executiveOverview(result);
+function Header({ result, level, metrics, caseName }: { result: R; level: number; metrics?: ReactNode; caseName?: string }) {
+  const o = executiveOverview(result, caseName);
   return (
     <section className={`${frame} p-4 md:p-6`} aria-labelledby="summary-dashboard-title">
       <div className="flex items-start justify-between gap-3">
@@ -378,10 +371,10 @@ function Header({ result, level, metrics }: { result: R; level: number; metrics?
         </div>
         {metrics}
       </div>
-      <p className="text-fg-mid mt-2 max-w-3xl text-[15px] leading-relaxed" data-overview-narrative="">
+      <p className="text-fg mt-3 max-w-4xl text-[clamp(17px,1.7vw,21px)] leading-snug font-medium tracking-[-0.005em]" data-overview-narrative="">
         {o.narrative}
       </p>
-      <dl className="m-0 mt-4 grid grid-cols-2 gap-2 lg:grid-cols-4" data-exhibit="summary.kpis" data-variant="card">
+      <dl className="m-0 mt-5 grid grid-cols-2 gap-2 lg:grid-cols-4" data-exhibit="summary.kpis" data-variant="card">
         {o.cards.map((c) => (
           <Figure key={c.id} id={c.id} label={c.label} value={c.value} tone={kpiTone(c.id, result)} />
         ))}
@@ -403,19 +396,19 @@ function kpiTone(id: string, result: R): Tone {
   return "plain";
 }
 
-const CONCLUSION_STYLE: Record<OverviewTone, { text: string; icon: string; path: string }> = {
-  good: { text: "text-[#0f6b5f]", icon: "text-[#0f6b5f]", path: "M5 10.5l3.2 3.2L15 7" },
-  caution: { text: "text-[#8a4a09]", icon: "text-[#a1560b]", path: "M10 6v5M10 14h.01" },
-  risk: { text: "text-[#b42318]", icon: "text-[#b42318]", path: "M10 6v5M10 14h.01" },
+const CONCLUSION_STYLE: Record<OverviewTone, { text: string; icon: string; path: string; band: string }> = {
+  good: { text: "text-[#0f6b5f]", icon: "text-[#0f6b5f]", path: "M5 10.5l3.2 3.2L15 7", band: "border-[#0f8a7a]/30 bg-[#e8f5f2]" },
+  caution: { text: "text-[#8a4a09]", icon: "text-[#a1560b]", path: "M10 6v5M10 14h.01", band: "border-[#b45309]/30 bg-[#fdf4e7]" },
+  risk: { text: "text-[#b42318]", icon: "text-[#b42318]", path: "M10 6v5M10 14h.01", band: "border-[#b42318]/30 bg-[#fdf1f0]" },
 };
 
-/** The capital sufficiency conclusion under the KPIs (owner spec 4.4): the engine's assessment in one line, its tone from the outcome. */
+/** The capital sufficiency conclusion under the KPIs (owner spec 4.4): the engine's assessment in one line, its tone from the outcome, set apart on a tinted band (owner review, 2026-12-16). */
 function CapitalLine({ result }: { result: R }) {
   const c = capitalConclusion(result);
   const st = CONCLUSION_STYLE[c.tone];
   return (
-    <p className={`mt-3 flex items-start gap-2 text-[15px] leading-snug font-semibold ${st.text}`} data-capital-conclusion={c.kind}>
-      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-4 w-4 shrink-0 ${st.icon}`} fill="none" stroke="currentColor" strokeWidth="2">
+    <p className={`mt-5 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-[16px] leading-snug font-semibold ${st.text} ${st.band}`} data-capital-conclusion={c.kind}>
+      <svg aria-hidden="true" viewBox="0 0 20 20" className={`mt-0.5 h-5 w-5 shrink-0 ${st.icon}`} fill="none" stroke="currentColor" strokeWidth="2">
         <circle cx="10" cy="10" r="8.25" strokeWidth="1.5" />
         <path d={st.path} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
@@ -424,183 +417,230 @@ function CapitalLine({ result }: { result: R }) {
   );
 }
 
-// ---------------------------------------------------- 01 Why firms join
+// ------------------------------------------- 01 Revenue and growth
 
-const DIVIDEND = [
-  { title: "Scale", text: "Grow without proportional cost." },
-  { title: "Compete", text: "Offer technology-led services." },
-  { title: "Earn", text: "Improve service economics." },
-];
-
-function MemberValue({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const vcp = valueOf(memberValueCapture, "vcpYear1", result);
+/** The six pitch exhibits (owner review, 2026-12-16; design brief "Six financial exhibits for the investor pitch", revision 2). */
+function Recurring({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+  const lines = [
+    seriesOf(revenueRecurring, "crr", result, { color: SUMMARY_COLORS.blue }),
+    seriesOf(revenueRecurring, "arr", result, { color: SUMMARY_COLORS.teal }),
+  ];
   return (
-    <Card exhibitId={memberValueCapture.exhibitId} eyebrow="01 / Why firms join" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[memberValueCapture.exhibitId]} nav={nav}>
-      <Figures>
-        <Figure id="fee" label="Annual contracted fee" value={approxOf(memberFeeBridge, "fee", result)} note="Year 1" />
-        <Figure id="vcpYear1" label="Value Capture Premium" value={approxOf(memberValueCapture, "vcpYear1", result)} tone={toneOf(vcp)} note="Year 1, analysis, not revenue" />
+    <Card exhibitId={revenueRecurring.exhibitId} eyebrow="01 / Revenue and growth" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[revenueRecurring.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-first-year="">
+        {firstYearSentence(result)}
+      </p>
+      <Figures columns="grid-cols-3">
+        <Figure id="crr5" label="CRR at Y5" value={textOf(revenueRecurring, "crr5", result)} />
+        <Figure id="arr5" label="ARR at Y5" value={textOf(revenueRecurring, "arr5", result)} />
+        <Figure id="signed5" label="Members signed by Y5" value={textOf(revenueRecurring, "signed5", result)} note={`${textOf(revenueRecurring, "live5", result)} operating`} />
       </Figures>
-      <ul className="m-0 grid list-none grid-cols-1 gap-2 p-0 min-[420px]:grid-cols-3" aria-label="The Capability Dividend">
-        {DIVIDEND.map((d) => (
-          <li key={d.title} className="border-line rounded-xl border bg-white px-3 py-2.5">
-            <p className="text-[14px] font-semibold text-[#2f4bc0]">{d.title}</p>
-            <p className="text-fg-mid mt-0.5 text-[13px] leading-snug">{d.text}</p>
-          </li>
-        ))}
-      </ul>
-      <p className="text-fg-mid text-[12px]">Premium is part of the fee, not incremental group revenue.</p>
+      <Chart print={nav.print} title="Contracted (CRR) and activated (ARR) recurring revenue ($M)" periods={revenueRecurring.periods} series={lines} unit="usd" />
+      <p className="text-fg-mid text-[12px]">The gap is signed scope awaiting activation. Recognized revenue is a separate measure of fees earned.</p>
     </Card>
   );
 }
 
-
-// ----------------------------------------------------- 02 One Firm-MSO
+// --------------------------------------------- 02 Unit economics
 
 const SIZE_COLORS: Record<string, string> = { small: SUMMARY_COLORS.blueLight, medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
 
-function OneFirm({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const m1 = valueOf(msoContractYear, "cyMargin1", result);
-  const last = valueOf(msoContractYear, "cyLast", result);
-  // A size the scenario does not include has no values; it is left off the chart.
-  const sizes = ["small", "medium", "large"]
-    .map((id) => seriesOf(msoContractYear, id, result, { color: SIZE_COLORS[id] }))
+function Payback({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+  const main = primarySize(result);
+  const lines = (["small", "medium", "large"] as const)
+    .map((id) => seriesOf(msoMemberPayback, id, result, { color: SIZE_COLORS[id] }))
     .filter((s) => s.values.some((v) => v !== null));
-  const all = seriesOf(msoContractYear, "all", result, { color: SUMMARY_COLORS.teal });
-  // Firm mix, productivity and cost retirement: the unit economics exhibit's own sentences, then the detail exhibits.
-  const detail = (
-    <div className="text-fg-mid space-y-1 text-[13px] leading-relaxed" data-unit-detail="">
-      <ul className="m-0 list-disc space-y-0.5 pl-5">
-        {unitEconomicsDetail(result).map((t) => (
-          <li key={t}>{t}</li>
-        ))}
-      </ul>
-      <p className="flex flex-wrap gap-x-3 gap-y-1">
-        <span>More detail:</span>
-        {UNIT_ECONOMICS_DETAIL.map((l, i) => (
-          <Go key={targetKey(l.target)} target={l.target} nav={nav}>
-            {nav.print && i < UNIT_ECONOMICS_DETAIL.length - 1 ? `${l.label},` : l.label}
-          </Go>
-        ))}
-      </p>
-    </div>
-  );
+  const payback = valueOf(msoMemberPayback, "payback", result);
+  const markers: ChartMarker[] = payback !== null && payback <= PAYBACK_MONTHS ? [{ index: payback - 1, label: `${sizeLabel(main)} recovers M${payback}`, tone: "good" }] : [];
   return (
-    <Card exhibitId={msoContractYear.exhibitId} eyebrow="02 / One Firm-MSO" headline={headline} description={description} detail={detail} level={level} links={SUMMARY_SOURCES[msoContractYear.exhibitId]} nav={nav}>
-      <Figures>
-        <Figure id="cyMargin1" label="Gross margin, contract year 1" value={textOf(msoContractYear, "cyMargin1", result)} tone={toneOf(m1)} />
-        <Figure
-          id="cyMarginLast"
-          label={last === null ? "Gross margin, latest contract year" : `Gross margin, contract year ${last}`}
-          value={textOf(msoContractYear, "cyMarginLast", result)}
-          tone={toneOf(valueOf(msoContractYear, "cyMarginLast", result))}
-          note={valueOf(msoContractYear, "cyMarginChange", result) === null ? undefined : textOf(msoContractYear, "cyMarginChange", result)}
-        />
+    <Card exhibitId={msoMemberPayback.exhibitId} eyebrow="02 / Unit economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[msoMemberPayback.exhibitId]} nav={nav}>
+      <Figures columns="grid-cols-3">
+        <Figure id="payback" label="Cash recovery" value={payback === null ? "Not within 60 months" : `Month ${payback}`} tone={payback === null ? "negative" : "positive"} note={`${sizeLabel(main)} Firm-MSO, after signing`} />
+        <Figure id="peakExposure" label="Peak cash exposure" value={textOf(msoMemberPayback, "peakExposure", result)} />
+        <Figure id="annualFee" label="Annual contracted fee" value={textOf(msoMemberPayback, "annualFee", result)} />
       </Figures>
-      <Chart print={nav.print} title="Gross margin by contract year (%)" periods={msoContractYear.periods} series={[...sizes, all]} unit="percent" />
+      <Chart
+        print={nav.print}
+        title="Cumulative cash of one Firm-MSO, months after signing ($K)"
+        periods={msoMemberPayback.periods}
+        series={lines}
+        unit="usd-k"
+        references={[{ value: 0, label: "$0" }]}
+        markers={markers}
+        description="Each line follows one Firm-MSO of that size from signing: cash collected less delivery cost, launch cost and working capital, accumulated. Where a line crosses zero the Firm-MSO has recovered its investment."
+      />
       <p className="text-fg-mid text-[12px]">Before central cost. Each Firm-MSO is wholly owned by Spaarke; its contribution flows to the parent.</p>
     </Card>
   );
 }
 
-// ------------------------------------------------------ 03 The portfolio
+// ------------------------------------------- 03 Operating leverage
 
-function Portfolio({ result, level, nav, headline, description, repeatKpis }: { result: R; level: number; nav: Nav; headline: string; description: string; repeatKpis: boolean }) {
-  const revenue = [seriesOf(networkAnnualRevenue, "revenue", result, { label: "Recognized revenue", color: SUMMARY_COLORS.blue })];
-  const margins = [
-    seriesOf(scaleSeasonedMargin, "seasoned", result, { label: "Seasoned Firm-MSOs (contract year 3+)", color: SUMMARY_COLORS.green }),
-    seriesOf(scaleSeasonedMargin, "blended", result, { label: "Network (blended)", color: SUMMARY_COLORS.teal }),
-    seriesOf(scaleSeasonedMargin, "firstYearShare", result, { label: "Revenue from first-year Firm-MSOs", color: SUMMARY_COLORS.gray }),
+function Operating({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+  const lines = [
+    seriesOf(scaleRevenueDelivery, "revenue", result, { color: SUMMARY_COLORS.blue }),
+    seriesOf(scaleRevenueDelivery, "delivery", result, { color: SUMMARY_COLORS.gray }),
   ];
   return (
-    <Card exhibitId={scaleSeasonedMargin.exhibitId} eyebrow="03 / The portfolio" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[scaleSeasonedMargin.exhibitId]} nav={nav}>
-      <Figures>
-        <Figure id="firms5" label="Operating Firm-MSOs at Y5" value={textOf(summaryNetwork, "firms5", result)} />
-        {repeatKpis ? (
-          <Figure id="revenue5" label="Year 5 recognized revenue" value={textOf(networkAnnualRevenue, "revenue5", result)} />
-        ) : (
-          <Figure id="firstYearShare5" label="Y5 revenue from first-year Firm-MSOs" value={textOf(scaleSeasonedMargin, "firstYearShare5", result)} />
-        )}
+    <Card exhibitId={scaleRevenueDelivery.exhibitId} eyebrow="03 / Operating leverage" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[scaleRevenueDelivery.exhibitId]} nav={nav}>
+      <Figures columns="grid-cols-3">
+        <Figure id="grossMargin1" label="Gross margin, Y1" value={textOf(scaleRevenueDelivery, "grossMargin1", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "grossMargin1", result))} />
+        <Figure id="grossMargin5" label="Gross margin, Y5" value={textOf(scaleRevenueDelivery, "grossMargin5", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "grossMargin5", result))} />
+        <Figure id="ebitdaMargin5" label="EBITDA margin, Y5" value={textOf(scaleRevenueDelivery, "ebitdaMargin5", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "ebitdaMargin5", result))} />
       </Figures>
-      <div className="grid gap-6" data-charts="">
-        <Chart print={nav.print} title="Recognized revenue ($M)" periods={networkAnnualRevenue.periods} series={revenue} unit="usd" />
-        <Chart print={nav.print} title="Seasoned against blended margin (%)" periods={scaleSeasonedMargin.periods} series={margins} unit="percent" />
-      </div>
+      <Chart print={nav.print} title="Revenue against delivery cost ($M)" periods={scaleRevenueDelivery.periods} series={lines} unit="usd" />
+      <p className="text-fg-mid text-[12px]">The space between the lines is gross profit, before central cost and launch cost.</p>
     </Card>
   );
 }
 
-// --------------------------------------------------------- 04 The parent
+// -------------------------------------------- 05 Member value
 
-function Parent({ result, level, nav, headline, description, repeatKpis }: { result: R; level: number; nav: Nav; headline: string; description: string; repeatKpis: boolean }) {
-  const walk = [
-    seriesOf(financeContributionBridge, "contribution", result, { color: SUMMARY_COLORS.teal, negativeColor: SUMMARY_COLORS.red }),
-    seriesOf(financeContributionBridge, "central", result, { color: SUMMARY_COLORS.gray }),
-    seriesOf(financeContributionBridge, "launch", result, { color: SUMMARY_COLORS.blueLight }),
-    seriesOf(financeContributionBridge, "ebitda", result, { color: SUMMARY_COLORS.green, negativeColor: SUMMARY_COLORS.red }),
+/** The member value waterfall per $1M of comparable spend: savings, the premium reinvested, the value realized and the total. Geometry only. */
+function Waterfall({ result }: { result: R }) {
+  const s = valueOf(memberValueWaterfall, "savings", result);
+  const p = valueOf(memberValueWaterfall, "premium", result);
+  const n = valueOf(memberValueWaterfall, "netSavings", result);
+  const v = valueOf(memberValueWaterfall, "valueRealization", result);
+  if (s === null || p === null || n === null) return <p className="text-fg-mid text-[13px]">{memberValueWaterfall.conclusion(result)}</p>;
+  const total = v === null ? n : n + v;
+  const top = Math.max(s, total, n + (v ?? 0), 1);
+  const W = 620;
+  const H = 250;
+  const base = 200;
+  const y = (k: number) => base - (k / top) * 170;
+  const bw = 96;
+  const xs = [30, 185, 340, 495];
+  const fmt = (k: number) => `${k < 0 ? "-" : "+"}${moneyK(Math.abs(k))}`;
+  const bars: { x: number; from: number; to: number; color: string; label: string; dashed?: boolean }[] = [
+    { x: xs[0], from: 0, to: s, color: SUMMARY_COLORS.green, label: fmt(s) },
+    { x: xs[1], from: s, to: n, color: SUMMARY_COLORS.teal, label: fmt(-p) },
+    v === null ? { x: xs[2], from: n, to: n + Math.max(top * 0.25, 1), color: "none", label: NOT_IN_PLAN, dashed: true } : { x: xs[2], from: n, to: n + v, color: SUMMARY_COLORS.blue, label: fmt(v) },
+    { x: xs[3], from: 0, to: total, color: SUMMARY_COLORS.blueDark, label: moneyK(total) },
   ];
-  const margins = [
-    seriesOf(summaryTrajectory, "grossMargin", result, { label: "Firm-MSO contribution margin", color: SUMMARY_COLORS.teal }),
-    seriesOf(summaryTrajectory, "ebitdaMargin", result, { label: "Operating EBITDA margin", color: SUMMARY_COLORS.green }),
-  ];
-  const ebitda5 = valueOf(financeContributionBridge, "ebitda5", result);
+  const names = ["Operating savings", "Expanded capabilities", "Economic value realization", v === null ? "Net savings" : "Total member financial benefit"];
+  const notes = ["Lower cost of existing scope", "Reinvested in AI, platform and expertise (the premium)", "Additional practice contribution", v === null ? "Before economic value realization" : "Net savings plus practice contribution"];
+  const summary = `Per $1M of comparable spend: operating savings ${moneyK(s)}, expanded capabilities ${moneyK(-p)}, net savings ${moneyK(n)}, economic value realization ${v === null ? "not yet in the plan" : moneyK(v)}${v === null ? "" : `, total ${moneyK(total)}`}.`;
   return (
-    <Card exhibitId={financeContributionBridge.exhibitId} eyebrow="04 / The parent" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[financeContributionBridge.exhibitId]} nav={nav}>
-      <Figures>
-        {repeatKpis ? (
-          <Figure id="ebitda5" label="Y5 operating EBITDA" value={textOf(financeContributionBridge, "ebitda5", result)} tone={toneOf(ebitda5)} />
-        ) : (
-          <Figure id="contribution5" label="Y5 Firm-MSO contribution" value={textOf(financeContributionBridge, "contribution5", result)} tone={toneOf(valueOf(financeContributionBridge, "contribution5", result))} />
-        )}
-        <Figure id="centralShare5" label="Y5 central SG&A, share of revenue" value={textOf(financeContributionBridge, "centralShare5", result)} />
+    <figure className="m-0" data-chart="Member value waterfall">
+      <figcaption className="text-fg text-[13px] leading-snug font-semibold">Annual member value per $1M of today&rsquo;s operating spend</figcaption>
+      <svg viewBox={`0 0 ${W} ${H + 40}`} className="mt-1 block h-auto w-full" role="img" aria-label={summary}>
+        <line x1={20} x2={W - 10} y1={base} y2={base} stroke="#c9ced6" />
+        {bars.map((b, i) => {
+          const y1 = y(Math.max(b.from, b.to));
+          const h = Math.max(1, Math.abs(y(b.from) - y(b.to)));
+          return (
+            <g key={i}>
+              {i < 3 && <line x1={b.x + bw} x2={xs[i + 1]} y1={y(b.to)} y2={y(b.to)} stroke="#8a9099" strokeDasharray="4 3" />}
+              <rect x={b.x} y={y1} width={bw} height={h} rx={3} fill={b.color} stroke={b.dashed ? "#8a9099" : "none"} strokeDasharray={b.dashed ? "5 4" : undefined} />
+              <text x={b.x + bw / 2} y={b.dashed ? y1 + h / 2 + 4 : y1 + h / 2 + 5} textAnchor="middle" fontSize={b.dashed ? 11 : 15} fontWeight={600} fill={b.dashed ? "#5b6270" : "#fff"}>
+                {b.label}
+              </text>
+              <foreignObject x={b.x - 22} y={base + 6} width={bw + 44} height={74}>
+                <p className="text-fg m-0 text-center text-[12px] leading-tight font-semibold">{names[i]}</p>
+                <p className="text-fg-mid m-0 mt-0.5 text-center text-[10px] leading-tight">{notes[i]}</p>
+              </foreignObject>
+            </g>
+          );
+        })}
+      </svg>
+    </figure>
+  );
+}
+
+function MemberValue({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+  const premium = textOf(memberValueWaterfall, "premiumPercent", result);
+  return (
+    <Card exhibitId={memberValueWaterfall.exhibitId} eyebrow="05 / Member value" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[memberValueWaterfall.exhibitId]} nav={nav}>
+      <Figures columns="grid-cols-3">
+        <Figure id="savingsPercent" label="Operating savings" value={textOf(memberValueWaterfall, "savingsPercent", result)} note="of today's spend" />
+        <Figure id="premiumPercent" label="Value Capture Premium" value={premium} note="of today's spend, for new capabilities" />
+        <Figure id="netSavings" label="Net savings" value={textOf(memberValueWaterfall, "netSavings", result)} note="per $1M of today's spend" />
       </Figures>
-      <div className="grid gap-6" data-charts="">
-        <Chart print={nav.print} title="Firm-MSO contribution to operating EBITDA ($M)" periods={financeContributionBridge.periods} series={walk} unit="usd" />
-        <Chart print={nav.print} title="Margin trend (%)" periods={summaryTrajectory.periods} series={margins} unit="percent" />
+      <Waterfall result={result} />
+      <div className={`${panel} px-3 py-2.5 text-[13px] leading-relaxed`} data-vcp-definition="">
+        <p className="text-fg m-0">
+          <span className="font-semibold">The Value Capture Premium</span> is the part of the member&rsquo;s fee that pays for capabilities it does not have today: AI, the Spaarke platform and legal engineering expertise. It is set as a share of the member&rsquo;s comparable spend and paid out of the operating savings, so the member still pays less than today.
+        </p>
+        <p className="text-fg-mid m-0 mt-1">
+          <span className="text-fg font-semibold">Why it sets the model apart:</span> the member gains those capabilities with no upfront technology investment, and Spaarke is paid for the value of better delivery rather than for hours of effort.
+        </p>
       </div>
+      <p className="text-fg-mid text-[12px]">Analysis of the member&rsquo;s economics, not Spaarke revenue. The premium is an investment the member makes, not a benefit added to the total.</p>
     </Card>
   );
 }
 
-// ---------------------------------------------------- 06 What has to be true
+// ------------------------------------------ 06 Member scale economics
 
-/** The ranked sensitivity cases as the tornado exhibit's table selects them, each a bar of its change in the funding need. Widths are display geometry. */
-function Risks({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+function Growth({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
+  const lines = [
+    seriesOf(memberScaleEconomics, "conventional", result, { label: "Today's model", color: SUMMARY_COLORS.gray }),
+    seriesOf(memberScaleEconomics, "mlo", result, { label: "MLO fees", color: SUMMARY_COLORS.blue }),
+  ];
+  const entered = lines[0].values.some((v) => v !== null);
+  return (
+    <Card exhibitId={memberScaleEconomics.exhibitId} eyebrow="06 / Member scale economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[memberScaleEconomics.exhibitId]} nav={nav}>
+      {entered ? (
+        <>
+          <Figures columns="grid-cols-3">
+            <Figure id="crossover" label="Crossover, demand growth" value={textOf(memberScaleEconomics, "crossover", result)} />
+            <Figure id="advantage50" label="Annual advantage at +50%" value={textOf(memberScaleEconomics, "advantage50", result)} tone={toneOf(valueOf(memberScaleEconomics, "advantage50", result))} />
+            <Figure id="advantage100" label="Annual advantage at +100%" value={textOf(memberScaleEconomics, "advantage100", result)} tone={toneOf(valueOf(memberScaleEconomics, "advantage100", result))} />
+          </Figures>
+          <Chart print={nav.print} title={`Annual cost as operating demand grows, ${sizeLabel(primarySize(result)).toLowerCase()} firm ($M)`} periods={memberScaleEconomics.periods} series={lines} unit="usd" />
+          <p className="text-fg-mid text-[12px]">Straight lines omit capacity step-ups and inflation. Analysis of the member&rsquo;s economics, not Spaarke revenue.</p>
+        </>
+      ) : (
+        <div className={`${panel} flex flex-1 flex-col justify-center px-4 py-6`} data-not-in-plan="">
+          <p className="text-fg m-0 text-[15px] font-semibold">{NOT_IN_PLAN}</p>
+          <p className="text-fg-mid m-0 mt-1 text-[13px] leading-relaxed">
+            This exhibit compares a member&rsquo;s cost under today&rsquo;s model with the MLO as its workload grows. It needs the share of today&rsquo;s spend that rises with demand and the share of the MLO fee that does.
+          </p>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ------------------------------------------------------ Sensitivities
+
+/** The ranked sensitivity cases as a strip under the six exhibits (owner review, 2026-12-16): each a bar of its change in the funding need. Widths are display geometry. */
+function Sensitivities({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
   const rows = capitalTornado.table
     .rows(result)
     .map((row: { label: string; cells: (number | string | null)[] }) => ({ label: row.label, delta: finite(row.cells[0]) ? (row.cells[0] as number) : null }))
     .filter((row: { delta: number | null }) => row.delta !== null) as { label: string; delta: number }[];
   const ranked = rows.slice(0, -1).slice(0, 4);
   const combined = rows[rows.length - 1];
-  const shown = combined ? [...ranked, combined] : ranked;
-  const widest = Math.max(1e-9, ...shown.map((r) => Math.abs(r.delta)));
+  const widest = Math.max(1e-9, ...[...ranked, ...(combined ? [combined] : [])].map((r) => Math.abs(r.delta)));
+  const bar = (r: { label: string; delta: number }, strong = false) => (
+    <li key={r.label} className="min-w-0">
+      <p className="flex justify-between gap-3 text-[13px]">
+        <span className={strong ? "text-fg font-semibold" : "text-fg"}>{r.label.replace(/^\d+\.\s*/, "")}</span>
+        <span className={`tabular-nums font-medium ${r.delta > 0 ? "text-[#a1560b]" : "text-[#0f6b5f]"}`}>
+          {r.delta > 0 ? "+" : r.delta < 0 ? "-" : ""}
+          {formatUnit("usd", Math.abs(r.delta))}
+        </span>
+      </p>
+      <span className="mt-1 block h-2 rounded-full bg-[#eef2f7]" aria-hidden="true">
+        <span className="block h-2 rounded-full" style={{ width: `${(Math.abs(r.delta) / widest) * 100}%`, background: r.delta > 0 ? SUMMARY_COLORS.amber : SUMMARY_COLORS.teal }} />
+      </span>
+    </li>
+  );
   return (
-    <Card exhibitId={capitalTornado.exhibitId} eyebrow="06 / What has to be true" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[capitalTornado.exhibitId]} nav={nav}>
+    <Card exhibitId={capitalTornado.exhibitId} eyebrow="Sensitivities" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[capitalTornado.exhibitId]} nav={nav} variant="strip">
       <p className="text-fg text-[13px] leading-snug font-semibold">Change in the 60-month funding need, by assumption</p>
-      <ul className="m-0 list-none space-y-2.5 p-0" data-sensitivities="">
-        {shown.map((r, i) => {
-          const isCombined = combined !== undefined && i === shown.length - 1;
-          return (
-            <li key={r.label} className={isCombined ? "border-line border-t pt-2.5" : ""}>
-              <p className="flex justify-between gap-3 text-[13px]">
-                <span className={isCombined ? "text-fg font-semibold" : "text-fg"}>{r.label.replace(/^\d+\.\s*/, "")}</span>
-                <span className={`tabular-nums font-medium ${r.delta > 0 ? "text-[#a1560b]" : "text-[#0f6b5f]"}`}>
-                  {r.delta > 0 ? "+" : r.delta < 0 ? "-" : ""}
-                  {formatUnit("usd", Math.abs(r.delta))}
-                </span>
-              </p>
-              <span className="mt-1 block h-2 rounded-full bg-[#eef2f7]" aria-hidden="true">
-                <span className="block h-2 rounded-full" style={{ width: `${(Math.abs(r.delta) / widest) * 100}%`, background: r.delta > 0 ? SUMMARY_COLORS.amber : SUMMARY_COLORS.teal }} />
-              </span>
-            </li>
-          );
-        })}
+      <ul className="m-0 grid list-none gap-x-6 gap-y-2.5 p-0 md:grid-cols-2 lg:grid-cols-5" data-sensitivities="">
+        {ranked.map((r) => bar(r))}
+        {combined && bar(combined, true)}
       </ul>
-      <p className="text-fg-mid text-[12px]">Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the last applies them all together.</p>
+      <p className="text-fg-mid text-[12px]">Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies them all together.</p>
     </Card>
   );
 }
 
-// ------------------------------------------------------ 05 Cash and capital
+// ------------------------------------------------- 04 Capital efficiency
 
 function CapitalSustainability({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
   const cash = seriesOf(summaryCapital, "cash", result, { label: "Cash balance", color: SUMMARY_COLORS.blue, kind: "line" });
@@ -612,52 +652,29 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
   const gapZero = valueOf(summaryCapital, "gapToZero", result);
 
   const references: ChartReference[] = [{ value: 0, label: "$0" }];
-  if (minimum !== null && minimum > 0) references.push({ value: minimum, label: `Minimum liquidity ${textOf(summaryCapital, "minimumLiquidity", result)}`, tone: "warning" });
+  if (minimum !== null && minimum > 0) references.push({ value: minimum, label: `Minimum reserve ${textOf(summaryCapital, "minimumLiquidity", result)}`, tone: "warning" });
   const markers: ChartMarker[] = [];
   if (firstNegative !== null) markers.push({ index: firstNegative - 1, label: `First negative M${firstNegative}`, tone: "risk" });
   if (troughMonth !== null) markers.push({ index: troughMonth - 1, label: `Trough M${troughMonth}`, tone: "caution" });
   if (sustained !== null) markers.push({ index: sustained - 1, label: `Sustained M${sustained}`, tone: "good" });
-
-  const w = troughWindow(troughMonth ?? 1, months.length);
-  const zoom: ChartSeries = { ...cash, values: cash.values.slice(w.start - 1, w.end) };
-  const zoomMarkers = markers.filter((m) => m.index >= w.start - 1 && m.index <= w.end - 1).map((m) => ({ ...m, index: m.index - (w.start - 1) }));
-  const describe = (scope: string) =>
-    `${scope} with the $0 line${references.length > 1 ? " and the minimum liquidity line" : ""}. ${
-      firstNegative !== null ? `Cash first falls below zero in month ${firstNegative}.` : "Cash never falls below zero."
-    } Lowest balance ${textOf(summaryCapital, "trough", result)} in month ${troughMonth ?? NOT_AVAILABLE}. ${
-      sustained !== null ? `Monthly cash flow stays positive from month ${sustained}.` : "Monthly cash flow does not turn sustainably positive within 60 months."
-    }`;
+  const describe = `Monthly cash balance over 60 months with the $0 line${references.length > 1 ? " and the minimum reserve" : ""}. ${
+    firstNegative !== null ? `Cash first falls below zero in month ${firstNegative}.` : "Cash never falls below zero."
+  } Lowest balance ${textOf(summaryCapital, "trough", result)} in month ${troughMonth ?? NOT_AVAILABLE}. ${
+    sustained !== null ? `Monthly cash flow stays positive from month ${sustained}.` : "Monthly cash flow does not turn sustainably positive within 60 months."
+  }`;
 
   return (
-    <Card exhibitId={summaryCapital.exhibitId} eyebrow="05 / Cash and capital" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryCapital.exhibitId]} nav={nav}>
-      <Figures columns="grid-cols-2">
-        <Figure id="capitalNeeded" label="Capital needed through month 60" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} />
+    <Card exhibitId={summaryCapital.exhibitId} eyebrow="04 / Capital efficiency" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryCapital.exhibitId]} nav={nav}>
+      <Figures columns="grid-cols-3">
+        <Figure id="capitalNeeded" label="Capital needed through M60" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} />
         <Figure id="capitalSelected" label="Selected funding" value={textOf(summaryCapital, "capitalSelected", result)} />
         {gapZero !== null && gapZero > 0 ? (
           <Figure id="gapToZeroHeadline" label="Funding gap to zero" value={approxK(gapZero)} tone="warning" note={`Cash first negative ${monthShort(firstNegative, "N/A")}`} />
         ) : (
           <Figure id="lowestCash" label="Lowest cash" value={textOf(summaryCapital, "trough", result)} tone={toneOf(valueOf(summaryCapital, "trough", result))} note={troughMonth === null ? undefined : `In ${monthShort(troughMonth, "N/A")}`} />
         )}
-        <Figure id="sustainedMonth" label="Cash flow positive from" value={monthShort(sustained, "Not within 60 months")} tone={sustained !== null ? "positive" : "negative"} />
       </Figures>
-      <div className="grid gap-6" data-charts="">
-        <div className={`${panel} min-w-0 p-3`} data-cash-chart="full">
-          <Chart print={nav.print} title="Full 60-month cash trajectory" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe("Monthly cash balance over 60 months")} range={`1-${months.length}`} width={nav.print ? 1060 : HALF_WIDTH} />
-        </div>
-        <div className={`${panel} min-w-0 p-3`} data-cash-chart="trough">
-          <Chart print={nav.print}
-            title="Liquidity trough | magnified"
-            periods={months.slice(w.start - 1, w.end)}
-            series={[zoom]}
-            unit="usd"
-            references={references}
-            markers={zoomMarkers}
-            description={describe(`Monthly cash balance, months ${w.start} to ${w.end}, around the trough`)}
-            range={`${w.start}-${w.end}`}
-            width={nav.print ? 1060 : HALF_WIDTH}
-          />
-        </div>
-      </div>
+      <Chart print={nav.print} title="Monthly cash against the minimum reserve ($M)" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe} range={`1-${months.length}`} width={nav.print ? 1060 : HALF_WIDTH} />
       <p className="text-fg-mid text-[13px] leading-relaxed" data-capital-distinction="">
         {capitalDistinction(result)}
       </p>
@@ -828,20 +845,16 @@ export function FinancialMetrics({ result, audience, level, nav }: { result: R; 
 /** The exhibits the dashboard reads, recorded with their versions at its foot. */
 export const SUMMARY_READS: readonly AnyExhibit[] = [
   summaryKpis,
-  summaryTrajectory,
-  summaryNetwork,
-  summaryUnitEconomics,
+  revenueRecurring,
+  msoMemberPayback,
+  scaleRevenueDelivery,
   summaryCapital,
-  networkAnnualRevenue,
-  memberFeeBridge,
-  memberValueCapture,
-  msoContractYear,
-  scaleSeasonedMargin,
-  financeContributionBridge,
+  memberValueWaterfall,
+  memberScaleEconomics,
   capitalTornado,
 ];
 
-export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false, repeatKpis = false }: SummaryDashboardProps) {
+export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff, headingLevel = 3, identity, print = false, caseName }: SummaryDashboardProps) {
   const nav: Nav = { hrefFor, onNavigate, print };
   const L = headingLevel;
   const h = exhibitHeadlines(result);
@@ -852,24 +865,27 @@ export function SummaryDashboard({ result, audience, hrefFor, onNavigate, staff,
       <Header
         result={result}
         level={L}
+        caseName={caseName}
         metrics={print ? null : <MetricsButton>{<FinancialMetrics result={result} audience={audience} level={3} nav={nav} />}</MetricsButton>}
       />
 
-      {/* The investor story (2026-12-16): why firms join, one Firm-MSO, the portfolio, the parent, cash and capital, what has to be true. */}
+      {/* The six pitch exhibits (owner review, 2026-12-16), then the sensitivities as a strip. */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <MemberValue result={result} level={L + 1} nav={nav} headline={h.member} description={d.member} />
-        <OneFirm result={result} level={L + 1} nav={nav} headline={h.firm} description={d.firm} />
+        <Recurring result={result} level={L + 1} nav={nav} headline={h.recurring} description={d.recurring} />
+        <Payback result={result} level={L + 1} nav={nav} headline={h.payback} description={d.payback} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Portfolio result={result} level={L + 1} nav={nav} headline={h.portfolio} description={d.portfolio} repeatKpis={repeatKpis} />
-        <Parent result={result} level={L + 1} nav={nav} headline={h.parent} description={d.parent} repeatKpis={repeatKpis} />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
+        <Operating result={result} level={L + 1} nav={nav} headline={h.operating} description={d.operating} />
         <CapitalSustainability result={result} level={L + 1} nav={nav} headline={h.capital} description={d.capital} />
-        <Risks result={result} level={L + 1} nav={nav} headline={h.risks} description={d.risks} />
       </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <MemberValue result={result} level={L + 1} nav={nav} headline={h.value} description={d.value} />
+        <Growth result={result} level={L + 1} nav={nav} headline={h.growth} description={d.growth} />
+      </div>
+
+      <Sensitivities result={result} level={L + 1} nav={nav} headline={h.risks} description={d.risks} />
       <InvestmentValue audience={audience} staff={staff} level={L + 1} nav={nav} headline={h.investment} description={d.investment} />
 
       {print && <FinancialMetrics result={result} audience={audience} level={L + 1} nav={nav} />}

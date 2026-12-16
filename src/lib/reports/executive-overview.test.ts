@@ -53,11 +53,11 @@ test("rounding, with no ~ and at most one decimal (owner, 2026-12-16): $50K, $1.
   assert.equal(moneyK(-3640), "-$3.6M");
 });
 
-test("four headline cards from summary.kpis: revenue, EBITDA with its margin, capital needed of the funding, and the month cash flow turns (2026-12-16)", () => {
+test("four headline cards from summary.kpis: revenue, EBITDA, EBITDA margin and the month cash flow turns (owner review, 2026-12-16)", () => {
   const o = executiveOverview(base);
   assert.deepEqual(
     o.cards.map((c) => c.label),
-    ["Revenue at Y5", "Operating EBITDA at Y5", "Capital needed, of selected funding", "Cash flow positive from"],
+    ["Revenue at Y5", "Operating EBITDA at Y5", "EBITDA margin at Y5", "Cash flow positive from"],
   );
   const f = (id: string, r = base) => {
     const m = summaryKpis.metrics.find((x) => x.metricId === id)!;
@@ -66,20 +66,29 @@ test("four headline cards from summary.kpis: revenue, EBITDA with its margin, ca
   };
   assert.deepEqual(
     o.cards.map((c) => c.value),
-    [f("revenue5"), `${f("ebitda5")} (${f("ebitdaMargin5")})`, `${f("capitalNeeded")} of ${f("fundingSelected")}`, f("cashPositive")],
+    [f("revenue5"), f("ebitda5"), f("ebitdaMargin5"), f("cashPositive")],
   );
   assert.ok(o.cards.every((c) => !/NaN/.test(c.value)));
 });
 
-test("header sentence: positive EBITDA uses the margin; negative EBITDA states the loss; no capital clause (it has its own line)", () => {
+test("header sentence (owner wording, 2026-12-16): members, revenue, the month cash flow turns, EBITDA and its margin; each clause truthful", () => {
   const y5 = base.network.annual[4];
-  assert.ok(base.network.annual[4].ebitda > 0);
-  assert.equal(headerSentence(base), `By Year 5, ${y5.live} Firm-MSOs earn ${moneyK(y5.revenue)} of modeled revenue at a ${summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.format(summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.read(base)!)} operating EBITDA margin.`);
+  const signed = (r: typeof base) => r.metrics.years[4].signedFirms;
+  const margin = summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!;
+  const sustained = base.network.funding.firstSustainedPositiveMonth;
+  assert.ok(y5.ebitda > 0 && sustained !== null);
+  const members = signed(base) === y5.live ? `${signed(base)} Firm-MSO members` : `${signed(base)} Firm-MSO members (${y5.live} operating)`;
+  assert.equal(
+    headerSentence(base),
+    `In this scenario, by Year 5 we add ${members}, earn ${moneyK(y5.revenue)} in revenue, are cash flow positive by Month ${sustained}, and generate ${moneyK(y5.ebitda)} in operating EBITDA at a ${margin.format(margin.read(base)!)} margin.`,
+  );
+  assert.match(headerSentence(base, "our Plan Case"), /^In our Plan Case, by Year 5 we add /);
   const n5 = negative.network.annual[4];
   assert.ok(n5.ebitda < 0, "the weak-price variant loses money in Year 5");
-  assert.equal(headerSentence(negative), `By Year 5, ${n5.live} Firm-MSOs earn ${moneyK(n5.revenue)} of modeled revenue with operating EBITDA of ${moneyK(n5.ebitda)}.`);
+  assert.match(headerSentence(negative), new RegExp(`run an operating EBITDA loss of \\${moneyK(-n5.ebitda)}\\.$`));
   assert.doesNotMatch(headerSentence(negative), /margin/);
-  for (const x of [base, short, negative]) assert.doesNotMatch(headerSentence(x), /funding|cash flow/);
+  if (negative.network.funding.firstSustainedPositiveMonth === null) assert.match(headerSentence(negative), /are not yet cash flow positive within 60 months/);
+  for (const x of [base, short, negative]) assert.doesNotMatch(headerSentence(x), /funding|NaN/);
 });
 
 test("capital conclusion: supported only when the engine finds cash above zero and the reserve, and sustained positive cash flow; other outcomes named apart", () => {

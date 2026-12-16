@@ -6,7 +6,7 @@ import { catalogEntry } from "@/lib/scenario/catalog";
 import { exhibitById, reportById } from "./registry";
 import type { ExhibitDef } from "./types";
 import { memberFeeBridge } from "./exhibits/member-fee-bridge";
-import { memberValueCapture } from "./exhibits/member-value-capture";
+import { memberValueCapture, memberValueCaptureV3 } from "./exhibits/member-value-capture";
 import { alternativesAtDefaults, memberFiveYearAlternatives } from "./exhibits/member-alternatives";
 import { msoUnitEconomics } from "./exhibits/mso-unit-economics";
 import { msoMaturity } from "./exhibits/mso-maturity";
@@ -40,7 +40,9 @@ function resolves(r: R, path: string): boolean {
 
 test("the six exhibits are registered at version 2 (engine 05.04 firm mix), version 1 still resolvable, and listed in their reports", () => {
   for (const e of EXHIBITS) {
-    assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
+    // The pitch exhibits (2026-12-16): the value capture states the premium as the capability fee (version 3); version 2 stays resolvable.
+    assert.equal(exhibitById(e.exhibitId), e === memberValueCapture ? memberValueCaptureV3 : e, e.exhibitId);
+    if (e === memberValueCapture) assert.equal(exhibitById(e.exhibitId, 2), e);
     assert.equal(e.version, 2);
     assert.equal(exhibitById(e.exhibitId, 1)?.version, 1, `${e.exhibitId} v1`);
     assert.equal(e.engine, "investor-v5");
@@ -48,8 +50,9 @@ test("the six exhibits are registered at version 2 (engine 05.04 firm mix), vers
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
   }
-  assert.deepEqual(reportById("member-value")?.exhibits, ["member.fee-bridge", "member.value-capture", "member.alternatives"]);
-  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"]);
+  // The pitch exhibits (2026-12-16) lead R1 with the value waterfall and R2 with the member payback.
+  assert.deepEqual(reportById("member-value")?.exhibits, ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.scale-economics", "member.alternatives"]);
+  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.member-payback", "mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"]);
 });
 
 test("dependencies name real output paths and catalog input keys", () => {
