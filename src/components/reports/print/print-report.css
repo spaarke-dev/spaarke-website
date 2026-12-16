@@ -287,15 +287,15 @@
 .print-report .pr-body .grid.sm\:grid-cols-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.print-report .pr-body [class*="md:grid-cols-[1fr_auto_1fr_auto_1fr]"] {
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+/* Capital productivity: the funding box over four parallel outcomes, in one row with their connectors. */
+.print-report .pr-body [data-chart="Capital productivity"] .md\:grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
-.print-report .pr-body [class*="md:grid-cols-[1fr_auto_1fr_auto_1fr]"] > .contents > span.hidden {
+.print-report .pr-body [data-chart="Capital productivity"] .md\:block {
   display: block;
-  font-size: 16pt;
 }
-.print-report .pr-body [class*="md:grid-cols-[1fr_auto_1fr_auto_1fr]"] p.font-display {
-  font-size: 20pt;
+.print-report .pr-body [data-chart="Capital productivity"] p.font-display {
+  font-size: 18pt;
 }
 
 /* Basis and source notes: small, under the figure. */

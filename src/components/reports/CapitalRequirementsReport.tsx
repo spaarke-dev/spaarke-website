@@ -9,20 +9,20 @@ import { capitalTornado as tornado } from "@/lib/reports/exhibits/capital-tornad
 import { financeFiveYearSummary as finance } from "@/lib/reports/exhibits/finance-five-year-summary";
 import { revenueRecurringV2 as recurring } from "@/lib/reports/exhibits/pitch";
 import { summaryCapital } from "@/lib/reports/exhibits/summary-dashboard";
-import { DownsidePanel, SensitivityCases, SUMMARY_COLORS, textOf, valueOf } from "./SummaryDashboard";
+import { SUMMARY_COLORS, textOf, valueOf } from "./SummaryDashboard";
 import { ChartTable } from "./SummaryChartTable";
 import type { ChartSeries } from "./SvgChart";
 
 /**
- * The Capital Requirements report's Analysis (owner brief "06 Capital Efficiency & Productivity", revision 01,
- * 2026-12-16): four sections in the brief's order. 01 the funding bridge, 02 the path to sustained positive
- * operating cash flow, 03 capital productivity and 04 capital sensitivity and resilience. Report 05,
+ * The Capital Requirements report's Analysis (owner brief "06 Capital Efficiency & Productivity", Round 2 working
+ * review v04, 2026-12-16): four sections in the brief's order. 01 the funding bridge, 02 the path to sustained
+ * positive operating cash flow, 03 capital productivity and 04 capital sensitivity and resilience. Report 05,
  * capitalization alternatives, is deferred until distinct feasible plans exist.
  *
  * Read-only: no controls. Every figure is a metric of a canonical exhibit or an engine output of the same
- * result; the page adds only sums, differences and ratios of the figures it shows, so the page adds up. The
- * monthly schedule, the 24- and 60-month comparisons, the reserve calculation and the full sensitivity results
- * stay on the Data tab.
+ * result; the page adds only sums, differences and ratios of the figures it shows. The bridge's arithmetic runs
+ * on unrounded values and each piece is shown rounded. The 60-month cash balance, the cash reconciliation, the
+ * 24- and 60-month comparisons, the reserve calculation and the full sensitivity results are on the Data tab.
  */
 
 type R = InvestorV5Outputs;
@@ -31,13 +31,19 @@ const TONE: Record<Tone, string> = { plain: "text-fg", positive: "text-[#0f6b5f]
 const panel = "rounded-xl bg-[#eef2f7]";
 const AMBER = "#c08a3e";
 const NAVY = "#1f2f57";
+const STEEL = "#8da0b8";
 
-/** A $K amount as the page shows it ($0.1M), back in $K, so differences and ratios of shown figures add up. */
+/** A $K amount as the page shows it ($0.1M), back in $K, so ratios of shown figures match the page. */
 const shown = (k: number) => Math.round(k / 100) * 100;
-const signed = (k: number) => `${k > 0 ? "+" : k < 0 ? "−" : ""}${millions(Math.abs(k))}`;
-/** A signed amount with a true minus sign. */
-const money = (k: number) => (k < 0 ? `\u2212${millions(-k)}` : millions(k));
+/** A signed $M amount with a true minus sign, rounded as shown. */
+const signed = (k: number) => {
+  const s = shown(k);
+  return `${s > 0 ? "+" : s < 0 ? "−" : ""}${millions(Math.abs(s))}`;
+};
+/** A $M amount with a true minus sign. */
+const money = (k: number) => (shown(k) < 0 ? `−${millions(-k)}` : millions(Math.max(0, k)));
 const fixed = (f: R["network"]["funding"]) => f.mode === "fixedSeed";
+const caseTitle = (label: string) => (SENSITIVITY_CASE_TEXT[label] ?? [label])[0];
 /** A chart's values as a table for screen readers, in the summary's form. */
 const rows = (label: string, values: (number | null)[], kind: ChartSeries["kind"] = "bar"): ChartSeries => ({ label, values, color: "#000", kind });
 
@@ -76,6 +82,11 @@ function Kpi({ id, label, value, note, tone = "plain" }: { id: string; label: st
 const Kpis = ({ children }: { children: ReactNode }) => <dl className="m-0 grid gap-2 sm:grid-cols-3">{children}</dl>;
 const Basis = ({ children }: { children: ReactNode }) => <p className="text-fg-mid m-0 text-[13px] leading-relaxed" data-basis="">{children}</p>;
 const ChartTitle = ({ children }: { children: ReactNode }) => <h4 className="text-fg m-0 text-[16px] font-semibold">{children}</h4>;
+const Text = ({ children, ...data }: { children: ReactNode } & Record<`data-${string}`, string>) => (
+  <p className="text-fg m-0 text-[15px] leading-relaxed" {...data}>
+    {children}
+  </p>
+);
 
 /** About five round $M ticks covering lo..hi ($K). */
 function niceTicks(lo: number, hi: number): number[] {
@@ -90,26 +101,29 @@ const axisM = (k: number) => (k === 0 ? "$0" : `${k < 0 ? "−" : ""}$${Math.abs
 
 // ------------------------------------------------------------------ 01
 
-/** The funding bridge: the modeled need, the reserve on it, and the headroom or shortfall against the selected funding. Geometry only. */
-function FundingBridge({ need, reserve, selected, comparator, label }: { need: number; reserve: number; selected: number; comparator: number | null; label: string }) {
+/**
+ * The funding bridge: modeled need + reserve + unallocated headroom = selected funding, or, when the funding is below
+ * the requirement with reserve, the part of the requirement it does not cover. Amounts unrounded; geometry only.
+ */
+function FundingBridge({ need, reserve, selected, label }: { need: number; reserve: number; selected: number; label: string }) {
   const req = need + reserve;
-  const end = Math.max(req, selected, comparator ?? 0, 1);
-  const ticks = niceTicks(0, end);
+  const ticks = niceTicks(0, Math.max(req, selected, 1));
   const hi = ticks[ticks.length - 1] || 1;
   const W = 1000;
   const left = 30;
   const right = W - 30;
   const x = (k: number) => left + (k / hi) * (right - left);
-  // Room above the bar for the comparator's label only when there is one.
-  const top = comparator === null ? 52 : 92;
+  const top = 52;
   const bar = 84;
   const H = top + bar + 110;
   const pieces: { from: number; to: number; name: string; color: string; ink: string }[] = [
     { from: 0, to: need, name: "Modeled need", color: SUMMARY_COLORS.blue, ink: "#fff" },
     { from: need, to: req, name: "Reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
   ];
-  if (selected > req) pieces.push({ from: req, to: selected, name: "Headroom above reserve", color: "#dbe4f3", ink: NAVY });
+  if (selected > req) pieces.push({ from: req, to: selected, name: "Unallocated headroom", color: "#dbe4f3", ink: NAVY });
   const short = selected < req ? { from: selected, to: req } : null;
+  // Labels of narrow pieces sit above the bar: the first from its left edge, the next back from its right edge, so they do not collide.
+  let above = 0;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
       {pieces
@@ -117,6 +131,7 @@ function FundingBridge({ need, reserve, selected, comparator, label }: { need: n
         .map((p) => {
           const w = x(p.to) - x(p.from);
           const inside = w >= 170;
+          const side = inside ? 0 : above++ % 2;
           return (
             <g key={p.name}>
               <rect x={x(p.from)} y={top} width={w} height={bar} fill={p.color} />
@@ -130,7 +145,7 @@ function FundingBridge({ need, reserve, selected, comparator, label }: { need: n
                   </text>
                 </>
               ) : (
-                <text x={x(p.from) + w / 2} y={top - 12} textAnchor="middle" fontSize={15} fontWeight={600} fill="currentColor">
+                <text x={side === 0 ? x(p.from) : x(p.to)} y={top - 12} textAnchor={side === 0 ? "start" : "end"} fontSize={15} fontWeight={600} fill="currentColor">
                   {p.name} {millions(p.to - p.from)}
                 </text>
               )}
@@ -142,14 +157,6 @@ function FundingBridge({ need, reserve, selected, comparator, label }: { need: n
           <rect x={x(short.from)} y={top} width={x(short.to) - x(short.from)} height={bar} fill={AMBER} opacity={0.9} />
           <text x={(x(short.from) + x(short.to)) / 2} y={top + bar + 26} textAnchor="middle" fontSize={15} fontWeight={700} fill="#a1560b">
             Not covered {millions(short.to - short.from)}
-          </text>
-        </g>
-      )}
-      {comparator !== null && (
-        <g>
-          <line x1={x(comparator)} x2={x(comparator)} y1={30} y2={top + bar + 12} stroke="#a1560b" strokeWidth={2.5} strokeDasharray="7 5" />
-          <text x={x(comparator)} y={22} textAnchor={x(comparator) > W * 0.7 ? "end" : "start"} dx={x(comparator) > W * 0.7 ? -6 : 6} fontSize={15} fill="#a1560b">
-            Auto-sized 24-month raise {millions(comparator)}
           </text>
         </g>
       )}
@@ -168,71 +175,87 @@ function FundingBridge({ need, reserve, selected, comparator, label }: { need: n
 
 function Requirements({ result }: { result: R }) {
   const f = result.network.funding;
-  const fixed = f.mode === "fixedSeed";
   const needK = valueOf(funding, "needed60", result);
   const reqK = valueOf(funding, "raise60", result);
   const selectedK = valueOf(summaryCapital, "capitalSelected", result);
-  const raise24K = valueOf(funding, "raise", result);
   const gapZero = valueOf(funding, "gapToZero", result) ?? 0;
   const reservePct = f.reservePercent ?? null;
   if (needK === null || reqK === null || selectedK === null) return null;
-  const need = shown(needK);
-  const req = Math.max(need, shown(reqK));
-  const reserve = req - need;
-  const selected = shown(selectedK);
-  const raise24 = raise24K === null ? null : shown(raise24K);
-  const comparator = raise24 !== null && raise24 !== req ? raise24 : null;
-  const headroom = selected - req;
-  const source = fixed ? `Fixed seed, month ${f.seedMonth}` : "Auto-sized raise, month 1";
+  // Unrounded arithmetic (Round 2 review): the reserve allowance is the requirement less the need, and the headroom
+  // (or shortfall) is the selected funding less the requirement. Each is shown rounded.
+  const req = Math.max(needK, reqK);
+  const reserve = req - needK;
+  const headroom = selectedK - req;
+  const opening = f.openingCash ?? 0;
+  const minimum = f.minimumLiquidity ?? 0;
+  // Funded at exactly the requirement in month 1, the lowest balance is opening cash + the requirement less the 60-month peak need.
+  const lowestAtRequirement = req > 0 ? opening + req - f.peak60 : null;
+  const roundingNote = shown(needK) + shown(reserve) + (headroom >= 0 ? shown(headroom) : -shown(-headroom)) !== shown(selectedK);
+  const source = fixed(f) ? `fixed seed in month ${f.seedMonth}` : "auto-sized raise in month 1";
+  const tested =
+    f.firstBreachMonth !== null
+      ? `Tested month by month, the selected funding does not hold: cash goes below zero in month ${f.firstBreachMonth} and reaches ${money(f.troughCash)} in month ${f.troughMonth}${gapZero > 0 ? `; a further ${millions(gapZero)} would keep it above zero` : ""}.`
+      : minimum > 0 && f.minimumBreaches > 0
+        ? `Tested month by month, cash stays above zero but is below the ${millions(minimum)} minimum cash balance in ${f.minimumBreaches} ${f.minimumBreaches === 1 ? "month" : "months"}, lowest ${money(f.troughCash)} in month ${f.troughMonth}; a further ${millions(f.gapToMinimum)} would hold the minimum.`
+        : minimum > 0
+          ? `Tested month by month, the lowest balance with the selected funding is ${money(f.troughCash)}, in month ${f.troughMonth}, at or above the ${millions(minimum)} minimum cash balance in every month through month 60.`
+          : `Tested month by month, the lowest balance with the selected funding is ${money(f.troughCash)}, in month ${f.troughMonth}. The scenario sets no minimum cash balance.`;
   return (
     <Section
       id={funding.exhibitId}
       number="01"
       title="Capital Requirements and Funding"
-      tagline="Fund the operating plan with appropriate financial resilience."
-      lead="The model determines the capital needed to execute the selected plan. Funding above that requirement provides potential liquidity protection or capacity for additional investment, subject to an explicit allocation."
+      tagline="Fund the plan. Allocate additional capital deliberately."
+      lead="Spaarke calculates the capital required to execute the selected operating plan, with appropriate liquidity protection. Funding beyond that requirement can support resilience or accelerate growth, but only when tied to a defined operating plan and use of funds."
     >
       <Kpis>
-        <Kpi id="needed60" label="Modeled need through month 60" value={millions(need)} note="Before reserve" />
-        <Kpi id="capitalSelected" label="Selected funding" value={millions(selected)} note={source} tone={selected < need ? "warning" : "plain"} />
-        <Kpi id="raise60" label="Requirement with reserve" value={millions(req)} note={reservePct === null ? "Need plus the reserve" : `Need plus a ${reservePct}% reserve`} />
+        <Kpi id="needed60" label="Modeled need" value={millions(shown(needK))} note="Through month 60, before reserve" />
+        <Kpi id="raise60" label="Requirement with reserve" value={millions(shown(req))} note={reservePct === null ? "Sizing convention: need plus reserve" : `Sizing convention: ${reservePct}% reserve on the peak need`} />
+        <Kpi id="capitalSelected" label="Selected funding" value={millions(shown(selectedK))} note="Not an approved optimal raise" tone={selectedK < needK ? "warning" : "plain"} />
       </Kpis>
       <div>
         <ChartTitle>Funding bridge</ChartTitle>
         <div className="mt-2">
           <FundingBridge
-            need={need}
+            need={needK}
             reserve={reserve}
-            selected={selected}
-            comparator={comparator}
-            label={`Funding bridge: modeled need ${millions(need)}, reserve ${millions(reserve)}, requirement with reserve ${millions(req)}; selected funding ${millions(selected)}${
-              headroom >= 0 ? `, ${millions(headroom)} of headroom above the requirement with reserve` : `, ${millions(-headroom)} short of the requirement with reserve`
+            selected={selectedK}
+            label={`Funding bridge: modeled need ${millions(needK)}, plus reserve ${millions(reserve)}, is the requirement with reserve of ${millions(req)}; selected funding ${millions(selectedK)}${
+              headroom >= 0 ? `, leaving ${millions(headroom)} of unallocated headroom` : `, ${millions(-headroom)} short of the requirement with reserve`
             }.`}
           />
           <ChartTable
             caption="Funding bridge"
-            periods={["Modeled need", "Reserve", "Requirement with reserve", "Selected funding", headroom >= 0 ? "Headroom above reserve" : "Not covered"]}
-            series={[rows("Amount", [need, reserve, req, selected, Math.abs(headroom)])]}
+            periods={["Modeled need", "Reserve", "Requirement with reserve", headroom >= 0 ? "Unallocated headroom" : "Not covered", "Selected funding"]}
+            series={[rows("Amount", [needK, reserve, req, Math.abs(headroom), selectedK])]}
             unit="usd"
           />
         </div>
-        <p className="text-fg m-0 mt-2 text-[15px]" data-funding-position="">
-          {headroom >= 0
-            ? `The selected funding of ${millions(selected)} covers the modeled need of ${millions(need)} and its reserve, leaving ${millions(headroom)} of headroom. The headroom is not deployed and is not an approved growth allocation.`
-            : selected >= need
-              ? `The selected funding of ${millions(selected)} covers the modeled need of ${millions(need)} but ${millions(-headroom)} of the reserve is not covered.`
-              : `The selected funding of ${millions(selected)} is ${millions(need - selected)} below the modeled need of ${millions(need)}, before any reserve.`}
-          {gapZero > 0 ? ` With this funding, cash goes below zero in month ${f.firstBreachMonth}; a further ${millions(shown(gapZero))} would keep it above zero.` : ""}
+        <p className="text-fg-mid m-0 mt-1 text-[13px]">
+          Rounded displayed amounts{roundingNote ? "; they may not add exactly" : ""}.{headroom >= 0 ? " Headroom is not an approved growth allocation." : ""}
         </p>
-        <Basis>
-          The modeled need is the deepest cumulative operating cash need through month 60 less opening cash ({millions(shown(f.openingCash ?? 0))}), before any reserve. The requirement with reserve adds the scenario&rsquo;s
-          reserve{reservePct === null ? "" : ` of ${reservePct}%`} on that peak.{" "}
-          {comparator === null
-            ? `The auto-sized raise (${millions(raise24 ?? req)}) uses the same reserve convention on the 24-month peak, and the lowest point falls within 24 months, so it equals the requirement with reserve.`
-            : `The auto-sized raise (${millions(comparator)}) applies the same reserve to the 24-month peak only, so it differs from the 60-month requirement.`}{" "}
-          Neither figure implies the raise is approved or optimal. The 24- and 60-month comparisons and the reserve calculation are on the Data tab.
-        </Basis>
       </div>
+      <Text data-funding-position="">
+        {headroom >= 0
+          ? `The selected funding of ${millions(selectedK)} is ${millions(headroom)} above the requirement with reserve. That headroom is unallocated: it can add resilience or fund growth only once it is tied to a defined operating plan and use of funds.`
+          : selectedK >= needK
+            ? `The selected funding of ${millions(selectedK)} covers the modeled need of ${millions(needK)} but leaves ${millions(-headroom)} of the reserve uncovered.`
+            : `The selected funding of ${millions(selectedK)} is ${millions(needK - selectedK)} below the modeled need of ${millions(needK)}, before any reserve.`}{" "}
+        {tested}
+      </Text>
+      <Text data-reserve-policy="">
+        {minimum > 0
+          ? `The sizing reserve and the minimum cash balance are different policies. The reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement; the ${millions(minimum)} minimum cash balance is a floor the balance is tested against each month, and the sizing does not add it.`
+          : `The sizing reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement. The scenario sets no minimum cash balance to test against.`}
+        {lowestAtRequirement !== null && minimum > 0
+          ? ` Funded at exactly the requirement in month 1, the lowest balance would be ${money(lowestAtRequirement)}, ${lowestAtRequirement >= minimum ? "at or above" : "below"} the minimum cash balance.`
+          : ""}
+      </Text>
+      <Basis>
+        The modeled need is the deepest cumulative cash need through month 60 less opening cash ({millions(opening)}), before any reserve. The requirement with reserve is that peak plus the scenario&rsquo;s reserve
+        {reservePct === null ? "" : ` of ${reservePct}%`} on it, less opening cash, as if raised in month 1. The selected funding is the scenario&rsquo;s {source}. Neither figure implies the raise is approved or optimal.
+        The auto-sized 24-month raise, the 24- and 60-month comparisons and the reserve calculation are on the Data tab (funding summary).
+      </Basis>
     </Section>
   );
 }
@@ -242,21 +265,23 @@ function Requirements({ result }: { result: R }) {
 type Mark = { month: number; label: string; color: string; row: number };
 
 /** Monthly cash over a window of months, with the zero line, the minimum balance and labeled months. Geometry only. */
-function CashChart({ values, from, to, marks, minimum, label, height = 330 }: { values: number[]; from: number; to: number; marks: Mark[]; minimum: number | null; label: string; height?: number }) {
+function CashChart({ values, from, to, marks, minimum, label }: { values: number[]; from: number; to: number; marks: Mark[]; minimum: number | null; label: string }) {
   const win = values.slice(from - 1, to);
   const refs = [0, ...(minimum !== null && minimum > 0 ? [minimum] : [])];
   const ticks = niceTicks(Math.min(0, ...win, ...refs), Math.max(...win, ...refs));
   const lo = ticks[0];
   const hi = ticks[ticks.length - 1] || 1;
-  const W = 620;
-  const left = 70;
-  const right = W - 24;
-  const top = 50;
+  const W = 1000;
+  const height = 380;
+  const left = 80;
+  const right = W - 30;
+  const top = 74;
   const base = height - 52;
   const x = (m: number) => left + ((m - from) / Math.max(1, to - from)) * (right - left);
   const y = (k: number) => base - ((k - lo) / (hi - lo || 1)) * (base - top);
   const step = to - from + 1 > 30 ? 12 : 6;
   const xTicks = [from, ...Array.from({ length: Math.floor(to / step) }, (_, i) => (i + 1) * step).filter((m) => m > from && m <= to)];
+  const shownMarks = marks.filter((m) => m.month >= from && m.month <= to);
   return (
     <svg viewBox={`0 0 ${W} ${height}`} className="block h-auto w-full" role="img" aria-label={label}>
       {ticks.map((t) => (
@@ -270,42 +295,41 @@ function CashChart({ values, from, to, marks, minimum, label, height = 330 }: { 
       {minimum !== null && minimum > 0 && (
         <g>
           <line x1={left} x2={right} y1={y(minimum)} y2={y(minimum)} stroke="#a1560b" strokeDasharray="6 4" strokeWidth={1.5} />
-          <text x={right} y={y(minimum) - 6} textAnchor="end" fontSize={14} fill="#a1560b">
-            Minimum balance {millions(minimum)}
+          <text x={left + 8} y={y(minimum) - 6} fontSize={14} fill="#a1560b">
+            Minimum cash balance {millions(minimum)}
           </text>
         </g>
       )}
-      {marks
-        .filter((m) => m.month >= from && m.month <= to)
-        .map((m) => (
-          <g key={m.label}>
-            <line x1={x(m.month)} x2={x(m.month)} y1={top - 6 + m.row * 20} y2={base} stroke={m.color} strokeWidth={2} strokeDasharray="6 4" />
-            <text
-              x={x(m.month)}
-              y={top - 12 + m.row * 20}
-              dx={x(m.month) > W * 0.6 ? -6 : 6}
-              textAnchor={x(m.month) > W * 0.6 ? "end" : "start"}
-              fontSize={15}
-              fontWeight={600}
-              fill={m.color}
-            >
-              {m.label}
-            </text>
-          </g>
-        ))}
+      {shownMarks.map((m) => (
+        <g key={m.label}>
+          <line x1={x(m.month)} x2={x(m.month)} y1={top - 8 - m.row * 22} y2={base} stroke={m.color} strokeWidth={2} strokeDasharray="6 4" />
+          <text
+            x={x(m.month)}
+            y={top - 14 - m.row * 22}
+            dx={x(m.month) > W * 0.6 ? -6 : 6}
+            textAnchor={x(m.month) > W * 0.6 ? "end" : "start"}
+            fontSize={15}
+            fontWeight={600}
+            fill={m.color}
+          >
+            {m.label}
+          </text>
+        </g>
+      ))}
       <polyline points={win.map((v, i) => `${x(from + i)},${y(v)}`).join(" ")} fill="none" stroke={SUMMARY_COLORS.blue} strokeWidth={3.5} strokeLinejoin="round" />
-      {marks
-        .filter((m) => m.month >= from && m.month <= to)
-        .map((m) => (
-          <circle key={m.label} cx={x(m.month)} cy={y(values[m.month - 1])} r={5.5} fill={m.color} />
-        ))}
+      {win.map((v, i) => (
+        <circle key={i} cx={x(from + i)} cy={y(v)} r={2.5} fill={SUMMARY_COLORS.blue} />
+      ))}
+      {shownMarks.map((m) => (
+        <circle key={m.label} cx={x(m.month)} cy={y(values[m.month - 1])} r={6} fill={m.color} />
+      ))}
       <circle cx={x(to)} cy={y(values[to - 1])} r={5} fill={SUMMARY_COLORS.blue} />
       <text x={x(to) - 8} y={y(values[to - 1]) - 12} textAnchor="end" fontSize={16} fontWeight={700} fill="currentColor">
         {money(values[to - 1])}
       </text>
       {xTicks.map((m) => (
         <text key={m} x={x(m)} y={base + 24} textAnchor="middle" fontSize={15} className="fill-fg-mid">
-          {m}
+          M{m}
         </text>
       ))}
       <text x={(left + right) / 2} y={base + 46} textAnchor="middle" fontSize={15} fill="currentColor">
@@ -329,6 +353,7 @@ function OperatingCashChart({ values, sustained, label }: { values: number[]; su
   const band = (right - left) / values.length;
   const y = (k: number) => base - ((k - lo) / (hi - lo || 1)) * (base - top);
   const cx = (m: number) => left + band * (m - 0.5);
+  const edge = sustained === null ? 0 : cx(sustained) - band / 2;
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
       {ticks.map((t) => (
@@ -344,17 +369,19 @@ function OperatingCashChart({ values, sustained, label }: { values: number[]; su
       ))}
       {sustained !== null && (
         <g>
-          <line x1={cx(sustained) - band / 2} x2={cx(sustained) - band / 2} y1={top - 14} y2={base} stroke="#0f6b5f" strokeWidth={2} strokeDasharray="6 4" />
-          <text x={cx(sustained) - band / 2 + 6} y={top - 18} fontSize={15} fontWeight={600} fill="#0f6b5f">
-            Positive from month {sustained}
+          <line x1={edge} x2={edge} y1={top - 14} y2={base} stroke="#0f6b5f" strokeWidth={2} strokeDasharray="6 4" />
+          <text x={edge} dx={edge > W * 0.7 ? -6 : 6} textAnchor={edge > W * 0.7 ? "end" : "start"} y={top - 18} fontSize={15} fontWeight={600} fill="#0f6b5f">
+            Sustained positive from M{sustained}
           </text>
         </g>
       )}
-      {[1, 12, 24, 36, 48, 60].filter((m) => m <= values.length).map((m) => (
-        <text key={m} x={cx(m)} y={base + 24} textAnchor="middle" fontSize={15} className="fill-fg-mid">
-          {m}
-        </text>
-      ))}
+      {[1, 12, 24, 36, 48, 60]
+        .filter((m) => m <= values.length)
+        .map((m) => (
+          <text key={m} x={cx(m)} y={base + 24} textAnchor="middle" fontSize={15} className="fill-fg-mid">
+            M{m}
+          </text>
+        ))}
       <text x={(left + right) / 2} y={base + 46} textAnchor="middle" fontSize={15} fill="currentColor">
         Month
       </text>
@@ -372,29 +399,30 @@ function Sustainability({ result }: { result: R }) {
   const sustained = valueOf(funding, "sustainedMonth", result);
   const breach = valueOf(summaryCapital, "firstNegativeMonth", result);
   const minimum = valueOf(summaryCapital, "minimumLiquidity", result);
-  const cash60 = valueOf(monthly, "cash60", result);
+  const cash24 = valueOf(monthly, "cash24", result);
   const marks: Mark[] = [];
-  if (breach !== null) marks.push({ month: breach, label: `Below zero M${breach}`, color: SUMMARY_COLORS.red, row: 1 });
-  if (troughMonth !== null && trough !== null) marks.push({ month: troughMonth, label: `Low M${troughMonth}: ${millions(trough)}`, color: "#a1560b", row: 2 });
-  if (sustained !== null) marks.push({ month: sustained, label: `Positive M${sustained}`, color: "#0f6b5f", row: 0 });
-  // The early view covers the first 24 months, or a little past the low and the turn when they come later.
+  if (sustained !== null) marks.push({ month: sustained, label: `M${sustained}: operating cash flow sustained positive`, color: "#0f6b5f", row: 0 });
+  if (troughMonth !== null && trough !== null) marks.push({ month: troughMonth, label: `Lowest M${troughMonth}: ${money(trough)}`, color: "#a1560b", row: 1 });
+  if (breach !== null) marks.push({ month: breach, label: `Below zero M${breach}`, color: SUMMARY_COLORS.red, row: 2 });
+  // The initial funding period: months 1 to 24, or a little past the low and the turn when they come later.
   const early = Math.min(months, Math.max(24, Math.ceil((Math.max(troughMonth ?? 0, sustained ?? 0) + 2) / 6) * 6));
-  // The cash reconciliation in shown figures: opening cash plus funding received plus operating cash flow is the closing cash.
-  const opening = shown(f.openingCash ?? 0);
-  const received = shown(result.network.annual.reduce((s, y) => s + y.financing, 0));
-  const closing = cash60 === null ? null : shown(cash60);
   const below = f.minimumBreaches > 0 && (f.minimumLiquidity ?? 0) > 0;
-  const describe = (to: number) =>
-    `Monthly cash balance, months 1 to ${to}. ${breach !== null ? `Cash first goes below zero in month ${breach}. ` : ""}Lowest balance ${trough === null ? "not available" : millions(trough)} in month ${troughMonth ?? "N/A"}. ${
-      sustained !== null ? `Operating cash flow stays positive from month ${sustained}.` : "Operating cash flow does not stay positive within 60 months."
-    } Month ${to} closes at ${millions(cash[to - 1])}.`;
+  const entered = result.network.financials.entered;
+  const deducted = [entered.capex ? "capital expenditure" : "", entered.tax ? "income tax paid" : ""].filter(Boolean).join(" and ");
+  const describe = `Monthly cash balance, months 1 to ${early}. ${breach !== null ? `Cash first goes below zero in month ${breach}. ` : ""}Lowest balance ${trough === null ? "not available" : money(trough)} in month ${troughMonth ?? "N/A"}. ${
+    sustained !== null ? `Operating cash flow stays positive from month ${sustained} through month 60.` : "Operating cash flow does not stay positive within 60 months."
+  } Month ${early} closes at ${money(cash[early - 1])}.`;
   return (
     <Section
       id={monthly.exhibitId}
       number="02"
       title="Path to Financial Sustainability"
-      tagline="Recurring operating contribution supports continued growth."
-      lead="The cash trajectory shows the initial investment period, the lowest cash balance and when monthly operating cash flow becomes consistently positive within the modeled horizon."
+      tagline="From initial capital consumption to recurring cash generation."
+      lead={
+        sustained !== null
+          ? "The initial investment establishes the operating platform and member network. As member cash contribution increases, the modeled business reaches sustained positive monthly operating cash flow, reducing its dependence on external operating funding."
+          : "The initial investment establishes the operating platform and member network. In this scenario, member cash contribution does not yet bring monthly operating cash flow to a sustained positive level within the 60-month horizon."
+      }
     >
       <Kpis>
         <Kpi id="trough" label="Minimum cash" value={textOf(monthly, "trough", result)} note={troughMonth === null ? undefined : `Month ${troughMonth}`} tone={trough !== null && trough < 0 ? "negative" : "plain"} />
@@ -402,77 +430,48 @@ function Sustainability({ result }: { result: R }) {
           id="sustainedMonth"
           label="Operating cash flow positive"
           value={sustained === null ? "Not within 60 months" : `Month ${sustained}`}
-          note={sustained === null ? undefined : "Sustained through month 60"}
+          note={sustained === null ? undefined : "Through month 60"}
           tone={sustained === null ? "negative" : "positive"}
         />
-        <Kpi id="cash60" label="Cash at month 60" value={textOf(monthly, "cash60", result)} note="Modeled balance" tone={cash60 !== null && cash60 < 0 ? "negative" : "plain"} />
+        <Kpi id="cash24" label="Cash at month 24" value={textOf(monthly, "cash24", result)} note="Modeled balance" tone={cash24 !== null && cash24 < 0 ? "negative" : "plain"} />
       </Kpis>
-      <div>
-        <ChartTitle>The cash trajectory</ChartTitle>
-        <div className="mt-2 grid gap-6 lg:grid-cols-2">
-          <figure className="m-0 min-w-0" data-chart="Initial funding period">
-            <figcaption className="text-fg text-[15px] font-semibold">Initial funding period</figcaption>
-            <CashChart values={cash} from={1} to={early} marks={marks} minimum={minimum} label={describe(early)} />
-          </figure>
-          <figure className="m-0 min-w-0" data-chart="Full modeled horizon">
-            <figcaption className="text-fg text-[15px] font-semibold">Full modeled horizon</figcaption>
-            <CashChart values={cash} from={1} to={months} marks={marks.filter((m) => m.row === 0 || m.row === 1)} minimum={minimum} label={describe(months)} />
-          </figure>
+      <figure className="m-0 min-w-0" data-chart="Initial funding period">
+        <ChartTitle>Initial funding period: cash balance, months 1 to {early}</ChartTitle>
+        <div className="mt-2">
+          <CashChart values={cash} from={1} to={early} marks={marks} minimum={minimum} label={describe} />
         </div>
-        <ChartTable caption="Monthly cash balance" periods={monthly.periods} series={[rows("Cash balance", cash, "line")]} unit="usd" />
-      </div>
-      <div>
+        <ChartTable caption={`Monthly cash balance, months 1 to ${early}`} periods={monthly.periods.slice(0, early)} series={[rows("Cash balance", cash.slice(0, early), "line")]} unit="usd" />
+        <figcaption className="text-fg-mid m-0 mt-1 text-[13px]">Actual modeled month-end balances.{early > 24 ? ` Extended past month 24 to show the lowest balance and the turn in operating cash flow.` : ""}</figcaption>
+      </figure>
+      {below && (
+        <Text data-reserve-breach="">
+          Cash is below the minimum cash balance of {millions(f.minimumLiquidity ?? 0)} in {f.minimumBreaches} {f.minimumBreaches === 1 ? "month" : "months"}; a further {millions(f.gapToMinimum)} would hold it.
+        </Text>
+      )}
+      <figure className="m-0 min-w-0" data-chart="Monthly operating cash flow">
         <ChartTitle>Monthly operating cash flow</ChartTitle>
         <div className="mt-2">
           <OperatingCashChart
             values={ocf}
             sustained={sustained}
-            label={`Monthly operating cash flow over 60 months. ${sustained !== null ? `It stays at or above zero from month ${sustained}.` : "It does not stay positive within 60 months."}`}
+            label={`Monthly operating cash flow over 60 months. ${sustained !== null ? `It stays at or above zero from month ${sustained} through month 60.` : "It does not stay positive within 60 months."}`}
           />
           <ChartTable caption="Monthly operating cash flow" periods={monthly.periods} series={[rows("Operating cash flow", ocf)]} unit="usd" />
         </div>
-        <p className="text-fg-mid m-0 mt-1 text-[14px]">
-          The balance above is cumulative: opening cash and funding plus every month&rsquo;s operating cash flow. These bars are each month&rsquo;s operating cash flow on its own.
-        </p>
-      </div>
-      {closing !== null && (
-        <div>
-          <ChartTitle>Cash reconciliation through month 60</ChartTitle>
-          <dl className="m-0 mt-2 grid gap-2 sm:grid-cols-4" data-cash-reconciliation="">
-            {(
-              [
-                ["Opening cash", opening, ""],
-                [fixed(f) ? `Funding received, month ${f.seedMonth}` : "Funding received, month 1", received, "+ "],
-                ["Operating cash flow, months 1 to 60", closing - opening - received, "+ "],
-                ["Cash at month 60", closing, "= "],
-              ] as [string, number, string][]
-            ).map(([l, k, op]) => (
-              <div key={l} className={`${panel} px-4 py-3`}>
-                <dt className="text-fg text-[14px] font-semibold">{l}</dt>
-                <dd className="text-fg m-0 mt-1 text-[22px] font-semibold tabular-nums">
-                  <span className="text-fg-mid">{op}</span>
-                  {k < 0 ? `−${millions(-k)}` : millions(k)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
-      {below && (
-        <p className="text-fg m-0 text-[15px]" data-reserve-breach="">
-          Cash is below the minimum balance of {millions(f.minimumLiquidity ?? 0)} in {f.minimumBreaches} {f.minimumBreaches === 1 ? "month" : "months"}; a further {millions(shown(f.gapToMinimum))} would hold it.
-        </p>
-      )}
+        <figcaption className="text-fg-mid m-0 mt-1 text-[13px]">Each month&rsquo;s operating cash flow on its own, actual modeled values: negative months in amber, positive in teal.</figcaption>
+      </figure>
       <Basis>
         Operating cash flow is cash collected less delivery cost, central cost, launch spend and other working capital.{" "}
-        {result.network.financials.entered.capex || result.network.financials.entered.tax
-          ? `The cash balance and the funding need also deduct ${[result.network.financials.entered.capex ? "capital expenditure" : "", result.network.financials.entered.tax ? "income tax paid" : ""].filter(Boolean).join(" and ")}, as entered in the scenario.`
-          : "This scenario enters no capital expenditure or income tax, so operating cash flow is not free cash flow and does not show fully self-funded growth."} The month cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. The monthly schedule and
-        cash at month 24 are on the Data tab.
+        {deducted
+          ? `It is not free cash flow: the cash balance and the funding need also deduct ${deducted}, as entered in the scenario.`
+          : "It is not free cash flow: this scenario enters no capital expenditure or income tax, and investing cash flows are not modeled, so it does not show fully self-funded growth."}{" "}
+        The month operating cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. Cash is opening cash plus funding received plus the cumulative
+        cash flow. The 60-month cash balance and that reconciliation are in the Data tab&rsquo;s monthly cash table.
       </Basis>
     </Section>
   );
 }
+
 // ------------------------------------------------------------------ 03
 
 function Productivity({ result }: { result: R }) {
@@ -481,132 +480,207 @@ function Productivity({ result }: { result: R }) {
   const signed5 = valueOf(recurring, "signed5", result);
   const live5 = valueOf(recurring, "live5", result);
   const ebitda = valueOf(finance, "ebitda5", result);
-  // Cumulative external capital: every funding event in the scenario through month 60.
+  // Cumulative external funding: every funding event in the scenario through month 60, the same horizon as Year 5.
   const capitalK = result.network.annual.reduce((s, y) => s + y.financing, 0);
   const capital = shown(capitalK);
   const ratio = (k: number | null) => (k === null || capital <= 0 ? null : `${(shown(k) / capital).toFixed(1)}x`);
-  const boxes: [string, string, string][] = [
-    ["External funding", millions(capital), NAVY],
-    ["Year 5 contracted CRR", textOf(recurring, "crr5", result), SUMMARY_COLORS.blue],
-    ["Year 5 activated ARR", textOf(recurring, "arr5", result), SUMMARY_COLORS.teal],
-  ];
   const crrX = ratio(crr);
   const arrX = ratio(arr);
+  const outcomes: [string, string, string, string][] = [
+    ["CRR", textOf(recurring, "crr5", result), crrX === null ? "N/A against funding" : `${crrX} funding`, SUMMARY_COLORS.blue],
+    ["ARR", textOf(recurring, "arr5", result), arrX === null ? "N/A against funding" : `${arrX} funding`, SUMMARY_COLORS.teal],
+    ["Operating members", live5 === null ? "Not available" : String(live5), signed5 === null ? "" : `${signed5} signed`, "#3b5a8f"],
+    ["Operating EBITDA", textOf(finance, "ebitda5", result), "Year 5", ebitda !== null && ebitda < 0 ? SUMMARY_COLORS.red : NAVY],
+  ];
   return (
     <Section
       id="capital-productivity"
       number="03"
       title="Capital Productivity"
-      tagline="Capital establishes durable recurring operating relationships."
-      lead="Spaarke seeks to establish substantial recurring revenue commitments relative to initial funding. Capital productivity measures the operating scale created by a financing plan, rather than simply the cash balance remaining."
+      tagline="Capital establishes a recurring revenue enterprise."
+      lead="The investment thesis is to establish long-duration operating relationships that generate recurring revenue and economic contribution. Capital productivity measures the modeled operating scale achieved relative to external funding, rather than simply the cash remaining."
     >
       <Kpis>
-        <Kpi id="crr5" label="Year 5 contracted CRR" value={textOf(recurring, "crr5", result)} note="Signed annualized fees" />
-        <Kpi id="arr5" label="Year 5 activated ARR" value={textOf(recurring, "arr5", result)} note="Operating run rate" />
-        <Kpi id="ebitda5" label="Year 5 operating EBITDA" value={textOf(finance, "ebitda5", result)} note="Before capex and tax" tone={ebitda !== null && ebitda < 0 ? "negative" : "plain"} />
+        <Kpi id="crr5" label="Year 5 CRR" value={textOf(recurring, "crr5", result)} note="Signed annualized scope" />
+        <Kpi id="arr5" label="Year 5 ARR" value={textOf(recurring, "arr5", result)} note="Activated annualized scope" />
+        <Kpi id="ebitda5" label="Year 5 operating EBITDA" value={textOf(finance, "ebitda5", result)} note="Modeled earnings, before capex and tax" tone={ebitda !== null && ebitda < 0 ? "negative" : "plain"} />
       </Kpis>
-      <div>
-        <ChartTitle>From capital to recurring revenue</ChartTitle>
-        <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr]" role="img" aria-label={`External funding ${millions(capital)}; Year 5 contracted CRR ${textOf(recurring, "crr5", result)}${crrX ? `, ${crrX} the funding` : ""}; Year 5 activated ARR ${textOf(recurring, "arr5", result)}${arrX ? `, ${arrX} the funding` : ""}.`}>
-          {boxes.map(([name, value, color], i) => (
-            <div key={name} className="contents">
-              {i > 0 && (
-                <span aria-hidden="true" className="text-fg-mid hidden self-center text-[28px] md:block">
-                  &rarr;
-                </span>
-              )}
-              <div className="rounded-xl px-5 py-5 text-center text-white" style={{ background: color }}>
-                <p className="m-0 text-[15px] font-semibold">{name}</p>
-                <p className="font-display m-0 mt-1 text-[32px] leading-tight font-semibold tabular-nums">{value}</p>
-                {i > 0 && (
-                  <p className="m-0 mt-1 text-[15px] font-semibold" data-ratio="">
-                    {(i === 1 ? crrX : arrX) === null ? "Ratio not defined" : `${i === 1 ? crrX : arrX} the funding`}
-                  </p>
-                )}
+      <figure className="m-0 min-w-0" data-chart="Capital productivity">
+        <ChartTitle>One capitalization plan, four economic outcomes</ChartTitle>
+        <div
+          className="mt-3"
+          role="img"
+          aria-label={`External funding ${millions(capital)}. Parallel Year 5 outcomes: CRR ${outcomes[0][1]}, ${outcomes[0][2]}; ARR ${outcomes[1][1]}, ${outcomes[1][2]}; ${outcomes[2][1]} operating members${signed5 === null ? "" : `, ${signed5} signed`}; operating EBITDA ${outcomes[3][1]}.`}
+        >
+          <div className="mx-auto max-w-[320px] rounded-xl px-5 py-4 text-center text-white" style={{ background: NAVY }} data-funding-box="">
+            <p className="m-0 text-[15px] font-semibold">External funding</p>
+            <p className="font-display m-0 mt-1 text-[32px] leading-tight font-semibold tabular-nums">{millions(capital)}</p>
+          </div>
+          <div aria-hidden="true" className="mx-auto h-5 w-[2px] bg-[#9aa6b8]" />
+          <div aria-hidden="true" className="mx-[12.5%] hidden h-[2px] bg-[#9aa6b8] md:block" />
+          <div className="grid gap-3 md:grid-cols-4">
+            {outcomes.map(([name, value, note, color]) => (
+              <div key={name} className="min-w-0">
+                <div aria-hidden="true" className="mx-auto hidden h-4 w-[2px] bg-[#9aa6b8] md:block" />
+                <div className="h-full rounded-xl px-4 py-4 text-center text-white" style={{ background: color }} data-outcome={name}>
+                  <p className="m-0 text-[15px] font-semibold">{name}</p>
+                  <p className="font-display m-0 mt-1 text-[30px] leading-tight font-semibold tabular-nums">{value}</p>
+                  {note && (
+                    <p className="m-0 mt-1 text-[15px] font-semibold" data-ratio={name === "CRR" || name === "ARR" ? "" : undefined}>
+                      {note}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
         <ChartTable
-          caption="External funding and Year 5 recurring revenue"
-          periods={["External funding", "Year 5 contracted CRR", "Year 5 activated ARR"]}
-          series={[rows("Amount", [capitalK, crr, arr])]}
+          caption="External funding and the Year 5 outcomes"
+          periods={["External funding", "Year 5 CRR", "Year 5 ARR", "Year 5 operating EBITDA"]}
+          series={[rows("Amount", [capitalK, crr, arr, ebitda])]}
           unit="usd"
         />
-        <p className="text-fg m-0 mt-3 text-[15px]" data-members="">
-          {signed5 !== null && live5 !== null ? `By the end of Year 5, ${signed5} Firm-MSO members have signed and ${live5} are operating. ` : ""}
-          Modeled year-end run rates, not returns on invested capital.
-        </p>
-        <Basis>
-          Ratios divide the Year 5 year-end annualized run rates, as shown, by the external funding received through month 60 ({millions(capital)}, the scenario&rsquo;s only financing). They are annualized revenue-to-funding
-          measures, not valuation or investment return multiples. CRR and ARR per dollar of capital consumed are on the Data tab.
-        </Basis>
-      </div>
+      </figure>
+      <Text data-members="">
+        All outputs are parallel results of the same modeled operating plan; CRR includes ARR and is not additive. Ratios are revenue-to-funding measures, not investment returns. They follow from the operating plan: more funding
+        alone does not change them.
+      </Text>
+      <Basis>
+        CRR and ARR are Year 5 year-end annualized run rates, the same figures as the Enterprise Scale report. Ratios divide them, as shown, by the cumulative external funding received through month 60 ({millions(capital)}); with
+        no external funding the ratio is N/A. They are not valuation multiples. CRR and ARR per dollar of capital consumed are on the Data tab (capital efficiency).
+      </Basis>
     </Section>
   );
 }
 
 // ------------------------------------------------------------------ 04
 
+/** Horizontal bars on their own scale: a label, a value and a bar each. */
+function Bars({ items, data }: { items: { label: string; note?: string; value: number; text: string; color: string; tone?: string }[]; data: string }) {
+  const widest = Math.max(1e-9, ...items.map((x) => Math.abs(x.value)));
+  return (
+    <ul className="m-0 mt-3 grid list-none gap-3 p-0" {...{ [data]: "" }}>
+      {items.map((x) => (
+        <li key={x.label} className="min-w-0">
+          <p className="m-0 flex items-end justify-between gap-3">
+            <span className="min-w-0">
+              <span className="text-fg block text-[15px] font-semibold">{x.label}</span>
+              {x.note && <span className="text-fg-mid block text-[14px]">{x.note}</span>}
+            </span>
+            <span className={`text-[17px] font-semibold tabular-nums ${x.tone ?? "text-fg"}`}>{x.text}</span>
+          </p>
+          <span className="mt-1.5 block h-6 rounded-md bg-white" aria-hidden="true">
+            <span className="block h-6 rounded-md" style={{ width: `${(Math.abs(x.value) / widest) * 100}%`, background: x.color }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Resilience({ result }: { result: R }) {
   const t = result.tornado;
+  const f = result.network.funding;
   const top = t.ranked[0] ?? null;
   const c = t.combined;
   const selectedK = valueOf(summaryCapital, "capitalSelected", result);
+  const reserve = f.reservePercent ?? 0;
+  const minimum = f.minimumLiquidity ?? 0;
   // Against the requirement with reserve, the same basis as section 01's headroom (owner decision 2026-12-16).
   const gap = selectedK === null ? null : shown(c.autoRaise60) - shown(selectedK);
   const sumOfCases = t.ranked.reduce((a, x) => a + shown(x.needDelta), 0);
-  const singles = t.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => (SENSITIVITY_CASE_TEXT[x.label] ?? [x.label])[0]);
+  const singles = t.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => caseTitle(x.label));
+  // How far each single case moves the start of sustained positive operating cash flow, where both are within month 60.
+  const shifts = t.ranked.map((x) => (x.firstSustainedPositiveMonth !== null && f.firstSustainedPositiveMonth !== null ? x.firstSustainedPositiveMonth - f.firstSustainedPositiveMonth : null));
+  const maxShift = shifts.every((s) => s !== null) ? Math.max(0, ...(shifts as number[])) : null;
+  const compounds = shown(c.needDelta) > sumOfCases;
+  const n = t.ranked.length;
   return (
     <Section
       id={tornado.exhibitId}
       number="04"
       title="Capital Sensitivity and Resilience"
-      tagline="Understand the assumptions that drive capital exposure."
-      lead="Management can influence collection terms, activation readiness, delivery transformation and growth pacing. Sensitivity analysis identifies the variables that matter most and supports disciplined resource and liquidity planning."
+      tagline="Understand the risks. Manage the operating levers."
+      lead="Capital exposure is influenced by collection terms, activation readiness, transformation effectiveness and the pace of expansion. Spaarke can monitor these drivers at member and enterprise level and adjust resource deployment, contractual terms and growth pacing as execution conditions change."
     >
       <Kpis>
-        <Kpi
-          id="largestDelta"
-          label="Largest single impact"
-          value={top === null ? "Not available" : signed(shown(top.needDelta))}
-          note={top === null ? undefined : (SENSITIVITY_CASE_TEXT[top.label] ?? [top.label])[0]}
-          tone={top !== null && top.needDelta > 0 ? "warning" : "plain"}
-        />
-        <Kpi id="combinedDelta" label="Combined downside" value={signed(shown(c.needDelta))} note="Incremental 60-month need" tone={c.needDelta > 0 ? "warning" : "plain"} />
+        <Kpi id="largestDelta" label="Largest single impact" value={top === null ? "Not available" : signed(top.needDelta)} note={top === null ? undefined : caseTitle(top.label)} tone={top !== null && top.needDelta > 0 ? "warning" : "plain"} />
+        <Kpi id="combinedDelta" label="Combined downside" value={signed(c.needDelta)} note="Incremental funding need, before reserve" tone={c.needDelta > 0 ? "warning" : "plain"} />
         <Kpi
           id="stressedGap"
-          label={gap !== null && gap <= 0 ? "Stressed funding headroom, after reserve" : "Stressed funding gap, after reserve"}
+          label={gap !== null && gap <= 0 ? "Stressed funding headroom" : "Stressed funding gap"}
           value={gap === null ? "Not available" : millions(Math.abs(gap))}
-          note={selectedK === null ? undefined : `Against ${millions(shown(selectedK))} ${fixed(result.network.funding) ? "seed" : "raise"}`}
+          note={selectedK === null ? undefined : `Against selected ${millions(shown(selectedK))}, after reserve`}
           tone={gap !== null && gap > 0 ? "warning" : "plain"}
         />
       </Kpis>
-      <div>
-        <ChartTitle>What moves the capital requirement</ChartTitle>
-        <div className="mt-2 grid gap-4 lg:grid-cols-2">
-          <SensitivityCases result={result} level={5} count={t.ranked.length} />
-          <DownsidePanel result={result} level={5} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`${panel} px-4 py-4`} data-sensitivity-panel="cases">
+          <ChartTitle>Individual sensitivity impacts</ChartTitle>
+          <p className="text-fg-mid m-0 mt-1 text-[14px]">Change in the 60-month funding need, before reserve, one assumption at a time</p>
+          <Bars
+            data="data-sensitivities"
+            items={t.ranked.map((x) => {
+              const [title, change] = SENSITIVITY_CASE_TEXT[x.label] ?? [x.label, ""];
+              return { label: title, note: change, value: x.needDelta, text: signed(x.needDelta), color: x.needDelta > 0 ? AMBER : SUMMARY_COLORS.teal };
+            })}
+          />
         </div>
-        <ChartTable
-          caption="Change in the 60-month funding need by case"
-          periods={[...t.ranked.map((x) => x.label), c.label]}
-          series={[rows("Change in the 60-month funding need", [...t.ranked.map((x) => x.needDelta), c.needDelta])]}
-          unit="usd"
-        />
-        <p className="text-fg m-0 mt-3 text-[15px]" data-stress-schedule="">
-          {c.firstBreachMonth !== null
-            ? `Under the combined downside, with the scenario's funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`
-            : `Under the combined downside, with the scenario's funding, cash stays above zero, at ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`}{" "}
-          {c.firstSustainedPositiveMonth === null ? "Operating cash flow does not stay positive within 60 months." : `Operating cash flow stays positive from month ${c.firstSustainedPositiveMonth}.`}
-          {singles.length ? ` On its own, cash goes below zero under: ${singles.join("; ")}.` : " No single case takes cash below zero."}
-        </p>
-        <Basis>
-          Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies all {t.ranked.length} together on the same funding.
-          {shown(c.needDelta) > sumOfCases ? ` Its effect is larger than the sum of the individual cases (${signed(sumOfCases)}) because the changes compound.` : ""} The cases keep the scenario&rsquo;s launch plan: the model does not slow launches when cash runs short, so the stressed gap assumes unconstrained launches. The case impacts
-          are changes in the 60-month need before reserve; the base and combined requirements, the headroom and the stressed gap include the scenario&rsquo;s reserve, the funding bridge&rsquo;s basis. Every case&rsquo;s full results are on the Data tab.
-        </Basis>
+        <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
+          <ChartTitle>Combined downside</ChartTitle>
+          <p className="text-fg-mid m-0 mt-1 text-[14px]">Capital required through month 60{reserve ? `, including the ${reserve}% reserve` : ""}; a separate scale</p>
+          <Bars
+            data="data-downside"
+            items={[
+              { label: "Base requirement", value: f.autoRaise60, text: millions(shown(f.autoRaise60)), color: STEEL },
+              { label: "Selected funding", value: selectedK ?? 0, text: selectedK === null ? "Not available" : millions(shown(selectedK)), color: SUMMARY_COLORS.blue },
+              { label: "Stressed requirement", value: c.autoRaise60, text: millions(shown(c.autoRaise60)), color: AMBER, tone: gap !== null && gap > 0 ? "text-[#a1560b]" : "text-fg" },
+            ]}
+          />
+          {gap !== null && (
+            <p className={`border-line m-0 mt-4 border-t pt-3 text-[17px] font-semibold ${gap > 0 ? "text-[#a1560b]" : "text-fg"}`} data-downside-gap="">
+              {gap > 0 ? `${millions(gap)} funding gap` : `${millions(-gap)} headroom`} against the selected funding
+            </p>
+          )}
+          <p className="text-fg-mid m-0 mt-2 text-[13px]">Provisional pending validation of the combined case.</p>
+        </div>
       </div>
+      <ChartTable
+        caption="Change in the 60-month funding need by case"
+        periods={[...t.ranked.map((x) => x.label), c.label]}
+        series={[rows("Change in the 60-month funding need", [...t.ranked.map((x) => x.needDelta), c.needDelta])]}
+        unit="usd"
+      />
+      {compounds && (
+        <Text data-interaction="">
+          The combined increase of {signed(c.needDelta)} is larger than the sum of the individual impacts ({signed(sumOfCases)}) because the shocks compound. Lower margins, later revenue and slower collection together keep a
+          growing network in deficit for longer: the lowest cash balance moves from month {f.troughMonth} to month {c.troughMonth}, and sustained positive operating cash flow{" "}
+          {c.firstSustainedPositiveMonth === null
+            ? `${f.firstSustainedPositiveMonth === null ? "is still not reached" : `moves from month ${f.firstSustainedPositiveMonth} to beyond month 60`}`
+            : f.firstSustainedPositiveMonth === null
+              ? `starts in month ${c.firstSustainedPositiveMonth}`
+              : `moves from month ${f.firstSustainedPositiveMonth} to month ${c.firstSustainedPositiveMonth}`}
+          .{maxShift !== null ? ` No single shock moves that month by more than ${maxShift} ${maxShift === 1 ? "month" : "months"}.` : ""}
+        </Text>
+      )}
+      {!compounds && shown(c.needDelta) < sumOfCases && (
+        <Text data-interaction="">
+          The combined increase of {signed(c.needDelta)} is smaller than the sum of the individual impacts ({signed(sumOfCases)}): in this scenario some shocks offset others when applied together.
+        </Text>
+      )}
+      <Text data-stress-schedule="">
+        {c.firstBreachMonth !== null
+          ? `Under the combined downside, with the selected funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(c.troughCash)} at its lowest, in month ${c.troughMonth}.`
+          : `Under the combined downside, with the selected funding, cash stays above zero, at ${money(c.troughCash)} at its lowest, in month ${c.troughMonth}${minimum > 0 ? `, ${c.troughCash >= minimum ? "at or above" : "below"} the ${millions(minimum)} minimum cash balance` : ""}.`}{" "}
+        {c.firstSustainedPositiveMonth === null ? "Operating cash flow does not reach a sustained positive level through month 60." : `Operating cash flow stays positive from month ${c.firstSustainedPositiveMonth} through month 60.`}
+        {singles.length ? ` On its own, cash goes below zero under: ${singles.join("; ")}.` : " No single shock takes cash below zero."}
+      </Text>
+      <Basis>
+        Separate scales. Individual shocks are sensitivities, not probabilities: each moves one assumption and holds the rest. The combined case applies all {n} shocks to the unchanged launch plan and the same funding; the model does
+        not slow launches when cash runs short, so it is an unmitigated stress test, not a forecast. Mitigation is shown only once a distinct constrained plan is run. Single and combined impacts are changes in the 60-month need before
+        reserve; the base and stressed requirements and the stressed gap include the scenario&rsquo;s reserve, the funding bridge&rsquo;s basis. Every case&rsquo;s full results are on the Data tab (sensitivity results).
+      </Basis>
     </Section>
   );
 }

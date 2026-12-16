@@ -56,7 +56,7 @@ function capitalShown(r: ReturnType<typeof calculate>): string[] {
     m(f.capitalSelected!),
     m(f.autoRaise60),
     text("capital.monthly-cash", "trough"),
-    text("capital.monthly-cash", "cash60"),
+    text("capital.monthly-cash", "cash24"),
     f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`,
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
@@ -440,6 +440,65 @@ test("every report section's anchor clears the held headers on desktop", () => {
   for (const id of REPORTS.slice(1)) {
     const html = render(id, syntheticV5);
     for (const m of html.matchAll(/<[a-z]+ id="exhibit-[^"]+"[^>]*>/g)) assert.match(m[0], /md:scroll-mt-\[calc\(var\(--site-h/, `${id}: ${m[0].slice(0, 60)}`);
+  }
+});
+
+test("capital-requirements follows the Round 2 brief: taglines, the bridge, the reserve policies, parallel outcomes and the compounding downside", () => {
+  const r = calculate(syntheticV5);
+  const f = r.network.funding;
+  const html = render("capital-requirements", syntheticV5);
+  for (const t of [
+    "Fund the plan. Allocate additional capital deliberately.",
+    "From initial capital consumption to recurring cash generation.",
+    "Capital establishes a recurring revenue enterprise.",
+    "Understand the risks. Manage the operating levers.",
+    "Not an approved optimal raise",
+    "Unallocated headroom",
+    "One capitalization plan, four economic outcomes",
+    "CRR includes ARR and is not additive",
+    "not investment returns",
+    `all ${r.tornado.ranked.length} shocks to the unchanged launch plan`,
+    "unmitigated stress test, not a forecast",
+  ])
+    assert.ok(html.includes(esc(t)), t);
+  // The sizing reserve and the minimum cash balance are named as different policies, and the minimum is tested.
+  assert.match(html, /data-reserve-policy=""[^>]*>The sizing reserve and the minimum cash balance are different policies/);
+  assert.ok(html.includes(`minimum cash balance in every month through month 60`) || f.minimumBreaches > 0, "the minimum is tested month by month");
+  // The 60-month balance chart and the reconciliation moved to Data; the lead chart is the initial funding period.
+  assert.doesNotMatch(html, /Full modeled horizon|data-cash-reconciliation/);
+  assert.ok(html.includes('data-chart="Initial funding period"') && html.includes('data-chart="Monthly operating cash flow"'));
+  // The combined case is larger than the sum of the single cases on this fixture, and the page says why from outputs.
+  const sum = r.tornado.ranked.reduce((a, x) => a + Math.round(x.needDelta / 100) * 100, 0);
+  assert.ok(Math.round(r.tornado.combined.needDelta / 100) * 100 > sum, "fixture compounds");
+  assert.match(html, /data-interaction=""/);
+  assert.ok(html.includes(`moves from month ${f.troughMonth} to month ${r.tornado.combined.troughMonth}`), "trough moves");
+  // Four parallel outcomes under the funding box, with the revenue-to-funding ratios of shown figures.
+  assert.equal((html.match(/data-outcome="/g) ?? []).length, 4);
+  const capital = Math.round(r.network.annual.reduce((s, y) => s + y.financing, 0) / 100) * 100;
+  const x = (k: number) => `${(Math.round(k / 100) * 100 / capital).toFixed(1)}x funding`;
+  const crr5 = exhibitById("revenue.recurring")!.metrics.find((m) => m.metricId === "crr5")!.read(r) as number;
+  assert.ok(html.includes(x(crr5)), "CRR multiple");
+  assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
+  // Without external funding the ratios are N/A.
+  const unfunded = render("capital-requirements", { ...syntheticV5, fundingMode: 0, seedAmount: 0 });
+  assert.equal((unfunded.match(/data-ratio="">N\/A against funding</g) ?? []).length, 2);
+  assert.match(unfunded, /Not covered/);
+});
+
+test("capital cash reconciles: opening cash + funding + cash flows = ending cash, with and without capex and tax", () => {
+  for (const inputs of [syntheticV5, { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21 } as InvestorV5Inputs]) {
+    const r = calculate(inputs);
+    const rows = r.network.rows;
+    const funded = rows.reduce((s, m) => s + m.financing, 0);
+    assert.equal(funded, r.network.annual.reduce((s, y) => s + y.financing, 0), "annual financing is the monthly financing");
+    const flows = rows.reduce((s, m) => s + m.freeCashFlow, 0);
+    assert.ok(Math.abs((r.network.funding.openingCash ?? 0) + funded + flows - rows[59].cash) < 1e-6, "month 60");
+    // Every month: the balance is opening cash plus funding to date plus the cumulative cash flow.
+    let raised = 0;
+    for (const m of rows) {
+      raised += m.financing;
+      assert.ok(Math.abs((r.network.funding.openingCash ?? 0) + raised + m.cumulative - m.cash) < 1e-6, `month ${m.month}`);
+    }
   }
 });
 
