@@ -444,6 +444,9 @@ export type SizeEconomics = MemberEconomics & {
   byContractYear: { months: number; contractedFee: number | null; revenue: number | null; delivery: number | null; gross: number | null; margin: number | null }[];
 };
 
+/** The one-firm basis: a size's economics without its size, and whether it is the Medium firm or the mix-weighted firm. */
+export type FirmEconomics = Omit<SizeEconomics, "size"> & { basis: "medium" | "mix" };
+
 export type MarginByContractYear = {
   /** contract year 1 to 5, each with revenue, delivery cost and margin by plan year and over the five years. */
   rows: { contractYear: number; revenue: number[]; delivery: number[]; margin: (number | null)[]; total: { revenue: number; delivery: number; margin: number | null } }[];
@@ -453,6 +456,8 @@ export type InvestorMetrics = {
   years: MetricsYear[];
   cagr: { crr: number | null; arr: number | null; revenue: number | null };
   bySize: Partial<Record<FirmSize, SizeEconomics>>;
+  /** Owner, 2026-12-16: the one-firm basis, the mix-weighted firm (the Medium firm when the mix is all Medium). */
+  oneFirm: FirmEconomics | null;
   marginByContractYear: MarginByContractYear;
   /** CRR, ARR and the two parts of the gap at each month end. */
   months: { month: number; crr: number; arr: number; signedNotLive: number; notYetActivated: number }[];
@@ -493,7 +498,13 @@ export function standaloneFtes(s: MemberSeries): SizeEconomics["ftes"] {
  * The network metrics from the cohorts' series, the network's monthly P&L and
  * cash lines and each size's standalone firm (signed in month 1).
  */
-export function investorMetrics(cohorts: readonly MemberSeries[], network: NetworkSeries, standalone: Partial<Record<FirmSize, MemberSeries>>): InvestorMetrics {
+export function investorMetrics(
+  cohorts: readonly MemberSeries[],
+  network: NetworkSeries,
+  standalone: Partial<Record<FirmSize, MemberSeries>>,
+  /** The plan's firm mix, for the one-firm basis; absent means Medium. */
+  weights?: Partial<Record<FirmSize, number>>,
+): InvestorMetrics {
   const { operatingCashFlow, revenue } = network;
   const n = operatingCashFlow.length;
   const bySize: InvestorMetrics["bySize"] = {};
@@ -857,5 +868,57 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     },
   };
 
-  return { years, cagr: { crr: cagr((y) => y.crr), arr: cagr((y) => y.arr), revenue: cagr((y) => y.revenue) }, bySize, marginByContractYear: { rows }, months, capital };
+  return { years, cagr: { crr: cagr((y) => y.crr), arr: cagr((y) => y.arr), revenue: cagr((y) => y.revenue) }, bySize, oneFirm: oneFirmEconomics(standalone, bySize, weights), marginByContractYear: { rows }, months, capital };
+}
+
+/**
+ * Owner, 2026-12-16: the one-firm basis every report reads is the mix-weighted firm. Each size's standalone firm (all
+ * signed in month 1) is blended by the plan's mix: the money series are blended month by month and the investment,
+ * peak and recovery are then read from the blended cash, so they describe the weighted firm, not an average of ages.
+ * With only Medium in the mix it is the Medium firm.
+ */
+function oneFirmEconomics(
+  standalone: Partial<Record<FirmSize, MemberSeries>>,
+  bySize: InvestorMetrics["bySize"],
+  weights: Partial<Record<FirmSize, number>> | undefined,
+): FirmEconomics | null {
+  const sizes = (Object.keys(bySize) as FirmSize[]).filter((s) => standalone[s] && (weights ? (weights[s] ?? 0) > 0 : s === "medium"));
+  if (!sizes.length) return bySize.medium ? { ...bySize.medium, basis: "medium" } : null;
+  const basis: FirmEconomics["basis"] = sizes.length === 1 && sizes[0] === "medium" ? "medium" : "mix";
+  if (sizes.length === 1) return { ...bySize[sizes[0]]!, basis };
+  const total = sum(sizes.map((s) => weights![s]!));
+  const wt = sizes.map((s) => weights![s]! / total);
+  const lin = (f: (s: FirmSize) => number) => sum(sizes.map((s, j) => wt[j] * f(s)));
+  const first = standalone[sizes[0]]!;
+  const n = first.revenue.length;
+  const blendArr = (f: (x: MemberSeries) => readonly number[]) => Array.from({ length: n }, (_, i) => sum(sizes.map((s, j) => wt[j] * (f(standalone[s]!)[i] ?? 0))));
+  const series = { ...first, revenue: blendArr((x) => x.revenue), delivery: blendArr((x) => x.delivery), collected: blendArr((x) => x.collected), launchCost: blendArr((x) => x.launchCost), workingCapital: blendArr((x) => x.workingCapital) };
+  const e = memberEconomics(series);
+  const age = (m: number | null) => (m === null ? null : m - first.signMonth + 1);
+  const blendNullable = (f: (x: SizeEconomics) => readonly (number | null)[]) =>
+    [0, 1, 2, 3, 4].map((i) => {
+      const xs = sizes.map((s) => f(bySize[s]!)[i]);
+      return xs.every((x): x is number => x !== null) ? sum(xs.map((x, j) => wt[j] * x)) : null;
+    });
+  const ftes = { byContractYear: blendNullable((x) => x.ftes.byContractYear), baseline: blendNullable((x) => x.ftes.baseline), avoided: blendNullable((x) => x.ftes.avoided) };
+  const byContractYear = [0, 1, 2, 3, 4].map((cy) => {
+    const rows = sizes.map((s) => bySize[s]!.byContractYear[cy]);
+    if (rows.some((r) => r.revenue === null || r.delivery === null)) return { months: 0, contractedFee: null, revenue: null, delivery: null, gross: null, margin: null };
+    const revenue = sum(rows.map((r, j) => wt[j] * r.revenue!));
+    const delivery = sum(rows.map((r, j) => wt[j] * r.delivery!));
+    return { months: Math.round(sum(rows.map((r, j) => wt[j] * r.months))), contractedFee: sum(rows.map((r, j) => wt[j] * (r.contractedFee ?? 0))), revenue, delivery, gross: revenue - delivery, margin: marginOf(revenue, delivery) };
+  });
+  const fiveYear = { revenue: sum(series.revenue), delivery: sum(series.delivery), contribution: sum(e.contribution), investment: e.launchCost + e.workingCapital, net: e.cumulative[e.cumulative.length - 1] ?? 0 };
+  return {
+    ...e,
+    basis,
+    signMonth: first.signMonth,
+    goLiveMonth: Math.round(lin((s) => bySize[s]!.goLiveMonth)),
+    contractedFee: lin((s) => bySize[s]!.contractedFee),
+    paybackAge: age(e.paybackMonth),
+    positiveContributionAge: age(e.positiveContributionMonth),
+    fiveYear,
+    ftes,
+    byContractYear,
+  };
 }

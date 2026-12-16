@@ -3,7 +3,7 @@ import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { axisMoney, money, pct } from "@/components/scenario/format";
 import { moneyK } from "@/lib/reports/executive-overview";
-import { msoMemberPayback as paybackV1, msoMemberPaybackV2 as payback, primarySize, sizeLabel, type PitchSize } from "@/lib/reports/exhibits/pitch";
+import { msoMemberPayback as paybackV1, msoMemberPaybackV2 as payback, oneFirm, oneFirmAdjective, oneFirmIsMix, oneFirmLabel, sizeLabel, type PitchSize } from "@/lib/reports/exhibits/pitch";
 import { msoUnitEconomics as unit } from "@/lib/reports/exhibits/mso-unit-economics";
 import { msoMaturity as maturity } from "@/lib/reports/exhibits/mso-maturity";
 import { msoReleasedHours as released } from "@/lib/reports/exhibits/mso-released-hours";
@@ -26,10 +26,13 @@ type Tone = "plain" | "positive" | "negative";
 const TONE: Record<Tone, string> = { plain: "text-fg", positive: "text-[#0f6b5f]", negative: "text-[#b42318]" };
 const panel = "rounded-xl bg-[#eef2f7]";
 const SIZES: PitchSize[] = ["small", "medium", "large"];
-/** The Executive Summary payback panel's colors by size, so the two charts read alike. */
-const SIZE_COLORS: Record<PitchSize, string> = { small: SUMMARY_COLORS.blueLight, medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
-/** End label colors by size: each size's line color, the light Small line darkened so its label stays legible. */
-const END_LABEL: Record<PitchSize, string> = { small: "#5f73b8", medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
+/** A cash line: one size, or the one-firm basis (the mix-weighted firm, owner 2026-12-16). */
+type CashKey = PitchSize | "oneFirm";
+/** The Executive Summary payback panel's colors by size, so the two charts read alike; the mix-weighted firm in teal, apart from the blues. */
+const SIZE_COLORS: Record<CashKey, string> = { small: SUMMARY_COLORS.blueLight, medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark, oneFirm: SUMMARY_COLORS.teal };
+/** End label colors: each line's color, the light Small line darkened so its label stays legible. */
+const END_LABEL: Record<CashKey, string> = { small: "#5f73b8", medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark, oneFirm: SUMMARY_COLORS.teal };
+const keyLabel = (k: CashKey) => (k === "oneFirm" ? "Mix-weighted" : sizeLabel(k));
 /** $K at one decimal for bridge labels, as the exhibits' own tables show it, so a bridge's shown steps add up to its result. */
 const bridgeK = (k: number) => money(Math.round(k * 10) / 10);
 /** A percentage as shown (one decimal), back as a number, so differences of shown figures add up on the page. */
@@ -217,25 +220,26 @@ const CASH_MONTHS = payback.periods.length;
  * One size's cumulative cash from its signing month, for `n` months: the engine's `metrics.bySize[size].cumulative`, the same
  * series the exhibit selects, read further when the recovery falls past the exhibit's window. Nulls past the plan horizon.
  */
-function cashFromSigning(result: R, size: PitchSize, n: number): (number | null)[] {
-  const e = result.metrics.bySize[size];
+function cashFromSigning(result: R, size: CashKey, n: number): (number | null)[] {
+  const e = size === "oneFirm" ? oneFirm(result) : result.metrics.bySize[size];
   if (!e) return Array(n).fill(null);
   return Array.from({ length: n }, (_, i) => e.cumulative[e.signMonth - 1 + i] ?? null);
 }
 
 /** Months the chart shows: the exhibit's window, or enough to show the main size's recovery and a few months after it (whole half-years). */
 function cashMonths(result: R): number {
-  const e = result.metrics.bySize[primarySize(result)];
+  const e = oneFirm(result);
   const recovery = e?.paybackAge ?? null;
   if (!e || recovery === null || recovery <= CASH_MONTHS - 3) return CASH_MONTHS;
   return Math.min(e.cumulative.length - e.signMonth + 1, Math.ceil((recovery + 4) / 6) * 6);
 }
 
-/** Cumulative cash of one Firm-MSO of each size from signing: the main size as the focal line with its recovery marked, the others as context. Geometry only. */
+/** Cumulative cash from signing: the one-firm basis as the focal line with its recovery marked, each size as context. Geometry only. */
 function CashRecoveryChart({ result }: { result: R }) {
-  const main = primarySize(result);
+  const main: CashKey = oneFirmIsMix(result) ? "oneFirm" : "medium";
+  const keys: CashKey[] = main === "oneFirm" ? [...SIZES, "oneFirm"] : SIZES;
   const n = cashMonths(result);
-  const lines = SIZES.map((s) => ({ size: s, values: cashFromSigning(result, s, n) }))
+  const lines = keys.map((s) => ({ size: s, values: cashFromSigning(result, s, n) }))
     .filter((l) => l.values.some((v) => v !== null))
     // The focal line draws last, over the context lines.
     .sort((a, b) => Number(a.size === main) - Number(b.size === main));
@@ -253,7 +257,7 @@ function CashRecoveryChart({ result }: { result: R }) {
   const right = W - 84;
   const x = (m: number) => left + ((m - 1) / (n - 1)) * (right - left);
   const y = (k: number) => base - ((k - lo) / (hi - lo)) * (base - top);
-  const recovery = result.metrics.bySize[main]?.paybackAge ?? null;
+  const recovery = oneFirm(result)?.paybackAge ?? null;
   const marker = recovery !== null && recovery <= n ? recovery : null;
   const path = (v: (number | null)[]) =>
     v
@@ -267,20 +271,20 @@ function CashRecoveryChart({ result }: { result: R }) {
   // End labels, pushed apart so close lines never print over each other.
   const ends = lines
     .map((l) => ({ size: l.size, e: end(l.values) }))
-    .filter((t): t is { size: PitchSize; e: { i: number; k: number } } => t.e !== null)
+    .filter((t): t is { size: CashKey; e: { i: number; k: number } } => t.e !== null)
     .map((t) => ({ ...t, ly: y(t.e.k) + 5 }))
     .sort((a, b) => a.ly - b.ly);
   for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].ly, ends[i - 1].ly + 18);
   const step = n <= 18 ? 3 : 6;
   const monthTicks = [1, ...Array.from({ length: Math.floor(n / step) }, (_, i) => (i + 1) * step)];
-  const name = sizeLabel(main);
-  const summary = `Cumulative cash from signing, ${ends.map((t) => `${sizeLabel(t.size).toLowerCase()} ${moneyK(t.e.k)} by month ${t.e.i + 1}`).join(", ")}${
+  const name = keyLabel(main);
+  const summary = `Cumulative cash from signing, ${ends.map((t) => `${keyLabel(t.size).toLowerCase()} ${moneyK(t.e.k)} by month ${t.e.i + 1}`).join(", ")}${
     marker !== null ? `; the ${name.toLowerCase()} firm's cumulative cash stays at or above zero from month ${marker}` : ""
   }.`;
   const markerRight = marker !== null && x(marker) > right - 180;
   return (
     <figure className="m-0" data-chart="Cumulative cash from signing">
-      <Legend items={SIZES.filter((s) => lines.some((l) => l.size === s)).map((s) => ({ label: `${sizeLabel(s)} firm${s === main ? " (cards)" : ""}`, color: SIZE_COLORS[s] }))} />
+      <Legend items={keys.filter((s) => lines.some((l) => l.size === s)).map((s) => ({ label: `${keyLabel(s)} firm${s === main ? " (cards)" : ""}`, color: SIZE_COLORS[s] }))} />
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={summary}>
         {ticks.map((t) => (
           <g key={t}>
@@ -332,9 +336,9 @@ function CashRecoveryChart({ result }: { result: R }) {
         </text>
       </svg>
       <ChartTable
-        caption="Cumulative cash of one Firm-MSO of each size, months after signing"
+        caption="Cumulative cash of one Firm-MSO of each size and of the mix-weighted firm, months after signing"
         periods={Array.from({ length: n }, (_, i) => `M${i + 1}`)}
-        series={SIZES.flatMap((s) => lines.filter((l) => l.size === s)).map((l) => rows(`${sizeLabel(l.size)} firm`, l.values))}
+        series={keys.flatMap((s) => lines.filter((l) => l.size === s)).map((l) => rows(`${keyLabel(l.size)} firm`, l.values))}
         unit="usd-k"
       />
     </figure>
@@ -342,9 +346,8 @@ function CashRecoveryChart({ result }: { result: R }) {
 }
 
 function Payback({ result }: { result: R }) {
-  const main = primarySize(result);
-  const size = sizeLabel(main);
-  const e = result.metrics.bySize[main] ?? null;
+  const size = oneFirmLabel(result);
+  const e = oneFirm(result);
   const recovery = e?.paybackAge ?? null;
   // Launch investment is the launch cost alone; the engine's total member investment adds working capital and the early losses.
   const others = e ? [...(e.workingCapital !== 0 ? ["working capital"] : []), ...(e.earlyLoss !== 0 ? ["the operating losses before contribution turns positive"] : [])] : [];
@@ -368,7 +371,7 @@ function Payback({ result }: { result: R }) {
           <CashRecoveryChart result={result} />
         </div>
         <Basis>
-          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm. Cash recovery is the first month
+          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {oneFirmAdjective(result)} firm{oneFirmIsMix(result) ? ", each size\u2019s cash blended by the plan\u2019s mix of firm sizes" : ""}. Cash recovery is the first month
           from which cumulative cash stays at or above zero{recovery === null ? "; this firm does not reach it within the plan" : ""}. It counts the firm&rsquo;s own cash only: acquisition spend and
           Spaarke central cost are excluded, so it is not a full payback on everything spent to win and launch a member.
         </Basis>

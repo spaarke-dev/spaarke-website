@@ -29,7 +29,7 @@ import { memberValueCapture } from "./exhibits/member-value-capture";
 import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
-import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, oneFirm, oneFirmAdjective, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -387,9 +387,9 @@ function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | 
   const crr5 = read(revenueRecurring, "crr5", r);
   const recurring = crr5 === null || crr5 <= 0 ? "No recurring revenue is contracted within five years." : "Building a durable recurring revenue base.";
   const months = read(msoMemberPayback, "payback", r);
-  const size = sizeLabel(primarySize(r)).toLowerCase();
+  const size = oneFirmAdjective(r);
   const payback =
-    r.metrics.bySize[primarySize(r)] === undefined
+    oneFirm(r) === null
       ? "No Firm-MSO of the main size is in the scenario."
       : months === null
         ? `A ${size} Firm-MSO does not recover its investment within 60 months.`

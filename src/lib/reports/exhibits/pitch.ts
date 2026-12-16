@@ -36,8 +36,8 @@ const money = (k: number): string => {
 };
 
 /**
- * The one-firm basis: the Medium firm (owner, 2026-12-16), so every report and the summary read the same firm. Only when
- * the result has no Medium terms does it fall back to the size with the largest share of launches.
+ * The size closest to the one-firm basis, for colors and per-size context only: Medium when present, else the size with
+ * the largest share of launches. The one-firm figures themselves read `oneFirm` (owner, 2026-12-16: the mix-weighted firm).
  */
 export function primarySize(r: R): PitchSize {
   if (r.metrics?.bySize?.medium) return "medium";
@@ -56,6 +56,18 @@ export function primarySize(r: R): PitchSize {
   return best;
 }
 export const sizeLabel = (s: PitchSize) => SIZE_LABEL[s];
+/** The one-firm basis every report reads (owner, 2026-12-16): the mix-weighted firm, or the Medium firm when the mix is all Medium. */
+export const oneFirm = (r: R): R["metrics"]["oneFirm"] => {
+  if (r.metrics.oneFirm !== undefined) return r.metrics.oneFirm;
+  const m = r.metrics.bySize.medium;
+  return m ? { ...m, basis: "medium" } : null;
+};
+/** True when the one-firm basis blends more than one size. */
+export const oneFirmIsMix = (r: R) => r.metrics.oneFirm?.basis === "mix";
+/** The basis as a noun phrase's adjective: "mix-weighted" or "medium" ("A mix-weighted Firm-MSO", "a medium firm"). */
+export const oneFirmAdjective = (r: R) => (oneFirmIsMix(r) ? "mix-weighted" : "medium");
+/** The basis as a label: "Mix-weighted" or "Medium". */
+export const oneFirmLabel = (r: R) => (oneFirmIsMix(r) ? "Mix-weighted" : "Medium");
 
 // ------------------------------------------------- 01 recurring revenue
 
@@ -195,30 +207,32 @@ export const revenueRecurringV2: ExhibitDef<R> = {
 /** Months after signing shown for one firm's recovery. */
 export const PAYBACK_MONTHS = 18;
 const econ = (r: R, s: PitchSize) => r.metrics.bySize[s] ?? null;
-const primaryEcon = (r: R) => econ(r, primarySize(r));
+const primaryEcon = (r: R) => oneFirm(r);
 
-const paybackPrimary: MetricDef<R> = { metricId: "payback", label: "Cash recovery, months after signing (main firm size)", unit: "months", period: "month", read: (r) => primaryEcon(r)?.paybackAge ?? null, format: monthText, empty: "Not within 60 months" };
-const peakPrimary: MetricDef<R> = { metricId: "peakExposure", label: "Peak cash exposure (main firm size)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.peakCash ?? null, format: money };
-const tmiPrimary: MetricDef<R> = { metricId: "tmi", label: "Total member investment (main firm size)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.tmi ?? null, format: money };
-const feePrimary: MetricDef<R> = { metricId: "annualFee", label: "Annual contracted fee (main firm size)", unit: "usd", period: "year", read: (r) => primaryEcon(r)?.contractedFee ?? null, format: millions };
+const paybackPrimary: MetricDef<R> = { metricId: "payback", label: "Cash recovery, months after signing (one-firm basis)", unit: "months", period: "month", read: (r) => primaryEcon(r)?.paybackAge ?? null, format: monthText, empty: "Not within 60 months" };
+const peakPrimary: MetricDef<R> = { metricId: "peakExposure", label: "Peak cash exposure (one-firm basis)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.peakCash ?? null, format: money };
+const tmiPrimary: MetricDef<R> = { metricId: "tmi", label: "Total member investment (one-firm basis)", unit: "usd-k", period: "point", read: (r) => primaryEcon(r)?.tmi ?? null, format: money };
+const feePrimary: MetricDef<R> = { metricId: "annualFee", label: "Annual contracted fee (one-firm basis)", unit: "usd", period: "year", read: (r) => primaryEcon(r)?.contractedFee ?? null, format: millions };
 
-/** One size's cumulative cash from its signing month, for PAYBACK_MONTHS months; nulls past the horizon. */
-const cumulativeFromSigning = (r: R, s: PitchSize): (number | null)[] => {
-  const e = econ(r, s);
+/** The payback exhibit's series id for the one-firm basis. */
+export const ONE_FIRM_SERIES = "oneFirm";
+/** A firm's cumulative cash from its signing month, for PAYBACK_MONTHS months; nulls past the horizon. */
+const cumulativeOf = (e: { signMonth: number; cumulative: number[] } | null | undefined): (number | null)[] => {
   if (!e) return Array(PAYBACK_MONTHS).fill(null);
   const from = e.signMonth - 1;
   return Array.from({ length: PAYBACK_MONTHS }, (_, i) => e.cumulative[from + i] ?? null);
 };
+/** One size's cumulative cash from its signing month. */
+const cumulativeFromSigning = (r: R, s: PitchSize): (number | null)[] => cumulativeOf(econ(r, s));
 
 function paybackConclusion(r: R): string {
-  const s = primarySize(r);
   const e = primaryEcon(r);
   if (!e) return "No Firm-MSO of this size is in the scenario.";
   const recover =
     e.paybackAge === null
       ? "its cumulative cash does not recover within 60 months"
       : `it recovers its cash in month ${num(e.paybackAge)} after signing`;
-  return `A ${SIZE_LABEL[s].toLowerCase()} Firm-MSO needs a peak of ${money(e.peakCash)} of cash (total member investment ${money(e.tmi)}), and ${recover}, on an annual fee of ${millions(e.contractedFee)}.`;
+  return `A ${oneFirmAdjective(r)} Firm-MSO needs a peak of ${money(e.peakCash)} of cash (total member investment ${money(e.tmi)}), and ${recover}, on an annual fee of ${millions(e.contractedFee)}.`;
 }
 
 export const msoMemberPayback: ExhibitDef<R> = {
@@ -230,13 +244,17 @@ export const msoMemberPayback: ExhibitDef<R> = {
   conclusion: paybackConclusion,
   metrics: [paybackPrimary, peakPrimary, tmiPrimary, feePrimary],
   periods: Array.from({ length: PAYBACK_MONTHS }, (_, i) => `M${i + 1}`),
-  series: (["small", "medium", "large"] as PitchSize[]).map((s) => ({
-    seriesId: s,
-    label: `${SIZE_LABEL[s]} Firm-MSO`,
-    unit: "usd-k" as const,
-    kind: "line" as const,
-    values: (r: R) => cumulativeFromSigning(r, s),
-  })),
+  series: [
+    // Owner, 2026-12-16: the one-firm basis (mix-weighted) leads; each size follows as context.
+    { seriesId: ONE_FIRM_SERIES, label: "Mix-weighted Firm-MSO", unit: "usd-k" as const, kind: "line" as const, values: (r: R) => cumulativeOf(oneFirm(r)) },
+    ...(["small", "medium", "large"] as PitchSize[]).map((s) => ({
+      seriesId: s,
+      label: `${SIZE_LABEL[s]} Firm-MSO`,
+      unit: "usd-k" as const,
+      kind: "line" as const,
+      values: (r: R) => cumulativeFromSigning(r, s),
+    })),
+  ],
   table: {
     columns: ["Small", "Medium", "Large"],
     rows: (r) => {
@@ -255,7 +273,7 @@ export const msoMemberPayback: ExhibitDef<R> = {
     parameters: ["baseFee", "comparableBaseline", "operatingSavings", "capabilityPremium", "transformationReduction", "transformationMonths", "collectionLag", "onboardSmall", "onboardMedium", "onboardLarge", "launchShareSmall", "launchShareMedium", "launchShareLarge"],
   },
   methodology:
-    "One Firm-MSO of each size, signed in month 1, followed month by month: cash collected less delivery cost, launch cost and working capital, accumulated. Total member investment is the launch cost, working capital and the early losses before contribution turns positive for good. Cash recovery is the first month after signing from which the cumulative cash stays at or above zero. The figures show the Medium firm.",
+    "One Firm-MSO of each size, signed in month 1, followed month by month: cash collected less delivery cost, launch cost and working capital, accumulated. Total member investment is the launch cost, working capital and the early losses before contribution turns positive for good. Cash recovery is the first month after signing from which the cumulative cash stays at or above zero. The cards and the lead show the one-firm basis: the mix-weighted firm, each size\u2019s money blended month by month by the plan\u2019s mix, with its investment, peak and recovery read from the blended cash (the Medium firm when the mix is all Medium).",
   qualifications: [ILLUSTRATIVE, "Before central cost."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -264,10 +282,10 @@ export const msoMemberPayback: ExhibitDef<R> = {
 
 /** A $K amount as `money` shows it, back in $K: whole K below $1M, $M at one decimal above. */
 const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
-/** The annual contracted fee over the total member investment, main firm size, each as the card shows it (owner, 2026-12-16). */
+/** The annual contracted fee over the total member investment, one-firm basis, each as the card shows it (owner, 2026-12-16). */
 const crrToTmi: MetricDef<R> = {
   metricId: "crrToTmi",
-  label: "Annual contracted fee over total member investment, main firm size (derived)",
+  label: "Annual contracted fee over total member investment, one-firm basis (derived)",
   unit: "multiple",
   period: "point",
   read: (r) => {
@@ -282,14 +300,13 @@ const paybackMonthsV2: MetricDef<R> = { ...paybackPrimary, format: (n) => `${num
 
 /** "In this scenario" for 02, version 2 (owner wording, 2026-12-16). */
 function paybackConclusionV2(r: R): string {
-  const s = primarySize(r);
   const e = primaryEcon(r);
   if (!e) return "No Firm-MSO of this size is in the scenario.";
   const recover =
     e.paybackAge === null
       ? "and its cumulative cash does not recover within 60 months"
       : `with capital recovered within ${countWord(e.paybackAge)} ${e.paybackAge === 1 ? "month" : "months"} of signing`;
-  return `A ${SIZE_LABEL[s].toLowerCase()} Firm-MSO generates ${millions(e.contractedFee)} in annual contracted recurring revenue against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
+  return `A ${oneFirmAdjective(r)} Firm-MSO generates ${millions(e.contractedFee)} in annual contracted recurring revenue against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
 }
 
 /** The lead under 02's headline (owner wording, 2026-12-16); no figures. */
@@ -589,7 +606,6 @@ export const memberValueWaterfallV2: ExhibitDef<R> = {
 
 /** Demand growth steps shown, percent. */
 export const GROWTH_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
-const firmOf = (r: R) => r.sizes?.bySize?.[primarySize(r)] ?? null;
 type GrowthTerms = { B: number; F: number; v: number; w: number; step: number; c: number };
 /**
  * One firm's baseline B, fee F and variable shares v and w (decimals), Year 1, with the member capacity schedule
@@ -597,9 +613,9 @@ type GrowthTerms = { B: number; F: number; v: number; w: number; step: number; c
  * shares are not entered.
  */
 function growthTerms(r: R): GrowthTerms | null {
-  const f = firmOf(r);
-  const m = f?.member?.[0] ?? r.member[0];
-  const alt = f?.alternatives ?? r.alternatives;
+  // The one-firm basis's member terms are the result's own: the engine blends them by the same mix as `metrics.oneFirm`.
+  const m = r.member[0];
+  const alt = r.alternatives;
   const vs = alt.variableShares;
   if (!vs || !(vs.baseline > 0 || vs.mlo > 0)) return null;
   const cs = alt.capacitySchedule ?? null;
@@ -609,9 +625,26 @@ const tiersAt = (step: number, g: number) => (step > 0 ? Math.floor((g * 100 + 1
 const conventionalAt = (t: GrowthTerms, g: number) => t.B * (1 + t.v * g) + t.B * t.c * tiersAt(t.step, g);
 /** Release 05.21: the member's capacity schedule as the report states it, or null when not entered. */
 export function memberCapacitySchedule(r: R): { stepPercent: number; stepCostPercent: number } | null {
-  return (firmOf(r)?.alternatives ?? r.alternatives).capacitySchedule ?? null;
+  return r.alternatives.capacitySchedule ?? null;
 }
 const mloAt = (t: { F: number; w: number }, g: number) => t.F * (1 + t.w * g);
+/**
+ * The demand growth (percent, 0 to 100) at which today's model first costs as much as the MLO, from the one-firm terms:
+ * exact without capacity tiers, else the first 0.1% step. The engine leaves the mix-weighted firm's crossover null, so it
+ * is taken here from the blended terms.
+ */
+export function crossoverOf(r: R): number | null {
+  const t = growthTerms(r);
+  if (!t) return null;
+  if (!(t.step > 0)) {
+    const d = t.B * t.v - t.F * t.w;
+    if (!(d > 0)) return null;
+    const g = (t.F - t.B) / d;
+    return g >= 0 && g <= 1 ? g * 100 : null;
+  }
+  for (let i = 0; i <= 1000; i++) if (conventionalAt(t, i / 1000) >= mloAt(t, i / 1000) - 1e-9) return i / 10;
+  return null;
+}
 const advantageAt = (r: R, g: number): number | null => {
   const t = growthTerms(r);
   return t ? conventionalAt(t, g) - mloAt(t, g) : null;
@@ -619,10 +652,10 @@ const advantageAt = (r: R, g: number): number | null => {
 
 const crossover: MetricDef<R> = {
   metricId: "crossover",
-  label: "Demand growth at which the MLO costs the same as today's model (main firm size)",
+  label: "Demand growth at which the MLO costs the same as today's model (one-firm basis)",
   unit: "percent",
   period: "point",
-  read: (r) => (growthTerms(r) ? (firmOf(r)?.alternatives ?? r.alternatives).crossoverGrowth : null),
+  read: (r) => (growthTerms(r) ? crossoverOf(r) : null),
   format: pct,
   analysis: true,
   empty: "None",
@@ -676,7 +709,7 @@ export const memberScaleEconomics: ExhibitDef<R> = {
     parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo", "memberCapacityStep", "memberCapacityStepCost"],
   },
   methodology:
-    "For the main firm size, today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. With a member capacity schedule, today's cost also adds a tier of c x B at each step of demand growth (engine 05.21); without one, the straight lines omit capacity step-ups. Inflation is excluded.",
+    "For the one-firm basis (the mix-weighted firm), today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. With a member capacity schedule, today's cost also adds a tier of c x B at each step of demand growth (engine 05.21); without one, the straight lines omit capacity step-ups. Inflation is excluded.",
   qualifications: [ILLUSTRATIVE, "Analysis of the member's economics, never Spaarke revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -694,11 +727,11 @@ export const LOWER_FROM_DAY_ONE = "Lower from day one";
  */
 const crossoverV2: MetricDef<R> = {
   ...crossover,
-  label: "Demand growth from which the MLO costs no more than today's model (main firm size)",
+  label: "Demand growth from which the MLO costs no more than today's model (one-firm basis)",
   read: (r) => {
     const t = growthTerms(r);
     if (!t) return null;
-    return t.B >= t.F ? 0 : (firmOf(r)?.alternatives ?? r.alternatives).crossoverGrowth;
+    return t.B >= t.F ? 0 : crossoverOf(r);
   },
   format: (x) => (x <= 0 ? LOWER_FROM_DAY_ONE : pct(x)),
 };
@@ -735,7 +768,7 @@ export const GROWTH_LEAD =
 function growthConclusionV3(r: R): string {
   const t = growthTerms(r);
   if (!t) return growthConclusion(r);
-  const size = SIZE_LABEL[primarySize(r)].toLowerCase();
+  const size = oneFirmAdjective(r);
   const a0 = advantageAt(r, 0)!;
   const a50 = advantageAt(r, 0.5)!;
   const a100 = advantageAt(r, 1)!;

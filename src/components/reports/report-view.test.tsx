@@ -15,7 +15,6 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
 import { executiveOverview, exhibitHeadlines, moneyK, scenarioCaseName } from "@/lib/reports/executive-overview";
 import { millions } from "@/components/scenario/format";
-import { primarySize } from "@/lib/reports/exhibits/pitch";
 import { MsoProfitabilityAnalysis, unitEconomicsFigures } from "./MsoProfitabilityReport";
 
 // React escapes text; compare against the escaped form.
@@ -133,8 +132,8 @@ function msoShown(r: ReturnType<typeof calculate>): string[] {
   return [
     readExhibit(exhibitById("mso.member-payback", 1)!, r).metrics.find((m) => m.id === "payback")!.text,
     ...["peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
-    // Round 2: the launch investment is the engine's launch cost of the main size, never labeled total investment.
-    moneyK(r.metrics.bySize[primarySize(r)]!.launchCost),
+    // Round 2: the launch investment is the engine's launch cost of the one-firm basis, never labeled total investment.
+    moneyK(r.metrics.oneFirm!.launchCost),
     ...["msoFee1", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
     moneyK(r.maturity[0].cost),
     moneyK(r.maturity[0].gross),
@@ -617,13 +616,14 @@ test("mso-profitability 01 and 02: cards, qualifications and the focal recovery 
   for (const [name, inputs] of msoCases) {
     const r = calculate(inputs);
     const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />);
-    const e = r.metrics.bySize[primarySize(r)]!;
+    const e = r.metrics.oneFirm!;
     const card = (id: string) => html.match(new RegExp(`data-metric="${id}"[\\s\\S]*?<dd[^>]*>([^<]*)<`))?.[1];
     assert.equal(card("launchInvestment"), moneyK(e.launchCost), name);
     assert.equal(card("msoGross"), moneyK(r.maturity[0].gross), name);
     assert.equal(card("msoCost1"), moneyK(r.maturity[0].cost), name);
     assert.equal((html.match(/data-focal=""/g) ?? []).length, 1, `${name}: one focal line`);
-    assert.equal(html.includes("data-recovery-marker"), e.paybackAge !== null && e.paybackAge <= 18, `${name}: recovery marker`);
+    // The chart runs past 18 months to show a later recovery, so any recovery within the plan is marked.
+    assert.equal(html.includes("data-recovery-marker"), e.paybackAge !== null, `${name}: recovery marker`);
     if (e.tmi !== e.launchCost) assert.ok(html.includes(`total member investment of ${moneyK(e.tmi)}`), `${name}: launch cost against TMI`);
     if (r.levers !== null) assert.ok(html.includes("not the Value Capture Premium") && html.includes("which is not zero"), `${name}: lever cost lines qualified`);
     assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|~/, name);
@@ -632,8 +632,9 @@ test("mso-profitability 01 and 02: cards, qualifications and the focal recovery 
 
 test("mso-profitability 01: the chart runs past 18 months to show a later recovery", () => {
   const r = calculate(syntheticV5);
-  const e = r.metrics.bySize.medium!;
-  const late = { ...r, metrics: { ...r.metrics, bySize: { ...r.metrics.bySize, medium: { ...e, paybackAge: 24 } } } } as typeof r;
+  const e = r.metrics.oneFirm!;
+  assert.equal(e.basis, "medium");
+  const late = { ...r, metrics: { ...r.metrics, oneFirm: { ...e, paybackAge: 24 } } } as typeof r;
   const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={late} />);
   assert.ok(html.includes("Medium: month 24 recovery"), "milestone");
   assert.ok(html.includes('data-periods="30"'), "30 months");

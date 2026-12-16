@@ -3,7 +3,7 @@ import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { moneyK } from "@/lib/reports/executive-overview";
 import { memberValueCaptureV3 as valueCapture } from "@/lib/reports/exhibits/member-value-capture";
-import { GROWTH_STEPS, memberCapacitySchedule, memberScaleEconomicsV3 as growth, memberValueWaterfallV2 as waterfall, primarySize, sizeLabel } from "@/lib/reports/exhibits/pitch";
+import { GROWTH_STEPS, memberCapacitySchedule, memberScaleEconomicsV3 as growth, memberValueWaterfallV2 as waterfall, oneFirmAdjective, oneFirmLabel } from "@/lib/reports/exhibits/pitch";
 import { AdvantageChart, SUMMARY_COLORS, textOf, valueOf } from "./SummaryDashboard";
 import { ChartTable } from "./SummaryChartTable";
 import type { ChartSeries } from "./SvgChart";
@@ -502,8 +502,8 @@ function GrowthEconomics({ result }: { result: R }) {
   const a0 = valueOf(growth, "advantage0", result);
   const a100 = valueOf(growth, "advantage100", result);
   const tone = (v: number | null): Tone => (v === null ? "plain" : v < 0 ? "negative" : v > 0 ? "positive" : "plain");
-  const primary = primarySize(result);
-  const vs = result.sizes?.bySize?.[primary]?.alternatives.variableShares ?? result.alternatives.variableShares;
+  // Owner, 2026-12-16: the one-firm basis is the mix-weighted firm, whose terms are the result's own.
+  const vs = result.alternatives.variableShares;
   const tiers = memberCapacitySchedule(result);
   return (
     <Section
@@ -527,7 +527,7 @@ function GrowthEconomics({ result }: { result: R }) {
           <div>
             <ChartTitle>Annual expenditure advantage over conventional operations</ChartTitle>
             <div className="mx-auto mt-2 max-w-[760px]">
-              <AdvantageChart result={result} title={`${sizeLabel(primary)} firm basis`} multiple={false} />
+              <AdvantageChart result={result} title={`${oneFirmLabel(result)} firm basis`} multiple={false} />
             </div>
             {a100 !== null && a0 >= 0 && a100 > a0 && (
               <p className="text-fg m-0 mt-3 text-[15px] leading-relaxed" data-growth-split="">
@@ -545,7 +545,7 @@ function GrowthEconomics({ result }: { result: R }) {
             />
           </div>
           <Basis>
-            {sizeLabel(primary)} firm; Year 1 comparable spend and fee. This is a demand sensitivity, not a time-series
+            {oneFirmLabel(result)} firm; Year 1 comparable spend and fee. This is a demand sensitivity, not a time-series
             forecast.
             {vs
               ? ` Simplification: ${Math.round(vs.baseline)}% of conventional operating spend and ${Math.round(vs.mlo)}% of the MLO fee vary in proportion to demand; ${tiers ? "inflation is" : "capacity step-ups and inflation are"} excluded.`
@@ -554,7 +554,7 @@ function GrowthEconomics({ result }: { result: R }) {
               ? `Member capacity schedule: today's model adds a capacity tier costing ${Math.round(tiers.stepCostPercent * 10) / 10}% of comparable spend at each ${Math.round(tiers.stepPercent * 10) / 10}% of demand growth, shown at 10% intervals; the MLO fee follows its contracted variable share. Actual fees depend on contracted scope, capacity and service requirements.`
               : "The model has no member capacity schedule, so the lines do not show capacity limits; actual fees depend on contracted scope, capacity and service requirements."}{" "}
             Analysis of a{" "}
-            {sizeLabel(primary).toLowerCase()} member firm&rsquo;s economics, not Spaarke revenue.
+            {oneFirmAdjective(result)} member firm&rsquo;s economics, not Spaarke revenue.
           </Basis>
         </>
       )}

@@ -2190,6 +2190,7 @@ export function calculate(input: InvestorV5Inputs) {
         securedPipeline: a.securedPipeline,
       },
       metricsBasis!.standalone,
+      sizes.weights,
     ),
   };
   // Release 05.18: what the acquisition pace did, and the years it leaves over onboarding capacity or the funnel.
