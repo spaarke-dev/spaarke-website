@@ -29,7 +29,6 @@ import { memberValueCapture } from "./exhibits/member-value-capture";
 import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
-import { capitalTornado } from "./exhibits/capital-tornado";
 import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
@@ -165,6 +164,58 @@ export const SENSITIVITY_CASE_TEXT: Record<string, [string, string]> = {
   "Staffing and AI cost +15%": ["Staffing and AI cost", "15% higher"],
   "Readiness delayed 6 months": ["Member readiness", "Six additional months"],
 };
+
+/**
+ * The management lever under each sensitivity (owner mock, 2026-12-16), keyed by the engine's case label.
+ * A label not listed shows no lever line.
+ */
+export const SENSITIVITY_LEVER: Record<string, string> = {
+  "Collection lag +1 month": "Billing terms and collection discipline",
+  "Launch expense +$100K": "Transition scope and investment controls",
+  "Process efficiency gain 10 points lower": "Validate delivery economics before scaling",
+  "Launch delay +3 months": "Stagger activation and resource commitments",
+  "Activation ramp +3 months": "Stagger activation and resource commitments",
+  "Central direct budget +15%": "Milestone-based organizational expansion",
+  "Transformation 6 months longer": "Validate delivery economics before scaling",
+  "Operating savings +5 points": "Pricing discipline at signing",
+  "Price at the comparable baseline": "Pricing discipline at signing",
+  "Staffing and AI cost +15%": "Delivery cost controls",
+  "Readiness delayed 6 months": "Stagger activation and resource commitments",
+};
+
+/**
+ * The proposed capital deployment framework beside the sensitivities (owner, 2026-12-16), in place of the
+ * combined downside requirement: a management process, so it carries no figures.
+ */
+export const CAPITAL_DEPLOYMENT = {
+  title: "Disciplined capital deployment",
+  subtitle: "Proposed management framework",
+  steps: [
+    ["Establish", "Activate the initial Firm-MSOs and measure actual delivery economics."],
+    ["Validate", "Confirm member margins, service quality, cash recovery and commercial adoption."],
+    ["Assess", "Evaluate liquidity, central capacity and the economics of the next member cohort."],
+  ] as [string, string][],
+  question: "Are operating and financial thresholds met?",
+  yes: ["Yes: accelerate", "Commit capital to the next member cohort."] as [string, string],
+  no: ["No: adjust", "Improve economics, defer expansion and protect liquidity."] as [string, string],
+};
+
+/**
+ * The Sensitivities card's "In this scenario" (owner, 2026-12-16): the case that moves the capital requirement
+ * most on its own and whether any single case takes cash below zero. The combined downside is not quoted here.
+ */
+export function sensitivityDescription(r: Pick<R, "tornado">): string {
+  const top = r.tornado.ranked[0];
+  if (!top) return "No sensitivity cases ran for this scenario.";
+  const [title, change] = SENSITIVITY_CASE_TEXT[top.label] ?? [top.label, ""];
+  const amount = `$${(Math.abs(top.needDelta) / 1000).toFixed(1)}M`;
+  const lead = `${title} moves the capital requirement most on its own: ${change ? `${change.charAt(0).toLowerCase()}${change.slice(1)} ` : ""}${top.needDelta >= 0 ? "adds" : "removes"} ${amount}.`;
+  const below = r.tornado.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => (SENSITIVITY_CASE_TEXT[x.label] ?? [x.label])[0]);
+  const cash = below.length
+    ? `With the scenario's funding, cash goes below zero under ${below.join(", ")}.`
+    : "With the scenario's funding, cash stays above zero in every case on its own.";
+  return `${lead} ${cash}`;
+}
 
 /** The lead under 04's headline (owner wording, 2026-12-16); no figures. */
 export const CAPITAL_LEAD =
@@ -582,7 +633,7 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
     firm: msoContractYear.conclusion(r),
     portfolio: scaleSeasonedMargin.conclusion(r),
     parent: financeContributionBridge.conclusion(r),
-    risks: capitalTornado.conclusion(r),
+    risks: sensitivityDescription(r),
     commercial,
     financial,
     member,
