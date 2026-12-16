@@ -6,12 +6,12 @@ import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
 import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
-import { networkAnnualRevenue } from "@/lib/reports/exhibits/network-annual-revenue";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "@/lib/reports/exhibits/story";
+import { memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
-import { executiveOverview, exhibitDescriptions, exhibitHeadlines, troughWindow, unitEconomicsDetail } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitDescriptions, exhibitHeadlines, headerSentence } from "@/lib/reports/executive-overview";
 import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
 import { ExpandedChart } from "./SummaryModals";
 import { readExhibit } from "./ExhibitView";
@@ -25,6 +25,11 @@ const hrefFor = (t: ReportTarget) => `?report=${t.report}&tab=${t.tab ?? "analys
 const r = calculate(syntheticV5);
 const short = calculate({ ...syntheticV5, seedAmount: 1000, fundingMode: 0 });
 const negative = calculate({ ...syntheticV5, priceAdjustment: -40 });
+// Synthetic three-lever pricing and member inputs, so 05 draws its waterfall and 06 its two cost lines.
+const LEVERS = { leverMode: 1, operatingSavings: 20, capabilityPremium: 10, capabilityCostShare: 50, transformationMonths: 12 };
+const MEMBER = { newServiceRevenue: 600, newServiceMargin: 30, realizedMarginGain: 90, variableShareBaseline: 60, variableShareMlo: 20 };
+const levers = calculate({ ...syntheticV5, ...LEVERS } as InvestorV5Inputs);
+const entered = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER } as InvestorV5Inputs);
 const staff = { exhibits: STAFF_EXHIBITS, result: investmentSource(SYNTHETIC_STAFF_INVESTMENT, { outputs: r }) };
 const render = (props: Partial<Parameters<typeof SummaryDashboard>[0]> = {}) =>
   renderToStaticMarkup(<SummaryDashboard result={r} audience="investor" hrefFor={hrefFor} {...props} />);
@@ -47,28 +52,35 @@ function r6Texts(): string[] {
   return STAFF_EXHIBITS.flatMap((e) => readExhibit(e, staff.result).metrics.map((m) => m.text)).filter((t) => !kpis.includes(t) && /\d/.test(t));
 }
 
-// The investor story (2026-12-16): why firms join, one Firm-MSO, the portfolio, the parent, cash and capital, what has to be true.
-const ORDER = ["summary.kpis", "member.value-capture", "mso.contract-year", "scale.seasoned-margin", "finance.contribution-bridge", "summary.capital", "capital.tornado"];
+// The six pitch exhibits (owner review, 2026-12-16), then the sensitivities strip.
+const ORDER = ["summary.kpis", "revenue.recurring", "mso.member-payback", "scale.revenue-delivery", "summary.capital", "member.value-waterfall", "member.scale-economics", "capital.tornado"];
+const EYEBROWS = [
+  ["01", "Revenue and growth"],
+  ["02", "Unit economics"],
+  ["03", "Operating leverage"],
+  ["04", "Capital efficiency"],
+  ["05", "Member value"],
+  ["06", "Member scale economics"],
+] as const;
+const SHOWN = ["recurring", "payback", "operating", "capital", "value", "growth", "risks"] as const;
 const PRIMARY = ORDER.slice(1);
 
-test("renders the assembled layout: header with the metrics button, 01 to 06 in order (07 is staff only), 05 and 06 side by side, no capital strip and no metrics row", () => {
+test("renders the assembled layout: header with the metrics button, the six exhibits in pairs, then the sensitivities strip (07 is staff only)", () => {
   const html = render({ identity: { scenarioLabel: "Synthetic", asOf: "2026-12-13", versionLine: "Engine v00.00 | Model v00.00" } });
   assert.ok(html.includes(esc(SUMMARY_REPORT_NAME)));
   assert.ok(html.includes(esc(`${SUMMARY_DASHBOARD_TITLE}.`)));
   const at = ORDER.map((id) => html.indexOf(`data-exhibit="${id}"`));
   for (let i = 0; i < at.length; i++) assert.ok(at[i] >= 0 && (i === 0 || at[i] > at[i - 1]), `${ORDER[i]} in order`);
-  for (const [n, name] of [
-    ["01", "Why firms join"],
-    ["02", "One Firm-MSO"],
-    ["03", "The portfolio"],
-    ["04", "The parent"],
-    ["05", "Cash and capital"],
-    ["06", "What has to be true"],
-  ])
-    assert.ok(html.includes(`${n} / ${name}`), `${n} eyebrow`);
+  for (const [n, name] of EYEBROWS) assert.ok(html.includes(`${n} / ${name}`), `${n} eyebrow`);
   assert.ok(!html.includes("07 / Enterprise &amp; investment value"), "no 07 for investors");
-  const pair = html.slice(html.lastIndexOf('<div class="grid gap-4 lg:grid-cols-2">', html.indexOf('data-exhibit="summary.capital"')));
-  assert.ok(pair.indexOf('data-exhibit="capital.tornado"') > 0, "05 and 06 in one row");
+  // Pairs: 01 and 02, 03 and 04, 05 and 06; the sensitivities take the full width.
+  for (const [a, b] of [["revenue.recurring", "mso.member-payback"], ["scale.revenue-delivery", "summary.capital"], ["member.value-waterfall", "member.scale-economics"]]) {
+    const row = html.slice(html.lastIndexOf('<div class="grid gap-4 lg:grid-cols-2">', html.indexOf(`data-exhibit="${a}"`)));
+    const end = row.indexOf('<div class="grid gap-4 lg:grid-cols-2">', 1);
+    const pair = end < 0 ? row : row.slice(0, end);
+    assert.ok(pair.includes(`data-exhibit="${b}"`), `${a} and ${b} in one row`);
+  }
+  assert.match(html, /data-exhibit="capital.tornado" data-variant="strip"/);
   // The header: one generated sentence and the four KPI figures, read from summary.kpis.
   const o = executiveOverview(r);
   assert.ok(html.includes(esc(o.narrative)));
@@ -76,25 +88,22 @@ test("renders the assembled layout: header with the metrics button, 01 to 06 in 
   for (const m of readExhibit(summaryKpis, r).metrics) assert.ok(html.includes(esc(m.text)), `KPI ${m.id}`);
   assert.match(html, /grid grid-cols-2 gap-2 lg:grid-cols-4/);
   // Every exhibit headline is the generated one.
-  const shown = ["member", "firm", "portfolio", "parent", "capital", "risks"] as const;
   const h = exhibitHeadlines(r);
-  for (const k of shown) assert.ok(html.includes(esc(h[k])), h[k]);
-  // The capital assessment strip is gone (UAT 2026-12-14); the header sentence keeps its capital clause.
+  for (const k of SHOWN) assert.ok(html.includes(esc(h[k])), h[k]);
   assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Capital assessment/);
   // Financial Metrics & Supporting Reports opens from the header's list button; the bottom row is gone.
-  const header = html.slice(0, html.indexOf('data-exhibit="member.value-capture"'));
+  const header = html.slice(0, html.indexOf('data-exhibit="revenue.recurring"'));
   assert.match(header, /<button[^>]*aria-label="Financial metrics and supporting reports"[^>]*aria-haspopup="dialog"/);
   assert.doesNotMatch(html, /data-exhibit="summary.headlines"|\(expand\)/);
   assert.doesNotMatch(html, /<details open/);
   assert.ok(html.includes("Exhibits summary.kpis v2"));
-  assert.ok(html.includes("summary.unit-economics v2"));
-  assert.doesNotMatch(html, /—|SCHEMATIC/);
+  for (const e of [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall]) assert.ok(html.includes(`${e.exhibitId} v${e.version}`), e.exhibitId);
+  assert.doesNotMatch(html, /—|SCHEMATIC|NaN/);
   // Headings never skip a level.
   const levels = [...html.matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));
   assert.equal(levels[0], 3);
   for (let i = 1; i < levels.length; i++) assert.ok(levels[i] <= levels[i - 1] + 1, `h${levels[i - 1]} then h${levels[i]}`);
 });
-
 test("the headline table (modal body): the headline values, each linked to its report, the supporting reports", () => {
   const html = renderToStaticMarkup(<FinancialMetrics result={r} audience="investor" level={3} nav={{ hrefFor }} />);
   assert.match(html, /<table[^>]*data-exhibit="summary.headlines"/);
@@ -109,11 +118,12 @@ test("the headline table (modal body): the headline values, each linked to its r
 
 const ALL = [...PRIMARY, "summary.investment"];
 const KEY: Record<string, keyof ReturnType<typeof exhibitDescriptions>> = {
-  "member.value-capture": "member",
-  "mso.contract-year": "firm",
-  "scale.seasoned-margin": "portfolio",
-  "finance.contribution-bridge": "parent",
+  "revenue.recurring": "recurring",
+  "mso.member-payback": "payback",
+  "scale.revenue-delivery": "operating",
   "summary.capital": "capital",
+  "member.value-waterfall": "value",
+  "member.scale-economics": "growth",
   "capital.tornado": "risks",
   "summary.investment": "investment",
 };
@@ -123,7 +133,7 @@ const sentences = (t: string) => t.split(/(?<=[.])\s+(?=[A-Z])/).filter(Boolean)
 
 test("every exhibit ends with a collapsed Why this matters: one to three generated sentences and its report link; no View data or Assumptions", () => {
   for (const [audience, props] of [["investor", {}], ["staff", { audience: "staff" as const, staff }]] as const) {
-    for (const result of [r, short, negative]) {
+    for (const result of [r, short, negative, levers, entered]) {
       const html = renderFor(result, props);
       const d = exhibitDescriptions(result, audience);
       for (const id of blocksFor(audience)) {
@@ -147,45 +157,38 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
       }
     }
   }
-  // 05 links both of its reports.
-  assert.deepEqual(SUMMARY_SOURCES["summary.operating-leverage"].map((l) => l.target.report), ["enterprise-scale", "mso-profitability"]);
+  // 03 links both of its reports.
+  assert.deepEqual(SUMMARY_SOURCES["scale.revenue-delivery"].map((l) => l.target.report), ["enterprise-scale", "financial-performance"]);
   assert.match(exhibitDescriptions(r, "investor").investment, /shows no figures to investors/);
   assert.doesNotMatch(exhibitDescriptions(r, "investor").investment, /\d/);
 });
 
-test("every chart has its own row and an expand button with an accessible name; none in print", () => {
-  const html = render();
-  const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]);
-  assert.equal(charts.length, 7);
-  for (const c of charts) assert.match(html, new RegExp(`<button type="button" aria-label="Expand chart: ${c.replace(/[$()|/]/g, "\\$&")}" aria-haspopup="dialog" class="[^"]*h-8 w-8[^"]*focus-visible:ring-2`), c);
-  // Charts never share a row: the containers holding them are single-column.
-  const stacks = [...html.matchAll(/<div class="([^"]*)" data-charts="">/g)].map((m) => m[1]);
-  assert.equal(stacks.length, 3);
-  for (const c of stacks) assert.doesNotMatch(c, /grid-cols/);
-  // Stacked charts sit 24px apart (UAT 2026-12-14).
-  for (const c of stacks) assert.match(c, /\bgap-6\b/);
+test("every chart has an expand button with an accessible name; the waterfall is drawn in the card; none in print", () => {
+  for (const [result, count] of [[r, 4], [entered, 5]] as const) {
+    const html = renderFor(result);
+    const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]).filter((c) => c !== "Member value waterfall");
+    assert.equal(charts.length, count);
+    for (const c of charts) assert.match(html, new RegExp(`<button type="button" aria-label="Expand chart: ${c.replace(/[$()|/]/g, "\\$&")}" aria-haspopup="dialog" class="[^"]*h-8 w-8[^"]*focus-visible:ring-2`), c);
+  }
   assert.doesNotMatch(render({ print: true }), /Expand chart|data-chart-expand/);
 });
-
-test("print: static, no links, no buttons, no collapsed sections; no more capital measures", () => {
-  const html = render({ print: true });
+test("print: static, no links, no buttons, no collapsed sections; the VCP definition and the headline table print", () => {
+  const html = renderFor(levers, { print: true });
   for (const tag of ["<a ", "<button", "<details", "<summary"]) assert.ok(!html.includes(tag), tag);
   assert.ok(!html.includes(">View data<") && !html.includes(">Assumptions<"));
   assert.doesNotMatch(html, /data-more-capital|More capital measures|Initial 24-month capital requirement/);
-  // 02's firm mix detail prints inside its Why this matters.
-  for (const t of unitEconomicsDetail(r)) assert.ok(block(html, "mso.contract-year").includes(esc(t)), t);
+  assert.match(block(html, "member.value-waterfall"), /data-vcp-definition=""/);
   assert.ok(html.includes("Source: Enterprise Scale"));
   // The descriptions print open, and the headline table prints inline at the end.
-  const d = exhibitDescriptions(r, "investor");
-  for (const k of ["member", "firm", "portfolio", "parent", "capital", "risks"] as const) assert.ok(html.includes(esc(d[k])), d[k]);
-  assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 6);
+  const d = exhibitDescriptions(levers, "investor");
+  for (const k of SHOWN) assert.ok(html.includes(esc(d[k])), d[k]);
+  assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7);
   assert.match(html, /<table[^>]*data-exhibit="summary.headlines"/);
-  assert.ok(html.indexOf('data-exhibit="summary.headlines"') > html.indexOf('data-exhibit="summary.capital"'));
+  assert.ok(html.indexOf('data-exhibit="summary.headlines"') > html.indexOf('data-exhibit="capital.tornado"'));
   assert.ok(html.includes("Financial Metrics &amp; Supporting Reports"));
   assert.doesNotMatch(html, /data-exhibit="summary.assessment"|Expand chart|aria-label="Financial metrics/);
 });
-
-test("06 follows assessFunding: funded, shortfall and not sustainable", () => {
+test("04 follows assessFunding: funded, shortfall and not sustainable", () => {
   for (const [result, status, label] of [
     [r, "funded", "Funded through sustainability"],
     [short, "additional-funding", "Additional funding required"],
@@ -199,33 +202,31 @@ test("06 follows assessFunding: funded, shortfall and not sustainable", () => {
     assert.ok(html.includes(esc(exhibitDescriptions(result).capital)));
     assert.doesNotMatch(html, /near fully|modest/i);
   }
-  // Shortfall: the first negative month marked on both charts, the $0 and minimum lines drawn.
+  // Shortfall: the first negative month marked on the one cash chart, the $0 and minimum lines drawn.
   const html = renderFor(short);
   const first = short.network.funding.firstBreachMonth!;
-  assert.equal((html.match(new RegExp(`data-marker="First negative M${first}"`, "g")) ?? []).length, troughWindow(short.network.funding.troughMonth).start <= first ? 2 : 1);
+  assert.equal((html.match(new RegExp(`data-marker="First negative M${first}"`, "g")) ?? []).length, 1);
   assert.match(html, /data-reference="\$0"/);
-  assert.match(html, /data-reference="Minimum liquidity/);
+  assert.match(html, /data-reference="Minimum reserve/);
+  assert.doesNotMatch(html, /data-cash-chart="trough"/);
   // Funded: no first-negative marker; trough and sustained markers instead.
   const funded = render();
   assert.doesNotMatch(funded, /data-marker="First negative/);
   assert.match(funded, new RegExp(`data-marker="Trough M${r.network.funding.troughMonth}"`));
   assert.match(funded, new RegExp(`data-marker="Sustained M${r.network.funding.firstSustainedPositiveMonth}"`));
 });
-
-test("headlines and figures are truthful when EBITDA is negative: losses below zero, red loss bar, no NaN", () => {
+test("headlines and figures are truthful when EBITDA is negative: the loss stated, no margin claimed, no NaN", () => {
   const html = renderFor(negative);
-  assert.ok(!html.includes(esc("Firm-MSO contribution covers the parent's costs and becomes EBITDA.")));
+  assert.ok(negative.network.annual[4].ebitda < 0);
+  assert.ok(html.includes(esc(headerSentence(negative))));
+  assert.match(headerSentence(negative), /loss/);
   assert.ok(!html.includes(esc("The initial funding carries the plan to self-funding.")));
-  assert.ok(html.includes(esc("Firm-MSO contribution does not yet cover central SG&A and launch cost.")));
-  // A first contract year at a loss is called a loss.
-  const cy1 = negative.metrics.marginByContractYear.rows[0].total.margin;
-  if (cy1 !== null && cy1 < 0) assert.ok(block(html, "mso.contract-year").includes("The first contract year is a gross loss."));
-  assert.ok(html.includes(`fill="${SUMMARY_COLORS.red}"`), "negative bars in red");
+  assert.ok(html.includes(esc(exhibitHeadlines(negative).operating)));
+  assert.match(block(html, "scale.revenue-delivery"), /data-metric="ebitdaMargin5"[^]*?-\d/);
   assert.ok(html.includes("Not within 60 months"));
   assert.doesNotMatch(html, /NaN|undefined|Infinity/);
 });
-
-test("zero and unavailable values read N/A, None or Not within 60 months, never NaN", () => {
+test("zero and unavailable values read N/A or Not within 60 months, never NaN", () => {
   const empty = {
     ...r,
     maturity: r.maturity.map((y) => ({ ...y, revenue: 0, cost: 0, gross: 0, margin: null })),
@@ -236,32 +237,22 @@ test("zero and unavailable values read N/A, None or Not within 60 months, never 
   const capital = block(html, "summary.capital");
   assert.ok(capital.includes(">N/A<"), "no capital need reads N/A");
   assert.doesNotMatch(capital, /Funding gap to zero/);
-  assert.ok(capital.includes("Not within 60 months"));
-  // A missing minimum liquidity draws no minimum line (the measures list that read N/A is gone, UAT 2026-12-14).
-  assert.doesNotMatch(capital, /data-reference="Minimum liquidity/);
+  assert.ok(html.includes("Not within 60 months"));
+  // A missing minimum liquidity draws no minimum line.
+  assert.doesNotMatch(capital, /data-reference="Minimum reserve/);
 });
-
-test("the magnified trough shows the same monthly values as the full chart, around the trough", () => {
+test("the cash chart shows every month of the canonical cash series, with the trough marked", () => {
   for (const result of [r, short]) {
     const html = renderFor(result);
     const t = result.network.funding.troughMonth;
-    const w = troughWindow(t);
-    assert.ok(w.start <= t && t <= w.end);
-    assert.match(html, new RegExp(`data-cash-chart="trough"><figure[^>]*data-window="${w.start}-${w.end}"`));
-    assert.match(html, /data-cash-chart="full"><figure[^>]*data-window="1-60"/);
-    // The charts' value tables: the window's cells equal the full series' cells for the same months.
+    assert.match(html, /data-chart="Monthly cash against the minimum reserve \(\$M\)" data-window="1-60"/);
     const cash = summaryCapital.series[0].values(result).map((v) => formatUnit("usd", v));
-    const rowOf = (kind: string) => {
-      const part = html.slice(html.indexOf(`data-cash-chart="${kind}"`));
-      const row = part.slice(part.indexOf("<tbody>"), part.indexOf("</tbody>"));
-      return [...row.matchAll(/<td>([^<]*)<\/td>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
-    };
-    assert.deepEqual(rowOf("full"), cash);
-    assert.deepEqual(rowOf("trough"), cash.slice(w.start - 1, w.end));
+    const part = html.slice(html.indexOf('data-chart="Monthly cash against the minimum reserve'));
+    const row = part.slice(part.indexOf("<tbody>"), part.indexOf("</tbody>"));
+    assert.deepEqual([...row.matchAll(/<td>([^<]*)<\/td>/g)].map((m) => m[1].replace(/&amp;/g, "&")), cash);
     assert.match(html, new RegExp(`data-marker="Trough M${t}"`));
   }
 });
-
 test("chart values reconcile to the canonical exhibits' series", () => {
   const html = render();
   const table = (chart: string) => {
@@ -270,16 +261,13 @@ test("chart values reconcile to the canonical exhibits' series", () => {
     return [...body.matchAll(/<tr><th scope="row">([^<]*)<\/th>([\s\S]*?)<\/tr>/g)].map((m) => [m[1], [...m[2].matchAll(/<td>([^<]*)<\/td>/g)].map((c) => c[1])] as const);
   };
   const fmt = (unit: Parameters<typeof formatUnit>[0], vs: (number | null)[]) => vs.map((v) => esc(formatUnit(unit, v)));
-  const of = (e: typeof msoContractYear, unit: Parameters<typeof formatUnit>[0], ids: string[]) => ids.map((id) => fmt(unit, e.series.find((s) => s.seriesId === id)!.values(r)));
-  const sizes = ["small", "medium", "large"].filter((id) => msoContractYear.series.find((s) => s.seriesId === id)!.values(r).some((v) => v !== null));
-  assert.deepEqual(table("Gross margin by contract year (%)").map((c) => c[1]), of(msoContractYear, "percent", [...sizes, "all"]));
-  assert.deepEqual(table("Recognized revenue ($M)")[0][1], fmt("usd", networkAnnualRevenue.series.find((s) => s.seriesId === "revenue")!.values(r)));
-  assert.deepEqual(table("Seasoned against blended margin (%)").map((c) => c[1]), of(scaleSeasonedMargin, "percent", ["seasoned", "blended", "firstYearShare"]));
-  assert.deepEqual(table("Firm-MSO contribution to operating EBITDA ($M)").map((c) => c[1]), of(financeContributionBridge, "usd", ["contribution", "central", "launch", "ebitda"]));
-  const margins = table("Margin trend (%)");
-  assert.deepEqual(margins.map((m) => m[1]), ["grossMargin", "ebitdaMargin"].map((id) => fmt("percent", summaryTrajectory.series.find((s) => s.seriesId === id)!.values(r))));
+  const of = (e: typeof revenueRecurring, unit: Parameters<typeof formatUnit>[0], ids: string[]) => ids.map((id) => fmt(unit, e.series.find((s) => s.seriesId === id)!.values(r)));
+  assert.deepEqual(table("Contracted (CRR) and activated (ARR) recurring revenue ($M)").map((c) => c[1]), of(revenueRecurring, "usd", ["crr", "arr"]));
+  const sizes = ["small", "medium", "large"].filter((id) => msoMemberPayback.series.find((s) => s.seriesId === id)!.values(r).some((v) => v !== null));
+  assert.ok(sizes.length > 0);
+  assert.deepEqual(table("Cumulative cash of one Firm-MSO, months after signing ($K)").map((c) => c[1]), of(msoMemberPayback, "usd-k", sizes));
+  assert.deepEqual(table("Revenue against delivery cost ($M)").map((c) => c[1]), of(scaleRevenueDelivery, "usd", ["revenue", "delivery"]));
 });
-
 test("investors never see R6 values, even if a host passes them", () => {
   const texts = r6Texts();
   assert.ok(texts.length > 0, "the staff fixture has R6 figures to look for");
@@ -354,24 +342,34 @@ test("SvgPlot keeps its old output without references or markers, and draws them
   assert.ok(y >= 10, `reference at y=${y} inside the plot`);
 });
 
-test("02: no firm mix disclosure; its Why this matters carries the firm mix, productivity and cost retirement detail", () => {
-  for (const result of [r, negative]) {
-    const b = block(renderFor(result), "mso.contract-year");
-    assert.doesNotMatch(b, /Firm mix, productivity and cost retirement/);
-    assert.equal((b.match(/<details/g) ?? []).length, 1, "only Why this matters");
-    const about = b.slice(b.indexOf("data-exhibit-about"));
-    const description = about.indexOf(esc(exhibitDescriptions(result).firm));
-    const detail = about.indexOf('data-unit-detail=""');
-    const link = about.indexOf("data-source-footer");
-    assert.ok(description >= 0 && detail > description && link > detail, "description, then the detail, then the report link");
-    const items = unitEconomicsDetail(result);
-    assert.ok(items.length >= 1);
-    for (const t of items) assert.ok(about.includes(esc(t)), t);
-    assert.ok(about.includes(">Margin maturity</a>") && about.includes(">Released hours and productivity</a>"));
-    assert.doesNotMatch(items.join(" "), /NaN|undefined|—|\bpartners?\b|\boffer\b/);
-  }
+test("05: the waterfall per $1M of spend, the premium defined, value realization not yet in the plan until entered", () => {
+  // Without the three-lever model the card states what it needs, never a figure.
+  assert.match(block(render(), "member.value-waterfall"), new RegExp(esc(memberValueWaterfall.conclusion(r)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const read = (id: string, x: typeof r) => memberValueWaterfall.metrics.find((m) => m.metricId === id)!.read(x);
+  const b = block(renderFor(levers), "member.value-waterfall");
+  assert.match(b, /data-vcp-definition=""/);
+  assert.match(b, /The Value Capture Premium<\/span> is the part of the member/);
+  assert.ok(read("premium", levers)! > 0, "the premium is positive, never the net fee change");
+  assert.equal(read("valueRealization", levers), null);
+  assert.ok(b.includes(NOT_IN_PLAN));
+  assert.match(b, /<svg[^>]*role="img"[^>]*aria-label="Per \$1M of comparable spend: [^"]*economic value realization not yet in the plan\."/);
+  // Entered: the third bar and the total.
+  const e = block(renderFor(entered), "member.value-waterfall");
+  assert.ok(read("valueRealization", entered) !== null);
+  assert.ok(!e.includes(NOT_IN_PLAN));
+  assert.ok(e.includes("Total member financial benefit"));
 });
 
+test("06: a labeled panel until the variable shares are entered, then the two cost lines", () => {
+  const off = block(render(), "member.scale-economics");
+  assert.match(off, /data-not-in-plan=""/);
+  assert.ok(off.includes(NOT_IN_PLAN));
+  assert.doesNotMatch(off, /<svg[^>]*role="img"/);
+  const on = block(renderFor(entered), "member.scale-economics");
+  assert.doesNotMatch(on, /data-not-in-plan/);
+  assert.match(on, /<svg[^>]*role="img"/);
+  for (const l of ["Today&#x27;s model", "MLO fees"]) assert.ok(on.includes(l), l);
+});
 test("06: no More capital measures, on screen or in print", () => {
   for (const html of [render(), render({ print: true }), renderFor(short)]) {
     const b = block(html, "summary.capital");
@@ -445,8 +443,8 @@ test("Why this matters leads with the approved paragraph, the same in every scen
       const html = renderFor(result, audience);
       for (const n of Object.values(SUMMARY_NARRATIVE)) {
         if (n.exhibitId === "summary.investment" && !("staff" in audience)) continue;
-        // The commercial paragraph has no card in the investor story (2026-12-16).
-        if (n.exhibitId === "summary.network") continue;
+        // Paragraphs for exhibits the pitch layout no longer shows (2026-12-16).
+        if (!html.includes(`data-exhibit="${n.exhibitId}"`)) continue;
         const b = block(html, n.exhibitId);
         const about = b.slice(b.indexOf("data-exhibit-about"));
         const at = about.indexOf(esc(n.text));
@@ -462,22 +460,23 @@ test("Why this matters leads with the approved paragraph, the same in every scen
   assert.ok(render({ identity: { scenarioLabel: "S", asOf: "2026-12-14", versionLine: "v" } }).includes(`Narrative v${SUMMARY_NARRATIVE_VERSION}`));
 });
 
-test("the composed summary does not repeat the Year 5 KPI tiles in 03 and 04 unless asked; charts stay", () => {
-  const off = render();
-  const on = render({ repeatKpis: true });
-  for (const [id, metric] of [["scale.seasoned-margin", "revenue5"], ["finance.contribution-bridge", "ebitda5"]]) {
-    assert.doesNotMatch(block(off, id), new RegExp(`data-metric="${metric}"`), `${id}: no tiles`);
-    assert.match(block(on, id), new RegExp(`data-metric="${metric}"`), `${id}: tiles when asked`);
-    assert.equal((block(off, id).match(/<svg[^>]*role="img"/g) ?? []).length, (block(on, id).match(/<svg[^>]*role="img"/g) ?? []).length, `${id}: same charts`);
-  }
-  assert.match(off, /data-exhibit="summary.kpis"/);
+test("the header cards are not repeated in the exhibit cards; each card shows its own figures", () => {
+  const html = render();
+  for (const id of ["revenue5", "ebitda5", "cashPositive"]) assert.equal((html.match(new RegExp(`data-metric="${id}"`, "g")) ?? []).length, 1, id);
+  for (const [id, metrics] of [
+    ["revenue.recurring", ["crr5", "arr5", "signed5"]],
+    ["mso.member-payback", ["payback", "peakExposure", "annualFee"]],
+    ["scale.revenue-delivery", ["grossMargin1", "grossMargin5", "ebitdaMargin5"]],
+  ] as const)
+    for (const m of metrics) assert.match(block(html, id), new RegExp(`data-metric="${m}"`), `${id}: ${m}`);
 });
-
-test("03 legend names the seasoned, blended and first-year series", () => {
-  const b = block(render(), "scale.seasoned-margin");
-  for (const l of ["Seasoned Firm-MSOs (contract year 3+)", "Network (blended)", "Revenue from first-year Firm-MSOs"]) assert.ok(b.includes(l), l);
+test("01 and 03 legends name their series", () => {
+  const html = render();
+  for (const l of ["CRR, contracted", "ARR, activated"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
+  for (const l of ["Recognized revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
+  // 01 states the first year in a sentence.
+  assert.match(block(html, "revenue.recurring"), /data-first-year="">In the first year we close /);
 });
-
 test("the capital conclusion sits under the KPIs and follows the scenario", () => {
   const kinds = [r, short, negative].map((x) => /data-capital-conclusion="([a-z-]+)"/.exec(renderFor(x))?.[1]);
   assert.equal(kinds[0], "sustainable");
@@ -485,5 +484,5 @@ test("the capital conclusion sits under the KPIs and follows the scenario", () =
   assert.notEqual(kinds[2], "sustainable");
   const html = render();
   assert.ok(html.indexOf("data-capital-conclusion") > html.indexOf('data-exhibit="summary.kpis"'));
-  assert.ok(html.indexOf("data-capital-conclusion") < html.indexOf('data-exhibit="member.value-capture"'));
+  assert.ok(html.indexOf("data-capital-conclusion") < html.indexOf('data-exhibit="revenue.recurring"'));
 });

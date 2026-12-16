@@ -137,3 +137,86 @@ export const memberValueCapture: ExhibitDef<R> = {
   },
   methodology: memberValueCaptureV1.methodology + MIX_METHODOLOGY,
 };
+
+/**
+ * Version 3 (owner review, 2026-12-16): under the three levers the Value
+ * Capture Premium is the capability fee (`levers.capabilityPremium`), not the
+ * fee less today's spend. That difference, the engine's `member.vcp`, is the
+ * member's net fee change: negative when the operating savings exceed the
+ * premium, a net saving. Version 2 showed the net change as the premium, so a
+ * member that saves read as a negative premium. Without the levers the premium
+ * is still the fee less the baseline.
+ */
+const leversOf = (r: R) => r.levers;
+const vcp1V3: MetricDef<R> = { ...vcp1, label: "Value Capture Premium, Year 1 (analysis, not revenue)", read: (r) => leversOf(r)?.capabilityPremium ?? r.member[0].vcp };
+const vcpPercentV3: MetricDef<R> = { ...vcpPercent, label: "Value Capture Premium as a share of today's comparable spend, Year 1 (analysis, not revenue)", read: (r) => leversOf(r)?.capabilityPremiumPercent ?? r.bridge.vcpPercent };
+const netChange1: MetricDef<R> = {
+  metricId: "netChangeYear1",
+  label: "Contracted fee less today's comparable spend, Year 1 (analysis, not revenue)",
+  unit: "usd-k",
+  period: "year",
+  read: (r) => r.member[0].vcp,
+  format: money,
+  analysis: true,
+};
+const NET_LABEL = "Contracted fee less today's comparable spend (analysis, not revenue)";
+
+function conclusionV3(r: R): string {
+  const l = leversOf(r);
+  if (!l) return conclusionV2(r);
+  const first = r.member[0];
+  const pctText = (n: number) => `${n.toFixed(1)}%`;
+  const net =
+    first.vcp < 0
+      ? `the contracted fee is ${money(-first.vcp)} below today's spend, a net saving`
+      : first.vcp > 0
+        ? `the contracted fee is ${money(first.vcp)} above today's spend`
+        : "the contracted fee equals today's spend";
+  const div =
+    first.capabilityDividend > 0
+      ? ` The member also avoids ${money(first.capabilityDividend)} a year of its own investment, the Capability Dividend (analysis, not revenue).`
+      : "";
+  return `In Year 1 the member saves ${pctText(l.operatingSavingsPercent)} of today's comparable spend on its existing operations (${money(l.operatingSavings)}) and pays a Value Capture Premium of ${pctText(l.capabilityPremiumPercent)} (${money(l.capabilityPremium)}) for capabilities it does not have today: ${net}.${div}${weightedNote(r)}`;
+}
+
+export const memberValueCaptureV3: ExhibitDef<R> = {
+  ...memberValueCapture,
+  version: 3,
+  title: "Value Capture Premium and net savings (analysis, not revenue)",
+  conclusion: conclusionV3,
+  metrics: [vcp1V3, vcpPercentV3, netChange1, dividend],
+  series: [
+    { seriesId: "netChange", label: NET_LABEL, unit: "usd-k", kind: "bar", values: (r) => r.member.map((y) => y.vcp) },
+    { seriesId: "capabilityDividend", label: "Capability Dividend (analysis, not revenue)", unit: "usd-k", kind: "line", values: (r) => r.member.map((y) => y.capabilityDividend) },
+  ],
+  table: {
+    columns: YEARS,
+    rows: (r) => {
+      const l = leversOf(r);
+      const levers = l
+        ? [
+            { label: "Operating savings, Year 1 (analysis, not revenue)", cells: [l.operatingSavings, null, null, null, null], unit: "usd-k" as const },
+            { label: "Value Capture Premium, Year 1 (analysis, not revenue)", cells: [l.capabilityPremium, null, null, null, null], unit: "usd-k" as const },
+          ]
+        : [];
+      return [
+        { label: "Comparable baseline", cells: r.member.map((y) => y.baseline), unit: "usd-k" as const },
+        { label: "Contracted fee", cells: r.member.map((y) => y.fee), unit: "usd-k" as const },
+        ...levers,
+        { label: NET_LABEL, cells: r.member.map((y) => y.vcp), unit: "usd-k" as const },
+        { label: "Capability Dividend (analysis, not revenue)", cells: r.member.map((y) => y.capabilityDividend), unit: "usd-k" as const },
+        { label: "Profit per partner before", cells: r.member.map((y) => y.partnerBefore), unit: "usd-k" as const },
+        { label: "Profit per partner with MLO", cells: r.member.map((y) => y.partnerAfter), unit: "usd-k" as const },
+        ...sizeRows(r, NET_LABEL, "usd-k", (o) => o.member.map((y) => y.vcp)),
+        ...sizeRows(r, "Profit per partner with MLO", "usd-k", (o) => o.member.map((y) => y.partnerAfter)),
+      ];
+    },
+  },
+  dependsOn: {
+    outputs: [...memberValueCapture.dependsOn.outputs, "levers.operatingSavings", "levers.capabilityPremium", "levers.capabilityPremiumPercent"],
+    parameters: [...memberValueCapture.dependsOn.parameters, "leverMode", "operatingSavings", "capabilityPremium"],
+  },
+  methodology:
+    "Under the three levers, the Value Capture Premium is the fee for new capabilities, a share of the member's comparable spend; the operating savings are the share of today's spend the member no longer pays for the same scope; the contracted fee less today's spend is the net of the two, a net saving when negative. Without the levers, the Value Capture Premium is the contracted fee less the comparable baseline. The Capability Dividend is the investment the firm no longer has to make itself, as entered. All are analysis: none is added to revenue." +
+    MIX_METHODOLOGY,
+};

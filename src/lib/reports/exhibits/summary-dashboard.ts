@@ -494,12 +494,13 @@ export const SUMMARY_DASHBOARD_EXHIBITS = [summaryKpis, summaryTrajectory, summa
  * capital, and what has to be true. Each card names the canonical exhibit it draws.
  */
 export const SUMMARY_STORY = [
-  { key: "member", exhibitId: "member.value-capture", eyebrow: "01 / Why firms join" },
-  { key: "firm", exhibitId: "mso.contract-year", eyebrow: "02 / One Firm-MSO" },
-  { key: "portfolio", exhibitId: "scale.seasoned-margin", eyebrow: "03 / The portfolio" },
-  { key: "parent", exhibitId: "finance.contribution-bridge", eyebrow: "04 / The parent" },
-  { key: "capital", exhibitId: "summary.capital", eyebrow: "05 / Cash and capital" },
-  { key: "risks", exhibitId: "capital.tornado", eyebrow: "06 / What has to be true" },
+  { key: "recurring", exhibitId: "revenue.recurring", eyebrow: "01 / Revenue and growth" },
+  { key: "payback", exhibitId: "mso.member-payback", eyebrow: "02 / Unit economics" },
+  { key: "leverage", exhibitId: "scale.revenue-delivery", eyebrow: "03 / Operating leverage" },
+  { key: "capital", exhibitId: "summary.capital", eyebrow: "04 / Capital efficiency" },
+  { key: "member", exhibitId: "member.value-waterfall", eyebrow: "05 / Member value" },
+  { key: "growth", exhibitId: "member.scale-economics", eyebrow: "06 / Member scale economics" },
+  { key: "risks", exhibitId: "capital.tornado", eyebrow: "Sensitivities" },
 ] as const;
 
 /** A drill-down link: what it opens and how it reads. */
@@ -529,6 +530,14 @@ export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   "scale.seasoned-margin": [link("Enterprise Scale", "enterprise-scale", "scale.seasoned-margin")],
   "finance.contribution-bridge": [link("Financial Performance", "financial-performance", "finance.contribution-bridge")],
   "capital.tornado": [link("Capital Requirements", "capital-requirements", "capital.tornado")],
+  "revenue.recurring": [link("Enterprise Scale", "enterprise-scale", "revenue.recurring")],
+  "mso.member-payback": [link("Firm-MSO Profitability", "mso-profitability", "mso.member-payback")],
+  "scale.revenue-delivery": [
+    link("Enterprise Scale", "enterprise-scale", "scale.revenue-delivery"),
+    link("Financial Performance", "financial-performance", "finance.five-year-summary"),
+  ],
+  "member.value-waterfall": [link("Member Value", "member-value", "member.value-waterfall")],
+  "member.scale-economics": [link("Member Value", "member-value", "member.scale-economics")],
 };
 
 /** The Firm-MSO detail behind block 04's progressive disclosure: the margin path and the productivity ledger. */

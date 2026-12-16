@@ -519,6 +519,7 @@ export function memberAlternatives(input: InvestorV5Inputs): MemberAlternativesV
     years,
     totals: { statusQuo: sum((y) => y.statusQuo), internalBuild: sum((y) => y.internalBuild), mlo: sum((y) => y.mlo) },
     crossoverGrowth: crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
+    variableShares: { baseline: a.variableShareBaseline, mlo: a.variableShareMlo },
     netCapabilityBenefit: rows.map((m) => {
       const avoidedSpend = m.capabilityDividend;
       const incrementalMloCost = m.fee - m.baseline;

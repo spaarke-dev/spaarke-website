@@ -30,11 +30,12 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "member-value",
-    version: 2,
+    version: 3,
     title: "Member Value",
     question: "Why will firms join?",
     description: "What a member firm pays, what it gains in capability and capacity, and how that compares with building the capability itself.",
-    exhibits: ["member.fee-bridge", "member.value-capture", "member.alternatives"],
+    // The pitch exhibits (2026-12-16): the member value waterfall leads; the economics of growth follows the premium.
+    exhibits: ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.scale-economics", "member.alternatives"],
     evidence: ["member"],
     methodology:
       "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
@@ -43,12 +44,12 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "mso-profitability",
-    version: 3,
+    version: 4,
     title: "Firm-MSO Profitability",
     question: "Can Spaarke deliver profitably?",
     description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
     // The investor story (2026-12-16): one Firm-MSO by contract year leads.
-    exhibits: ["mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"],
+    exhibits: ["mso.member-payback", "mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"],
     evidence: ["maturity", "workflow"],
     methodology:
       "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
@@ -57,11 +58,11 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "enterprise-scale",
-    version: 3,
+    version: 4,
     title: "Enterprise Scale",
     question: "Can the network scale?",
     description: "Launches, revenue growth, the acquisition funnel, the two layers of operating leverage and a top-down check against the revenue target.",
-    exhibits: ["network.annual-revenue", "scale.seasoned-margin", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"],
+    exhibits: ["revenue.recurring", "network.annual-revenue", "scale.revenue-delivery", "scale.seasoned-margin", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"],
     evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
     methodology:
       "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",

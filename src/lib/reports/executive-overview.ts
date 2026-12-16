@@ -29,6 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
+import { memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -93,22 +94,37 @@ export const ASSESSMENT_LABEL: Record<FundingStatus, string> = {
 const TONES: Record<FundingStatus, OverviewTone> = { funded: "good", "additional-funding": "caution", "not-sustainable": "risk" };
 
 /**
- * The header's one sentence. Margin wording only when Year 5 EBITDA is
- * positive. The capital outcome is not restated here: capitalConclusion()
- * gives it its own line under the KPIs (owner spec 4.4, 2026-12-14).
+ * The header's one sentence (owner wording, 2026-12-16): "In our Plan Case,
+ * by Year 5 we add N Firm-MSO members, earn $X in revenue, are cash flow
+ * positive by Month M, and generate $Y in EBITDA at a Z% margin." `caseName`
+ * names the case ("our Plan Case"); without it the sentence speaks of "this
+ * scenario", since an investor's edited scenario is not the plan. Each clause
+ * has its truthful alternative: no revenue, no sustained positive cash flow,
+ * an EBITDA loss.
  */
-export function headerSentence(r: R): string {
+export function headerSentence(r: R, caseName = "this scenario"): string {
   const revenue = read(summaryKpis, "revenue5", r);
   const ebitda = read(summaryKpis, "ebitda5", r);
   const margin = read(summaryKpis, "ebitdaMargin5", r);
-  const firms = read(summaryKpis, "firms5", r);
-  const network = firms === null || firms <= 0 ? "the network" : `${count(firms)} Firm-MSOs`;
-  let opening: string;
-  if (revenue === null || revenue <= 0) opening = "The scenario earns no recognized revenue by Year 5";
-  else if (ebitda !== null && ebitda > 0 && margin !== null)
-    opening = `By Year 5, ${network} earn ${moneyK(revenue)} of modeled revenue at a ${text(summaryKpis, "ebitdaMargin5", r)} operating EBITDA margin`;
-  else opening = `By Year 5, ${network} earn ${moneyK(revenue)} of modeled revenue with operating EBITDA of ${ebitda === null ? "N/A" : moneyK(ebitda)}`;
-  return `${opening}.`;
+  const live = read(summaryKpis, "firms5", r);
+  const signed = read(revenueRecurring, "signed5", r);
+  const lead = `In ${caseName}, by Year 5`;
+  if (revenue === null || revenue <= 0) return `${lead} the network earns no recognized revenue.`;
+  const members =
+    signed === null || signed <= 0
+      ? "we add no Firm-MSO members"
+      : live !== null && live !== signed
+        ? `we add ${count(signed)} Firm-MSO members (${count(live)} operating)`
+        : `we add ${count(signed)} Firm-MSO members`;
+  const sustained = read(summaryKpis, "cashPositive", r);
+  const cash = sustained === null ? "are not yet cash flow positive within 60 months" : `are cash flow positive by Month ${sustained}`;
+  const earn =
+    ebitda === null
+      ? "report no operating EBITDA"
+      : ebitda > 0 && margin !== null
+        ? `generate ${moneyK(ebitda)} in operating EBITDA at a ${text(summaryKpis, "ebitdaMargin5", r)} margin`
+        : `run an operating EBITDA loss of ${moneyK(Math.abs(ebitda))}`;
+  return `${lead} ${members}, earn ${moneyK(revenue)} in revenue, ${cash}, and ${earn}.`;
 }
 
 export type CapitalConclusion = {
@@ -184,22 +200,15 @@ export function assessmentFacts(r: R): string[] {
   return facts;
 }
 
-export function executiveOverview(r: R): ExecutiveOverview {
+export function executiveOverview(r: R, caseName?: string): ExecutiveOverview {
   const a = capitalAssessment(r);
   return {
-    narrative: headerSentence(r),
+    narrative: headerSentence(r, caseName),
     cards: [
       { id: "revenue5", label: "Revenue at Y5", value: text(summaryKpis, "revenue5", r) },
-      {
-        id: "ebitda5",
-        label: "Operating EBITDA at Y5",
-        value: read(summaryKpis, "ebitdaMargin5", r) === null ? text(summaryKpis, "ebitda5", r) : `${text(summaryKpis, "ebitda5", r)} (${text(summaryKpis, "ebitdaMargin5", r)})`,
-      },
-      {
-        id: "capitalNeeded",
-        label: "Capital needed, of selected funding",
-        value: read(summaryKpis, "fundingSelected", r) === null ? text(summaryKpis, "capitalNeeded", r) : `${text(summaryKpis, "capitalNeeded", r)} of ${text(summaryKpis, "fundingSelected", r)}`,
-      },
+      { id: "ebitda5", label: "Operating EBITDA at Y5", value: text(summaryKpis, "ebitda5", r) },
+      // Owner review (2026-12-16): the EBITDA margin replaces the capital needed, which moves to the capital card.
+      { id: "ebitdaMargin5", label: "EBITDA margin at Y5", value: text(summaryKpis, "ebitdaMargin5", r, "Not defined") },
       { id: "cashPositive", label: "Cash flow positive from", value: text(summaryKpis, "cashPositive", r) },
     ],
     assessment: { status: a.status, tone: TONES[a.status], label: ASSESSMENT_LABEL[a.status], facts: assessmentFacts(r) },
@@ -207,7 +216,13 @@ export function executiveOverview(r: R): ExecutiveOverview {
 }
 
 export type ExhibitHeadlines = {
-  /** The investor story's cards (2026-12-16). */
+  /** The six pitch exhibits (2026-12-16). */
+  recurring: string;
+  payback: string;
+  operating: string;
+  value: string;
+  growth: string;
+  /** The investor story's cards (2026-12-16, first layout). */
   firm: string;
   portfolio: string;
   parent: string;
@@ -271,7 +286,36 @@ export function exhibitHeadlines(r: R): ExhibitHeadlines {
 
   const investment = ebitda5 !== null && ebitda5 > 0 ? "What could the modeled earnings support?" : "Modeled earnings do not yet support an earnings-based value.";
   const story = storyHeadlines(r);
-  return { ...story, commercial, financial, member, unitEconomics, leverage, capital: storyCapital(r) ?? capital, investment };
+  return { ...story, ...pitchHeadlines(r), commercial, financial, member, unitEconomics, leverage, capital: storyCapital(r) ?? capital, investment };
+}
+
+/** The headlines of the six pitch exhibits, each with its truthful alternatives. */
+function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | "operating" | "value" | "growth"> {
+  const crr5 = read(revenueRecurring, "crr5", r);
+  const recurring = crr5 === null || crr5 <= 0 ? "No recurring revenue is contracted within five years." : "Building a durable recurring revenue base.";
+  const months = read(msoMemberPayback, "payback", r);
+  const size = sizeLabel(primarySize(r)).toLowerCase();
+  const payback =
+    r.metrics.bySize[primarySize(r)] === undefined
+      ? "No Firm-MSO of the main size is in the scenario."
+      : months === null
+        ? `A ${size} Firm-MSO does not recover its investment within 60 months.`
+        : `A ${size} Firm-MSO recovers its investment within ${count(months)} months of signing.`;
+  const g1 = read(scaleRevenueDelivery, "grossMargin1", r);
+  const g5 = read(scaleRevenueDelivery, "grossMargin5", r);
+  const operating =
+    g5 === null ? "The network earns no Year 5 revenue to show a margin on." : g1 !== null && g5 > g1 ? "Scaling through technology, not headcount." : "Delivery cost keeps pace with revenue; the margin does not widen.";
+  const net = read(memberValueWaterfall, "netSavings", r);
+  const value =
+    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to value creation." : "The member pays more than today before the value of new capabilities.";
+  const a100 = read(memberScaleEconomics, "advantage100", r);
+  const growth =
+    a100 === null
+      ? "The economics of growth are not yet in the plan."
+      : a100 > 0
+        ? "The relationship becomes more valuable as member demand grows."
+        : "Growth in demand does not yet favor the MLO.";
+  return { recurring, payback, operating, value, growth };
 }
 
 /** The story's capital headline when the funding carries the plan; otherwise the standing headline. */
@@ -475,6 +519,11 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
         : `Illustrative enterprise values apply a range of hypothetical multiples to Year 5 operating EBITDA of ${moneyK(ebitda5)}. They are not market evidence, a forecast or investor proceeds.`;
 
   return {
+    recurring: revenueRecurring.conclusion(r),
+    payback: msoMemberPayback.conclusion(r),
+    operating: scaleRevenueDelivery.conclusion(r),
+    value: memberValueWaterfall.conclusion(r),
+    growth: memberScaleEconomics.conclusion(r),
     firm: msoContractYear.conclusion(r),
     portfolio: scaleSeasonedMargin.conclusion(r),
     parent: financeContributionBridge.conclusion(r),

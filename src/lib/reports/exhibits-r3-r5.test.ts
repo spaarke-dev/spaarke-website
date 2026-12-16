@@ -45,7 +45,16 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.seasoned-margin", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"]);
+  // The pitch exhibits (2026-12-16): recurring revenue leads R3; revenue against delivery cost follows the annual revenue.
+  assert.deepEqual(reportById("enterprise-scale")?.exhibits, [
+    "revenue.recurring",
+    "network.annual-revenue",
+    "scale.revenue-delivery",
+    "scale.seasoned-margin",
+    "scale.operating-leverage",
+    "scale.launch-feasibility",
+    "scale.top-down",
+  ]);
   assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"]);
   assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });

@@ -22,7 +22,8 @@ test("registered, approved, in their reports, with real parameters and no figure
     assert.equal(e.status, "approved");
     for (const p of e.dependsOn.parameters) assert.ok(catalogEntry(p), `${e.exhibitId}: ${p}`);
   }
-  assert.equal(reportById("mso-profitability")?.exhibits[0], "mso.contract-year");
+  // The pitch exhibits (2026-12-16) put the member payback first; the contract year follows.
+  assert.deepEqual(reportById("mso-profitability")?.exhibits.slice(0, 2), ["mso.member-payback", "mso.contract-year"]);
   assert.ok(reportById("enterprise-scale")?.exhibits.includes("scale.seasoned-margin"));
   assert.equal(reportById("financial-performance")?.exhibits[0], "finance.contribution-bridge");
   assert.equal(exhibitById("capital.funding-summary"), capitalFundingSummaryV2);
