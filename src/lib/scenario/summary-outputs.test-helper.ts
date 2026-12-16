@@ -11,7 +11,8 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
   delete o.capacity;
   delete o.tornado;
   if (Array.isArray(o.sensitivities))
-    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, ...x }) => (void _n, void _d, x));
+    // 2026-12-16: troughMonth and autoRaise60 are additive too.
+    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, troughMonth: _t, autoRaise60: _r, ...x }) => (void _n, void _d, void _t, void _r, x));
   const acq = o.acquisition as
     { launchFeasibility: { years: Record<string, unknown>[] } } | undefined;
   if (acq) {
