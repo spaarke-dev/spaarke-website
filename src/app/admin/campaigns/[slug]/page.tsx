@@ -37,7 +37,8 @@ import { AccessRequestActions, NewKeyButton, SharedInboxToggle } from "@/compone
 import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
-import { FIT_QUESTIONS, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
+import { FIT_QUESTIONS, QUESTION_NAMES, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
+import { MATRIX_NAMES } from "@/lib/engagement/fit-score";
 import { EngagementsSection } from "./EngagementsSection";
 import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
 import { ModelWorkbook } from "@/components/admin/ModelWorkbook";
@@ -120,14 +121,7 @@ function PipelineTiles({ pipeline, base, current }: { pipeline: Pipeline; base: 
   );
 }
 
-const FIT_NAMES: Record<(typeof FIT_QUESTIONS)[number], string> = {
-  interests: "Interests",
-  stage: "Stage",
-  range: "Range",
-  comfort: "Model",
-  timing: "Timing",
-  objectives: "Relationship",
-};
+const FIT_NAMES = QUESTION_NAMES;
 const FIT_TEXTS = fitTexts("");
 
 /** A member's questionnaire answers, folded, for Ralph (Engagement Method FR-23, FR-24). */
@@ -174,8 +168,9 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
             {m.fit ? <Badge tone={m.fit === "no" ? "neutral" : "blue"}>{FIT_SHORT[m.fit]}</Badge> : null}
             {m.timing ? <Badge tone="neutral">Decides: {TIMING_LABELS[m.timing].toLowerCase()}</Badge> : null}
             {m.fitScore ? (
-              <Badge tone={m.fitScore.band === "aligned" || m.fitScore.band === "potential" ? "blue" : "neutral"}>
-                Fit score {m.fitScore.score}: {m.fitScore.name}
+              <Badge tone={m.fitScore.band === "strong" || m.fitScore.band === "promising" ? "blue" : "neutral"}>
+                Fit {m.fitScore.score} ({m.fitScore.coverage}% answered): {m.fitScore.name}
+                {m.fitScore.matrix ? `, ${MATRIX_NAMES[m.fitScore.matrix].toLowerCase()}` : ""}
               </Badge>
             ) : null}
             {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
@@ -567,7 +562,7 @@ export default async function CampaignPage({
               <Link href={`${base}/fit-rules`} className="underline">
                 Fit score rules
               </Link>
-              <span className="text-fg-mid">: how the six fit answers become a score and a suggested next step.</span>
+              <span className="text-fg-mid">: how the Investment Fit answers become an assessment (ruleset v2, read only).</span>
               <br />
               <Link href={`${base}/lab`} className="underline">
                 Scenario Lab preview

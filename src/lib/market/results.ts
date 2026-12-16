@@ -80,6 +80,7 @@ const STAGE_OF: Partial<Record<ActivityType, MemberStage>> = {
   "investor.timing": "replied",
   "investor.more_info": "replied",
   "investor.not_now": "replied",
+  "investor.stay_connected": "replied",
 };
 
 /** Untagged activities of these kinds count inside the campaign's window. */

@@ -78,6 +78,7 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "investor.timing": "Said when they would decide",
   "investor.more_info": "Asked for more information",
   "investor.not_now": "Said not right now",
+  "investor.stay_connected": "Asked to stay connected",
   "investor.resumed": "Came back after not right now",
   "investor.shared": "Shared with a colleague",
   "investor.invited_by": "Invited by a colleague",

@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { sendInvestorAlert } from "@/lib/market/alerts";
 import { ownOrganization } from "@/lib/engagement/authorize";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
-import { getFitRules, scoreFit } from "@/lib/engagement/fit-score";
+import { scoreFit } from "@/lib/engagement/fit-score";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
-import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer } from "@/lib/market/investor-actions";
+import { ActionError, answerFit, parseFit, parseFitSave, saveFitAnswer, stayConnected } from "@/lib/market/investor-actions";
 import { participantFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +14,8 @@ const who = (a: { campaign: { slug: string }; member: { contactId: string } }) =
 /**
  * Save a fit answer. The questionnaire (Engagement Method FR-23) sends one
  * answer at a time, `{ question, value }`, or `{ comments }`, and gets every
- * answer back. The three-step card's `{ answer, note }` still works.
+ * answer back. `{ stayConnected: true }` is the opt-in from the result.
+ * The three-step card's `{ answer, note }` still works.
  * Answers are never logged here.
  */
 export async function POST(request: Request) {
@@ -25,6 +26,10 @@ export async function POST(request: Request) {
   if (!features.fit) return investorFail(404, "Investment Fit is not part of this workspace.");
   try {
     const body = (ctx.body ?? {}) as Record<string, unknown>;
+    if (body.stayConnected === true) {
+      if (await stayConnected(ctx.access)) await sendInvestorAlert({ ...who(ctx.access), event: "stay_connected" });
+      return investorJson({ ok: true, stayConnected: true });
+    }
     if ("question" in body || "comments" in body) {
       const save = parseFitSave(body);
       const { answers, thesisChanged } = await saveFitAnswer(ctx.access, save);
@@ -33,8 +38,8 @@ export async function POST(request: Request) {
       }
       // Scored here, never in the browser; read by nothing that grants or limits access (FR-24).
       // The participant gets the outcome in words; the score stays with Spaarke (Ralph, 2026-12-09).
-      const result = scoreFit(answers, (await getFitRules(ctx.access.campaign.slug)).rules);
-      return investorJson({ ok: true, answers, outcome: result ? fitOutcome(answers, result.band, features.lab) : null });
+      const result = scoreFit(answers);
+      return investorJson({ ok: true, answers, outcome: result ? fitOutcome(answers, result, features.lab) : null });
     }
     const input = parseFit(body);
     const changed = await answerFit(ctx.access, input);
