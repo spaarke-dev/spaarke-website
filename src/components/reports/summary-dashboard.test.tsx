@@ -7,10 +7,11 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { GROWTH_LEAD, MEMBER_LEAD, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, LEVERAGE_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
+import { CAPITAL_LEAD, SENSITIVITY_LEAD } from "@/lib/reports/executive-overview";
 import { executiveOverview, exhibitDescriptions, exhibitHeadlines, headerSentence } from "@/lib/reports/executive-overview";
 import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
 import { ExpandedChart } from "./SummaryModals";
@@ -164,20 +165,21 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
 });
 
 test("every chart has an expand button with an accessible name; the waterfall is drawn in the card; none in print", () => {
-  for (const [result, count] of [[r, 4], [entered, 5]] as const) {
+  // 05's waterfall and 06's advantage chart (owner mock, 2026-12-16) are drawn in the card, without an expand button.
+  const inCard = ["Member value waterfall", "Member advantage as demand grows"];
+  for (const [result, count] of [[r, 4], [entered, 4]] as const) {
     const html = renderFor(result);
-    const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]).filter((c) => c !== "Member value waterfall");
+    const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]).filter((c) => !inCard.includes(c));
     assert.equal(charts.length, count);
     for (const c of charts) assert.match(html, new RegExp(`<button type="button" aria-label="Expand chart: ${c.replace(/[$()|/]/g, "\\$&")}" aria-haspopup="dialog" class="[^"]*h-8 w-8[^"]*focus-visible:ring-2`), c);
   }
   assert.doesNotMatch(render({ print: true }), /Expand chart|data-chart-expand/);
 });
-test("print: static, no links, no buttons, no collapsed sections; the VCP definition and the headline table print", () => {
+test("print: static, no links, no buttons, no collapsed sections; the headline table prints", () => {
   const html = renderFor(levers, { print: true });
   for (const tag of ["<a ", "<button", "<details", "<summary"]) assert.ok(!html.includes(tag), tag);
   assert.ok(!html.includes(">View data<") && !html.includes(">Assumptions<"));
   assert.doesNotMatch(html, /data-more-capital|More capital measures|Initial 24-month capital requirement/);
-  assert.match(block(html, "member.value-waterfall"), /data-vcp-definition=""/);
   assert.ok(html.includes("Source: Enterprise Scale"));
   // The descriptions print open, and the headline table prints inline at the end.
   const d = exhibitDescriptions(levers, "investor");
@@ -342,25 +344,27 @@ test("SvgPlot keeps its old output without references or markers, and draws them
   assert.ok(y >= 10, `reference at y=${y} inside the plot`);
 });
 
-test("05: the waterfall per $1M of spend, the premium defined, value realization not yet in the plan until entered", () => {
+test("05: the waterfall per $1M of spend in the owner's order, value realization a dashed box until entered", () => {
   // Without the three-lever model the card states what it needs, never a figure.
   assert.match(block(render(), "member.value-waterfall"), new RegExp(esc(memberValueWaterfall.conclusion(r)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   const read = (id: string, x: typeof r) => memberValueWaterfall.metrics.find((m) => m.metricId === id)!.read(x);
   const b = block(renderFor(levers), "member.value-waterfall");
-  assert.match(b, /data-vcp-definition=""/);
-  assert.match(b, /The Value Capture Premium<\/span> is the part of the member/);
+  // Owner review (2026-12-16): the premium box is gone; the lead and the three cards in the owner's words.
+  assert.doesNotMatch(b, /data-vcp-definition/);
+  assert.ok(b.includes(esc(MEMBER_LEAD)));
+  for (const t of ["Lower cost of existing operations", "Capability investment", "Net operating savings", "per $1M of current spend", "The economics of member value", "Additional", "Not quantified"]) assert.ok(b.includes(t), t);
+  assert.ok(Math.abs(read("netPercent", levers)! - (read("savingsPercent", levers)! - read("premiumPercent", levers)!)) < 1e-9);
   assert.ok(read("premium", levers)! > 0, "the premium is positive, never the net fee change");
   assert.equal(read("valueRealization", levers), null);
-  assert.ok(b.includes(NOT_IN_PLAN));
-  assert.match(b, /<svg[^>]*role="img"[^>]*aria-label="Per \$1M of comparable spend: [^"]*economic value realization not yet in the plan\."/);
+  assert.match(b, /<svg[^>]*role="img"[^>]*aria-label="Per \$1M of comparable spend: [^"]*economic value realization not quantified\."/);
   // Entered: the third bar and the total.
   const e = block(renderFor(entered), "member.value-waterfall");
   assert.ok(read("valueRealization", entered) !== null);
-  assert.ok(!e.includes(NOT_IN_PLAN));
-  assert.ok(e.includes("Total member financial benefit"));
+  assert.ok(!e.includes("Not quantified"));
+  assert.match(e, /aria-label="Per \$1M of comparable spend: [^"]*economic value realization \$/);
 });
 
-test("06: a labeled panel until the variable shares are entered, then the two cost lines", () => {
+test("06: a labeled panel until the variable shares are entered, then the advantage today, at +50% and doubled", () => {
   const off = block(render(), "member.scale-economics");
   assert.match(off, /data-not-in-plan=""/);
   assert.ok(off.includes(NOT_IN_PLAN));
@@ -368,9 +372,10 @@ test("06: a labeled panel until the variable shares are entered, then the two co
   const on = block(renderFor(entered), "member.scale-economics");
   assert.doesNotMatch(on, /data-not-in-plan/);
   assert.match(on, /<svg[^>]*role="img"/);
-  for (const l of ["Today&#x27;s model", "MLO fees"]) assert.ok(on.includes(l), l);
-  // The fee starts below today's spend, so the crossover reads "Lower from day one", never "None" (2026-12-16).
-  assert.ok(on.includes(LOWER_FROM_DAY_ONE));
+  // Owner mock (2026-12-16): three cards, the multiple, and the chart's three points.
+  assert.ok(on.includes(esc(GROWTH_LEAD)));
+  for (const l of ["Today&#x27;s demand", "50% more demand", "Double the demand", "initial advantage", "The economic advantage expands as members grow", "Growth in operating demand", ">Today<", ">+50%<", ">+100%<"]) assert.ok(on.includes(l), l);
+  assert.match(on, /data-advantage-multiple=""/);
   assert.doesNotMatch(on, />None</);
 });
 test("06: no More capital measures, on screen or in print", () => {
@@ -450,15 +455,18 @@ test("Why this matters leads with the approved paragraph, the same in every scen
         if (!html.includes(`data-exhibit="${n.exhibitId}"`)) continue;
         const b = block(html, n.exhibitId);
         const about = b.slice(b.indexOf("data-exhibit-about"));
-        const at = about.indexOf(esc(n.text));
+        // A narrative may run to several paragraphs (01, owner wording 2026-12-16); each is shown, in order.
+        const paras = n.text.split(/\n\n+/);
+        const at = about.indexOf(esc(paras[0]));
         assert.ok(at > 0, `${n.exhibitId}: narrative`);
+        for (let i = 1; i < paras.length; i++) assert.ok(about.indexOf(esc(paras[i])) > about.indexOf(esc(paras[i - 1])), `${n.exhibitId}: paragraph ${i + 1}`);
         assert.ok(about.indexOf("In this scenario: ") > at, `${n.exhibitId}: scenario text after the narrative`);
       }
     }
   }
   for (const n of Object.values(SUMMARY_NARRATIVE)) {
     assert.doesNotMatch(n.text, /\u2014|\bpartners?\b|\boffer\b|Palantir/i);
-    assert.ok(n.text.split(/(?<=\.)\s+/).length <= 4, `${n.exhibitId}: one short paragraph`);
+    for (const para of n.text.split(/\n\n+/)) assert.ok(para.split(/(?<=\.)\s+/).length <= 4, `${n.exhibitId}: short paragraphs`);
   }
   assert.ok(render({ identity: { scenarioLabel: "S", asOf: "2026-12-14", versionLine: "v" } }).includes(`Narrative v${SUMMARY_NARRATIVE_VERSION}`));
 });
@@ -478,7 +486,31 @@ test("01 and 03 legends name their series", () => {
   for (const l of ["CRR, contracted", "ARR, activated"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
   for (const l of ["Recognized revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
   // 01 states the first year in a sentence.
-  assert.match(block(html, "revenue.recurring"), /data-first-year="">In the first year we close /);
+  // 02: the owner's lead and card labels (2026-12-16).
+  const pb = block(html, "mso.member-payback");
+  assert.ok(pb.includes(esc(PAYBACK_LEAD)));
+  for (const t of ["Investment recovery", "From signing", "total investment", "Annual contracted revenue", "CRR / TMI"]) assert.ok(pb.includes(t), t);
+  // Sensitivities (owner review, 2026-12-16): the lead and the two panels, figures from the scenario.
+  const sv = block(html, "capital.tornado");
+  assert.ok(sv.includes(esc(SENSITIVITY_LEAD)));
+  for (const t of ["What increases our capital requirements?", "Capital resilience under combined downside", "Base plan requirement", "Proposed capitalization", "Combined downside requirement"]) assert.ok(sv.includes(t), t);
+  assert.equal((sv.match(/<li /g) ?? []).length, Math.min(4, r.tornado.ranked.length) + 3);
+  const m1 = (k: number) => `${"$"}${(Math.abs(k) / 1000).toFixed(1)}M`;
+  assert.ok(sv.includes(m1(r.tornado.combined.fundingNeed60)));
+  // 04: the owner's lead and card labels (2026-12-16).
+  const cp = block(html, "summary.capital");
+  assert.ok(cp.includes(esc(CAPITAL_LEAD)));
+  for (const t of ["Minimum capital required", "Before liquidity reserve", "Selected capitalization", "minimum cash", "Cash-flow sustainability", "Sustained operating cash flow positive"]) assert.ok(cp.includes(t), t);
+  // 03: the owner's lead and card notes (2026-12-16).
+  const lv = block(html, "scale.revenue-delivery");
+  assert.ok(lv.includes(esc(LEVERAGE_LEAD)));
+  for (const t of ["Initial economics", "pts expansion", "Enterprise profitability"]) assert.ok(lv.includes(t), t);
+  // 01 leads with the owner's sentence, figures from the scenario (2026-12-16), and the CRR growth rate under the CRR figure.
+  assert.ok(block(html, "revenue.recurring").includes(`data-first-year="">${esc(recurringLead(r))}<`));
+  assert.match(recurringLead(r), /^In Year 1, we sign [a-z]+ new Firm-MSO members? and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\. Contracted recurring revenue grows at a compound annual growth rate of \d+%, reaching \$[\d.]+M by Year 5, with \d+ signed and \d+ operating Firm-MSOs\.$/);
+  const crr = block(html, "revenue.recurring").slice(block(html, "revenue.recurring").indexOf('data-metric="crr5"'));
+  assert.match(crr.slice(0, crr.indexOf("</div>")), /\d+% CAGR/);
+  assert.match(block(html, "revenue.recurring"), /[\d.]+% of CRR activated/);
 });
 test("the capital conclusion sits under the KPIs and follows the scenario", () => {
   const kinds = [r, short, negative].map((x) => /data-capital-conclusion="([a-z-]+)"/.exec(renderFor(x))?.[1]);

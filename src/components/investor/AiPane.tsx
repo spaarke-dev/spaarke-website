@@ -397,3 +397,15 @@ export function OpenAiOnLoad() {
   }, []);
   return null;
 }
+
+/**
+ * Folds the AI pane each time the Scenario Lab opens (Ralph, 2026-12-16): the
+ * lab starts with Ask Spaarke closed even after a visitor opened it there on
+ * an earlier visit. Opening it during the visit still works.
+ */
+export function FoldAiOnLoad() {
+  useEffect(() => {
+    if (!readFolded()) writeFolded(true);
+  }, []);
+  return null;
+}
