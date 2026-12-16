@@ -620,19 +620,57 @@ def _():
             body, 1200, 600)
 
 
-@exhibit(S6, 3)
+@exhibit(S6, 4)
+def _():
+    base, fee, conv_var, mlo_var = 1.0, 0.9, 0.7, 0.2
+    conv = lambda g: base * (1 + conv_var * g)
+    mlo = lambda g: fee * (1 + mlo_var * g)
+    ax = Axes(200, 110, 1000, 470, 0, 1.0, 0.6, 1.8)
+    body = ax.ygrid([0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8], lambda t: f"${t:.1f}M", "Annual cost")
+    body += ax.xticks([0, 0.25, 0.5, 0.75, 1.0], lambda t: "Today" if t == 0 else f"+{t:.0%}",
+                      "Growth in workload")
+    pts = [i / 20 for i in range(21)]
+    body += poly([(ax.X(g), ax.Y(conv(g))) for g in pts], SLATE, 4)
+    body += poly([(ax.X(g), ax.Y(mlo(g))) for g in pts], BLUE, 4)
+    for g in (0, 0.5, 1.0):
+        x, yc, ym = ax.X(g), ax.Y(conv(g)), ax.Y(mlo(g))
+        body += dot(x, yc, SLATE) + dot(x, ym, BLUE)
+        gap = round((conv(g) - mlo(g)) * 1000)
+        if g == 0:
+            body += line(x + 22, yc, x + 22, ym, NAVY, 2)
+            body += text(x + 4, yc - 34, f"${gap}K lower", 17, NAVY, "start", 600)
+        elif g < 1:
+            body += line(x + 22, yc, x + 22, ym, NAVY, 2)
+            body += text(x + 32, (yc + ym) / 2 + 6, f"${gap}K lower", 17, NAVY, "start", 600)
+        else:
+            body += line(x - 22, yc, x - 22, ym, NAVY, 2)
+            body += text(x - 32, (yc + ym) / 2 + 6, f"${gap}K lower", 17, NAVY, "end", 600)
+    body += text(ax.X(1.0) + 14, ax.Y(conv(1.0)) + 6, f"${conv(1.0):.2f}M", 17, SLATE, "start", 600)
+    body += text(ax.X(1.0) + 14, ax.Y(mlo(1.0)) + 6, f"${mlo(1.0):.2f}M", 17, BLUE, "start", 600)
+    body += legend(240, 70, [("Conventional operations (70% of cost rises with workload)", SLATE, "line"),
+                             ("Managed fee (20% rises with workload)", BLUE, "line")], 16)
+    body += note("Hypothetical $1 million baseline and $900,000 managed fee. Straight-line growth; excludes "
+                 "inflation, capacity steps and new services.", h=600)
+    return ("As workload grows, a fee that rises less with volume widens the gap with conventional operations",
+            "Two lines against growth in workload. Conventional operations cost $1.0 million today, $1.35 million at "
+            "50% more workload and $1.7 million at double the workload. The managed fee is $900,000 today, $990,000 "
+            "at 50% growth and $1.08 million at double. The gap grows from $100,000 to $360,000 to $620,000 a year.",
+            body, 1200, 600)
+
+
+@exhibit(S6, 6)
 def _():
     body = flow([("Access", ["Technology, data,", "engineering and", "governed AI"]),
-                 (["Better", "operations"], ["Throughput, quality", "and responsiveness"]),
-                 (["Economic", "benefit"], ["Expenditure removed", "or capacity put", "to paid use"]),
-                 (["Competitive", "position"], ["New services and", "stronger client", "relationships"])],
+                 ("Transform", ["Workflows and", "delivery redesigned"]),
+                 ("Realize", ["Expenditure removed", "or capacity put", "to paid use"]),
+                 ("Compete", ["New services and", "stronger client", "relationships"])],
                 y=60, h=250, focus=3)
-    body += lines(600, 360, ["Illustrative pattern of realization rather than a timetable. Each stage depends on how "
+    body += lines(600, 360, ["Illustrative pattern of realization, not a timetable. Each stage depends on how "
                              "the organization uses the capability."], 17, MUTED, "middle")
     return ("Access to capability comes first, and economic and competitive benefits follow from how it is used",
-            "Four boxes joined by arrows. Access: technology, data, engineering and governed AI. Better operations: "
-            "throughput, quality and responsiveness. Economic benefit: expenditure removed or capacity put to paid "
-            "use. Competitive position, highlighted: new services and stronger client relationships.",
+            "Four boxes joined by arrows. Access: technology, data, engineering and governed AI. Transform: workflows "
+            "and delivery redesigned. Realize: expenditure removed or capacity put to paid use. Compete, highlighted: "
+            "new services and stronger client relationships.",
             body, 1200, 400)
 
 
