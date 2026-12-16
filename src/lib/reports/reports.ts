@@ -73,11 +73,14 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "financial-performance",
-    version: 2,
+    version: 3,
     title: "Financial Performance",
     question: "How does scale translate into earnings?",
-    description: "How the Firm-MSOs' contribution becomes Spaarke's operating EBITDA, and a five-year summary from revenue to cash.",
-    exhibits: ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"],
+    description: "How member contribution becomes consolidated earnings and cash: growth and profitability, the bridge to operating EBITDA, margins, and revenue to cash.",
+    // Owner brief "05 Financial Performance" (2026-12-16): growth and profitability leads (its conclusion heads the report), then
+    // the Year 5 bridge to EBITDA, margin expansion and cash conversion. The margins section reads the summary's operating
+    // leverage metrics; the annual P&L, the cash conversion schedule and the monthly schedule stay on the Data tab.
+    exhibits: ["finance.five-year-summary", "finance.contribution-bridge", "finance.revenue-to-cash"],
     evidence: ["budget"],
     methodology: "Operating EBITDA is before capex and tax. Capex, tax and payables are not modeled in the lab; the approved Business Plan carries the full statements.",
     disclosures: ["Operating EBITDA, before capex and tax; not audited statements."],

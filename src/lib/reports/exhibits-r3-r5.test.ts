@@ -55,7 +55,8 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     "scale.launch-feasibility",
     "scale.top-down",
   ]);
-  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"]);
+  // Financial Performance v3 (owner brief, 2026-12-16): growth and profitability leads, then the bridge and cash conversion.
+  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.contribution-bridge", "finance.revenue-to-cash"]);
   assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });
 
