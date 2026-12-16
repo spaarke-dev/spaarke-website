@@ -89,6 +89,7 @@ export type LeverId =
   | "operatingSavings"
   | "capabilityPremium"
   | "demandGrowth"
+  | "acquisitionPace"
   | "savings"
   | "premium"
   | "transformationReduction"
@@ -298,6 +299,19 @@ export const LEVERS: readonly Lever[] = [
       const out = scaleSchedule(shape.some((x) => x > 0) ? shape : keys.map((k) => num(inputs[k])), value);
       return Object.fromEntries(keys.map((k, i) => [k, out[i]])) as Values;
     },
+  },
+  {
+    // Engine 05.18 (Ralph, 2026-12-16): signings sooner or later, the five-year total kept. Not under the funnel driver.
+    id: "acquisitionPace",
+    stage: 4,
+    label: "Acquisition pace",
+    help: "Moves member signings earlier (positive) or later (negative) while keeping the five-year total. A timing profile, not a growth rate.",
+    control: "percent",
+    keys: ["acquisitionPace"],
+    applies: (inputs) => [0, 2, 3].includes(inputs.launchDriver as number),
+    // A set from before 05.18 has no pace: it reads as 0 and, left at 0, writes nothing.
+    read: (inputs) => (inputs.acquisitionPace === undefined ? 0 : num(inputs.acquisitionPace)),
+    write: (value, inputs) => (value === 0 && inputs.acquisitionPace === undefined ? {} : ({ acquisitionPace: value } as Values)),
   },
   {
     id: "funding",

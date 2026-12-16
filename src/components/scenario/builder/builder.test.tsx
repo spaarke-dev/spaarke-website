@@ -74,10 +74,10 @@ test("six stages, the investment economics stage out of the journey", () => {
 });
 
 test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 14);
+  assert.equal(LEVERS.length, 15);
   // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
   for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
-  assert.equal(leversOf(4, values(syntheticV5)).length <= 1, true, "no central capacity choice");
+  assert.equal(leversOf(4, values(syntheticV5)).length <= 2, true, "no central capacity choice");
   // At most two levers show on a stage, under either pricing model (engine 05.08 adds the three levers).
   for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 || s === 2 ? 3 : 2), `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
@@ -276,6 +276,18 @@ test("Your Investment Case shows six headline metrics and the Steps 2 to 5 chart
   assert.match(html, /data-member-panel="alternatives"[\s\S]*data-member-panel="service-margin"[\s\S]*data-member-panel="scale-network"/);
   assert.ok(html.indexOf('data-compare=""') < html.indexOf("data-review-actions"), "the comparison comes before the actions");
   assert.match(html, /Why this matters/);
+});
+
+test("Enterprise Scale offers the acquisition pace (engine 05.18) and says what it moved", () => {
+  const v = values(TIERS);
+  assert.ok(leversOf(4, v).some((l) => l.id === "acquisitionPace"));
+  assert.equal(leversOf(4, values({ ...TIERS, launchDriver: 1 } as InvestorV5Inputs)).some((l) => l.id === "acquisitionPace"), false, "not under the funnel driver");
+  const fast = { ...TIERS, acquisitionPace: 30 } as InvestorV5Inputs;
+  const p = runReport(fast).result!.acquisitionPace!;
+  const html = render(4, fast);
+  assert.match(html, /data-pace=""/);
+  assert.match(html, new RegExp(`At \\+30% pace, [a-z]+ by year move from ${p.before.join(", ")} to ${p.after.join(", ")}`));
+  assert.doesNotMatch(render(4, TIERS), /data-pace=""/, "nothing said at pace 0");
 });
 
 test("the reducer navigates six stages, resets a stage's levers and resumes", () => {
