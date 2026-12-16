@@ -85,11 +85,14 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "capital-requirements",
-    version: 2,
+    version: 3,
     title: "Capital Requirements",
     question: "Will the proposed funding be sufficient?",
     description: "Monthly cash, the trough, any shortfall or reserve breach, when cash turns sustainably positive, and what moves the requirement most.",
-    // The investor story (2026-12-16): the capital needed against the seed leads.
+    // Owner brief "06 Capital Efficiency & Productivity" (2026-12-16): four sections in order. The funding bridge
+    // (capital.funding-summary), the path to sustained positive cash flow (capital.monthly-cash), capital productivity
+    // (no exhibit of its own: Year 5 CRR, ARR and EBITDA over the funding received) and the sensitivities (capital.tornado).
+    // Capitalization alternatives are deferred until distinct feasible plans exist; the schedules stay on Data.
     exhibits: ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"],
     evidence: ["funding", "sensitivity"],
     methodology: "Cash follows the scenario's funding events; no deficit is covered by financing that is not in the scenario.",

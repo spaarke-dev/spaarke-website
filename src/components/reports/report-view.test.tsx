@@ -13,6 +13,7 @@ import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
 import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
+import { millions } from "@/components/scenario/format";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -43,6 +44,26 @@ function memberValueShown(r: ReturnType<typeof calculate>): string[] {
   ];
 }
 
+/** The figures the Capital Requirements report shows: the first exhibit's conclusion, then each section's cards. */
+function capitalShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const f = r.network.funding;
+  const m = (k: number) => millions(Math.round(k / 100) * 100);
+  return [
+    exhibitById("capital.funding-summary")!.conclusion(r),
+    m(f.fundingToSustainability!),
+    m(f.capitalSelected!),
+    m(f.autoRaise60),
+    text("capital.monthly-cash", "trough"),
+    text("capital.monthly-cash", "cash60"),
+    f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`,
+    text("revenue.recurring", "crr5"),
+    text("revenue.recurring", "arr5"),
+    text("finance.five-year-summary", "ebitda5"),
+    m(r.tornado.combined.fundingNeed60),
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -55,6 +76,9 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   // R1 is the four-question Member Value report (owner brief, 2026-12-16): its cards' figures and the header's
   // conclusion line; each exhibit's own conclusion and rows are on the Data tab.
   if (reportId === "member-value") return memberValueShown(r);
+  // R5 is the four-section Capital Requirements report (owner brief "06 Capital Efficiency", 2026-12-16): its cards'
+  // figures and the header's conclusion line; each exhibit's own rows are on the Data tab.
+  if (reportId === "capital-requirements") return capitalShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -95,10 +119,17 @@ for (const id of REPORTS) {
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
-      if (id === "member-value") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
+      if (id === "member-value" || id === "capital-requirements") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
       else assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
     }
     if (id === "member-value") for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
+    if (id === "capital-requirements") {
+      for (const t of capitalShown(r)) assert.ok(html.includes(esc(t)), t);
+      // Four sections in the brief's order; all eight sensitivity cases by name; no controls on Analysis.
+      assert.deepEqual([...html.matchAll(/>Report (0[1-4])</g)].map((x) => x[1]), ["01", "02", "03", "04"]);
+      assert.equal((html.match(/data-sensitivities=""[\s\S]*?<\/ul>/)?.[0].match(/<li /g) ?? []).length, r.tornado.ranked.length, "every case");
+      assert.doesNotMatch(html.split('data-evidence=')[0], /<input|<select/, "no controls in the sections");
+    }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
     for (const text of expected(id, syntheticV5)) assert.ok(html.includes(esc(text)), `${id} shows ${text}`);
