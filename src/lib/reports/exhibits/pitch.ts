@@ -511,6 +511,76 @@ export const memberValueWaterfall: ExhibitDef<R> = {
   status: "approved",
 };
 
+/** Net operating savings as a share of comparable spend: savings less the premium, percent (derived). */
+const netPercent: MetricDef<R> = {
+  metricId: "netPercent",
+  label: "Net operating savings, share of comparable spend (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => (lev(r) ? lev(r)!.operatingSavingsPercent - lev(r)!.capabilityPremiumPercent : null),
+  format: pct,
+  analysis: true,
+};
+
+/** The waterfall's steps, version 2 (owner review, 2026-12-16): net savings before the unquantified value. */
+export const WATERFALL_STEPS_V2 = ["Operating savings", "Capability investment", "Net operating savings", "Economic value realization"];
+
+/** The lead under 05's headline (owner wording, 2026-12-16); no figures. */
+export const MEMBER_LEAD =
+  "Spaarke enables firms to acquire the technology, AI and operating capabilities they need to compete without independently funding and building those capabilities. Operating efficiencies can help finance this transformation, while enhanced capabilities create opportunities for improving practice profitability, competitiveness and growth.";
+
+/** "In this scenario" for 05, version 2 (owner wording, 2026-12-16). */
+function waterfallConclusionV2(r: R): string {
+  const s = savingsPer1M.read(r);
+  const p = premiumPer1M.read(r);
+  const n = netSavingsPer1M.read(r);
+  if (s === null || p === null || n === null) return "The member waterfall needs the three-lever pricing model (operating savings and the Value Capture Premium).";
+  const v = valuePer1M.read(r);
+  const after = WATERFALL_BUDGET - n;
+  const spend =
+    n > 0
+      ? `while reducing annual expenditure to ${money(after)}`
+      : n < 0
+        ? `while annual expenditure rises to ${money(after)}`
+        : `while holding annual expenditure at ${money(after)}`;
+  const value =
+    v === null
+      ? "Additional economic benefits from the enhanced capabilities are not included in this calculation."
+      : `The enhanced capabilities add a further ${money(v)} of practice contribution.`;
+  return `For every $1M of comparable annual operating expenditure, the member realizes ${money(s)} in existing-scope savings and invests ${money(p)} in enhanced capabilities through the Value Capture Premium. The member gains these capabilities ${spend}. ${value}`;
+}
+
+/** Version 2 (owner review, 2026-12-16): net savings as a share, the steps reordered, and the owner's wording. */
+export const memberValueWaterfallV2: ExhibitDef<R> = {
+  ...memberValueWaterfall,
+  version: 2,
+  conclusion: waterfallConclusionV2,
+  metrics: [...memberValueWaterfall.metrics, netPercent],
+  periods: WATERFALL_STEPS_V2,
+  series: [
+    {
+      seriesId: "step",
+      label: "Annual impact per $1M of comparable spend",
+      unit: "usd-k",
+      kind: "bar",
+      values: (r) => {
+        const p = premiumPer1M.read(r);
+        return [savingsPer1M.read(r), p === null ? null : -p, netSavingsPer1M.read(r), valuePer1M.read(r)];
+      },
+    },
+  ],
+  table: {
+    columns: ["Per $1M of comparable spend"],
+    rows: (r) => [
+      { label: "Operating savings", cells: [savingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Capability investment (Value Capture Premium)", cells: [premiumPer1M.read(r) === null ? null : -premiumPer1M.read(r)!], unit: "usd-k" },
+      { label: "Net operating savings", cells: [netSavingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Economic value realization", cells: [valuePer1M.read(r) ?? NOT_IN_PLAN], unit: valuePer1M.read(r) === null ? "text" : "usd-k" },
+      { label: "Total member financial benefit", cells: [totalPer1M.read(r) ?? NOT_IN_PLAN], unit: totalPer1M.read(r) === null ? "text" : "usd-k" },
+    ],
+  },
+};
+
 // ------------------------------------------ 06 the economics of growth
 
 /** Demand growth steps shown, percent. */
@@ -623,4 +693,4 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfall, memberScaleEconomicsV2] as const;
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfallV2, memberScaleEconomicsV2] as const;

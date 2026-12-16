@@ -19,7 +19,8 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
 import {
   memberScaleEconomicsV2 as memberScaleEconomics,
-  memberValueWaterfall,
+  memberValueWaterfallV2 as memberValueWaterfall,
+  MEMBER_LEAD,
   msoMemberPaybackV2 as msoMemberPayback,
   NOT_IN_PLAN,
   PAYBACK_LEAD,
@@ -547,50 +548,74 @@ function Operating({ result, level, nav, headline, description }: { result: R; l
 
 // -------------------------------------------- 05 Member value
 
-/** The member value waterfall per $1M of comparable spend: savings, the premium reinvested, the value realized and the total. Geometry only. */
+/**
+ * The member value waterfall per $1M of comparable spend (owner mock, 2026-12-16): savings, the capability
+ * investment (the premium), the net operating savings, then the economic value, a dashed box until it is entered.
+ */
 function Waterfall({ result }: { result: R }) {
   const s = valueOf(memberValueWaterfall, "savings", result);
   const p = valueOf(memberValueWaterfall, "premium", result);
   const n = valueOf(memberValueWaterfall, "netSavings", result);
   const v = valueOf(memberValueWaterfall, "valueRealization", result);
   if (s === null || p === null || n === null) return <p className="text-fg-mid text-[13px]">{memberValueWaterfall.conclusion(result)}</p>;
-  const total = v === null ? n : n + v;
-  const top = Math.max(s, total, n + (v ?? 0), 1);
+  const top = Math.max(s, n + (v ?? 0), 1);
   const W = 620;
   const H = 250;
-  const base = 200;
-  const y = (k: number) => base - (k / top) * 170;
-  const bw = 96;
-  const xs = [30, 185, 340, 495];
-  const fmt = (k: number) => `${k < 0 ? "-" : "+"}${moneyK(Math.abs(k))}`;
-  const bars: { x: number; from: number; to: number; color: string; label: string; dashed?: boolean }[] = [
-    { x: xs[0], from: 0, to: s, color: SUMMARY_COLORS.green, label: fmt(s) },
-    { x: xs[1], from: s, to: n, color: SUMMARY_COLORS.teal, label: fmt(-p) },
-    v === null ? { x: xs[2], from: n, to: n + Math.max(top * 0.25, 1), color: "none", label: NOT_IN_PLAN, dashed: true } : { x: xs[2], from: n, to: n + v, color: SUMMARY_COLORS.blue, label: fmt(v) },
-    { x: xs[3], from: 0, to: total, color: SUMMARY_COLORS.blueDark, label: moneyK(total) },
+  const base = 225;
+  const y = (k: number) => base - (k / top) * 175;
+  const bw = 110;
+  const xs = [20, 175, 330, 485];
+  const sign = (k: number) => `${k < 0 ? "\u2212" : "+"}${moneyK(Math.abs(k))}`;
+  type Bar = { from: number; to: number; color: string; label: string; inside?: boolean; dashed?: boolean };
+  const bars: Bar[] = [
+    { from: 0, to: s, color: SUMMARY_COLORS.green, label: sign(s) },
+    { from: s, to: n, color: SUMMARY_COLORS.blue, label: sign(-p), inside: true },
+    { from: 0, to: n, color: SUMMARY_COLORS.teal, label: moneyK(n) },
+    v === null ? { from: n, to: Math.max(s, n + top * 0.3), color: "none", label: "", dashed: true } : { from: n, to: n + v, color: SUMMARY_COLORS.blueDark, label: sign(v) },
   ];
-  const names = ["Operating savings", "Expanded capabilities", "Economic value realization", v === null ? "Net savings" : "Total member financial benefit"];
-  const notes = ["Lower cost of existing scope", "Reinvested in AI, platform and expertise (the premium)", "Additional practice contribution", v === null ? "Before economic value realization" : "Net savings plus practice contribution"];
-  const summary = `Per $1M of comparable spend: operating savings ${moneyK(s)}, expanded capabilities ${moneyK(-p)}, net savings ${moneyK(n)}, economic value realization ${v === null ? "not yet in the plan" : moneyK(v)}${v === null ? "" : `, total ${moneyK(total)}`}.`;
+  const names: [string, string][] = [
+    ["Operating", "savings"],
+    ["Capability", "investment"],
+    ["Net operating", "savings"],
+    ["Economic value", "realization"],
+  ];
+  const summary = `Per $1M of comparable spend: operating savings ${moneyK(s)}, capability investment ${moneyK(-p)}, net operating savings ${moneyK(n)}, economic value realization ${v === null ? "not quantified" : moneyK(v)}.`;
   return (
     <figure className="m-0" data-chart="Member value waterfall">
-      <figcaption className="text-fg text-[13px] leading-snug font-semibold">Annual member value per $1M of today&rsquo;s operating spend</figcaption>
-      <svg viewBox={`0 0 ${W} ${H + 40}`} className="mt-1 block h-auto w-full" role="img" aria-label={summary}>
-        <line x1={20} x2={W - 10} y1={base} y2={base} stroke="#c9ced6" />
+      <figcaption>
+        <span className="text-fg block text-[13px] leading-snug font-semibold">The economics of member value</span>
+        <span className="text-fg-mid block text-[11px]">Annual impact per $1M of comparable operating expenditure</span>
+      </figcaption>
+      <svg viewBox={`0 0 ${W} ${H + 95}`} className="mt-1 block h-auto w-full" role="img" aria-label={summary}>
+        <line x1={10} x2={W - 10} y1={base} y2={base} stroke="#c9ced6" />
         {bars.map((b, i) => {
           const y1 = y(Math.max(b.from, b.to));
           const h = Math.max(1, Math.abs(y(b.from) - y(b.to)));
+          const x = xs[i];
           return (
             <g key={i}>
-              {i < 3 && <line x1={b.x + bw} x2={xs[i + 1]} y1={y(b.to)} y2={y(b.to)} stroke="#8a9099" strokeDasharray="4 3" />}
-              <rect x={b.x} y={y1} width={bw} height={h} rx={3} fill={b.color} stroke={b.dashed ? "#8a9099" : "none"} strokeDasharray={b.dashed ? "5 4" : undefined} />
-              <text x={b.x + bw / 2} y={b.dashed ? y1 + h / 2 + 4 : y1 + h / 2 + 5} textAnchor="middle" fontSize={b.dashed ? 11 : 15} fontWeight={600} fill={b.dashed ? "#5b6270" : "#fff"}>
-                {b.label}
+              {i === 0 && <line x1={x + bw} x2={xs[1]} y1={y(s)} y2={y(s)} stroke="#8a9099" strokeDasharray="4 3" />}
+              {i === 1 && <line x1={x + bw} x2={xs[2]} y1={y(n)} y2={y(n)} stroke="#8a9099" strokeDasharray="4 3" />}
+              <rect x={x} y={y1} width={bw} height={h} rx={4} fill={b.color} stroke={b.dashed ? "#8a9099" : "none"} strokeDasharray={b.dashed ? "5 4" : undefined} />
+              {b.dashed ? (
+                <text x={x + bw / 2} y={y1 + h / 2} textAnchor="middle" fontSize={19} fill="currentColor">
+                  <tspan x={x + bw / 2} fontWeight={600}>Additional</tspan>
+                  <tspan x={x + bw / 2} dy={24}>potential</tspan>
+                </text>
+              ) : (
+                <text x={x + bw / 2} y={b.inside ? y1 + h / 2 + 8 : y1 - 10} textAnchor="middle" fontSize={24} fontWeight={700} fill={b.inside ? "#fff" : "currentColor"}>
+                  {b.label}
+                </text>
+              )}
+              <text x={x + bw / 2} y={base + 30} textAnchor="middle" fontSize={20} fill="currentColor">
+                <tspan x={x + bw / 2} fontWeight={600}>{names[i][0]}</tspan>
+                <tspan x={x + bw / 2} dy={24}>{names[i][1]}</tspan>
+                {i === 3 && v === null && (
+                  <tspan x={x + bw / 2} dy={28} fontSize={17} className="fill-fg-mid">
+                    Not quantified
+                  </tspan>
+                )}
               </text>
-              <foreignObject x={b.x - 22} y={base + 6} width={bw + 44} height={74}>
-                <p className="text-fg m-0 text-center text-[12px] leading-tight font-semibold">{names[i]}</p>
-                <p className="text-fg-mid m-0 mt-0.5 text-center text-[10px] leading-tight">{notes[i]}</p>
-              </foreignObject>
             </g>
           );
         })}
@@ -600,24 +625,27 @@ function Waterfall({ result }: { result: R }) {
 }
 
 function MemberValue({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const premium = textOf(memberValueWaterfall, "premiumPercent", result);
+  const net = valueOf(memberValueWaterfall, "netPercent", result);
+  const netK = valueOf(memberValueWaterfall, "netSavings", result);
   return (
     <Card exhibitId={memberValueWaterfall.exhibitId} eyebrow="05 / Member value" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[memberValueWaterfall.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-member-lead="">
+        {MEMBER_LEAD}
+      </p>
       <Figures columns="grid-cols-3">
-        <Figure id="savingsPercent" label="Operating savings" value={textOf(memberValueWaterfall, "savingsPercent", result)} note="of today's spend" />
-        <Figure id="premiumPercent" label="Value Capture Premium" value={premium} note="of today's spend, for new capabilities" />
-        <Figure id="netSavings" label="Net savings" value={textOf(memberValueWaterfall, "netSavings", result)} note="per $1M of today's spend" />
+        <Figure id="savingsPercent" label="Operating savings" value={textOf(memberValueWaterfall, "savingsPercent", result)} tone={marginTone(valueOf(memberValueWaterfall, "savingsPercent", result))} note="Lower cost of existing operations" />
+        <Figure id="premiumPercent" label="Capability investment" value={textOf(memberValueWaterfall, "premiumPercent", result)} note="Value Capture Premium" />
+        <Figure
+          id="netPercent"
+          label="Net operating savings"
+          value={textOf(memberValueWaterfall, "netPercent", result)}
+          tone={marginTone(net)}
+          note={netK === null ? undefined : `${textOf(memberValueWaterfall, "netSavings", result)} per $1M of current spend`}
+        />
       </Figures>
       <Waterfall result={result} />
-      <div className={`${panel} px-3 py-2.5 text-[13px] leading-relaxed`} data-vcp-definition="">
-        <p className="text-fg m-0">
-          <span className="font-semibold">The Value Capture Premium</span> is the part of the member&rsquo;s fee that pays for capabilities it does not have today: AI, the Spaarke platform and legal engineering expertise. It is set as a share of the member&rsquo;s comparable spend and paid out of the operating savings, so the member still pays less than today.
-        </p>
-        <p className="text-fg-mid m-0 mt-1">
-          <span className="text-fg font-semibold">Why it sets the model apart:</span> the member gains those capabilities with no upfront technology investment, and Spaarke is paid for the value of better delivery rather than for hours of effort.
-        </p>
-      </div>
-      <p className="text-fg-mid text-[12px]">Analysis of the member&rsquo;s economics, not Spaarke revenue. The premium is an investment the member makes, not a benefit added to the total.</p>
+      {/* The Value Capture Premium box is gone (owner review, 2026-12-16); Why this matters defines it. */}
+      <p className="text-fg-mid text-[12px]">Analysis of the member&rsquo;s economics, not Spaarke revenue.</p>
     </Card>
   );
 }

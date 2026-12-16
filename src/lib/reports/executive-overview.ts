@@ -29,7 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
-import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -318,7 +318,7 @@ function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | 
     g5 === null ? "The network earns no Year 5 revenue to show a margin on." : g1 !== null && g5 > g1 ? "Scaling through technology, not headcount." : "Delivery cost keeps pace with revenue; the margin does not widen.";
   const net = read(memberValueWaterfall, "netSavings", r);
   const value =
-    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to value creation." : "The member pays more than today before the value of new capabilities.";
+    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to strategic value creation." : "The member pays more than today before the value of new capabilities.";
   const a100 = read(memberScaleEconomics, "advantage100", r);
   const growth =
     a100 === null

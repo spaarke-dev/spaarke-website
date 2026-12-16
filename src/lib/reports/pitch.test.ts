@@ -18,6 +18,7 @@ import {
   memberScaleEconomics,
   memberScaleEconomicsV2,
   memberValueWaterfall,
+  memberValueWaterfallV2,
   msoMemberPayback,
   msoMemberPaybackV2,
   NOT_IN_PLAN,
@@ -73,7 +74,7 @@ test("registered (06 at version 2), approved, listed in their reports, with real
     // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
     // revenue.recurring version 2 (2026-12-16): the CRR growth rate and the owner's wording.
     // mso.member-payback version 2 (2026-12-16): recovery in months and CRR / TMI.
-    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 || e === scaleRevenueDeliveryV2 ? 2 : 1);
+    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 || e === scaleRevenueDeliveryV2 || e === memberValueWaterfallV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -307,4 +308,25 @@ test("03 version 2: the gross margin change and the owner's wording, from the sc
   }
   assert.equal(metric(scaleRevenueDeliveryV2, "grossMarginGain").format(15.4), "+15.4 pts expansion");
   assert.equal(metric(scaleRevenueDeliveryV2, "grossMarginGain").format(-2), "\u22122.0 pts change");
+});
+
+test("05 version 2: the owner's wording, net savings as a share, and the steps in the owner's order", () => {
+  assert.equal(exhibitById("member.value-waterfall"), memberValueWaterfallV2);
+  assert.equal(exhibitById("member.value-waterfall", 1), memberValueWaterfall);
+  assert.deepEqual(memberValueWaterfallV2.periods, ["Operating savings", "Capability investment", "Net operating savings", "Economic value realization"]);
+  assert.match(memberValueWaterfallV2.conclusion(plain), /needs the three-lever pricing model/);
+  const s = read(memberValueWaterfallV2, "savings", levers)!;
+  const p = read(memberValueWaterfallV2, "premium", levers)!;
+  const n = s - p;
+  const c = memberValueWaterfallV2.conclusion(levers);
+  assert.match(c, /^For every \$1M of comparable annual operating expenditure, the member realizes \$\d+K in existing-scope savings and invests \$\d+K in enhanced capabilities through the Value Capture Premium\. /);
+  if (n > 0) assert.match(c, /The member gains these capabilities while reducing annual expenditure to \$\d+K\./);
+  assert.ok(c.endsWith("Additional economic benefits from the enhanced capabilities are not included in this calculation."), c);
+  assert.deepEqual(memberValueWaterfallV2.series[0].values(levers), [s, -p, n, null]);
+  // Entered value: stated, and the fourth bar carries it.
+  assert.match(memberValueWaterfallV2.conclusion(entered), /The enhanced capabilities add a further \$\d+K of practice contribution\.$/);
+  // A premium above the savings: spend rises, said plainly.
+  const L = levers.levers!;
+  const dear = { ...levers, levers: { ...L, capabilityPremium: L.operatingSavings * 2 } } as R;
+  assert.match(memberValueWaterfallV2.conclusion(dear), /while annual expenditure rises to \$/);
 });

@@ -52,7 +52,12 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   member: {
     exhibitId: "member.value-waterfall",
-    text: "Members save on what they spend today to run their existing operations, from the first year. They gain AI, platform and legal engineering capabilities without investing in technology upfront: the Value Capture Premium pays for those capabilities out of part of the savings. Over the long term, the same capabilities let a firm raise its margins and grow its practice, so the relationship creates value well beyond the savings.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "The fundamental member value proposition is not simply to operate at a lower cost, but to operate with capabilities that would otherwise require significant investment, expertise and organizational change.",
+      "Through the Managed Legal Operations model, operating efficiencies create the opportunity to reduce existing expenditure while funding enhanced capabilities through the Value Capture Premium. The member gains access to enterprise technology, AI and legal engineering without having to build and maintain that infrastructure independently.",
+      "The greater strategic opportunity is the Capability Dividend: the ability to improve productivity, expand operating capacity, enhance client services and strengthen practice profitability. As these capabilities advance, the economic value realized by the member can extend well beyond the initial cost savings.",
+    ].join("\n\n"),
   },
   unitEconomics: {
     exhibitId: "mso.member-payback",

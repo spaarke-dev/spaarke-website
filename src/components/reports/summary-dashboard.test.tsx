@@ -7,7 +7,7 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, LEVERAGE_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { LOWER_FROM_DAY_ONE, MEMBER_LEAD, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, LEVERAGE_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
@@ -173,12 +173,11 @@ test("every chart has an expand button with an accessible name; the waterfall is
   }
   assert.doesNotMatch(render({ print: true }), /Expand chart|data-chart-expand/);
 });
-test("print: static, no links, no buttons, no collapsed sections; the VCP definition and the headline table print", () => {
+test("print: static, no links, no buttons, no collapsed sections; the headline table prints", () => {
   const html = renderFor(levers, { print: true });
   for (const tag of ["<a ", "<button", "<details", "<summary"]) assert.ok(!html.includes(tag), tag);
   assert.ok(!html.includes(">View data<") && !html.includes(">Assumptions<"));
   assert.doesNotMatch(html, /data-more-capital|More capital measures|Initial 24-month capital requirement/);
-  assert.match(block(html, "member.value-waterfall"), /data-vcp-definition=""/);
   assert.ok(html.includes("Source: Enterprise Scale"));
   // The descriptions print open, and the headline table prints inline at the end.
   const d = exhibitDescriptions(levers, "investor");
@@ -343,22 +342,24 @@ test("SvgPlot keeps its old output without references or markers, and draws them
   assert.ok(y >= 10, `reference at y=${y} inside the plot`);
 });
 
-test("05: the waterfall per $1M of spend, the premium defined, value realization not yet in the plan until entered", () => {
+test("05: the waterfall per $1M of spend in the owner's order, value realization a dashed box until entered", () => {
   // Without the three-lever model the card states what it needs, never a figure.
   assert.match(block(render(), "member.value-waterfall"), new RegExp(esc(memberValueWaterfall.conclusion(r)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   const read = (id: string, x: typeof r) => memberValueWaterfall.metrics.find((m) => m.metricId === id)!.read(x);
   const b = block(renderFor(levers), "member.value-waterfall");
-  assert.match(b, /data-vcp-definition=""/);
-  assert.match(b, /The Value Capture Premium<\/span> is the part of the member/);
+  // Owner review (2026-12-16): the premium box is gone; the lead and the three cards in the owner's words.
+  assert.doesNotMatch(b, /data-vcp-definition/);
+  assert.ok(b.includes(esc(MEMBER_LEAD)));
+  for (const t of ["Lower cost of existing operations", "Capability investment", "Net operating savings", "per $1M of current spend", "The economics of member value", "Additional", "Not quantified"]) assert.ok(b.includes(t), t);
+  assert.ok(Math.abs(read("netPercent", levers)! - (read("savingsPercent", levers)! - read("premiumPercent", levers)!)) < 1e-9);
   assert.ok(read("premium", levers)! > 0, "the premium is positive, never the net fee change");
   assert.equal(read("valueRealization", levers), null);
-  assert.ok(b.includes(NOT_IN_PLAN));
-  assert.match(b, /<svg[^>]*role="img"[^>]*aria-label="Per \$1M of comparable spend: [^"]*economic value realization not yet in the plan\."/);
+  assert.match(b, /<svg[^>]*role="img"[^>]*aria-label="Per \$1M of comparable spend: [^"]*economic value realization not quantified\."/);
   // Entered: the third bar and the total.
   const e = block(renderFor(entered), "member.value-waterfall");
   assert.ok(read("valueRealization", entered) !== null);
-  assert.ok(!e.includes(NOT_IN_PLAN));
-  assert.ok(e.includes("Total member financial benefit"));
+  assert.ok(!e.includes("Not quantified"));
+  assert.match(e, /aria-label="Per \$1M of comparable spend: [^"]*economic value realization \$/);
 });
 
 test("06: a labeled panel until the variable shares are entered, then the two cost lines", () => {
