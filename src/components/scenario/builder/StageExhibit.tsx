@@ -1005,6 +1005,9 @@ export function ScaleCharts({ result }: { result: R }) {
   const times = (x: number | null | undefined) => (x === null || x === undefined ? "N/A" : x >= 10 ? `${Math.round(x)}×` : `${Number(x.toFixed(1))}×`);
   const share = revenue[4] > 0 ? Math.round((central[4] / revenue[4]) * 100) : null;
   const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
+  // Engine 05.18: the acquisition pace, when it moved anything. Onboarding capacity is the flag; the funnel check is the funnel's own.
+  const pace = result.acquisitionPace && result.acquisitionPace.pace !== 0 && result.acquisitionPace.appliedTo ? result.acquisitionPace : null;
+  const what = pace?.appliedTo === "launches" ? "Launches" : "Signings";
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Panel
@@ -1038,6 +1041,19 @@ export function ScaleCharts({ result }: { result: R }) {
           </div>
         </Panel>
       )}
+      {pace && (
+        <p className="text-fg text-[14px] leading-snug lg:col-span-2" data-pace="">
+          At {pace.pace > 0 ? "+" : ""}
+          {pace.pace}% pace, {what.toLowerCase()} by year move from {pace.before.join(", ")} to {pace.after.join(", ")}
+          {pace.dropped > 0 ? `; ${pace.dropped} move past Year 5 and out of the plan.` : ", with the five-year total kept."}
+          {pace.overOnboardingCapacity.length > 0 && (
+            <span className="font-medium text-[#8b2525]" data-pace-infeasible="">
+              {" "}
+              Not feasible at this pace: {what.toLowerCase()} exceed onboarding capacity in Year{pace.overOnboardingCapacity.length > 1 ? "s" : ""} {pace.overOnboardingCapacity.join(", ")}.
+            </span>
+          )}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-1 lg:col-span-2">
         <p className="text-fg-mid text-[13px] leading-snug">
           Delivery cost sits in each Firm-MSO and grows with its workload; Spaarke&apos;s central team supports the whole network. Year 1 = 1× is the first year with both revenue and central cost.
@@ -1045,6 +1061,7 @@ export function ScaleCharts({ result }: { result: R }) {
         <YearTable
           caption="Operating network, revenue and central cost by year"
           rows={[
+            ...(pace ? [{ label: `${what} in the year, before the pace`, values: pace.before.map(String) }] : []),
             ...(result.metrics?.years ? [{ label: "Firms signed in the year", values: result.metrics.years.map((y) => String(y.signed ?? 0)) }] : []),
             { label: "Firm-MSOs launched", values: annual.map((y) => String(y.launches)) },
             { label: "Exits", values: annual.map((y) => String(y.exits)) },
