@@ -229,6 +229,12 @@ const PHRASES: [RegExp, InvestorV5Key[]][] = [
   [/no Year 5 revenue target is entered/, ["revenueTarget5", "launchDriver"]],
   [/the plan needs at least one launch/, [...LAUNCHES, "launchDriver"]],
   [/revenue target is out of reach/, ["revenueTarget5", ...LAUNCHES]],
+  // Engine 05.19: capital expenditure needs a depreciation life, so that message points at the life, not the capex.
+  [/depreciation life must be/, ["depreciationLife"]],
+  [/income tax rate must be/, ["taxRate"]],
+  [/^Days payable outstanding must be/, ["payablesDays"]],
+  [/^Bad debt must be/, ["badDebtRate"]],
+  [/onboarding limit must be/, ["onboardingLimit"]],
 ];
 
 /** Messages of the form "<key> must ...", "Invalid input: <key>" and the like. */

@@ -229,6 +229,8 @@ function keyAssumptions(inputs: InvestorV5Inputs, start: InvestorV5Inputs, run: 
       continue;
     }
     if (!l.applies(v)) continue;
+    // A detailed 05.19 setting is listed only when it is in use.
+    if (l.group && l.read(v, s) === 0) continue;
     out.push({ id: l.id, name: l.label, text: leverText(l, l.read(v, s)), stage: l.stage });
   }
   return out;

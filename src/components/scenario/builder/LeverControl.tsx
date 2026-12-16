@@ -51,11 +51,12 @@ function DefaultReset({ lever, start, changed, onReset }: { lever: Lever; start:
   );
 }
 
-const UNIT: Record<Lever["control"], string> = { percent: "%", points: "points", currency: "K (thousands)", months: "months", count: "Firm-MSOs", choice: "" };
+const UNIT: Record<Lever["control"], string> = { percent: "%", points: "points", currency: "K (thousands)", months: "months", count: "Firm-MSOs", choice: "", days: "days", years: "years" };
 
 /** A lever value in words, for the starting case line and the review. */
 export function leverText(lever: Lever, value: number): string {
   if (!Number.isFinite(value)) return "Not set";
+  if (value === 0 && lever.zeroText) return lever.zeroText;
   switch (lever.control) {
     case "choice":
       return lever.choices?.find((c) => c.value === value)?.label ?? String(value);
@@ -69,6 +70,10 @@ export function leverText(lever: Lever, value: number): string {
       return `${value} month${value === 1 ? "" : "s"}`;
     case "count":
       return `${value} Firm-MSOs`;
+    case "days":
+      return `${value} day${value === 1 ? "" : "s"}`;
+    case "years":
+      return `${value} year${value === 1 ? "" : "s"}`;
   }
 }
 
@@ -149,7 +154,7 @@ export function LeverControl({
           id={inputId}
           type="number"
           inputMode="decimal"
-          step={lever.control === "currency" ? 50 : lever.control === "months" || lever.control === "count" ? 1 : 0.5}
+          step={lever.control === "currency" ? 50 : lever.control === "months" || lever.control === "count" || lever.control === "days" || lever.control === "years" ? 1 : 0.5}
           min={limits.min}
           max={limits.max}
           value={Number.isFinite(value) ? value : ""}

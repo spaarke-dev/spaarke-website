@@ -13,7 +13,7 @@ import type { InvestorKey } from "@/lib/scenario/investor";
  * (InvestorDilution) that the host adds through `extraViews`.
  */
 
-export type Unit = "$K" | "$" | "%" | "min" | "months" | "";
+export type Unit = "$K" | "$" | "%" | "min" | "months" | "days" | "years" | "";
 export type Field = FieldSpec & { key: InvestorKey; unit: Unit };
 
 const f = (key: InvestorKey, label: string, min: number, max: number, step = 1, unit: Unit = ""): Field => ({
