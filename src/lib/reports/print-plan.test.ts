@@ -17,14 +17,15 @@ import {
 import { printSelections } from "./print-selections";
 import { DATA_TABLES, dataTablesFor } from "./data-tables";
 import { STAFF_DATA_TABLES } from "./data-tables/staff";
-import { DASHBOARD_EXHIBITS, KEY_TABLES, printTablePins, tableBlocks, type PrintTableEntry } from "./print-plan";
+import { CHAPTER_REPORTS, DASHBOARD_EXHIBITS, KEY_TABLES, printReportPins, printTablePins, tableBlocks, type PrintReportEntry, type PrintTableEntry } from "./print-plan";
 
 const exhibits = (entries: PrintEntry[]) => entries.filter((e): e is PrintExhibitEntry => e.kind === "exhibit");
 const ids = (entries: PrintEntry[], section?: string) => exhibits(entries).filter((e) => !section || e.section === section).map((e) => e.exhibitId);
 const tables = (entries: PrintEntry[], section?: string) =>
   entries.filter((e): e is PrintTableEntry => e.kind === "table" && (!section || e.section === section)).map((e) => e.tableId);
+const chapters = (entries: PrintEntry[]) => entries.filter((e): e is PrintReportEntry => e.kind === "report").map((e) => e.reportId);
 
-/** The report pages after the dashboard (which carries the headline table). */
+/** A print stored before chapters (legacy): the report pages after the dashboard (which carries the headline table). */
 const STANDARD = [
   "member.fee-bridge",
   "member.value-capture",
@@ -39,47 +40,49 @@ const STANDARD = [
 
 const KEY = ["member.cost-comparison", "mso.revenue-cost", "scale.annual-activation", "finance.annual-pl", "capital.funding-summary"];
 
-test("Executive: cover, the executive dashboard, then member value; no chart the dashboard already shows", () => {
+test("Executive: cover, the executive dashboard, then the Member Value report as a chapter", () => {
   const plan = printPlan("executive", "investor");
-  assert.deepEqual(plan.map((e) => e.kind), ["cover", "dashboard", "exhibit"]);
+  assert.deepEqual(plan.map((e) => e.kind), ["cover", "dashboard", "report"]);
   const dash = plan[1];
   assert.ok(dash.kind === "dashboard");
   assert.deepEqual(dash.exhibits.map((p) => p.exhibitId), [...DASHBOARD_EXHIBITS]);
   for (const p of dash.exhibits) assert.equal(exhibitById(p.exhibitId)?.version, p.version);
-  assert.deepEqual(ids(plan), ["member.fee-bridge"]);
-  // The dashboard's headline table and 60-month cash line replace these.
-  assert.ok(!ids(plan).includes("summary.headlines") && !ids(plan).includes("capital.monthly-cash"));
+  assert.deepEqual(chapters(plan), ["member-value"]);
+  const chapter = plan[2] as PrintReportEntry;
+  assert.equal(chapter.version, reportById("member-value")!.version);
+  assert.equal(chapter.heading, reportById("member-value")!.title);
+  assert.deepEqual(ids(plan), []);
   assert.deepEqual(tables(plan), []);
-  assert.ok(exhibits(plan).every((e) => e.variant === "exhibit"));
 });
 
-test("Standard: the dashboard first, then each report's pages with one key table after them", () => {
+test("Standard: the dashboard first, then each report as a chapter with one key table after it", () => {
   const plan = printPlan("standard", "investor");
   assert.equal(plan[0].kind, "cover");
   assert.equal(plan[1].kind, "dashboard");
-  assert.deepEqual(ids(plan), STANDARD);
+  assert.deepEqual(chapters(plan), [...CHAPTER_REPORTS]);
+  // The chapters print the reports' current Analysis, so no exhibit page repeats it.
+  assert.deepEqual(ids(plan), []);
   assert.deepEqual(tables(plan), KEY);
   assert.deepEqual(tables(plan, "main"), KEY);
-  assert.equal(plan.length, 2 + STANDARD.length + KEY.length);
-  // Each key table follows the last page of its own report and is that report's.
+  assert.equal(plan.length, 2 + CHAPTER_REPORTS.length + KEY.length);
+  // Each key table follows its own report's chapter.
   for (const [i, e] of plan.entries()) {
     if (e.kind !== "table") continue;
     assert.equal(KEY_TABLES[e.reportId], e.tableId);
     const before = plan[i - 1];
-    assert.ok(before.kind === "exhibit" && before.reportId === e.reportId, `${e.tableId} after its report`);
+    assert.ok(before.kind === "report" && before.reportId === e.reportId, `${e.tableId} after its report`);
   }
-  assert.ok(exhibits(plan).every((e) => e.variant === "exhibit" && e.section === "main"));
-  // Technology-Led Margin Expansion is labeled a target.
-  const margin = exhibits(plan).find((e) => e.exhibitId === "mso.maturity")!;
-  assert.equal(margin.heading, "Technology-Led Margin Expansion");
-  assert.equal(margin.target, true);
-  assert.deepEqual(exhibits(plan).filter((e) => e.target).map((e) => e.exhibitId), ["mso.maturity"]);
+  for (const r of plan.filter((e): e is PrintReportEntry => e.kind === "report")) {
+    assert.equal(r.version, reportById(r.reportId)!.version);
+    assert.ok(reportById(r.reportId)!.audiences.includes("investor"));
+  }
 });
 
-test("Detailed: Standard, supporting exhibits, schedules, every data table, methodology, assumptions and dependencies", () => {
+test("Detailed: Standard, every data table, methodology, assumptions and dependencies; no exhibit page repeats a chapter", () => {
   const plan = printPlan("detailed", "investor");
   assert.equal(plan[1].kind, "dashboard");
-  assert.deepEqual(ids(plan, "main"), STANDARD);
+  assert.deepEqual(chapters(plan), [...CHAPTER_REPORTS]);
+  assert.deepEqual(ids(plan), []);
   assert.deepEqual(tables(plan, "main"), KEY);
   // Every investor table of every printed report (R0 to R5), each once.
   const all = tables(plan);
@@ -87,10 +90,6 @@ test("Detailed: Standard, supporting exhibits, schedules, every data table, meth
   const expected = ["summary", "member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"].flatMap((r) => dataTablesFor(r, "investor").map((t) => t.tableId));
   assert.deepEqual([...all].sort(), [...expected].sort());
   assert.deepEqual([...all].sort(), DATA_TABLES.map((t) => t.tableId).sort());
-  assert.deepEqual(ids(plan, "supporting"), ["member.alternatives", "mso.released-hours", "scale.launch-feasibility", "finance.revenue-to-cash", "capital.funding-summary"]);
-  const shown = [...ids(plan, "main"), ...ids(plan, "supporting")];
-  assert.deepEqual(ids(plan, "schedules"), shown);
-  assert.ok(exhibits(plan).filter((e) => e.section === "schedules").every((e) => e.variant === "detailed"));
   assert.deepEqual(plan.slice(-3).map((e) => e.kind), ["methodology", "assumptions", "dependencies"]);
   // Every page key is unique (they key the rendered pages).
   assert.equal(new Set(plan.map((e) => e.key)).size, plan.length);
@@ -112,7 +111,7 @@ test("R6: the staff hook prints the staff registry's investment-value exhibits f
   const r6 = investmentExhibits(STAFF_EXHIBITS);
   assert.deepEqual(r6.map((e) => e.exhibitId), [...R6_EXHIBIT_IDS]);
   // Without the staff exhibits, staff and investors print the same pages; the shared registry cannot resolve R6.
-  assert.deepEqual(ids(printPlan("standard", "staff")), STANDARD);
+  assert.deepEqual(printPlan("standard", "staff"), printPlan("standard", "investor"));
   for (const id of R6_EXHIBIT_IDS) assert.equal(exhibitById(id), null);
   for (const mode of PRINT_MODES) {
     // Even when a host passes them, an investor print leaves them out.
@@ -121,8 +120,10 @@ test("R6: the staff hook prints the staff registry's investment-value exhibits f
     assert.ok(!exhibits(investor).some((e) => e.reportId === "investment-value" || e.staffOnly));
   }
   const staff = printPlan("standard", "staff", [], STAFF_EXHIBITS);
-  // After Risk and Sensitivities, marked staff-only, drafts included.
-  assert.deepEqual(ids(staff), [...STANDARD, ...R6_EXHIBIT_IDS]);
+  // After the chapters, marked staff-only, drafts included.
+  assert.deepEqual(chapters(staff), [...CHAPTER_REPORTS]);
+  assert.deepEqual(ids(staff), [...R6_EXHIBIT_IDS]);
+  assert.ok(staff.findIndex((e) => e.kind === "exhibit") > staff.findLastIndex((e) => e.kind === "report"));
   for (const e of exhibits(staff).filter((x) => x.exhibitId.startsWith("investment."))) {
     assert.equal(e.staffOnly, true);
     assert.equal(e.reportId, "investment-value");
@@ -131,7 +132,7 @@ test("R6: the staff hook prints the staff registry's investment-value exhibits f
   // Detailed adds their schedules; Executive stays four pages.
   const detailed = ids(printPlan("detailed", "staff", [], STAFF_EXHIBITS), "schedules");
   for (const id of R6_EXHIBIT_IDS) assert.ok(detailed.includes(id), id);
-  assert.deepEqual(printPlan("executive", "staff", [], STAFF_EXHIBITS).map((e) => e.kind), ["cover", "dashboard", "exhibit"]);
+  assert.deepEqual(printPlan("executive", "staff", [], STAFF_EXHIBITS).map((e) => e.kind), ["cover", "dashboard", "report"]);
 });
 
 test("data tables: investors never print staff tables; staff print the R6 tables the host passes", () => {
@@ -162,14 +163,29 @@ test("a wide table splits into blocks of at most twelve value columns (13 with t
   }
 });
 
-test("a stored print pins its exhibit versions and set, and reprints exactly that", () => {
+test("a stored print pins its exhibit, table and report versions, and reprints exactly that", () => {
   const record = printRecord("standard", "investor", "1");
   assert.equal(record.mode, "standard");
   assert.equal(record.rendererVersion, "1");
-  assert.deepEqual(record.exhibits.map((p) => p.exhibitId), [...DASHBOARD_EXHIBITS, ...STANDARD]);
+  assert.deepEqual(record.exhibits.map((p) => p.exhibitId), [...DASHBOARD_EXHIBITS]);
   assert.deepEqual(record.tables?.map((p) => p.tableId), KEY);
-  assert.deepEqual(printPins(printPlan("standard", "investor", record.exhibits, [], { tablePins: record.tables })), record.exhibits);
-  assert.deepEqual(printTablePins(printPlan("standard", "investor", record.exhibits, [], { tablePins: record.tables })), record.tables);
+  assert.deepEqual(record.reports?.map((p) => p.reportId), [...CHAPTER_REPORTS]);
+  const again = printPlan("standard", "investor", record.exhibits, [], { tablePins: record.tables, reportPins: record.reports });
+  assert.deepEqual(again, printPlan("standard", "investor"));
+  assert.deepEqual(printPins(again), record.exhibits);
+  assert.deepEqual(printTablePins(again), record.tables);
+  assert.deepEqual(printReportPins(again), record.reports);
+  // A report pinned at a version that is not registered prints nothing in its place.
+  const moved = printPlan("standard", "investor", record.exhibits, [], { tablePins: record.tables, reportPins: [{ reportId: "member-value", version: 99 }] });
+  assert.deepEqual(chapters(moved), []);
+  // A print stored before chapters reprints its pinned exhibits, as it printed them.
+  const before = printPlan("standard", "investor", [...DASHBOARD_EXHIBITS, ...STANDARD].map((exhibitId) => ({ exhibitId, version: exhibitById(exhibitId)!.version })), [], { tablePins: record.tables });
+  assert.deepEqual(chapters(before), []);
+  assert.deepEqual(ids(before), STANDARD);
+  assert.deepEqual(tables(before), KEY);
+  assert.deepEqual(printPlan("executive", "investor", [...DASHBOARD_EXHIBITS, "member.fee-bridge"].map((exhibitId) => ({ exhibitId, version: exhibitById(exhibitId)!.version }))).map((e) => e.kind), ["cover", "dashboard", "exhibit"]);
+  const beforeDetailed = printPlan("detailed", "investor", [...DASHBOARD_EXHIBITS, ...STANDARD].map((exhibitId) => ({ exhibitId, version: exhibitById(exhibitId)!.version })));
+  assert.deepEqual(ids(beforeDetailed, "schedules"), STANDARD);
   // A print stored before tables were recorded reprints without any (and without the dashboard it never pinned).
   const old = printPlan("standard", "investor", STANDARD.map((exhibitId) => ({ exhibitId, version: exhibitById(exhibitId)!.version })));
   assert.deepEqual(tables(old), []);
@@ -179,6 +195,10 @@ test("a stored print pins its exhibit versions and set, and reprints exactly tha
   assert.deepEqual(tables(printPlan("standard", "investor", record.exhibits, [], { tablePins: [{ tableId: "finance.annual-pl", version: 99 }] })), []);
   const legacy = { mode: record.mode, exhibits: record.exhibits, rendererVersion: "1" };
   assert.deepEqual(readPrintRecord(legacy), legacy);
+  const beforeChapters = { mode: record.mode, exhibits: record.exhibits, tables: record.tables, rendererVersion: "1" };
+  assert.deepEqual(readPrintRecord(beforeChapters), beforeChapters);
+  assert.equal(readPrintRecord({ ...record, reports: [{ reportId: "member-value", version: "4" }] }), null);
+  assert.equal(readPrintRecord({ ...record, reports: "member-value" }), null);
   assert.equal(readPrintRecord({ ...record, tables: [{ tableId: "x", version: "1" }] }), null);
   assert.equal(readPrintRecord({ ...record, tables: "x" }), null);
   // Read back from storage (JSON) it is the same; anything malformed is refused.
