@@ -291,23 +291,16 @@ export function PropositionSection({
             : "Operating cash flow is not free cash flow; taxes and capex are not modeled in the displayed case."}{" "}
           {s.note ?? "No claim of fully self-funded growth until validated."}
         </p>
-        {(links.summary || links.lab || links.capital) && (
-          <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[16px] sm:text-[17px]">
-            {links.summary && (
-              <a href={links.summary} className={`${LINK_BLUE} font-semibold`}>
-                Explore the investment case
-              </a>
-            )}
-            {links.lab && (
-              <a href={links.lab} className={`${LINK_BLUE} font-semibold`}>
-                Build your own scenario
-              </a>
-            )}
-            {links.capital && (
-              <a href={links.capital} className={`${LINK_BLUE} font-semibold`}>
-                View capital requirements
-              </a>
-            )}
+        {/* One way on (Ralph, 2026-12-16): the Scenario Lab, as a button. */}
+        {links.lab && (
+          <p className="mt-5">
+            <a
+              href={links.lab}
+              data-try-lab=""
+              className="inline-flex min-h-11 items-center rounded-full bg-[#4060DC] px-6 text-[15px] font-medium text-white hover:bg-[#3550c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              Try Scenario Lab
+            </a>
           </p>
         )}
         {o.note && <p className={`${SMALL} mt-4`}>{o.note}</p>}

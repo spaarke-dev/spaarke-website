@@ -1527,9 +1527,37 @@ function FundingPeriod({ result }: { result: R }) {
   ];
   return (
     <figure className="border-line m-0 grid min-w-0 content-start gap-3 rounded-2xl border bg-white p-4" data-member-panel="funding-period">
-      <figcaption className="text-fg text-[16px] font-semibold">
-        Initial funding period <span className="text-fg-mid font-normal">|</span> cash balance
-      </figcaption>
+      {/* The span as a toggle in the title row, and the milestones under the title (Ralph, 2026-12-16). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <figcaption className="text-fg text-[16px] font-semibold">
+          Initial funding period <span className="text-fg-mid font-normal">|</span> cash balance
+        </figcaption>
+        {span < cash.length || full ? (
+          <div role="group" aria-label="Months shown" className="border-line inline-flex rounded-full border p-1" data-cash-span="">
+            {[
+              { on: false, label: "Initial Funding" },
+              { on: true, label: `${cash.length} Months` },
+            ].map((o) => (
+              <button
+                key={o.label}
+                type="button"
+                aria-pressed={full === o.on}
+                onClick={() => setFull(o.on)}
+                className={`rounded-full px-3 py-1 text-[13px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none ${full === o.on ? "bg-fg text-bg" : "text-fg-mid hover:text-fg"}`}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <p className="text-fg text-[14px] font-semibold" data-funding-milestones="">
+        <span className="text-[#b45309]">
+          Lowest {roughMoney(f.troughCash)}, month {f.troughMonth}
+        </span>
+        <span className="text-fg-mid font-normal"> | </span>
+        <span className="text-[#0b6b5d]">{sustained !== null ? `Operating cash flow positive from month ${sustained}` : "Operating cash flow not positive for good within 60 months"}</span>
+      </p>
       <div
         role="img"
         aria-label={`Monthly cash balance, months 1 to ${span}${reserve > 0 ? `, against the ${roughMoney(reserve)} minimum liquidity reserve` : ""}: lowest ${roughMoney(f.troughCash)} in month ${f.troughMonth}; ${sustained !== null ? `operating cash flow positive from month ${sustained}` : "operating cash flow not positive for good within 60 months"}.`}
@@ -1558,24 +1586,6 @@ function FundingPeriod({ result }: { result: R }) {
           </li>
         )}
       </ul>
-      <p className="text-fg text-[14px] font-semibold" data-funding-milestones="">
-        <span className="text-[#b45309]">
-          Lowest {roughMoney(f.troughCash)}, month {f.troughMonth}
-        </span>
-        <span className="text-fg-mid font-normal"> | </span>
-        <span className="text-[#0b6b5d]">{sustained !== null ? `Operating cash flow positive from month ${sustained}` : "Operating cash flow not positive for good within 60 months"}</span>
-      </p>
-      {span < cash.length || full ? (
-        <button
-          type="button"
-          aria-pressed={full}
-          onClick={() => setFull((x) => !x)}
-          className="text-fg-mid justify-self-start text-[13px] underline underline-offset-2 hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
-          data-cash-span=""
-        >
-          {full ? "Show the initial funding period" : `Show all ${cash.length} months`}
-        </button>
-      ) : null}
     </figure>
   );
 }

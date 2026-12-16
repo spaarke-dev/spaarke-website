@@ -1,4 +1,6 @@
 import type { InvestorView } from "@/lib/market/investor-page";
+import { SocialIcon } from "@/components/SocialIcons";
+import type { SocialPlatform } from "@/content/footer";
 import { createTransferCode } from "@/lib/engagement/transfer";
 import { loadGraphFlow } from "@/lib/meet/graph-flow";
 import { investorWindowDays } from "@/lib/meet/config";
@@ -123,7 +125,12 @@ export function ThesisBriefSection({ view, shown, plan = null }: { view: Investo
         {/* No eyebrow (Ralph, 2026-12-11): the page's own heading, Thesis in Brief, names the section. */}
         {brief.heading ? (
           <h2 id="tldr-h" className="text-[24px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[32px]">
-            {brief.heading}
+            {/* Each sentence on its own line (Ralph, 2026-12-16). */}
+            {brief.heading.split(/(?<=[.!?])\s+(?=[A-Z])/).map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))}
           </h2>
         ) : (
           <h2 id="tldr-h" className="sr-only">
@@ -188,6 +195,12 @@ export function ThesisBriefSection({ view, shown, plan = null }: { view: Investo
   );
 }
 
+const FOUNDER_LINKS: { platform: SocialPlatform; href: string; label: string }[] = [
+  { platform: "linkedin", href: "https://linkedin.com/in/ralphschroeder", label: "Ralph on LinkedIn" },
+  { platform: "substack", href: "https://substack.com/@spaarke", label: "Spaarke on Substack" },
+  { platform: "medium", href: "https://medium.com/@ralph.schroeder", label: "Ralph on Medium" },
+];
+
 /** A Word from Ralph: his photo, the bio, career highlights, and the welcome video when there is one. */
 export function FounderSection({ view, shown }: { view: InvestorView; shown: Shown }) {
   const bio = view.material.bio.text.trim();
@@ -207,6 +220,22 @@ export function FounderSection({ view, shown }: { view: InvestorView; shown: Sho
           )}
           <div className={`min-w-0 ${view.photoUrl ? "" : "md:col-span-2"}`}>
             {bio && <Markdown text={bio} />}
+            {/* Where Ralph writes (Ralph, 2026-12-16). */}
+            <ul className="mt-4 flex gap-1" aria-label="Ralph online" data-founder-links="">
+              {FOUNDER_LINKS.map((l) => (
+                <li key={l.platform}>
+                  <a
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={l.label}
+                    className="text-fg-mid hover:text-fg hover:bg-surface inline-flex h-10 w-10 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-[#2f4bc0] focus-visible:outline-none"
+                  >
+                    <SocialIcon platform={l.platform} className="h-5 w-5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
             {highlights.length > 0 && (
               <>
                 <h3 className={`text-[15px] font-semibold ${bio ? "mt-6" : ""}`}>Career highlights</h3>

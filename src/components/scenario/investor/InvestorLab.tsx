@@ -141,6 +141,8 @@ export type InvestorLabProps = EditionProps & {
    * (Ralph's UAT, 2026-12-14). The row is held at the top while the reports scroll.
    */
   rowTitle?: ReactNode;
+  /** The host's About panel (its toggle sits in rowTitle); shown above the Builder too. */
+  aboutPanel?: ReactNode;
   /** The activation disclosure is shown by the host (the report's (i)), not under the models. */
   disclosureElsewhere?: boolean;
   /**
@@ -213,6 +215,7 @@ export function InvestorLab(props: InvestorLabProps) {
   rowEnd,
   rowStart,
   rowTitle,
+  aboutPanel,
   disclosureElsewhere = false,
   beforeViews,
   released,
@@ -257,9 +260,11 @@ export function InvestorLab(props: InvestorLabProps) {
     // The Builder reads these once, when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v5, axes, guided]);
-  // A Builder draft saved for this program (a reload while building) reopens the Builder.
+  // A Builder draft saved for this program reopens the Builder only on a reload while building (the address
+  // still carries ?builder=1). The nav's Scenario Lab always opens the lab itself (Ralph, 2026-12-16).
   useEffect(() => {
-    if (v5 && !readOnly && walkthrough && builderProgram && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
+    const building = new URL(window.location.href).searchParams.get("builder") === "1";
+    if (v5 && !readOnly && walkthrough && builderProgram && building && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
   }, [v5, readOnly, walkthrough, builderProgram]);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
@@ -358,7 +363,7 @@ export function InvestorLab(props: InvestorLabProps) {
           generating={printAnalysis?.busy}
           onClose={endGuide}
           // The investor lab's own "About Scenario Lab" above the walkthrough menu, as on the reports.
-          lead={rowTitle ? <div className="-mt-2 mb-4"><AboutScenarioLab /></div> : undefined}
+          lead={aboutPanel ? <div className="-mt-2 mb-4">{aboutPanel}</div> : rowTitle ? <div className="-mt-2 mb-4"><AboutScenarioLab /></div> : undefined}
         />
       </BuilderPage>
     ) : null;

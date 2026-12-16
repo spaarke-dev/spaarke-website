@@ -210,7 +210,8 @@ function About({ exhibitId, description, detail, links, nav }: { exhibitId: stri
         {links.length > 0 && (
           <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]" data-source-footer="">
             {links.map((l) => (
-              <Go key={targetKey(l.target)} target={l.target} nav={nav} label={`Open the ${l.label} report`}>
+              // "Open the … report" opens the report at its top, where linked reports land (Ralph, 2026-12-16).
+              <Go key={targetKey(l.target)} target={{ report: l.target.report, tab: "analysis" }} nav={nav} label={`Open the ${l.label} report`}>
                 {`Open the ${l.label} report`}
               </Go>
             ))}

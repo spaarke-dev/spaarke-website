@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import type { InvestorReference } from "@/components/scenario/investor/Results";
@@ -27,7 +27,7 @@ import type { LabRelease } from "@/lib/reports/release-identity";
 import type { OptionAxis } from "@/lib/scenario/catalog";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus, type PresetGroup } from "./ScenarioMenus";
-import { AboutScenarioLab } from "./AboutScenarioLab";
+import { AboutButton, AboutPanel } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
 import { ReportView } from "@/components/reports/ReportView";
 import { DataExport } from "@/components/reports/DataExport";
@@ -179,6 +179,8 @@ export function InvestorLabWorkspace({
   // Before the first save the lab opens on the released snapshot when there is one (task 063),
   // otherwise on the set's default case, if it names one (v5: premium).
   const opening = released ? { ...released.inputs } : { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutId = `${useId()}-about`;
   const [value, setValue] = useState<Values>(opening);
   // The scenario bar (v5): the set's options, the selections and an axis change waiting for an answer.
   const axisSet = useMemo<AxisSet | null>(
@@ -546,15 +548,16 @@ export function InvestorLabWorkspace({
     setHeldNote("");
   };
 
-  // The version beside the title; no lead line (Ralph's UAT, 2026-12-13).
+  // "About" beside the title; the engine and model version inside it (Ralph, 2026-12-16).
   const titleBlock = (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h1 id={headingId} className={H1}>
         {title}
       </h1>
-      {versionLabel ? <p className="text-fg-mid text-[13px]">{versionLabel}</p> : null}
+      <AboutButton open={aboutOpen} onToggle={() => setAboutOpen((o) => !o)} controls={aboutId} />
     </div>
   );
+  const aboutPanel = <AboutPanel open={aboutOpen} id={aboutId} version={versionLabel} />;
   // The report's (i) notes: the activation disclosure, as InvestorLab words it.
   const labNotes = [labDisclosure((value as { activationRamp?: number }).activationRamp ?? 1, disclosure)].filter((n): n is string => Boolean(n));
 
@@ -638,7 +641,7 @@ export function InvestorLabWorkspace({
         beforeViews={
           <>
           <div className="-mt-2 mb-4">
-            <AboutScenarioLab />
+            {aboutPanel}
             {firmNotice && (
               <p role="status" data-firm-terms-notice="" className="mt-3 flex items-start gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 text-[15px] text-black/75 print:hidden">
                 <span className="flex-1">Your saved scenario now uses the latest assumptions for firm sizes, revenue, operating spend, pricing and launch costs. Your signings and funding choices are unchanged.</span>
@@ -700,6 +703,7 @@ export function InvestorLabWorkspace({
         // Segment and Method, before Wizard (Ralph's UAT, 2026-12-13).
         rowStart={undefined}
         rowTitle={titleBlock}
+        aboutPanel={aboutPanel}
         disclosureElsewhere={Boolean(reportRun)}
         menus={
           <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} presetsLabel={axisSet && selection.scenario ? optionLabel("scenario", selection.scenario) : undefined} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />
