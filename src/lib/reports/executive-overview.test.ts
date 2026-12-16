@@ -40,38 +40,44 @@ const allText = (r: typeof base) => {
   ].join(" ");
 };
 
-test("rounding: ~$50K, ~$1.2M for gaps; ~$1.67M, ~$218K for member and Firm-MSO figures; exact money as elsewhere", () => {
-  assert.equal(approxK(48.5), "~$50K");
-  assert.equal(approxK(4.2), "~$4K");
-  assert.equal(approxK(1234), "~$1.2M");
-  assert.equal(approxSig(1667.4), "~$1.67M");
-  assert.equal(approxSig(218.3), "~$218K");
-  assert.equal(approxSig(-218.3), "~-$218K");
-  assert.equal(approxSig(0), "~$0");
-  assert.equal(moneyK(7340), "$7.34M");
-  assert.equal(moneyK(288.2), "$288.2K");
-  assert.equal(moneyK(-3640), "-$3.64M");
+test("rounding, with no ~ and at most one decimal (owner, 2026-12-16): $50K, $1.2M for gaps; $1.7M, $218K for member and Firm-MSO figures; money as elsewhere", () => {
+  assert.equal(approxK(48.5), "$50K");
+  assert.equal(approxK(4.2), "$4K");
+  assert.equal(approxK(1234), "$1.2M");
+  assert.equal(approxSig(1667.4), "$1.7M");
+  assert.equal(approxSig(218.3), "$218K");
+  assert.equal(approxSig(-218.3), "-$218K");
+  assert.equal(approxSig(0), "$0");
+  assert.equal(moneyK(7340), "$7.3M");
+  assert.equal(moneyK(288.2), "$288K");
+  assert.equal(moneyK(-3640), "-$3.6M");
 });
 
-test("four headline cards from summary.kpis, labeled as the owner asked (2026-12-14)", () => {
+test("four headline cards from summary.kpis: revenue, EBITDA with its margin, capital needed of the funding, and the month cash flow turns (2026-12-16)", () => {
   const o = executiveOverview(base);
   assert.deepEqual(
     o.cards.map((c) => c.label),
-    ["Number of Firm-MSOs at Y5", "Revenue at Y5", "EBITDA at Y5", "Margin at Y5"],
+    ["Revenue at Y5", "Operating EBITDA at Y5", "Capital needed, of selected funding", "Cash flow positive from"],
   );
-  for (const c of o.cards) {
-    const m = summaryKpis.metrics.find((x) => x.metricId === c.id)!;
-    assert.equal(c.value, m.format(m.read(base)!), c.id);
-  }
+  const f = (id: string, r = base) => {
+    const m = summaryKpis.metrics.find((x) => x.metricId === id)!;
+    const v = m.read(r);
+    return v === null ? m.empty! : m.format(v);
+  };
+  assert.deepEqual(
+    o.cards.map((c) => c.value),
+    [f("revenue5"), `${f("ebitda5")} (${f("ebitdaMargin5")})`, `${f("capitalNeeded")} of ${f("fundingSelected")}`, f("cashPositive")],
+  );
+  assert.ok(o.cards.every((c) => !/NaN/.test(c.value)));
 });
 
 test("header sentence: positive EBITDA uses the margin; negative EBITDA states the loss; no capital clause (it has its own line)", () => {
   const y5 = base.network.annual[4];
   assert.ok(base.network.annual[4].ebitda > 0);
-  assert.equal(headerSentence(base), `Year 5 modeled revenue reaches ${moneyK(y5.revenue)} at a ${summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.format(summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.read(base)!)} operating EBITDA margin.`);
+  assert.equal(headerSentence(base), `By Year 5, ${y5.live} Firm-MSOs earn ${moneyK(y5.revenue)} of modeled revenue at a ${summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.format(summaryKpis.metrics.find((m) => m.metricId === "ebitdaMargin5")!.read(base)!)} operating EBITDA margin.`);
   const n5 = negative.network.annual[4];
   assert.ok(n5.ebitda < 0, "the weak-price variant loses money in Year 5");
-  assert.equal(headerSentence(negative), `Year 5 modeled revenue reaches ${moneyK(n5.revenue)} with operating EBITDA of ${moneyK(n5.ebitda)}.`);
+  assert.equal(headerSentence(negative), `By Year 5, ${n5.live} Firm-MSOs earn ${moneyK(n5.revenue)} of modeled revenue with operating EBITDA of ${moneyK(n5.ebitda)}.`);
   assert.doesNotMatch(headerSentence(negative), /margin/);
   for (const x of [base, short, negative]) assert.doesNotMatch(headerSentence(x), /funding|cash flow/);
 });
@@ -79,7 +85,11 @@ test("header sentence: positive EBITDA uses the margin; negative EBITDA states t
 test("capital conclusion: supported only when the engine finds cash above zero and the reserve, and sustained positive cash flow; other outcomes named apart", () => {
   const a = capitalAssessment(base);
   assert.ok(a.sustainable && a.aboveZero && a.aboveReserve);
-  assert.deepEqual(capitalConclusion(base), { kind: "sustainable", tone: "good", text: "Initial capitalization supports the modeled path to financial sustainability." });
+  assert.deepEqual(capitalConclusion(base), {
+    kind: "sustainable",
+    tone: "good",
+    text: `The ${moneyK(base.network.funding.capitalSelected!)} of initial funding carries the plan: it needs ${moneyK(base.network.funding.fundingToSustainability!)}, and operating cash flow is positive from M${a.sustainedMonth} onward.`,
+  });
   for (const x of [short, negative]) {
     const c = capitalConclusion(x);
     const s = capitalAssessment(x);
@@ -107,7 +117,7 @@ test("capital assessment: status labels from assessFunding, facts as computed", 
   const a = executiveOverview(short).assessment;
   assert.equal(a.label, ASSESSMENT_LABEL["additional-funding"]);
   assert.equal(a.tone, "caution");
-  assert.equal(a.facts[0], `Approx. ${approxK(short.network.funding.gapToZero).slice(1)} shortfall`);
+  assert.equal(a.facts[0], `${approxK(short.network.funding.gapToZero)} shortfall`);
   assert.equal(a.facts[1], `First negative cash: M${short.network.funding.firstBreachMonth}`);
 
   const n = executiveOverview(negative).assessment;
@@ -120,11 +130,11 @@ test("a small shortfall is stated as computed, never softened", () => {
   const r = withFunding({ firstBreachMonth: 29, minimumBreaches: 3, gapToZero: 48.5, gapToMinimum: 48.5, firstSustainedPositiveMonth: 31, capitalSelected: 7340, minimumLiquidity: 0 });
   const o = executiveOverview(r);
   assert.equal(o.assessment.label, "Additional funding required");
-  assert.deepEqual(assessmentFacts(r), ["Approx. $50K shortfall", "First negative cash: M29", "Minimum liquidity assumption: $0"]);
+  assert.deepEqual(assessmentFacts(r), ["$50K shortfall", "First negative cash: M29", "Minimum liquidity assumption: $0"]);
   assert.equal(exhibitHeadlines(r).capital, "Cash flow turns sustainably positive, but the selected funding falls short.");
   // A shortfall to the reserve only, with cash above zero.
   const reserve = withFunding({ firstBreachMonth: null, minimumBreaches: 4, gapToZero: 0, gapToMinimum: 120, firstSustainedPositiveMonth: 31, minimumLiquidity: 500 });
-  assert.equal(assessmentFacts(reserve)[0], "Approx. $120K shortfall to the minimum liquidity");
+  assert.equal(assessmentFacts(reserve)[0], "$120K shortfall to the minimum liquidity");
 });
 
 test("no softening words anywhere, and no em dashes", () => {
@@ -144,10 +154,15 @@ test("exhibit headlines are positive only when the results support them", () => 
   assert.equal(good.financial, "Growth translates into operating earnings.");
   assert.equal(good.unitEconomics, "Technology-led margin expansion.");
   assert.equal(good.leverage, "Technology-led delivery. Network-level scale.");
-  assert.equal(good.capital, "The path to financial sustainability.");
+  assert.equal(good.capital, "The initial funding carries the plan to self-funding.");
+  assert.equal(good.firm, "Each Firm-MSO grows more profitable every contract year.");
+  assert.equal(good.parent, "Firm-MSO contribution covers the parent's costs and becomes EBITDA.");
+  assert.match(good.risks, /^A few assumptions carry the plan/);
   assert.equal(good.investment, "What could the modeled earnings support?");
 
   const bad = exhibitHeadlines(negative);
+  assert.equal(bad.parent, "Firm-MSO contribution does not yet cover central SG&A and launch cost.");
+  assert.notEqual(bad.capital, "The initial funding carries the plan to self-funding.");
   assert.equal(bad.financial, "Growth has not yet reached operating earnings.");
   assert.notEqual(bad.unitEconomics, "Technology-led margin expansion.", "a Year 1 gross loss is not called expansion");
   assert.equal(bad.capital, "Cash flow does not turn sustainably positive within five years.");
@@ -196,8 +211,8 @@ test("exhibit descriptions: one to three sentences, from the exhibits, truthful 
   assert.match(d.financial, /turns positive in Year \d\./);
   assert.match(d.capital, new RegExp(`stays positive from M${base.network.funding.firstSustainedPositiveMonth}\\.$`));
   assert.match(exhibitDescriptions(short).capital, new RegExp(`after first falling below zero in M${short.network.funding.firstBreachMonth}`));
-  assert.match(exhibitDescriptions(short).capital, /Keeping cash above zero needs about \$/);
-  assert.match(exhibitDescriptions(negative).unitEconomics, /Year 1 gross loss of ~\$/);
+  assert.match(exhibitDescriptions(short).capital, /Keeping cash above zero needs \$/);
+  assert.match(exhibitDescriptions(negative).unitEconomics, /Year 1 gross loss of \$/);
   assert.match(exhibitDescriptions(negative).financial, /stays negative in every year/);
   assert.match(exhibitDescriptions(negative).capital, /does not turn sustainably positive within 60 months/);
   assert.match(exhibitDescriptions(small).commercial, /^At the end of Year 5, 1 Firm-MSO is operating/);

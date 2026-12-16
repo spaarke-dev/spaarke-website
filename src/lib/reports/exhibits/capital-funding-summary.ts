@@ -110,3 +110,41 @@ export const capitalFundingSummary: ExhibitDef<R> = {
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
 };
+
+const needed: MetricDef<R> = {
+  metricId: "needed60",
+  label: "Capital needed through month 60, before reserve",
+  unit: "usd",
+  period: "point",
+  read: (r) => r.network.funding.fundingToSustainability ?? null,
+  format: millions,
+};
+
+/**
+ * Version 2 (the investor story, 2026-12-16): the capital the plan needs
+ * through month 60 leads, set against the funding in the scenario, with the
+ * lowest cash balance and the month cash flow turns positive. Version 1 stays
+ * registered so old releases re-render identically.
+ */
+export const capitalFundingSummaryV2: ExhibitDef<R> = {
+  ...capitalFundingSummary,
+  version: 2,
+  conclusion: (r) => {
+    const f = r.network.funding;
+    const funding = fixed(f) ? f.seedAmount : f.autoRaise24;
+    const n = f.fundingToSustainability;
+    if (n === undefined) return conclusion(r);
+    const need = `The plan needs ${millions(n)} of capital through month 60, before any reserve`;
+    const against =
+      n <= funding
+        ? `; the ${fixed(f) ? "seed" : "raise"} of ${millions(funding)} covers it, and cash never falls below ${millions(f.troughCash)}.`
+        : `, more than the ${fixed(f) ? "seed" : "raise"} of ${millions(funding)}.`;
+    return `${need}${against} ${conclusion(r)}`;
+  },
+  metrics: [needed, seed, trough, sustained, raise60, raise, gap],
+  table: {
+    ...capitalFundingSummary.table,
+    rows: (r) => [{ label: needed.label, cells: [r.network.funding.fundingToSustainability ?? null], unit: "usd" as const }, ...capitalFundingSummary.table.rows(r)],
+  },
+  dependsOn: { ...capitalFundingSummary.dependsOn, outputs: [...new Set([...capitalFundingSummary.dependsOn.outputs, "network.funding.fundingToSustainability"])] },
+};

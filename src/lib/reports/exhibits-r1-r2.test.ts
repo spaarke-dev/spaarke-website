@@ -49,7 +49,7 @@ test("the six exhibits are registered at version 2 (engine 05.04 firm mix), vers
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
   }
   assert.deepEqual(reportById("member-value")?.exhibits, ["member.fee-bridge", "member.value-capture", "member.alternatives"]);
-  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.unit-economics", "mso.maturity", "mso.released-hours"]);
+  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"]);
 });
 
 test("dependencies name real output paths and catalog input keys", () => {

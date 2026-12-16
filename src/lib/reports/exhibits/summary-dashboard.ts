@@ -75,7 +75,8 @@ function kpiConclusion(r: R): string {
   return `By Year 5, ${num(y5.live)} Firm-MSOs are operating and recognized revenue is ${millions(y5.revenue)}; ${earn}.${note}`;
 }
 
-export const summaryKpis: ExhibitDef<R> = {
+/** Version 1 (before the investor story of 2026-12-16). Kept so old releases re-render identically. */
+export const summaryKpisV1: ExhibitDef<R> = {
   exhibitId: "summary.kpis",
   version: 1,
   engine: "investor-v5",
@@ -104,6 +105,54 @@ export const summaryKpis: ExhibitDef<R> = {
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+const fundingOf = (r: R) => r.network.funding;
+const capitalNeeded: MetricDef<R> = {
+  metricId: "capitalNeeded",
+  label: "Capital needed through month 60, before reserve",
+  unit: "usd",
+  period: "point",
+  read: (r) => fundingOf(r).fundingToSustainability ?? null,
+  format: millions,
+};
+const fundingSelected: MetricDef<R> = { metricId: "fundingSelected", label: "Selected funding", unit: "usd", period: "point", read: (r) => fundingOf(r).capitalSelected ?? null, format: millions };
+const cashPositive: MetricDef<R> = {
+  metricId: "cashPositive",
+  label: "Operating cash flow positive, and stays positive, from",
+  unit: "count",
+  period: "month",
+  read: (r) => fundingOf(r).firstSustainedPositiveMonth,
+  format: (n) => `Month ${num(n)}`,
+  empty: "Not within 60 months",
+};
+
+/**
+ * Version 2 (the investor story, 2026-12-16): the headline adds the capital
+ * the plan needs against the selected funding and the month operating cash
+ * flow turns positive and stays positive, beside Year 5 revenue and EBITDA.
+ */
+export const summaryKpis: ExhibitDef<R> = {
+  ...summaryKpisV1,
+  version: 2,
+  question: "How large and how profitable is the network by Year 5, and is the selected funding enough to get there?",
+  metrics: [...summaryKpisV1.metrics, capitalNeeded, fundingSelected, cashPositive],
+  table: {
+    ...summaryKpisV1.table,
+    rows: (r) => [
+      ...summaryKpisV1.table.rows(r),
+      { label: capitalNeeded.label, cells: [capitalNeeded.read(r)], unit: "usd" },
+      { label: fundingSelected.label, cells: [fundingSelected.read(r)], unit: "usd" },
+      { label: cashPositive.label, cells: [cashPositive.read(r) === null ? "Not within 60 months" : cashPositive.format(cashPositive.read(r)!)], unit: "text" },
+    ],
+  },
+  dependsOn: {
+    outputs: unique([...summaryKpisV1.dependsOn.outputs, "network.funding.fundingToSustainability", "network.funding.capitalSelected", "network.funding.firstSustainedPositiveMonth"]),
+    parameters: unique([...summaryKpisV1.dependsOn.parameters, ...capitalFundingSummary.dependsOn.parameters]),
+  },
+  methodology:
+    summaryKpisV1.methodology +
+    " Capital needed is the external funding that keeps cash at or above zero through month 60, before any reserve; the month cash flow turns positive is the first month from which operating cash flow stays at or above zero through month 60, judged over each billing period.",
 };
 
 // ------------------------------------------------- B. Five-year trajectory
@@ -440,6 +489,19 @@ export const summaryCapital: ExhibitDef<R> = {
 /** The dashboard's exhibits, in display order (blocks A to E; F is R6, resolved by staff hosts only). */
 export const SUMMARY_DASHBOARD_EXHIBITS = [summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryOperatingLeverage, summaryCapital] as const;
 
+/**
+ * The investor story's order (2026-12-16): why firms join, one Firm-MSO by contract year, the portfolio, the parent, cash and
+ * capital, and what has to be true. Each card names the canonical exhibit it draws.
+ */
+export const SUMMARY_STORY = [
+  { key: "member", exhibitId: "member.value-capture", eyebrow: "01 / Why firms join" },
+  { key: "firm", exhibitId: "mso.contract-year", eyebrow: "02 / One Firm-MSO" },
+  { key: "portfolio", exhibitId: "scale.seasoned-margin", eyebrow: "03 / The portfolio" },
+  { key: "parent", exhibitId: "finance.contribution-bridge", eyebrow: "04 / The parent" },
+  { key: "capital", exhibitId: "summary.capital", eyebrow: "05 / Cash and capital" },
+  { key: "risks", exhibitId: "capital.tornado", eyebrow: "06 / What has to be true" },
+] as const;
+
 /** A drill-down link: what it opens and how it reads. */
 export type SummaryLink = { label: string; target: ReportTarget };
 
@@ -463,6 +525,10 @@ export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   ],
   "summary.capital": [link("Capital Requirements", "capital-requirements", "capital.monthly-cash")],
   "summary.investment": [link("Enterprise & Investment Value", "investment-value", "investment.valuation-matrix")],
+  "mso.contract-year": [link("Firm-MSO Profitability", "mso-profitability", "mso.contract-year")],
+  "scale.seasoned-margin": [link("Enterprise Scale", "enterprise-scale", "scale.seasoned-margin")],
+  "finance.contribution-bridge": [link("Financial Performance", "financial-performance", "finance.contribution-bridge")],
+  "capital.tornado": [link("Capital Requirements", "capital-requirements", "capital.tornado")],
 };
 
 /** The Firm-MSO detail behind block 04's progressive disclosure: the margin path and the productivity ledger. */
@@ -477,6 +543,9 @@ export const KPI_SOURCES: Record<string, SummaryLink> = {
   revenue5: link("Enterprise Scale", "enterprise-scale", "network.annual-revenue"),
   ebitda5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
   ebitdaMargin5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
+  capitalNeeded: link("Capital Requirements", "capital-requirements", "capital.funding-summary"),
+  fundingSelected: link("Capital Requirements", "capital-requirements", "capital.funding-summary"),
+  cashPositive: link("Capital Requirements", "capital-requirements", "capital.monthly-cash"),
 };
 
 /** The Data view of a link's report (level 3 of the drill-down). */

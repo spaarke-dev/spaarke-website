@@ -65,7 +65,8 @@ for (const id of REPORTS) {
       assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
       // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's Why this matters opens its report, never Data or Assumptions.
       // Block 07 is left out for investors (Ralph's UAT, 2026-12-14).
-      for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (k !== "investment") assert.ok(html.includes(esc(h)), h);
+      // The investor story's six cards (2026-12-16).
+      for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["member", "firm", "portfolio", "parent", "capital", "risks"].includes(k)) assert.ok(html.includes(esc(h)), h);
       assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 6, "exhibit descriptions (07 is staff only)");
       assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
       assert.ok(html.includes(">Open the Capital Requirements report</a>") && html.includes("report=capital-requirements"), "report link targets");

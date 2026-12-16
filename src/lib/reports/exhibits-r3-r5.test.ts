@@ -11,7 +11,7 @@ import { scaleTopDown } from "./exhibits/scale-top-down";
 import { financeFiveYearSummary, NOT_MODELED } from "./exhibits/finance-five-year-summary";
 import { financeRevenueToCash } from "./exhibits/finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./exhibits/capital-monthly-cash";
-import { capitalFundingSummary } from "./exhibits/capital-funding-summary";
+import { capitalFundingSummary, capitalFundingSummaryV2 } from "./exhibits/capital-funding-summary";
 import { capitalTornado } from "./exhibits/capital-tornado";
 
 const EXHIBITS = [scaleOperatingLeverage, scaleLaunchFeasibility, scaleTopDown, financeFiveYearSummary, financeRevenueToCash, capitalMonthlyCash, capitalFundingSummary, capitalTornado];
@@ -30,7 +30,8 @@ function resolve(root: unknown, path: string): unknown {
 
 test("R3 to R5 exhibits are registered, version 1, approved, and listed in their reports", () => {
   for (const e of EXHIBITS) {
-    assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
+    // The investor story (2026-12-16): the funding summary leads with the capital needed (version 2); the tests below read version 1.
+    assert.equal(exhibitById(e.exhibitId), e === capitalFundingSummary ? capitalFundingSummaryV2 : e, e.exhibitId);
     // Engine 05.04: the launch feasibility names the launch driver (version 2). Model review 2026-12-15: it shows the pipeline
     // (version 3) and the tornado ranks the 60-month funding need (version 2). Earlier versions stay resolvable.
     assert.equal(e.version, e === scaleLaunchFeasibility ? 3 : e === capitalTornado ? 2 : 1);
@@ -44,9 +45,9 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"]);
-  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.revenue-to-cash"]);
-  assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.monthly-cash", "capital.funding-summary", "capital.tornado"]);
+  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.seasoned-margin", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"]);
+  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"]);
+  assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });
 
 for (const [name, inputs] of Object.entries(FIXTURES)) {

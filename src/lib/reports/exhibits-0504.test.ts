@@ -19,8 +19,11 @@ import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1 } from "./exhibits/sca
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = ExhibitDef<any>;
 const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
+// Figures only (owner, 2026-12-16): conclusions now print money to one decimal, so the digest leaves out the wording; the
+// rows, metrics and series it hashes are the raw figures, unchanged since the 05.03 engine (recomputed on main, fc736324).
+// summary.headlines formats some cells as text, so its two hashes were reset after checking only the rounding changed.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const rendered = (e: Any, r: any) => digest({ c: e.conclusion(r), rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
+const rendered = (e: Any, r: any) => digest({ rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
 
 /**
  * Each exhibit's conclusion, rows, metrics and series on the 05.03 engine
@@ -29,38 +32,38 @@ const rendered = (e: Any, r: any) => digest({ c: e.conclusion(r), rows: e.table.
  */
 const BEFORE_0504: Record<string, Record<string, string>> = {
   syntheticV5: {
-    "network.annual-revenue": "e375545152d62a65e880f504bf034c03262941691375e9578ad97e5dee0df0b0",
-    "member.fee-bridge": "9e850217ef29744075206b93fc3d84699905ab5765a6c052a1c8da9aa3289006",
-    "member.value-capture": "a47a6c4aa3ad1ff8c392a8d05e33a081109dddc065c26a53810dd7d6d83ba0b0",
-    "member.alternatives": "6f6dd9c6883585998e3fb6dc793a62e763db20fbbd0f79ab6616e4314f8a0a79",
-    "mso.unit-economics": "287a54f91d7a1f819f8ecaf4417684150247bf5143b8ec0d2cec919455714480",
-    "mso.maturity": "93d23230fd8a51f0bcd95062c9c6ba5db22ddfeb8431c28b7a49d033cc6480cf",
-    "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "15f5edc2b05ead21060df3a64372c7408f962f60bd6698652031db314e81abf7",
-    "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
-    "finance.five-year-summary": "330951ef75e35666b0fee9be88c19530580890eef2582f5cd9988d3cdff5bd85",
-    "finance.revenue-to-cash": "9a34594c60c11d67137d44c7ada03b794716665c1c7107f75aa51deb979af2a6",
-    "capital.monthly-cash": "241be6eb0dee0fb26cbf35b57ac1aeb70e6ff0e2333299f5417d054110d93351",
-    "capital.funding-summary": "cd81c3bcfef67d65f8d3f1beb84cf5bea989bc109fb0c65a66744e67930edce9",
-    "capital.tornado": "75af852c4bbcc676491997c3dfb77493dc9d1cde64f736116f25c99cafa01e71",
-    "summary.headlines": "2c9d24c5cb5a857d45ed5ca5c637fff40a81d26330caafc90e4d1645b6f102e5",
+    "network.annual-revenue": "ca4505fb3788af4661ac1b2a8864dc69ddecfca4be166699920aab3c2b105420",
+    "member.fee-bridge": "ee644cd7eeea64a26f6e13cf43e78bed8aa747c9825484636abb6469735a2bec",
+    "member.value-capture": "5b8d776e288d32f1b8f2f6fcf6e32352d283a1086e6a55385b16fbdf04414030",
+    "member.alternatives": "340266209beb5ecbab4ddeeb83f7171c3c770ff372ae05541661869064080294",
+    "mso.unit-economics": "6e1008e16415816107882f1d5e650898b67a3f96747b64fdac00f7925505ef54",
+    "mso.maturity": "61e13f3c276276b72049066d693ae3c0f7f88b597d4334e712166cdc7d60d9e5",
+    "mso.released-hours": "244e16ecfd441b68b6541f6a2b6c682a7687fd9b45b0b9223928230474e14459",
+    "scale.operating-leverage": "97b9808a2e7706d26de2b227c538369305625e72f6f47ae04d8ad3355c0c2051",
+    "scale.launch-feasibility": "09d7f3da63c1d60dd0a1a198c3df67764ef852a38d77ea99b6012de19af21a62",
+    "finance.five-year-summary": "572c5af007d87acb48ac9cfcef4be10b69847b8a0a68c7fee52b5cb2becb0b80",
+    "finance.revenue-to-cash": "a9de99dd3a61c8b8294a7d5b47778e0be3e1c768e60440723e851c9aab9c1da5",
+    "capital.monthly-cash": "a0580fe1dbf3076dea047e0f95617ac1aba09759dfa71643e0a432f7faed453e",
+    "capital.funding-summary": "41d5efc2c2de3c8468f88c8bcf5b3068f53651611bb398111eb85cc76acfb5a7",
+    "capital.tornado": "000917a176d7e3e08f4363949ff10ef6c4aa794f40976dc84a3d86cf356cdaf4",
+    "summary.headlines": "685eb7496c9b4b13d0e4e04fae3508b3ef7bc50fd5eeec415bc44d5466c0c121",
   },
   syntheticV5Catalogue: {
-    "network.annual-revenue": "b3c2908147306c7c8775e9de31a8c3ad87d07e5beb2e9ce33589d141e2b59024",
-    "member.fee-bridge": "8fe1b9bec5c66e07ace48f403e80d7aa583e2bf222e4b53f8b79d254d5b5a561",
-    "member.value-capture": "bb66820d464962a997cfb4cbe0e8f825cf38cbfb2f93269b8dede14c993256cc",
-    "member.alternatives": "99222650683ce4fd11473f6a8c6cc0ffcfa68d1ffb963623768bda2be9564abf",
-    "mso.unit-economics": "d7b6915c65d25c70225a07cc9fff1c2214f75a461668d8f4947e396c7d164885",
-    "mso.maturity": "518be6e81c0876e81e36e4291b08f1d42209b2fcdb6c7670c0f902c1d43b00f7",
-    "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "d29b87b36267882b88f10310de72236e0a67c59b831f2194668b13745f0f6944",
-    "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
-    "finance.five-year-summary": "bd4aa07990830abecfaea3a2d44d6a893f5a1f8148f0afec59392aba9ae7e3a1",
-    "finance.revenue-to-cash": "13f6fa5098589fa725ba4c15cc9a2e17c77d5a6fbbae9b10684b1689cbcc063b",
-    "capital.monthly-cash": "9fad705936960253bf798d5a094a4d0b274d4ae6e892b038fe4488a88f6f4029",
-    "capital.funding-summary": "3b42976c22cc04b485de449442f98b3aeaea3bf45cb843d3f4e778865ca5e379",
-    "capital.tornado": "d64c7abcfc39d8452a56bf902a80639bfe1cce7a3475536a74a8daa98b0ccccd",
-    "summary.headlines": "4cfbe8a870d2d3777ed27b1224966bd05e260d5c6452f765df15c2a036f81368",
+    "network.annual-revenue": "df760a2ada0b2090677ebfb23336d56ae1c55393feb13db6125c7fc7ca274210",
+    "member.fee-bridge": "1faab8c04dc242cb531b73af3fc7fbbecb591d1ff3fc7df8224c033c3022e82e",
+    "member.value-capture": "b59abec9497d5ef68056803067dd39b0cfef45c1e7a20d3c79b86f3051dc1b23",
+    "member.alternatives": "9da24ef87b41783902253ae185d4e8c1d08a771487e76d8ad3515825a83b92d8",
+    "mso.unit-economics": "70270f3db92178a796dd4571cf121c885cea479b7e093c0e87dbc78f7e5080b7",
+    "mso.maturity": "e94d580a2fb4f7fe3b3328752071acbefb8095265e0140f2408967c946533fef",
+    "mso.released-hours": "244e16ecfd441b68b6541f6a2b6c682a7687fd9b45b0b9223928230474e14459",
+    "scale.operating-leverage": "c2ab51575ed466a68256d3f0468a5255e29c717016124997253df3095980bdf5",
+    "scale.launch-feasibility": "09d7f3da63c1d60dd0a1a198c3df67764ef852a38d77ea99b6012de19af21a62",
+    "finance.five-year-summary": "cb22e3f4dc39634c4ad4d3434f96a941efd5f7c1aff7211494245ebed84be1cb",
+    "finance.revenue-to-cash": "5891867129827e58b0917b0ce7a392cf5f037201eec79f2e6b46f4464eb3d22b",
+    "capital.monthly-cash": "f06dce6538a3be7935ce8bec1e39851d2aef2da748dbaa232f15033e90c39a99",
+    "capital.funding-summary": "9adc0e06ce2a83c5021dc0b86d283fd8652cad14757acde53f01a3e2355a1e86",
+    "capital.tornado": "e20779c421dc94ac73e9362f1d86c4c7e82b00a6ae5269ef7abd8d81684cc46a",
+    "summary.headlines": "9097ebee0d5e46ef3aead513686fede8b373dc4a58e0f3de1ee31b6b1fb4e458",
   },
 };
 
@@ -73,7 +76,8 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
     const r = calculate(inputs);
     for (const [id, before] of Object.entries(BEFORE_0504[name])) {
       // The launch feasibility adds one row naming the driver; version 1 is the comparison.
-      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : exhibitById(id)!;
+      // The investor story (2026-12-16) adds capital.funding-summary version 2; version 1 is the comparison.
+      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : id === "capital.funding-summary" ? exhibitById(id, 1)! : exhibitById(id)!;
       assert.equal(rendered(e, r), before, id);
     }
     // Version 2 of the launch feasibility: the same conclusion, metrics and series, plus the driver row.

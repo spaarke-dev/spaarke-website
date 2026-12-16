@@ -7,7 +7,8 @@ const dollarFmt = new Intl.NumberFormat("en-US", { style: "currency", currency: 
 export const money = (k: number) => `${kFmt.format(k)}K`;
 
 /** $K shown as millions, e.g. 4321.5 -> "$4.32M". */
-export const millions = (k: number) => `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(2)}M`;
+/** Money in millions from $K, at most one decimal (owner, 2026-12-16: more decimals suggest precision a forecast does not have). */
+export const millions = (k: number) => `${k <= -50 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M`;
 
 /** Plain dollars, for workflow unit costs. */
 export const dollars = (n: number) => dollarFmt.format(n);
