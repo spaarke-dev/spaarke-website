@@ -74,12 +74,12 @@ test("six stages, the investment economics stage out of the journey", () => {
 });
 
 test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 13);
+  assert.equal(LEVERS.length, 14);
   // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
   for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
   assert.equal(leversOf(4, values(syntheticV5)).length <= 1, true, "no central capacity choice");
   // At most two levers show on a stage, under either pricing model (engine 05.08 adds the three levers).
-  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 ? 3 : 2), `stage ${s}`);
+  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 || s === 2 ? 3 : 2), `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
 });
 
@@ -326,20 +326,29 @@ const THREE_LEVERS = { ...syntheticV5Mix, leverMode: 1, operatingSavings: 15, ca
 
 test("under the three levers, Steps 2 and 3 ask for savings, premium, efficiency and the period, and nothing else", () => {
   const v = values(THREE_LEVERS);
-  assert.deepEqual(leversOf(2, v).map((l) => l.id), ["operatingSavings", "capabilityPremium"]);
+  assert.deepEqual(leversOf(2, v).map((l) => l.id), ["operatingSavings", "capabilityPremium", "demandGrowth"]);
   assert.deepEqual(leversOf(3, v).map((l) => l.id), ["transformationReduction", "transformationMonths"]);
   const off = values(syntheticV5);
   assert.ok(!leversOf(2, off).some((l) => l.id === "operatingSavings"));
   assert.ok(leversOf(3, off).some((l) => l.id === "improvement"));
 });
 
-test("Member Value under the three levers shows today, existing operations through MLO, and MLO with new capabilities", () => {
-  const html = render(2, THREE_LEVERS);
-  assert.match(html, /data-member-spend=""/);
-  assert.match(html, /Existing operations through MLO/);
-  assert.match(html, /MLO including new capabilities/);
-  assert.match(html, /data-figure="net-change"[\s\S]*?Saves \$/, "15% savings less a 5% premium is a net saving");
-  assert.ok(!html.includes("Expected annual savings"), "the price position view is gone");
+test("Member Value follows the Step 2 brief: three inputs, the three alternatives, the economics of growth and the member advantage", () => {
+  // Synthetic: 15% savings, 5% premium, a build cost, 50% demand growth with 70% and 20% variable shares.
+  const html = render(2, { ...THREE_LEVERS, demandGrowth: 50, variableShareBaseline: 70, variableShareMlo: 20, buildIncremental: 300 } as InvestorV5Inputs);
+  assert.match(html, /Spend less\. Gain more\. Earn more\./);
+  for (const label of ["Savings on existing operations", "Investment in new capabilities", "Growth in operating demand"]) assert.ok(html.includes(label), label);
+  assert.match(html, /data-member-panel="alternatives"/);
+  assert.match(html, />Build independently</);
+  assert.match(html, /annual advantage vs\. build/);
+  assert.match(html, /below today&#x27;s in-scope budget \(10% below\)/, "15% savings less a 5% premium is 10% below today");
+  assert.match(html, /data-member-panel="growth"/);
+  assert.match(html, /annual advantage at 50% growth/);
+  assert.match(html, /Member advantage/);
+  assert.ok(!html.includes("data-member-spend"), "the horizontal fee bars are replaced");
+  // No growth figure (an older record): the growth chart still draws at 0%, a gap of today's saving.
+  const none = render(2, { ...THREE_LEVERS, demandGrowth: 0 } as InvestorV5Inputs);
+  assert.match(none, /at 0% growth/);
 });
 
 test("Service Economics under the three levers shows the margin at launch, after the transformation and in Year 5", () => {

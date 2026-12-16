@@ -9,7 +9,7 @@ import { msoMaturity } from "@/lib/reports/exhibits/mso-maturity";
 import { capitalAssessment, summaryCapital, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
 import type { ExhibitDef } from "@/lib/reports/types";
 import type { JourneyStageId } from "@/lib/scenario/builder-journey";
-import { FIRM_SIZES, type FirmSize, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { FIRM_SIZES, type FirmSize, type GrowthV5, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { sizeInputs, withDerivedProfile, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 
 /**
@@ -425,97 +425,200 @@ function MemberExhibit({ result }: { result: R }) {
   );
 }
 
-// ----- 2 Member Value, three levers (engine 05.08) -----
+// ----- 2 Member Value, three levers (engine 05.08) and growth in operating demand (05.17) -----
 
-/** One horizontal bar of the member's annual expenditure, scaled to `max`, in up to two parts. */
-function SpendBar({ label, total, parts, max, note }: { label: string; total: number; parts: { value: number; tone: string; text?: string }[]; max: number; note?: ReactNode }) {
+const GREY = "#646e82";
+const BLUE = "#3d63c4";
+const TEAL = "#0b6b5d";
+
+/** A card around one of Step 2's two charts. */
+function Panel({ title, children, foot, testId }: { title: string; children: ReactNode; foot: ReactNode; testId: string }) {
   return (
-    <li>
-      <div className="flex items-baseline justify-between gap-3 text-[14px]">
-        <span className="text-fg font-medium">{label}</span>
-        <span className="text-fg font-semibold tabular-nums">{roughMoney(total)}</span>
-      </div>
-      <div aria-hidden="true" className="mt-1 flex h-7 overflow-hidden rounded-md bg-[#eef0f4]">
-        {parts.map((p, i) => (
-          <div key={i} className="grid place-items-center text-[12px] font-medium text-white" style={{ width: `${Math.max(0, (p.value / max) * 100)}%`, background: p.tone }}>
-            {p.text}
-          </div>
-        ))}
-      </div>
-      {note}
-    </li>
+    <figure className="border-line m-0 grid min-w-0 content-start gap-3 rounded-2xl border bg-white p-4" data-member-panel={testId}>
+      <figcaption className="text-fg text-[16px] font-semibold">{title}</figcaption>
+      {children}
+      <p className="text-[14px] font-semibold" style={{ color: TEAL }}>
+        {foot}
+      </p>
+    </figure>
   );
 }
 
 /**
- * Member Value under the three levers (Ralph, 2026-12-14): a typical member's
- * annual expenditure today, for its existing operations through the MLO
- * (the operating savings), and with the new capabilities (the Value Capture
- * Premium); then the operating savings and the net change against today.
- * Funding transformation through operating efficiency.
+ * Three operating alternatives for the typical member (Ralph's Step 2 brief,
+ * visual 1): maintain today (B), build independently (B + K, K the yearly
+ * cost of building the capabilities) and the MLO (matched fee plus the
+ * capability fee). Vertical bars on one scale, the capability part in blue.
+ */
+function AlternativesBars({ bars }: { bars: { label: string; base: number; extra: number }[] }) {
+  const max = Math.max(...bars.map((b) => b.base + b.extra), 1);
+  const H = 180;
+  return (
+    <div>
+      <ul className="grid grid-cols-3 items-end gap-3" style={{ height: H + 56 }} aria-hidden="true">
+        {bars.map((b) => {
+          const total = b.base + b.extra;
+          return (
+            <li key={b.label} className="grid h-full content-end justify-items-center gap-1 text-center">
+              <span className="text-fg text-[15px] font-semibold tabular-nums">{roughMoney(total)}</span>
+              <div className="flex w-full max-w-[84px] flex-col overflow-hidden rounded-t-md" style={{ height: (total / max) * H }}>
+                {b.extra > 0 && (
+                  <div className="grid place-items-center text-[11px] font-medium text-white" style={{ height: `${(b.extra / total) * 100}%`, background: BLUE }}>
+                    {b.extra / total > 0.07 ? roughMoney(b.extra) : ""}
+                  </div>
+                )}
+                <div className="grid flex-1 place-items-center text-[11px] font-medium text-white" style={{ background: GREY }}>
+                  {b.extra > 0 && b.base / total > 0.2 ? roughMoney(b.base) : ""}
+                </div>
+              </div>
+              <span className="text-fg text-[13px] leading-tight font-medium">{b.label}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <ul aria-hidden="true" className="text-fg-mid mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rounded-sm" style={{ background: GREY }} />
+          Existing operating scope
+        </li>
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rounded-sm" style={{ background: BLUE }} />
+          Enhanced capability cost / fee
+        </li>
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The economics of growth (Ralph's Step 2 brief, visual 2): conventional
+ * operations and the MLO as demand grows, from the engine's curve (05.17),
+ * the gap between them shaded and the member's own growth marked.
+ */
+function GrowthChart({ growth }: { growth: GrowthV5 }) {
+  // Wide enough that the labels read near their natural size in the card.
+  const W = 520;
+  const H = 250;
+  const L = 48;
+  const R = 22;
+  const B = 24;
+  const pts = growth.curve;
+  const at = growth.atGrowth;
+  const xMax = Math.max(100, at.growth);
+  const all = [...pts.flatMap((p) => [p.conventional, p.mlo]), at.conventional, at.mlo];
+  const lo = Math.min(...all) * 0.9;
+  const hi = Math.max(...all) * 1.03;
+  const x = (g: number) => L + (g / xMax) * (W - L - R);
+  const y = (v: number) => 8 + (1 - (v - lo) / (hi - lo || 1)) * (H - B - 8);
+  const line = (k: "conventional" | "mlo") => pts.map((p, i) => `${i ? "L" : "M"}${x(p.growth).toFixed(1)},${y(p[k]).toFixed(1)}`).join(" ");
+  const area = `${line("conventional")} ${[...pts].reverse().map((p) => `L${x(p.growth).toFixed(1)},${y(p.mlo).toFixed(1)}`).join(" ")} Z`;
+  const ticks = [0, 25, 50, 75, 100].filter((t) => t <= xMax);
+  const last = pts[pts.length - 1];
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" aria-hidden="true">
+      <path d={area} fill="#e1f1ec" />
+      {[lo, (lo + hi) / 2, hi].map((v) => (
+        <g key={v}>
+          <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#e3e7ee" />
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#5b6475">
+            {roughMoney(v)}
+          </text>
+        </g>
+      ))}
+      <path d={line("conventional")} fill="none" stroke="#8a94a6" strokeWidth="2.5" />
+      <path d={line("mlo")} fill="none" stroke={BLUE} strokeWidth="2.5" />
+      <text x={x(last.growth)} y={y(last.conventional) - 6} textAnchor="end" fontSize="13" fontWeight="600" fill="#5b6475">
+        Conventional
+      </text>
+      <text x={x(last.growth)} y={y(last.mlo) + 15} textAnchor="end" fontSize="13" fontWeight="600" fill={BLUE}>
+        MLO
+      </text>
+      <line x1={x(at.growth)} x2={x(at.growth)} y1={y(at.conventional)} y2={y(at.mlo)} stroke={TEAL} strokeDasharray="3 3" strokeWidth="1.5" />
+      <circle cx={x(at.growth)} cy={y(at.conventional)} r="4" fill="#8a94a6" />
+      <circle cx={x(at.growth)} cy={y(at.mlo)} r="4" fill={BLUE} />
+      {ticks.map((t) => (
+        <text key={t} x={x(t)} y={H - 6} textAnchor={t === xMax ? "end" : "middle"} fontSize="12" fill="#5b6475">
+          {t}%
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * Member Value (Ralph's Step 2 design brief, 2026-12-16): spend less, gain
+ * more, earn more. A typical member's three operating alternatives, then the
+ * economics of growth in operating demand, then one value statement. Every
+ * figure comes from the engine run of the draft: the levers (fees), the
+ * alternatives (the build cost) and the growth curve.
  */
 function MemberLevers({ result }: { result: R }) {
   const sizes = FIRM_SIZES.filter((s) => result.sizes?.bySize[s]?.levers);
   const typical: FirmSize | undefined = sizes.includes("medium") ? "medium" : sizes[0];
-  const l = (typical && result.sizes!.bySize[typical]!.levers) || result.levers!;
+  const own = typical ? result.sizes!.bySize[typical]! : null;
+  const l = own?.levers ?? result.levers!;
   const p = l.inception;
-  const max = Math.max(l.baseline, p.fee);
-  const net = l.netChange;
+  const alt = own?.alternatives ?? result.alternatives;
+  // K: the yearly cost of building the capabilities, a year without the one-off build cost.
+  const steady = alt.years[1] ?? alt.years[0];
+  const build = alt.entered.internalBuild && steady ? Math.max(0, steady.internalBuild - steady.statusQuo) : null;
   const firm = typical ? SIZE_LABEL[typical].toLowerCase() : "typical member firm";
-  const alt = typical ? result.sizes!.bySize[typical]!.alternatives : result.alternatives;
-  const build = alt.entered.internalBuild ? alt.totals.internalBuild - alt.totals.mlo : null;
+  const bars = [
+    { label: "Today", base: l.baseline, extra: 0 },
+    ...(build !== null ? [{ label: "Build independently", base: l.baseline, extra: build }] : []),
+    { label: "MLO", base: p.feeExisting, extra: p.feeCapability },
+  ];
+  const vsToday = l.baseline - p.fee;
+  const vsBuild = build !== null ? l.baseline + build - p.fee : null;
+  const growth = l.growth ?? null;
+  const gap = growth?.atGrowth.gap ?? null;
   return (
     <div className="grid gap-5">
-      <div className="grid gap-3">
-        <Title>Annual expenditure for a {firm}</Title>
-        <ul className="grid gap-4" aria-label={`Annual expenditure for a ${firm}: today ${roughMoney(l.baseline)}; existing operations through the MLO ${roughMoney(p.feeExisting)}; with new capabilities ${roughMoney(p.fee)}`} data-member-spend="">
-          <SpendBar label="Current operations" total={l.baseline} max={max} parts={[{ value: l.baseline, tone: "#646e82" }]} />
-          <SpendBar
-            label="Existing operations through MLO"
-            total={p.feeExisting}
-            max={max}
-            parts={[
-              { value: p.feeExisting, tone: "#646e82" },
-              { value: l.operatingSavings, tone: "#13786a", text: l.operatingSavings > 0 ? "Saved" : undefined },
-            ]}
-            note={
-              <p className="mt-1 text-[13px] text-[#0b6b5d]">
-                {roughMoney(l.operatingSavings)} operating savings ({Math.round(l.operatingSavingsPercent)}%)
-              </p>
-            }
-          />
-          <SpendBar
-            label="MLO including new capabilities"
-            total={p.fee}
-            max={max}
-            parts={[
-              { value: p.feeExisting, tone: "#646e82", text: roughMoney(p.feeExisting) },
-              { value: p.feeCapability, tone: "#3d63c4", text: p.feeCapability > 0 ? roughMoney(p.feeCapability) : undefined },
-            ]}
-          />
-        </ul>
-        <ul aria-hidden="true" className="text-fg-mid flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
-          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#646e82]" />Existing operations</li>
-          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#13786a]" />Operating savings</li>
-          <li className="inline-flex items-center gap-1.5"><span className="inline-block size-2.5 rounded-sm bg-[#3d63c4]" />Value Capture Premium (new capabilities)</li>
-        </ul>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Panel
+          title="Three operating alternatives"
+          testId="alternatives"
+          foot={
+            vsBuild !== null
+              ? `${roughMoney(Math.abs(vsBuild))} annual ${vsBuild >= 0 ? "advantage" : "premium"} vs. build`
+              : `${roughMoney(Math.abs(vsToday))} a year ${vsToday >= 0 ? "below" : "above"} today`
+          }
+        >
+          <p className="sr-only">
+            Annual operating expenditure for a {firm}: today {roughMoney(l.baseline)}
+            {build !== null ? `; building independently ${roughMoney(l.baseline + build)}` : ""}; MLO {roughMoney(p.fee)}, of which {roughMoney(p.feeCapability)} for new capabilities.
+          </p>
+          <AlternativesBars bars={bars} />
+          <p className="text-fg-mid text-[13px] leading-snug" data-member-today="">
+            {Math.round(vsToday) === 0
+              ? "The MLO costs the same as today's in-scope budget, new capabilities included."
+              : `${roughMoney(Math.abs(vsToday))} a year ${vsToday > 0 ? "below" : "above"} today's in-scope budget (${Math.abs(Math.round((vsToday / (l.baseline || 1)) * 100))}% ${vsToday > 0 ? "below" : "above"}), new capabilities included.`}
+          </p>
+        </Panel>
+        {growth && gap !== null && (
+          <Panel
+            title="Economics of growth"
+            testId="growth"
+            foot={`${roughMoney(Math.abs(gap))} annual ${gap >= 0 ? "advantage" : "premium"} at ${Math.round(growth.demandGrowth)}% growth`}
+          >
+            <p className="sr-only">
+              Annual expenditure as operating demand grows: at {Math.round(growth.demandGrowth)}% growth, conventional operations {roughMoney(growth.atGrowth.conventional)} and the MLO {roughMoney(growth.atGrowth.mlo)}.{" "}
+              {growth.curve.map((c) => `${c.growth}%: conventional ${roughMoney(c.conventional)}, MLO ${roughMoney(c.mlo)}`).join("; ")}.
+            </p>
+            <GrowthChart growth={growth} />
+            <p className="text-fg-mid text-[13px] leading-snug">
+              Increase in operating workload. Today&apos;s spend grows with {Math.round(growth.variableShareBaseline)}% of it; the MLO fee with {Math.round(growth.variableShareMlo)}%. Illustrative and linear.
+            </p>
+          </Panel>
+        )}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Figure label="Operating savings" text={roughMoney(l.operatingSavings)} note="A year, on the firm's existing operations" testId="operating-savings" />
-        <Figure
-          label="Net change against today"
-          text={Math.round(net) === 0 ? "No change" : net < 0 ? `Saves ${roughMoney(-net)}` : `${roughMoney(net)} more`}
-          note={`${roughMoney(p.feeCapability)} of new capabilities included${l.netChangePercent !== null && Math.round(net) !== 0 ? `; ${Math.abs(Math.round(l.netChangePercent))}% ${net < 0 ? "below" : "above"} today's spend` : ""}`}
-          testId="net-change"
-        />
+      <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-member-sentence="">
+        <h3 className="text-fg text-[15px] font-semibold">Member advantage</h3>
+        <p className="text-fg-mid mt-0.5 text-[14px]">Lower operating spend. Expanded capabilities. Greater potential profitability and scalability.</p>
       </div>
-      <p className="text-[14px]" data-member-sentence="">
-        {net <= 0
-          ? `The firm gains ${roughMoney(p.feeCapability)} a year of new capabilities and still spends ${Math.round(net) === 0 ? "the same as" : `${roughMoney(-net)} less than`} today: transformation funded by operating efficiency.`
-          : `The firm gains ${roughMoney(p.feeCapability)} a year of new capabilities for ${roughMoney(net)} more than it spends today, after ${roughMoney(l.operatingSavings)} of operating savings.`}
-        {build !== null && build > 0 ? ` Over five years that is ${roughMoney(build)} less than building the same capabilities itself.` : ""}
+      <p className="text-fg-mid text-[12px] leading-snug">
+        The Value Capture Premium is a contracted fee, not a dollar measure of the benefit received. The Capability Dividend is the broader value of those capabilities: enterprise AI and intelligence, legal engineering and managed operations.
       </p>
-      <p className="text-[14px] font-medium text-[#1f3f99]">New capabilities: enterprise AI and intelligence, legal engineering and process transformation, and advanced client-facing services.</p>
     </div>
   );
 }
