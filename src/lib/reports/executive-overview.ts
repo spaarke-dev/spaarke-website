@@ -390,7 +390,6 @@ function storyHeadlines(r: R): Pick<ExhibitHeadlines, "firm" | "portfolio" | "pa
     a.gross > a.central + a.launchExpense
       ? "Firm-MSO contribution covers the parent's costs and becomes EBITDA."
       : "Firm-MSO contribution does not yet cover central SG&A and launch cost.";
-  const top = r.tornado.ranked[0];
   // Owner wording (2026-12-16): the strip's headline names what it shows, whatever the ranking.
   const risks = "Understanding the assumptions that drive capital requirements.";
   return { firm, portfolio, parent, risks };
