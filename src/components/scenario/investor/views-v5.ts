@@ -115,6 +115,19 @@ const fundingFields = [
   f("launchShareLarge", "Launch cost, large firms (share of spend today)", 0, 25, 0.5, "%"),
   f("otherWorkingCapital", "Other working capital per MSO (excluding receivables)", 0, 500, 25, "$K"),
 ];
+// Engine 05.19: capital expenditure, depreciation, income tax, payables, bad debt and the onboarding limit.
+const financeFields = [
+  f("capex1", "Capital expenditure, Year 1", 0, 5000, 25, "$K"),
+  f("capex2", "Capital expenditure, Year 2", 0, 5000, 25, "$K"),
+  f("capex3", "Capital expenditure, Year 3", 0, 5000, 25, "$K"),
+  f("capex4", "Capital expenditure, Year 4", 0, 5000, 25, "$K"),
+  f("capex5", "Capital expenditure, Year 5", 0, 5000, 25, "$K"),
+  f("depreciationLife", "Depreciation life, years (0 not entered)", 0, 30),
+  f("taxRate", "Income tax rate, after losses carried forward", 0, 50, 0.5, "%"),
+  f("payablesDays", "Days payable outstanding on operating costs", 0, 120, 5),
+  f("badDebtRate", "Bad debt, share of billed revenue", 0, 20, 0.5, "%"),
+  f("onboardingLimit", "Most members onboarded in a year (0 no limit)", 0, 100),
+];
 const capacityFields = [
   f("baseCapacity", "Firm-MSOs the base central budget supports", 1, 30),
   f("capacityIncrement", "Firm-MSOs added per capacity step", 1, 30),
@@ -198,7 +211,7 @@ const tierFields = [
   f("growthLarge4", "Large firm signings growth in Year 4", -50, 200, 5, "%"),
   f("growthLarge5", "Large firm signings growth in Year 5", -50, 200, 5, "%"),
 ];
-const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
+const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...financeFields, ...rampFields, ...mixFields];
 
 export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
 

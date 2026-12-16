@@ -80,8 +80,9 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
       // The launch feasibility adds one row naming the driver; version 1 is the comparison.
       // The investor story (2026-12-16) adds capital.funding-summary version 2; version 1 is the comparison.
       // The pitch exhibits (2026-12-16) add member.value-capture version 3 (the premium as the capability fee); version 2 is the comparison.
-      const e =
-        id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : id === "capital.funding-summary" ? exhibitById(id, 1)! : id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
+      // Engine 05.19 adds finance.five-year-summary and finance.revenue-to-cash version 2; version 1 is the comparison.
+      const v1 = id === "capital.funding-summary" || id === "finance.five-year-summary" || id === "finance.revenue-to-cash";
+      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : v1 ? exhibitById(id, 1)! : id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
       assert.equal(rendered(e, r), before, id);
     }
     // Version 2 of the launch feasibility: the same conclusion, metrics and series, plus the driver row.

@@ -33,7 +33,7 @@ const B = syntheticV5.comparableBaseline;
 const F = B * (1 - 0.15 + 0.05);
 
 test("05.17 upgrade: a record without demandGrowth gets 0", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.18");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.19");
   const old = Object.fromEntries(Object.entries(A).filter(([k]) => !(V5_0517_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0517(old) as InvestorV5Inputs;
   for (const k of V5_0517_KEYS) assert.equal(up[k], V5_0517_DEFAULTS[k], k);

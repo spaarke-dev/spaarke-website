@@ -8,8 +8,8 @@ import { exhibitById, reportById } from "./registry";
 import { scaleOperatingLeverage } from "./exhibits/scale-operating-leverage";
 import { scaleLaunchFeasibility } from "./exhibits/scale-launch-feasibility";
 import { scaleTopDown } from "./exhibits/scale-top-down";
-import { financeFiveYearSummary, NOT_MODELED } from "./exhibits/finance-five-year-summary";
-import { financeRevenueToCash } from "./exhibits/finance-revenue-to-cash";
+import { financeFiveYearSummary, financeFiveYearSummaryV2, NOT_MODELED } from "./exhibits/finance-five-year-summary";
+import { financeRevenueToCash, financeRevenueToCashV2 } from "./exhibits/finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./exhibits/capital-monthly-cash";
 import { capitalFundingSummary, capitalFundingSummaryV2 } from "./exhibits/capital-funding-summary";
 import { capitalTornado } from "./exhibits/capital-tornado";
@@ -31,7 +31,9 @@ function resolve(root: unknown, path: string): unknown {
 test("R3 to R5 exhibits are registered, version 1, approved, and listed in their reports", () => {
   for (const e of EXHIBITS) {
     // The investor story (2026-12-16): the funding summary leads with the capital needed (version 2); the tests below read version 1.
-    assert.equal(exhibitById(e.exhibitId), e === capitalFundingSummary ? capitalFundingSummaryV2 : e, e.exhibitId);
+    // Engine 05.19: both finance exhibits carry the figures below EBITDA and to free cash flow (version 2); the tests below read version 1.
+    const latest = e === capitalFundingSummary ? capitalFundingSummaryV2 : e === financeFiveYearSummary ? financeFiveYearSummaryV2 : e === financeRevenueToCash ? financeRevenueToCashV2 : e;
+    assert.equal(exhibitById(e.exhibitId), latest, e.exhibitId);
     // Engine 05.04: the launch feasibility names the launch driver (version 2). Model review 2026-12-15: it shows the pipeline
     // (version 3) and the tornado ranks the 60-month funding need (version 2). Earlier versions stay resolvable.
     assert.equal(e.version, e === scaleLaunchFeasibility ? 3 : e === capitalTornado ? 2 : 1);

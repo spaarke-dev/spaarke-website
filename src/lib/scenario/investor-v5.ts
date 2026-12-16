@@ -59,6 +59,9 @@ import {
   V5_0517_KEYS,
   V5_0518_DEFAULTS,
   V5_0518_KEYS,
+  V5_0519_DEFAULTS,
+  V5_0519_KEYS,
+  CAPEX_KEYS,
   ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
@@ -70,6 +73,8 @@ import {
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
   type AcquisitionPaceV5,
+  type FinancialTermsV5,
+  type OnboardingLimitV5,
   type FeeBridge,
   type GrowthPointV5,
   type GrowthV5,
@@ -135,6 +140,8 @@ export {
   V5_0517_KEYS,
   V5_0518_DEFAULTS,
   V5_0518_KEYS,
+  V5_0519_DEFAULTS,
+  V5_0519_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -160,6 +167,10 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "launchDelay",
   ...V5_NEW_INTEGER_KEYS,
   "transformationMonths",
+  // Release 05.19
+  "depreciationLife",
+  "payablesDays",
+  "onboardingLimit",
 ];
 
 /** Percentages capped at 100. */
@@ -479,6 +490,13 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.demandGrowth > 1000) throw new Error("Growth in operating demand must be 0 to 1,000%");
   }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
+  // Release 05.19
+  if (a.depreciationLife > 30) throw new Error("The depreciation life must be 1 to 30 years");
+  if (CAPEX_KEYS.some((k) => a[k] > 0) && a.depreciationLife < 1) throw new Error("Capital expenditure is entered, so the depreciation life must be 1 to 30 years");
+  if (a.taxRate >= 100) throw new Error("The income tax rate must be below 100%");
+  if (a.payablesDays > 365) throw new Error("Days payable outstanding must be 0 to 365 days");
+  if (a.badDebtRate >= 100) throw new Error("Bad debt must be below 100% of billed revenue");
+  if (a.onboardingLimit > 1000) throw new Error("The onboarding limit must be 0 (no limit) to 1,000 members a year");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
   if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
@@ -1224,6 +1242,50 @@ function resolveLaunches(a: InvestorV5Inputs): InvestorV5Inputs {
   return a.launchDriver === 0 ? a : withLaunches(a, resolveLaunchPlan(a).plan.launches);
 }
 
+// ---------------------------------------------------------------------------
+// Release 05.19: the onboarding limit
+// ---------------------------------------------------------------------------
+
+/**
+ * Go-live months with at most `limit` members starting in each model year.
+ * Members are taken in go-live order (ties: the earlier cohort); one over its
+ * year's limit goes live in the first month of the next year, ahead of that
+ * year's own members, and so on until a year has room. Past month 60 it stays
+ * outside the horizon. The order of the months is kept, so cohort numbers
+ * still follow go-live. A limit of 0 (or below) changes nothing.
+ */
+export function limitOnboardings(goLive: readonly number[], limit: number): number[] {
+  if (!(limit > 0)) return [...goLive];
+  const order = goLive.map((m, i) => [m, i] as const).sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const used = new Array<number>(Math.ceil(HORIZON / 12)).fill(0);
+  const out = new Array<number>(goLive.length);
+  for (const [m, i] of order) {
+    let month = m;
+    while (month >= 1 && month <= HORIZON) {
+      const y = Math.floor((month - 1) / 12);
+      if (used[y] < limit) {
+        used[y] += 1;
+        break;
+      }
+      month = 12 * (y + 1) + 1;
+    }
+    out[i] = month;
+  }
+  return out;
+}
+
+/** What the onboarding limit did: members due and started by model year, still waiting at each year end, and pushed past month 60. */
+export function onboardingSummary(planned: readonly number[], started: readonly number[], limit: number): OnboardingLimitV5 {
+  const byYear = (months: readonly number[]) => [0, 1, 2, 3, 4].map((y) => months.filter((m) => m > 12 * y && m <= 12 * y + 12).length);
+  const plannedByYear = byYear(planned);
+  const startedByYear = byYear(started);
+  let p = 0;
+  let s = 0;
+  const carriedByYear = plannedByYear.map((x, y) => ((p += x), (s += startedByYear[y]), p - s));
+  const beyondHorizon = planned.filter((m, i) => m <= HORIZON && started[i] > HORIZON).length;
+  return { limit, plannedByYear, startedByYear, carriedByYear, beyondHorizon, binding: started.some((m, i) => m !== planned[i]) };
+}
+
 export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const base = asCurrent(input);
   validate(base);
@@ -1237,7 +1299,9 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const termsBy = new Map<number, CommercialTerms>();
   // Release 05.05: under driver "tiers" each signed firm is a cohort on its size's terms, live from its go-live month on its size's ramp.
   const firms = a.launchDriver === LAUNCH_DRIVER.tiers ? signedFirms(a) : null;
-  const schedule = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
+  const planned = firms ? firms.map((f) => f.goLiveMonth) : launchSchedule(a);
+  // Release 05.19: at most onboardingLimit members go live in a model year; the rest go live at the start of the next.
+  const schedule = a.onboardingLimit > 0 ? limitOnboardings(planned, a.onboardingLimit) : planned;
   const profiles: NetworkOptions["cohortProfiles"] =
     options.cohortProfiles ?? (firms ? (cohort) => (firms[cohort - 1].size === "medium" ? undefined : a.firmSizes?.[firms[cohort - 1].size as "small" | "large"]) : mixProfiles(a, schedule.length));
   // One set of terms per distinct patch: the firm mix hands each size's patch to many cohorts.
@@ -1292,25 +1356,74 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const billByCohort = billed.byCohort;
   const bud = central(a);
 
+  // Release 05.19: capital expenditure, spent evenly over each model year's months and depreciated straight line from the
+  // month spent; income tax per model year on positive EBIT after losses carried forward; payables days on operating cost;
+  // bad debt on billed revenue. Each is 0 at its default, and every expression below then reduces to the 05.18 arithmetic.
+  const capexByMonth = months.map((k) => a[CAPEX_KEYS[Math.floor((k.month - 1) / 12)]] / 12);
+  const life = a.depreciationLife * 12;
+  const depreciationByMonth = capexByMonth.map((_, i) => {
+    let d = 0;
+    if (life > 0) for (let j = Math.max(0, i - life + 1); j <= i; j++) d += capexByMonth[j] / life;
+    return d;
+  });
+  const bad = a.badDebtRate / 100;
+  const lag = a.payablesDays / (365 / 12);
+  const lagWhole = Math.floor(lag);
+  const lagPart = lag - lagWhole;
+
+  const pnl = months.map((k, i) => {
+    const b = bill[i];
+    const year = Math.floor((k.month - 1) / 12);
+    const centralCost = (a.capacityMode === 1 && k.month > 24 ? Math.max(
+            bud[1].total,
+            centralCapacity(a, k.live, bud[1].total).cost,
+          ) : a.capacityMode === 2 ? // Release 05.09: the core budget of the year plus capacity steps from month 1, each step cheaper than the last.
+            bud[year].total + capacityStepsCost(a, k.live).cost : a.capacityMode === 3 ? // Release 05.14: the Year 1 budget, then a share of revenue.
+            centralShareCost(a, k.revenue * 12, bud[0].total) : bud[year].total) / 12;
+    const launchExpense = launchCostByMonth[k.month];
+    const gross = k.revenue - k.delivery;
+    const badDebt = bad > 0 ? b.billed * bad : 0;
+    const ebitda = bad > 0 ? gross - centralCost - launchExpense - badDebt : gross - centralCost - launchExpense;
+    const depreciation = depreciationByMonth[i];
+    const ebit = depreciation > 0 ? ebitda - depreciation : ebitda;
+    return { k, b, centralCost, launchExpense, gross, badDebt, ebitda, depreciation, ebit };
+  });
+
+  // Income tax by model year: the year's EBIT less the losses carried into it, never below zero; a loss adds to the carryforward.
+  const taxByYear: number[] = [];
+  const lossCarryforward: number[] = [];
+  let losses = 0;
+  for (let y = 0; y < 5; y++) {
+    const ebt = pnl.slice(y * 12, y * 12 + 12).reduce((t, p) => t + p.ebit, 0);
+    let taxable = 0;
+    if (ebt < 0) losses += -ebt;
+    else {
+      const used = Math.min(losses, ebt);
+      losses -= used;
+      taxable = ebt - used;
+    }
+    taxByYear.push(a.taxRate > 0 ? (taxable * a.taxRate) / 100 : 0);
+    lossCarryforward.push(losses);
+  }
+
+  const costsAt = (i: number) => (i >= 0 ? pnl[i].k.delivery + pnl[i].centralCost + pnl[i].launchExpense : 0);
   let otherWC = 0;
   let cumulative = 0;
-  const operating: Omit<NetworkMonthV5, "financing" | "cash">[] = months.map(
-    (k, i) => {
-      const b = bill[i];
-      const year = Math.floor((k.month - 1) / 12);
-      const centralCost = (a.capacityMode === 1 && k.month > 24 ? Math.max(
-              bud[1].total,
-              centralCapacity(a, k.live, bud[1].total).cost,
-            ) : a.capacityMode === 2 ? // Release 05.09: the core budget of the year plus capacity steps from month 1, each step cheaper than the last.
-              bud[year].total + capacityStepsCost(a, k.live).cost : a.capacityMode === 3 ? // Release 05.14: the Year 1 budget, then a share of revenue.
-              centralShareCost(a, k.revenue * 12, bud[0].total) : bud[year].total) / 12;
-      const launchExpense = launchCostByMonth[k.month];
-      const gross = k.revenue - k.delivery;
-      const ebitda = gross - centralCost - launchExpense;
+  let incurred = 0;
+  let paidToDate = 0;
+  const operating: Omit<NetworkMonthV5, "financing" | "cash">[] = pnl.map(
+    ({ k, b, centralCost, launchExpense, gross, badDebt, ebitda, depreciation, ebit }, i) => {
       const wc = k.launches * a.otherWorkingCapital;
       otherWC += wc;
-      const operatingCashFlow = b.collected - k.delivery - centralCost - launchExpense - wc;
-      cumulative += operatingCashFlow;
+      const collected = bad > 0 ? b.collected * (1 - bad) : b.collected;
+      const costsPaid = lag > 0 ? (1 - lagPart) * costsAt(i - lagWhole) + lagPart * costsAt(i - lagWhole - 1) : costsAt(i);
+      incurred += costsAt(i);
+      paidToDate += costsPaid;
+      const operatingCashFlow = lag > 0 ? collected - costsPaid - wc : collected - k.delivery - centralCost - launchExpense - wc;
+      const tax = k.month % 12 === 0 ? taxByYear[k.month / 12 - 1] : 0;
+      const capex = capexByMonth[i];
+      const freeCashFlow = capex > 0 || tax > 0 ? operatingCashFlow - capex - tax : operatingCashFlow;
+      cumulative += freeCashFlow;
       const { byComponent: _omit, ...fees } = k.fees as FeeMonth;
       void _omit;
       return {
@@ -1326,18 +1439,27 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
         central: centralCost,
         launchExpense,
         ebitda,
-        ebita: ebitda,
+        ebita: ebit,
         billed: b.billed,
-        collected: b.collected,
+        collected,
         receivables: b.receivables,
         contractAssets: b.contractAssets,
         contractLiabilities: b.contractLiabilities,
         otherWC,
         operatingCashFlow,
-        freeCashFlow: operatingCashFlow,
+        freeCashFlow,
         cumulative,
         exitFees: k.exitFees,
         contractedFees: k.contractedFees,
+        badDebt,
+        depreciation,
+        ebit,
+        tax,
+        netIncome: tax > 0 ? ebit - tax : ebit,
+        capex,
+        taxPaid: tax,
+        costsPaid,
+        payables: incurred - paidToDate,
       };
     },
   );
@@ -1436,8 +1558,51 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       otherWC: last.otherWC,
       exitFees: last.exitFees,
       contractedFees: last.contractedFees,
+      // Release 05.19: below EBITDA, capex, tax and payables. Bad debt is inside EBITDA; payables and the loss carryforward are year-end balances.
+      badDebt: sum((r) => r.badDebt),
+      depreciation: sum((r) => r.depreciation),
+      ebit: sum((r) => r.ebit),
+      tax: sum((r) => r.tax),
+      netIncome: sum((r) => r.netIncome),
+      capex: sum((r) => r.capex),
+      taxPaid: sum((r) => r.taxPaid),
+      costsPaid: sum((r) => r.costsPaid),
+      payables: last.payables,
+      lossCarryforward: lossCarryforward[i],
+    };
+  }).map((y, i, all) => {
+    // Release 05.19: margins and the Rule of 40, in percent; null where revenue (or the prior year's) is not above zero.
+    const ebitdaMargin = pct(y.ebitda, y.revenue);
+    const fcfMargin = pct(y.freeCashFlow, y.revenue);
+    const prior = i > 0 ? all[i - 1].revenue : 0;
+    const revenueGrowth = i > 0 && prior > 0 ? ((y.revenue - prior) / prior) * 100 : null;
+    return {
+      ...y,
+      ebitdaMargin,
+      fcfMargin,
+      revenueGrowth,
+      ruleOf40: revenueGrowth !== null && ebitdaMargin !== null ? revenueGrowth + ebitdaMargin : null,
+      ruleOf40Fcf: revenueGrowth !== null && fcfMargin !== null ? revenueGrowth + fcfMargin : null,
     };
   });
+
+  const entered = {
+    capex: CAPEX_KEYS.some((k) => a[k] > 0),
+    tax: a.taxRate > 0,
+    payables: a.payablesDays > 0,
+    badDebt: a.badDebtRate > 0,
+    onboardingLimit: a.onboardingLimit > 0,
+  };
+  const financials: FinancialTermsV5 = {
+    capexByYear: CAPEX_KEYS.map((k) => a[k]),
+    depreciationLife: a.depreciationLife,
+    taxRate: a.taxRate,
+    payablesDays: a.payablesDays,
+    badDebtRate: a.badDebtRate,
+    entered,
+    onboarding: onboardingSummary(planned, schedule, a.onboardingLimit),
+    lossCarryforward,
+  };
 
   // Recognized revenue by firm size and plan year, from each cohort's own fees (asked for by calculate).
   let revenueBySize: Record<FirmSize, number[]> | undefined;
@@ -1490,7 +1655,8 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
         } else if (month >= signMonth && month < c.launchMonth) s.crr[i] = full(month, 0);
       });
       const b = billing.byCohort.get(c.cohort);
-      if (b) b.forEach((x, i) => (s.collected[i] = x.collected));
+      // Release 05.19: the bad debt share of each collection is lost, as in the network.
+      if (b) b.forEach((x, i) => (s.collected[i] = bad > 0 ? x.collected * (1 - bad) : x.collected));
       // Release 05.11: the contract's value and what remains of it. The monthly fee of contract month k (0 at go-live), at full scope.
       const t = contract.term;
       const fees = Array.from({ length: HORIZON + t + 1 }, (_, k) => full(c.launchMonth + k, Math.floor(k / 12)) / 12);
@@ -1544,6 +1710,8 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     funding: summary,
     central24: annual[0].central + annual[1].central,
     launch24: annual[0].launchExpense + annual[1].launchExpense,
+    // Release 05.19: the capex, tax, payables, bad debt and onboarding limit terms, and what the limit did.
+    financials,
     ...(revenueBySize ? { revenueBySize } : {}),
     ...(metricsBasis ? { metricsBasis } : {}),
   };
@@ -2093,9 +2261,19 @@ export function upgradeTo0518(inputs: unknown): unknown {
   return { ...V5_0518_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.18. */
+/**
+ * The declared schema upgrade from release 05.18 to 05.19: a record without the capex, depreciation, tax, payables, bad debt
+ * and onboarding limit inputs gets 0 for each (none entered, no limit), which reproduces 05.18.
+ */
+export function upgradeTo0519(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0519_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0519_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.19. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))))));
+  upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
