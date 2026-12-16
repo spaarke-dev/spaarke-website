@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FIT_SCORES, FIT_WEIGHTS, questionScore, scoreFit } from "@/lib/engagement/fit-score";
+import { FIT_WEIGHTS, questionScore, scoreFit } from "@/lib/engagement/fit-score";
 import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import {
   cleanMulti,
