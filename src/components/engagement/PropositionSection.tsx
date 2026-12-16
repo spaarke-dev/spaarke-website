@@ -4,9 +4,10 @@ import type { Opportunity } from "@/lib/engagement/pitch";
 import type { PitchExhibits } from "@/lib/engagement/pitch-source";
 import {
   msoMemberPaybackV2 as msoMemberPayback,
-  primarySize,
+  oneFirmIsMix,
+  oneFirmLabel,
+  ONE_FIRM_SERIES,
   revenueRecurringV2 as revenueRecurring,
-  sizeLabel,
 } from "@/lib/reports/exhibits/pitch";
 import { summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
 import type { ExhibitDef } from "@/lib/reports/types";
@@ -115,7 +116,7 @@ export function PropositionSection({
   /** Lab destinations, null when the lab is not in this workspace. */
   links: { summary: string | null; lab: string | null; capital: string | null; scale: string | null; member: string | null };
 }) {
-  const size = sizeLabel(primarySize(result));
+  const size = oneFirmLabel(result);
   const members5 = textOf(revenueRecurring, "live5", result);
   const funding = valueOf(summaryKpis, "fundingSelected", result);
   const crr5 = valueOf(revenueRecurring, "crr5", result);
@@ -129,7 +130,7 @@ export function PropositionSection({
   const positive = valueOf(summaryKpis, "cashPositive", result);
   const modeled = capexOrTax(result);
 
-  const paybackLine = msoMemberPayback.series.find((s) => s.seriesId === primarySize(result));
+  const paybackLine = msoMemberPayback.series.find((s) => s.seriesId === (oneFirmIsMix(result) ? ONE_FIRM_SERIES : "medium"));
   const curve: ChartSeries[] = paybackLine ? [seriesOf(msoMemberPayback, paybackLine.seriesId, result, { label: `${size} Firm-MSO`, color: SUMMARY_COLORS.blue, kind: "area" })] : [];
   const markers: ChartMarker[] = payback !== null && payback <= msoMemberPayback.periods.length ? [{ index: payback - 1, label: `Recovery M${payback}`, tone: "good" }] : [];
   const earnings: ChartSeries[] = [

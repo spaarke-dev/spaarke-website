@@ -25,6 +25,9 @@ import {
   NOT_IN_PLAN,
   PAYBACK_MONTHS,
   PITCH_EXHIBITS,
+  oneFirm,
+  oneFirmAdjective,
+  ONE_FIRM_SERIES,
   primarySize,
   recurringLead,
   revenueRecurring,
@@ -121,10 +124,13 @@ test("01: recurring revenue is the engine's CRR and ARR; the first-year sentence
   assert.ok(revenueRecurring.conclusion(plain).endsWith(firstYearSentence(plain)));
 });
 
-test("02: the payback lines are each size's cumulative cash from its signing month; the figures are the main size's", () => {
+test("02: the payback lines are each size's cumulative cash from its signing month; the figures are the one-firm basis's", () => {
   for (const [, r] of RESULTS) {
-    const main = primarySize(r);
-    const e = r.metrics.bySize[main]!;
+    const e = oneFirm(r)!;
+    assert.deepEqual(
+      msoMemberPayback.series.find((x) => x.seriesId === ONE_FIRM_SERIES)!.values(r),
+      Array.from({ length: PAYBACK_MONTHS }, (_, i) => e.cumulative[e.signMonth - 1 + i] ?? null),
+    );
     assert.equal(read(msoMemberPayback, "payback", r), e.paybackAge);
     assert.equal(read(msoMemberPayback, "peakExposure", r), e.peakCash);
     assert.equal(read(msoMemberPayback, "tmi", r), e.tmi);
@@ -136,6 +142,26 @@ test("02: the payback lines are each size's cumulative cash from its signing mon
       else assert.deepEqual(values, Array.from({ length: PAYBACK_MONTHS }, (_, i) => econ.cumulative[econ.signMonth - 1 + i] ?? null));
     }
   }
+});
+
+test("oneFirm (owner, 2026-12-16): the Medium firm when the mix is all Medium, else each size's cash blended by the mix", () => {
+  assert.equal(oneFirm(plain)!.basis, "medium");
+  assert.equal(oneFirm(plain)!.tmi, plain.metrics.bySize.medium!.tmi);
+  const e = oneFirm(mix)!;
+  assert.equal(e.basis, "mix");
+  assert.equal(oneFirmAdjective(mix), "mix-weighted");
+  const w = mix.sizes!.weights as Record<string, number>;
+  const present = (["small", "medium", "large"] as const).filter((s) => (w[s] ?? 0) > 0 && mix.metrics.bySize[s]);
+  assert.ok(present.length > 1);
+  const total = present.reduce((t, s) => t + w[s], 0);
+  const blend = (f: (x: NonNullable<R["metrics"]["bySize"]["medium"]>) => number) => present.reduce((t, s) => t + (w[s] / total) * f(mix.metrics.bySize[s]!), 0);
+  assert.ok(Math.abs(e.contractedFee - blend((x) => x.contractedFee)) < 1e-6);
+  assert.ok(Math.abs(e.launchCost - blend((x) => x.launchCost)) < 1e-6);
+  for (const i of [0, 5, 11, 30]) assert.ok(Math.abs(e.cumulative[i] - blend((x) => x.cumulative[i])) < 1e-6);
+  // Peak and recovery are read from the blended cash, not averaged.
+  assert.equal(e.peakCash, Math.max(0, ...e.cumulative.map((c) => -c)));
+  // The member terms the growth exhibit reads are the engine's weighted firm, blended by the same mix.
+  assert.ok(Math.abs(mix.member[0].fee - present.reduce((t, s) => t + (w[s] / total) * mix.sizes!.bySize[s]!.member[0].fee, 0)) < 1e-6);
 });
 
 test("primarySize: always the Medium firm (owner, 2026-12-16); the largest share of launches only without Medium terms", () => {
@@ -193,8 +219,8 @@ test("06: today's cost and the MLO fees grow with their variable shares; nothing
     assert.match(memberScaleEconomics.conclusion(r), /not yet in the plan/);
   }
   for (const r of [entered, mix]) {
-    const f = r.sizes?.bySize?.[primarySize(r)];
-    const m = f?.member?.[0] ?? r.member[0];
+    // The one-firm basis's member terms are the result's own (the mix-weighted firm).
+    const m = r.member[0];
     const [conv, mlo] = memberScaleEconomics.series.map((s) => s.values(r));
     assert.ok(Math.abs(conv[0]! - m.baseline) < 1e-9, "today's model at today's demand is the comparable spend");
     assert.ok(Math.abs(mlo[0]! - m.fee) < 1e-9, "the MLO at today's demand is the Year 1 fee");
@@ -276,7 +302,7 @@ test("02 version 2: recovery in months, CRR over TMI and the owner's wording, al
   assert.equal(exhibitById("mso.member-payback"), msoMemberPaybackV2);
   assert.equal(exhibitById("mso.member-payback", 1), msoMemberPayback);
   for (const [, r] of RESULTS) {
-    const e = r.metrics.bySize[primarySize(r)]!;
+    const e = oneFirm(r)!;
     const ratio = read(msoMemberPaybackV2, "crrToTmi", r);
     // Each figure as the card shows it (owner, 2026-12-16).
     const shownK = (k: number) => (k >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
@@ -285,14 +311,13 @@ test("02 version 2: recovery in months, CRR over TMI and the owner's wording, al
     const m = metric(msoMemberPaybackV2, "payback");
     if (e.paybackAge !== null) assert.equal(m.format(e.paybackAge), `${e.paybackAge} ${e.paybackAge === 1 ? "month" : "months"}`);
     const c = msoMemberPaybackV2.conclusion(r);
-    assert.match(c, /^A (small|medium|large) Firm-MSO generates \$[\d.]+M in annual contracted recurring revenue against a total member investment of \$\d+(\.\d)?[KM]\. Peak cash exposure is \$\d+(\.\d)?[KM], /);
+    assert.match(c, /^A (mix-weighted|medium) Firm-MSO generates \$[\d.]+M in annual contracted recurring revenue against a total member investment of \$\d+(\.\d)?[KM]\. Peak cash exposure is \$\d+(\.\d)?[KM], /);
     assert.ok(c.endsWith(", before Spaarke central operating costs."), c);
     if (e.paybackAge !== null && e.paybackAge < 10) assert.match(c, /with capital recovered within (one month|[a-z]+ months) of signing/);
   }
   assert.equal(metric(msoMemberPaybackV2, "crrToTmi").format(22.2222), "22.2× CRR / TMI");
   // Not recovered within the horizon: said plainly.
-  const s = primarySize(plain);
-  const late = { ...plain, metrics: { ...plain.metrics, bySize: { ...plain.metrics.bySize, [s]: { ...plain.metrics.bySize[s]!, paybackAge: null } } } } as R;
+  const late = { ...plain, metrics: { ...plain.metrics, oneFirm: { ...oneFirm(plain)!, paybackAge: null } } } as R;
   assert.match(msoMemberPaybackV2.conclusion(late), /its cumulative cash does not recover within 60 months/);
 });
 

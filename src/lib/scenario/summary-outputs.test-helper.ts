@@ -5,7 +5,7 @@ export const ENGINE_0519_ANNUAL_FIELDS: readonly string[] = [...ENGINE_0519_ROW_
 
 /** Engine 05.21: the commercial capacity outputs it added, wherever they sit (metrics years, alternatives, per size). */
 // Engine 05.22 adds centralRule and the capital measures; additive, proven in investor-v5-0522.test.ts.
-export const ENGINE_0521_FIELDS: readonly string[] = ["salesCapacity", "salesCapacityGap", "securedCovered", "stillToFind", "capacitySchedule", "centralRule", "externalCapitalRaised", "investmentProductivity", "operatingEfficiency", "capitalUtilization"];
+export const ENGINE_0521_FIELDS: readonly string[] = ["salesCapacity", "salesCapacityGap", "securedCovered", "stillToFind", "capacitySchedule", "centralRule", "externalCapitalRaised", "investmentProductivity", "operatingEfficiency", "capitalUtilization", "oneFirm"];
 const withoutFields = (x: unknown, keys: readonly string[]): unknown =>
   Array.isArray(x)
     ? x.map((v) => withoutFields(v, keys))

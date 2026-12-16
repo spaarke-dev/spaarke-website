@@ -29,12 +29,14 @@ import {
   NOT_IN_PLAN,
   PAYBACK_LEAD,
   PAYBACK_MONTHS,
-  primarySize,
+  oneFirmAdjective,
+  oneFirmIsMix,
+  oneFirmLabel,
+  ONE_FIRM_SERIES,
   recurringLead,
   revenueRecurringV2 as revenueRecurring,
   scaleRevenueDeliveryV2 as scaleRevenueDelivery,
   LEVERAGE_LEAD,
-  sizeLabel,
 } from "@/lib/reports/exhibits/pitch";
 import {
   dataTarget,
@@ -479,19 +481,21 @@ function Recurring({ result, level, nav, headline, description }: { result: R; l
 const SIZE_COLORS: Record<string, string> = { small: SUMMARY_COLORS.blueLight, medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
 
 function Payback({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const main = primarySize(result);
-  const lines = (["small", "medium", "large"] as const)
-    .map((id) => seriesOf(msoMemberPayback, id, result, { color: SIZE_COLORS[id] }))
-    .filter((s) => s.values.some((v) => v !== null));
+  // Owner, 2026-12-16: the one-firm basis is the mix-weighted firm; each size stays as context.
+  const main = oneFirmLabel(result);
+  const mix = oneFirmIsMix(result);
+  const lines = [...(["small", "medium", "large"] as const).map((id) => seriesOf(msoMemberPayback, id, result, { color: SIZE_COLORS[id] })), ...(mix ? [seriesOf(msoMemberPayback, ONE_FIRM_SERIES, result, { color: SUMMARY_COLORS.teal })] : [])].filter(
+    (s) => s.values.some((v) => v !== null),
+  );
   const payback = valueOf(msoMemberPayback, "payback", result);
-  const markers: ChartMarker[] = payback !== null && payback <= PAYBACK_MONTHS ? [{ index: payback - 1, label: `${sizeLabel(main)} recovers M${payback}`, tone: "good" }] : [];
+  const markers: ChartMarker[] = payback !== null && payback <= PAYBACK_MONTHS ? [{ index: payback - 1, label: `${main} recovers M${payback}`, tone: "good" }] : [];
   return (
     <Card exhibitId={msoMemberPayback.exhibitId} eyebrow="02 / Unit economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[msoMemberPayback.exhibitId]} nav={nav}>
       <p className="text-fg text-[15px] leading-snug font-medium" data-payback-lead="">
         {PAYBACK_LEAD}
       </p>
       <Figures columns="grid-cols-3">
-        <Figure id="payback" label="Investment recovery" value={textOf(msoMemberPayback, "payback", result)} tone={payback === null ? "negative" : "positive"} note={payback === null ? `${sizeLabel(main)} Firm-MSO` : "From signing"} />
+        <Figure id="payback" label="Investment recovery" value={textOf(msoMemberPayback, "payback", result)} tone={payback === null ? "negative" : "positive"} note={payback === null ? `${main} Firm-MSO` : "From signing"} />
         <Figure
           id="peakExposure"
           label="Peak cash exposure"
@@ -754,7 +758,7 @@ function Growth({ result, level, nav, headline, description }: { result: R; leve
           </Figures>
           <AdvantageChart result={result} />
           <p className="text-fg-mid text-[12px]">
-            Annual expenditure advantage of Managed Legal Operations over today&rsquo;s operating model for a {sizeLabel(primarySize(result)).toLowerCase()} firm. Straight lines omit capacity step-ups and inflation. Analysis of the member&rsquo;s economics, not Spaarke revenue.
+            Annual expenditure advantage of Managed Legal Operations over today&rsquo;s operating model for a {oneFirmAdjective(result)} firm. Straight lines omit capacity step-ups and inflation. Analysis of the member&rsquo;s economics, not Spaarke revenue.
           </p>
         </>
       ) : (
