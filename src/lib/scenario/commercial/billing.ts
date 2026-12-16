@@ -20,6 +20,12 @@ export type CohortBilling = {
   /** The cohort's fee components, for their billing terms; legacy cohorts pass none (one same-month stream). */
   components: readonly Pick<FeeComponent, "id" | "billing" | "advanceMonths">[];
   collectionLag: number;
+  /**
+   * Engine 05.16: the cohort is still under contract after the horizon. Advance invoices issued within the horizon then bill the
+   * months after it at the last month's amount, as the contract continues; otherwise the last advance invoice would be missing or
+   * cut short only because the model stops. Omitted, nothing is billed past the horizon.
+   */
+  continues?: boolean;
 };
 
 export type BillingResult = {
@@ -30,8 +36,11 @@ export type BillingResult = {
 
 const LEGACY_STREAM = "__total";
 
-/** Invoices for one stream of earned amounts (index 0 is month 1). */
-export function invoices(earned: readonly number[], term: BillingTerm, advanceMonths = 1): number[] {
+/**
+ * Invoices for one stream of earned amounts (index 0 is month 1). `after` is the amount earned in each month past the end of
+ * `earned` (0, the default, when nothing is earned after it); only advance invoices, which bill ahead, read it.
+ */
+export function invoices(earned: readonly number[], term: BillingTerm, advanceMonths = 1, after = 0): number[] {
   const billed = new Array<number>(earned.length).fill(0);
   if (term !== "advance") {
     earned.forEach((e, i) => (billed[i] = e));
@@ -40,9 +49,10 @@ export function invoices(earned: readonly number[], term: BillingTerm, advanceMo
   if (!Number.isInteger(advanceMonths) || advanceMonths < 1 || advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   const first = earned.findIndex((e) => e !== 0);
   if (first < 0) return billed;
-  for (let start = first; start < earned.length; start += advanceMonths) {
+  // Each invoice is issued the month before the period it covers; the last one issued within the horizon may cover months past it.
+  for (let start = first; start - 1 < earned.length && (start < earned.length || after !== 0); start += advanceMonths) {
     let amount = 0;
-    for (let i = start; i < Math.min(earned.length, start + advanceMonths); i++) amount += earned[i];
+    for (let i = start; i < start + advanceMonths; i++) amount += i < earned.length ? earned[i] : after;
     billed[Math.max(0, start - 1)] += amount;
   }
   return billed;
@@ -80,7 +90,7 @@ export function billingSchedule(rows: readonly KernelMonth[], termsFor: (cohort:
     for (const [id, e] of streams) {
       const c = termOf.get(id);
       if (!c && id !== LEGACY_STREAM) throw new Error(`No billing term for component ${id} of cohort ${cohort}`);
-      const b = invoices(e, c?.billing ?? "sameMonth", c?.advanceMonths ?? 1);
+      const b = invoices(e, c?.billing ?? "sameMonth", c?.advanceMonths ?? 1, t.continues ? e[HORIZON - 1] : 0);
       for (let i = 0; i < HORIZON; i++) {
         earned[i] += e[i];
         billed[i] += b[i];
