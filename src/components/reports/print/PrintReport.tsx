@@ -54,25 +54,14 @@ export type PrintReportIdentity = { scenarioLabel: string; versionLine: string; 
 /** The named page of a report's chapter: its running header carries the report's name. */
 export const reportPageName = (reportId: string): string => `print-report-${reportId.replace(/[^a-z0-9-]/gi, "-")}`;
 
-/** CSS string content: quotes, backslashes and markup escaped, one line. */
-function cssText(s: string): string {
-  return `"${s.replace(/[\r\n]+/g, " ").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/</g, "\\3c ")}"`;
-}
-
 /**
- * The page box of a chapter: US Letter, portrait, with the report's name and the series title as a running
- * header, and the identity and page number as a running footer. Page margin boxes print in Chromium 131 and
- * later; other browsers print the pages without them.
+ * The page box of a chapter: US Letter, portrait, with no page margin (Ralph, 2026-12-16). Any page margin is
+ * where the browser prints its own date, title, address and page count, over the report's; with none, the
+ * browser has nowhere to print them. The chapter's padding, repeated on every sheet, is the margin, and the
+ * running header and footer are Print Analysis's own (print-analysis.css).
  */
-export function reportPageCss(reportId: string, title: string, footer: string): string {
-  const font = "font:7.5pt Inter,Arial,sans-serif;color:#5b6270";
-  return (
-    `@page ${reportPageName(reportId)}{size:letter portrait;margin:0.8in 0.75in 0.75in;` +
-    `@top-left{content:${cssText(title)};${font};vertical-align:bottom;padding-bottom:10pt}` +
-    `@top-right{content:${cssText(`Spaarke · ${PRINT_TITLE.replace(/^Spaarke /, "")}`)};${font};vertical-align:bottom;padding-bottom:10pt}` +
-    `@bottom-left{content:${cssText(footer)};${font};vertical-align:top;padding-top:10pt}` +
-    `@bottom-right{content:"Page " counter(page) " of " counter(pages);${font};vertical-align:top;padding-top:10pt}}`
-  );
+export function reportPageCss(reportId: string): string {
+  return `@page ${reportPageName(reportId)}{size:letter portrait;margin:0}`;
 }
 
 /**
@@ -100,7 +89,6 @@ export function PrintReport({
   const id = (entryKey ?? `report:${reportId}`).replace(/[^a-z0-9-]/gi, "-");
   const H = `h${headingLevel}` as "h2";
   const conclusion = reportConclusion(reportId, result);
-  const footer = [`Scenario: ${identity.scenarioLabel}`, identity.versionLine, `As of ${identity.asOf}`].join(" · ");
   const rows: [string, string][] = [
     ["Scenario", identity.scenarioLabel],
     ["Model", identity.versionLine],
@@ -110,7 +98,7 @@ export function PrintReport({
   ];
   return (
     <section className="print-report" data-tone="light" data-print-entry={id} data-print-report={reportId} aria-labelledby={`pr-${id}`} style={{ page: reportPageName(reportId) }}>
-      <style data-print-report-page="" dangerouslySetInnerHTML={{ __html: reportPageCss(reportId, report.title, footer) }} />
+      <style data-print-report-page="" dangerouslySetInnerHTML={{ __html: reportPageCss(reportId) }} />
       <header className="pr-title" data-print-title="">
         <p className="pr-kicker">{PRINT_TITLE}</p>
         <H id={`pr-${id}`} className="pr-heading">

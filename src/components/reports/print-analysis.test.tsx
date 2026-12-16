@@ -129,9 +129,10 @@ test("each mode renders its cover, its pages in plan order, and the identity on 
     assert.ok(html.includes(esc(PRINT_TITLE)));
     const cover = pageOf(html, "cover");
     for (const part of [LABEL, "Firm profile", "Mid-size", VERSION_LINE, AS_OF, "0000000000000abcdef01", `v${RENDERER_VERSION}`]) assert.ok(cover.includes(esc(part)), `${mode} cover: ${part}`);
-    // The page margin carries the page number and the identity.
-    assert.match(html, /@page print-analysis\{@bottom-left\{content:"Scenario: /);
-    assert.match(html, /counter\(page\) " of " counter\(pages\)/);
+    // No page margin boxes (the browser would print its own header and footer in a margin): a running header and footer instead.
+    assert.ok(!html.includes("@bottom-left") && !html.includes("@top-left"), `${mode}: no margin boxes`);
+    assert.match(html, /data-print-running="head"[^>]*><span>[^<]+<\/span><span>/);
+    assert.ok(html.includes(`data-print-running="foot"`) && html.includes(esc(identityLine({ scenarioLabel: LABEL, versionLine: VERSION_LINE, asOf: AS_OF, snapshotId: "0000000000000abcdef01" }))), `${mode}: running footer`);
     // One h1 (the cover); every page is a labeled section.
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1);
     if (mode !== "executive") for (const id of Object.keys(REPORT_ANALYSES)) assert.ok(html.includes(`data-print-report="${id}"`), `${mode}: ${id} chapter`);
@@ -312,7 +313,7 @@ test("staff tables print for staff only; an investor print ignores them", () => 
   }
 });
 
-test("a report chapter: title block, its own named page with running header and page numbers, and nothing interactive", () => {
+test("a report chapter: title block, its own named page with no page margin, and nothing interactive", () => {
   const r = calculate(syntheticV5);
   for (const id of Object.keys(REPORT_ANALYSES)) {
     const report = reportById(id)!;
@@ -325,9 +326,8 @@ test("a report chapter: title block, its own named page with running header and 
     if (expected) assert.ok(html.includes(esc(expected)), `${id}: conclusion printed`);
     assert.ok(html.includes("Not stored (preview)"), `${id}: an unstored print says so`);
     assert.ok(html.includes(`page:${reportPageName(id)}`), `${id}: on its named page`);
-    const css = reportPageCss(id, report.title, "x");
-    assert.match(css, new RegExp(`^@page ${reportPageName(id)}\\{size:letter portrait;`));
-    assert.ok(css.includes(`@top-left{content:"${report.title}"`) && css.includes('counter(page) " of " counter(pages)'), id);
+    // No page margin, so the browser prints no header or footer of its own; the chapter's padding is the margin.
+    assert.equal(reportPageCss(id), `@page ${reportPageName(id)}{size:letter portrait;margin:0}`);
     // Numbered sections with their taglines and leads, as on screen; no links, buttons or expanders.
     assert.ok((html.match(/data-section-lead=""/g) ?? []).length >= 4, `${id}: sections`);
     for (const tag of ["<button", "<a ", "<details", "<summary", "<input", "<select"]) assert.ok(!html.includes(tag), `${id}: ${tag}`);

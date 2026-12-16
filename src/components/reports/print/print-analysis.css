@@ -11,9 +11,20 @@
  * The page number and identity line sit in the page margin; PrintAnalysis
  * writes them into the named page with the scenario's own text.
  */
+/*
+ * No page margin (Ralph, 2026-12-16): a page margin is where the browser prints its own date, title, address
+ * and page count over the report's. With none, it prints nothing of its own; each section's padding, repeated
+ * on every sheet it runs onto (box-decoration-break: clone), is the margin, and the running header and footer
+ * are two fixed lines that print on every sheet.
+ */
 @page print-analysis {
   size: letter portrait;
-  margin: 0.8in 0.75in 0.75in;
+  margin: 0;
+}
+
+/* The running header and footer: print only. */
+#print-analysis .pa-running {
+  display: none;
 }
 
 #print-analysis {
@@ -71,57 +82,206 @@
   #print-analysis .no-print {
     display: none !important;
   }
-  #print-analysis .print-page {
+  /* The sheet margin, on every sheet a section runs onto. No zoom: scaled content breaks across sheets badly (blank sheets). */
+  #print-analysis .print-page,
+  #print-analysis .print-report {
     break-before: page;
-    padding: 0;
+    padding: 0.85in 0.75in 0.8in !important;
     border-top: 0 !important;
-    /* Slide scale: one exhibit, its tiles, chart, table and qualifications on one landscape sheet. */
-    zoom: 0.62;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    font-size: 9.5pt;
   }
-  /* A data table on a portrait sheet: larger than the exhibit scale, a 12-month block still fits the width. */
-  #print-analysis .print-page:has([data-print-table]) {
-    zoom: 0.8;
-  }
-  /* The page margin carries the identity line on every sheet; the in-flow copy is for the screen. */
-  #print-analysis .print-page > .print-identity {
-    display: none;
-  }
-  #print-analysis .print-page:first-of-type {
+  #print-analysis > .print-page:first-of-type,
+  #print-analysis > .pa-running + .pa-running + .print-page {
     break-before: auto;
+  }
+  #print-analysis .pa-running {
+    display: flex;
+    position: fixed;
+    left: 0.75in;
+    right: 0.75in;
+    justify-content: space-between;
+    gap: 24pt;
+    color: #5b6270;
+    font-size: 7.5pt;
+    line-height: 1.3;
+  }
+  #print-analysis .pa-running-head {
+    top: 0.4in;
+    padding-bottom: 4pt;
+    border-bottom: 0.5pt solid #c9ced6;
+  }
+  #print-analysis .pa-running-foot {
+    bottom: 0.4in;
+    padding-top: 4pt;
+    border-top: 0.5pt solid #c9ced6;
+  }
+  #print-analysis .pa-running span:last-child {
+    text-align: right;
+  }
+  /* The running footer carries the identity on every sheet; the in-flow copy is for the screen. */
+  #print-analysis .print-page > .print-identity,
+  #print-analysis .print-page .print-running {
+    display: none;
   }
   /* Tables print whole; nothing scrolls on paper. */
   #print-analysis [role="region"] {
     overflow: visible !important;
   }
-  /* A slide-sized chart: the chart, its tiles and its table share a sheet where they fit. */
-  #print-analysis [data-print-variant="exhibit"] svg[role="img"] {
-    max-height: 3.5in;
-    width: 100%;
+
+  /* ------------------------------------------------ typeset, not a screen print (Ralph, 2026-12-16) */
+
+  /* Type: the screen's pixel sizes become a print scale (body 9.5pt), as the chapters set theirs. */
+  #print-analysis .print-page h2 {
+    font-size: 18pt !important;
+    line-height: 1.15;
   }
-  /* Dashboard charts sized so a block and its figures share a sheet. */
-  #print-analysis [data-print-dashboard] svg[role="img"] {
-    max-height: 2.6in;
-    width: 100%;
+  #print-analysis .print-page h3 {
+    font-size: 13pt !important;
+    line-height: 1.2;
   }
-  /* The KPI row prints four across, whatever the screen breakpoint. */
+  #print-analysis .print-page h4 {
+    font-size: 11pt !important;
+    line-height: 1.25;
+  }
+  #print-analysis .print-page :is([class*="text-[clamp(17px"], [class*="text-[16px]"], [class*="text-[17px]"], [class*="text-[15px]"]) {
+    font-size: 10pt !important;
+    line-height: 1.4 !important;
+  }
+  #print-analysis .print-page :is([class*="text-[14px]"], [class*="text-[13px]"]) {
+    font-size: 8.75pt !important;
+    line-height: 1.4 !important;
+  }
+  #print-analysis .print-page :is([class*="text-[12px]"], [class*="text-[11px]"]) {
+    font-size: 7.5pt !important;
+    line-height: 1.35 !important;
+  }
+  #print-analysis .print-page.print-cover h1 {
+    font-size: 26pt !important;
+    line-height: 1.1;
+  }
+  #print-analysis .print-page.print-cover :is(dl, ol) {
+    font-size: 9.5pt;
+  }
+  #print-analysis .print-page.print-cover ul {
+    font-size: 8pt;
+  }
+
+  /* No cards: a block is set off by a rule above it, without a box, fill or rounding. */
+  #print-analysis .print-page :is(section, div, p, figure)[class*="rounded-2xl"] {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] {
+    gap: 0 !important;
+  }
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] > :is(section, div) {
+    gap: 0 !important;
+  }
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] section {
+    margin-top: 14pt;
+    padding-top: 9pt !important;
+    border-top: 0.75pt solid #14171c !important;
+    break-inside: auto;
+  }
+  /* Blocks flow as plain columns on paper: flex columns split across sheets badly (overlapping lines). */
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] section,
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] section > div {
+    display: block !important;
+    height: auto !important;
+  }
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] section > div > * + *,
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] section > * + * {
+    margin-top: 8pt;
+  }
+  #print-analysis [data-print-dashboard] [data-summary-dashboard] > section:first-child {
+    margin-top: 0;
+    border-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  /* A block's opening (eyebrow, title, lead) stays with what follows it; figures and figure rows never split. */
+  #print-analysis .print-page :is(h3, h4, [data-overview-narrative], [data-first-year], [data-payback-lead], [data-leverage-lead]) {
+    break-after: avoid;
+  }
+  #print-analysis .print-page :is(figure, dl, [data-capital-conclusion], [data-exhibit-about]) {
+    break-inside: avoid;
+  }
+
+  /* Figure rows: ruled figures, not tinted tiles. */
+  #print-analysis .print-page dl > div[class*="rounded-xl"] {
+    border-radius: 0 !important;
+    background: none !important;
+    border-top: 1.25pt solid #14171c;
+    padding: 4pt 0 0 !important;
+  }
+  #print-analysis .print-page dl > div[class*="rounded-xl"] dt {
+    color: #4b525e;
+    font-size: 7.5pt !important;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  #print-analysis .print-page dl > div[class*="rounded-xl"] dd:first-of-type {
+    font-size: 14pt !important;
+    line-height: 1.15;
+  }
+  #print-analysis .print-page dl > div[class*="rounded-xl"] dd + dd {
+    font-size: 7.5pt !important;
+  }
+  /* A dark headline tile prints as ruled figures on white. */
+  #print-analysis .print-page [class*="bg-[#0a0a0a]"] {
+    background: none !important;
+    color: #14171c !important;
+    border-top: 1.25pt solid #14171c;
+    border-radius: 0 !important;
+    padding: 4pt 0 0 !important;
+  }
+  #print-analysis .print-page [class*="bg-[#0a0a0a]"] * {
+    color: inherit !important;
+  }
+  #print-analysis .print-page dl[data-exhibit="summary.kpis"],
+  #print-analysis .print-page dl.grid {
+    column-gap: 14pt !important;
+    row-gap: 8pt !important;
+  }
+  /* The KPI row prints four across; a block's own figures three across. */
   #print-analysis [data-print-dashboard] dl[data-exhibit="summary.kpis"] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  /* A 12-month block of a monthly schedule fits the sheet; the next block starts below it. */
-  #print-analysis [data-print-table] th,
-  #print-analysis [data-print-table] td {
-    font-size: 12px;
+
+  /* Callouts (the capital conclusion and the like): a rule at the left, no box. */
+  #print-analysis .print-page p[class*="rounded-xl"][class*="border"] {
+    border: 0 !important;
+    border-left: 2pt solid currentColor !important;
+    border-radius: 0 !important;
+    background: none !important;
+    padding: 1pt 0 1pt 9pt !important;
   }
-  /* Metric tiles in rows of four on paper, whatever the screen breakpoint (exhibit pages; chapters typeset their own, print-report.css). */
-  #print-analysis .print-page [data-exhibit] > div > dl.grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+  /* Charts sized to the column, so a block and its figures share a sheet. */
+  #print-analysis .print-page svg[role="img"] {
+    max-height: 2.7in;
+    width: 100%;
   }
-  #print-analysis .print-page [data-exhibit] > div > dl.grid > div {
-    padding: 8px 12px;
-  }
-  #print-analysis th,
-  #print-analysis td {
+
+  /* Tables: hairline rules, compact rows, header repeated on each sheet. */
+  #print-analysis .print-page :is(th, td) {
     padding-top: 2pt !important;
     padding-bottom: 2pt !important;
+    font-size: 8pt !important;
+    line-height: 1.3 !important;
+  }
+  #print-analysis .print-page thead tr {
+    background: none !important;
+    border-bottom: 0.75pt solid #14171c;
+  }
+  #print-analysis .print-page caption {
+    font-size: 8.5pt !important;
+    font-weight: 600;
+    color: #14171c;
   }
 }

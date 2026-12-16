@@ -74,7 +74,7 @@ export default async function InvestorPrintAnalysis({ searchParams }: { searchPa
           <span className="text-fg-mid text-[14px]">
             {PRINT_MODE_LABELS[mode]} analysis, snapshot {stored.snapshotId}. Letter; choose Save as PDF in the print dialog.
           </span>
-          <PrintButton auto={q.print === "1"} />
+          <PrintButton auto={q.print === "1"} closeHref={BACK} />
         </div>
       </div>
       <PrintAnalysis
