@@ -514,7 +514,7 @@ export function ScenarioMenus({
         )}
       </div>
 
-      {/* In the lab's row Save is last, at the far right after the save line (Ralph's UAT, 2026-12-13). */}
+      {/* In the lab's row Save is last, at the far right (Ralph's UAT, 2026-12-13); the save line is left of the buttons (2026-12-16). */}
       <div ref={saveWrap} className={compact ? "sm:relative sm:order-[100]" : "relative"}>
         <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (
