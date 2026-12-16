@@ -84,7 +84,11 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.20 (owner, 2026-12-16): the sized funding requirement holds the minimum
   // cash balance on top of the reserve: peak need x (1 + reserve) + minimum
   // cash - opening cash. Every other output is unchanged.
-  "investor-v5": "05.20",
+  // 05.21 (owner, 2026-12-16, Q11): commercial capacity inputs: sales headcount
+  // by year and opportunities per seller (sales capacity), the secured pipeline,
+  // and the member's capacity tiers for the economics of growth. Additive
+  // outputs only; every input at 0 reproduces 05.20.
+  "investor-v5": "05.21",
   "mlo-v3": "03.00",
 };
 

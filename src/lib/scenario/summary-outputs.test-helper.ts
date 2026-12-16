@@ -3,9 +3,19 @@ export const ENGINE_0519_ROW_FIELDS: readonly string[] = ["badDebt", "depreciati
 /** Engine 05.19: the annual network fields it added. */
 export const ENGINE_0519_ANNUAL_FIELDS: readonly string[] = [...ENGINE_0519_ROW_FIELDS, "lossCarryforward", "ebitdaMargin", "fcfMargin", "revenueGrowth", "ruleOf40", "ruleOf40Fcf"];
 
+/** Engine 05.21: the commercial capacity outputs it added, wherever they sit (metrics years, alternatives, per size). */
+export const ENGINE_0521_FIELDS: readonly string[] = ["salesCapacity", "salesCapacityGap", "securedCovered", "stillToFind", "capacitySchedule"];
+const withoutFields = (x: unknown, keys: readonly string[]): unknown =>
+  Array.isArray(x)
+    ? x.map((v) => withoutFields(v, keys))
+    : x && typeof x === "object"
+      ? Object.fromEntries(Object.entries(x as Record<string, unknown>).filter(([k]) => !keys.includes(k)).map(([k, v]) => [k, withoutFields(v, keys)]))
+      : x;
+
 /** The executive summary's additive outputs (2026-12-13), removed so the earlier releases' digests still prove their figures unchanged. */
 export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T): T {
-  const o = { ...out } as Record<string, unknown>;
+  // Engine 05.21: its fields are additive and absent (null) at the defaults, which reproduce 05.20.
+  const o = withoutFields(out, ENGINE_0521_FIELDS) as Record<string, unknown>;
   delete o.ledger;
   // Release 05.08: the levers summary (null unless leverMode is 1).
   delete o.levers;

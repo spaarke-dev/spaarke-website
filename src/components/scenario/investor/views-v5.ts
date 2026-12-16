@@ -80,6 +80,8 @@ const memberFields = [
   f("realizedMarginGain", "Realized margin gain a year (0 not entered)", 0, 10000, 25, "$K"),
   f("variableShareBaseline", "Variable share of today's spend", 0, 100, 1, "%"),
   f("variableShareMlo", "Variable share of the MLO fee", 0, 100, 1, "%"),
+  f("memberCapacityStep", "Member capacity step: demand growth per tier (0 not entered)", 0, 100, 5, "%"),
+  f("memberCapacityStepCost", "Cost of each member capacity tier, share of comparable spend", 0, 100, 1, "%"),
   f("demandGrowth", "Growth in operating demand", 0, 200, 5, "%"),
 ];
 const budgetFields = [
@@ -127,6 +129,14 @@ const financeFields = [
   f("payablesDays", "Days payable outstanding on operating costs", 0, 120, 5, "days"),
   f("badDebtRate", "Bad debt, share of billed revenue", 0, 20, 0.5, "%"),
   f("onboardingLimit", "Most members onboarded in a year (0 no limit)", 0, 100),
+  // Engine 05.21: commercial capacity.
+  f("sellers1", "Sales headcount, Year 1 (0 not entered)", 0, 50),
+  f("sellers2", "Sales headcount, Year 2 (0 not entered)", 0, 50),
+  f("sellers3", "Sales headcount, Year 3 (0 not entered)", 0, 50),
+  f("sellers4", "Sales headcount, Year 4 (0 not entered)", 0, 50),
+  f("sellers5", "Sales headcount, Year 5 (0 not entered)", 0, 50),
+  f("opportunitiesPerSeller", "Qualified opportunities one seller works a year (0 not entered)", 0, 200),
+  f("securedPipeline", "Secured pipeline: qualified opportunities in hand (0 none)", 0, 500),
 ];
 const capacityFields = [
   f("baseCapacity", "Firm-MSOs the base central budget supports", 1, 30),

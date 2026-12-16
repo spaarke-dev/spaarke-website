@@ -26,6 +26,9 @@ const ALTERNATIVES: InvestorV5Key[] = [
   "realizedMarginGain",
   "variableShareBaseline",
   "variableShareMlo",
+  // Engine 05.21: the member capacity schedule.
+  "memberCapacityStep",
+  "memberCapacityStepCost",
 ];
 /** Workflow and productivity: catalog "advanced", asked in step 3. */
 const WORKFLOW: InvestorV5Key[] = ["workflowVolume", "beforeMinutes", "afterMinutes", "hourly", "techPerUnit", "realization"];
