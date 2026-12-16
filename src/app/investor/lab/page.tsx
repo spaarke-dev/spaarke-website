@@ -1,6 +1,7 @@
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspace";
+import { FoldAiOnLoad } from "@/components/investor/AiPane";
 import { heldChangeFor } from "@/lib/scenario/what-if-server";
 import { versionLabel } from "@/lib/scenario/versions";
 import { releasedResult } from "@/lib/reports/released";
@@ -50,6 +51,8 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
       : undefined;
   return (
     <>
+      {/* Ask Spaarke starts closed every time the lab opens (Ralph, 2026-12-16). */}
+      <FoldAiOnLoad />
       {lab ? (
         <div>
           <InvestorLabWorkspace

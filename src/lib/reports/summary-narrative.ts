@@ -26,7 +26,7 @@
  * owner's wording.
  */
 
-export const SUMMARY_NARRATIVE_VERSION = "3";
+export const SUMMARY_NARRATIVE_VERSION = "4";
 
 export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "risks" | "growth";
 
@@ -34,7 +34,12 @@ export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomic
 export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: string }> = {
   commercial: {
     exhibitId: "revenue.recurring",
-    text: "Each Firm-MSO represents a long-term commercial relationship encompassing the agreed operating capabilities of a law firm, rather than an individual software subscription. As the network expands, Spaarke deploys its technology, intellectual property and operating expertise across a larger revenue base. Growth can come from both new members and expanded contracted capabilities.",
+    // Owner wording, 2026-12-16; paragraphs are separated by a blank line.
+    text: [
+      "Spaarke establishes long-term, integrated operating relationships rather than selling individual software subscriptions or transactional services. Each Firm-MSO represents a significant recurring revenue commitment, with contemplated service agreements of 10\u201315 years or longer, supporting revenue durability and long-term economic value.",
+      "Growth is driven by both the addition of new members and the expansion of operating capabilities within existing members. Spaarke leverages its shared technology, intellectual property and operating expertise across an expanding network, creating the potential for increasing revenue without a proportional increase in central operating costs.",
+      "Contracted recurring revenue (CRR) provides forward visibility into the revenue base, while activated recurring revenue (ARR) reflects operating relationships already generating recurring fees. The difference represents the opportunity to convert existing commercial commitments into operating revenue.",
+    ].join("\n\n"),
   },
   financial: {
     exhibitId: "scale.revenue-delivery",

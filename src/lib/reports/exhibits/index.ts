@@ -20,7 +20,7 @@ import { capitalFundingSummary, capitalFundingSummaryV2 } from "./capital-fundin
 import { capitalTornado, capitalTornadoV1 } from "./capital-tornado";
 import { summaryHeadlines } from "./summary";
 import { msoContractYear, scaleSeasonedMargin, financeContributionBridge } from "./story";
-import { revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics, memberScaleEconomicsV2 } from "./pitch";
+import { revenueRecurring, revenueRecurringV2, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics, memberScaleEconomicsV2 } from "./pitch";
 import { summaryKpisV1, summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryUnitEconomicsV1, summaryOperatingLeverage, summaryCapital } from "./summary-dashboard";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -77,6 +77,7 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   // The six pitch exhibits (2026-12-16): recurring revenue, one Firm-MSO's payback, revenue against delivery cost, the member
   // value waterfall and the economics of growth. member.value-capture version 3 shows the premium as the capability fee.
   revenueRecurring,
+  revenueRecurringV2,
   msoMemberPayback,
   scaleRevenueDelivery,
   memberValueWaterfall,

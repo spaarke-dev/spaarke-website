@@ -23,7 +23,9 @@ import {
   PAYBACK_MONTHS,
   PITCH_EXHIBITS,
   primarySize,
+  recurringLead,
   revenueRecurring,
+  revenueRecurringV2,
   scaleRevenueDelivery,
   WATERFALL_BUDGET,
 } from "./exhibits/pitch";
@@ -67,7 +69,8 @@ test("registered (06 at version 2), approved, listed in their reports, with real
   for (const e of PITCH_EXHIBITS) {
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
     // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
-    assert.equal(e.version, e === memberScaleEconomicsV2 ? 2 : 1);
+    // revenue.recurring version 2 (2026-12-16): the CRR growth rate and the owner's wording.
+    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -225,4 +228,36 @@ test("06 version 2: the crossover reads Lower from day one when the MLO already 
   assert.equal(v2.empty, "None");
   // Not entered: nothing to read.
   assert.equal(v2.read(levers), null);
+});
+
+test("01 version 2: the lead sentence, the CRR growth rate and the activated share are the scenario's own figures", () => {
+  assert.equal(exhibitById("revenue.recurring"), revenueRecurringV2);
+  assert.equal(exhibitById("revenue.recurring", 1), revenueRecurring);
+  for (const [, r] of RESULTS) {
+    const y1 = r.metrics.years[0];
+    const y5 = r.metrics.years[4];
+    const cagr = read(revenueRecurringV2, "crrCagr", r);
+    if (y1.crr > 0) assert.ok(Math.abs(cagr! - ((y5.crr / y1.crr) ** 0.25 - 1) * 100) < 1e-9);
+    else assert.equal(cagr, null);
+    assert.ok(Math.abs(read(revenueRecurringV2, "activatedShare5", r)! - (y5.arr / y5.crr) * 100) < 1e-9);
+    const lead = recurringLead(r);
+    assert.match(lead, new RegExp(`with ${y5.signedFirms} signed and ${y5.liveFirms} operating Firm-MSOs\\.$`));
+    if (cagr !== null) assert.ok(lead.includes(`compound annual growth rate of ${Math.round(cagr)}%`));
+    // The awaiting-activation figure is CRR less ARR as each is shown, so the three figures add up on the page.
+    const c = revenueRecurringV2.conclusion(r);
+    const shown = (k: number) => Math.round(k / 100) / 10;
+    const gap = shown(y5.crr) - shown(y5.arr);
+    if (gap > 0) assert.ok(c.endsWith(`with a further ${"$"}${gap.toFixed(1)}M in contracted recurring revenue awaiting activation.`), c);
+  }
+  // Counts below ten are written out; one member is singular.
+  const y1 = plain.metrics.years[0];
+  const withY1 = (n: number) => ({ ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: n }, ...plain.metrics.years.slice(1)] } }) as R;
+  assert.match(recurringLead(withY1(3)), /^In Year 1, we sign three new Firm-MSO members /);
+  assert.match(recurringLead(withY1(1)), /^In Year 1, we sign one new Firm-MSO member and/);
+  assert.match(recurringLead(withY1(12)), /^In Year 1, we sign 12 new Firm-MSO members /);
+  assert.match(recurringLead(withY1(0)), /^No Firm-MSO member signs in Year 1\./);
+  // No Year 1 CRR: no growth rate is claimed.
+  const noY1 = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 0, crr: 0 }, ...plain.metrics.years.slice(1)] } } as R;
+  assert.equal(read(revenueRecurringV2, "crrCagr", noY1), null);
+  assert.doesNotMatch(recurringLead(noY1), /compound annual growth/);
 });

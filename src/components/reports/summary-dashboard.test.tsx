@@ -7,7 +7,7 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
@@ -450,15 +450,18 @@ test("Why this matters leads with the approved paragraph, the same in every scen
         if (!html.includes(`data-exhibit="${n.exhibitId}"`)) continue;
         const b = block(html, n.exhibitId);
         const about = b.slice(b.indexOf("data-exhibit-about"));
-        const at = about.indexOf(esc(n.text));
+        // A narrative may run to several paragraphs (01, owner wording 2026-12-16); each is shown, in order.
+        const paras = n.text.split(/\n\n+/);
+        const at = about.indexOf(esc(paras[0]));
         assert.ok(at > 0, `${n.exhibitId}: narrative`);
+        for (let i = 1; i < paras.length; i++) assert.ok(about.indexOf(esc(paras[i])) > about.indexOf(esc(paras[i - 1])), `${n.exhibitId}: paragraph ${i + 1}`);
         assert.ok(about.indexOf("In this scenario: ") > at, `${n.exhibitId}: scenario text after the narrative`);
       }
     }
   }
   for (const n of Object.values(SUMMARY_NARRATIVE)) {
     assert.doesNotMatch(n.text, /\u2014|\bpartners?\b|\boffer\b|Palantir/i);
-    assert.ok(n.text.split(/(?<=\.)\s+/).length <= 4, `${n.exhibitId}: one short paragraph`);
+    for (const para of n.text.split(/\n\n+/)) assert.ok(para.split(/(?<=\.)\s+/).length <= 4, `${n.exhibitId}: short paragraphs`);
   }
   assert.ok(render({ identity: { scenarioLabel: "S", asOf: "2026-12-14", versionLine: "v" } }).includes(`Narrative v${SUMMARY_NARRATIVE_VERSION}`));
 });
@@ -478,7 +481,12 @@ test("01 and 03 legends name their series", () => {
   for (const l of ["CRR, contracted", "ARR, activated"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
   for (const l of ["Recognized revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
   // 01 states the first year in a sentence.
-  assert.match(block(html, "revenue.recurring"), /data-first-year="">In the first year we close /);
+  // 01 leads with the owner's sentence, figures from the scenario (2026-12-16), and the CRR growth rate under the CRR figure.
+  assert.ok(block(html, "revenue.recurring").includes(`data-first-year="">${esc(recurringLead(r))}<`));
+  assert.match(recurringLead(r), /^In Year 1, we sign [a-z]+ new Firm-MSO members? and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\. Contracted recurring revenue grows at a compound annual growth rate of \d+%, reaching \$[\d.]+M by Year 5, with \d+ signed and \d+ operating Firm-MSOs\.$/);
+  const crr = block(html, "revenue.recurring").slice(block(html, "revenue.recurring").indexOf('data-metric="crr5"'));
+  assert.match(crr.slice(0, crr.indexOf("</div>")), /\d+% CAGR/);
+  assert.match(block(html, "revenue.recurring"), /[\d.]+% of CRR activated/);
 });
 test("the capital conclusion sits under the KPIs and follows the scenario", () => {
   const kinds = [r, short, negative].map((x) => /data-capital-conclusion="([a-z-]+)"/.exec(renderFor(x))?.[1]);

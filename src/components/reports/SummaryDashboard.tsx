@@ -17,14 +17,14 @@ import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
 import {
-  firstYearSentence,
   memberScaleEconomicsV2 as memberScaleEconomics,
   memberValueWaterfall,
   msoMemberPayback,
   NOT_IN_PLAN,
   PAYBACK_MONTHS,
   primarySize,
-  revenueRecurring,
+  recurringLead,
+  revenueRecurringV2 as revenueRecurring,
   scaleRevenueDelivery,
   sizeLabel,
 } from "@/lib/reports/exhibits/pitch";
@@ -156,9 +156,13 @@ function About({ exhibitId, description, detail, links, nav }: { exhibitId: stri
   const text = (
     <>
       {narrative && (
-        <p className="text-fg text-[14px] leading-relaxed" data-exhibit-narrative="">
-          {narrative}
-        </p>
+        <div className="space-y-2" data-exhibit-narrative="">
+          {narrative.split(/\n\n+/).map((para, i) => (
+            <p key={i} className="text-fg text-[14px] leading-relaxed">
+              {para}
+            </p>
+          ))}
+        </div>
       )}
       <p className="text-fg-mid text-[13px] leading-relaxed" data-exhibit-description="">
         <span className="text-fg font-semibold">In this scenario: </span>
@@ -252,12 +256,12 @@ type Tone = "plain" | "positive" | "warning" | "negative";
 const TONE_TEXT: Record<Tone, string> = { plain: "text-fg", positive: "text-[#0f6b5f]", warning: "text-[#a1560b]", negative: "text-[#b42318]" };
 
 /** A small labeled figure on the light panel. */
-function Figure({ id, label, value, tone = "plain", note }: { id?: string; label: string; value: string; tone?: Tone; note?: string }) {
+function Figure({ id, label, value, tone = "plain", note, noteTone }: { id?: string; label: string; value: string; tone?: Tone; note?: string; noteTone?: Tone }) {
   return (
     <div data-metric={id} className={`${panel} min-w-0 px-3 py-2.5`}>
       <dt className="text-fg text-[13px] leading-snug font-semibold">{label}</dt>
       <dd className={`font-display m-0 mt-1 text-[clamp(18px,1.8vw,24px)] font-semibold break-words tabular-nums tracking-[-0.01em] ${TONE_TEXT[tone]}`}>{value}</dd>
-      {note && <dd className="text-fg-mid m-0 mt-0.5 text-[11px]">{note}</dd>}
+      {note && <dd className={`m-0 mt-0.5 text-[11px] ${noteTone ? `font-semibold ${TONE_TEXT[noteTone]}` : "text-fg-mid"}`}>{note}</dd>}
     </div>
   );
 }
@@ -412,7 +416,14 @@ function CapitalLine({ result }: { result: R }) {
         <circle cx="10" cy="10" r="8.25" strokeWidth="1.5" />
         <path d={st.path} strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span>{c.text}</span>
+      <span>
+        <span className="block">{c.text}</span>
+        {c.note && (
+          <span className="text-fg mt-1.5 block text-[15px] leading-relaxed font-normal" data-capital-note="">
+            {c.note}
+          </span>
+        )}
+      </span>
     </p>
   );
 }
@@ -428,11 +439,23 @@ function Recurring({ result, level, nav, headline, description }: { result: R; l
   return (
     <Card exhibitId={revenueRecurring.exhibitId} eyebrow="01 / Revenue and growth" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[revenueRecurring.exhibitId]} nav={nav}>
       <p className="text-fg text-[15px] leading-snug font-medium" data-first-year="">
-        {firstYearSentence(result)}
+        {recurringLead(result)}
       </p>
       <Figures columns="grid-cols-3">
-        <Figure id="crr5" label="CRR at Y5" value={textOf(revenueRecurring, "crr5", result)} />
-        <Figure id="arr5" label="ARR at Y5" value={textOf(revenueRecurring, "arr5", result)} />
+        <Figure
+          id="crr5"
+          label="CRR at Y5"
+          value={textOf(revenueRecurring, "crr5", result)}
+          note={valueOf(revenueRecurring, "crrCagr", result) === null ? undefined : textOf(revenueRecurring, "crrCagr", result)}
+          // Growth reads green, a decline red (owner mock, 2026-12-16).
+          noteTone={(valueOf(revenueRecurring, "crrCagr", result) ?? 0) < 0 ? "negative" : "positive"}
+        />
+        <Figure
+          id="arr5"
+          label="ARR at Y5"
+          value={textOf(revenueRecurring, "arr5", result)}
+          note={valueOf(revenueRecurring, "activatedShare5", result) === null ? undefined : textOf(revenueRecurring, "activatedShare5", result)}
+        />
         <Figure id="signed5" label="Members signed by Y5" value={textOf(revenueRecurring, "signed5", result)} note={`${textOf(revenueRecurring, "live5", result)} operating`} />
       </Figures>
       <Chart print={nav.print} title="Contracted (CRR) and activated (ARR) recurring revenue ($M)" periods={revenueRecurring.periods} series={lines} unit="usd" />

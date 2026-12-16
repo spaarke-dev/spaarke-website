@@ -29,7 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
-import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -131,7 +131,13 @@ export type CapitalConclusion = {
   kind: "sustainable" | "below-zero" | "reserve" | "not-sustainable" | "unavailable";
   tone: OverviewTone;
   text: string;
+  /** A second sentence under the conclusion; only when the plan reaches sustainability. */
+  note?: string;
 };
+
+/** The owner's line under a sustainable capital conclusion (2026-12-16). True only when the scenario reaches sustained positive cash flow. */
+export const SUSTAINABILITY_NOTE =
+  "Spaarke is designed to reach financial sustainability through recurring operating relationships. Additional capital can accelerate member acquisition, transformation and market expansion rather than fund continuing operating losses.";
 
 /**
  * The capital sufficiency conclusion under the four KPIs (owner spec 4.4,
@@ -158,6 +164,7 @@ export function capitalConclusion(r: R): CapitalConclusion {
         needed === null || selected === null
           ? "Initial capitalization supports the modeled path to financial sustainability."
           : `The ${moneyK(selected)} of initial funding carries the plan: it needs ${moneyK(needed)}, and operating cash flow is positive from ${month} onward.`,
+      note: SUSTAINABILITY_NOTE,
     };
   }
   if (!a.sustainable)

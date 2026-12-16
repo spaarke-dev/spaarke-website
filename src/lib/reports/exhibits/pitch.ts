@@ -113,6 +113,79 @@ export const revenueRecurring: ExhibitDef<R> = {
   status: "approved",
 };
 
+/** Counts one to nine in words, as the owner writes them ("three new Firm-MSO members"); larger counts as figures. */
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const countWord = (n: number) => (Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : num(n));
+/** A share or growth rate as a whole percent, for the lead sentence and card notes. */
+const wholePct = (x: number) => `${Math.round(x)}%`;
+/** $M at one decimal, rounded the way the cards show it, so the gap equals CRR less ARR as displayed. */
+const shownM = (k: number) => Math.round(k / 100) / 10;
+
+/** CRR compound annual growth from Year 1 to Year 5 (four years of growth), percent; null without Year 1 CRR. */
+const crrCagr: MetricDef<R> = {
+  metricId: "crrCagr",
+  label: "CRR compound annual growth rate, Year 1 to Year 5 (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => {
+    const a = years(r)[0].crr;
+    const b = years(r)[4].crr;
+    return a > 0 && b > 0 ? ((b / a) ** (1 / 4) - 1) * 100 : null;
+  },
+  format: (x) => `${wholePct(x)} CAGR`,
+  empty: "Not defined",
+};
+/** The share of Year 5 CRR that is activated (ARR / CRR), percent. */
+const activatedShare5: MetricDef<R> = {
+  metricId: "activatedShare5",
+  label: "Share of Year 5 CRR activated (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => (years(r)[4].crr > 0 ? (years(r)[4].arr / years(r)[4].crr) * 100 : null),
+  format: (x) => `${pct(x)} of CRR activated`,
+  empty: "Not defined",
+};
+
+/**
+ * The lead under 01's headline (owner wording, 2026-12-16): "In Year 1, we sign three new Firm-MSO members and generate
+ * $6.6M in contracted recurring revenue (CRR). Contracted recurring revenue grows at a compound annual growth rate of 157%,
+ * reaching $288.0M by Year 5, with 78 signed and 65 operating Firm-MSOs." Every figure is the scenario's.
+ */
+export function recurringLead(r: R): string {
+  const y1 = years(r)[0];
+  const y5 = years(r)[4];
+  const first =
+    y1.signedFirms > 0
+      ? `In Year 1, we sign ${countWord(y1.signedFirms)} new Firm-MSO ${y1.signedFirms === 1 ? "member" : "members"} and generate ${millions(y1.crr)} in contracted recurring revenue (CRR).`
+      : "No Firm-MSO member signs in Year 1.";
+  if (!(y5.crr > 0)) return `${first} No recurring revenue is contracted by Year 5.`;
+  const cagr = crrCagr.read(r);
+  const firms = `with ${num(y5.signedFirms)} signed and ${num(y5.liveFirms)} operating Firm-MSOs`;
+  const growth =
+    cagr === null
+      ? `Contracted recurring revenue reaches ${millions(y5.crr)} by Year 5, ${firms}.`
+      : `Contracted recurring revenue grows at a compound annual growth rate of ${wholePct(cagr)}, reaching ${millions(y5.crr)} by Year 5, ${firms}.`;
+  return `${first} ${growth}`;
+}
+
+/** "In this scenario" for 01, version 2 (owner wording, 2026-12-16). */
+function recurringConclusionV2(r: R): string {
+  const y = years(r)[4];
+  if (!(y.crr > 0)) return "No recurring revenue is contracted within the five years.";
+  const gap = shownM(y.crr) - shownM(y.arr);
+  const rest = gap > 0 ? `, with a further $${gap.toFixed(1)}M in contracted recurring revenue awaiting activation` : ", all of it activated";
+  return `By Year 5, ${millions(y.crr)} in contracted recurring revenue supports ${millions(y.arr)} in activated recurring revenue${rest}.`;
+}
+
+/** Version 2 (owner review, 2026-12-16): the CRR growth rate and the activated share, and the owner's wording. */
+export const revenueRecurringV2: ExhibitDef<R> = {
+  ...revenueRecurring,
+  version: 2,
+  conclusion: recurringConclusionV2,
+  metrics: [crr5, arr5, signed5, live5, signed1, crr1, crrCagr, activatedShare5],
+  methodology: `${revenueRecurring.methodology} The CRR growth rate is the compound annual rate from Year 1 to Year 5 CRR, four years of growth. The awaiting-activation figure is CRR less ARR as each is shown, to one decimal.`,
+};
+
 // ----------------------------------------------- 02 one Firm-MSO's payback
 
 /** Months after signing shown for one firm's recovery. */
@@ -459,4 +532,4 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;

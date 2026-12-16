@@ -10,6 +10,7 @@ import {
   capitalDistinction,
   executiveOverview,
   capitalConclusion,
+  SUSTAINABILITY_NOTE,
   exhibitDescriptions,
   exhibitHeadlines,
   headerSentence,
@@ -98,7 +99,10 @@ test("capital conclusion: supported only when the engine finds cash above zero a
     kind: "sustainable",
     tone: "good",
     text: `The ${moneyK(base.network.funding.capitalSelected!)} of initial funding carries the plan: it needs ${moneyK(base.network.funding.fundingToSustainability!)}, and operating cash flow is positive from M${a.sustainedMonth} onward.`,
+    note: SUSTAINABILITY_NOTE,
   });
+  // The owner's sustainability line (2026-12-16) only under a sustainable conclusion.
+  for (const x of [short, negative]) assert.equal(capitalConclusion(x).note, undefined);
   for (const x of [short, negative]) {
     const c = capitalConclusion(x);
     const s = capitalAssessment(x);
