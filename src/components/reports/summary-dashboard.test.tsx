@@ -7,7 +7,7 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { LOWER_FROM_DAY_ONE, MEMBER_LEAD, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, LEVERAGE_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { GROWTH_LEAD, LOWER_FROM_DAY_ONE, MEMBER_LEAD, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, LEVERAGE_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
@@ -165,9 +165,11 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
 });
 
 test("every chart has an expand button with an accessible name; the waterfall is drawn in the card; none in print", () => {
-  for (const [result, count] of [[r, 4], [entered, 5]] as const) {
+  // 05's waterfall and 06's advantage chart (owner mock, 2026-12-16) are drawn in the card, without an expand button.
+  const inCard = ["Member value waterfall", "Member advantage as demand grows"];
+  for (const [result, count] of [[r, 4], [entered, 4]] as const) {
     const html = renderFor(result);
-    const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]).filter((c) => c !== "Member value waterfall");
+    const charts = [...html.matchAll(/data-chart="([^"]+)"/g)].map((m) => m[1]).filter((c) => !inCard.includes(c));
     assert.equal(charts.length, count);
     for (const c of charts) assert.match(html, new RegExp(`<button type="button" aria-label="Expand chart: ${c.replace(/[$()|/]/g, "\\$&")}" aria-haspopup="dialog" class="[^"]*h-8 w-8[^"]*focus-visible:ring-2`), c);
   }
@@ -362,7 +364,7 @@ test("05: the waterfall per $1M of spend in the owner's order, value realization
   assert.match(e, /aria-label="Per \$1M of comparable spend: [^"]*economic value realization \$/);
 });
 
-test("06: a labeled panel until the variable shares are entered, then the two cost lines", () => {
+test("06: a labeled panel until the variable shares are entered, then the advantage today, at +50% and doubled", () => {
   const off = block(render(), "member.scale-economics");
   assert.match(off, /data-not-in-plan=""/);
   assert.ok(off.includes(NOT_IN_PLAN));
@@ -370,9 +372,10 @@ test("06: a labeled panel until the variable shares are entered, then the two co
   const on = block(renderFor(entered), "member.scale-economics");
   assert.doesNotMatch(on, /data-not-in-plan/);
   assert.match(on, /<svg[^>]*role="img"/);
-  for (const l of ["Today&#x27;s model", "MLO fees"]) assert.ok(on.includes(l), l);
-  // The fee starts below today's spend, so the crossover reads "Lower from day one", never "None" (2026-12-16).
-  assert.ok(on.includes(LOWER_FROM_DAY_ONE));
+  // Owner mock (2026-12-16): three cards, the multiple, and the chart's three points.
+  assert.ok(on.includes(esc(GROWTH_LEAD)));
+  for (const l of ["Today&#x27;s demand", "50% more demand", "Double the demand", "initial advantage", "The economic advantage expands as members grow", "Growth in operating demand", ">Today<", ">+50%<", ">+100%<"]) assert.ok(on.includes(l), l);
+  assert.match(on, /data-advantage-multiple=""/);
   assert.doesNotMatch(on, />None</);
 });
 test("06: no More capital measures, on screen or in print", () => {

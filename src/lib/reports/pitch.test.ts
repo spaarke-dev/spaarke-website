@@ -17,6 +17,7 @@ import {
   LOWER_FROM_DAY_ONE,
   memberScaleEconomics,
   memberScaleEconomicsV2,
+  memberScaleEconomicsV3,
   memberValueWaterfall,
   memberValueWaterfallV2,
   msoMemberPayback,
@@ -74,7 +75,7 @@ test("registered (06 at version 2), approved, listed in their reports, with real
     // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
     // revenue.recurring version 2 (2026-12-16): the CRR growth rate and the owner's wording.
     // mso.member-payback version 2 (2026-12-16): recovery in months and CRR / TMI.
-    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 || e === scaleRevenueDeliveryV2 || e === memberValueWaterfallV2 ? 2 : 1);
+    assert.equal(e.version, e === memberScaleEconomicsV3 ? 3 : e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 || e === scaleRevenueDeliveryV2 || e === memberValueWaterfallV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -212,7 +213,7 @@ test("value capture version 3: the premium is the capability fee; version 2 read
 });
 
 test("06 version 2: the crossover reads Lower from day one when the MLO already costs no more, a growth when the costs meet, None when they never do", () => {
-  assert.equal(exhibitById("member.scale-economics"), memberScaleEconomicsV2);
+  assert.equal(exhibitById("member.scale-economics", 2), memberScaleEconomicsV2);
   assert.equal(exhibitById("member.scale-economics", 1), memberScaleEconomics);
   const v2 = metric(memberScaleEconomicsV2, "crossover");
   const v1 = metric(memberScaleEconomics, "crossover");
@@ -329,4 +330,28 @@ test("05 version 2: the owner's wording, net savings as a share, and the steps i
   const L = levers.levers!;
   const dear = { ...levers, levers: { ...L, capabilityPremium: L.operatingSavings * 2 } } as R;
   assert.match(memberValueWaterfallV2.conclusion(dear), /while annual expenditure rises to \$/);
+});
+
+test("06 version 3: the advantage today, at +50% and doubled, its multiple from shown figures, and the owner's wording", () => {
+  assert.equal(exhibitById("member.scale-economics"), memberScaleEconomicsV3);
+  assert.equal(exhibitById("member.scale-economics", 2), memberScaleEconomicsV2);
+  assert.match(memberScaleEconomicsV3.conclusion(plain), /not yet in the plan/);
+  assert.equal(read(memberScaleEconomicsV3, "advantageMultiple", plain), null);
+  const a0 = read(memberScaleEconomicsV3, "advantage0", entered)!;
+  const a100 = read(memberScaleEconomicsV3, "advantage100", entered)!;
+  const m = entered.member[0];
+  assert.ok(Math.abs(a0 - (m.baseline - m.fee)) < 1e-6);
+  const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
+  const mult = read(memberScaleEconomicsV3, "advantageMultiple", entered);
+  if (shownK(a0) > 0 && shownK(a100) > 0) assert.ok(Math.abs(mult! - shownK(a100) / shownK(a0)) < 1e-9);
+  const c = memberScaleEconomicsV3.conclusion(entered);
+  assert.match(c, /^A (small|medium|large) firm realizes an annual expenditure advantage of \$[\d.]+[KM] at its current level of operating demand\. As demand increases by 50%, the advantage grows to \$[\d.]+[KM], reaching \$[\d.]+[KM] annually when demand doubles/);
+  if (mult !== null && mult >= 2) assert.match(c, /, (more than )?[a-z]+ times the initial advantage\.$/);
+  assert.doesNotMatch(c, /\u2014/);
+  // A fee above today's spend: the extra cost is said plainly, and no multiple is claimed.
+  const dearer = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER, capabilityPremium: 30 } as InvestorV5Inputs);
+  if (read(memberScaleEconomicsV3, "advantage0", dearer)! < 0) {
+    assert.match(memberScaleEconomicsV3.conclusion(dearer), /a year more under the MLO than under today's model\./);
+    assert.equal(read(memberScaleEconomicsV3, "advantageMultiple", dearer), null);
+  }
 });

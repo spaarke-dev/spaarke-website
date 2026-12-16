@@ -29,7 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
-import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -324,7 +324,10 @@ function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | 
     a100 === null
       ? "The economics of growth are not yet in the plan."
       : a100 > 0
-        ? "The relationship becomes more valuable as member demand grows."
+        ? // Owner wording (2026-12-16) when the advantage grows with demand.
+          a100 > (read(memberScaleEconomics, "advantage0", r) ?? 0)
+          ? "Changing the economics of practice growth."
+          : "The relationship becomes more valuable as member demand grows."
         : "Growth in demand does not yet favor the MLO.";
   return { recurring, payback, operating, value, growth };
 }

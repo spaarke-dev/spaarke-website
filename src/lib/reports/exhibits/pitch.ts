@@ -693,4 +693,62 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfallV2, memberScaleEconomicsV2] as const;
+/** The annual advantage at today's demand (derived). */
+const advantage0: MetricDef<R> = { metricId: "advantage0", label: "Annual advantage at today's demand (derived)", unit: "usd-k", period: "year", read: (r) => advantageAt(r, 0), format: money, analysis: true, empty: NOT_IN_PLAN };
+/** The advantage when demand doubles over the advantage today, each as shown; null unless both are positive. */
+const advantageMultiple: MetricDef<R> = {
+  metricId: "advantageMultiple",
+  label: "Annual advantage when demand doubles over the advantage today, each as shown (derived)",
+  unit: "multiple",
+  period: "point",
+  read: (r) => {
+    const a = advantageAt(r, 0);
+    const b = advantageAt(r, 1);
+    return a !== null && b !== null && shownK(a) > 0 && shownK(b) > 0 ? shownK(b) / shownK(a) : null;
+  },
+  format: (x) => `${x.toFixed(1)}\u00d7`,
+  analysis: true,
+  empty: "Not defined",
+};
+
+/** The lead under 06's headline (owner wording, 2026-12-16); no figures. */
+export const GROWTH_LEAD =
+  "Traditionally, expanding a legal practice requires a corresponding expansion of its operating infrastructure, technology and human resources. Spaarke enables members to support increasing operating demand through scalable technology and shared capabilities, creating the potential for operating expenditure to grow substantially more slowly than the practice itself.";
+
+/** "In this scenario" for 06, version 3 (owner wording, 2026-12-16). */
+function growthConclusionV3(r: R): string {
+  const t = growthTerms(r);
+  if (!t) return growthConclusion(r);
+  const size = SIZE_LABEL[primarySize(r)].toLowerCase();
+  const a0 = advantageAt(r, 0)!;
+  const a50 = advantageAt(r, 0.5)!;
+  const a100 = advantageAt(r, 1)!;
+  const first =
+    a0 >= 0
+      ? `A ${size} firm realizes an annual expenditure advantage of ${money(a0)} at its current level of operating demand.`
+      : `At its current level of operating demand, a ${size} firm spends ${money(-a0)} a year more under the MLO than under today's model.`;
+  const mid =
+    a50 >= 0
+      ? `As demand increases by 50%, the advantage ${a0 >= 0 && a50 > a0 ? "grows to" : "is"} ${money(a50)}`
+      : `With 50% more demand, the MLO still costs ${money(-a50)} more`;
+  const m = advantageMultiple.read(r);
+  const times = m !== null && m >= 2 ? `, ${Number.isInteger(m) ? "" : "more than "}${countWord(Math.floor(m))} times the initial advantage` : "";
+  const end = a100 >= 0 ? `, reaching ${money(a100)} annually when demand doubles${times}.` : `, and ${money(-a100)} more a year when demand doubles.`;
+  return `${first} ${mid}${end}`;
+}
+
+/** Version 3 (owner review, 2026-12-16): the advantage today, at +50% and doubled, its multiple, and the owner's wording. */
+export const memberScaleEconomicsV3: ExhibitDef<R> = {
+  ...memberScaleEconomicsV2,
+  version: 3,
+  title: "Changing the economics of practice growth",
+  conclusion: growthConclusionV3,
+  metrics: [...memberScaleEconomicsV2.metrics, advantage0, advantageMultiple],
+  series: [
+    ...memberScaleEconomicsV2.series,
+    { seriesId: "advantage", label: "Annual advantage (derived)", unit: "usd", kind: "line", values: (r) => GROWTH_STEPS.map((g) => advantageAt(r, g / 100)) },
+  ],
+  methodology: `${memberScaleEconomics.methodology} The multiple is the advantage when demand doubles over the advantage today, each as shown.`,
+};
+
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfallV2, memberScaleEconomicsV3] as const;

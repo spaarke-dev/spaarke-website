@@ -83,7 +83,12 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   growth: {
     exhibitId: "member.scale-economics",
-    text: "A law firm's operating cost rises almost in step with its workload. Under the MLO, more of the cost sits in a fee that grows more slowly than demand, so a member can take on growth without a matching rise in spending. This is the member's own operating leverage; the revenue and delivery cost exhibit shows Spaarke's.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "One of the fundamental challenges of growing a legal practice is that operating costs tend to increase alongside operating demand. This creates a structural constraint on profitability, investment capacity and growth.",
+      "Spaarke's Managed Legal Operations model is designed to change that relationship. Technology, AI, engineered workflows and shared expertise enable members to support greater operating demand without a proportional increase in operating expenditure.",
+      "For members, this creates the potential for expanding practice margins and greater competitive flexibility. For Spaarke, it strengthens the long-term value of the commercial relationship and creates opportunities to provide additional operating capabilities as member requirements evolve.",
+    ].join("\n\n"),
   },
   risks: {
     exhibitId: "capital.tornado",

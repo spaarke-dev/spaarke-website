@@ -18,7 +18,8 @@ import { INVESTOR_REPORTS } from "@/lib/reports/reports";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
 import {
-  memberScaleEconomicsV2 as memberScaleEconomics,
+  memberScaleEconomicsV3 as memberScaleEconomics,
+  GROWTH_LEAD,
   memberValueWaterfallV2 as memberValueWaterfall,
   MEMBER_LEAD,
   msoMemberPaybackV2 as msoMemberPayback,
@@ -596,6 +597,7 @@ function Waterfall({ result }: { result: R }) {
             <g key={i}>
               {i === 0 && <line x1={x + bw} x2={xs[1]} y1={y(s)} y2={y(s)} stroke="#8a9099" strokeDasharray="4 3" />}
               {i === 1 && <line x1={x + bw} x2={xs[2]} y1={y(n)} y2={y(n)} stroke="#8a9099" strokeDasharray="4 3" />}
+              {i === 2 && v !== null && <line x1={x + bw} x2={xs[3]} y1={y(n)} y2={y(n)} stroke="#8a9099" strokeDasharray="4 3" />}
               <rect x={x} y={y1} width={bw} height={h} rx={4} fill={b.color} stroke={b.dashed ? "#8a9099" : "none"} strokeDasharray={b.dashed ? "5 4" : undefined} />
               {b.dashed ? (
                 <text x={x + bw / 2} y={y1 + h / 2} textAnchor="middle" fontSize={19} fill="currentColor">
@@ -652,26 +654,106 @@ function MemberValue({ result, level, nav, headline, description }: { result: R;
 
 // ------------------------------------------ 06 Member scale economics
 
+/** $M axis ticks for a range in $K: whole millions, or halves under $2M. */
+function millionTicks(lo: number, hi: number): number[] {
+  const step = hi - lo > 2000 ? 1000 : 500;
+  const out: number[] = [];
+  for (let t = Math.floor(lo / step) * step; t <= Math.ceil(hi / step) * step + 1e-9; t += step) out.push(t);
+  return out;
+}
+
+/** 06's chart (owner mock, 2026-12-16): the member's annual advantage today, at +50% and when demand doubles. Geometry only. */
+function AdvantageChart({ result }: { result: R }) {
+  const pts = [0, 50, 100].map((g) => ({ g, k: valueOf(memberScaleEconomics, g === 0 ? "advantage0" : g === 50 ? "advantage50" : "advantage100", result) }));
+  if (pts.some((p) => p.k === null)) return null;
+  const ks = pts.map((p) => p.k!);
+  const ticks = millionTicks(Math.min(0, ...ks), Math.max(0, ...ks));
+  const lo = ticks[0];
+  const hi = ticks[ticks.length - 1] || 1;
+  const W = 620;
+  const top = 40;
+  const base = 240;
+  const left = 70;
+  const right = W - 40;
+  const x = (g: number) => left + 25 + (g / 100) * (right - left - 50);
+  const y = (k: number) => base - ((k - lo) / (hi - lo)) * (base - top);
+  const line = pts.map((p) => `${x(p.g)},${y(p.k!)}`).join(" ");
+  const area = `${x(0)},${y(Math.max(lo, 0))} ${line} ${x(100)},${y(Math.max(lo, 0))}`;
+  const m = valueOf(memberScaleEconomics, "advantageMultiple", result);
+  const color = SUMMARY_COLORS.teal;
+  const summary = `Annual advantage: ${pts.map((p) => `${p.g === 0 ? "today" : `+${p.g}% demand`} ${moneyK(p.k!)}`).join(", ")}.`;
+  return (
+    <figure className="m-0" data-chart="Member advantage as demand grows">
+      <figcaption>
+        <span className="text-fg block text-[13px] leading-snug font-semibold">The economic advantage expands as members grow</span>
+        {m !== null && (
+          <span className="mt-1 block" data-advantage-multiple="">
+            <span className={`font-display block text-[22px] font-semibold ${TONE_TEXT.positive}`}>{textOf(memberScaleEconomics, "advantageMultiple", result)}</span>
+            <span className="text-fg block text-[12px] font-semibold">Greater annual expenditure advantage when operating demand doubles</span>
+          </span>
+        )}
+      </figcaption>
+      <svg viewBox={`0 0 ${W} 310`} className="mt-2 block h-auto w-full" role="img" aria-label={summary}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#8a9099" : "#d9dde3"} />
+            <text x={left - 10} y={y(t) + 5} textAnchor="end" fontSize={16} className="fill-fg-mid">
+              ${t / 1000}M
+            </text>
+          </g>
+        ))}
+        <polygon points={area} fill={color} opacity={0.12} />
+        <polyline points={line} fill="none" stroke={color} strokeWidth={5} strokeLinejoin="round" />
+        {pts.map((p) => (
+          <g key={p.g}>
+            <line x1={x(p.g)} x2={x(p.g)} y1={y(p.k!)} y2={y(Math.max(lo, 0))} stroke={color} strokeDasharray="4 4" strokeWidth={1.5} />
+            <circle cx={x(p.g)} cy={y(p.k!)} r={8} fill={color} />
+            <text x={p.g === 0 ? x(p.g) - 12 : x(p.g)} y={y(p.k!) - 22} textAnchor={p.g === 0 ? "start" : "middle"} fontSize={24} fontWeight={700} fill="currentColor">
+              {moneyK(p.k!)}
+            </text>
+            <text x={x(p.g)} y={base + 28} textAnchor="middle" fontSize={18} fontWeight={600} fill="currentColor">
+              {p.g === 0 ? "Today" : `+${p.g}%`}
+            </text>
+          </g>
+        ))}
+        <text x={(left + right) / 2} y={base + 62} textAnchor="middle" fontSize={17} fill="currentColor">
+          Growth in operating demand
+        </text>
+      </svg>
+    </figure>
+  );
+}
+
 function Growth({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const lines = [
-    seriesOf(memberScaleEconomics, "conventional", result, { label: "Today's model", color: SUMMARY_COLORS.gray }),
-    seriesOf(memberScaleEconomics, "mlo", result, { label: "MLO fees", color: SUMMARY_COLORS.blue }),
-  ];
-  const entered = lines[0].values.some((v) => v !== null);
+  const a0 = valueOf(memberScaleEconomics, "advantage0", result);
+  const entered = a0 !== null;
+  const green = (v: number | null): Tone => (v === null ? "plain" : v < 0 ? "negative" : v > 0 ? "positive" : "plain");
+  const m = valueOf(memberScaleEconomics, "advantageMultiple", result);
   return (
     <Card exhibitId={memberScaleEconomics.exhibitId} eyebrow="06 / Member scale economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[memberScaleEconomics.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-growth-lead="">
+        {GROWTH_LEAD}
+      </p>
       {entered ? (
         <>
           <Figures columns="grid-cols-3">
-            <Figure id="crossover" label="Crossover, demand growth" value={textOf(memberScaleEconomics, "crossover", result)} />
-            <Figure id="advantage50" label="Annual advantage at +50%" value={textOf(memberScaleEconomics, "advantage50", result)} tone={toneOf(valueOf(memberScaleEconomics, "advantage50", result))} />
-            <Figure id="advantage100" label="Annual advantage at +100%" value={textOf(memberScaleEconomics, "advantage100", result)} tone={toneOf(valueOf(memberScaleEconomics, "advantage100", result))} />
+            <Figure id="advantage0" label="Today's demand" value={textOf(memberScaleEconomics, "advantage0", result)} tone={a0 < 0 ? "negative" : "plain"} note={a0 < 0 ? "Annual cost above today" : "Annual advantage"} />
+            <Figure id="advantage50" label="50% more demand" value={textOf(memberScaleEconomics, "advantage50", result)} tone={green(valueOf(memberScaleEconomics, "advantage50", result))} note="Annual advantage" />
+            <Figure
+              id="advantage100"
+              label="Double the demand"
+              value={textOf(memberScaleEconomics, "advantage100", result)}
+              tone={green(valueOf(memberScaleEconomics, "advantage100", result))}
+              note={m === null ? "Annual advantage" : `${textOf(memberScaleEconomics, "advantageMultiple", result)} initial advantage`}
+            />
           </Figures>
-          <Chart print={nav.print} title={`Annual cost as operating demand grows, ${sizeLabel(primarySize(result)).toLowerCase()} firm ($M)`} periods={memberScaleEconomics.periods} series={lines} unit="usd" />
-          <p className="text-fg-mid text-[12px]">Straight lines omit capacity step-ups and inflation. Analysis of the member&rsquo;s economics, not Spaarke revenue.</p>
+          <AdvantageChart result={result} />
+          <p className="text-fg-mid text-[12px]">
+            Annual expenditure advantage of Managed Legal Operations over today&rsquo;s operating model for a {sizeLabel(primarySize(result)).toLowerCase()} firm. Straight lines omit capacity step-ups and inflation. Analysis of the member&rsquo;s economics, not Spaarke revenue.
+          </p>
         </>
       ) : (
-        <div className={`${panel} flex flex-1 flex-col justify-center px-4 py-6`} data-not-in-plan="">
+        <div className={`${panel} px-4 py-4`} data-not-in-plan="">
           <p className="text-fg m-0 text-[15px] font-semibold">{NOT_IN_PLAN}</p>
           <p className="text-fg-mid m-0 mt-1 text-[13px] leading-relaxed">
             This exhibit compares a member&rsquo;s cost under today&rsquo;s model with the MLO as its workload grows. It needs the share of today&rsquo;s spend that rises with demand and the share of the MLO fee that does.
