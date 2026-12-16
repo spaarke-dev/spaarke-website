@@ -76,9 +76,9 @@ function seriesOf(e: AnyExhibit, id: string, result: R, style: { label?: string;
   return { label: style.label ?? s.label, kind: style.kind ?? s.kind, unit: s.unit, values: s.values(result), color: style.color };
 }
 
-/** A ratio of two exhibit figures, "33.9x funding"; null when funding is not positive. Derived. */
+/** Investment capital productivity (release 05.22): a figure over the external capital raised, "24.9x capital raised"; null without capital. Derived. */
 const timesFunding = (value: number | null, funding: number | null): string | null =>
-  value === null || funding === null || funding <= 0 ? null : `${(value / funding).toFixed(1)}x funding`;
+  value === null || funding === null || funding <= 0 ? null : `${(value / funding).toFixed(1)}x capital raised`;
 
 /** The first model year with operating EBITDA at or above zero (1 to 5), or null. A selection of the exhibit's series. */
 function firstPositiveYear(result: R): number | null {
@@ -229,13 +229,13 @@ export function PropositionSection({
           <Panel
             title="Capital productivity"
             lead="Initial funding establishes a network of recurring operating relationships, rather than simply financing runway."
-            note="Revenue-to-funding ratios, not investment returns."
+            note="Revenue-to-capital ratios over the external capital raised, not investment returns or valuation multiples."
           >
             <div className="grid gap-3">
               <div className="rounded-xl bg-[#eef2f7] p-4" data-metric="fundingSelected">
-                <p className={TILE_LABEL}>Selected funding</p>
+                <p className={TILE_LABEL}>External capital raised</p>
                 <p className={TILE_FIGURE}>{textOf(summaryKpis, "fundingSelected", result)}</p>
-                <p className={TILE_NOTE}>Scenario input</p>
+                <p className={TILE_NOTE}>Proposed, in the scenario</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[#eef2f7] p-4" data-metric="crr5">
@@ -257,13 +257,13 @@ export function PropositionSection({
         <p className={LEAD} data-capital-sentence="">
           {need === null
             ? "The modeled plan's capital need is not available."
-            : `The modeled plan requires ${millions(need)} before reserve${
+            : `The modeled plan requires ${millions(need)} of operating capital before reserves${
                 positive === null ? ", and monthly operating cash flow does not turn and stay positive within 60 months." : `, with positive monthly operating cash flow from Month ${num(positive)} through the modeled horizon.`
               }`}{" "}
           Additional funding should be justified by resilience or an executable accelerated growth plan.
         </p>
         <div className="mt-4 grid gap-3 @min-[600px]:grid-cols-3">
-          <Tile id="capitalNeeded" label="Base cash need" value={textOf(summaryKpis, "capitalNeeded", result)} note="Before reserve" />
+          <Tile id="capitalNeeded" label="Required operating capital" value={textOf(summaryKpis, "capitalNeeded", result)} note="Peak operating need, before reserves" />
           <Tile id="fundingSelected" label="Selected funding" value={textOf(summaryKpis, "fundingSelected", result)} note="Not final raise" />
           <Tile id="cashPositive" label="Operating cash flow" value={textOf(summaryKpis, "cashPositive", result)} note={positive === null ? "Not sustained" : "Sustained positive"} />
         </div>

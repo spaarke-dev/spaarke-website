@@ -50,7 +50,7 @@ const PLAN: InvestorV5Inputs = {
 const STAFFED: InvestorV5Inputs = { ...PLAN, deliveryFteCost: 100, onboardingTeam: 2, centralFteCost: 150 };
 
 test("05.12 upgrade: a record without the staffing inputs gets 0, and the inputs never move revenue, cost or cash", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.21");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
   const old = Object.fromEntries(Object.entries(PLAN).filter(([k]) => !(V5_0512_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0512(old) as InvestorV5Inputs;
   for (const k of V5_0512_KEYS) assert.equal(up[k], V5_0512_DEFAULTS[k], k);

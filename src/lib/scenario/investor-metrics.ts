@@ -16,9 +16,14 @@
  *   working capital at go-live and the negative contribution (collections less
  *   delivery cost) before contribution turns positive for good. Acquisition
  *   spend sits in central cost, so it is not added again.
- * - Capital productivity divides by capital consumed to date (the deepest
- *   cumulative operating cash need so far), not by funds raised, because the
- *   raise is an input or is sized to the need.
+ * - Release 05.22 (owner): three distinct capital measures. Investment capital
+ *   productivity (primary, investor-facing) divides CRR, ARR, recognized
+ *   revenue and operating EBITDA by cumulative external capital raised.
+ *   Operating capital efficiency (secondary) divides them by the operating
+ *   funding need to date (capitalConsumed: the deepest cumulative operating
+ *   cash need, before reserves; not gross expenditure). Capital utilization is
+ *   that need over capital raised. crrPerCapital and arrPerCapital are the
+ *   operating-efficiency CRR and ARR, kept for the data tables.
  * Release 05.10 follow-up (financial spec Phase B leftovers), additive again:
  * - Rule of 40 (F05) is revenue growth plus free cash flow margin in the same
  *   year. Capex is not modeled, so free cash flow is operating cash flow.
@@ -234,10 +239,19 @@ export type MetricsYear = {
   burn: number;
   /** Burn over net new ARR; null when cash flow is positive or ARR did not grow. */
   burnMultiple: number | null;
-  /** The deepest cumulative operating cash need up to year end. */
+  /** The deepest cumulative operating cash need up to year end: the operating funding need before reserves. Not gross expenditure. */
   capitalConsumed: number;
+  /** CRR and ARR over the operating funding need to date (operating capital efficiency); kept for the data tables. */
   crrPerCapital: number | null;
   arrPerCapital: number | null;
+  /** Release 05.22: cumulative external capital raised to year end (funding received; opening cash excluded). */
+  externalCapitalRaised: number;
+  /** Investment capital productivity, the primary investor measure: year-end CRR and ARR, and the year's recognized revenue and operating EBITDA, over cumulative external capital raised. Null without external capital. */
+  investmentProductivity: CapitalRatios;
+  /** Operating capital efficiency, the secondary management measure: the same outputs over the peak cumulative operating funding need to date, before reserves. Null without a need. */
+  operatingEfficiency: CapitalRatios;
+  /** Capital utilization: the operating funding need to date over cumulative external capital raised. Null without external capital. */
+  capitalUtilization: number | null;
   /** Member investment of the firms signed in the year, each at its size's standalone TMI. */
   memberInvestment: number;
   tmiPerNewCrr: number | null;
@@ -370,6 +384,9 @@ export type MetricsYear = {
 };
 
 /** Phase B gaps: plan-wide cash and break-even milestones, and where the capital went. */
+/** Revenue-to-capital and earnings-to-capital ratios (release 05.22). Not investment returns or valuation multiples. */
+export type CapitalRatios = { crr: number | null; arr: number | null; revenue: number | null; ebitda: number | null };
+
 export type CapitalMilestones = {
   lowestCashMonth: number | null;
   lowestCash: number | null;
@@ -536,6 +553,16 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     return deepest;
   });
 
+  // Release 05.22: cumulative external capital raised by month (funding received; opening cash is not raised capital).
+  let raisedSoFar = 0;
+  const raisedBy = Array.from({ length: n }, (_, i) => (raisedSoFar += network.financing?.[i] ?? 0));
+  const ratios = (o: { crr: number; arr: number; revenue: number; ebitda: number }, capital: number): CapitalRatios => ({
+    crr: ratio(o.crr, capital),
+    arr: ratio(o.arr, capital),
+    revenue: ratio(o.revenue, capital),
+    ebitda: ratio(o.ebitda, capital),
+  });
+
   const years: MetricsYear[] = [];
   // Release 05.21: the secured pipeline, used against each year's required opportunities in turn.
   let securedLeft = network.securedPipeline ?? 0;
@@ -666,6 +693,10 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       capitalConsumed,
       crrPerCapital: ratio(end.crr, capitalConsumed),
       arrPerCapital: ratio(end.arr, capitalConsumed),
+      externalCapitalRaised: raisedBy[12 * y + 11] ?? 0,
+      investmentProductivity: ratios({ crr: end.crr, arr: end.arr, revenue: rev, ebitda }, raisedBy[12 * y + 11] ?? 0),
+      operatingEfficiency: ratios({ crr: end.crr, arr: end.arr, revenue: rev, ebitda }, capitalConsumed),
+      capitalUtilization: ratio(capitalConsumed, raisedBy[12 * y + 11] ?? 0),
       memberInvestment,
       tmiPerNewCrr: ratio(memberInvestment, newCrr),
       grossProfit,

@@ -356,7 +356,8 @@ function Bridge({ result, link }: { result: R; link?: Link }) {
   // The conversion is a ratio of the rounded figures shown.
   const conversion = c > 0 ? (e / c) * 100 : null;
   const plan = result.central;
-  const planTwo = plan.length >= 2 ? tenths(plan[0].total + plan[1].total) : null;
+  // Release 05.22: with central cost scaling with revenue the later budget years are not read, so there is no plan to compare.
+  const planTwo = plan.length >= 2 && result.centralRule !== "revenueShare" ? tenths(plan[0].total + plan[1].total) : null;
   const appliedTwo = tenths(result.network.annual[0].central + result.network.annual[1].central);
   return (
     <Section

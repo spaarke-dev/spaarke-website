@@ -115,11 +115,12 @@ function FundingBridge({ need, reserve, floor, selected, label }: { need: number
   const x = (k: number) => left + (k / hi) * (right - left);
   const bar = 84;
   const pieces: { from: number; to: number; name: string; color: string; ink: string }[] = [
-    { from: 0, to: need, name: "Modeled need", color: SUMMARY_COLORS.blue, ink: "#fff" },
-    { from: need, to: need + reserve, name: "Reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
-    { from: need + reserve, to: req, name: "Minimum cash", color: "#9fb1db", ink: NAVY },
+    // Release 05.22 (owner): the three components of capitalization, with the contingency reserve only when one is set.
+    { from: 0, to: need, name: "Required operating capital", color: SUMMARY_COLORS.blue, ink: "#fff" },
+    { from: need, to: need + reserve, name: "Contingency reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
+    { from: need + reserve, to: req, name: "Minimum liquidity reserve", color: "#9fb1db", ink: NAVY },
   ];
-  if (selected > req) pieces.push({ from: req, to: selected, name: "Unallocated headroom", color: "#dbe4f3", ink: NAVY });
+  if (selected > req) pieces.push({ from: req, to: selected, name: "Strategic capital headroom", color: "#dbe4f3", ink: NAVY });
   const short = selected < req ? { from: selected, to: req } : null;
   // Labels of narrow pieces sit above the bar, one row each (the reserve and the minimum cash are often both narrow), each
   // from its piece's left edge, or back from its right edge near the end of the axis, so they never collide.
@@ -215,12 +216,12 @@ function Requirements({ result }: { result: R }) {
       lead="Spaarke calculates the capital required to execute the selected operating plan, with appropriate liquidity protection. Funding beyond that requirement can support resilience or accelerate growth, but only when tied to a defined operating plan and use of funds."
     >
       <Kpis>
-        <Kpi id="needed60" label="Modeled need" value={millions(shown(needK))} note="Through month 60, before reserve" />
+        <Kpi id="needed60" label="Required operating capital" value={millions(shown(needK))} note="Peak operating need through month 60, before reserves" />
         <Kpi
           id="raise60"
-          label="Funding requirement"
+          label="Minimum capitalization"
           value={millions(shown(req))}
-          note={`Need${reservePct === null ? " plus reserve" : `, ${reservePct}% reserve`}${minimum > 0 ? ` and ${millions(minimum)} minimum cash` : ""}`}
+          note={`Operating capital${reservePct ? `, ${reservePct}% contingency reserve` : ""}${minimum > 0 ? ` and ${millions(minimum)} liquidity reserve` : ""}`}
         />
         <Kpi id="capitalSelected" label="Selected funding" value={millions(shown(selectedK))} note="Not an approved optimal raise" tone={selectedK < needK ? "warning" : "plain"} />
       </Kpis>
@@ -232,38 +233,42 @@ function Requirements({ result }: { result: R }) {
             reserve={reserve}
             floor={floor}
             selected={selectedK}
-            label={`Funding bridge: modeled need ${millions(needK)}, plus reserve ${millions(reserve)}${floor > 0 ? ` and minimum cash ${millions(floor)}` : ""}, is the funding requirement of ${millions(req)}; selected funding ${millions(selectedK)}${
-              headroom >= 0 ? `, leaving ${millions(headroom)} of unallocated headroom` : `, ${millions(-headroom)} short of the funding requirement`
+            label={`Capitalization: required operating capital ${millions(needK)}${reserve > 0 ? `, plus a contingency reserve of ${millions(reserve)}` : ""}${floor > 0 ? `, plus the minimum liquidity reserve of ${millions(floor)}` : ""}, is the minimum capitalization of ${millions(req)}; selected funding ${millions(selectedK)}${
+              headroom >= 0 ? `, leaving ${millions(headroom)} of strategic capital headroom` : `, ${millions(-headroom)} short of the minimum capitalization`
             }.`}
           />
           <ChartTable
             caption="Funding bridge"
-            periods={["Modeled need", "Reserve", "Minimum cash", "Funding requirement", headroom >= 0 ? "Unallocated headroom" : "Not covered", "Selected funding"]}
+            periods={["Required operating capital", "Contingency reserve", "Minimum liquidity reserve", "Minimum capitalization", headroom >= 0 ? "Strategic capital headroom" : "Not covered", "Selected funding"]}
             series={[rows("Amount", [needK, reserve, floor, req, Math.abs(headroom), selectedK])]}
             unit="usd"
           />
         </div>
         <p className="text-fg-mid m-0 mt-1 text-[13px]">
-          Rounded displayed amounts{roundingNote ? "; they may not add exactly" : ""}.{headroom >= 0 ? " Headroom is not an approved growth allocation." : ""}
+          Rounded displayed amounts{roundingNote ? "; they may not add exactly" : ""}.{headroom >= 0 ? " Strategic capital headroom is unallocated: it is not an approved growth allocation." : ""}
         </p>
       </div>
       <Text data-funding-position="">
         {headroom >= 0
-          ? `The selected funding of ${millions(selectedK)} is ${millions(headroom)} above the funding requirement. That headroom is unallocated: it can add resilience or fund growth only once it is tied to a defined operating plan and use of funds.`
+          ? `The selected funding of ${millions(selectedK)} is ${millions(headroom)} above the minimum capitalization. That strategic capital headroom is unallocated: it is available for contingencies or approved growth initiatives once tied to a defined operating plan and use of funds.`
           : selectedK >= needK
-            ? `The selected funding of ${millions(selectedK)} covers the modeled need of ${millions(needK)} but leaves ${millions(-headroom)} of the reserve and minimum cash uncovered.`
-            : `The selected funding of ${millions(selectedK)} is ${millions(needK - selectedK)} below the modeled need of ${millions(needK)}, before any reserve.`}{" "}
+            ? `The selected funding of ${millions(selectedK)} covers the required operating capital of ${millions(needK)} but leaves ${millions(-headroom)} of the reserves uncovered.`
+            : `The selected funding of ${millions(selectedK)} is ${millions(needK - selectedK)} below the required operating capital of ${millions(needK)}, before any reserve.`}{" "}
         {tested}
       </Text>
       <Text data-reserve-policy="">
-        {minimum > 0
-          ? `The requirement holds both liquidity policies: the reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, and the ${millions(minimum)} minimum cash balance is added on top, so funded at the requirement in month 1 the balance at its lowest is the minimum plus the reserve.`
-          : `The sizing reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement. The scenario sets no minimum cash balance.`}
+        {minimum > 0 && !reservePct
+          ? `The minimum capitalization is the required operating capital plus the ${millions(minimum)} minimum liquidity reserve, the cash balance kept to protect existing operating commitments. No percentage reserve is applied, so funded at the requirement in month 1 the balance at its lowest is the minimum.`
+          : minimum > 0
+            ? `The requirement holds both liquidity policies: a contingency reserve of ${reservePct}% of the peak cash need, ${millions(reserve)}, and the ${millions(minimum)} minimum liquidity reserve on top, so funded at the requirement in month 1 the balance at its lowest is the minimum plus the contingency reserve.`
+            : reservePct
+              ? `The contingency reserve adds ${reservePct}% of the peak cash need, ${millions(reserve)}, to size the requirement. The scenario sets no minimum cash balance.`
+              : "The scenario sets no reserve and no minimum cash balance: the requirement is the required operating capital."}
         {lowestAtRequirement !== null && minimum > 0 ? ` That lowest balance would be ${money(lowestAtRequirement)}.` : ""}
       </Text>
       <Basis>
-        The modeled need is the deepest cumulative cash need through month 60 less opening cash ({millions(opening)}), before any reserve. The funding requirement is that peak plus the scenario&rsquo;s reserve
-        {reservePct === null ? "" : ` of ${reservePct}%`} on it, plus the minimum cash balance, less opening cash, as if raised in month 1. The selected funding is the scenario&rsquo;s {source}. Neither figure implies the raise is approved or optimal.
+        Required operating capital is the deepest cumulative operating cash need through month 60 less opening cash ({millions(opening)}), before any reserve. The minimum capitalization is that peak plus any
+        contingency reserve{reservePct ? ` of ${reservePct}%` : ""} on it, plus the minimum liquidity reserve, less opening cash, as if raised in month 1. The selected funding is the scenario&rsquo;s {source}. Neither figure implies the raise is approved or optimal.
         The auto-sized 24-month raise, the 24- and 60-month comparisons and the reserve calculation are on the Data tab (funding summary).
       </Basis>
     </Section>
@@ -493,12 +498,15 @@ function Productivity({ result }: { result: R }) {
   // Cumulative external funding: every funding event in the scenario through month 60, the same horizon as Year 5.
   const capitalK = result.network.annual.reduce((s, y) => s + y.financing, 0);
   const capital = shown(capitalK);
+  // Release 05.22: operating capital efficiency and capital utilization, the secondary measures, from the engine's metrics.
+  const y5m = result.metrics.years[4];
+  const secondary = y5m && y5m.capitalConsumed > 0 ? { need: y5m.capitalConsumed, arr: y5m.operatingEfficiency.arr, utilization: y5m.capitalUtilization } : null;
   const ratio = (k: number | null) => (k === null || capital <= 0 ? null : `${(shown(k) / capital).toFixed(1)}x`);
   const crrX = ratio(crr);
   const arrX = ratio(arr);
   const outcomes: [string, string, string, string][] = [
-    ["CRR", textOf(recurring, "crr5", result), crrX === null ? "N/A against funding" : `${crrX} funding`, SUMMARY_COLORS.blue],
-    ["ARR", textOf(recurring, "arr5", result), arrX === null ? "N/A against funding" : `${arrX} funding`, SUMMARY_COLORS.teal],
+    ["CRR", textOf(recurring, "crr5", result), crrX === null ? "N/A against capital raised" : `${crrX} capital raised`, SUMMARY_COLORS.blue],
+    ["ARR", textOf(recurring, "arr5", result), arrX === null ? "N/A against capital raised" : `${arrX} capital raised`, SUMMARY_COLORS.teal],
     ["Operating members", live5 === null ? "Not available" : String(live5), signed5 === null ? "" : `${signed5} signed`, "#3b5a8f"],
     ["Operating EBITDA", textOf(finance, "ebitda5", result), "Year 5", ebitda !== null && ebitda < 0 ? SUMMARY_COLORS.red : NAVY],
   ];
@@ -508,7 +516,7 @@ function Productivity({ result }: { result: R }) {
       number="03"
       title="Capital Productivity"
       tagline="Capital establishes a recurring revenue enterprise."
-      lead="The investment thesis is to establish long-duration operating relationships that generate recurring revenue and economic contribution. Capital productivity measures the modeled operating scale achieved relative to external funding, rather than simply the cash remaining."
+      lead="The investment thesis is to establish long-duration operating relationships that generate recurring revenue and economic contribution. Investment capital productivity measures the modeled operating scale achieved relative to the external capital raised, rather than simply the cash remaining."
     >
       <Kpis>
         <Kpi id="crr5" label="Year 5 CRR" value={textOf(recurring, "crr5", result)} note="Signed annualized scope" />
@@ -520,10 +528,10 @@ function Productivity({ result }: { result: R }) {
         <div
           className="mt-3"
           role="img"
-          aria-label={`External funding ${millions(capital)}. Parallel Year 5 outcomes: CRR ${outcomes[0][1]}, ${outcomes[0][2]}; ARR ${outcomes[1][1]}, ${outcomes[1][2]}; ${outcomes[2][1]} operating members${signed5 === null ? "" : `, ${signed5} signed`}; operating EBITDA ${outcomes[3][1]}.`}
+          aria-label={`External capital raised ${millions(capital)}. Parallel Year 5 outcomes: CRR ${outcomes[0][1]}, ${outcomes[0][2]}; ARR ${outcomes[1][1]}, ${outcomes[1][2]}; ${outcomes[2][1]} operating members${signed5 === null ? "" : `, ${signed5} signed`}; operating EBITDA ${outcomes[3][1]}.`}
         >
           <div className="mx-auto max-w-[320px] rounded-xl px-5 py-4 text-center text-white" style={{ background: NAVY }} data-funding-box="">
-            <p className="m-0 text-[15px] font-semibold">External funding</p>
+            <p className="m-0 text-[15px] font-semibold">External capital raised</p>
             <p className="font-display m-0 mt-1 text-[32px] leading-tight font-semibold tabular-nums">{millions(capital)}</p>
           </div>
           <div aria-hidden="true" className="mx-auto h-5 w-[2px] bg-[#9aa6b8]" />
@@ -546,19 +554,26 @@ function Productivity({ result }: { result: R }) {
           </div>
         </div>
         <ChartTable
-          caption="External funding and the Year 5 outcomes"
-          periods={["External funding", "Year 5 CRR", "Year 5 ARR", "Year 5 operating EBITDA"]}
+          caption="External capital raised and the Year 5 outcomes"
+          periods={["External capital raised", "Year 5 CRR", "Year 5 ARR", "Year 5 operating EBITDA"]}
           series={[rows("Amount", [capitalK, crr, arr, ebitda])]}
           unit="usd"
         />
       </figure>
       <Text data-members="">
-        All outputs are parallel results of the same modeled operating plan; CRR includes ARR and is not additive. Ratios are revenue-to-funding measures, not investment returns. They follow from the operating plan: more funding
-        alone does not change them.
+        All outputs are parallel results of the same modeled operating plan; CRR includes ARR and is not additive. Ratios are revenue-to-capital measures, not investment returns or valuation multiples. They follow from the operating
+        plan: more capital raised alone does not change the outcomes.
       </Text>
+      {secondary && (
+        <Text data-operating-efficiency="">
+          Operating capital efficiency, a secondary management measure, divides the same outputs by the peak cumulative operating funding need before reserves ({millions(shown(secondary.need))}): ARR is{" "}
+          {secondary.arr === null ? "N/A" : `${secondary.arr.toFixed(1)}x`} that need. Capital utilization, the need over the capital raised, is {secondary.utilization === null ? "N/A" : `${Math.round(secondary.utilization * 100)}%`}.
+        </Text>
+      )}
       <Basis>
-        CRR and ARR are Year 5 year-end annualized run rates, the same figures as the Enterprise Scale report. Ratios divide them, as shown, by the cumulative external funding received through month 60 ({millions(capital)}); with
-        no external funding the ratio is N/A. They are not valuation multiples. CRR and ARR per dollar of capital consumed are on the Data tab (capital efficiency).
+        CRR and ARR are Year 5 year-end annualized run rates, the same figures as the Enterprise Scale report. Investment capital productivity divides them, as shown, by the cumulative external capital raised through month 60 (
+        {millions(capital)}); with no capital raised the ratio is N/A. Capital raised, the funding requirement and the operating funding need are different figures. Every ratio, including revenue and EBITDA to capital, is on the
+        Data tab (capital productivity, efficiency and utilization).
       </Basis>
     </Section>
   );

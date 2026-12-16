@@ -21,7 +21,7 @@ const monthText = (m: number | null, none: string) => (m === null ? none : `Mont
 const fixed = (f: F) => f.mode === "fixedSeed";
 
 const raise: MetricDef<R> = { metricId: "raise", label: "Auto-sized 24-month raise", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise24, format: millions };
-const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month funding requirement, with reserve and minimum cash", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
+const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month funding requirement: operating need, any reserve and minimum cash", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
 const seed: MetricDef<R> = { metricId: "seed", label: "Fixed seed in the scenario", unit: "usd", period: "point", read: (r) => (fixed(r.network.funding) ? r.network.funding.seedAmount : null), format: millions };
 const trough: MetricDef<R> = { metricId: "trough", label: "Lowest cash balance with the chosen funding", unit: "usd", period: "point", read: (r) => r.network.funding.troughCash, format: millions };
 const gap: MetricDef<R> = { metricId: "gapToZero", label: "Further funding needed to stay above zero", unit: "usd", period: "point", read: (r) => r.network.funding.gapToZero, format: millions };
@@ -72,8 +72,8 @@ export const capitalFundingSummary: ExhibitDef<R> = {
         fixed(f)
           ? { label: `Seed in month ${f.seedMonth}`, cells: [f.seedAmount], unit: "usd" }
           : { label: "Auto-sized raise in month 1", cells: [f.autoRaise24], unit: "usd" },
-        { label: fixed(f) ? "Auto-sized raise, for comparison: 24-month peak plus reserve, less opening cash" : "Auto-sized raise: 24-month peak plus reserve, less opening cash", cells: [f.autoRaise24], unit: "usd" },
-        { label: "60-month requirement: 60-month peak plus reserve, less opening cash", cells: [f.autoRaise60], unit: "usd" },
+        { label: fixed(f) ? "Auto-sized raise, for comparison: 24-month peak, any reserve and minimum cash, less opening cash" : "Auto-sized raise: 24-month peak, any reserve and minimum cash, less opening cash", cells: [f.autoRaise24], unit: "usd" },
+        { label: "60-month requirement: 60-month peak, any reserve and minimum cash, less opening cash", cells: [f.autoRaise60], unit: "usd" },
         { label: "Lowest cash balance", cells: [f.troughCash], unit: "usd" },
         { label: "Month of the lowest cash balance", cells: [monthText(f.troughMonth, "None")], unit: "text" },
         { label: "First month below zero", cells: [monthText(f.firstBreachMonth, "None")], unit: "text" },

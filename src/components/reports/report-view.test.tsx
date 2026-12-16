@@ -498,7 +498,7 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
     "Capital establishes a recurring revenue enterprise.",
     "Understand the risks. Manage the operating levers.",
     "Not an approved optimal raise",
-    "Unallocated headroom",
+    "Strategic capital headroom",
     "One capitalization plan, four economic outcomes",
     "CRR includes ARR and is not additive",
     "not investment returns",
@@ -507,8 +507,8 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
   ])
     assert.ok(html.includes(esc(t)), t);
   // Engine 05.20 (owner, 2026-12-16): the requirement holds the reserve and the minimum cash balance, both on the bridge.
-  assert.match(html, /data-reserve-policy=""[^>]*>The requirement holds both liquidity policies/);
-  assert.ok(html.includes(">Minimum cash<") && html.includes(">Funding requirement<"), "the bridge and the card name the minimum cash");
+  assert.match(html, /data-reserve-policy=""[^>]*>(The requirement holds both liquidity policies|The minimum capitalization is the required operating capital)/);
+  assert.ok(html.includes(">Minimum liquidity reserve<") && html.includes(">Minimum capitalization<"), "the bridge and the card name the liquidity reserve");
   assert.ok(html.includes(`minimum cash balance in every month through month 60`) || f.minimumBreaches > 0, "the minimum is tested month by month");
   // The 60-month balance chart and the reconciliation moved to Data; the lead chart is the initial funding period.
   assert.doesNotMatch(html, /Full modeled horizon|data-cash-reconciliation/);
@@ -521,13 +521,13 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
   // Four parallel outcomes under the funding box, with the revenue-to-funding ratios of shown figures.
   assert.equal((html.match(/data-outcome="/g) ?? []).length, 4);
   const capital = Math.round(r.network.annual.reduce((s, y) => s + y.financing, 0) / 100) * 100;
-  const x = (k: number) => `${(Math.round(k / 100) * 100 / capital).toFixed(1)}x funding`;
+  const x = (k: number) => `${(Math.round(k / 100) * 100 / capital).toFixed(1)}x capital raised`;
   const crr5 = exhibitById("revenue.recurring")!.metrics.find((m) => m.metricId === "crr5")!.read(r) as number;
   assert.ok(html.includes(x(crr5)), "CRR multiple");
   assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
   // Without external funding the ratios are N/A.
   const unfunded = render("capital-requirements", { ...syntheticV5, fundingMode: 0, seedAmount: 0 });
-  assert.equal((unfunded.match(/data-ratio="">N\/A against funding</g) ?? []).length, 2);
+  assert.equal((unfunded.match(/data-ratio="">N\/A against capital raised</g) ?? []).length, 2);
   assert.match(unfunded, /Not covered/);
 });
 

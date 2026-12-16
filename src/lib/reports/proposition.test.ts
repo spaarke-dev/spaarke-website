@@ -95,5 +95,5 @@ test("the Proposition's figures are the canonical exhibits' figures for the Plan
   assert.ok(html.includes("Proposed seed") && html.includes("Post-money; terms TBD"));
   assert.ok(!html.includes("Operating infrastructure"));
   assert.ok(html.includes("Capitalization strategy") && html.includes("Establish."));
-  assert.ok(html.includes("Revenue-to-funding ratios, not investment returns."));
+  assert.ok(html.includes("Revenue-to-capital ratios over the external capital raised, not investment returns or valuation multiples."));
 });

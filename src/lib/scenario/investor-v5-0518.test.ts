@@ -29,7 +29,7 @@ const TIERS: InvestorV5Inputs = {
 const PLAN: InvestorV5Inputs = { ...syntheticV5, launchDriver: 0, launches1: 2, launches2: 4, launches3: 7, launches4: 10, launches5: 12 };
 
 test("05.18 upgrade: a record without acquisitionPace gets 0, and pace 0 reproduces 05.17 exactly", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.21");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
   const old = Object.fromEntries(Object.entries(TIERS).filter(([k]) => !(V5_0518_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0518(old) as InvestorV5Inputs;
   for (const k of V5_0518_KEYS) assert.equal(up[k], V5_0518_DEFAULTS[k], k);

@@ -68,6 +68,8 @@ function rules(a: InvestorV5Inputs): [boolean, readonly InvestorV5Key[], string]
     [levers && a.capabilityCost > 0, ["capabilityCostShare"], "Not used while the annual cost of new capabilities is set"],
     [a.contractTerm <= 0, ["renewalRate"], "Not used without a fixed contract term"],
     [a.capacityMode !== 3, ["centralRevenueShare", "centralShareDecline"], "Not used unless central cost scales with revenue"],
+    // Release 05.22: with central cost scaling with revenue, only the Year 1 budget (the floor) is read.
+    [a.capacityMode === 3, ["direct2", "centralGrowth"], "Not used while central cost scales with revenue: the Year 1 budget is the floor"],
     [a.onboardingTeam <= 0, ["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"], "Not used until the onboarding team per firm is set"],
     [!levers && a.pricingBasis === 0, CATALOG_PRICE_KEYS, "Not used with the relative price basis"],
     [a.attorneys > 0, DERIVED_DOLLAR_KEYS, "Not used while attorneys is above 0: derived from the firm's people"],
