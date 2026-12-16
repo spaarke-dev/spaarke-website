@@ -13,8 +13,8 @@ import { msoReleasedHours, msoReleasedHoursV1 } from "./mso-released-hours";
 import { scaleOperatingLeverage } from "./scale-operating-leverage";
 import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1, scaleLaunchFeasibilityV2 } from "./scale-launch-feasibility";
 import { scaleTopDown } from "./scale-top-down";
-import { financeFiveYearSummary } from "./finance-five-year-summary";
-import { financeRevenueToCash } from "./finance-revenue-to-cash";
+import { financeFiveYearSummary, financeFiveYearSummaryV2 } from "./finance-five-year-summary";
+import { financeRevenueToCash, financeRevenueToCashV2 } from "./finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./capital-monthly-cash";
 import { capitalFundingSummary, capitalFundingSummaryV2 } from "./capital-funding-summary";
 import { capitalTornado, capitalTornadoV1 } from "./capital-tornado";
@@ -89,4 +89,8 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   memberScaleEconomicsV2,
   memberScaleEconomicsV3,
   memberValueCaptureV3,
+  // Engine 05.19: the finance exhibits carried below EBITDA (depreciation, EBIT, tax, net income) and to free cash flow after
+  // capex and tax, with bad debt and payables. Version 1 of each stays registered for old releases.
+  financeFiveYearSummaryV2,
+  financeRevenueToCashV2,
 ];

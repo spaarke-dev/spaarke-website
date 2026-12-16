@@ -44,7 +44,7 @@ const PLAN: InvestorV5Inputs = {
 const CYCLED: InvestorV5Inputs = { ...PLAN, salesCycle: 6, firmSizes: { ...PLAN.firmSizes, large: { ...PLAN.firmSizes!.large, salesCycle: 9 } } };
 
 test("05.15 upgrade: a record without the new inputs gets 0, and the inputs never move revenue, cost or cash", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.18");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.19");
   const old = Object.fromEntries(Object.entries(PLAN).filter(([k]) => !(V5_0515_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0515(old) as InvestorV5Inputs;
   for (const k of V5_0515_KEYS) assert.equal(up[k], V5_0515_DEFAULTS[k], k);

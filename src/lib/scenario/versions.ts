@@ -75,7 +75,13 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // signings one year earlier or later, keeping the five-year total unless
   // firms move past Year 5; acquisitionPace in the result reports the move
   // and the years over onboarding capacity or the funnel. 0 reproduces 05.17.
-  "investor-v5": "05.18",
+  // 05.19 (2026-12-16, the reports' missing financial inputs): capital
+  // expenditure by year with a depreciation life, an income tax rate with
+  // losses carried forward, days payable outstanding, bad debt on billed
+  // revenue and a yearly onboarding limit; additive outputs for depreciation,
+  // EBIT, tax, net income, capex, free cash flow after capex and tax, the FCF
+  // margin and the Rule of 40. Every input at 0 reproduces 05.18.
+  "investor-v5": "05.19",
   "mlo-v3": "03.00",
 };
 
