@@ -17,7 +17,7 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
   delete o.tornado;
   if (Array.isArray(o.sensitivities))
     // 2026-12-16: troughMonth and autoRaise60 are additive too.
-    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, troughMonth: _t, autoRaise60: _r, ...x }) => (void _n, void _d, void _t, void _r, x));
+    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, troughMonth: _t, autoRaise60: _r, autoRaise24: _r24, ...x }) => (void _n, void _d, void _t, void _r, void _r24, x));
   const acq = o.acquisition as
     { launchFeasibility: { years: Record<string, unknown>[] } } | undefined;
   if (acq) {
@@ -30,13 +30,16 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
   if (net) {
     const funding = { ...net.funding };
     for (const k of ["capitalSelected", "openingCash", "minimumLiquidity", "reservePercent", "fundingToSustainability"]) delete funding[k];
+    // Engine 05.20: the sized requirement holds the minimum cash balance, a deliberate change to every release, so the
+    // sizing and the cash it finances are proven in investor-v5-0520.test.ts; the operating cash flows stay proven here.
+    for (const k of ["autoRaise24", "autoRaise60", "troughMonth", "troughCash", "firstBreachMonth", "gapToZero", "gapToMinimum", "minimumBreaches"]) delete funding[k];
     // Engine 05.19: the capex, tax, payables and bad debt fields are additive (0 at the defaults, which reproduce 05.18).
     const without = (x: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k)));
     const { financials: _fin, ...rest } = net;
     void _fin;
     o.network = {
       ...rest,
-      rows: net.rows.map((r) => without(r, ENGINE_0519_ROW_FIELDS)),
+      rows: net.rows.map((r) => without(r, [...ENGINE_0519_ROW_FIELDS, "financing", "cash"])),
       funding,
       annual: net.annual.map(({ fullScope: _f, exits: _e, ...y }) => (void _f, void _e, without(y, ENGINE_0519_ANNUAL_FIELDS))),
     };

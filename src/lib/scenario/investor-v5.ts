@@ -1467,8 +1467,11 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const peakOver = (n: number) => Math.max(0, ...operating.slice(0, n).map((r) => -r.cumulative));
   const peak24 = peakOver(24);
   const peak60 = peakOver(HORIZON);
-  const autoRaise24 = Math.max(0, peak24 + (peak24 * a.reserve) / 100 - a.openingCash);
-  const autoRaise60 = Math.max(0, peak60 * (1 + a.reserve / 100) - a.openingCash);
+  // 05.20 (owner, 2026-12-16): the requirement holds the minimum cash balance too. The reserve is a share of the peak
+  // need; the minimum balance is added on top, so cash at the trough sits at the floor plus the reserve.
+  const floor = Math.max(0, funding.minimumLiquidity);
+  const autoRaise24 = Math.max(0, peak24 + (peak24 * a.reserve) / 100 + floor - a.openingCash);
+  const autoRaise60 = Math.max(0, peak60 * (1 + a.reserve / 100) + floor - a.openingCash);
 
   const rows: NetworkMonthV5[] = operating.map((r) => {
     const financing =

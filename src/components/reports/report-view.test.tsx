@@ -506,8 +506,9 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
     "unmitigated stress test, not a forecast",
   ])
     assert.ok(html.includes(esc(t)), t);
-  // The sizing reserve and the minimum cash balance are named as different policies, and the minimum is tested.
-  assert.match(html, /data-reserve-policy=""[^>]*>The sizing reserve and the minimum cash balance are different policies/);
+  // Engine 05.20 (owner, 2026-12-16): the requirement holds the reserve and the minimum cash balance, both on the bridge.
+  assert.match(html, /data-reserve-policy=""[^>]*>The requirement holds both liquidity policies/);
+  assert.ok(html.includes(">Minimum cash<") && html.includes(">Funding requirement<"), "the bridge and the card name the minimum cash");
   assert.ok(html.includes(`minimum cash balance in every month through month 60`) || f.minimumBreaches > 0, "the minimum is tested month by month");
   // The 60-month balance chart and the reconciliation moved to Data; the lead chart is the initial funding period.
   assert.doesNotMatch(html, /Full modeled horizon|data-cash-reconciliation/);

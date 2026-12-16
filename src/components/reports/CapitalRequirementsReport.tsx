@@ -102,11 +102,11 @@ const axisM = (k: number) => (k === 0 ? "$0" : `${k < 0 ? "−" : ""}$${Math.abs
 // ------------------------------------------------------------------ 01
 
 /**
- * The funding bridge: modeled need + reserve + unallocated headroom = selected funding, or, when the funding is below
- * the requirement with reserve, the part of the requirement it does not cover. Amounts unrounded; geometry only.
+ * The funding bridge: modeled need + reserve + minimum cash + unallocated headroom = selected funding, or, when the funding
+ * is below the requirement, the part of the requirement it does not cover. Amounts unrounded; geometry only.
  */
-function FundingBridge({ need, reserve, selected, label }: { need: number; reserve: number; selected: number; label: string }) {
-  const req = need + reserve;
+function FundingBridge({ need, reserve, floor, selected, label }: { need: number; reserve: number; floor: number; selected: number; label: string }) {
+  const req = need + reserve + floor;
   const ticks = niceTicks(0, Math.max(req, selected, 1));
   const hi = ticks[ticks.length - 1] || 1;
   const W = 1000;
@@ -118,7 +118,8 @@ function FundingBridge({ need, reserve, selected, label }: { need: number; reser
   const H = top + bar + 110;
   const pieces: { from: number; to: number; name: string; color: string; ink: string }[] = [
     { from: 0, to: need, name: "Modeled need", color: SUMMARY_COLORS.blue, ink: "#fff" },
-    { from: need, to: req, name: "Reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
+    { from: need, to: need + reserve, name: "Reserve", color: SUMMARY_COLORS.blueLight, ink: NAVY },
+    { from: need + reserve, to: req, name: "Minimum cash", color: "#9fb1db", ink: NAVY },
   ];
   if (selected > req) pieces.push({ from: req, to: selected, name: "Unallocated headroom", color: "#dbe4f3", ink: NAVY });
   const short = selected < req ? { from: selected, to: req } : null;
@@ -181,16 +182,18 @@ function Requirements({ result }: { result: R }) {
   const gapZero = valueOf(funding, "gapToZero", result) ?? 0;
   const reservePct = f.reservePercent ?? null;
   if (needK === null || reqK === null || selectedK === null) return null;
-  // Unrounded arithmetic (Round 2 review): the reserve allowance is the requirement less the need, and the headroom
-  // (or shortfall) is the selected funding less the requirement. Each is shown rounded.
+  // Unrounded arithmetic (Round 2 review): engine 05.20 sizes the requirement as the need plus the reserve on the peak
+  // plus the minimum cash balance (owner, 2026-12-16); the headroom (or shortfall) is the selected funding less the
+  // requirement. Each is shown rounded.
   const req = Math.max(needK, reqK);
-  const reserve = req - needK;
-  const headroom = selectedK - req;
   const opening = f.openingCash ?? 0;
   const minimum = f.minimumLiquidity ?? 0;
+  const reserve = Math.min(req - needK, (f.peak60 * (reservePct ?? 0)) / 100);
+  const floor = Math.max(0, req - needK - reserve);
+  const headroom = selectedK - req;
   // Funded at exactly the requirement in month 1, the lowest balance is opening cash + the requirement less the 60-month peak need.
   const lowestAtRequirement = req > 0 ? opening + req - f.peak60 : null;
-  const roundingNote = shown(needK) + shown(reserve) + (headroom >= 0 ? shown(headroom) : -shown(-headroom)) !== shown(selectedK);
+  const roundingNote = shown(needK) + shown(reserve) + shown(floor) + (headroom >= 0 ? shown(headroom) : -shown(-headroom)) !== shown(selectedK);
   const source = fixed(f) ? `fixed seed in month ${f.seedMonth}` : "auto-sized raise in month 1";
   const tested =
     f.firstBreachMonth !== null
@@ -210,7 +213,12 @@ function Requirements({ result }: { result: R }) {
     >
       <Kpis>
         <Kpi id="needed60" label="Modeled need" value={millions(shown(needK))} note="Through month 60, before reserve" />
-        <Kpi id="raise60" label="Requirement with reserve" value={millions(shown(req))} note={reservePct === null ? "Sizing convention: need plus reserve" : `Sizing convention: ${reservePct}% reserve on the peak need`} />
+        <Kpi
+          id="raise60"
+          label="Funding requirement"
+          value={millions(shown(req))}
+          note={`Need${reservePct === null ? " plus reserve" : `, ${reservePct}% reserve`}${minimum > 0 ? ` and ${millions(minimum)} minimum cash` : ""}`}
+        />
         <Kpi id="capitalSelected" label="Selected funding" value={millions(shown(selectedK))} note="Not an approved optimal raise" tone={selectedK < needK ? "warning" : "plain"} />
       </Kpis>
       <div>
@@ -219,15 +227,16 @@ function Requirements({ result }: { result: R }) {
           <FundingBridge
             need={needK}
             reserve={reserve}
+            floor={floor}
             selected={selectedK}
-            label={`Funding bridge: modeled need ${millions(needK)}, plus reserve ${millions(reserve)}, is the requirement with reserve of ${millions(req)}; selected funding ${millions(selectedK)}${
-              headroom >= 0 ? `, leaving ${millions(headroom)} of unallocated headroom` : `, ${millions(-headroom)} short of the requirement with reserve`
+            label={`Funding bridge: modeled need ${millions(needK)}, plus reserve ${millions(reserve)}${floor > 0 ? ` and minimum cash ${millions(floor)}` : ""}, is the funding requirement of ${millions(req)}; selected funding ${millions(selectedK)}${
+              headroom >= 0 ? `, leaving ${millions(headroom)} of unallocated headroom` : `, ${millions(-headroom)} short of the funding requirement`
             }.`}
           />
           <ChartTable
             caption="Funding bridge"
-            periods={["Modeled need", "Reserve", "Requirement with reserve", headroom >= 0 ? "Unallocated headroom" : "Not covered", "Selected funding"]}
-            series={[rows("Amount", [needK, reserve, req, Math.abs(headroom), selectedK])]}
+            periods={["Modeled need", "Reserve", "Minimum cash", "Funding requirement", headroom >= 0 ? "Unallocated headroom" : "Not covered", "Selected funding"]}
+            series={[rows("Amount", [needK, reserve, floor, req, Math.abs(headroom), selectedK])]}
             unit="usd"
           />
         </div>
@@ -237,23 +246,21 @@ function Requirements({ result }: { result: R }) {
       </div>
       <Text data-funding-position="">
         {headroom >= 0
-          ? `The selected funding of ${millions(selectedK)} is ${millions(headroom)} above the requirement with reserve. That headroom is unallocated: it can add resilience or fund growth only once it is tied to a defined operating plan and use of funds.`
+          ? `The selected funding of ${millions(selectedK)} is ${millions(headroom)} above the funding requirement. That headroom is unallocated: it can add resilience or fund growth only once it is tied to a defined operating plan and use of funds.`
           : selectedK >= needK
-            ? `The selected funding of ${millions(selectedK)} covers the modeled need of ${millions(needK)} but leaves ${millions(-headroom)} of the reserve uncovered.`
+            ? `The selected funding of ${millions(selectedK)} covers the modeled need of ${millions(needK)} but leaves ${millions(-headroom)} of the reserve and minimum cash uncovered.`
             : `The selected funding of ${millions(selectedK)} is ${millions(needK - selectedK)} below the modeled need of ${millions(needK)}, before any reserve.`}{" "}
         {tested}
       </Text>
       <Text data-reserve-policy="">
         {minimum > 0
-          ? `The sizing reserve and the minimum cash balance are different policies. The reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement; the ${millions(minimum)} minimum cash balance is a floor the balance is tested against each month, and the sizing does not add it.`
-          : `The sizing reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement. The scenario sets no minimum cash balance to test against.`}
-        {lowestAtRequirement !== null && minimum > 0
-          ? ` Funded at exactly the requirement in month 1, the lowest balance would be ${money(lowestAtRequirement)}, ${lowestAtRequirement >= minimum ? "at or above" : "below"} the minimum cash balance.`
-          : ""}
+          ? `The requirement holds both liquidity policies: the reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, and the ${millions(minimum)} minimum cash balance is added on top, so funded at the requirement in month 1 the balance at its lowest is the minimum plus the reserve.`
+          : `The sizing reserve adds ${reservePct === null ? "a percentage" : `${reservePct}%`} of the peak cash need, ${millions(reserve)}, to size the requirement. The scenario sets no minimum cash balance.`}
+        {lowestAtRequirement !== null && minimum > 0 ? ` That lowest balance would be ${money(lowestAtRequirement)}.` : ""}
       </Text>
       <Basis>
-        The modeled need is the deepest cumulative cash need through month 60 less opening cash ({millions(opening)}), before any reserve. The requirement with reserve is that peak plus the scenario&rsquo;s reserve
-        {reservePct === null ? "" : ` of ${reservePct}%`} on it, less opening cash, as if raised in month 1. The selected funding is the scenario&rsquo;s {source}. Neither figure implies the raise is approved or optimal.
+        The modeled need is the deepest cumulative cash need through month 60 less opening cash ({millions(opening)}), before any reserve. The funding requirement is that peak plus the scenario&rsquo;s reserve
+        {reservePct === null ? "" : ` of ${reservePct}%`} on it, plus the minimum cash balance, less opening cash, as if raised in month 1. The selected funding is the scenario&rsquo;s {source}. Neither figure implies the raise is approved or optimal.
         The auto-sized 24-month raise, the 24- and 60-month comparisons and the reserve calculation are on the Data tab (funding summary).
       </Basis>
     </Section>
@@ -611,7 +618,7 @@ function Resilience({ result }: { result: R }) {
           id="stressedGap"
           label={gap !== null && gap <= 0 ? "Stressed funding headroom" : "Stressed funding gap"}
           value={gap === null ? "Not available" : millions(Math.abs(gap))}
-          note={selectedK === null ? undefined : `Against selected ${millions(shown(selectedK))}, after reserve`}
+          note={selectedK === null ? undefined : `Against selected ${millions(shown(selectedK))}, after reserve and minimum cash`}
           tone={gap !== null && gap > 0 ? "warning" : "plain"}
         />
       </Kpis>
@@ -629,7 +636,7 @@ function Resilience({ result }: { result: R }) {
         </div>
         <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
           <ChartTitle>Combined downside</ChartTitle>
-          <p className="text-fg-mid m-0 mt-1 text-[14px]">Capital required through month 60{reserve ? `, including the ${reserve}% reserve` : ""}; a separate scale</p>
+          <p className="text-fg-mid m-0 mt-1 text-[14px]">Capital required through month 60{reserve ? `, including the ${reserve}% reserve` : ""}{(result.network.funding.minimumLiquidity ?? 0) > 0 ? " and the minimum cash balance" : ""}; a separate scale</p>
           <Bars
             data="data-downside"
             items={[
