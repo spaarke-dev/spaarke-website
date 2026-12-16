@@ -110,6 +110,22 @@ function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
   ];
 }
 
+/** The figures the Firm-MSO Profitability report shows: each section's cards, read from the canonical exhibits. */
+function msoShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const hours = exhibitById("mso.released-hours")!.metrics.find((m) => m.metricId === "releasedHours")!.read(r) as number;
+  return [
+    readExhibit(exhibitById("mso.member-payback", 1)!, r).metrics.find((m) => m.id === "payback")!.text,
+    ...["tmi", "peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
+    ...["msoFee1", "msoGross", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
+    moneyK(r.maturity[0].cost),
+    ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
+    moneyK(r.maturity[4].gross),
+    text("mso.contract-year", "cyMargin1"),
+    ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -130,6 +146,8 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   if (reportId === "financial-performance") return financialPerformanceShown(r);
   // R3 is the five-section Enterprise Scale report (owner brief, 2026-12-16): its cards' figures and the header's conclusion.
   if (reportId === "enterprise-scale") return enterpriseScaleShown(r);
+  // R2 is the four-section Firm-MSO Profitability report (owner brief, 2026-12-16): its cards' figures.
+  if (reportId === "mso-profitability") return msoShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -194,6 +212,12 @@ for (const id of REPORTS) {
       assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
       for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
       assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
+    }
+    if (id === "mso-profitability") {
+      // Each section names its basis; the margin section keeps the contract-year view apart; no realized-cash claim.
+      assert.equal((html.match(/data-basis=""/g) ?? []).length >= 4, true, "bases");
+      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("not combined with the figures above"), "contract-year basis kept apart");
+      assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
