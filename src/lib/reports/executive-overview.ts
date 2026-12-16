@@ -29,7 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
-import { memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 

@@ -7,7 +7,7 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
@@ -369,6 +369,9 @@ test("06: a labeled panel until the variable shares are entered, then the two co
   assert.doesNotMatch(on, /data-not-in-plan/);
   assert.match(on, /<svg[^>]*role="img"/);
   for (const l of ["Today&#x27;s model", "MLO fees"]) assert.ok(on.includes(l), l);
+  // The fee starts below today's spend, so the crossover reads "Lower from day one", never "None" (2026-12-16).
+  assert.ok(on.includes(LOWER_FROM_DAY_ONE));
+  assert.doesNotMatch(on, />None</);
 });
 test("06: no More capital measures, on screen or in print", () => {
   for (const html of [render(), render({ print: true }), renderFor(short)]) {

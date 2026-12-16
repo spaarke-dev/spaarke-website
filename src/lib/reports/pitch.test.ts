@@ -14,7 +14,9 @@ import { exhibitById, reportById } from "./registry";
 import type { ExhibitDef } from "./types";
 import {
   firstYearSentence,
+  LOWER_FROM_DAY_ONE,
   memberScaleEconomics,
+  memberScaleEconomicsV2,
   memberValueWaterfall,
   msoMemberPayback,
   NOT_IN_PLAN,
@@ -61,10 +63,11 @@ function resolves(r: R, path: string): boolean {
   return true;
 }
 
-test("registered at version 1, approved, listed in their reports, with real outputs and catalog parameters", () => {
+test("registered (06 at version 2), approved, listed in their reports, with real outputs and catalog parameters", () => {
   for (const e of PITCH_EXHIBITS) {
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
-    assert.equal(e.version, 1);
+    // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
+    assert.equal(e.version, e === memberScaleEconomicsV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -199,4 +202,27 @@ test("value capture version 3: the premium is the capability fee; version 2 read
   assert.match(memberValueCaptureV3.conclusion(levers), /Value Capture Premium of [\d.]+% \(\$[\d.]+K\)[^]*below today.s spend, a net saving\./);
   // Without the levers both versions read the same premium.
   assert.equal(read(memberValueCaptureV3, "vcpYear1", plain), read(memberValueCapture, "vcpYear1", plain));
+});
+
+test("06 version 2: the crossover reads Lower from day one when the MLO already costs no more, a growth when the costs meet, None when they never do", () => {
+  assert.equal(exhibitById("member.scale-economics"), memberScaleEconomicsV2);
+  assert.equal(exhibitById("member.scale-economics", 1), memberScaleEconomics);
+  const v2 = metric(memberScaleEconomicsV2, "crossover");
+  const v1 = metric(memberScaleEconomics, "crossover");
+  // Fee below today's spend (savings 20%, premium 10%): cheaper from the start.
+  assert.equal(v2.read(entered), 0);
+  assert.equal(v2.format(0), LOWER_FROM_DAY_ONE);
+  assert.equal(v1.read(entered), null, "version 1 read no crossover, shown as None");
+  // Fee above today's spend: the costs meet at the engine's crossover growth.
+  const dearer = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER, capabilityPremium: 30 } as InvestorV5Inputs);
+  const x = v2.read(dearer);
+  assert.ok(x !== null && x > 0, `crossover ${x}`);
+  assert.equal(x, dearer.alternatives.crossoverGrowth);
+  assert.match(v2.format(x!), /^\d+\.\d%$/);
+  // Fee above today's spend and the MLO fee growing as fast: they never meet.
+  const never = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER, capabilityPremium: 30, variableShareMlo: 60 } as InvestorV5Inputs);
+  assert.equal(v2.read(never), null);
+  assert.equal(v2.empty, "None");
+  // Not entered: nothing to read.
+  assert.equal(v2.read(levers), null);
 });
