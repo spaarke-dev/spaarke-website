@@ -43,8 +43,9 @@ export const JOURNEY: readonly JourneyStage[] = [
     id: "member",
     number: 2,
     title: "Member Value",
-    question: "Gain the capabilities to compete, without building them alone.",
-    lead: "A member firm gains enterprise technology, AI and professional operations management, priced against what it already spends on those operations. Compare it with building the same capabilities yourself, not only with today's budget.",
+    // Ralph's Step 2 design brief (2026-12-16): why a firm becomes a member, not only how Spaarke prices the relationship.
+    question: "Spend less. Gain more. Earn more.",
+    lead: "Gain enterprise technology, AI and professional operating capabilities without building them independently. As demand grows, technology-led operations can support more work without proportionally increasing expenditure.",
   },
   {
     id: "service",
@@ -86,6 +87,7 @@ export type LeverId =
   | "mix"
   | "operatingSavings"
   | "capabilityPremium"
+  | "demandGrowth"
   | "savings"
   | "premium"
   | "transformationReduction"
@@ -188,8 +190,8 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "operatingSavings",
     stage: 2,
-    label: "Operating savings",
-    help: "How much less the member pays for its existing operations than it spends on them today.",
+    label: "Savings on existing operations",
+    help: "Reduction in the fee charged for the firm's existing, comparable operating scope.",
     control: "percent",
     applies: leversOn,
     ...direct("operatingSavings"),
@@ -197,11 +199,21 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "capabilityPremium",
     stage: 2,
-    label: "Value Capture Premium",
-    help: "The fee for new capabilities the firm does not have today, as a share of its spend today.",
+    label: "Investment in new capabilities",
+    help: "The enhanced capability fee (Value Capture Premium), as a share of today's in-scope spend.",
     control: "percent",
     applies: leversOn,
     ...direct("capabilityPremium"),
+  },
+  // Engine 05.17: growth in operating demand, member side only.
+  {
+    id: "demandGrowth",
+    stage: 2,
+    label: "Growth in operating demand",
+    help: "Increase in workload over the analysis period, not growth in legal fees.",
+    control: "percent",
+    applies: leversOn,
+    ...direct("demandGrowth"),
   },
   // Member savings (Ralph's review, 2026-12-14): the price against today's spend as the savings it gives, never a delta against a hidden reference.
   // When every size is priced alike (the Medium firm's price adjustment equals the catalog quotes' target), one absolute figure is true for all.
