@@ -15,6 +15,7 @@ import { labLinkSearch } from "@/components/scenario/investor/shell-state";
 import { SUMMARY_READS, SummaryDashboard } from "./SummaryDashboard";
 import { MemberValueAnalysis } from "./MemberValueReport";
 import { CapitalRequirementsAnalysis } from "./CapitalRequirementsReport";
+import { FinancialPerformanceAnalysis } from "./FinancialPerformanceReport";
 import { ViewTitleMenu } from "@/components/scenario/chrome";
 import { money, num } from "@/components/scenario/format";
 import { ExhibitView, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
@@ -562,6 +563,9 @@ export function ReportView({
       ) : report.reportId === "capital-requirements" ? (
         // The four-section Capital Requirements report (owner brief "06 Capital Efficiency", 2026-12-16); the schedules stay on Data.
         <CapitalRequirementsAnalysis result={run.result} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
+      ) : report.reportId === "financial-performance" ? (
+        // The four-section Financial Performance report (owner brief, 2026-12-16); the schedules stay on Data.
+        <FinancialPerformanceAnalysis result={run.result} link={linkTo} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
       ) : (
         exhibits.map((e) => (
           <div key={e.exhibitId} id={`exhibit-${e.exhibitId}`} className="min-w-0 scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)]">

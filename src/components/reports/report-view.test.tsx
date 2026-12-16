@@ -64,6 +64,29 @@ function capitalShown(r: ReturnType<typeof calculate>): string[] {
   ];
 }
 
+/** The figures the Financial Performance report shows: the first exhibit's conclusion, then each section's cards. */
+function financialPerformanceShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (e: ExhibitDef<ReturnType<typeof calculate>>, id: string) => readExhibit(e, r).metrics.find((m) => m.id === id)!.text;
+  const five = exhibitById("finance.five-year-summary")!;
+  const bridge = exhibitById("finance.contribution-bridge")!;
+  const cash = exhibitById("finance.revenue-to-cash")!;
+  const lev = exhibitById("scale.revenue-delivery")!;
+  const turn = r.network.annual.findIndex((y) => y.ebitda >= 0);
+  return [
+    five.conclusion(r),
+    text(cash, "earned5"),
+    text(five, "ebitda5"),
+    turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`,
+    text(bridge, "contribution5"),
+    text(bridge, "centralShare5"),
+    ...["grossMargin1", "grossMargin5", "ebitdaMargin5"].map((id) => text(lev, id)),
+    ...["collected5", "contractLiabilities5", "receivables5"].map((id) => text(cash, id)),
+  ];
+}
+
+/** The reports whose Analysis is a set of numbered sections (owner briefs, 2026-12-16) rather than generic exhibits. */
+const SECTIONED = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"];
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -79,6 +102,9 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   // R5 is the four-section Capital Requirements report (owner brief "06 Capital Efficiency", 2026-12-16): its cards'
   // figures and the header's conclusion line; each exhibit's own rows are on the Data tab.
   if (reportId === "capital-requirements") return capitalShown(r);
+  // R4 is the four-section Financial Performance report (owner brief, 2026-12-16): its cards' figures and the header's
+  // conclusion line; the schedules are on the Data tab.
+  if (reportId === "financial-performance") return financialPerformanceShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -119,7 +145,7 @@ for (const id of REPORTS) {
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
-      if (id === "member-value" || id === "capital-requirements") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
+      if (SECTIONED.includes(id)) assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
       else assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
     }
     if (id === "member-value") for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
@@ -129,6 +155,13 @@ for (const id of REPORTS) {
       assert.deepEqual([...html.matchAll(/>Report (0[1-4])</g)].map((x) => x[1]), ["01", "02", "03", "04"]);
       assert.equal((html.match(/data-sensitivities=""[\s\S]*?<\/ul>/)?.[0].match(/<li /g) ?? []).length, r.tornado.ranked.length, "every case");
       assert.doesNotMatch(html.split('data-evidence=')[0], /<input|<select/, "no controls in the sections");
+    }
+    if (id === "financial-performance") {
+      assert.equal((html.match(/data-financial-performance=""/g) ?? []).length, 1, "four-section analysis");
+      assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
+      assert.ok(html.includes('id="exhibit-finance.margins"'), "margins section");
+      assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
+      assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");

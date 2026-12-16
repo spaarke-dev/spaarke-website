@@ -25,7 +25,8 @@ test("registered, approved, in their reports, with real parameters and no figure
   // The pitch exhibits (2026-12-16) put the member payback first; the contract year follows.
   assert.deepEqual(reportById("mso-profitability")?.exhibits.slice(0, 2), ["mso.member-payback", "mso.contract-year"]);
   assert.ok(reportById("enterprise-scale")?.exhibits.includes("scale.seasoned-margin"));
-  assert.equal(reportById("financial-performance")?.exhibits[0], "finance.contribution-bridge");
+  // Financial Performance v3 (owner brief, 2026-12-16): the bridge is the report's second section, after growth and profitability.
+  assert.equal(reportById("financial-performance")?.exhibits[1], "finance.contribution-bridge");
   assert.equal(exhibitById("capital.funding-summary"), capitalFundingSummaryV2);
   assert.equal(exhibitById("summary.kpis"), summaryKpis);
   assert.equal(exhibitById("summary.kpis", 1)?.version, 1);
