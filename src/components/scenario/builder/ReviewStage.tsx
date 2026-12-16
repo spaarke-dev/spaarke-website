@@ -215,7 +215,12 @@ function headlineGroups(metrics: { id: string; text: string }[], result: NonNull
     {
       title: "Capital",
       tiles: [
-        ...tile("capitalNeeded", "Cash need", "Before reserve"),
+        ...(Number.isFinite(result.network.funding.minimumCapitalization ?? NaN)
+          ? [{ id: "minimumCapitalization", label: "Minimum capitalization", text: roughMoney(result.network.funding.minimumCapitalization!), note: "Operating capital plus reserves" }]
+          : tile("capitalNeeded", "Required operating capital", "Before reserves")),
+        ...(y5?.investmentProductivity?.arr !== null && y5?.investmentProductivity?.arr !== undefined
+          ? [{ id: "investmentProductivity", label: "Capital productivity", text: `${y5.investmentProductivity.arr.toFixed(1)}x capital raised`, note: "Year 5 ARR, not an investment return" }]
+          : []),
         ...(cash ? [{ id: "cashPositive", label: "Operating cash flow", text: cash.text, note: sustained !== null && sustained !== undefined ? "Positive from, sustained to month 60" : undefined }] : []),
       ],
     },
@@ -246,7 +251,7 @@ const CASE_CHARTS: { id: string; stage: number; title: string; why: string }[] =
     id: "cash",
     stage: 5,
     title: "Capital productivity",
-    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the required reserve throughout. Capital beyond that adds value only when it enables a credible faster plan; the right raise delivers the plan with a margin of safety, not the largest amount available.",
+    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the minimum liquidity reserve throughout. Capital beyond that adds value only when it enables a credible faster plan; the right raise delivers the plan with a margin of safety, not the largest amount available.",
   },
 ];
 
