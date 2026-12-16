@@ -1,14 +1,15 @@
 "use client";
 /**
  * Stage 6 of the Scenario Builder, "Your Investment Case" (design addendum
- * v02; it replaces the seven-stage Builder's review of BP-03 task 112). The
- * payoff: the Executive Financial Summary's headline metrics, the key
- * assumptions as the levers set them, the capital result, the execution
- * conditions. Ralph's Builder brief (2026-12-16): six headline metrics, then
- * the Steps 2 to 5 charts themselves (the same components, the same run),
- * each with why it matters. The actions are in Report tools in the title row
- * (Print, Share, Save, Full Analysis); the foot of the review (comparison,
- * action buttons, report readiness) was removed at Ralph's review.
+ * v02; it replaces the seven-stage Builder's review of BP-03 task 112). Round
+ * 2 revision brief (2026-12-16): a personalized investment presentation, not
+ * a recap of controls. Six headline metrics grouped by scale, profitability
+ * and capital, the capital result, then the Steps 2 to 5 charts themselves
+ * (the same components, the same run), each with a visible takeaway and why
+ * it matters; the key assumptions stay collapsed. The actions are in Report
+ * tools in the title row (Print, Share, Save, Full Analysis); the foot of the
+ * review (comparison, action buttons, report readiness) was removed at
+ * Ralph's review.
  *
  * Every figure is a canonical exhibit selection (`summary.kpis`) or the
  * deterministic capital assessment, from the draft's run and, for the
@@ -32,7 +33,7 @@ import { allInvestorFieldsV5 } from "@/components/scenario/investor/views-v5";
 import type { FieldSpec } from "../parts";
 import { Conditions } from "./Conditions";
 import { leverText } from "./LeverControl";
-import { CashChart, MemberCharts, ScaleCharts, ServiceCharts } from "./StageExhibit";
+import { CapitalCharts, capitalStatement, MemberCharts, memberTakeaway, roughMoney, ScaleCharts, scaleStatement, ServiceCharts, serviceStatement } from "./StageExhibit";
 
 /**
  * The report's tools in the title row of Your Investment Case (Ralph,
@@ -183,42 +184,69 @@ const STATUS_STYLE: Record<FundingStatus, string> = {
   "not-sustainable": "border-[#8b2525]/35 bg-[#fdf3f3]",
 };
 
-/** Shorter tile labels for the Executive Financial Summary's headline metrics, by metric id. */
-const KPI_LABELS: Record<string, string> = {
-  firms5: "Operating Firm-MSOs, Year 5",
-  revenue5: "Year 5 revenue",
-  ebitda5: "Year 5 EBITDA",
-  ebitdaMargin5: "Year 5 EBITDA margin",
-  capitalNeeded: "Capital needed, before reserve",
-  cashPositive: "Operating cash flow positive from",
-};
-const HIDDEN_KPIS = new Set(["fundingSelected"]);
+type Tile = { id: string; label: string; text: string; note?: string };
+
+/**
+ * The headline metrics in three groups (Round 2 revision brief): scale,
+ * profitability and capital. Each figure is the Executive Financial Summary's
+ * own selection, or the run's Year 5 recurring revenue; nothing is calculated
+ * here but the signed total, a sum of the run's yearly signings.
+ */
+function headlineGroups(metrics: { id: string; text: string }[], result: NonNullable<ReportRun["result"]>): { title: string; tiles: Tile[] }[] {
+  const m = (id: string) => metrics.find((x) => x.id === id);
+  const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
+  const y5 = result.metrics?.years?.[4];
+  const tile = (id: string, label: string, note?: string): Tile[] => {
+    const x = m(id);
+    return x ? [{ id, label, text: x.text, note }] : [];
+  };
+  const margin = m("ebitdaMargin5");
+  const cash = m("cashPositive");
+  const sustained = result.network.funding.firstSustainedPositiveMonth;
+  return [
+    { title: "Scale", tiles: [...tile("firms5", "Year 5 operating members", signed !== null ? `${signed} signed` : undefined), ...tile("revenue5", "Year 5 revenue", "Recognized")] },
+    {
+      title: "Profitability",
+      tiles: [
+        ...tile("ebitda5", "Year 5 EBITDA", margin ? `${margin.text} margin` : undefined),
+        ...(y5 ? [{ id: "crrArr5", label: "Year 5 CRR / ARR", text: `${roughMoney(y5.crr)} / ${roughMoney(y5.arr)}`, note: "Contracted / in force" }] : []),
+      ],
+    },
+    {
+      title: "Capital",
+      tiles: [
+        ...tile("capitalNeeded", "Cash need", "Before reserve"),
+        ...(cash ? [{ id: "cashPositive", label: "Operating cash flow", text: cash.text, note: sustained !== null && sustained !== undefined ? "Positive from, sustained to month 60" : undefined }] : []),
+      ],
+    },
+  ].filter((g) => g.tiles.length > 0);
+}
 
 /** The case in charts: the Steps 2 to 5 components, each with why it matters (Ralph's Builder brief, 2026-12-16). */
 const CASE_CHARTS: { id: string; stage: number; title: string; why: string }[] = [
   {
     id: "member",
     stage: 2,
-    title: "Member Value",
+    title: "Member value",
     why: "A firm becomes a member because the relationship beats both of its alternatives. Keeping today's operations means carrying a cost base that grows with every new matter, and building enterprise technology, AI and operating capability alone costs more than today and takes years to deliver. As a member, the firm pays less for its existing operations, pays a clear fee for new capabilities, and gains an operating model whose cost grows far more slowly than its workload. That advantage is why members sign, renew and expand, and every other step of the case depends on it.",
   },
   {
     id: "service",
     stage: 3,
-    title: "Firm-MSO Economics",
+    title: "Firm-MSO economics",
     why: "Each Firm-MSO starts at a loss: it takes over the firm's operations at today's cost while charging a lower fee. Technology, AI and engineered workflows then lower the cost of delivering that work, so the margin builds over the transformation and every year after. The upfront investment in each member is repaid within the contract, after which the relationship contributes recurring margin. Because the same method repeats for every member, member savings and Spaarke's profit come from the same source: delivery cost that actually falls.",
   },
   {
     id: "scale",
     stage: 4,
-    title: "Enterprise Scale",
+    title: "Enterprise scale",
     why: "Delivery cost sits inside each Firm-MSO and grows with its own workload, while Spaarke's platform, engineering and operating expertise are built once and shared across the network. As members join, revenue grows with every relationship and central cost grows far more slowly, so operating leverage rises year by year. Growth comes from recurring contracts that expand in scope, not only from signing new members. That is how positive member economics become enterprise EBITDA.",
   },
   {
     id: "cash",
     stage: 5,
-    title: "Financial Sustainability",
-    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the minimum reserve throughout, without depending on successive funding rounds. The right raise is the amount that delivers the plan with that margin of safety, not the largest amount available.",
+    title: "Capital productivity",
+    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the required reserve throughout. Capital beyond that adds value only when it enables a credible faster plan; the right raise delivers the plan with a margin of safety, not the largest amount available.",
   },
 ];
 
@@ -303,8 +331,8 @@ export function ReviewStage(props: ReviewStageProps) {
   const blocked = run.error !== null;
   const result = run.result;
   const kpis = result ? readExhibit(summaryKpis, result) : null;
-  // Six headline metrics (the brief); the selected funding is in the financial result and the comparison.
-  const headline = kpis ? kpis.metrics.filter((m) => !HIDDEN_KPIS.has(m.id)) : [];
+  // Six headline metrics in three groups (the Round 2 brief); the selected funding is in Capital productivity.
+  const groups = kpis && result ? headlineGroups(kpis.metrics, result) : [];
   const assessment = result ? capitalAssessment(result) : null;
   // The capital result has its own line, so the funding warning is not repeated among the conditions.
   const conditions = result ? executionConditions(inputs, result).filter((w) => w.id !== "funding") : [];
@@ -332,14 +360,22 @@ export function ReviewStage(props: ReviewStageProps) {
       )}
 
       {kpis && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3" data-exhibit={summaryKpis.exhibitId}>
-          {headline.map((m) => (
-            <div key={m.id} data-metric={m.id} className="rounded-2xl bg-[#eef2fb] px-4 py-3">
-              <dt className="text-fg-mid text-[13px] leading-snug">{KPI_LABELS[m.id] ?? m.label}</dt>
-              <dd className="font-display m-0 mt-1 text-[clamp(22px,2.6vw,30px)] font-semibold tabular-nums tracking-[-0.02em]">{m.text}</dd>
-            </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-exhibit={summaryKpis.exhibitId}>
+          {groups.map((g) => (
+            <section key={g.title} aria-label={g.title} className="grid content-start gap-2" data-metric-group={g.title.toLowerCase()}>
+              <h3 className="text-fg-mid text-[13px] font-semibold tracking-wide uppercase">{g.title}</h3>
+              <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-1">
+                {g.tiles.map((t) => (
+                  <div key={t.id} data-metric={t.id} className="rounded-2xl bg-[#eef2fb] px-4 py-3">
+                    <dt className="text-fg-mid text-[14px] leading-snug">{t.label}</dt>
+                    <dd className="font-display m-0 mt-1 text-[clamp(22px,2.4vw,28px)] font-semibold tabular-nums tracking-[-0.02em] text-[#1f3f99]">{t.text}</dd>
+                    {t.note && <dd className="text-fg-mid m-0 mt-0.5 text-[13px]">{t.note}</dd>}
+                  </div>
+                ))}
+              </dl>
+            </section>
           ))}
-        </dl>
+        </div>
       )}
 
       {/* Collapsed by default, and read-only: the steps are revised through the walkthrough menu (Ralph, 2026-12-16). */}
@@ -369,8 +405,11 @@ export function ReviewStage(props: ReviewStageProps) {
           </h3>
           {CASE_CHARTS.filter((c) => c.id === "scale" || c.id === "cash" || result.levers).map((c) => (
             <div key={c.id} className={`${frame} grid grid-cols-1 gap-3 p-4 md:p-5`} data-case-chart={c.id}>
-              <h4 className="text-fg text-[16px] font-semibold">{c.title}</h4>
-              {c.id === "member" ? <MemberCharts result={result} /> : c.id === "service" ? <ServiceCharts result={result} /> : c.id === "scale" ? <ScaleCharts result={result} /> : <CashChart result={result} />}
+              <h4 className="text-fg text-[18px] font-semibold">{c.title}</h4>
+              <p className="text-[15px] font-medium text-[#1f3f99]" data-takeaway={c.id}>
+                {c.id === "member" ? memberTakeaway(result) : c.id === "service" ? serviceStatement(result) : c.id === "scale" ? scaleStatement(result) : capitalStatement(result)}
+              </p>
+              {c.id === "member" ? <MemberCharts result={result} /> : c.id === "service" ? <ServiceCharts result={result} /> : c.id === "scale" ? <ScaleCharts result={result} inputs={inputs} /> : <CapitalCharts result={result} />}
               <details className="rounded-xl bg-[#f6f6f4] px-4 py-2" data-why="">
                 <summary className="text-fg min-h-9 cursor-pointer py-1.5 text-[15px] font-semibold hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">Why this matters</summary>
                 <p className="text-fg mt-1 pb-2 text-[16px] leading-relaxed">{c.why}</p>
@@ -385,7 +424,7 @@ export function ReviewStage(props: ReviewStageProps) {
           <Conditions warnings={conditions} id={`${uid}-conditions`} />
         ) : (
           <p className="text-fg text-[14px]" data-conditions="none">
-            No execution conditions were flagged for the method this scenario uses.
+            The model flags no execution conditions for this scenario. That is not validated feasibility: the signing plan, onboarding capacity and the funnel are assumptions to test.
           </p>
         ))}
 

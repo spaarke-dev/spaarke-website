@@ -13,7 +13,7 @@ function useChartWidth(): [React.RefObject<SVGSVGElement | null>, number] {
   useEffect(() => {
     const el = ref.current?.parentElement;
     if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(220, Math.min(720, Math.round(e.contentRect.width)))));
+    const ro = new ResizeObserver(([e]) => setW(Math.max(220, Math.min(1400, Math.round(e.contentRect.width)))));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -24,10 +24,10 @@ import { SERIES_COLORS } from "@/components/reports/format";
 import { SvgChart } from "@/components/reports/SvgChart";
 import { capitalMonthlyCash } from "@/lib/reports/exhibits/capital-monthly-cash";
 import { msoMaturity } from "@/lib/reports/exhibits/mso-maturity";
-import { capitalAssessment, summaryCapital, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
+import { capitalAssessment, summaryUnitEconomics } from "@/lib/reports/exhibits/summary-dashboard";
 import type { ExhibitDef } from "@/lib/reports/types";
 import type { JourneyStageId } from "@/lib/scenario/builder-journey";
-import { FIRM_SIZES, type FirmSize, type GrowthV5, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
+import { FIRM_SIZES, SIGN_KEYS, type FirmSize, type GrowthV5, type InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { sizeInputs, withDerivedProfile, type InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 
 /**
@@ -171,6 +171,7 @@ function profileOf(inputs: InvestorV5Inputs, size: FirmSize) {
   return {
     firmRevenue: own.firmRevenue,
     partners: own.partners,
+    operatingShare,
     operating: operatingShare !== null ? (own.firmRevenue * operatingShare) / 100 : null,
     transferable: derived ? num(own.transferableShare) : null,
   };
@@ -201,49 +202,61 @@ function spendOf(inputs: InvestorV5Inputs, result: R | null, size: FirmSize): nu
   return sizeInputs(withDerivedProfile(inputs), size).comparableBaseline;
 }
 
-const SIZE_TITLE: Record<FirmSize, string> = { small: "Small Firm", medium: "Medium Firm", large: "Large Firm" };
+const SIZE_TITLE: Record<FirmSize, string> = { small: "Small firm", medium: "Medium firm", large: "Large firm" };
+
+/** Money in $K as millions to two decimals from $1M ("$2.16M"), the Market cards' precision; below $1M as roughMoney. */
+export function preciseMoney(k: number): string {
+  if (Math.abs(k) < 995) return roughMoney(k);
+  return `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(2)}M`;
+}
+
+const pct1 = (n: number) => `${Number(n.toFixed(1))}%`;
 
 /**
- * The representative member firm of each size: its annual revenue, its
- * operating spend and the part its Firm-MSO takes over (the comparable spend).
- * The headline share is the firms' operating spend against their revenue, to
- * the whole percent, so it moves with the profile (Ralph's review, 2026-12-15).
- * Without a derived profile the operating spend is the comparable spend.
+ * The representative member firm of each size (Round 2 revision brief,
+ * 2026-12-16): annual revenue, operating spend and the in-scope spend, the
+ * part its Firm-MSO takes over. The in-scope spend is the addressable
+ * commercial unit, not the firm's revenue. Where every size shares one
+ * operating share and one in-scope share, the line under the cards shows how
+ * they compound into a share of firm revenue. These are the scenario's
+ * representative firm assumptions, not market statistics. Without a derived
+ * profile the operating spend is the in-scope spend.
  */
 export function MarketProfiles({ inputs, result = null, firmsVary = false }: { inputs: InvestorV5Inputs; result?: R | null; firmsVary?: boolean }) {
   const rows = sizesOf(inputs).map((s) => ({ size: s, ...profileOf(inputs, s), spend: spendOf(inputs, result, s) }));
-  const revenue = rows.reduce((t, r) => t + r.firmRevenue, 0);
-  const spend = rows.reduce((t, r) => t + (r.operating ?? r.spend), 0);
-  const share = revenue > 0 ? Math.round((spend / revenue) * 100) : null;
+  const first = rows[0];
+  const shared =
+    first && first.operatingShare !== null && first.transferable !== null && rows.every((r) => r.operatingShare === first.operatingShare && r.transferable === first.transferable)
+      ? { operating: first.operatingShare, scope: first.transferable }
+      : null;
   return (
     <div>
-      <Title>{share !== null ? `Our member firms spend approximately ${share}% of revenue on operations` : "Our member firms' operating spend"}</Title>
-      <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-        One typical firm of each size: its annual revenue, what it spends a year on operations, and the part its Firm-MSO takes over.{" "}
-        {firmsVary ? "The Small and Large firms follow the starting case you choose." : "These firms are the same in every starting case."}
+      <Title>Representative member firms</Title>
+      <p className="text-fg-mid mt-1 text-[14px] leading-snug">
+        One typical firm of each size: its annual revenue, its operating spend, and the in-scope spend its Firm-MSO takes over.{" "}
+        {firmsVary ? "The Small and Large firms follow the starting scenario." : "These firms are the same in every starting scenario."}
       </p>
       <ul className={`mt-3 grid grid-cols-1 gap-3 ${cols(rows.length)}`} aria-label="Representative member firms">
         {rows.map((r) => (
           <li key={r.size} className={tile} data-profile={r.size}>
-            <h4 className="text-fg text-[16px] font-semibold">{SIZE_TITLE[r.size]} - Operating Spend</h4>
-            <p className={big} data-spend-line={r.size}>
-              {roughMoney(r.firmRevenue)}
-              <span className="sr-only"> annual revenue,</span> <span aria-hidden="true">→</span> {roughMoney(r.operating ?? r.spend)}
-              <span className="sr-only"> operating spend</span>
+            <h4 className="text-fg text-[16px] font-semibold">{SIZE_TITLE[r.size]}</h4>
+            <p className="text-fg mt-1 text-[15px] tabular-nums">{roughMoney(r.firmRevenue)} annual revenue</p>
+            {r.operating !== null && <p className="text-fg text-[15px] tabular-nums">{preciseMoney(r.operating)} operating spend</p>}
+            <p className="mt-1 text-[clamp(20px,2.2vw,24px)] leading-tight font-semibold text-[#1f3f99] tabular-nums" data-spend-line={r.size}>
+              {preciseMoney(r.spend)} in-scope spend
             </p>
-            <p className="text-fg-mid text-[13px]">Annual revenue → annual operating spend</p>
-            {r.operating !== null && (
-              <p className="text-fg mt-1 text-[13px]" data-transferable={r.size}>
-                Firm-MSO takes over {roughMoney(r.spend)}
-                {r.transferable !== null ? ` (${Math.round(r.transferable)}%)` : ""}
-              </p>
-            )}
             <p className="text-fg-mid mt-1 text-[13px]">
               {r.partners} equity partner{r.partners === 1 ? "" : "s"}
             </p>
           </li>
         ))}
       </ul>
+      {shared && (
+        <p className="mt-3 text-[15px] font-semibold text-[#0b6b5d]" data-scope-formula="">
+          {pct1(shared.operating)} operating spend × {pct1(shared.scope)} in scope = {pct1((shared.operating * shared.scope) / 100)} of firm revenue
+        </p>
+      )}
+      <p className="text-fg-mid mt-1 text-[13px] leading-snug">Representative firm assumptions of this scenario, not external market evidence.</p>
     </div>
   );
 }
@@ -252,42 +265,49 @@ export function MarketProfiles({ inputs, result = null, firmsVary = false }: { i
 type RevenueBySize = Partial<Record<FirmSize, number[]>>;
 
 /**
- * The member portfolio by firm size (Ralph's Builder brief, 2026-12-16): one
- * proportional strip of the Firm-MSOs launched over five years, by size, with
- * each size's share of Year 5 fees where the engine reports it. The
- * representative firms above carry the member economics; the mix sets the
- * enterprise outcomes. Read from the result, nothing calculated here.
+ * The planned member mix (Round 2 revision brief, 2026-12-16): one
+ * proportional strip of the members planned over five years, by firm size,
+ * with each size's share of Year 5 fees where the engine reports it. Under
+ * signings by size the counts are the signings themselves (the plan's inputs),
+ * so the total matches Enterprise Scale's signed members; under a launch plan
+ * they are the Firm-MSOs launched. Read-only here: the acquisition plan is set
+ * in Enterprise Scale.
  */
-export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: boolean }) {
+export function MemberPortfolio({ result, bySigning, inputs }: { result: R; bySigning: boolean; inputs?: InvestorV5Inputs }) {
   const sizes = result.sizes;
   if (!sizes) return null;
   const revenue = (sizes as { revenueByYear?: RevenueBySize }).revenueByYear;
+  const v = inputs as unknown as Record<string, number> | undefined;
+  const signed = bySigning && v ? (s: FirmSize) => SIGN_KEYS[s].reduce((t, k) => t + num(v[k]), 0) : null;
   const parts = FIRM_SIZES.map((s) => ({
     size: s,
-    count: (sizes.launchesByYear?.[s] ?? []).reduce((t, n) => t + n, 0),
+    count: signed ? signed(s) : (sizes.launchesByYear?.[s] ?? []).reduce((t, n) => t + n, 0),
     fees: revenue?.[s]?.[4] ?? null,
   })).filter((p) => p.count > 0);
   const members = parts.reduce((t, p) => t + p.count, 0);
   if (members === 0) return null;
   const fees = parts.reduce((t, p) => t + (p.fees ?? 0), 0);
   const share = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
+  const verb = signed ? "signed" : "launched";
   const label = parts.map((p) => `${SIZE_NAME[p.size]}: ${p.count} (${share(p.count, members)}%)`).join("; ");
   return (
     <figure className="m-0 grid grid-cols-1 gap-2" data-portfolio="strip">
       <figcaption>
-        <Title>Portfolio mix: {members} Firm-MSO members over five years</Title>
-        <p className="text-fg-mid mt-1 text-[13px] leading-snug">
-          {bySigning ? "Set by the signing plan in Enterprise Scale. " : ""}A consistent member profile carries through member economics, while the portfolio mix determines enterprise outcomes.
+        <Title>
+          Planned member mix <span className="text-fg-mid font-normal">|</span> {members} {verb} over five years
+        </Title>
+        <p className="text-fg-mid mt-1 text-[14px] leading-snug">
+          {signed ? "Planned signings by firm size" : "Planned Firm-MSO launches by firm size"}. The acquisition plan is set in Enterprise Scale.
         </p>
       </figcaption>
-      <div role="img" aria-label={`Members launched over five years by firm size. ${label}.`} className="flex h-12 w-full overflow-hidden rounded-xl">
+      <div role="img" aria-label={`Members ${verb} over five years by firm size. ${label}.`} className="flex h-12 w-full overflow-hidden rounded-xl">
         {parts.map((p) => {
           const w = share(p.count, members);
           return (
             <div
               key={p.size}
               data-share={p.size}
-              className="flex min-w-0 items-center justify-center px-1 text-[13px] font-semibold whitespace-nowrap"
+              className="flex min-w-0 items-center justify-center px-1 text-[14px] font-semibold whitespace-nowrap"
               style={{ width: `${(p.count / members) * 100}%`, background: SIZE_TONE[p.size], color: p.size === "small" ? "#fff" : "#10224d" }}
             >
               <span aria-hidden="true" className="truncate">
@@ -301,7 +321,7 @@ export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: b
         {parts.map((p) => (
           <li key={p.size} className="inline-flex items-center gap-1.5">
             <span className="inline-block size-2.5 rounded-sm" style={{ background: SIZE_TONE[p.size] }} />
-            <span className="text-fg font-medium">{SIZE_NAME[p.size]}</span> {p.count} firm{p.count === 1 ? "" : "s"}
+            <span className="text-fg font-medium">{SIZE_NAME[p.size]}</span> {p.count} {verb}
             {p.fees !== null && fees > 0 ? `, ${share(p.fees, fees)}% of Year 5 fees` : ""}
           </li>
         ))}
@@ -315,7 +335,7 @@ export function MemberPortfolio({ result, bySigning }: { result: R; bySigning: b
             <thead>
               <tr className="bg-[#f6f6f4]">
                 <th scope="col" className="px-2 py-1.5 text-left font-medium">Firm size</th>
-                <th scope="col" className="px-2 py-1.5 text-right font-medium">Members, five years</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">Members {verb}, five years</th>
                 <th scope="col" className="px-2 py-1.5 text-right font-medium">Share of members</th>
                 {fees > 0 && <th scope="col" className="px-2 py-1.5 text-right font-medium">Year 5 MLO service fees</th>}
                 {fees > 0 && <th scope="col" className="px-2 py-1.5 text-right font-medium">Share of fees</th>}
@@ -513,7 +533,7 @@ function LineChart({
       {grid.map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={py(v)} y2={py(v)} stroke="#e3e7ee" />
-          <text x={L - 6} y={py(v) + 4} textAnchor="end" fontSize="12" fill="#5b6475">
+          <text x={L - 6} y={py(v) + 4} textAnchor="end" fontSize="13" fill="#5b6475">
             {fmt(v)}
           </text>
         </g>
@@ -545,7 +565,7 @@ function LineChart({
               return t === null ? null : (
                 <g key={i}>
                   <circle cx={px(i)} cy={py(v)} r="3.5" fill={s.color} />
-                  <text x={px(i)} y={py(v) - 8} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="12" fontWeight="600" fill="#1f2937">
+                  <text x={px(i)} y={py(v) - 8} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="14" fontWeight="600" fill="#1f2937">
                     {t}
                   </text>
                 </g>
@@ -558,16 +578,24 @@ function LineChart({
           )}
         </g>
       ))}
-      {marks.map((m) => (
-        <g key={`${m.at}-${m.text}`}>
-          <circle cx={px(m.at)} cy={py(m.value)} r="4.5" fill={m.color} />
-          <text x={px(m.at) + (m.at > n * 0.6 ? -8 : 8)} y={py(m.value) + (m.below ? 18 : -9)} textAnchor={m.at > n * 0.6 ? "end" : "start"} fontSize="12" fontWeight="600" fill={m.color}>
-            {m.text}
-          </text>
-        </g>
-      ))}
+      {marks.map((m) => {
+        // Kept inside the plot: a label wider than the room on its side starts at the plot's edge instead (about 7.6px a character at 14px).
+        const width = m.text.length * 7.6;
+        const right = m.at > n * 0.6;
+        const fromEnd = px(m.at) - 8;
+        const x0 = right ? (fromEnd - width < L ? L : fromEnd) : Math.min(px(m.at) + 8, W - R - width);
+        const anchor = right && fromEnd - width >= L ? "end" : "start";
+        return (
+          <g key={`${m.at}-${m.text}`}>
+            <circle cx={px(m.at)} cy={py(m.value)} r="4.5" fill={m.color} />
+            <text x={Math.max(L, x0)} y={py(m.value) + (m.below ? 18 : -9)} textAnchor={anchor} fontSize="14" fontWeight="600" fill={m.color}>
+              {m.text}
+            </text>
+          </g>
+        );
+      })}
       {shown.map((i) => (
-        <text key={i} x={px(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="12" fill="#5b6475">
+        <text key={i} x={px(i)} y={H - 6} textAnchor={i === 0 ? "start" : i === n - 1 ? "end" : "middle"} fontSize="13" fill="#5b6475">
           {W < 420 ? x[i].replace(/^Month /, "M") : x[i]}
         </text>
       ))}
@@ -613,11 +641,11 @@ function AlternativesBars({ bars }: { bars: { label: string; base: number; extra
               <span className="text-fg text-[15px] font-semibold tabular-nums">{roughMoney(total)}</span>
               <div className="flex w-full max-w-[84px] flex-col overflow-hidden rounded-t-md" style={{ height: (total / max) * H }}>
                 {b.extra > 0 && (
-                  <div className="grid place-items-center text-[11px] font-medium text-white" style={{ height: `${(b.extra / total) * 100}%`, background: BLUE }}>
-                    {b.extra / total > 0.07 ? roughMoney(b.extra) : ""}
+                  <div className="grid place-items-center text-[13px] font-medium text-white" style={{ height: `${(b.extra / total) * 100}%`, background: BLUE }}>
+                    {b.extra / total > 0.09 ? roughMoney(b.extra) : ""}
                   </div>
                 )}
-                <div className="grid flex-1 place-items-center text-[11px] font-medium text-white" style={{ background: GREY }}>
+                <div className="grid flex-1 place-items-center text-[13px] font-medium text-white" style={{ background: GREY }}>
                   {b.extra > 0 && b.base / total > 0.2 ? roughMoney(b.base) : ""}
                 </div>
               </div>
@@ -626,7 +654,7 @@ function AlternativesBars({ bars }: { bars: { label: string; base: number; extra
           );
         })}
       </ul>
-      <ul aria-hidden="true" className="text-fg-mid mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+      <ul aria-hidden="true" className="text-fg-mid mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         <li className="inline-flex items-center gap-1.5">
           <span className="inline-block size-2.5 rounded-sm" style={{ background: GREY }} />
           Existing operating scope
@@ -670,7 +698,7 @@ function GrowthChart({ growth }: { growth: GrowthV5 }) {
       {[lo, (lo + hi) / 2, hi].map((v) => (
         <g key={v}>
           <line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#e3e7ee" />
-          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#5b6475">
+          <text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="13" fill="#5b6475">
             {roughMoney(v)}
           </text>
         </g>
@@ -686,9 +714,20 @@ function GrowthChart({ growth }: { growth: GrowthV5 }) {
       <line x1={x(at.growth)} x2={x(at.growth)} y1={y(at.conventional)} y2={y(at.mlo)} stroke={TEAL} strokeDasharray="3 3" strokeWidth="1.5" />
       <circle cx={x(at.growth)} cy={y(at.conventional)} r="4" fill="#8a94a6" />
       <circle cx={x(at.growth)} cy={y(at.mlo)} r="4" fill={BLUE} />
+      {/* Round 2: the gap labelled directly, at the demand growth chosen. */}
+      <text
+        x={x(at.growth) + (at.growth > xMax * 0.6 ? -8 : 8)}
+        y={(y(at.conventional) + y(at.mlo)) / 2 + 5}
+        textAnchor={at.growth > xMax * 0.6 ? "end" : "start"}
+        fontSize="14"
+        fontWeight="600"
+        fill={at.gap >= 0 ? TEAL : "#b45309"}
+      >
+        {roughMoney(Math.abs(at.gap))}
+      </text>
       {ticks.map((t) => (
-        <text key={t} x={x(t)} y={H - 6} textAnchor={t === xMax ? "end" : "middle"} fontSize="12" fill="#5b6475">
-          {t}%
+        <text key={t} x={x(t)} y={H - 6} textAnchor={t === xMax ? "end" : "middle"} fontSize="13" fill="#5b6475">
+          +{t}%
         </text>
       ))}
     </svg>
@@ -716,7 +755,7 @@ export function MemberCharts({ result }: { result: R }) {
   const firm = typical ? SIZE_LABEL[typical].toLowerCase() : "typical member firm";
   const bars = [
     { label: "Today", base: l.baseline, extra: 0 },
-    ...(build !== null ? [{ label: "Build independently", base: l.baseline, extra: build }] : []),
+    ...(build !== null ? [{ label: "Build", base: l.baseline, extra: build }] : []),
     { label: "MLO", base: p.feeExisting, extra: p.feeCapability },
   ];
   const vsToday = l.baseline - p.fee;
@@ -729,9 +768,9 @@ export function MemberCharts({ result }: { result: R }) {
           title="Three operating alternatives"
           testId="alternatives"
           foot={
-            vsBuild !== null
-              ? `${roughMoney(Math.abs(vsBuild))} annual ${vsBuild >= 0 ? "advantage" : "premium"} vs. build`
-              : `${roughMoney(Math.abs(vsToday))} a year ${vsToday >= 0 ? "below" : "above"} today`
+            Math.round(vsToday) === 0
+              ? "The same annual spend as today, new capabilities included"
+              : `${roughMoney(Math.abs(vsToday))} net annual ${vsToday > 0 ? "savings" : "cost increase"}`
           }
         >
           <p className="sr-only">
@@ -740,16 +779,18 @@ export function MemberCharts({ result }: { result: R }) {
           </p>
           <AlternativesBars bars={bars} />
           <p className="text-fg-mid text-[13px] leading-snug" data-member-today="">
+            Annual spend for a {firm}, from zero.{" "}
             {Math.round(vsToday) === 0
               ? "The MLO costs the same as today's in-scope budget, new capabilities included."
-              : `${roughMoney(Math.abs(vsToday))} a year ${vsToday > 0 ? "below" : "above"} today's in-scope budget (${Math.abs(Math.round((vsToday / (l.baseline || 1)) * 100))}% ${vsToday > 0 ? "below" : "above"}), new capabilities included.`}
+              : `The MLO is ${roughMoney(Math.abs(vsToday))} a year ${vsToday > 0 ? "below" : "above"} today's in-scope budget (${Math.abs(Math.round((vsToday / (l.baseline || 1)) * 100))}%), new capabilities included.`}
+            {vsBuild !== null ? ` Against building the capabilities, it is ${roughMoney(Math.abs(vsBuild))} a year ${vsBuild >= 0 ? "lower" : "higher"}. Build is today's spend plus the yearly cost of building them; it counts no efficiency the firm might achieve on its own.` : ""}
           </p>
         </Panel>
         {growth && gap !== null && (
           <Panel
             title="Economics of growth"
             testId="growth"
-            foot={`${roughMoney(Math.abs(gap))} annual ${gap >= 0 ? "advantage" : "premium"} at ${Math.round(growth.demandGrowth)}% growth`}
+            foot={`${roughMoney(Math.abs(gap))} ${gap >= 0 ? "advantage" : "premium"} at +${Math.round(growth.demandGrowth)}% demand`}
           >
             <p className="sr-only">
               Annual expenditure as operating demand grows: at {Math.round(growth.demandGrowth)}% growth, conventional operations {roughMoney(growth.atGrowth.conventional)} and the MLO {roughMoney(growth.atGrowth.mlo)}.{" "}
@@ -757,7 +798,7 @@ export function MemberCharts({ result }: { result: R }) {
             </p>
             <GrowthChart growth={growth} />
             <p className="text-fg-mid text-[13px] leading-snug">
-              Increase in operating workload. Today&apos;s spend grows with {Math.round(growth.variableShareBaseline)}% of it; the MLO fee with {Math.round(growth.variableShareMlo)}%. Illustrative and linear.
+              Annual spend as operating workload grows. Today&apos;s spend grows with {Math.round(growth.variableShareBaseline)}% of it; the MLO fee with {Math.round(growth.variableShareMlo)}%. Illustrative and linear: a sensitivity on the member&apos;s spend that does not change Spaarke&apos;s capacity, pricing or costs.
             </p>
           </Panel>
         )}
@@ -765,17 +806,46 @@ export function MemberCharts({ result }: { result: R }) {
   );
 }
 
+/**
+ * Step 2's statement (Round 2 revision brief, 2026-12-16): "Spend less. Gain
+ * more. Earn more." where the run supports each part, then the Capability
+ * Dividend in two sentences. A member that pays more than today is not told
+ * it spends less; without a growth advantage it is not told it earns more.
+ */
+export function memberStatement(result: R): string {
+  const sizes = FIRM_SIZES.filter((s) => result.sizes?.bySize[s]?.levers);
+  const typical: FirmSize | undefined = sizes.includes("medium") ? "medium" : sizes[0];
+  const l = (typical ? result.sizes!.bySize[typical]!.levers : null) ?? result.levers;
+  if (!l) return "Gain more.";
+  const saves = l.baseline - l.inception.fee > 0;
+  const gap = l.growth?.atGrowth.gap ?? null;
+  return [saves ? "Spend less." : null, "Gain more.", gap !== null && gap > 0 ? "Earn more." : null].filter(Boolean).join(" ");
+}
+
+/** Step 2's takeaway for Your Investment Case, from the run: the typical member's annual savings and its growth advantage. */
+export function memberTakeaway(result: R): string {
+  const sizes = FIRM_SIZES.filter((s) => result.sizes?.bySize[s]?.levers);
+  const typical: FirmSize | undefined = sizes.includes("medium") ? "medium" : sizes[0];
+  const l = (typical ? result.sizes!.bySize[typical]!.levers : null) ?? result.levers;
+  if (!l) return "";
+  const firm = typical ? `A ${SIZE_LABEL[typical].toLowerCase()}` : "A typical member firm";
+  const vs = l.baseline - l.inception.fee;
+  const gap = l.growth?.atGrowth.gap ?? null;
+  const today = Math.round(vs) === 0 ? "spends the same as today, new capabilities included" : `${vs > 0 ? "saves" : "pays"} ${roughMoney(Math.abs(vs))} a year ${vs > 0 ? "against" : "more than"} today, new capabilities included`;
+  const growth = gap !== null && l.growth ? `; at +${Math.round(l.growth.demandGrowth)}% demand the ${gap >= 0 ? "advantage" : "premium"} is ${roughMoney(Math.abs(gap))} a year` : "";
+  return `${firm} ${today}${growth}.`;
+}
+
 function MemberLevers({ result }: { result: R }) {
   return (
     <div className="grid grid-cols-1 gap-5">
       <MemberCharts result={result} />
       <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-member-sentence="">
-        <h3 className="text-fg text-[15px] font-semibold">Member advantage</h3>
-        <p className="text-fg-mid mt-0.5 text-[14px]">Lower operating spend. Expanded capabilities. Greater potential profitability and scalability.</p>
+        <h3 className="text-[17px] font-semibold text-[#1f3f99]">{memberStatement(result)}</h3>
+        <p className="text-fg mt-1 text-[15px] leading-relaxed">
+          The Capability Dividend is what membership adds beyond the fee: enterprise AI and intelligence, legal engineering and managed operations that let the firm take on more work without a matching rise in cost. The Value Capture Premium is the contracted fee for those capabilities, not a measure of the benefit received.
+        </p>
       </div>
-      <p className="text-fg-mid text-[12px] leading-snug">
-        The Value Capture Premium is a contracted fee, not a dollar measure of the benefit received. The Capability Dividend is the broader value of those capabilities: enterprise AI and intelligence, legal engineering and managed operations.
-      </p>
     </div>
   );
 }
@@ -784,47 +854,65 @@ function MemberLevers({ result }: { result: R }) {
 
 const pctText = (n: number | null) => (n === null ? "N/A" : `${Number(n.toFixed(1))}%`);
 
+/** The member firm both Firm-MSO charts show: Medium where the engine reports it, else the first size it reports. */
+function serviceProfile(result: R) {
+  const bySize = result.metrics?.bySize;
+  const size: FirmSize | null = bySize?.medium ? "medium" : (FIRM_SIZES.find((s) => bySize?.[s]) ?? null);
+  const e = size ? bySize![size]! : null;
+  // One profile across both charts where the engine has that size's lever outputs (Round 2 revision brief); otherwise the mix, labelled.
+  const own = size ? result.sizes?.bySize[size]?.levers : undefined;
+  const l = own ?? result.levers!;
+  return { size, e, l, who: own && size ? `One ${SIZE_LABEL[size].toLowerCase()}` : "Mix-weighted Firm-MSO" };
+}
+
+/** Step 3's takeaway, from the run: the margin path and whether the member investment is recovered. */
+export function serviceStatement(result: R): string {
+  const { e, l } = serviceProfile(result);
+  const margins = [l.inception.margin, l.year5.margin];
+  const grows = margins[0] !== null && margins[1] !== null && margins[1] > margins[0];
+  const recovered = e?.paybackAge ?? null;
+  return `${grows ? `Gross margin builds from ${pctText(margins[0])} at launch to ${pctText(margins[1])} in Year 5` : `Gross margin is ${pctText(margins[1])} in Year 5`}; ${
+    e ? (recovered !== null ? `the member investment is recovered in month ${recovered} after signing.` : "the member investment is not recovered within 60 months.") : "member cash recovery is not reported for this scenario."
+  }`;
+}
+
 /**
- * Firm-MSO Economics under the three levers (Ralph's Builder brief,
- * 2026-12-16): the fee against the delivery cost at launch, at the end of the
- * transformation and in Year 5, with the gross margin between them; then one
- * representative member's cumulative cash from signing, its deepest point and
- * the month it pays back. Both read from the result, nothing calculated here.
+ * Firm-MSO Economics under the three levers (Round 2 revision brief,
+ * 2026-12-16): one member firm's fee against its delivery cost at three
+ * milestones, the gross profit between them shaded; then the same firm's
+ * cumulative cash from signing over its recovery period, the trough and the
+ * zero crossing marked, with all 60 months a click away. Both read from the
+ * result, nothing calculated here.
  */
 export function ServiceCharts({ result }: { result: R }) {
-  const l = result.levers!;
+  const [full, setFull] = useState(false);
+  const { size, e, l, who } = serviceProfile(result);
   // Mix-weighted, the period can carry float noise (9.000000000000002).
   const months = Math.round(l.transformationMonths);
   const pts = [
-    { key: "inception", label: "At launch", p: l.inception },
-    { key: "after", label: `After ${months} months`, p: l.afterTransformation },
+    { key: "inception", label: "Launch", p: l.inception },
+    { key: "after", label: `Month ${months}`, p: l.afterTransformation },
     { key: "year5", label: "Year 5", p: l.year5 },
   ] as const;
   const fee = pts.map((c) => c.p.fee);
   const cost = pts.map((c) => c.p.cost);
-  const existingFall = l.inception.costExisting > 0 ? Math.round((1 - l.afterTransformation.costExisting / l.inception.costExisting) * 100) : null;
-  const totalFall = l.inception.cost > 0 ? Math.round((1 - l.afterTransformation.cost / l.inception.cost) * 100) : null;
+  // The target is set against the firm's own cost today, so the reduction is read on that base (not against the launch month, which may be partway down).
+  const existingFall = l.baseline > 0 ? Math.round((1 - l.afterTransformation.costExisting / l.baseline) * 100) : null;
 
-  const bySize = result.metrics?.bySize;
-  const size: FirmSize | null = bySize?.medium ? "medium" : (FIRM_SIZES.find((s) => bySize?.[s]) ?? null);
-  const e = size ? bySize![size]! : null;
   const cash = e ? e.cumulative.slice(e.signMonth - 1) : [];
   const peakAge = e && e.peakMonth !== null ? e.peakMonth - e.signMonth + 1 : null;
   const payback = e?.paybackAge ?? null;
-  const monthTicks = cash.map((_, i) => i).filter((i) => i === 0 || (i + 1) % 12 === 0);
+  // The recovery period by default (12 to 18 months in the brief's case): through recovery and six months on, at least 18.
+  const span = payback !== null && !full ? Math.min(cash.length, Math.max(18, payback + 6)) : cash.length;
+  const shown = cash.slice(0, span);
+  const step = span <= 24 ? 3 : 12;
+  const monthTicks = shown.map((_, i) => i).filter((i) => i === 0 || (i + 1) % step === 0);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <Panel
-        title="Contracted fee against delivery cost"
-        testId="service-margin"
-        foot={
-          <span>
-            Gross margin {pts.map((c) => `${pctText(c.p.margin)} ${c.label.toLowerCase().replace("year 5", "in Year 5")}`).join(", ")}.
-          </span>
-        }
-      >
-        <div role="img" aria-label={`Firm-MSO annual fee and delivery cost, mix-weighted. ${pts.map((c) => `${c.label}: fee ${roughMoney(c.p.fee)}, cost ${roughMoney(c.p.cost)}, margin ${pctText(c.p.margin)}`).join("; ")}.`}>
+      <Panel title="Expanding gross profit" testId="service-margin" foot={<span>{pts.map((c) => pctText(c.p.margin)).join(" → ")} gross margin</span>}>
+        <p className="text-fg-mid -mt-1 text-[13px]">{who}: annual fee and delivery cost</p>
+        <div role="img" aria-label={`${who}: annual fee and delivery cost. ${pts.map((c) => `${c.label}: fee ${roughMoney(c.p.fee)}, cost ${roughMoney(c.p.cost)}, margin ${pctText(c.p.margin)}`).join("; ")}.`}>
           <LineChart
             x={pts.map((c) => c.label)}
             series={[
@@ -846,40 +934,58 @@ export function ServiceCharts({ result }: { result: R }) {
           </li>
           <li className="inline-flex items-center gap-1.5">
             <span className="inline-block size-2.5 rounded-sm bg-[#e1f1ec]" />
-            Gross margin
+            Gross profit
           </li>
         </ul>
+        <p className="text-fg-mid text-[13px]">Milestones, not to scale: launch, the end of the transformation, and contract Year 5.</p>
       </Panel>
       {e && (
         <Panel
-          title={`One member firm's cumulative cash, from signing (${SIZE_LABEL[size!].toLowerCase()})`}
+          title="Early member cash recovery"
           testId="service-payback"
-          foot={payback !== null ? <span>Pays back in month {payback} after signing</span> : <span>Not paid back within 60 months</span>}
+          foot={
+            <span>
+              {roughMoney(e.peakCash)} peak exposure <span className="text-fg-mid font-normal">|</span> {payback !== null ? `Month ${payback} recovery` : "Not recovered within 60 months"}
+            </span>
+          }
         >
+          <p className="text-fg-mid -mt-1 text-[13px]">One {SIZE_LABEL[size!].toLowerCase()}: cumulative cash from signing</p>
           <div
             role="img"
-            aria-label={`Cumulative member cash for one ${SIZE_LABEL[size!].toLowerCase()}, from signing: deepest point ${roughMoney(-e.peakCash)}${peakAge !== null ? ` in month ${peakAge}` : ""}; ${payback !== null ? `paid back in month ${payback}` : "not paid back within 60 months"}; ${roughMoney(cash[cash.length - 1] ?? 0)} by month ${cash.length}.`}
+            aria-label={`Cumulative member cash for one ${SIZE_LABEL[size!].toLowerCase()}, from signing, months 1 to ${span}: peak exposure ${roughMoney(e.peakCash)}${peakAge !== null ? ` in month ${peakAge}` : ""}; ${payback !== null ? `recovered in month ${payback}` : "not recovered within 60 months"}; ${roughMoney(shown[shown.length - 1] ?? 0)} by month ${span}.`}
           >
             <LineChart
-              x={cash.map((_, i) => `Month ${i + 1}`)}
+              x={shown.map((_, i) => `Month ${i + 1}`)}
               ticks={monthTicks}
               zero
-              series={[{ label: "Cumulative cash", values: cash, color: TEAL, area: true }]}
+              series={[{ label: "Cumulative cash", values: shown, color: TEAL, area: true }]}
               marks={[
-                ...(peakAge !== null ? [{ at: peakAge - 1, value: -e.peakCash, text: `${roughMoney(-e.peakCash)}, month ${peakAge}`, color: "#8b2525", below: true }] : []),
-                ...(payback !== null && cash[payback - 1] !== undefined ? [{ at: payback - 1, value: cash[payback - 1], text: `Paid back, month ${payback}`, color: TEAL, below: true }] : []),
+                ...(peakAge !== null && peakAge <= span ? [{ at: peakAge - 1, value: -e.peakCash, text: `${roughMoney(-e.peakCash)}, month ${peakAge}`, color: "#b45309", below: true }] : []),
+                ...(payback !== null && payback <= span && shown[payback - 1] !== undefined ? [{ at: payback - 1, value: shown[payback - 1], text: `Recovered, month ${payback}`, color: TEAL }] : []),
               ]}
               fmt={roughMoney}
             />
           </div>
+          {payback !== null && cash.length > Math.max(18, payback + 6) && (
+            <button
+              type="button"
+              aria-pressed={full}
+              onClick={() => setFull((f) => !f)}
+              className="text-fg-mid justify-self-start text-[13px] underline underline-offset-2 hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+              data-cash-span=""
+            >
+              {full ? "Show the recovery period" : `Show all ${cash.length} months`}
+            </button>
+          )}
         </Panel>
       )}
       <p className="text-fg-mid text-[13px] leading-snug lg:col-span-2" data-efficiency-note="">
-        Mix-weighted Firm-MSO at full scope, before Spaarke central cost; at launch and after the transformation, one month annualized.
-        {existingFall !== null && totalFall !== null
-          ? ` The process efficiency gain lowers the cost of the firm's existing operations by ${existingFall}% over the transformation; total delivery cost, which also carries new capabilities and assurance, falls ${totalFall}%.`
+        {existingFall !== null
+          ? `The efficiency target applies to the existing operating scope: by month ${months} its delivery cost is ${existingFall}% below the firm's own cost today. New capabilities and assurance carry their own cost, so total delivery cost falls less. `
           : ""}
-        {e ? ` Member cash counts the launch cost, working capital and cash collected less delivery cost, once each.` : ""}
+        {e
+          ? `Launch cost ${roughMoney(e.launchCost)}; total member investment ${roughMoney(e.tmi)} (launch cost, working capital and early operating losses); peak exposure ${roughMoney(e.peakCash)}, the deepest point of cumulative cash, which counts each of them once.`
+          : ""}
       </p>
     </div>
   );
@@ -905,7 +1011,7 @@ function ServiceLevers({ result }: { result: R }) {
     <div className="grid grid-cols-1 gap-5">
       <ServiceCharts result={result} />
       <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-service-sentence="">
-        <p className="text-[14px] font-medium text-[#1f3f99]">A repeatable member investment pays back; the recurring margin after it funds the network&apos;s growth.</p>
+        <p className="text-[15px] font-medium text-[#1f3f99]">{serviceStatement(result)}</p>
       </div>
       <details className="text-[13px]" data-service-table="">
         <summary className="text-fg-mid min-h-8 cursor-pointer py-1 font-medium hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
@@ -989,13 +1095,40 @@ function ServiceExhibit({ result }: { result: R }) {
 
 // ----- 4 Enterprise Scale -----
 
+/** The network's five-year counts from the run: operating at the end of Year 5, signed, launched and exited. */
+function networkCounts(result: R) {
+  const annual = result.network.annual;
+  const live = annual[4]?.live ?? 0;
+  const launched = annual.reduce((t, y) => t + y.launches, 0);
+  const exited = annual.reduce((t, y) => t + y.exits, 0);
+  const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
+  return { live, launched, exited, signed, notLive: signed !== null ? Math.max(0, signed - launched) : null };
+}
+
+/** Step 4's takeaway, from the run: the network and the central cost against revenue. */
+export function scaleStatement(result: R): string {
+  const { live } = networkCounts(result);
+  const y = result.network.annual;
+  const first = y.findIndex((x) => x.revenue > 0 && x.central > 0);
+  const share = (i: number) => (y[i] && y[i].revenue > 0 ? (y[i].central / y[i].revenue) * 100 : null);
+  const s5 = share(4);
+  const s1 = first >= 0 ? share(first) : null;
+  const falls = s1 !== null && s5 !== null && first < 4 && s5 < s1;
+  return `${live} operating Firm-MSOs by the end of Year 5${
+    s5 === null ? "." : falls ? `; central cost falls from ${pctText(s1)} of revenue in Year ${first + 1} to ${pctText(s5)} in Year 5.` : `; central cost is ${pctText(s5)} of Year 5 revenue.`
+  }`;
+}
+
 /**
- * Enterprise Scale (Ralph's Builder brief, 2026-12-16): the operating network
- * at each year end, then revenue and Spaarke's central cost indexed to the
- * first year with revenue, so the gap in their growth reads directly. Signed,
- * exits and the dollar figures are in the data. Read from the result.
+ * Enterprise Scale (Round 2 revision brief, 2026-12-16): the operating network
+ * at each year end with its end value labelled, then revenue and Spaarke's
+ * central cost indexed to the first year with both, each end value labelled.
+ * The gap between members signed and operating is split into its parts, the
+ * contracted and in-force recurring revenue are given for the same run, and
+ * the plan's execution requirements are stated without treating the absence
+ * of a flag as validated feasibility. Read from the result.
  */
-export function ScaleCharts({ result }: { result: R }) {
+export function ScaleCharts({ result, inputs }: { result: R; inputs?: InvestorV5Inputs }) {
   const annual = result.network.annual;
   const live = annual.map((y) => y.live);
   const revenue = annual.map((y) => y.revenue);
@@ -1005,9 +1138,10 @@ export function ScaleCharts({ result }: { result: R }) {
   const rIdx = index(revenue);
   const cIdx = index(central);
   const times = (x: number | null | undefined) => (x === null || x === undefined ? "N/A" : x >= 10 ? `${Math.round(x)}×` : `${Number(x.toFixed(1))}×`);
-  const share = revenue[4] > 0 ? Math.round((central[4] / revenue[4]) * 100) : null;
-  const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
-  // Engine 05.18: the acquisition pace, when it moved anything, flagged where it outruns onboarding capacity or the funnel's expected signings.
+  const share = revenue[4] > 0 ? (central[4] / revenue[4]) * 100 : null;
+  const n = networkCounts(result);
+  const y5 = result.metrics?.years?.[4];
+  // Engine 05.18: the timing, when it moved anything, flagged where it outruns onboarding capacity or the funnel's expected signings.
   const pace = result.acquisitionPace && result.acquisitionPace.pace !== 0 && result.acquisitionPace.appliedTo ? result.acquisitionPace : null;
   const what = pace?.appliedTo === "launches" ? "Launches" : "Signings";
   const years = (ys: number[]) => `Year${ys.length > 1 ? "s" : ""} ${ys.join(", ")}`;
@@ -1017,27 +1151,52 @@ export function ScaleCharts({ result }: { result: R }) {
         pace.overFunnel.length > 0 ? `the funnel's expected signings in ${years(pace.overFunnel)}` : null,
       ].filter((x): x is string => x !== null)
     : [];
+  const qualified = result.acquisition?.launchFeasibility?.years?.reduce((t: number | null, y) => (t === null || y.qualifiedNeeded === null ? null : t + y.qualifiedNeeded), 0) ?? null;
+  const onboarding = inputs ? Number(inputs.onboardingLimit ?? 0) : null;
+  const gapParts = [n.notLive ? `${n.notLive} not yet live` : null, n.exited ? `${n.exited} exited` : null].filter(Boolean);
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Panel
-        title="Operating Firm-MSOs at year end"
+        title="Growth of the operating network"
         testId="scale-network"
         foot={
           <span>
-            {live[4]} operating by the end of Year 5{signed !== null && signed !== live[4] ? `, of ${signed} signed over five years` : ""}
+            {n.live} operating
+            {n.signed !== null && n.signed > n.live ? (
+              <>
+                {" "}
+                <span className="text-fg-mid font-normal">|</span> {n.signed - n.live} signed not operating
+              </>
+            ) : null}
           </span>
         }
       >
         <div role="img" aria-label={`Operating Firm-MSOs at year end, Years 1 to 5: ${live.join(", ")}.`}>
           <LineChart x={YEARS} series={[{ label: "Operating Firm-MSOs", values: live, color: BLUE, area: true, pointLabels: (v) => String(Math.round(v)) }]} fmt={(v) => String(Math.round(v))} />
         </div>
+        {n.signed !== null && n.signed > n.live && gapParts.length > 0 && (
+          <p className="text-fg-mid text-[13px] leading-snug" data-signed-gap="">
+            Of {n.signed} members signed over five years, {gapParts.join(" and ")} at the end of Year 5: onboarding and activation take time after signing{n.exited ? ", and some members leave at renewal" : ""}.
+          </p>
+        )}
       </Panel>
       {first >= 0 && first < 4 && (
         <Panel
-          title={`Revenue and central cost, indexed to Year ${first + 1}`}
+          title="Central operating leverage"
           testId="scale-leverage"
-          foot={<span>{share !== null ? `Central cost is ${share}% of revenue in Year 5` : "Central cost share not defined"}</span>}
+          foot={
+            <span>
+              {roughMoney(central[4])} central cost
+              {share !== null ? (
+                <>
+                  {" "}
+                  <span className="text-fg-mid font-normal">|</span> {pctText(share)} of Year 5 revenue
+                </>
+              ) : null}
+            </span>
+          }
         >
+          <p className="text-fg-mid -mt-1 text-[13px]">Revenue and Spaarke central cost, indexed to Year {first + 1}</p>
           <div role="img" aria-label={`From Year ${first + 1} to Year 5, MLO service revenue grows ${times(rIdx[4])} and Spaarke central cost grows ${times(cIdx[4])}.`}>
             <LineChart
               x={YEARS}
@@ -1050,34 +1209,49 @@ export function ScaleCharts({ result }: { result: R }) {
           </div>
         </Panel>
       )}
+      {y5 && (
+        <p className="text-fg text-[14px] leading-snug lg:col-span-2" data-recurring="">
+          <span className="font-semibold">Year 5 recurring revenue:</span> {roughMoney(y5.crr)} contracted (CRR) and {roughMoney(y5.arr)} in force (ARR). CRR counts every signed member at full scope; ARR counts live members at the scope they have activated.
+        </p>
+      )}
       {pace && (
         <p className="text-fg text-[14px] leading-snug lg:col-span-2" data-pace="">
-          At {pace.pace > 0 ? "+" : ""}
-          {pace.pace}% pace, {what.toLowerCase()} by year move from {pace.before.join(", ")} to {pace.after.join(", ")}
+          {pace.pace > 0 ? "Earlier" : "Later"} timing moves {what.toLowerCase()} by year from {pace.before.join(", ")} to {pace.after.join(", ")}
           {pace.dropped > 0 ? `; ${pace.dropped} move past Year 5 and out of the plan.` : ", with the five-year total kept."}
           {limits.length > 0 && (
             <span className="font-medium text-[#8b2525]" data-pace-infeasible="">
               {" "}
-              Not feasible at this pace: {what.toLowerCase()} exceed {limits.join(" and ")}.
+              Not feasible at this timing: {what.toLowerCase()} exceed {limits.join(" and ")}.
             </span>
           )}
         </p>
       )}
+      <p className="text-fg text-[14px] leading-snug lg:col-span-2" data-feasibility="">
+        <span className="font-semibold">Execution feasibility is an assumption, not a model result.</span>{" "}
+        {qualified !== null && qualified > 0 && n.signed !== null ? `Signing ${n.signed} members needs about ${Math.round(qualified)} qualified opportunities over five years at the plan's conversion rates. ` : ""}
+        {onboarding !== null ? (onboarding > 0 ? `Onboarding is capped at ${onboarding} members a year. ` : "Onboarding capacity is not limited in this scenario. ") : ""}
+        Sales capacity and the market&apos;s response are not tested by the model.
+      </p>
       <div className="grid grid-cols-1 gap-1 lg:col-span-2">
         <p className="text-fg-mid text-[13px] leading-snug">
-          Delivery cost sits in each Firm-MSO and grows with its workload; Spaarke&apos;s central team supports the whole network. Year 1 = 1× is the first year with both revenue and central cost.
+          Delivery cost sits in each Firm-MSO and grows with its workload; Spaarke&apos;s central team supports the whole network. Year {first + 1} = 1× is the first year with both revenue and central cost.
         </p>
         <YearTable
           caption="Operating network, revenue and central cost by year"
           rows={[
-            ...(pace ? [{ label: `${what} in the year, before the pace`, values: pace.before.map(String) }] : []),
+            ...(pace ? [{ label: `${what} in the year, as planned`, values: pace.before.map(String) }] : []),
             ...(result.metrics?.years ? [{ label: "Firms signed in the year", values: result.metrics.years.map((y) => String(y.signed ?? 0)) }] : []),
             { label: "Firm-MSOs launched", values: annual.map((y) => String(y.launches)) },
             { label: "Exits", values: annual.map((y) => String(y.exits)) },
             { label: "Operating Firm-MSOs at year end", values: live.map(String) },
-            ...(result.metrics?.years ? [{ label: "Signed, not yet live, at year end", values: result.metrics.years.map((y) => String(y.signedNotLive ?? 0)) }] : []),
             { label: "MLO service revenue", values: revenue.map(roughMoney) },
-            ...(result.metrics?.years ? [{ label: "ARR at year end", values: result.metrics.years.map((y) => roughMoney(y.arr)) }] : []),
+            ...(result.metrics?.years
+              ? [
+                  { label: "CRR at year end", values: result.metrics.years.map((y) => roughMoney(y.crr)) },
+                  { label: "ARR at year end", values: result.metrics.years.map((y) => roughMoney(y.arr)) },
+                  { label: "CRR signed, not yet live", values: result.metrics.years.map((y) => roughMoney(y.signedNotLive ?? 0)) },
+                ]
+              : []),
             { label: "Spaarke central cost", values: central.map(roughMoney) },
             { label: "Central cost, share of revenue", values: annual.map((y) => (y.revenue > 0 ? `${Math.round((y.central / y.revenue) * 100)}%` : "N/A")) },
             { label: "EBITDA", values: annual.map((y) => roughMoney(y.ebitda)) },
@@ -1088,18 +1262,18 @@ export function ScaleCharts({ result }: { result: R }) {
   );
 }
 
-function ScaleExhibit({ result }: { result: R }) {
+function ScaleExhibit({ result, inputs }: { result: R; inputs?: InvestorV5Inputs }) {
   return (
     <div className="grid grid-cols-1 gap-5">
-      <ScaleCharts result={result} />
+      <ScaleCharts result={result} inputs={inputs} />
       <div className="rounded-2xl bg-[#eef2fb] px-4 py-3" data-scale-sentence="">
-        <p className="text-[14px] font-medium text-[#1f3f99]">Recurring member economics and reusable capabilities, not only new members, drive the enterprise&apos;s operating leverage.</p>
+        <p className="text-[15px] font-medium text-[#1f3f99]">{scaleStatement(result)}</p>
       </div>
     </div>
   );
 }
 
-// ----- 5 Financial Sustainability -----
+// ----- 5 Capital Productivity -----
 
 /** One case for Step 5's comparison: the set's Downside, Plan or Upside Case (or the investor's own scenario) with the investor's capital. */
 export type FundingCase = { id: string; label: string; result: R; own?: boolean };
@@ -1201,41 +1375,210 @@ export function FundingCases({ cases }: { cases: FundingCase[] }) {
   );
 }
 
+/** The capital figures from the run: the modeled need, the selected funding, the reserve and the headroom above it (negative: short). */
+function capitalFigures(result: R) {
+  const f = result.network.funding;
+  const need = Math.max(0, f.fundingToSustainability ?? 0);
+  const reserve = Math.max(0, f.minimumLiquidity ?? 0);
+  const selected = f.capitalSelected ?? 0;
+  // The engine's own lowest cash against the reserve: what the selected funding leaves above the floor at the trough.
+  const headroom = f.troughCash - reserve;
+  return { f, need, reserve, selected, headroom, auto: f.mode !== "fixedSeed" };
+}
+
+/** Step 5's takeaway, from the run. */
+export function capitalStatement(result: R): string {
+  const { f, need, reserve, selected, headroom } = capitalFigures(result);
+  const cover =
+    headroom >= 0
+      ? `${roughMoney(headroom)} of headroom above the ${roughMoney(reserve)} reserve at the lowest point`
+      : `${roughMoney(-headroom)} short of ${reserve > 0 ? `the ${roughMoney(reserve)} reserve` : "zero"} at the lowest point`;
+  const sustained = f.firstSustainedPositiveMonth;
+  return `${roughMoney(need)} modeled cash need before reserve and ${roughMoney(selected)} selected funding: ${cover}. ${
+    sustained !== null && sustained !== undefined ? `Operating cash flow is positive from month ${sustained} and stays positive.` : "Operating cash flow does not turn positive for good within 60 months."
+  }`;
+}
+
+/**
+ * The funding bridge (Round 2 revision brief, 2026-12-16): the modeled cash
+ * need, the reserve on top of it, and the headroom the selected funding leaves
+ * (or the shortfall against it), on one bar.
+ */
+function FundingBridge({ result }: { result: R }) {
+  const { need, reserve, selected, headroom } = capitalFigures(result);
+  const required = need + reserve;
+  const total = Math.max(required + Math.max(0, headroom), 1);
+  const short = Math.max(0, -headroom);
+  const parts = (
+    short > 0
+      ? [
+          { id: "covered", label: `${roughMoney(Math.max(0, required - short))} covered`, value: Math.max(0, required - short), bg: BLUE, fg: "#fff" },
+          { id: "shortfall", label: `${roughMoney(short)} shortfall`, value: short, bg: "#f6d9b0", fg: "#7a3a06" },
+        ]
+      : [
+          { id: "need", label: `${roughMoney(need)} need`, value: need, bg: BLUE, fg: "#fff" },
+          ...(reserve > 0 ? [{ id: "reserve", label: `${roughMoney(reserve)} reserve`, value: reserve, bg: "#a9bdf0", fg: "#10224d" }] : []),
+          ...(headroom > 0 ? [{ id: "headroom", label: `${roughMoney(headroom)} headroom`, value: headroom, bg: "#dfe7f8", fg: "#10224d" }] : []),
+        ]
+  ).filter((p) => p.value > 0);
+  return (
+    <figure className="border-line m-0 grid gap-2 rounded-2xl border bg-white p-4" data-funding-bridge="">
+      <figcaption className="text-fg text-[16px] font-semibold">Funding required versus selected capitalization</figcaption>
+      <div
+        role="img"
+        aria-label={`Modeled cash need ${roughMoney(need)}${reserve > 0 ? ` plus a ${roughMoney(reserve)} reserve, ${roughMoney(required)} required` : ""}; selected funding ${roughMoney(selected)}; ${headroom >= 0 ? `${roughMoney(headroom)} headroom` : `${roughMoney(-headroom)} shortfall`}.`}
+        className="relative flex h-12 w-full overflow-hidden rounded-xl bg-[#f6f6f4]"
+      >
+        {parts.map((p) => (
+          <div
+            key={p.id}
+            data-part={p.id}
+            className="flex min-w-0 items-center justify-center px-1 text-[14px] font-semibold whitespace-nowrap"
+            style={{ width: `${(p.value / total) * 100}%`, background: p.bg, color: p.fg }}
+          >
+            <span aria-hidden="true" className="truncate">
+              {p.value / total > 0.14 ? p.label : ""}
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-fg text-[14px] font-semibold">
+        {roughMoney(required)} required{reserve > 0 ? " including the selected reserve" : ""}
+        <span className="text-fg-mid font-normal"> | </span>
+        {roughMoney(selected)} selected funding
+        <span className="text-fg-mid font-normal"> | </span>
+        <span className={headroom >= 0 ? "text-[#0b6b5d]" : "text-[#b45309]"} data-headroom={headroom >= 0 ? "headroom" : "shortfall"}>
+          {headroom >= 0 ? `${roughMoney(headroom)} headroom` : `${roughMoney(-headroom)} shortfall`}
+        </span>
+      </p>
+    </figure>
+  );
+}
+
+/**
+ * The initial funding period (Round 2 revision brief): the monthly cash balance
+ * through the lowest point and the month operating cash flow turns positive
+ * for good (at least 24 months), against the reserve, with both marked; all
+ * 60 months a click away.
+ */
+function FundingPeriod({ result }: { result: R }) {
+  const [full, setFull] = useState(false);
+  const { f, reserve } = capitalFigures(result);
+  const cash = result.network.rows.map((r) => r.cash);
+  const sustained = f.firstSustainedPositiveMonth ?? null;
+  const through = Math.max(24, f.troughMonth + 3, sustained !== null ? sustained + 3 : 0);
+  const span = full ? cash.length : Math.min(cash.length, Math.ceil(through / 6) * 6);
+  const shown = cash.slice(0, span);
+  const step = span <= 36 ? 3 : 12;
+  const ticks = shown.map((_, i) => i).filter((i) => i === 0 || (i + 1) % step === 0);
+  const near = sustained !== null && Math.abs(sustained - f.troughMonth) < Math.max(4, span / 8);
+  const marks = [
+    ...(f.troughMonth <= span
+      ? [{ at: f.troughMonth - 1, value: f.troughCash, text: `Lowest ${roughMoney(f.troughCash)}`, color: "#b45309", below: true }]
+      : []),
+    ...(sustained !== null && sustained <= span && !near ? [{ at: sustained - 1, value: cash[sustained - 1], text: `Positive, month ${sustained}`, color: TEAL }] : []),
+  ];
+  return (
+    <figure className="border-line m-0 grid min-w-0 content-start gap-3 rounded-2xl border bg-white p-4" data-member-panel="funding-period">
+      <figcaption className="text-fg text-[16px] font-semibold">
+        Initial funding period <span className="text-fg-mid font-normal">|</span> cash balance
+      </figcaption>
+      <div
+        role="img"
+        aria-label={`Monthly cash balance, months 1 to ${span}${reserve > 0 ? `, against the ${roughMoney(reserve)} reserve` : ""}: lowest ${roughMoney(f.troughCash)} in month ${f.troughMonth}; ${sustained !== null ? `operating cash flow positive from month ${sustained}` : "operating cash flow not positive for good within 60 months"}.`}
+      >
+        <LineChart
+          x={shown.map((_, i) => `Month ${i + 1}`)}
+          ticks={ticks}
+          zero
+          series={[
+            { label: "Cash balance", values: shown, color: BLUE, width: 3 },
+            ...(reserve > 0 ? [{ label: "Reserve", values: shown.map(() => reserve), color: "#b45309", dash: true }] : []),
+          ]}
+          marks={marks}
+          fmt={roughMoney}
+        />
+      </div>
+      <ul aria-hidden="true" className="text-fg-mid flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+        <li className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-0.5 w-4" style={{ background: BLUE }} />
+          Cash balance
+        </li>
+        {reserve > 0 && (
+          <li className="inline-flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: "#b45309" }} />
+            Required reserve
+          </li>
+        )}
+      </ul>
+      <p className="text-fg text-[14px] font-semibold" data-funding-milestones="">
+        <span className="text-[#b45309]">
+          Lowest {roughMoney(f.troughCash)}, month {f.troughMonth}
+        </span>
+        <span className="text-fg-mid font-normal"> | </span>
+        <span className="text-[#0b6b5d]">{sustained !== null ? `Operating cash flow positive from month ${sustained}` : "Operating cash flow not positive for good within 60 months"}</span>
+      </p>
+      {span < cash.length || full ? (
+        <button
+          type="button"
+          aria-pressed={full}
+          onClick={() => setFull((x) => !x)}
+          className="text-fg-mid justify-self-start text-[13px] underline underline-offset-2 hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
+          data-cash-span=""
+        >
+          {full ? "Show the initial funding period" : `Show all ${cash.length} months`}
+        </button>
+      ) : null}
+    </figure>
+  );
+}
+
+/** Step 5's charts, also on Your Investment Case: the funding bridge and the initial funding period. */
+export function CapitalCharts({ result }: { result: R }) {
+  return (
+    <div className="grid grid-cols-1 gap-4">
+      <FundingBridge result={result} />
+      <FundingPeriod result={result} />
+    </div>
+  );
+}
+
 function SustainabilityExhibit({ result, cases }: { result: R; cases?: FundingCase[] }) {
-  const need = metric(summaryCapital, result, "fundingToSustainability");
-  const trough = metric(summaryCapital, result, "trough");
-  const troughMonth = metric(summaryCapital, result, "troughMonth");
-  const sustained = metric(summaryCapital, result, "sustainedMonth");
+  const { need, reserve, selected, auto } = capitalFigures(result);
   const a = capitalAssessment(result);
   const tone = a.status === "funded" ? "border-[#1f7a4d]/35 bg-[#eef7f1] text-[#14573a]" : a.status === "additional-funding" ? "border-[#b45309]/40 bg-[#fdf6e7] text-[#7a3a06]" : "border-[#8b2525]/35 bg-[#fdf3f3] text-[#8b2525]";
   return (
     <div className="grid grid-cols-1 gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {need && <Figure label="Need before reserve" text={need.text} note="Through modeled sustainability" testId="need" />}
-        {trough && <Figure label="Minimum cash" text={trough.text} note={troughMonth ? `Lowest point: ${troughMonth.text}` : undefined} testId="trough" />}
-        {sustained && <Figure label="Sustained cash flow" text={sustained.text} note="First month operating cash flow stays positive" testId="sustained" />}
+        <Figure label="Modeled cash need" text={roughMoney(need)} note="Before reserve" testId="need" />
+        <Figure label="Selected funding" text={roughMoney(selected)} note={auto ? "Sized to the cash need" : "Editable seed"} testId="selected" />
+        <Figure label="Required reserve" text={roughMoney(reserve)} note="Selected cash floor" testId="reserve" />
       </div>
       <p className={`rounded-xl border px-3 py-2.5 text-[14px] ${tone}`} data-assessment={a.status}>
         <span className="font-semibold">{a.headline}.</span> <span className="text-fg">{a.detail}</span>
       </p>
-      {cases && cases.length > 1 ? <FundingCases cases={cases} /> : <Chart exhibit={capitalMonthlyCash} result={result} only={["cash"]} />}
-      <Data exhibit={capitalMonthlyCash} result={result} />
-    </div>
-  );
-}
-
-/** Step 5's monthly cash chart and its data, for Your Investment Case. */
-export function CashChart({ result }: { result: R }) {
-  return (
-    <div className="grid grid-cols-1 gap-2">
-      <Chart exhibit={capitalMonthlyCash} result={result} only={["cash"]} />
+      <CapitalCharts result={result} />
+      <p className="text-fg text-[15px] leading-relaxed" data-capital-roles="">
+        Initial capital has three jobs. <span className="font-semibold">Foundation:</span> the platform, the operating team and each new member until its contract pays back, which is the modeled cash need.{" "}
+        <span className="font-semibold">Resilience:</span> the reserve kept above the lowest point. <span className="font-semibold">Growth:</span> capital beyond both adds value only with a credible plan to grow faster; on its own it only raises the cash balance.
+      </p>
+      {cases && cases.length > 1 && (
+        <details className="border-line rounded-2xl border bg-white px-4 py-2" data-cases-compare="">
+          <summary className="text-fg min-h-9 cursor-pointer py-1.5 text-[15px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+            The same funding in the Downside and Upside cases
+          </summary>
+          <div className="pt-2 pb-2">
+            <FundingCases cases={cases} />
+          </div>
+        </details>
+      )}
       <Data exhibit={capitalMonthlyCash} result={result} />
     </div>
   );
 }
 
 /** The stage's principal exhibit, from the draft's run. */
-export function StageExhibit({ stage, result, cases }: { stage: JourneyStageId; result: R; inputs?: InvestorV5Inputs; cases?: FundingCase[] }) {
+export function StageExhibit({ stage, result, inputs, cases }: { stage: JourneyStageId; result: R; inputs?: InvestorV5Inputs; cases?: FundingCase[] }) {
   switch (stage) {
     case "market":
       // The firm profiles and the five-year target (above, with the plan chooser) are the market stage's exhibits.
@@ -1245,7 +1588,7 @@ export function StageExhibit({ stage, result, cases }: { stage: JourneyStageId; 
     case "service":
       return result.levers ? <ServiceLevers result={result} /> : <ServiceExhibit result={result} />;
     case "scale":
-      return <ScaleExhibit result={result} />;
+      return <ScaleExhibit result={result} inputs={inputs} />;
     case "sustainability":
       return <SustainabilityExhibit result={result} cases={cases} />;
     default:
