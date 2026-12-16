@@ -72,14 +72,19 @@ function financialPerformanceShown(r: ReturnType<typeof calculate>): string[] {
   const bridge = exhibitById("finance.contribution-bridge")!;
   const cash = exhibitById("finance.revenue-to-cash")!;
   const lev = exhibitById("scale.revenue-delivery")!;
-  const turn = r.network.annual.findIndex((y) => y.ebitda >= 0);
+  const turn = r.network.annual.findIndex((y) => y.ebitda > 0);
+  const y5 = r.network.annual[4];
+  const t = (k: number) => millions(Math.round(k / 100) * 100);
   return [
     five.conclusion(r),
     text(cash, "earned5"),
     text(five, "ebitda5"),
+    `${text(lev, "ebitdaMargin5")} margin`,
     turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`,
     text(bridge, "contribution5"),
-    text(bridge, "centralShare5"),
+    `${text(bridge, "centralShare5")} of revenue`,
+    t(y5.central),
+    t(y5.launchExpense),
     ...["grossMargin1", "grossMargin5", "ebitdaMargin5"].map((id) => text(lev, id)),
     ...["collected5", "contractLiabilities5", "receivables5"].map((id) => text(cash, id)),
   ];
@@ -204,6 +209,18 @@ for (const id of REPORTS) {
       assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
       assert.ok(html.includes('id="exhibit-scale.revenue-delivery"') && html.includes('data-chart="Revenue against delivery cost"'), "revenue against delivery cost and margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
+      // Round 2 (v04): 01 has four cards and two aligned panels on their own scales; 02 has four cards, the waterfall and the conversion note.
+      const s1 = html.slice(html.indexOf('id="fp-01"'), html.indexOf('id="fp-02"'));
+      const s2 = html.slice(html.indexOf('id="fp-02"'), html.indexOf('id="fp-03"'));
+      assert.ok(s1.includes("Building scale. Expanding margins. Generating earnings."), "01 tagline");
+      assert.ok(s2.includes("Two sources of operating leverage. One profitable enterprise."), "02 tagline");
+      assert.deepEqual([...s1.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["earned5", "ebitda5", "ebitdaMargin5", "ebitdaPositiveYear"]);
+      assert.deepEqual([...s2.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["contribution5", "central5", "launch5", "ebitda5"]);
+      assert.ok(s1.includes(`data-chart="${esc("Recognized revenue ($M)")}"`) && s1.includes(`data-chart="${esc("Operating EBITDA ($M)")}"`), "two panels");
+      assert.equal(s1.includes("data-first-positive="), r.network.annual.some((y) => y.ebitda > 0), "first positive year annotation");
+      assert.ok(s1.includes("data-ebitda-not-cash=") && /not monthly cash sustainability or free cash flow/.test(s1), "EBITDA is not cash");
+      if (r.network.annual[0].ebitda < 0) assert.ok(s1.includes("data-first-year-loss="), "Year 1 loss drivers");
+      if (r.network.annual[4].gross > 0) assert.match(s2, /contribution-to-EBITDA conversion in Year 5[^<]*not a cash conversion or investment return ratio/);
       // Engine 05.19: with no capex or tax entered, no free cash flow, net income or FCF-basis Rule of 40 is claimed.
       assert.doesNotMatch(html, /free cash flow is|data-metric="fcf5"|FCF basis/, "no unsupported cash metrics");
     }
@@ -447,6 +464,9 @@ test("financial-performance and capital-requirements show free cash flow when ca
   const entered: InvestorV5Inputs = { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21, badDebtRate: 1 };
   const fp = render("financial-performance", entered);
   for (const k of ['data-metric="fcf5"', 'data-metric="netIncome5"', 'data-metric="ruleOf40Fcf5"', "free cash flow is", "Bad debt of 1% of billed revenue"]) assert.ok(fp.includes(k), k);
+  // Bad debt is its own step in the Year 5 bridge, so contribution less the steps is operating EBITDA.
+  const y5 = calculate(entered).network.annual[4];
+  assert.ok(fp.includes(`less bad debt ${millions(y5.badDebt)}`) && fp.includes("Less bad debt"), "bad debt step in the bridge");
   assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
   const cr = render("capital-requirements", entered);
   assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
