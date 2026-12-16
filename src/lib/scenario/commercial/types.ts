@@ -1083,6 +1083,8 @@ export type FundingSummary = {
   liquidityReserve?: number;
   /** The contingency reserve: the reserve percentage on the 60-month peak need. */
   contingencyReserve?: number;
+  /** Opening cash beyond the operating need, applied against the reserves (0 unless opening cash exceeds the peak need). */
+  openingCashCredit?: number;
   /** Minimum capitalization: required operating capital plus the liquidity reserve (equals autoRaise60). */
   minimumCapitalization?: number;
   /** Cumulative external capital raised over the 60 months (the fixed seed, or the auto-sized raise). */
