@@ -46,10 +46,13 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "mso-profitability",
-    version: 5,
+    version: 6,
     title: "Firm-MSO Profitability",
     question: "Can Spaarke deliver profitably?",
-    description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
+    description:
+      "One Firm-MSO at full scope, before Spaarke central cost: the member investment and its recovery, the contracted fee against delivery cost, the margin path as delivery matures, and how productivity becomes realized cost reduction.",
+    // Owner decision (2026-12-16): the headline is the full-scope run-rate margin (report-headlines.ts), the same basis as
+    // sections 02 and 03. mso.contract-year (version 2) is the recognized-fee margin, a different metric, on the Data tab only.
     // Owner brief "03 Firm-MSO Profitability" (2026-12-16): four sections in order. Investment and payback, one Firm-MSO's
     // economics, margin transformation (the contract-year view merged in as a separately labeled basis), then productivity.
     exhibits: ["mso.member-payback", "mso.unit-economics", "mso.maturity", "mso.contract-year", "mso.released-hours"],

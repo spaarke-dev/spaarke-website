@@ -9,12 +9,12 @@ import { calculate } from "@/lib/scenario/investor-v5";
 import { catalogEntry } from "@/lib/scenario/catalog";
 import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import { exhibitById, reportById } from "./registry";
-import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
+import { financeContributionBridge, msoContractYear, msoContractYearV2, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalFundingSummaryV2 } from "./exhibits/capital-funding-summary";
 import { summaryKpis } from "./exhibits/summary-dashboard";
 
 const close = (a: number | null, b: number | null, eps = 1e-6) => assert.ok(a !== null && b !== null && Math.abs(a - b) < eps, `${a} != ${b}`);
-const STORY = [msoContractYear, scaleSeasonedMargin, financeContributionBridge];
+const STORY = [msoContractYearV2, scaleSeasonedMargin, financeContributionBridge];
 
 test("registered, approved, in their reports, with real parameters and no figures that are not numbers", () => {
   for (const e of STORY) {

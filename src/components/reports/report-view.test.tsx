@@ -5,6 +5,7 @@ import { calculate } from "@/lib/scenario/investor-v5";
 import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { exhibitById, reportById } from "@/lib/reports/registry";
+import { reportHeadline } from "@/lib/reports/report-headlines";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { reportsFor } from "@/components/scenario/investor/shell-state";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
@@ -121,7 +122,6 @@ function msoShown(r: ReturnType<typeof calculate>): string[] {
     moneyK(r.maturity[0].cost),
     ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
     moneyK(r.maturity[4].gross),
-    text("mso.contract-year", "cyMargin1"),
     ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
   ];
 }
@@ -170,11 +170,11 @@ for (const id of REPORTS) {
     const level4 = render(id, syntheticV5, { tab: "assumptions" });
     assert.ok(level4.includes(esc(report.methodology)), "methodology");
     for (const d of report.disclosures) assert.ok(level4.includes(esc(d)), "disclosure");
-    // The computed conclusion line is the first exhibit's.
+    // The computed conclusion line is the report's own headline (report-headlines.ts) or the first exhibit's.
     // On R0 the dashboard carries the conclusion itself, so the header does not repeat it.
     const line = html.match(/data-report-conclusion=""[^>]*>([^<]*)</)?.[1];
     if (id === "summary") assert.equal(line, undefined, "no repeated conclusion on R0");
-    else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
+    else assert.equal(line, esc(reportHeadline(id, r) ?? exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
     if (id === "summary") {
       assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
@@ -216,7 +216,8 @@ for (const id of REPORTS) {
     if (id === "mso-profitability") {
       // Each section names its basis; the margin section keeps the contract-year view apart; no realized-cash claim.
       assert.equal((html.match(/data-basis=""/g) ?? []).length >= 4, true, "bases");
-      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("not combined with the figures above"), "contract-year basis kept apart");
+      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("is a different metric and is on the Data tab"), "contract-year basis kept apart");
+      assert.doesNotMatch(html, /in contract year 1/, "no recognized-fee margin on the Analysis tab");
       assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
