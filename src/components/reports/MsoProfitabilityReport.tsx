@@ -368,7 +368,7 @@ function Payback({ result }: { result: R }) {
           <CashRecoveryChart result={result} />
         </div>
         <Basis>
-          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm, the size with the largest share of launches. Cash recovery is the first month
+          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm. Cash recovery is the first month
           from which cumulative cash stays at or above zero{recovery === null ? "; this firm does not reach it within the plan" : ""}. It counts the firm&rsquo;s own cash only: acquisition spend and
           Spaarke central cost are excluded, so it is not a full payback on everything spent to win and launch a member.
         </Basis>

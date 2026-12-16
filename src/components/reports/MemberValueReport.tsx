@@ -545,7 +545,7 @@ function GrowthEconomics({ result }: { result: R }) {
             />
           </div>
           <Basis>
-            {sizeLabel(primary)} firm{mixed ? ", the size with the largest share of the firm mix" : ""}; Year 1 comparable spend and fee. This is a demand sensitivity, not a time-series
+            {sizeLabel(primary)} firm; Year 1 comparable spend and fee. This is a demand sensitivity, not a time-series
             forecast.
             {vs
               ? ` Simplification: ${Math.round(vs.baseline)}% of conventional operating spend and ${Math.round(vs.mlo)}% of the MLO fee vary in proportion to demand; capacity step-ups and inflation are excluded.`

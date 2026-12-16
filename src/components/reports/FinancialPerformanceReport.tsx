@@ -252,12 +252,12 @@ function Growth({ result, link }: { result: R; link?: Link }) {
             {" "}
             (
             <a {...link({ report: "capital-requirements" })} className="underline underline-offset-2">
-              Capital Requirements
+              Capital Efficiency &amp; Productivity
             </a>
             )
           </>
         ) : (
-          " (Capital Requirements)"
+          " (Capital Efficiency & Productivity)"
         )}
         . {notEntered(result) ? "This scenario enters no capital expenditure or income tax, so the report claims no free cash flow." : `Free cash flow also deducts ${fcfDeducts(result)}; see section 04.`}
       </Note>

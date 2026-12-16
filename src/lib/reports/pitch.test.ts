@@ -138,12 +138,17 @@ test("02: the payback lines are each size's cumulative cash from its signing mon
   }
 });
 
-test("primarySize: the largest share of launches, ties to medium, then small", () => {
+test("primarySize: always the Medium firm (owner, 2026-12-16); the largest share of launches only without Medium terms", () => {
   const withWeights = (w: Record<string, number>) => ({ ...plain, sizes: { ...plain.sizes, weights: w } }) as R;
-  assert.equal(primarySize(withWeights({ small: 50, medium: 30, large: 20 })), "small");
-  assert.equal(primarySize(withWeights({ small: 40, medium: 40, large: 20 })), "medium");
-  assert.equal(primarySize(withWeights({ small: 30, medium: 0, large: 30 })), "small");
-  assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "large");
+  assert.equal(primarySize(withWeights({ small: 50, medium: 30, large: 20 })), "medium");
+  assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "medium");
+  const noMedium = (w: Record<string, number>) => {
+    const r = withWeights(w);
+    const { medium: _m, ...rest } = r.metrics.bySize;
+    return { ...r, metrics: { ...r.metrics, bySize: rest } } as unknown as R;
+  };
+  assert.equal(primarySize(noMedium({ small: 50, medium: 0, large: 20 })), "small");
+  assert.equal(primarySize(noMedium({ small: 0, medium: 0, large: 100 })), "large");
 });
 
 test("03: margins are derived from the same year's engine figures", () => {

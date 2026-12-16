@@ -202,7 +202,7 @@ for (const id of REPORTS) {
       for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["recurring", "payback", "operating", "capital", "value", "growth", "risks"].includes(k)) assert.ok(html.includes(esc(h)), h);
       assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7, "exhibit descriptions (07 is staff only)");
       assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
-      assert.ok(html.includes(">Open the Capital Requirements report</a>") && html.includes("report=capital-requirements"), "report link targets");
+      assert.ok(html.includes(">Open the Capital Efficiency &amp; Productivity report</a>") && html.includes("report=capital-requirements"), "report link targets");
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {

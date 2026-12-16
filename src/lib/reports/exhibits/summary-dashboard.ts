@@ -515,7 +515,7 @@ const link = (label: string, report: string, exhibit: string): SummaryLink => ({
  */
 export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   "summary.kpis": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
-  "summary.assessment": [link("Capital Requirements", "capital-requirements", "capital.funding-summary")],
+  "summary.assessment": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary")],
   "summary.trajectory": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
   "summary.network": [link("Enterprise Scale", "enterprise-scale", "network.annual-revenue")],
   "member.value-capture": [link("Member Value", "member-value", "member.value-capture")],
@@ -524,12 +524,12 @@ export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
     link("Enterprise Scale", "enterprise-scale", "scale.operating-leverage"),
     link("Firm-MSO Profitability", "mso-profitability", "mso.maturity"),
   ],
-  "summary.capital": [link("Capital Requirements", "capital-requirements", "capital.monthly-cash")],
+  "summary.capital": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.monthly-cash")],
   "summary.investment": [link("Enterprise & Investment Value", "investment-value", "investment.valuation-matrix")],
   "mso.contract-year": [link("Firm-MSO Profitability", "mso-profitability", "mso.contract-year")],
   "scale.seasoned-margin": [link("Enterprise Scale", "enterprise-scale", "scale.seasoned-margin")],
   "finance.contribution-bridge": [link("Financial Performance", "financial-performance", "finance.contribution-bridge")],
-  "capital.tornado": [link("Capital Requirements", "capital-requirements", "capital.tornado")],
+  "capital.tornado": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.tornado")],
   "revenue.recurring": [link("Enterprise Scale", "enterprise-scale", "revenue.recurring")],
   "mso.member-payback": [link("Firm-MSO Profitability", "mso-profitability", "mso.member-payback")],
   "scale.revenue-delivery": [link("Financial Performance", "financial-performance", "scale.revenue-delivery")],
@@ -549,9 +549,9 @@ export const KPI_SOURCES: Record<string, SummaryLink> = {
   revenue5: link("Enterprise Scale", "enterprise-scale", "network.annual-revenue"),
   ebitda5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
   ebitdaMargin5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
-  capitalNeeded: link("Capital Requirements", "capital-requirements", "capital.funding-summary"),
-  fundingSelected: link("Capital Requirements", "capital-requirements", "capital.funding-summary"),
-  cashPositive: link("Capital Requirements", "capital-requirements", "capital.monthly-cash"),
+  capitalNeeded: link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary"),
+  fundingSelected: link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary"),
+  cashPositive: link("Capital Efficiency & Productivity", "capital-requirements", "capital.monthly-cash"),
 };
 
 /** The Data view of a link's report (level 3 of the drill-down). */
