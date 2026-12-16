@@ -87,6 +87,29 @@ function financialPerformanceShown(r: ReturnType<typeof calculate>): string[] {
 /** The reports whose Analysis is a set of numbered sections (owner briefs, 2026-12-16) rather than generic exhibits. */
 const SECTIONED = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements"];
 
+/** The figures the Enterprise Scale report shows: each section's cards, read from the canonical exhibits and engine outputs. */
+function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const a = r.network.annual;
+  const f = r.acquisition.launchFeasibility;
+  return [
+    exhibitById("revenue.recurring")!.conclusion(r),
+    text("revenue.recurring", "crr5"),
+    text("revenue.recurring", "arr5"),
+    text("revenue.recurring", "signed5"),
+    text("revenue.recurring", "live5"),
+    text("network.annual-revenue", "revenue5"),
+    text("finance.contribution-bridge", "central5"),
+    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
+    ...(a[0].revenue > 0 && a[0].central > 0 ? [`${(a[4].central / a[0].central).toFixed(1)}\u00d7`] : []),
+    text("scale.seasoned-margin", "blended5"),
+    text("scale.seasoned-margin", "seasoned5"),
+    text("scale.seasoned-margin", "firstYearShare5"),
+    String(f.years[4].planned),
+    text("scale.launch-feasibility", "beyondHorizon"),
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -105,6 +128,8 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   // R4 is the four-section Financial Performance report (owner brief, 2026-12-16): its cards' figures and the header's
   // conclusion line; the schedules are on the Data tab.
   if (reportId === "financial-performance") return financialPerformanceShown(r);
+  // R3 is the five-section Enterprise Scale report (owner brief, 2026-12-16): its cards' figures and the header's conclusion.
+  if (reportId === "enterprise-scale") return enterpriseScaleShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -162,6 +187,13 @@ for (const id of REPORTS) {
       assert.ok(html.includes('id="exhibit-finance.margins"'), "margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
       assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
+    }
+    if (id === "enterprise-scale") {
+      // Five numbered sections, then the two analyses held in other reports; no empty target card.
+      assert.equal((html.match(/data-section-lead=""/g) ?? []).length, 5, "five sections");
+      assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
+      for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");

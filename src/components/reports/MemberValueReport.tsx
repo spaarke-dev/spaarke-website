@@ -25,7 +25,7 @@ const panel = "rounded-xl bg-[#eef2f7]";
 /** A $K amount as the cards show it, back in $K, so differences of shown figures add up on the page. */
 const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
 
-function Section({ id, number, title, tagline, lead, children }: { id: string; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
+export function Section({ id, number, title, tagline, lead, children }: { id: string; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
     <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mv-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
@@ -41,7 +41,7 @@ function Section({ id, number, title, tagline, lead, children }: { id: string; n
   );
 }
 
-function Kpi({ id, label, value, note, tone = "plain" }: { id: string; label: string; value: string; note?: string; tone?: Tone }) {
+export function Kpi({ id, label, value, note, tone = "plain" }: { id: string; label: string; value: string; note?: string; tone?: Tone }) {
   return (
     <div data-metric={id} className={`${panel} min-w-0 px-4 py-3`}>
       <dt className="text-fg text-[14px] font-semibold">{label}</dt>
@@ -51,9 +51,9 @@ function Kpi({ id, label, value, note, tone = "plain" }: { id: string; label: st
   );
 }
 
-const Kpis = ({ children }: { children: ReactNode }) => <dl className="m-0 grid gap-2 sm:grid-cols-3">{children}</dl>;
-const Basis = ({ children }: { children: ReactNode }) => <p className="text-fg-mid m-0 text-[13px] leading-relaxed" data-basis="">{children}</p>;
-const ChartTitle = ({ children }: { children: ReactNode }) => <h4 className="text-fg m-0 text-[16px] font-semibold">{children}</h4>;
+export const Kpis = ({ children }: { children: ReactNode }) => <dl className="m-0 grid gap-2 sm:grid-cols-3">{children}</dl>;
+export const Basis = ({ children }: { children: ReactNode }) => <p className="text-fg-mid m-0 text-[13px] leading-relaxed" data-basis="">{children}</p>;
+export const ChartTitle = ({ children }: { children: ReactNode }) => <h4 className="text-fg m-0 text-[16px] font-semibold">{children}</h4>;
 
 function Table({ head, rows }: { head: string[]; rows: string[][] }) {
   return (
