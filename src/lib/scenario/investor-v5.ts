@@ -1502,7 +1502,8 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   const peak24 = peakOver(24);
   const peak60 = peakOver(HORIZON);
   // 05.20 (owner, 2026-12-16): the requirement holds the minimum cash balance too. The reserve is a share of the peak
-  // need; the minimum balance is added on top, so cash at the trough sits at the floor plus the reserve.
+  // need; the minimum balance is added on top, so cash at the trough sits at the floor plus the reserve. 05.22 (owner):
+  // the Plan Case sets the reserve to 0, so its requirement is the operating need plus the minimum cash balance.
   const floor = Math.max(0, funding.minimumLiquidity);
   const autoRaise24 = Math.max(0, peak24 + (peak24 * a.reserve) / 100 + floor - a.openingCash);
   const autoRaise60 = Math.max(0, peak60 * (1 + a.reserve / 100) + floor - a.openingCash);
@@ -1543,6 +1544,16 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     minimumLiquidity: funding.minimumLiquidity,
     reservePercent: a.reserve,
     fundingToSustainability: Math.max(0, peak60 - a.openingCash),
+    // 05.22 (owner): the components of capitalization. Required operating capital is the peak cumulative operating funding
+    // need before reserves; the liquidity reserve is the minimum cash balance; the contingency reserve is the percentage on
+    // the need (0 in the Plan Case); strategic headroom is the external capital raised above the minimum capitalization,
+    // available for contingencies or approved growth and otherwise unallocated.
+    requiredOperatingCapital: Math.max(0, peak60 - a.openingCash),
+    liquidityReserve: floor,
+    contingencyReserve: (peak60 * a.reserve) / 100,
+    minimumCapitalization: autoRaise60,
+    externalCapitalRaised: raised,
+    strategicHeadroom: Math.max(0, raised - autoRaise60),
   };
 
   const annual = Array.from({ length: 5 }, (_, i) => {
@@ -2127,6 +2138,9 @@ export function calculate(input: InvestorV5Inputs) {
     portfolio: portfolio(a),
     scale: scale(a),
     central: central(a),
+    // Release 05.22: which rule sets the central cost the network charges. Under "revenueShare" only the Year 1 budget (the
+    // floor) is read, so the budget schedule in `central` is not the cost applied; readers show network.annual.central.
+    centralRule: (a.capacityMode === 3 ? "revenueShare" : a.capacityMode === 2 ? "steps" : a.capacityMode === 1 ? "capacity" : "budget") as "budget" | "capacity" | "steps" | "revenueShare",
     network: net,
     acquisition: acquisition(a),
     capacity: capacity(a, a.scaleMembers),

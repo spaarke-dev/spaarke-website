@@ -927,7 +927,7 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
         {CAPITAL_LEAD}
       </p>
       <Figures columns="grid-cols-3">
-        <Figure id="capitalNeeded" label="Minimum capital required" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} note="Before liquidity reserve" />
+        <Figure id="capitalNeeded" label="Required operating capital" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} note="Peak operating need, before reserves" />
         {/* Owner review (2026-12-16): the lowest cash moves under the selected funding; a shortfall is stated there instead. */}
         <Figure
           id="capitalSelected"

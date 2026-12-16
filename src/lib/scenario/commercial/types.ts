@@ -1073,10 +1073,22 @@ export type FundingSummary = {
   capitalSelected?: number;
   openingCash?: number;
   minimumLiquidity?: number;
-  /** The reserve, percent of the peak deficit. */
+  /** The reserve, percent of the peak deficit (the contingency reserve; 0 in the Plan Case from 2026-12-16). */
   reservePercent?: number;
   /** External funding to keep cash at or above zero through month 60, before any reserve. */
   fundingToSustainability?: number;
+  /** Release 05.22, the three components of capitalization. Required operating capital: the peak cumulative operating funding need before reserves, less opening cash. */
+  requiredOperatingCapital?: number;
+  /** The liquidity reserve: the minimum cash balance the plan keeps. */
+  liquidityReserve?: number;
+  /** The contingency reserve: the reserve percentage on the 60-month peak need. */
+  contingencyReserve?: number;
+  /** Minimum capitalization: required operating capital plus the liquidity reserve (equals autoRaise60). */
+  minimumCapitalization?: number;
+  /** Cumulative external capital raised over the 60 months (the fixed seed, or the auto-sized raise). */
+  externalCapitalRaised?: number;
+  /** External capital raised above the minimum capitalization: available for contingencies or approved growth, otherwise unallocated. */
+  strategicHeadroom?: number;
   /** Always "Through month 60 only"; sustainability is never asserted beyond the horizon. */
   horizonNote: string;
 };

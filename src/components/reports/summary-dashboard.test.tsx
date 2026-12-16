@@ -500,7 +500,7 @@ test("01 and 03 legends name their series", () => {
   // 04: the owner's lead and card labels (2026-12-16).
   const cp = block(html, "summary.capital");
   assert.ok(cp.includes(esc(CAPITAL_LEAD)));
-  for (const t of ["Minimum capital required", "Before liquidity reserve", "Selected capitalization", "minimum cash", "Cash-flow sustainability", "Sustained operating cash flow positive"]) assert.ok(cp.includes(t), t);
+  for (const t of ["Required operating capital", "Peak operating need, before reserves", "Selected capitalization", "minimum cash", "Cash-flow sustainability", "Sustained operating cash flow positive"]) assert.ok(cp.includes(t), t);
   // 03: the owner's lead and card notes (2026-12-16).
   const lv = block(html, "scale.revenue-delivery");
   assert.ok(lv.includes(esc(LEVERAGE_LEAD)));

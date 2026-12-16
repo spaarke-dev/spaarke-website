@@ -88,7 +88,16 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // by year and opportunities per seller (sales capacity), the secured pipeline,
   // and the member's capacity tiers for the economics of growth. Additive
   // outputs only; every input at 0 reproduces 05.20.
-  "investor-v5": "05.21",
+  // 05.22 (owner, 2026-12-16): capitalization in components (additive
+  // outputs): required operating capital (the peak cumulative operating
+  // funding need, before reserves), the liquidity reserve (minimum cash), the
+  // contingency reserve (the reserve percentage, 0 in the Plan Case) and
+  // strategic headroom (capital raised above the requirement). Capital
+  // metrics in three categories: investment capital productivity (outputs over
+  // external capital raised), operating capital efficiency (over the operating
+  // funding need) and capital utilization. Central budget inputs beyond Year 1
+  // are inactive while central cost scales with revenue. Additive only.
+  "investor-v5": "05.22",
   "mlo-v3": "03.00",
 };
 

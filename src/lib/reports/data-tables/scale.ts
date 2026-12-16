@@ -227,10 +227,17 @@ export const scaleCentralCapacity: InvestorDataTable = {
   columns: () => YEARS,
   rows: (r) => {
     const a = r.network.annual;
+    // Release 05.22: while central cost scales with revenue, only the Year 1 budget is read (the floor); the later budget
+    // years are inputs the model does not use, so the table shows the cost applied and the rule, not a second schedule.
+    const scales = r.centralRule === "revenueShare";
     return [
-      row("Central budget: direct", "usd", r.central.map((y) => y.direct)),
-      row("Central budget: indirect", "usd", r.central.map((y) => y.indirect)),
-      row("Central budget by plan year", "usd", r.central.map((y) => y.total), { emphasis: "subtotal" }),
+      ...(scales
+        ? [row("Central cost rule", "text", a.map((_, i) => (i === 0 ? "Year 1 budget, the floor" : "Floor, or the central share of revenue if higher")))]
+        : [
+            row("Central budget: direct", "usd", r.central.map((y) => y.direct)),
+            row("Central budget: indirect", "usd", r.central.map((y) => y.indirect)),
+            row("Central budget by plan year", "usd", r.central.map((y) => y.total), { emphasis: "subtotal" }),
+          ]),
       row("Central cost applied in the network model", "usd", a.map((y) => y.central), { emphasis: "total" }),
       row("Operating Firm-MSOs at year end", "count", a.map((y) => y.live)),
       row("Central cost as a share of recognized revenue (derived)", "percent", a.map((y) => derivedPercent(y.central, y.revenue) ?? NOT_DEFINED)),

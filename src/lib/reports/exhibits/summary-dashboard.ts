@@ -110,7 +110,7 @@ export const summaryKpisV1: ExhibitDef<R> = {
 const fundingOf = (r: R) => r.network.funding;
 const capitalNeeded: MetricDef<R> = {
   metricId: "capitalNeeded",
-  label: "Capital needed through month 60, before reserve",
+  label: "Required operating capital: peak operating need through month 60, before reserves",
   unit: "usd",
   period: "point",
   read: (r) => fundingOf(r).fundingToSustainability ?? null,
