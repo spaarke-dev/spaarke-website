@@ -151,4 +151,10 @@ export const msoUnitEconomics: ExhibitDef<R> = {
     parameters: [...msoUnitEconomicsV1.dependsOn.parameters, "mixSmall", "mixMedium", "mixLarge"],
   },
   methodology: msoUnitEconomicsV1.methodology + MIX_METHODOLOGY,
+  // Round 2 (owner review, 2026-12-16): the detailed classifications move from the Analysis tab to Assumptions.
+  qualifications: [
+    ...msoUnitEconomicsV1.qualifications,
+    "A full-scope first-contract-year run rate on the annual contracted fee, not recognized annual P&L: recognized revenue is lower while scope activates.",
+    "Under the three value levers, existing operations is the member's operating cost base as it transfers to the Firm-MSO, its workforce included: the model classes it as one delivery cost line, so delivery personnel shows no separate amount, not a zero cost. New capabilities is Spaarke's cost of delivering the enhanced capabilities, not the Value Capture Premium.",
+  ],
 };

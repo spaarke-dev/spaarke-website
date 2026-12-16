@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { calculate } from "@/lib/scenario/investor-v5";
-import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
+import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { exhibitById, reportById } from "@/lib/reports/registry";
 import { reportHeadline } from "@/lib/reports/report-headlines";
@@ -15,6 +15,8 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
 import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
 import { millions } from "@/components/scenario/format";
+import { primarySize } from "@/lib/reports/exhibits/pitch";
+import { MsoProfitabilityAnalysis, unitEconomicsFigures } from "./MsoProfitabilityReport";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -117,9 +119,12 @@ function msoShown(r: ReturnType<typeof calculate>): string[] {
   const hours = exhibitById("mso.released-hours")!.metrics.find((m) => m.metricId === "releasedHours")!.read(r) as number;
   return [
     readExhibit(exhibitById("mso.member-payback", 1)!, r).metrics.find((m) => m.id === "payback")!.text,
-    ...["tmi", "peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
-    ...["msoFee1", "msoGross", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
+    ...["peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
+    // Round 2: the launch investment is the engine's launch cost of the main size, never labeled total investment.
+    moneyK(r.metrics.bySize[primarySize(r)]!.launchCost),
+    ...["msoFee1", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
     moneyK(r.maturity[0].cost),
+    moneyK(r.maturity[0].gross),
     ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
     moneyK(r.maturity[4].gross),
     ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
@@ -220,6 +225,14 @@ for (const id of REPORTS) {
       assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("is a different metric and is on the Data tab"), "contract-year basis kept apart");
       assert.doesNotMatch(html, /in contract year 1/, "no recognized-fee margin on the Analysis tab");
       assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
+      // Round 2 (owner review, 2026-12-16): sections 01 and 02.
+      assert.ok(html.includes("Modest initial investment. Substantial recurring economic value.") && html.includes("A profitable recurring operating relationship."), "taglines");
+      assert.ok(html.includes('data-metric="launchInvestment"') && !html.includes('data-metric="tmi"') && !/>Total member investment</.test(html), "launch investment, never total investment");
+      assert.ok(html.includes("not a full payback") && html.includes("acquisition spend"), "recovery scope stated");
+      assert.ok(html.includes("Full-scope first-contract-year run rate; not recognized annual P&amp;L."), "run-rate note");
+      // Sections 01 and 02 as seen (the screen-reader tables aside): $M at one decimal or whole $K, never "$3,691.7K".
+      const seen = html.split('id="exhibit-mso.maturity"')[0].replace(/<div class="sr-only" data-chart-table=""[\s\S]*?<\/table><\/div>/g, "");
+      assert.doesNotMatch(seen, /\$\d{1,3},\d{3}(\.\d)?K|\$\d+\.\dK/, "no $3,691.7K-style labels");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
@@ -253,7 +266,8 @@ test("R0 links each headline's report and shows the same values as that report",
     // The exhibit cards link each headline's report (the metrics table itself opens in a modal).
     assert.ok(html.includes(`href="?report=${h.reportId}`), h.reportId);
     const v = h.metric.read(r);
-    const shown = v === null ? "N/A" : h.metric.format(v);
+    // Round 2: the Firm-MSO report shows its gross profit card in $M or whole $K (the exhibit keeps its released format).
+    const shown = v === null ? "N/A" : h.reportId === "mso-profitability" && h.metric.metricId === "msoGross" ? moneyK(v) : h.metric.format(v);
     assert.ok(render(h.reportId, syntheticV5).includes(esc(shown)), `${h.metric.metricId} in ${h.reportId}`);
   }
   assert.doesNotMatch(html, /investment-value/);
@@ -450,4 +464,55 @@ test("financial-performance and capital-requirements show free cash flow when ca
   assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
   const cr = render("capital-requirements", entered);
   assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
+});
+
+// Round 2 (owner review, 2026-12-16): Firm-MSO Profitability sections 01 and 02.
+const MSO_LEVERS: Partial<InvestorV5Inputs> = { leverMode: 1, operatingSavings: 15, capabilityPremium: 5, capabilityCostShare: 40, transformationReduction: 30, transformationMonths: 10, ongoingEfficiency: 6, deliveryFloor: 60 };
+const msoCases: [string, InvestorV5Inputs][] = [
+  ["syntheticV5", syntheticV5],
+  ["syntheticV5Mix", syntheticV5Mix],
+  ["syntheticV5 with the levers", { ...syntheticV5, ...MSO_LEVERS } as InvestorV5Inputs],
+  ["syntheticV5Mix with the levers", { ...syntheticV5Mix, ...MSO_LEVERS } as InvestorV5Inputs],
+];
+
+test("mso-profitability 02: the fee less each delivery cost line reconciles to gross profit and margin from unrounded values", () => {
+  for (const [name, inputs] of msoCases) {
+    const r = calculate(inputs);
+    const y = r.maturity[0];
+    const f = unitEconomicsFigures(r);
+    const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${name}: ${a} != ${b}`);
+    near(f.fee, y.revenue);
+    near(f.cost, y.cost);
+    near(f.fee - f.lines.reduce((t, l) => t + l.k, 0), y.gross);
+    near(f.gross, y.gross);
+    if (y.margin !== null) near(f.margin!, y.margin);
+    if (r.levers !== null) assert.deepEqual(f.lines.map((l) => l.label), ["Existing operations", "New capabilities"], `${name}: the four-step waterfall`);
+  }
+});
+
+test("mso-profitability 01 and 02: cards, qualifications and the focal recovery line", () => {
+  for (const [name, inputs] of msoCases) {
+    const r = calculate(inputs);
+    const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />);
+    const e = r.metrics.bySize[primarySize(r)]!;
+    const card = (id: string) => html.match(new RegExp(`data-metric="${id}"[\\s\\S]*?<dd[^>]*>([^<]*)<`))?.[1];
+    assert.equal(card("launchInvestment"), moneyK(e.launchCost), name);
+    assert.equal(card("msoGross"), moneyK(r.maturity[0].gross), name);
+    assert.equal(card("msoCost1"), moneyK(r.maturity[0].cost), name);
+    assert.equal((html.match(/data-focal=""/g) ?? []).length, 1, `${name}: one focal line`);
+    assert.equal(html.includes("data-recovery-marker"), e.paybackAge !== null && e.paybackAge <= 18, `${name}: recovery marker`);
+    if (e.tmi !== e.launchCost) assert.ok(html.includes(`total member investment of ${moneyK(e.tmi)}`), `${name}: launch cost against TMI`);
+    if (r.levers !== null) assert.ok(html.includes("not the Value Capture Premium") && html.includes("which is not zero"), `${name}: lever cost lines qualified`);
+    assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|~/, name);
+  }
+});
+
+test("mso-profitability 01: the chart runs past 18 months to show a later recovery", () => {
+  const r = calculate(syntheticV5);
+  const e = r.metrics.bySize.medium!;
+  const late = { ...r, metrics: { ...r.metrics, bySize: { ...r.metrics.bySize, medium: { ...e, paybackAge: 24 } } } } as typeof r;
+  const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={late} />);
+  assert.ok(html.includes("Medium: month 24 recovery"), "milestone");
+  assert.ok(html.includes('data-periods="30"'), "30 months");
+  assert.ok(renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />).includes('data-periods="18"'), "the exhibit's 18 months otherwise");
 });
