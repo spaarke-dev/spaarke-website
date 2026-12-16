@@ -113,6 +113,79 @@ export const revenueRecurring: ExhibitDef<R> = {
   status: "approved",
 };
 
+/** Counts one to nine in words, as the owner writes them ("three new Firm-MSO members"); larger counts as figures. */
+const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+const countWord = (n: number) => (Number.isInteger(n) && n >= 0 && n < WORDS.length ? WORDS[n] : num(n));
+/** A share or growth rate as a whole percent, for the lead sentence and card notes. */
+const wholePct = (x: number) => `${Math.round(x)}%`;
+/** $M at one decimal, rounded the way the cards show it, so the gap equals CRR less ARR as displayed. */
+const shownM = (k: number) => Math.round(k / 100) / 10;
+
+/** CRR compound annual growth from Year 1 to Year 5 (four years of growth), percent; null without Year 1 CRR. */
+const crrCagr: MetricDef<R> = {
+  metricId: "crrCagr",
+  label: "CRR compound annual growth rate, Year 1 to Year 5 (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => {
+    const a = years(r)[0].crr;
+    const b = years(r)[4].crr;
+    return a > 0 && b > 0 ? ((b / a) ** (1 / 4) - 1) * 100 : null;
+  },
+  format: (x) => `${wholePct(x)} CAGR`,
+  empty: "Not defined",
+};
+/** The share of Year 5 CRR that is activated (ARR / CRR), percent. */
+const activatedShare5: MetricDef<R> = {
+  metricId: "activatedShare5",
+  label: "Share of Year 5 CRR activated (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => (years(r)[4].crr > 0 ? (years(r)[4].arr / years(r)[4].crr) * 100 : null),
+  format: (x) => `${pct(x)} of CRR activated`,
+  empty: "Not defined",
+};
+
+/**
+ * The lead under 01's headline (owner wording, 2026-12-16): "In Year 1, we sign three new Firm-MSO members and generate
+ * $6.6M in contracted recurring revenue (CRR). Contracted recurring revenue grows at a compound annual growth rate of 157%,
+ * reaching $288.0M by Year 5, with 78 signed and 65 operating Firm-MSOs." Every figure is the scenario's.
+ */
+export function recurringLead(r: R): string {
+  const y1 = years(r)[0];
+  const y5 = years(r)[4];
+  const first =
+    y1.signedFirms > 0
+      ? `In Year 1, we sign ${countWord(y1.signedFirms)} new Firm-MSO ${y1.signedFirms === 1 ? "member" : "members"} and generate ${millions(y1.crr)} in contracted recurring revenue (CRR).`
+      : "No Firm-MSO member signs in Year 1.";
+  if (!(y5.crr > 0)) return `${first} No recurring revenue is contracted by Year 5.`;
+  const cagr = crrCagr.read(r);
+  const firms = `with ${num(y5.signedFirms)} signed and ${num(y5.liveFirms)} operating Firm-MSOs`;
+  const growth =
+    cagr === null
+      ? `Contracted recurring revenue reaches ${millions(y5.crr)} by Year 5, ${firms}.`
+      : `Contracted recurring revenue grows at a compound annual growth rate of ${wholePct(cagr)}, reaching ${millions(y5.crr)} by Year 5, ${firms}.`;
+  return `${first} ${growth}`;
+}
+
+/** "In this scenario" for 01, version 2 (owner wording, 2026-12-16). */
+function recurringConclusionV2(r: R): string {
+  const y = years(r)[4];
+  if (!(y.crr > 0)) return "No recurring revenue is contracted within the five years.";
+  const gap = shownM(y.crr) - shownM(y.arr);
+  const rest = gap > 0 ? `, with a further $${gap.toFixed(1)}M in contracted recurring revenue awaiting activation` : ", all of it activated";
+  return `By Year 5, ${millions(y.crr)} in contracted recurring revenue supports ${millions(y.arr)} in activated recurring revenue${rest}.`;
+}
+
+/** Version 2 (owner review, 2026-12-16): the CRR growth rate and the activated share, and the owner's wording. */
+export const revenueRecurringV2: ExhibitDef<R> = {
+  ...revenueRecurring,
+  version: 2,
+  conclusion: recurringConclusionV2,
+  metrics: [crr5, arr5, signed5, live5, signed1, crr1, crrCagr, activatedShare5],
+  methodology: `${revenueRecurring.methodology} The CRR growth rate is the compound annual rate from Year 1 to Year 5 CRR, four years of growth. The awaiting-activation figure is CRR less ARR as each is shown, to one decimal.`,
+};
+
 // ----------------------------------------------- 02 one Firm-MSO's payback
 
 /** Months after signing shown for one firm's recovery. */
@@ -185,6 +258,49 @@ export const msoMemberPayback: ExhibitDef<R> = {
   status: "approved",
 };
 
+/** A $K amount as `money` shows it, back in $K: whole K below $1M, $M at one decimal above. */
+const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
+/** The annual contracted fee over the total member investment, main firm size, each as the card shows it (owner, 2026-12-16). */
+const crrToTmi: MetricDef<R> = {
+  metricId: "crrToTmi",
+  label: "Annual contracted fee over total member investment, main firm size (derived)",
+  unit: "multiple",
+  period: "point",
+  read: (r) => {
+    const e = primaryEcon(r);
+    return e && shownK(e.tmi) > 0 ? shownK(e.contractedFee) / shownK(e.tmi) : null;
+  },
+  format: (x) => `${x.toFixed(1)}\u00d7 CRR / TMI`,
+  empty: "Not defined",
+};
+/** Recovery in months, as the owner writes it on the card ("6 months"). */
+const paybackMonthsV2: MetricDef<R> = { ...paybackPrimary, format: (n) => `${num(n)} ${n === 1 ? "month" : "months"}` };
+
+/** "In this scenario" for 02, version 2 (owner wording, 2026-12-16). */
+function paybackConclusionV2(r: R): string {
+  const s = primarySize(r);
+  const e = primaryEcon(r);
+  if (!e) return "No Firm-MSO of this size is in the scenario.";
+  const recover =
+    e.paybackAge === null
+      ? "and its cumulative cash does not recover within 60 months"
+      : `with capital recovered within ${countWord(e.paybackAge)} ${e.paybackAge === 1 ? "month" : "months"} of signing`;
+  return `A ${SIZE_LABEL[s].toLowerCase()} Firm-MSO generates ${millions(e.contractedFee)} in annual contracted recurring revenue against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
+}
+
+/** The lead under 02's headline (owner wording, 2026-12-16); no figures. */
+export const PAYBACK_LEAD =
+  "Each new Firm-MSO requires an initial investment to establish and transform its operations into a technology-led operating model. Rapid capital recovery and long-term recurring revenue create the potential for a highly capital-efficient approach to expanding the member network.";
+
+/** Version 2 (owner review, 2026-12-16): recovery in months, the fee over the investment, and the owner's wording. */
+export const msoMemberPaybackV2: ExhibitDef<R> = {
+  ...msoMemberPayback,
+  version: 2,
+  conclusion: paybackConclusionV2,
+  metrics: [paybackMonthsV2, peakPrimary, tmiPrimary, feePrimary, crrToTmi],
+  methodology: `${msoMemberPayback.methodology} CRR / TMI is the annual contracted fee over the total member investment, for the same size, each rounded as shown.`,
+};
+
 // --------------------------------------- 03 revenue against delivery cost
 
 const annual = (r: R) => r.network.annual;
@@ -240,6 +356,54 @@ export const scaleRevenueDelivery: ExhibitDef<R> = {
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+/** Gross margin change, Year 1 to Year 5, in percentage points (derived). */
+const grossMarginGain: MetricDef<R> = {
+  metricId: "grossMarginGain",
+  label: "Gross margin change, Year 1 to Year 5, percentage points (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => {
+    const a = grossMargin1.read(r);
+    const b = grossMargin5.read(r);
+    // Taken from the margins as shown, so the change matches the two cards.
+    return a === null || b === null ? null : Math.round(b * 10) / 10 - Math.round(a * 10) / 10;
+  },
+  format: (x) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)} pts ${x >= 0 ? "expansion" : "change"}`,
+  empty: "Not defined",
+};
+
+/** The lead under 03's headline (owner wording, 2026-12-16); no figures. */
+export const LEVERAGE_LEAD =
+  "Spaarke deploys its shared technology, AI and operating expertise across an expanding network of Firm-MSOs. As delivery becomes increasingly technology-led, revenue can grow faster than both direct delivery costs and Spaarke\u2019s central operating costs, creating expanding enterprise margins.";
+
+/** "In this scenario" for 03, version 2 (owner wording, 2026-12-16). */
+function leverageConclusionV2(r: R): string {
+  const a = annual(r);
+  if (!(a[4].revenue > 0)) return "The network earns no revenue by Year 5, so no margin is defined.";
+  const g5 = grossMargin5.read(r)!;
+  const gain = grossMarginGain.read(r);
+  const e5 = ebitdaMargin5.read(r)!;
+  const grow = a[0].revenue > 0 ? `revenue grows from ${millions(a[0].revenue)} to ${millions(a[4].revenue)}` : `revenue reaches ${millions(a[4].revenue)}`;
+  const margin =
+    gain === null
+      ? `gross margin reaches ${pct(g5)}`
+      : gain > 0
+        ? `gross margin expands by ${gain.toFixed(1)} percentage points, reaching ${pct(g5)}`
+        : gain < 0
+          ? `gross margin narrows by ${Math.abs(gain).toFixed(1)} percentage points, to ${pct(g5)}`
+          : `gross margin holds at ${pct(g5)}`;
+  return `Over five years, ${grow}, while ${margin}. Combined with central operating leverage, this produces a Year 5 EBITDA margin of ${pct(e5)}.`;
+}
+
+/** Version 2 (owner review, 2026-12-16): the gross margin change, and the owner's wording. */
+export const scaleRevenueDeliveryV2: ExhibitDef<R> = {
+  ...scaleRevenueDelivery,
+  version: 2,
+  conclusion: leverageConclusionV2,
+  metrics: [grossMargin1, grossMargin5, ebitdaMargin5, grossMarginGain],
+  methodology: `${scaleRevenueDelivery.methodology} The gross margin change is Year 5 less Year 1 gross margin, each as shown, in percentage points.`,
 };
 
 // ---------------------------------------------- 05 member value waterfall
@@ -345,6 +509,76 @@ export const memberValueWaterfall: ExhibitDef<R> = {
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+/** Net operating savings as a share of comparable spend: savings less the premium, percent (derived). */
+const netPercent: MetricDef<R> = {
+  metricId: "netPercent",
+  label: "Net operating savings, share of comparable spend (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => (lev(r) ? lev(r)!.operatingSavingsPercent - lev(r)!.capabilityPremiumPercent : null),
+  format: pct,
+  analysis: true,
+};
+
+/** The waterfall's steps, version 2 (owner review, 2026-12-16): net savings before the unquantified value. */
+export const WATERFALL_STEPS_V2 = ["Operating savings", "Capability investment", "Net operating savings", "Economic value realization"];
+
+/** The lead under 05's headline (owner wording, 2026-12-16); no figures. */
+export const MEMBER_LEAD =
+  "Spaarke enables firms to acquire the technology, AI and operating capabilities they need to compete without independently funding and building those capabilities. Operating efficiencies can help finance this transformation, while enhanced capabilities create opportunities for improving practice profitability, competitiveness and growth.";
+
+/** "In this scenario" for 05, version 2 (owner wording, 2026-12-16). */
+function waterfallConclusionV2(r: R): string {
+  const s = savingsPer1M.read(r);
+  const p = premiumPer1M.read(r);
+  const n = netSavingsPer1M.read(r);
+  if (s === null || p === null || n === null) return "The member waterfall needs the three-lever pricing model (operating savings and the Value Capture Premium).";
+  const v = valuePer1M.read(r);
+  const after = WATERFALL_BUDGET - n;
+  const spend =
+    n > 0
+      ? `while reducing annual expenditure to ${money(after)}`
+      : n < 0
+        ? `while annual expenditure rises to ${money(after)}`
+        : `while holding annual expenditure at ${money(after)}`;
+  const value =
+    v === null
+      ? "Additional economic benefits from the enhanced capabilities are not included in this calculation."
+      : `The enhanced capabilities add a further ${money(v)} of practice contribution.`;
+  return `For every $1M of comparable annual operating expenditure, the member realizes ${money(s)} in existing-scope savings and invests ${money(p)} in enhanced capabilities through the Value Capture Premium. The member gains these capabilities ${spend}. ${value}`;
+}
+
+/** Version 2 (owner review, 2026-12-16): net savings as a share, the steps reordered, and the owner's wording. */
+export const memberValueWaterfallV2: ExhibitDef<R> = {
+  ...memberValueWaterfall,
+  version: 2,
+  conclusion: waterfallConclusionV2,
+  metrics: [...memberValueWaterfall.metrics, netPercent],
+  periods: WATERFALL_STEPS_V2,
+  series: [
+    {
+      seriesId: "step",
+      label: "Annual impact per $1M of comparable spend",
+      unit: "usd-k",
+      kind: "bar",
+      values: (r) => {
+        const p = premiumPer1M.read(r);
+        return [savingsPer1M.read(r), p === null ? null : -p, netSavingsPer1M.read(r), valuePer1M.read(r)];
+      },
+    },
+  ],
+  table: {
+    columns: ["Per $1M of comparable spend"],
+    rows: (r) => [
+      { label: "Operating savings", cells: [savingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Capability investment (Value Capture Premium)", cells: [premiumPer1M.read(r) === null ? null : -premiumPer1M.read(r)!], unit: "usd-k" },
+      { label: "Net operating savings", cells: [netSavingsPer1M.read(r)], unit: "usd-k" },
+      { label: "Economic value realization", cells: [valuePer1M.read(r) ?? NOT_IN_PLAN], unit: valuePer1M.read(r) === null ? "text" : "usd-k" },
+      { label: "Total member financial benefit", cells: [totalPer1M.read(r) ?? NOT_IN_PLAN], unit: totalPer1M.read(r) === null ? "text" : "usd-k" },
+    ],
+  },
 };
 
 // ------------------------------------------ 06 the economics of growth
@@ -459,4 +693,62 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;
+/** The annual advantage at today's demand (derived). */
+const advantage0: MetricDef<R> = { metricId: "advantage0", label: "Annual advantage at today's demand (derived)", unit: "usd-k", period: "year", read: (r) => advantageAt(r, 0), format: money, analysis: true, empty: NOT_IN_PLAN };
+/** The advantage when demand doubles over the advantage today, each as shown; null unless both are positive. */
+const advantageMultiple: MetricDef<R> = {
+  metricId: "advantageMultiple",
+  label: "Annual advantage when demand doubles over the advantage today, each as shown (derived)",
+  unit: "multiple",
+  period: "point",
+  read: (r) => {
+    const a = advantageAt(r, 0);
+    const b = advantageAt(r, 1);
+    return a !== null && b !== null && shownK(a) > 0 && shownK(b) > 0 ? shownK(b) / shownK(a) : null;
+  },
+  format: (x) => `${x.toFixed(1)}\u00d7`,
+  analysis: true,
+  empty: "Not defined",
+};
+
+/** The lead under 06's headline (owner wording, 2026-12-16); no figures. */
+export const GROWTH_LEAD =
+  "Traditionally, expanding a legal practice requires a corresponding expansion of its operating infrastructure, technology and human resources. Spaarke enables members to support increasing operating demand through scalable technology and shared capabilities, creating the potential for operating expenditure to grow substantially more slowly than the practice itself.";
+
+/** "In this scenario" for 06, version 3 (owner wording, 2026-12-16). */
+function growthConclusionV3(r: R): string {
+  const t = growthTerms(r);
+  if (!t) return growthConclusion(r);
+  const size = SIZE_LABEL[primarySize(r)].toLowerCase();
+  const a0 = advantageAt(r, 0)!;
+  const a50 = advantageAt(r, 0.5)!;
+  const a100 = advantageAt(r, 1)!;
+  const first =
+    a0 >= 0
+      ? `A ${size} firm realizes an annual expenditure advantage of ${money(a0)} at its current level of operating demand.`
+      : `At its current level of operating demand, a ${size} firm spends ${money(-a0)} a year more under the MLO than under today's model.`;
+  const mid =
+    a50 >= 0
+      ? `As demand increases by 50%, the advantage ${a0 >= 0 && a50 > a0 ? "grows to" : "is"} ${money(a50)}`
+      : `With 50% more demand, the MLO still costs ${money(-a50)} more`;
+  const m = advantageMultiple.read(r);
+  const times = m !== null && m >= 2 ? `, ${Number.isInteger(m) ? "" : "more than "}${countWord(Math.floor(m))} times the initial advantage` : "";
+  const end = a100 >= 0 ? `, reaching ${money(a100)} annually when demand doubles${times}.` : `, and ${money(-a100)} more a year when demand doubles.`;
+  return `${first} ${mid}${end}`;
+}
+
+/** Version 3 (owner review, 2026-12-16): the advantage today, at +50% and doubled, its multiple, and the owner's wording. */
+export const memberScaleEconomicsV3: ExhibitDef<R> = {
+  ...memberScaleEconomicsV2,
+  version: 3,
+  title: "Changing the economics of practice growth",
+  conclusion: growthConclusionV3,
+  metrics: [...memberScaleEconomicsV2.metrics, advantage0, advantageMultiple],
+  series: [
+    ...memberScaleEconomicsV2.series,
+    { seriesId: "advantage", label: "Annual advantage (derived)", unit: "usd", kind: "line", values: (r) => GROWTH_STEPS.map((g) => advantageAt(r, g / 100)) },
+  ],
+  methodology: `${memberScaleEconomics.methodology} The multiple is the advantage when demand doubles over the advantage today, each as shown.`,
+};
+
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfallV2, memberScaleEconomicsV3] as const;

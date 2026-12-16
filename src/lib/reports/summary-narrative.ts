@@ -26,7 +26,7 @@
  * owner's wording.
  */
 
-export const SUMMARY_NARRATIVE_VERSION = "3";
+export const SUMMARY_NARRATIVE_VERSION = "4";
 
 export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "risks" | "growth";
 
@@ -34,19 +34,39 @@ export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomic
 export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: string }> = {
   commercial: {
     exhibitId: "revenue.recurring",
-    text: "Each Firm-MSO represents a long-term commercial relationship encompassing the agreed operating capabilities of a law firm, rather than an individual software subscription. As the network expands, Spaarke deploys its technology, intellectual property and operating expertise across a larger revenue base. Growth can come from both new members and expanded contracted capabilities.",
+    // Owner wording, 2026-12-16; paragraphs are separated by a blank line.
+    text: [
+      "Spaarke establishes long-term, integrated operating relationships rather than selling individual software subscriptions or transactional services. Each Firm-MSO represents a significant recurring revenue commitment, with contemplated service agreements of 10\u201315 years or longer, supporting revenue durability and long-term economic value.",
+      "Growth is driven by both the addition of new members and the expansion of operating capabilities within existing members. Spaarke leverages its shared technology, intellectual property and operating expertise across an expanding network, creating the potential for increasing revenue without a proportional increase in central operating costs.",
+      "Contracted recurring revenue (CRR) provides forward visibility into the revenue base, while activated recurring revenue (ARR) reflects operating relationships already generating recurring fees. The difference represents the opportunity to convert existing commercial commitments into operating revenue.",
+    ].join("\n\n"),
   },
   financial: {
     exhibitId: "scale.revenue-delivery",
-    text: "Traditional services businesses grow largely by adding people. Spaarke's Services as Software model is designed to decouple revenue growth from proportional growth in delivery expenditure. Reusable technology, governed AI and engineered workflows create the opportunity for expanding margins. The investment thesis depends on converting technology-led productivity into realized operating earnings.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Traditional services businesses scale primarily through the addition of human resources. Spaarke\u2019s Services as Software model is designed to change that relationship by increasingly delivering operating capabilities through reusable technology, AI, legal engineering and shared expertise.",
+      "Capability-based pricing enables Spaarke to capture the economic value of these delivery improvements rather than reducing revenue as human effort declines. Members benefit from enhanced capabilities, while Spaarke benefits from improving delivery economics.",
+      "This creates two sources of operating leverage: expanding profitability within each Firm-MSO and the ability to support a growing network without a proportional increase in central infrastructure and resources. Together, these underpin the potential for sustained enterprise margin expansion.",
+    ].join("\n\n"),
   },
   member: {
     exhibitId: "member.value-waterfall",
-    text: "Members save on what they spend today to run their existing operations, from the first year. They gain AI, platform and legal engineering capabilities without investing in technology upfront: the Value Capture Premium pays for those capabilities out of part of the savings. Over the long term, the same capabilities let a firm raise its margins and grow its practice, so the relationship creates value well beyond the savings.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "The fundamental member value proposition is not simply to operate at a lower cost, but to operate with capabilities that would otherwise require significant investment, expertise and organizational change.",
+      "Through the Managed Legal Operations model, operating efficiencies create the opportunity to reduce existing expenditure while funding enhanced capabilities through the Value Capture Premium. The member gains access to enterprise technology, AI and legal engineering without having to build and maintain that infrastructure independently.",
+      "The greater strategic opportunity is the Capability Dividend: the ability to improve productivity, expand operating capacity, enhance client services and strengthen practice profitability. As these capabilities advance, the economic value realized by the member can extend well beyond the initial cost savings.",
+    ].join("\n\n"),
   },
   unitEconomics: {
     exhibitId: "mso.member-payback",
-    text: "Capability-based pricing allows Spaarke to capture the economic value of improving service delivery rather than simply monetizing human effort. As technology replaces or augments manual processes, Spaarke can retain realized delivery efficiencies while members benefit from enhanced capabilities and operating capacity. Managed Capability Assurance is designed to protect service quality, capacity and access to human support as delivery evolves.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Unlike conventional customer acquisition, each new Firm-MSO establishes a long-term operating relationship with substantial contracted recurring revenue. The initial member investment establishes the foundation for years of recurring economic contribution.",
+      "As technology, AI and legal engineering improve delivery economics, Spaarke can realize increasing margins while members benefit from enhanced capabilities and operating efficiency.",
+      "Short investment recovery periods allow Spaarke to redeploy capital into establishing additional Firm-MSOs, creating the potential for increasingly self-funded growth and reduced dependence on external capital.",
+    ].join("\n\n"),
   },
   leverage: {
     exhibitId: "finance.contribution-bridge",
@@ -54,11 +74,21 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   capital: {
     exhibitId: "summary.capital",
-    text: "Our capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Initial capital builds the reusable technology foundation, operating infrastructure and member network. The objective is for recurring operating contribution to fund continued growth, with future capital serving as an accelerator of expansion rather than a requirement for survival.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Spaarke's capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Long-term contracted revenue, rapid member investment recovery and expanding operating margins are the foundations of this approach.",
+      "The combination of repeatable member economics and shared enterprise capabilities creates the potential to reinvest operating cash flow into expanding the network, further strengthening the economics of the business.",
+      "Additional investment can then be evaluated against the incremental growth it enables, rather than simply extending the operating runway. The objective is to maximize capital productivity while maintaining appropriate financial resilience.",
+    ].join("\n\n"),
   },
   growth: {
     exhibitId: "member.scale-economics",
-    text: "A law firm's operating cost rises almost in step with its workload. Under the MLO, more of the cost sits in a fee that grows more slowly than demand, so a member can take on growth without a matching rise in spending. This is the member's own operating leverage; the revenue and delivery cost exhibit shows Spaarke's.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "One of the fundamental challenges of growing a legal practice is that operating costs tend to increase alongside operating demand. This creates a structural constraint on profitability, investment capacity and growth.",
+      "Spaarke's Managed Legal Operations model is designed to change that relationship. Technology, AI, engineered workflows and shared expertise enable members to support greater operating demand without a proportional increase in operating expenditure.",
+      "For members, this creates the potential for expanding practice margins and greater competitive flexibility. For Spaarke, it strengthens the long-term value of the commercial relationship and creates opportunities to provide additional operating capabilities as member requirements evolve.",
+    ].join("\n\n"),
   },
   risks: {
     exhibitId: "capital.tornado",

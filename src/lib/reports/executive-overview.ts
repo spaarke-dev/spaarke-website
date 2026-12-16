@@ -29,7 +29,7 @@ import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
 import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
 import { capitalTornado } from "./exhibits/capital-tornado";
-import { memberScaleEconomicsV2 as memberScaleEconomics, memberValueWaterfall, msoMemberPayback, primarySize, revenueRecurring, scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
+import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, primarySize, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery, sizeLabel } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -131,7 +131,39 @@ export type CapitalConclusion = {
   kind: "sustainable" | "below-zero" | "reserve" | "not-sustainable" | "unavailable";
   tone: OverviewTone;
   text: string;
+  /** A second sentence under the conclusion; only when the plan reaches sustainability. */
+  note?: string;
 };
+
+/** The lead under the sensitivities' headline (owner wording, 2026-12-16); no figures. */
+export const SENSITIVITY_LEAD =
+  "Spaarke\u2019s sensitivity analysis identifies the operating assumptions that have the greatest impact on capital requirements by testing how changes in key variables affect financial outcomes. Importantly, many of these variables are within management\u2019s operational and commercial control, including member activation, contractual payment terms, transformation effectiveness and the pace of expansion. The Firm-MSO operating structure enables Spaarke to monitor performance at the individual member level, identify deviations from plan and adjust the deployment of resources and capital. Scenario Lab provides the framework for ongoing performance assessment, risk management and informed capital allocation.";
+
+/**
+ * Each sensitivity case's display title and the change it makes, in the owner's words (2026-12-16),
+ * keyed by the engine's case label. A label not listed shows as it is, with no second line.
+ */
+export const SENSITIVITY_CASE_TEXT: Record<string, [string, string]> = {
+  "Collection lag +1 month": ["Collection delay", "One additional month"],
+  "Launch expense +$100K": ["Member launch expense", "$100K additional expense"],
+  "Process efficiency gain 10 points lower": ["Transformation efficiency", "10 percentage points lower"],
+  "Launch delay +3 months": ["Member launch delay", "Three additional months"],
+  "Activation ramp +3 months": ["Member activation", "Three additional months"],
+  "Central direct budget +15%": ["Central operating budget", "15% higher"],
+  "Transformation 6 months longer": ["Transformation period", "Six additional months"],
+  "Operating savings +5 points": ["Member operating savings", "5 percentage points higher"],
+  "Price at the comparable baseline": ["Pricing", "At the comparable baseline"],
+  "Staffing and AI cost +15%": ["Staffing and AI cost", "15% higher"],
+  "Readiness delayed 6 months": ["Member readiness", "Six additional months"],
+};
+
+/** The lead under 04's headline (owner wording, 2026-12-16); no figures. */
+export const CAPITAL_LEAD =
+  "Initial capital establishes Spaarke\u2019s technology foundation, operating infrastructure and member network. As recurring operating contribution grows and member investments are recovered, the business is designed to increasingly finance its own expansion.";
+
+/** The owner's line under a sustainable capital conclusion (2026-12-16). True only when the scenario reaches sustained positive cash flow. */
+export const SUSTAINABILITY_NOTE =
+  "Spaarke is designed to reach financial sustainability through recurring operating relationships. Additional capital can accelerate member acquisition, transformation and market expansion rather than fund continuing operating losses.";
 
 /**
  * The capital sufficiency conclusion under the four KPIs (owner spec 4.4,
@@ -158,6 +190,7 @@ export function capitalConclusion(r: R): CapitalConclusion {
         needed === null || selected === null
           ? "Initial capitalization supports the modeled path to financial sustainability."
           : `The ${moneyK(selected)} of initial funding carries the plan: it needs ${moneyK(needed)}, and operating cash flow is positive from ${month} onward.`,
+      note: SUSTAINABILITY_NOTE,
     };
   }
   if (!a.sustainable)
@@ -307,20 +340,24 @@ function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | 
     g5 === null ? "The network earns no Year 5 revenue to show a margin on." : g1 !== null && g5 > g1 ? "Scaling through technology, not headcount." : "Delivery cost keeps pace with revenue; the margin does not widen.";
   const net = read(memberValueWaterfall, "netSavings", r);
   const value =
-    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to value creation." : "The member pays more than today before the value of new capabilities.";
+    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to strategic value creation." : "The member pays more than today before the value of new capabilities.";
   const a100 = read(memberScaleEconomics, "advantage100", r);
   const growth =
     a100 === null
       ? "The economics of growth are not yet in the plan."
       : a100 > 0
-        ? "The relationship becomes more valuable as member demand grows."
+        ? // Owner wording (2026-12-16) when the advantage grows with demand.
+          a100 > (read(memberScaleEconomics, "advantage0", r) ?? 0)
+          ? "Changing the economics of practice growth."
+          : "The relationship becomes more valuable as member demand grows."
         : "Growth in demand does not yet favor the MLO.";
   return { recurring, payback, operating, value, growth };
 }
 
 /** The story's capital headline when the funding carries the plan; otherwise the standing headline. */
 function storyCapital(r: R): string | null {
-  return capitalAssessment(r).status === "funded" ? "The initial funding carries the plan to self-funding." : null;
+  // Owner wording (2026-12-16), only when the selected funding carries the plan.
+  return capitalAssessment(r).status === "funded" ? "Building a business that can fund its own growth." : null;
 }
 
 /** The headlines of the investor story's new cards, each with its truthful alternatives. */
@@ -353,8 +390,8 @@ function storyHeadlines(r: R): Pick<ExhibitHeadlines, "firm" | "portfolio" | "pa
     a.gross > a.central + a.launchExpense
       ? "Firm-MSO contribution covers the parent's costs and becomes EBITDA."
       : "Firm-MSO contribution does not yet cover central SG&A and launch cost.";
-  const top = r.tornado.ranked[0];
-  const risks = top ? `A few assumptions carry the plan; ${top.label.charAt(0).toLowerCase()}${top.label.slice(1)} moves the funding need most.` : "A few assumptions carry the plan.";
+  // Owner wording (2026-12-16): the strip's headline names what it shows, whatever the ranking.
+  const risks = "Understanding the assumptions that drive capital requirements.";
   return { firm, portfolio, parent, risks };
 }
 
@@ -507,7 +544,16 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
       ? "Monthly cash flow does not turn sustainably positive within 60 months."
       : `Monthly cash flow stays positive from ${monthShort(a.sustainedMonth, "N/A")}.`;
   const gap = gapZero > 0 ? ` Keeping cash above zero needs ${approxK(gapZero)} more.` : "";
-  const capital = `${low} ${sustain}${gap}`;
+  const needed = read(summaryKpis, "capitalNeeded", r);
+  // Owner wording (2026-12-16) when cash stays above zero; the facts as they are otherwise.
+  const capital =
+    needed !== null && selected !== null && trough !== null && trough >= 0
+      ? `The modeled operating plan requires ${moneyK(needed)} in initial capital before a liquidity reserve. With ${moneyK(selected)} in selected funding, the business maintains a minimum cash balance of ${moneyK(trough)} and ${
+          a.sustainedMonth === null || a.sustainedMonth === undefined
+            ? "monthly operating cash flow does not turn sustainably positive within 60 months"
+            : `achieves sustained positive monthly operating cash flow from Month ${a.sustainedMonth}`
+        }.`
+      : `${low} ${sustain}${gap}`;
 
   // 07: staff only.
   const ebitda5 = read(summaryKpis, "ebitda5", r);

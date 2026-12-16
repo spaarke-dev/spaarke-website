@@ -222,8 +222,8 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     // 06's more capital measures are gone (UAT 2026-12-14); 04's firm mix detail prints with the descriptions.
     assert.doesNotMatch(dash, /data-more-capital|More capital measures/);
     assert.match(dash, /data-exhibit-about=""[^]*?Why this matters/);
-    // 05 defines the Value Capture Premium in the card (owner review, 2026-12-16).
-    assert.match(dash, /data-vcp-definition=""/);
+    // 05's Value Capture Premium box is gone (owner review, 2026-12-16).
+    assert.doesNotMatch(dash, /data-vcp-definition=""/);
     // The summary's in-card charts carry no data labels.
     assert.doesNotMatch(dash, /data-labels=""/);
     assert.ok(!dash.includes(">View data<") && !dash.includes(">Assumptions<"), `${mode}: no footer links in print`);

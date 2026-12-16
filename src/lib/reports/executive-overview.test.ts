@@ -10,6 +10,7 @@ import {
   capitalDistinction,
   executiveOverview,
   capitalConclusion,
+  SUSTAINABILITY_NOTE,
   exhibitDescriptions,
   exhibitHeadlines,
   headerSentence,
@@ -98,7 +99,10 @@ test("capital conclusion: supported only when the engine finds cash above zero a
     kind: "sustainable",
     tone: "good",
     text: `The ${moneyK(base.network.funding.capitalSelected!)} of initial funding carries the plan: it needs ${moneyK(base.network.funding.fundingToSustainability!)}, and operating cash flow is positive from M${a.sustainedMonth} onward.`,
+    note: SUSTAINABILITY_NOTE,
   });
+  // The owner's sustainability line (2026-12-16) only under a sustainable conclusion.
+  for (const x of [short, negative]) assert.equal(capitalConclusion(x).note, undefined);
   for (const x of [short, negative]) {
     const c = capitalConclusion(x);
     const s = capitalAssessment(x);
@@ -163,15 +167,16 @@ test("exhibit headlines are positive only when the results support them", () => 
   assert.equal(good.financial, "Growth translates into operating earnings.");
   assert.equal(good.unitEconomics, "Technology-led margin expansion.");
   assert.equal(good.leverage, "Technology-led delivery. Network-level scale.");
-  assert.equal(good.capital, "The initial funding carries the plan to self-funding.");
+  assert.equal(good.capital, "Building a business that can fund its own growth.");
   assert.equal(good.firm, "Each Firm-MSO grows more profitable every contract year.");
   assert.equal(good.parent, "Firm-MSO contribution covers the parent's costs and becomes EBITDA.");
-  assert.match(good.risks, /^A few assumptions carry the plan/);
+  // Owner wording (2026-12-16): the sensitivities strip names what it shows.
+  assert.equal(good.risks, "Understanding the assumptions that drive capital requirements.");
   assert.equal(good.investment, "What could the modeled earnings support?");
 
   const bad = exhibitHeadlines(negative);
   assert.equal(bad.parent, "Firm-MSO contribution does not yet cover central SG&A and launch cost.");
-  assert.notEqual(bad.capital, "The initial funding carries the plan to self-funding.");
+  assert.notEqual(bad.capital, "Building a business that can fund its own growth.");
   assert.equal(bad.financial, "Growth has not yet reached operating earnings.");
   assert.notEqual(bad.unitEconomics, "Technology-led margin expansion.", "a Year 1 gross loss is not called expansion");
   assert.equal(bad.capital, "Cash flow does not turn sustainably positive within five years.");
@@ -218,7 +223,9 @@ test("exhibit descriptions: one to three sentences, from the exhibits, truthful 
   assert.ok(d.commercial.startsWith(`Operating Firm-MSOs grow from ${y[0].live} at the end of Year 1 to ${y[4].live} at the end of Year 5`));
   assert.ok(d.financial.includes(moneyK(y[4].revenue)) && d.financial.includes(moneyK(y[4].ebitda)));
   assert.match(d.financial, /turns positive in Year \d\./);
-  assert.match(d.capital, new RegExp(`stays positive from M${base.network.funding.firstSustainedPositiveMonth}\\.$`));
+  // Owner wording (2026-12-16) while cash stays above zero.
+  assert.match(d.capital, /^The modeled operating plan requires \$[\d.]+[KM] in initial capital before a liquidity reserve\. With \$[\d.]+[KM] in selected funding, the business maintains a minimum cash balance of \$[\d.]+[KM] and /);
+  assert.match(d.capital, new RegExp(`achieves sustained positive monthly operating cash flow from Month ${base.network.funding.firstSustainedPositiveMonth}\\.$`));
   assert.match(exhibitDescriptions(short).capital, new RegExp(`after first falling below zero in M${short.network.funding.firstBreachMonth}`));
   assert.match(exhibitDescriptions(short).capital, /Keeping cash above zero needs \$/);
   assert.match(exhibitDescriptions(negative).unitEconomics, /Year 1 gross loss of \$/);
