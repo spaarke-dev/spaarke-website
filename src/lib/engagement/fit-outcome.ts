@@ -1,115 +1,162 @@
-import type { BandId } from "@/lib/engagement/fit-score";
+import type { FitResult } from "@/lib/engagement/fit-score";
 import type { FitAnswers } from "@/lib/market/investor-answers";
 
 /**
- * What a participant sees after the fit questions (Ralph, 2026-12-09): one of
- * three outcomes, worded as an invitation, never a score. The band from
- * `scoreFit` picks the outcome; the participant's own answers pick the lines
- * under it. Pure and free of storage, so the server builds it and the browser
- * only renders it; the score itself never leaves the server.
+ * What a participant sees after the fit questions (Ralph's brief v02,
+ * 2026-12-16): one of four results, or a neutral one when there is not yet
+ * enough to go on, worded as an invitation, never a score or a rejection.
+ * The assessment picks the result; the participant's own answers pick the
+ * alignment lines and the next steps, so every statement is one their
+ * answers support. Pure and free of storage, so the server builds it and the
+ * browser only renders it; the score itself never leaves the server.
  */
 
-export type FitTier = "promising" | "exploring" | "different";
+export type FitTier = "strong" | "promising" | "explore" | "different" | "insufficient";
+
+export type FitLink = { label: string; href: string };
 
 export type FitOutcome = {
   tier: FitTier;
   headline: string;
   intro: string;
-  /** "Where we align" or "Areas of mutual interest". */
-  alignTitle?: string;
-  align: string[];
-  /** "Areas to explore", for the middle outcome. */
-  explore: string[];
-  /** A heading and a paragraph: what we could explore together, or other ways to engage. */
-  note?: { title: string; text: string };
-  /** A suggested place to look, with its link. */
-  suggestion?: { title: string; text: string; link: { label: string; href: string } };
-  primary?: { label: string; href: string };
-  secondary?: { label: string; href: string };
+  /** "Where we align", "Suggested areas to explore" or "Other ways to engage". */
+  listTitle?: string;
+  items: string[];
+  /** One line after the list, such as what we could explore together. */
+  note?: string;
+  primary?: FitLink;
+  secondary?: FitLink;
+  /** The different-time result offers the opt-in to updates in place of a link. */
+  stayConnected?: boolean;
   footnote: string;
 };
 
-const TIER: Record<BandId, FitTier> = { aligned: "promising", potential: "exploring", timing: "exploring", not: "different" };
+const ROUTES = {
+  meet: "/investor/meet",
+  thesis: "/investor/thesis",
+  lab: "/investor/lab",
+  economics: "/investor/lab?report=capital-requirements",
+  plan: "/investor/plan",
+  home: "/investor",
+};
 
-const TECH = ["ai", "tech_services", "services_transformation", "mso"] as const;
+const uniq = (xs: string[]) => [...new Set(xs)];
 
-/** The lines that speak to alignment and to what is worth talking through, from the answers. */
-function lines(a: FitAnswers): { align: string[]; explore: string[] } {
-  const align: string[] = [];
-  const explore: string[] = [];
-  const interests = a.interests ?? [];
-  if (interests.some((o) => (TECH as readonly string[]).includes(o))) align.push("Interest in technology-enabled business models");
-  if (interests.includes("legal_market")) align.push("Interest in legal market transformation and AI");
-  if (interests.includes("exploring")) explore.push("How the opportunity fits your investment focus");
-  if (a.comfort === "comfortable") align.push("Comfort with technology-led managed operations");
-  else if (a.comfort === "questions" || a.comfort === "not_for_us") explore.push("How technology-led managed operations fit your investment approach");
-  const stageFits = a.stage === "pre_seed" || a.stage === "seed" || a.stage === "any";
-  const soon = a.timing === "month" || a.timing === "quarter";
-  if (stageFits && soon) align.push("Investment stage and near-term availability");
-  else if (stageFits) align.push("Investment stage");
-  if (!stageFits || !soon) explore.push("Investment stage and timing");
-  const involved = (a.objectives ?? []).some((o) => o !== "financial");
-  if (involved) align.push("Potential strategic and operating involvement");
-  return { align, explore };
+/** The alignment lines the answers support, strongest first. */
+function alignLines(a: FitAnswers): string[] {
+  const out: string[] = [];
+  const t = a.interests ?? [];
+  if (t.includes("ai_transformation") || t.includes("services_as_software")) out.push("Conviction in technology-led professional services");
+  if (a.model === "strong") out.push("Alignment with long-duration managed operating relationships");
+  else if (a.model === "interested") out.push("Interest in technology-enabled operating businesses");
+  if (t.includes("mso_recurring")) out.push("Interest in recurring revenue and long-duration relationships");
+  if (t.includes("business_of_law")) out.push("Shared view of the transformation of the business of law");
+  if (t.includes("enterprise_ip")) out.push("Interest in enterprise technology and reusable intellectual property");
+  if (a.growth === "capital_efficient" || a.growth === "balanced" || t.includes("capital_efficient")) out.push("Shared perspective on capital-efficient growth");
+  else if (a.growth === "milestone") out.push("Shared preference for milestone-driven capital deployment");
+  const c = a.contribution ?? [];
+  if (c.some((x) => x !== "financial_only")) out.push("Experience and relationships that could help build the business");
+  return uniq(out).slice(0, 4);
 }
 
-/** The outcome for a scored questionnaire. */
-export function fitOutcome(answers: FitAnswers, band: BandId, lab = true): FitOutcome {
-  const tier = TIER[band];
-  const { align, explore } = lines(answers);
-  const talk = { label: "Let's have a conversation", href: "/investor/meet" };
-  const more = { label: "Continue exploring", href: "/investor" };
-  if (tier === "promising") {
-    return {
-      tier,
-      headline: "A promising fit.",
-      intro: "Your responses suggest there are several areas of alignment between your investment interests and the Spaarke opportunity.",
-      alignTitle: "Where we align",
-      align: align.length ? align : ["Interest in technology-enabled business models"],
-      explore: [],
-      note: {
-        title: "What we could explore together",
-        text: "Our capital structure, the Services as Software economics and the potential for a broader strategic relationship.",
-      },
-      primary: talk,
-      secondary: more,
-      footnote: "Based on your responses. An invitation to explore, not an investment determination.",
-    };
+/** What is worth talking through, from the answers; the brief's three when nothing narrows it. */
+function exploreLines(a: FitAnswers): string[] {
+  const out: string[] = [];
+  if (a.model === "open" || a.model === "pure_play" || !a.model) out.push("Services as Software and Firm-MSO economics", "Technology-led enterprise operating leverage");
+  if (a.growth === "accelerated" || a.growth === "opportunity" || !a.growth) out.push("Capital productivity and financial sustainability");
+  if (a.interests?.includes("evaluating")) out.push("How the investment thesis fits your focus");
+  const list = uniq(out);
+  return list.length ? list.slice(0, 4) : ["Services as Software and Firm-MSO economics", "Technology-led enterprise operating leverage", "Capital productivity and financial sustainability"];
+}
+
+/**
+ * The next steps the person asked for, in order of priority: a meeting or
+ * terms to the contact page, economics to the financial analysis, the
+ * technology to the operating model, growth to the Scenario Lab. Never a
+ * claim that a meeting is booked.
+ */
+function askedLinks(a: FitAnswers, lab: boolean): FitLink[] {
+  const n = a.next ?? [];
+  const out: FitLink[] = [];
+  if (n.includes("terms") || n.includes("lead_participate")) out.push({ label: "Discuss the investment terms", href: ROUTES.meet });
+  else if (n.includes("conversation")) out.push({ label: "Meet the founding team", href: ROUTES.meet });
+  if (n.includes("financial_model")) out.push({ label: "Explore the investment economics", href: lab ? ROUTES.economics : ROUTES.plan });
+  if (n.includes("technology")) out.push({ label: "Understand the operating model", href: ROUTES.thesis });
+  if (lab && a.growth) out.push({ label: "Build your own scenario", href: ROUTES.lab });
+  return out;
+}
+
+/** The first two links: what they asked for first, then the result's own suggestions. */
+function pick(asked: FitLink[], defaults: FitLink[]): { primary?: FitLink; secondary?: FitLink } {
+  const seen = new Set<string>();
+  const all = [...asked, ...defaults].filter((l) => !seen.has(l.href) && seen.add(l.href));
+  return { primary: all[0], secondary: all[1] };
+}
+
+const FOOTNOTE = "Based on your responses. An invitation to explore, not an investment determination. Your investor workspace remains open.";
+
+/** The outcome for an assessed questionnaire. `lab` says whether the workspace has the Scenario Lab (features.ts). */
+export function fitOutcome(a: FitAnswers, result: Pick<FitResult, "band" | "timing">, lab = true): FitOutcome {
+  const asked = askedLinks(a, lab);
+  const meet = { label: "Have a conversation", href: ROUTES.meet };
+  const more = { label: "Continue exploring", href: ROUTES.home };
+  const economics = { label: "Explore the investment economics", href: lab ? ROUTES.economics : ROUTES.plan };
+  switch (result.band) {
+    case "strong":
+      return {
+        tier: "strong",
+        headline: "A strong foundation for an investment relationship.",
+        intro: "Your investment perspective appears closely aligned with Spaarke's business model, economic thesis and approach to building enterprise value.",
+        listTitle: "Where we align",
+        items: alignLines(a),
+        note: "Explore together: investment economics, capitalization strategy and a potential long-term relationship.",
+        ...pick(asked, [{ label: "Meet the founding team", href: ROUTES.meet }, { label: "Explore the investment case", href: ROUTES.thesis }]),
+        footnote: FOOTNOTE,
+      };
+    case "promising":
+      return {
+        tier: "promising",
+        headline: "A promising fit.",
+        intro: "Your responses suggest several areas of alignment between your investment interests and the Spaarke opportunity.",
+        listTitle: "Where we align",
+        items: alignLines(a),
+        note: "Explore together: Firm-MSO economics, operating leverage and the proposed investment structure.",
+        ...pick(asked, [economics, meet]),
+        footnote: FOOTNOTE,
+      };
+    case "explore":
+      return {
+        tier: "explore",
+        headline: "An opportunity worth exploring further.",
+        intro: "There are areas of shared interest, although aspects of Spaarke's operating model or investment strategy may warrant further discussion.",
+        listTitle: "Suggested areas to explore",
+        items: exploreLines(a),
+        note: "Choose the next step that best fits your evaluation.",
+        ...pick(asked, [lab ? { label: "Build your own scenario", href: ROUTES.lab } : economics, more]),
+        footnote: FOOTNOTE,
+      };
+    case "different":
+      return {
+        tier: "different",
+        headline: "Perhaps a different opportunity or time.",
+        intro: result.timing
+          ? "Our current round is an early-stage investment, so it may not match your focus on later stages today. There may still be a basis for a valuable relationship as Spaarke grows."
+          : "Our current investment opportunity may not closely match your investment focus or timing. There may still be a basis for a valuable strategic relationship.",
+        listTitle: "Other ways to engage",
+        items: ["Share market perspectives or potential commercial introductions", "Reconnect as Spaarke develops"],
+        note: "Your workspace remains available regardless of the result.",
+        stayConnected: true,
+        secondary: more,
+        footnote: FOOTNOTE,
+      };
+    default:
+      return {
+        tier: "insufficient",
+        headline: "Continue exploring the Spaarke opportunity.",
+        intro: "There is not yet enough information to assess our potential alignment. Answering the business model and growth questions helps most. Every question stays optional.",
+        items: [],
+        ...pick(asked, [{ label: "Explore the investment case", href: ROUTES.thesis }, more]),
+        footnote: "Your investor workspace remains open.",
+      };
   }
-  if (tier === "exploring") {
-    return {
-      tier,
-      headline: "Worth exploring further.",
-      intro: "There are some interesting areas of alignment, along with a few aspects of the opportunity that may warrant further discussion.",
-      alignTitle: "Areas of mutual interest",
-      align,
-      explore: explore.length ? explore : ["Investment stage and timing"],
-      // The lab suggestion only when the workspace has the lab (features.ts).
-      suggestion: lab
-        ? {
-            title: "Suggested exploration",
-            text: "The Firm-MSO Economics and Five-Year Network models illustrate how Spaarke intends to translate technology-driven productivity into enterprise value.",
-            link: { label: "Explore Scenario Lab", href: "/investor/lab" },
-          }
-        : undefined,
-      primary: talk,
-      footnote: "A conversation is always welcome.",
-    };
-  }
-  return {
-    tier,
-    headline: "Perhaps a different opportunity or time.",
-    intro:
-      "Based on your responses, our current investment round may not closely match your investment focus or timing. That doesn't mean there isn't a basis for a valuable relationship.",
-    align: [],
-    explore: [],
-    note: {
-      title: "Other ways to engage",
-      text: "We would welcome your perspectives on the market, potential strategic relationships or the opportunity to reconnect as Spaarke develops.",
-    },
-    // Staying connected starts on Let's Meet (Ralph, 2026-12-09).
-    primary: { label: "Stay connected", href: "/investor/meet" },
-    secondary: more,
-    footnote: "Your investor workspace remains open to you.",
-  };
 }

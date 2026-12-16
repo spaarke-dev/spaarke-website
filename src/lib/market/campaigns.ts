@@ -101,9 +101,11 @@ export type Member = {
   /** When they expect to decide (investor raise FR-11, step 2 of the fit card). */
   timing?: string;
   timingAt?: string;
-  /** The fit questionnaire's other answers as JSON (Engagement Method FR-23): stage, range, comfort, objectives. Private. */
+  /** The fit questionnaire's answers as JSON (Engagement Method FR-23; question set v2 since 2026-12-16). Private. */
   fitDetail?: string;
   fitDetailAt?: string;
+  /** When they asked, from the fit result, to stay connected: a real opt-in to updates (fit brief v02). */
+  stayConnectedAt?: string;
   /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
   sharedInbox?: SharedSetting;
   /** The engagement this member belongs to, in a program campaign (Engagement Method C1). */
@@ -230,6 +232,7 @@ function memberFromEntity(e: MemberEntity): Member {
     timingAt: e.timingAt || undefined,
     fitDetail: e.fitDetail || undefined,
     fitDetailAt: e.fitDetailAt || undefined,
+    stayConnectedAt: e.stayConnectedAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     engagementId: e.engagementId && ENGAGEMENT_ID_RE.test(e.engagementId) ? e.engagementId : undefined,
     connectorKeyHash: e.connectorKeyHash && /^[0-9a-f]{64}$/.test(e.connectorKeyHash) ? e.connectorKeyHash : undefined,
@@ -434,7 +437,7 @@ export async function setNotNow(
 export async function saveMemberAnswers(
   slug: string,
   contactId: string,
-  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt">>,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt" | "stayConnectedAt">>,
   now = new Date(),
 ): Promise<void> {
   const table = await getTable("members");

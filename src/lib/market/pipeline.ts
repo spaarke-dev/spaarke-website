@@ -4,7 +4,7 @@ import { isFitAnswer, isTimingAnswer, type FitAnswer, type TimingAnswer } from "
 import { isMarkable, stageProgress, type Stage, type StageAudience, type StageTrigger } from "@/lib/market/stages";
 import { isSharedInbox } from "@/lib/market/shared-inbox";
 import { fitAnswersOf, type FitAnswers } from "@/lib/market/investor-answers";
-import { getFitRules, scoreFit, type BandId } from "@/lib/engagement/fit-score";
+import { scoreFit, type BandId, type MatrixId } from "@/lib/engagement/fit-score";
 
 /**
  * The raise pipeline on a campaign's admin page (investor raise FR-24): how
@@ -49,7 +49,7 @@ export type MemberPipeline = {
   /** The member's own questionnaire answers (Engagement Method FR-23), for Ralph only. */
   answers?: FitAnswers;
   /** The fit score of complete answers (FR-24): a guide shown to Ralph, never read for access. */
-  fitScore?: { score: number; band: BandId; name: string };
+  fitScore?: { score: number; band: BandId; name: string; coverage: number; matrix: MatrixId | null };
 };
 
 export type Pipeline = {
@@ -160,16 +160,15 @@ export async function campaignPipeline(
   const progress = new Map<string, ReturnType<typeof stageProgress>>();
   const byContact = new Map<string, MemberPipeline>();
   const all = await mapLimited(rows, async (m) => [m, await listContactActivities(m.contactId, 2000)] as const);
-  const { rules } = await getFitRules(campaign.slug);
   for (const [m, activities] of all) {
     const p = stageProgress(campaign, m, activities, stages);
     progress.set(m.contactId, p);
     const answers = fitAnswersOf(m);
-    const scored = scoreFit(answers, rules);
+    const scored = scoreFit(answers);
     byContact.set(m.contactId, {
       ...memberPipeline(m, p, m.contactEmail ? isSharedInbox(m, m.contactEmail) : m.sharedInbox === "yes"),
       answers,
-      fitScore: scored ? { score: scored.score, band: scored.band, name: scored.name } : undefined,
+      fitScore: scored ? { score: scored.score, band: scored.band, name: scored.name, coverage: scored.coverage, matrix: scored.matrix } : undefined,
     });
   }
   return { ...pipelineCounts(stages, byContact, progress), byContact };

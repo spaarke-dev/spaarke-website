@@ -93,7 +93,11 @@ test("hidden Fit leaves the nav and the process links; the lab leaves with its s
 });
 
 test("the Fit outcome suggests the Scenario Lab only when the workspace has it", () => {
-  const answers = {} as Parameters<typeof fitOutcome>[0];
-  assert.ok(fitOutcome(answers, "potential").suggestion);
-  assert.equal(fitOutcome(answers, "potential", false).suggestion, undefined);
+  const answers = { model: "open", growth: "accelerated" } as Parameters<typeof fitOutcome>[0];
+  const hrefs = (lab: boolean) => {
+    const o = fitOutcome(answers, { band: "explore", timing: false }, lab);
+    return [o.primary?.href, o.secondary?.href];
+  };
+  assert.ok(hrefs(true).includes("/investor/lab"));
+  assert.ok(!hrefs(false).some((h) => h?.startsWith("/investor/lab")));
 });

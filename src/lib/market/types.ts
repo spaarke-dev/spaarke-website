@@ -66,6 +66,7 @@ export const ACTIVITY_TYPES = [
   "investor.timing",
   "investor.more_info",
   "investor.not_now",
+  "investor.stay_connected",
   "investor.resumed",
   "investor.shared",
   "investor.invited_by",

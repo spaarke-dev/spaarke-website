@@ -3,10 +3,12 @@ import { getMember, saveMemberAnswers, setNotNow } from "@/lib/market/campaigns"
 import {
   COMMENTS_MAX,
   FIT_OPTIONS,
+  MULTI_QUESTIONS,
   isFitQuestion,
   fitAnswersOf,
-  OBJECTIVE_ITEMS,
-  cleanInterests,
+  fitDetailJson,
+  cleanMulti,
+  parseFitDetail,
   thesisFromInterests,
   type FitAnswers,
   type FitDetail,
@@ -156,12 +158,9 @@ export function parseFitSave(body: unknown): FitSave {
   if ("comments" in b && !("question" in b)) return { comments: cleanText(b.comments, COMMENTS_MAX, "the comments") };
   if (!isFitQuestion(b.question)) throw new ActionError("Unknown question");
   const options = FIT_OPTIONS[b.question];
-  if (b.question === "objectives" || b.question === "interests") {
+  if (MULTI_QUESTIONS.includes(b.question)) {
     if (!Array.isArray(b.value) || b.value.some((v) => typeof v !== "string" || !options.includes(v))) throw new ActionError("Pick from the options");
-    const value = b.value as string[];
-    return b.question === "interests"
-      ? { question: "interests", value: cleanInterests(value) }
-      : { question: "objectives", value: OBJECTIVE_ITEMS.filter((o) => value.includes(o)) };
+    return { question: b.question, value: cleanMulti(b.question, b.value as string[]) };
   }
   if (typeof b.value !== "string" || !options.includes(b.value)) throw new ActionError("Pick one of the answers");
   return { question: b.question, value: b.value };
@@ -170,11 +169,11 @@ export function parseFitSave(body: unknown): FitSave {
 /**
  * Save one answer as it is given (Engagement Method FR-23), so a partial
  * questionnaire is kept and the person can return on any device. The
- * interests stay on the member row and set the fit answer the pipeline and
- * stages read (any aspect yes, still exploring possibly, not a focus no);
- * timing writes the timing entry; comments go with the fit answer as its
- * note. The detail is never logged. Returns the answers after the save and
- * whether the derived fit answer changed.
+ * answers stay on the member row, marked with the question set's version;
+ * the thesis also sets the fit answer the pipeline and stages read (any
+ * substantive interest yes, still evaluating possibly, outside focus no).
+ * Comments go with the fit answer as its note. The detail is never logged.
+ * Returns the answers after the save and whether the derived fit answer changed.
  */
 export async function saveFitAnswer(
   access: InvestorAccess,
@@ -187,19 +186,13 @@ export async function saveFitAnswer(
   if ("comments" in save) {
     if (before.thesis) await answerFit(access, { answer: before.thesis, note: save.comments }, now);
     else if ((m.fitNote ?? "") !== save.comments) await saveMemberAnswers(access.campaign.slug, m.contactId, { fitNote: save.comments || undefined }, now);
-  } else if (save.question === "timing") {
-    await answerTiming(access, save.value as TimingAnswer, now);
   } else {
     const detail: FitDetail = {
-      interests: before.interests,
-      stage: before.stage,
-      range: before.range,
-      comfort: before.comfort,
-      objectives: before.objectives,
+      ...parseFitDetail(m.fitDetail),
       [save.question]: Array.isArray(save.value) && save.value.length === 0 ? undefined : save.value,
     };
-    const json = JSON.stringify(detail);
-    if (json !== (m.fitDetail ?? "{}")) {
+    const json = fitDetailJson(detail);
+    if (json !== (m.fitDetail ?? "")) {
       await saveMemberAnswers(access.campaign.slug, m.contactId, { fitDetail: json, fitDetailAt: now.toISOString() }, now);
     }
     if (save.question === "interests") {
@@ -209,6 +202,25 @@ export async function saveFitAnswer(
   }
   const after = (await getMember(access.campaign.slug, access.member.contactId)) ?? m;
   return { answers: fitAnswersOf(after), thesisChanged };
+}
+
+/**
+ * Stay connected (fit brief v02): the person asks, from the fit result, to
+ * hear as Spaarke develops. A real opt-in, kept on the member row and logged
+ * once; it sends nothing by itself. Returns whether it was new.
+ */
+export async function stayConnected(access: InvestorAccess, now = new Date()): Promise<boolean> {
+  const m = (await getMember(access.campaign.slug, access.member.contactId)) ?? access.member;
+  if (m.stayConnectedAt) return false;
+  await saveMemberAnswers(access.campaign.slug, m.contactId, { stayConnectedAt: now.toISOString() }, now);
+  await recordActivitySafe({
+    ...base(access),
+    type: "investor.stay_connected",
+    sourceId: `stay:${access.campaign.slug}:${m.contactId}`,
+    occurredAt: now,
+    summary: "Asked to stay connected",
+  });
+  return true;
 }
 
 /**

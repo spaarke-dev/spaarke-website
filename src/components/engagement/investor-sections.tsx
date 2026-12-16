@@ -609,8 +609,16 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
 export function FitSection({ view, informational = false, lab = true }: { view: InvestorView; informational?: boolean; lab?: boolean }) {
   // The outcome in words only: the score stays on the server, for Spaarke's tracking (Ralph, 2026-12-09).
   // Its Scenario Lab suggestion only while the lab is in this workspace (features.ts).
-  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult.band, lab) : null;
-  return <FitQuestions initial={view.answers} initialOutcome={outcome} texts={fitTexts(view.material.fit_questions.text)} informational={informational} />;
+  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult, lab) : null;
+  return (
+    <FitQuestions
+      initial={view.answers}
+      initialOutcome={outcome}
+      texts={fitTexts(view.material.fit_questions.text)}
+      informational={informational}
+      stayConnected={view.stayConnected}
+    />
+  );
 }
 
 /** Asking Ralph for what would help decide (investor raise FR-12). */

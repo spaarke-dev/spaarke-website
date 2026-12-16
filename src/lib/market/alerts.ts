@@ -25,7 +25,7 @@ import { trackEvent } from "@/lib/logger";
  * cannot be written sends anyway: a second email is better than a lost one.
  */
 
-export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "access_request", "joined", "sharing"] as const;
+export const ALERT_EVENTS = ["call_booked", "fit", "more_info", "share", "not_now", "stay_connected", "access_request", "joined", "sharing"] as const;
 export type AlertEvent = (typeof ALERT_EVENTS)[number];
 
 export type AlertInput = {
@@ -72,6 +72,8 @@ export function alertSubject(input: Pick<AlertInput, "event" | "fit">, who: stri
       return `Investor: ${who} shared the page`;
     case "not_now":
       return `Investor: ${who} said not right now`;
+    case "stay_connected":
+      return `Investor: ${who} asked to stay connected`;
     case "access_request":
       return `Investor: an access request to approve (${who})`;
     case "joined":

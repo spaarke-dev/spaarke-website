@@ -9,10 +9,10 @@ const OPTION = "flex min-h-12 cursor-pointer items-center gap-3 rounded-xl borde
 const optionTone = (on: boolean) => (on ? "border-[#4060DC] bg-[#4060DC]/[0.06]" : "border-line hover:border-black/30");
 
 /**
- * "What would help you decide?" (investor raise FR-12): the items chosen and
- * an optional note go to Ralph as a "more information" request, and he
- * replies by email. The third step of the old fit card, now beside the
- * questionnaire.
+ * "Have a question?" (investor raise FR-12): the items chosen and an
+ * optional note go to Ralph as a "more information" request, and he replies
+ * by email. Beside the Investment Fit questions, folded until opened
+ * (Ralph, 2026-12-16).
  */
 export function MoreInfoCard({ sentBefore }: { sentBefore: number }) {
   const router = useRouter();
@@ -22,6 +22,7 @@ export function MoreInfoCard({ sentBefore }: { sentBefore: number }) {
   const [justSent, setJustSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [open, setOpen] = useState(false);
 
   async function send() {
     if (wants.length === 0 && !ask.trim()) {
@@ -43,9 +44,22 @@ export function MoreInfoCard({ sentBefore }: { sentBefore: number }) {
   return (
     <section id="more" aria-labelledby="more-h" className="border-line mt-6 scroll-mt-6 rounded-2xl border bg-white p-6 sm:p-8">
       <h2 id="more-h" className="font-display text-xl font-medium tracking-tight">
-        What would help you decide?
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls="more-body"
+          onClick={() => setOpen((o) => !o)}
+          className="flex w-full items-center justify-between gap-4 text-left"
+        >
+          Have a question?
+          <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8">
+            <path d="M5 7.5l5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </h2>
-      <p className="text-fg-mid mt-1 text-[15px]">Choose any. Ralph replies by email.</p>
+      <p className="text-fg-mid mt-1 text-[16px]">What would help you better understand the Spaarke investment opportunity?</p>
+      <div id="more-body" hidden={!open}>
+      <p className="text-fg-mid mt-4 text-[15px]">Choose any. Ralph replies by email.</p>
       <fieldset className="mt-4">
         <legend className="sr-only">What would help</legend>
         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -94,6 +108,7 @@ export function MoreInfoCard({ sentBefore }: { sentBefore: number }) {
           {error}
         </p>
       )}
+      </div>
     </section>
   );
 }
