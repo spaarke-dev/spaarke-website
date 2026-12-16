@@ -92,7 +92,7 @@ const API = "/api/engagement/scenarios";
 /** The view title, as investor-sections' H1 (not imported: that module is server-only). */
 const H1 = "font-display text-[32px] leading-tight font-medium tracking-[-0.02em] sm:text-[40px]";
 const SAVE_DELAY_MS = 800;
-/** The end of the shell, just above the evidence models: where "open the model" scrolls. */
+/** The end of the shell, just above the model views of the earlier edition (the v5 lab shows none). */
 const MODELS_ID = "lab-report-models";
 /** The growth inputs Segment and Method set (Ralph's UAT, 2026-12-13). */
 const GROWTH_KEYS = [
@@ -514,10 +514,6 @@ export function InvestorLabWorkspace({
           : []),
       ]
     : undefined;
-  const openEvidence = (id: string) => {
-    pickView(id);
-    requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
-  };
   // Reset (the Presets menu's icon): back to what the segment, method and business scenario set.
   const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
   // What the selections set: the presets' values with the segment's launch plan. Reset returns here, and the\n  // Assumptions view compares against it, so a segment's own launches never read as the investor's changes.
@@ -633,8 +629,10 @@ export function InvestorLabWorkspace({
               }
             : undefined
         }
-        // The report's evidence: its models, with the requested one expanded.
-        views={report.evidence as InvestorViewId[]}
+        // Owner decision (2026-12-16): the reports cover the models, so the v5 lab shows no model views below the report.
+        // report.evidence still routes legacy ?view=<model> links to the report that owned the model. The earlier
+        // edition, which has no report screen, keeps its models.
+        views={edition === "v5" ? [] : (report.evidence as InvestorViewId[])}
         view={activeModel ?? undefined}
         onViewChange={pickView}
         beforeViews={
@@ -670,7 +668,6 @@ export function InvestorLabWorkspace({
                   versionLine={versionLabel ?? "investor-v5"}
                   onReport={pickReport}
                   reports={reports}
-                  onEvidence={openEvidence}
                   baseline={selectionBaseline as unknown as InvestorV5Inputs}
                   tab={drill.tab}
                   exhibit={drill.exhibit}

@@ -231,8 +231,8 @@ for (const id of REPORTS) {
     // Every chart has its table; inputs are labeled.
     assert.equal((html.match(/<svg[^>]*role="img"/g) ?? []).length <= (html.match(/<table/g) ?? []).length, true);
     for (const m of html.matchAll(/<input id="([^"]+)"/g)) assert.ok(html.includes(`for="${m[1]}"`), `input ${m[1]} labeled`);
-    // Evidence models as collapsed expanders.
-    for (const ev of report.evidence) assert.ok(html.includes(`data-evidence="${report.evidence.join(" ")}"`), ev);
+    // Owner decision (2026-12-16): no Evidence section; the reports cover the models.
+    assert.ok(!html.includes("data-evidence=") && !html.includes("with its assumptions") && !/>Evidence: /.test(html), "no Evidence section");
     assert.doesNotMatch(html, /<details open/);
     assert.doesNotMatch(html, /—/);
   });
