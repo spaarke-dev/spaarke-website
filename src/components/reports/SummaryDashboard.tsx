@@ -19,8 +19,9 @@ import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
 import {
   memberScaleEconomicsV2 as memberScaleEconomics,
   memberValueWaterfall,
-  msoMemberPayback,
+  msoMemberPaybackV2 as msoMemberPayback,
   NOT_IN_PLAN,
+  PAYBACK_LEAD,
   PAYBACK_MONTHS,
   primarySize,
   recurringLead,
@@ -477,10 +478,23 @@ function Payback({ result, level, nav, headline, description }: { result: R; lev
   const markers: ChartMarker[] = payback !== null && payback <= PAYBACK_MONTHS ? [{ index: payback - 1, label: `${sizeLabel(main)} recovers M${payback}`, tone: "good" }] : [];
   return (
     <Card exhibitId={msoMemberPayback.exhibitId} eyebrow="02 / Unit economics" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[msoMemberPayback.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-payback-lead="">
+        {PAYBACK_LEAD}
+      </p>
       <Figures columns="grid-cols-3">
-        <Figure id="payback" label="Cash recovery" value={payback === null ? "Not within 60 months" : `Month ${payback}`} tone={payback === null ? "negative" : "positive"} note={`${sizeLabel(main)} Firm-MSO, after signing`} />
-        <Figure id="peakExposure" label="Peak cash exposure" value={textOf(msoMemberPayback, "peakExposure", result)} />
-        <Figure id="annualFee" label="Annual contracted fee" value={textOf(msoMemberPayback, "annualFee", result)} />
+        <Figure id="payback" label="Investment recovery" value={textOf(msoMemberPayback, "payback", result)} tone={payback === null ? "negative" : "positive"} note={payback === null ? `${sizeLabel(main)} Firm-MSO` : "From signing"} />
+        <Figure
+          id="peakExposure"
+          label="Peak cash exposure"
+          value={textOf(msoMemberPayback, "peakExposure", result)}
+          note={valueOf(msoMemberPayback, "tmi", result) === null ? undefined : `${textOf(msoMemberPayback, "tmi", result)} total investment`}
+        />
+        <Figure
+          id="annualFee"
+          label="Annual contracted revenue"
+          value={textOf(msoMemberPayback, "annualFee", result)}
+          note={valueOf(msoMemberPayback, "crrToTmi", result) === null ? undefined : textOf(msoMemberPayback, "crrToTmi", result)}
+        />
       </Figures>
       <Chart
         print={nav.print}

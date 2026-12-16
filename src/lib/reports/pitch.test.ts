@@ -19,6 +19,7 @@ import {
   memberScaleEconomicsV2,
   memberValueWaterfall,
   msoMemberPayback,
+  msoMemberPaybackV2,
   NOT_IN_PLAN,
   PAYBACK_MONTHS,
   PITCH_EXHIBITS,
@@ -70,7 +71,8 @@ test("registered (06 at version 2), approved, listed in their reports, with real
     assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
     // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
     // revenue.recurring version 2 (2026-12-16): the CRR growth rate and the owner's wording.
-    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 ? 2 : 1);
+    // mso.member-payback version 2 (2026-12-16): recovery in months and CRR / TMI.
+    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -260,4 +262,26 @@ test("01 version 2: the lead sentence, the CRR growth rate and the activated sha
   const noY1 = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 0, crr: 0 }, ...plain.metrics.years.slice(1)] } } as R;
   assert.equal(read(revenueRecurringV2, "crrCagr", noY1), null);
   assert.doesNotMatch(recurringLead(noY1), /compound annual growth/);
+});
+
+test("02 version 2: recovery in months, CRR over TMI and the owner's wording, all from the scenario", () => {
+  assert.equal(exhibitById("mso.member-payback"), msoMemberPaybackV2);
+  assert.equal(exhibitById("mso.member-payback", 1), msoMemberPayback);
+  for (const [, r] of RESULTS) {
+    const e = r.metrics.bySize[primarySize(r)]!;
+    const ratio = read(msoMemberPaybackV2, "crrToTmi", r);
+    if (e.tmi > 0) assert.ok(Math.abs(ratio! - e.contractedFee / e.tmi) < 1e-9);
+    else assert.equal(ratio, null);
+    const m = metric(msoMemberPaybackV2, "payback");
+    if (e.paybackAge !== null) assert.equal(m.format(e.paybackAge), `${e.paybackAge} ${e.paybackAge === 1 ? "month" : "months"}`);
+    const c = msoMemberPaybackV2.conclusion(r);
+    assert.match(c, /^A (small|medium|large) Firm-MSO generates \$[\d.]+M in annual contracted recurring revenue against a total member investment of \$\d+(\.\d)?[KM]\. Peak cash exposure is \$\d+(\.\d)?[KM], /);
+    assert.ok(c.endsWith(", before Spaarke central operating costs."), c);
+    if (e.paybackAge !== null && e.paybackAge < 10) assert.match(c, /with capital recovered within (one month|[a-z]+ months) of signing/);
+  }
+  assert.equal(metric(msoMemberPaybackV2, "crrToTmi").format(22.2222), "22.2× CRR / TMI");
+  // Not recovered within the horizon: said plainly.
+  const s = primarySize(plain);
+  const late = { ...plain, metrics: { ...plain.metrics, bySize: { ...plain.metrics.bySize, [s]: { ...plain.metrics.bySize[s]!, paybackAge: null } } } } as R;
+  assert.match(msoMemberPaybackV2.conclusion(late), /its cumulative cash does not recover within 60 months/);
 });

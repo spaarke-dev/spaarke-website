@@ -258,6 +258,47 @@ export const msoMemberPayback: ExhibitDef<R> = {
   status: "approved",
 };
 
+/** The annual contracted fee over the total member investment, main firm size (derived). */
+const crrToTmi: MetricDef<R> = {
+  metricId: "crrToTmi",
+  label: "Annual contracted fee over total member investment, main firm size (derived)",
+  unit: "multiple",
+  period: "point",
+  read: (r) => {
+    const e = primaryEcon(r);
+    return e && e.tmi > 0 ? e.contractedFee / e.tmi : null;
+  },
+  format: (x) => `${x.toFixed(1)}\u00d7 CRR / TMI`,
+  empty: "Not defined",
+};
+/** Recovery in months, as the owner writes it on the card ("6 months"). */
+const paybackMonthsV2: MetricDef<R> = { ...paybackPrimary, format: (n) => `${num(n)} ${n === 1 ? "month" : "months"}` };
+
+/** "In this scenario" for 02, version 2 (owner wording, 2026-12-16). */
+function paybackConclusionV2(r: R): string {
+  const s = primarySize(r);
+  const e = primaryEcon(r);
+  if (!e) return "No Firm-MSO of this size is in the scenario.";
+  const recover =
+    e.paybackAge === null
+      ? "and its cumulative cash does not recover within 60 months"
+      : `with capital recovered within ${countWord(e.paybackAge)} ${e.paybackAge === 1 ? "month" : "months"} of signing`;
+  return `A ${SIZE_LABEL[s].toLowerCase()} Firm-MSO generates ${millions(e.contractedFee)} in annual contracted recurring revenue against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
+}
+
+/** The lead under 02's headline (owner wording, 2026-12-16); no figures. */
+export const PAYBACK_LEAD =
+  "Each new Firm-MSO requires an initial investment to establish and transform its operations into a technology-led operating model. Rapid capital recovery and long-term recurring revenue create the potential for a highly capital-efficient approach to expanding the member network.";
+
+/** Version 2 (owner review, 2026-12-16): recovery in months, the fee over the investment, and the owner's wording. */
+export const msoMemberPaybackV2: ExhibitDef<R> = {
+  ...msoMemberPayback,
+  version: 2,
+  conclusion: paybackConclusionV2,
+  metrics: [paybackMonthsV2, peakPrimary, tmiPrimary, feePrimary, crrToTmi],
+  methodology: `${msoMemberPayback.methodology} CRR / TMI is the annual contracted fee over the total member investment, for the same size.`,
+};
+
 // --------------------------------------- 03 revenue against delivery cost
 
 const annual = (r: R) => r.network.annual;
@@ -532,4 +573,4 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;

@@ -7,7 +7,7 @@ import type { ReportTarget } from "@/lib/reports/types";
 import { assessFunding } from "@/lib/reports/funding-assessment";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { SUMMARY_SOURCES, summaryCapital, summaryKpis, summaryTrajectory } from "@/lib/reports/exhibits/summary-dashboard";
-import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPayback, NOT_IN_PLAN, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, NOT_IN_PLAN, PAYBACK_LEAD, recurringLead, revenueRecurringV2 as revenueRecurring, scaleRevenueDelivery } from "@/lib/reports/exhibits/pitch";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
@@ -481,6 +481,10 @@ test("01 and 03 legends name their series", () => {
   for (const l of ["CRR, contracted", "ARR, activated"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
   for (const l of ["Recognized revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
   // 01 states the first year in a sentence.
+  // 02: the owner's lead and card labels (2026-12-16).
+  const pb = block(html, "mso.member-payback");
+  assert.ok(pb.includes(esc(PAYBACK_LEAD)));
+  for (const t of ["Investment recovery", "From signing", "total investment", "Annual contracted revenue", "CRR / TMI"]) assert.ok(pb.includes(t), t);
   // 01 leads with the owner's sentence, figures from the scenario (2026-12-16), and the CRR growth rate under the CRR figure.
   assert.ok(block(html, "revenue.recurring").includes(`data-first-year="">${esc(recurringLead(r))}<`));
   assert.match(recurringLead(r), /^In Year 1, we sign [a-z]+ new Firm-MSO members? and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\. Contracted recurring revenue grows at a compound annual growth rate of \d+%, reaching \$[\d.]+M by Year 5, with \d+ signed and \d+ operating Firm-MSOs\.$/);

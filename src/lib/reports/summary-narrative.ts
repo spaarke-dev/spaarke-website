@@ -51,7 +51,12 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   unitEconomics: {
     exhibitId: "mso.member-payback",
-    text: "Capability-based pricing allows Spaarke to capture the economic value of improving service delivery rather than simply monetizing human effort. As technology replaces or augments manual processes, Spaarke can retain realized delivery efficiencies while members benefit from enhanced capabilities and operating capacity. Managed Capability Assurance is designed to protect service quality, capacity and access to human support as delivery evolves.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Unlike conventional customer acquisition, each new Firm-MSO establishes a long-term operating relationship with substantial contracted recurring revenue. The initial member investment establishes the foundation for years of recurring economic contribution.",
+      "As technology, AI and legal engineering improve delivery economics, Spaarke can realize increasing margins while members benefit from enhanced capabilities and operating efficiency.",
+      "Short investment recovery periods allow Spaarke to redeploy capital into establishing additional Firm-MSOs, creating the potential for increasingly self-funded growth and reduced dependence on external capital.",
+    ].join("\n\n"),
   },
   leverage: {
     exhibitId: "finance.contribution-bridge",
