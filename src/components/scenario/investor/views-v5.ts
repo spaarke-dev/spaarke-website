@@ -80,6 +80,7 @@ const memberFields = [
   f("realizedMarginGain", "Realized margin gain a year (0 not entered)", 0, 10000, 25, "$K"),
   f("variableShareBaseline", "Variable share of today's spend", 0, 100, 1, "%"),
   f("variableShareMlo", "Variable share of the MLO fee", 0, 100, 1, "%"),
+  f("demandGrowth", "Growth in operating demand", 0, 200, 5, "%"),
 ];
 const budgetFields = [
   f("direct1", "Year 1 direct budget", 500, 5000, 25, "$K"),

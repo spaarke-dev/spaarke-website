@@ -66,7 +66,11 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // 05.16 (2026-12-16): advance billing continues past month 60 for firms
   // still under contract, so the last advance invoice is not lost at the
   // horizon. No new inputs; same-month and arrears billing are unchanged.
-  "investor-v5": "05.16",
+  // 05.17 (2026-12-16, Builder Step 2): growth in operating demand
+  // (demandGrowth, member side only) and levers.growth, the conventional and
+  // MLO spend and the gap at that growth and on a 0 to 100% curve. 0
+  // reproduces 05.16; Spaarke's revenue, cost, network and capital never move.
+  "investor-v5": "05.17",
   "mlo-v3": "03.00",
 };
 

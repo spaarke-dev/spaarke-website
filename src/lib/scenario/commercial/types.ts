@@ -479,6 +479,19 @@ export const V5_0514_DEFAULTS: Readonly<Record<V50514Key, number>> = { centralRe
 export const V5_0515_KEYS = ["salesCycle", "onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 export type V50515Key = (typeof V5_0515_KEYS)[number];
 export const V5_0515_DEFAULTS: Readonly<Record<V50515Key, number>> = { salesCycle: 0, onboardingCapacity1: 0, onboardingCapacity2: 0, onboardingCapacity3: 0, onboardingCapacity4: 0, onboardingCapacity5: 0 };
+/**
+ * Keys new in engine release 05.17 (owner-approved, 2026-12-16, Builder
+ * Step 2 member value): `demandGrowth`, the cumulative growth in the
+ * member's operating demand over the analysis period, in percent (g). A
+ * profile input read only by the member-side growth view (levers.growth):
+ * conventional spend = B x (1 + v x g), MLO fee = F x (1 + m x g), with v and
+ * m the variable shares. It never moves Spaarke's revenue, delivery cost,
+ * network or capital. 0, the default, reproduces 05.16.
+ */
+export const V5_0517_KEYS = ["demandGrowth"] as const;
+export type V50517Key = (typeof V5_0517_KEYS)[number];
+export const V5_0517_DEFAULTS: Readonly<Record<V50517Key, number>> = { demandGrowth: 0 };
+
 export const ONBOARDING_CAPACITY_KEYS = ["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
@@ -500,6 +513,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0513_KEYS,
   ...V5_0514_KEYS,
   ...V5_0515_KEYS,
+  ...V5_0517_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -1022,6 +1036,32 @@ export type LeverPointV5 = {
   marginCapability: number | null;
 };
 
+/** Release 05.17: the member's spend and the MLO fee at one level of demand growth (illustrative, linear). */
+export type GrowthPointV5 = {
+  /** Cumulative growth in operating demand, percent. */
+  growth: number;
+  /** Conventional: today's spend grown by its variable share, B x (1 + v x g). */
+  conventional: number;
+  /** MLO: the Year 1 fee grown by its variable share, F x (1 + m x g). */
+  mlo: number;
+  /** Annual gap, conventional less MLO; negative when the MLO costs more. */
+  gap: number;
+};
+
+/** Release 05.17: growth in operating demand, member side only (Builder Step 2). */
+export type GrowthV5 = {
+  /** g, v and m, percent. */
+  demandGrowth: number;
+  variableShareBaseline: number;
+  variableShareMlo: number;
+  /** B and F: today's spend and the Year 1 MLO fee at full scope, as in `inception`. */
+  baseline: number;
+  fee: number;
+  /** At g, and at 0, 25, 50, 75 and 100% growth. */
+  atGrowth: GrowthPointV5;
+  curve: GrowthPointV5[];
+};
+
 /** Release 05.08: the three levers for one firm (or the mix-weighted firm), at full scope. */
 export type LeversV5 = {
   /** Today's comparable spend, Year 1. */
@@ -1040,6 +1080,8 @@ export type LeversV5 = {
   inception: LeverPointV5;
   afterTransformation: LeverPointV5;
   year5: LeverPointV5;
+  /** Release 05.17: growth in operating demand, member side only. */
+  growth: GrowthV5;
 };
 
 /** The one repeatable process (the v4 workflow helper's result). */

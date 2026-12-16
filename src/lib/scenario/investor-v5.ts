@@ -55,6 +55,8 @@ import {
   V5_0514_KEYS,
   V5_0515_DEFAULTS,
   V5_0515_KEYS,
+  V5_0517_DEFAULTS,
+  V5_0517_KEYS,
   ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
@@ -66,6 +68,8 @@ import {
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
   type FeeBridge,
+  type GrowthPointV5,
+  type GrowthV5,
   type LeverPointV5,
   type LeversV5,
   type FirmSize,
@@ -124,6 +128,8 @@ export {
   V5_0514_KEYS,
   V5_0515_DEFAULTS,
   V5_0515_KEYS,
+  V5_0517_DEFAULTS,
+  V5_0517_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -369,6 +375,7 @@ function validateNumbers(a: InvestorV5Inputs): void {
     if (a.transformationMonths > HORIZON) throw new Error("The transformation period must be 0 to 60 months");
     if (a.transformationLead > HORIZON) throw new Error("The transformation lead must be 0 to 60 months");
   if (a.salesCycle > HORIZON) throw new Error("The sales cycle must be 0 to 60 months");
+  if (a.demandGrowth > 1000) throw new Error("Growth in operating demand must be 0 to 1,000%");
   }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
@@ -1627,6 +1634,31 @@ function leverAt(terms: CommercialTerms, months: number[], scale: number): Lever
   });
 }
 
+/** Release 05.17: the curve's growth levels, percent. */
+export const GROWTH_CURVE = [0, 25, 50, 75, 100] as const;
+
+/** One growth point: conventional = B x (1 + v x g), MLO = F x (1 + m x g), at full precision. */
+export function growthPoint(baseline: number, fee: number, variableShareBaseline: number, variableShareMlo: number, growth: number): GrowthPointV5 {
+  const g = growth / 100;
+  const conventional = baseline * (1 + (variableShareBaseline / 100) * g);
+  const mlo = fee * (1 + (variableShareMlo / 100) * g);
+  return { growth, conventional, mlo, gap: conventional - mlo };
+}
+
+/** Release 05.17: growth in operating demand for one firm, from B and the Year 1 fee F. Member side only. */
+function growthView(a: InvestorV5Inputs, baseline: number, fee: number): GrowthV5 {
+  const at = (g: number) => growthPoint(baseline, fee, a.variableShareBaseline, a.variableShareMlo, g);
+  return {
+    demandGrowth: a.demandGrowth,
+    variableShareBaseline: a.variableShareBaseline,
+    variableShareMlo: a.variableShareMlo,
+    baseline,
+    fee,
+    atGrowth: at(a.demandGrowth),
+    curve: GROWTH_CURVE.map(at),
+  };
+}
+
 /**
  * The three levers for one firm, at full scope (release 05.08): the fee split
  * against today's spend, and the Firm-MSO's fee, cost and gross margin at
@@ -1642,6 +1674,7 @@ export function levers(input: InvestorV5Inputs): LeversV5 | null {
   const operatingSavings = (b * a.operatingSavings) / 100;
   const capabilityPremium = (b * a.capabilityPremium) / 100;
   const T = a.transformationMonths;
+  const inception = leverAt(terms, [0], 12);
   return {
     baseline: b,
     operatingSavings,
@@ -1651,10 +1684,12 @@ export function levers(input: InvestorV5Inputs): LeversV5 | null {
     netChange: bridge.total - b,
     netChangePercent: pct(bridge.total - b, b),
     transformationMonths: T,
-    inception: leverAt(terms, [0], 12),
+    inception,
     // Release 05.13: the transformation completes T months after it starts, transformationLead months before go-live.
     afterTransformation: leverAt(terms, [Math.min(Math.max(0, T - a.transformationLead), HORIZON - 1)], 12),
     year5: leverAt(terms, Array.from({ length: 12 }, (_, i) => 48 + i), 1),
+    // Release 05.17: B and F are the Year 1 values `inception` uses.
+    growth: growthView(a, b, inception.fee),
   };
 }
 
@@ -1670,6 +1705,12 @@ function weightedLevers(w: LeversV5 | null): LeversV5 | null {
     inception: again(w.inception),
     afterTransformation: again(w.afterTransformation),
     year5: again(w.year5),
+    // Release 05.17: each point is linear in B and F, so the weighted point is the weighted firm's; the gap is set again from its parts.
+    growth: {
+      ...w.growth,
+      atGrowth: { ...w.growth.atGrowth, gap: w.growth.atGrowth.conventional - w.growth.atGrowth.mlo },
+      curve: w.growth.curve.map((p) => ({ ...p, gap: p.conventional - p.mlo })),
+    },
   };
 }
 
@@ -1931,9 +1972,16 @@ export function upgradeTo0515(inputs: unknown): unknown {
   return { ...V5_0515_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.15. */
+/** The declared schema upgrade from release 05.16 to 05.17: a record without demandGrowth gets 0, which reproduces 05.16. */
+export function upgradeTo0517(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0517_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0517_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.17. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))));
+  upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
