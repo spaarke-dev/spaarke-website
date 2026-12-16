@@ -258,7 +258,9 @@ export const msoMemberPayback: ExhibitDef<R> = {
   status: "approved",
 };
 
-/** The annual contracted fee over the total member investment, main firm size (derived). */
+/** A $K amount as `money` shows it, back in $K: whole K below $1M, $M at one decimal above. */
+const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
+/** The annual contracted fee over the total member investment, main firm size, each as the card shows it (owner, 2026-12-16). */
 const crrToTmi: MetricDef<R> = {
   metricId: "crrToTmi",
   label: "Annual contracted fee over total member investment, main firm size (derived)",
@@ -266,7 +268,7 @@ const crrToTmi: MetricDef<R> = {
   period: "point",
   read: (r) => {
     const e = primaryEcon(r);
-    return e && e.tmi > 0 ? e.contractedFee / e.tmi : null;
+    return e && shownK(e.tmi) > 0 ? shownK(e.contractedFee) / shownK(e.tmi) : null;
   },
   format: (x) => `${x.toFixed(1)}\u00d7 CRR / TMI`,
   empty: "Not defined",
@@ -296,7 +298,7 @@ export const msoMemberPaybackV2: ExhibitDef<R> = {
   version: 2,
   conclusion: paybackConclusionV2,
   metrics: [paybackMonthsV2, peakPrimary, tmiPrimary, feePrimary, crrToTmi],
-  methodology: `${msoMemberPayback.methodology} CRR / TMI is the annual contracted fee over the total member investment, for the same size.`,
+  methodology: `${msoMemberPayback.methodology} CRR / TMI is the annual contracted fee over the total member investment, for the same size, each rounded as shown.`,
 };
 
 // --------------------------------------- 03 revenue against delivery cost
@@ -354,6 +356,54 @@ export const scaleRevenueDelivery: ExhibitDef<R> = {
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+/** Gross margin change, Year 1 to Year 5, in percentage points (derived). */
+const grossMarginGain: MetricDef<R> = {
+  metricId: "grossMarginGain",
+  label: "Gross margin change, Year 1 to Year 5, percentage points (derived)",
+  unit: "percent",
+  period: "year",
+  read: (r) => {
+    const a = grossMargin1.read(r);
+    const b = grossMargin5.read(r);
+    // Taken from the margins as shown, so the change matches the two cards.
+    return a === null || b === null ? null : Math.round(b * 10) / 10 - Math.round(a * 10) / 10;
+  },
+  format: (x) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(1)} pts ${x >= 0 ? "expansion" : "change"}`,
+  empty: "Not defined",
+};
+
+/** The lead under 03's headline (owner wording, 2026-12-16); no figures. */
+export const LEVERAGE_LEAD =
+  "Spaarke deploys its shared technology, AI and operating expertise across an expanding network of Firm-MSOs. As delivery becomes increasingly technology-led, revenue can grow faster than both direct delivery costs and Spaarke\u2019s central operating costs, creating expanding enterprise margins.";
+
+/** "In this scenario" for 03, version 2 (owner wording, 2026-12-16). */
+function leverageConclusionV2(r: R): string {
+  const a = annual(r);
+  if (!(a[4].revenue > 0)) return "The network earns no revenue by Year 5, so no margin is defined.";
+  const g5 = grossMargin5.read(r)!;
+  const gain = grossMarginGain.read(r);
+  const e5 = ebitdaMargin5.read(r)!;
+  const grow = a[0].revenue > 0 ? `revenue grows from ${millions(a[0].revenue)} to ${millions(a[4].revenue)}` : `revenue reaches ${millions(a[4].revenue)}`;
+  const margin =
+    gain === null
+      ? `gross margin reaches ${pct(g5)}`
+      : gain > 0
+        ? `gross margin expands by ${gain.toFixed(1)} percentage points, reaching ${pct(g5)}`
+        : gain < 0
+          ? `gross margin narrows by ${Math.abs(gain).toFixed(1)} percentage points, to ${pct(g5)}`
+          : `gross margin holds at ${pct(g5)}`;
+  return `Over five years, ${grow}, while ${margin}. Combined with central operating leverage, this produces a Year 5 EBITDA margin of ${pct(e5)}.`;
+}
+
+/** Version 2 (owner review, 2026-12-16): the gross margin change, and the owner's wording. */
+export const scaleRevenueDeliveryV2: ExhibitDef<R> = {
+  ...scaleRevenueDelivery,
+  version: 2,
+  conclusion: leverageConclusionV2,
+  metrics: [grossMargin1, grossMargin5, ebitdaMargin5, grossMarginGain],
+  methodology: `${scaleRevenueDelivery.methodology} The gross margin change is Year 5 less Year 1 gross margin, each as shown, in percentage points.`,
 };
 
 // ---------------------------------------------- 05 member value waterfall
@@ -573,4 +623,4 @@ export const memberScaleEconomicsV2: ExhibitDef<R> = {
   metrics: [crossoverV2, advantage50, advantage100],
 };
 
-export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;
+export const PITCH_EXHIBITS = [revenueRecurringV2, msoMemberPaybackV2, scaleRevenueDeliveryV2, memberValueWaterfall, memberScaleEconomicsV2] as const;

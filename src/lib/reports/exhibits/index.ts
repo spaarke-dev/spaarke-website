@@ -20,7 +20,7 @@ import { capitalFundingSummary, capitalFundingSummaryV2 } from "./capital-fundin
 import { capitalTornado, capitalTornadoV1 } from "./capital-tornado";
 import { summaryHeadlines } from "./summary";
 import { msoContractYear, scaleSeasonedMargin, financeContributionBridge } from "./story";
-import { revenueRecurring, revenueRecurringV2, msoMemberPayback, msoMemberPaybackV2, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics, memberScaleEconomicsV2 } from "./pitch";
+import { revenueRecurring, revenueRecurringV2, msoMemberPayback, msoMemberPaybackV2, scaleRevenueDelivery, scaleRevenueDeliveryV2, memberValueWaterfall, memberScaleEconomics, memberScaleEconomicsV2 } from "./pitch";
 import { summaryKpisV1, summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryUnitEconomicsV1, summaryOperatingLeverage, summaryCapital } from "./summary-dashboard";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -81,6 +81,7 @@ export const BUILT_IN_EXHIBITS: ExhibitDef<any>[] = [
   msoMemberPayback,
   msoMemberPaybackV2,
   scaleRevenueDelivery,
+  scaleRevenueDeliveryV2,
   memberValueWaterfall,
   memberScaleEconomics,
   memberScaleEconomicsV2,

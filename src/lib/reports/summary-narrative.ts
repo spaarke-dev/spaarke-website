@@ -43,7 +43,12 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   financial: {
     exhibitId: "scale.revenue-delivery",
-    text: "Traditional services businesses grow largely by adding people. Spaarke's Services as Software model is designed to decouple revenue growth from proportional growth in delivery expenditure. Reusable technology, governed AI and engineered workflows create the opportunity for expanding margins. The investment thesis depends on converting technology-led productivity into realized operating earnings.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Traditional services businesses scale primarily through the addition of human resources. Spaarke\u2019s Services as Software model is designed to change that relationship by increasingly delivering operating capabilities through reusable technology, AI, legal engineering and shared expertise.",
+      "Capability-based pricing enables Spaarke to capture the economic value of these delivery improvements rather than reducing revenue as human effort declines. Members benefit from enhanced capabilities, while Spaarke benefits from improving delivery economics.",
+      "This creates two sources of operating leverage: expanding profitability within each Firm-MSO and the ability to support a growing network without a proportional increase in central infrastructure and resources. Together, these underpin the potential for sustained enterprise margin expansion.",
+    ].join("\n\n"),
   },
   member: {
     exhibitId: "member.value-waterfall",

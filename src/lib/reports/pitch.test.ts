@@ -28,6 +28,7 @@ import {
   revenueRecurring,
   revenueRecurringV2,
   scaleRevenueDelivery,
+  scaleRevenueDeliveryV2,
   WATERFALL_BUDGET,
 } from "./exhibits/pitch";
 import { memberValueCapture, memberValueCaptureV3 } from "./exhibits/member-value-capture";
@@ -72,7 +73,7 @@ test("registered (06 at version 2), approved, listed in their reports, with real
     // member.scale-economics version 2 (2026-12-16): the crossover reads "Lower from day one"; version 1 stays resolvable.
     // revenue.recurring version 2 (2026-12-16): the CRR growth rate and the owner's wording.
     // mso.member-payback version 2 (2026-12-16): recovery in months and CRR / TMI.
-    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 ? 2 : 1);
+    assert.equal(e.version, e === memberScaleEconomicsV2 || e === revenueRecurringV2 || e === msoMemberPaybackV2 || e === scaleRevenueDeliveryV2 ? 2 : 1);
     assert.equal(e.status, "approved");
     assert.equal(e.engine, "investor-v5");
     for (const o of e.dependsOn.outputs) assert.ok(resolves(entered, o), `${e.exhibitId}: output ${o}`);
@@ -270,7 +271,9 @@ test("02 version 2: recovery in months, CRR over TMI and the owner's wording, al
   for (const [, r] of RESULTS) {
     const e = r.metrics.bySize[primarySize(r)]!;
     const ratio = read(msoMemberPaybackV2, "crrToTmi", r);
-    if (e.tmi > 0) assert.ok(Math.abs(ratio! - e.contractedFee / e.tmi) < 1e-9);
+    // Each figure as the card shows it (owner, 2026-12-16).
+    const shownK = (k: number) => (k >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k));
+    if (shownK(e.tmi) > 0) assert.ok(Math.abs(ratio! - shownK(e.contractedFee) / shownK(e.tmi)) < 1e-9);
     else assert.equal(ratio, null);
     const m = metric(msoMemberPaybackV2, "payback");
     if (e.paybackAge !== null) assert.equal(m.format(e.paybackAge), `${e.paybackAge} ${e.paybackAge === 1 ? "month" : "months"}`);
@@ -284,4 +287,24 @@ test("02 version 2: recovery in months, CRR over TMI and the owner's wording, al
   const s = primarySize(plain);
   const late = { ...plain, metrics: { ...plain.metrics, bySize: { ...plain.metrics.bySize, [s]: { ...plain.metrics.bySize[s]!, paybackAge: null } } } } as R;
   assert.match(msoMemberPaybackV2.conclusion(late), /its cumulative cash does not recover within 60 months/);
+});
+
+test("03 version 2: the gross margin change and the owner's wording, from the scenario", () => {
+  assert.equal(exhibitById("scale.revenue-delivery"), scaleRevenueDeliveryV2);
+  assert.equal(exhibitById("scale.revenue-delivery", 1), scaleRevenueDelivery);
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  for (const [, r] of RESULTS) {
+    const a = r.network.annual;
+    const g1 = (a[0].gross / a[0].revenue) * 100;
+    const g5 = (a[4].gross / a[4].revenue) * 100;
+    const gain = read(scaleRevenueDeliveryV2, "grossMarginGain", r)!;
+    // The change is taken from the margins as shown, so the cards add up.
+    assert.ok(Math.abs(gain - (r1(g5) - r1(g1))) < 1e-9);
+    const c = scaleRevenueDeliveryV2.conclusion(r);
+    assert.match(c, /^Over five years, revenue grows from \$[\d.]+M to \$[\d.]+M, while gross margin /);
+    assert.match(c, /\. Combined with central operating leverage, this produces a Year 5 EBITDA margin of -?[\d.]+%\.$/);
+    if (gain > 0) assert.ok(c.includes(`gross margin expands by ${gain.toFixed(1)} percentage points, reaching ${r1(g5).toFixed(1)}%`), c);
+  }
+  assert.equal(metric(scaleRevenueDeliveryV2, "grossMarginGain").format(15.4), "+15.4 pts expansion");
+  assert.equal(metric(scaleRevenueDeliveryV2, "grossMarginGain").format(-2), "\u22122.0 pts change");
 });

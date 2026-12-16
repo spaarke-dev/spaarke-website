@@ -26,7 +26,8 @@ import {
   primarySize,
   recurringLead,
   revenueRecurringV2 as revenueRecurring,
-  scaleRevenueDelivery,
+  scaleRevenueDeliveryV2 as scaleRevenueDelivery,
+  LEVERAGE_LEAD,
   sizeLabel,
 } from "@/lib/reports/exhibits/pitch";
 import {
@@ -360,6 +361,8 @@ function seriesOf(e: AnyExhibit, id: string, result: unknown, style: { label?: s
   return { label: style.label ?? s.label, kind: style.kind ?? s.kind, unit: s.unit, values: s.values(result), color: style.color, negativeColor: style.negativeColor };
 }
 const toneOf = (v: number | null): Tone => (v !== null && v < 0 ? "negative" : "plain");
+/** Year 5 margins read green when positive (owner mock, 2026-12-16), red when negative. */
+const marginTone = (v: number | null): Tone => (v === null ? "plain" : v < 0 ? "negative" : v > 0 ? "positive" : "plain");
 
 // ------------------------------------------------------------------- header
 
@@ -520,10 +523,20 @@ function Operating({ result, level, nav, headline, description }: { result: R; l
   ];
   return (
     <Card exhibitId={scaleRevenueDelivery.exhibitId} eyebrow="03 / Operating leverage" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[scaleRevenueDelivery.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-leverage-lead="">
+        {LEVERAGE_LEAD}
+      </p>
       <Figures columns="grid-cols-3">
-        <Figure id="grossMargin1" label="Gross margin, Y1" value={textOf(scaleRevenueDelivery, "grossMargin1", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "grossMargin1", result))} />
-        <Figure id="grossMargin5" label="Gross margin, Y5" value={textOf(scaleRevenueDelivery, "grossMargin5", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "grossMargin5", result))} />
-        <Figure id="ebitdaMargin5" label="EBITDA margin, Y5" value={textOf(scaleRevenueDelivery, "ebitdaMargin5", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "ebitdaMargin5", result))} />
+        <Figure id="grossMargin1" label="Gross margin, Y1" value={textOf(scaleRevenueDelivery, "grossMargin1", result)} tone={toneOf(valueOf(scaleRevenueDelivery, "grossMargin1", result))} note="Initial economics" />
+        <Figure
+          id="grossMargin5"
+          label="Gross margin, Y5"
+          value={textOf(scaleRevenueDelivery, "grossMargin5", result)}
+          tone={marginTone(valueOf(scaleRevenueDelivery, "grossMargin5", result))}
+          note={valueOf(scaleRevenueDelivery, "grossMarginGain", result) === null ? undefined : textOf(scaleRevenueDelivery, "grossMarginGain", result)}
+          noteTone={(valueOf(scaleRevenueDelivery, "grossMarginGain", result) ?? 0) < 0 ? "negative" : "plain"}
+        />
+        <Figure id="ebitdaMargin5" label="EBITDA margin, Y5" value={textOf(scaleRevenueDelivery, "ebitdaMargin5", result)} tone={marginTone(valueOf(scaleRevenueDelivery, "ebitdaMargin5", result))} note="Enterprise profitability" />
       </Figures>
       <Chart print={nav.print} title="Revenue against delivery cost ($M)" periods={scaleRevenueDelivery.periods} series={lines} unit="usd" />
       <p className="text-fg-mid text-[12px]">The space between the lines is gross profit, before central cost and launch cost.</p>
