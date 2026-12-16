@@ -1551,6 +1551,9 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
     requiredOperatingCapital: Math.max(0, peak60 - a.openingCash),
     liquidityReserve: floor,
     contingencyReserve: (peak60 * a.reserve) / 100,
+    // Opening cash beyond the operating need, applied against the reserves, so that required operating capital plus the
+    // reserves less this credit always equals the minimum capitalization. 0 whenever opening cash is within the need.
+    openingCashCredit: Math.max(0, Math.max(0, peak60 - a.openingCash) + (peak60 * a.reserve) / 100 + floor - autoRaise60),
     minimumCapitalization: autoRaise60,
     externalCapitalRaised: raised,
     strategicHeadroom: Math.max(0, raised - autoRaise60),
