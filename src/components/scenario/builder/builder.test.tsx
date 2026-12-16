@@ -11,7 +11,7 @@ import { runReport } from "../investor/report-run";
 import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
-import { caseSummary, casesVaryFirms, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
+import { caseSummary, casesVaryFirms, ScenarioBuilder, SHOW_FUNDING_CASES, type ScenarioBuilderProps } from "./ScenarioBuilder";
 import { gapRegions, MarketProfiles, roughMoney } from "./StageExhibit";
 import { clampLever, leverText } from "./LeverControl";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
@@ -517,37 +517,23 @@ test("a case with its own Small and Large firm terms says so, and the Builder ap
   assert.ok(!html.includes("same in every starting scenario"));
 });
 
-test("Step 5 tests the investor's capital across the set's cases: a cash chart and a table, Downside, Plan, Upside", () => {
+test("Step 5's comparison across the set's cases is hidden; the funding chart stands alone", () => {
   // Synthetic (not Spaarke's figures): Downside and Upside move one scenario input either way.
   const cases = {
     inputs: syntheticV5,
     scenarios: [
       { id: "upside", label: "Upside Case", inputs: { [sKey]: syntheticV5[sKey] + 3 } },
-      { id: "plan", label: "Plan Case (Used in Pitch Deck)", inputs: {} },
+      { id: "plan", label: "Plan Case", inputs: {} },
       { id: "downside", label: "Downside Case", inputs: { [sKey]: Math.max(0, syntheticV5[sKey] - 3) } },
     ],
   } as unknown as AxisSet;
-  const capital = { fundingMode: 0, seedAmount: syntheticV5.seedAmount + 500 } as Partial<InvestorV5Inputs>;
-  const step5 = (current: InvestorV5Inputs) =>
-    renderToStaticMarkup(
-      <ScenarioBuilder baseline={syntheticV5} current={current} axes={{ set: cases, choices: axisChoices(cases, "investor"), selection: { profile: null, scenario: "plan", investment: null } }} onUse={() => undefined} initialStage={5} />,
-    );
-  // The investor's own change (beyond capital) makes a scenario of its own, listed first.
-  const html = step5({ ...syntheticV5, ...capital, [sKey]: syntheticV5[sKey] + 1 } as InvestorV5Inputs);
-  assert.ok(html.includes('data-funding-cases=""'));
-  assert.deepEqual([...html.matchAll(/data-case="([^"]+)"/g)].map((m) => m[1]), ["own", "downside", "plan", "upside"]);
-  assert.match(html, /Your scenario/);
-  assert.match(html, />Plan Case</, "the case's note in brackets is left off");
-  assert.match(html, /Minimum reserve/);
-  // Each case runs on its own values with the investor's capital.
-  const down = runReport({ ...syntheticV5, [sKey]: Math.max(0, syntheticV5[sKey] - 3), ...capital } as InvestorV5Inputs).result!;
-  assert.match(html, new RegExp(`data-case="downside"[\\s\\S]*?${roughMoney(down.network.funding.troughCash).replace("$", "\\$")}, M${down.network.funding.troughMonth}`));
-  // Only the capital changed: the investor's scenario is the Plan Case with that capital, one row, marked.
-  const same = step5({ ...syntheticV5, ...capital } as InvestorV5Inputs);
-  assert.deepEqual([...same.matchAll(/data-case="([^"]+)"/g)].map((m) => m[1]), ["downside", "plan", "upside"]);
-  assert.match(same, /Plan Case \(your scenario\)/);
-  // Other steps do not run the cases.
-  assert.ok(!render(4).includes("data-funding-cases"));
+  assert.equal(SHOW_FUNDING_CASES, false);
+  const html = renderToStaticMarkup(
+    <ScenarioBuilder baseline={syntheticV5} current={syntheticV5} axes={{ set: cases, choices: axisChoices(cases, "investor"), selection: { profile: null, scenario: "plan", investment: null } }} onUse={() => undefined} initialStage={5} />,
+  );
+  assert.ok(!html.includes("data-funding-cases"));
+  assert.ok(!html.includes("data-cases-compare"));
+  assert.match(html, /data-member-panel="funding-period"/);
 });
 
 test("engine 05.19 settings: collapsed groups on Steps 4 and 5, off at 0, errors on the right field, days and years", () => {
