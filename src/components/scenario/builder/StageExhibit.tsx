@@ -1408,26 +1408,39 @@ export function FundingCases({ cases }: { cases: FundingCase[] }) {
   );
 }
 
-/** The capital figures from the run: the modeled need, the selected funding, the reserve and the headroom above it (negative: short). */
+/**
+ * The capitalization components from the run (engine 05.22; Ralph, 2026-12-16): required operating capital (the peak
+ * operating need before reserves), the minimum liquidity reserve, any contingency reserve, the minimum capitalization
+ * they add to, the external capital raised, and the strategic capital headroom above the minimum (negative: short).
+ * Capital raised, capital required and capital consumed are kept apart.
+ */
 function capitalFigures(result: R) {
   const f = result.network.funding;
-  const need = Math.max(0, f.fundingToSustainability ?? 0);
-  const reserve = Math.max(0, f.minimumLiquidity ?? 0);
-  const selected = f.capitalSelected ?? 0;
-  // The engine's own lowest cash against the reserve: what the selected funding leaves above the floor at the trough.
-  const headroom = f.troughCash - reserve;
-  return { f, need, reserve, selected, headroom, auto: f.mode !== "fixedSeed" };
+  const need = Math.max(0, f.requiredOperatingCapital ?? f.fundingToSustainability ?? 0);
+  const reserve = Math.max(0, f.liquidityReserve ?? f.minimumLiquidity ?? 0);
+  const contingency = Math.max(0, f.contingencyReserve ?? 0);
+  const minimum = f.minimumCapitalization ?? need + reserve + contingency;
+  const selected = f.externalCapitalRaised ?? f.capitalSelected ?? 0;
+  const headroom = selected - minimum;
+  return { f, need, reserve, contingency, minimum, selected, headroom, auto: f.mode !== "fixedSeed" };
+}
+
+/** Investment capital productivity in Year 5 (engine 05.22): CRR, ARR, revenue and EBITDA over the external capital raised. */
+function productivity(result: R) {
+  const p = result.metrics?.years?.[4]?.investmentProductivity;
+  if (!p) return null;
+  const x = (v: number | null) => (v === null || !Number.isFinite(v) ? null : `${v.toFixed(1)}x`);
+  return { crr: x(p.crr), arr: x(p.arr), revenue: x(p.revenue), ebitda: x(p.ebitda) };
 }
 
 /** Step 5's takeaway, from the run. */
 export function capitalStatement(result: R): string {
-  const { f, need, reserve, selected, headroom } = capitalFigures(result);
-  const cover =
-    headroom >= 0
-      ? `${roughMoney(headroom)} of headroom above the ${roughMoney(reserve)} reserve at the lowest point`
-      : `${roughMoney(-headroom)} short of ${reserve > 0 ? `the ${roughMoney(reserve)} reserve` : "zero"} at the lowest point`;
+  const { f, need, reserve, contingency, minimum, selected, headroom } = capitalFigures(result);
+  const parts = [`${roughMoney(need)} of required operating capital`, ...(reserve > 0 ? [`the ${roughMoney(reserve)} minimum liquidity reserve`] : []), ...(contingency > 0 ? [`a ${roughMoney(contingency)} contingency reserve`] : [])];
+  const build = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]} make ${roughMoney(minimum)} of minimum capitalization` : `${roughMoney(minimum)} of minimum capitalization`;
+  const cover = headroom >= 0 ? `leaves ${roughMoney(headroom)} of strategic capital headroom, unallocated` : `is ${roughMoney(-headroom)} short of it`;
   const sustained = f.firstSustainedPositiveMonth;
-  return `${roughMoney(need)} modeled cash need before reserve and ${roughMoney(selected)} selected funding: ${cover}. ${
+  return `${build[0].toUpperCase()}${build.slice(1)}; ${roughMoney(selected)} of external capital raised ${cover}. ${
     sustained !== null && sustained !== undefined ? `Operating cash flow is positive from month ${sustained} and stays positive.` : "Operating cash flow does not turn positive for good within 60 months."
   }`;
 }
@@ -1438,8 +1451,8 @@ export function capitalStatement(result: R): string {
  * (or the shortfall against it), on one bar.
  */
 function FundingBridge({ result }: { result: R }) {
-  const { need, reserve, selected, headroom } = capitalFigures(result);
-  const required = need + reserve;
+  const { need, reserve, contingency, minimum, selected, headroom } = capitalFigures(result);
+  const required = minimum;
   const total = Math.max(required + Math.max(0, headroom), 1);
   const short = Math.max(0, -headroom);
   const parts = (
@@ -1449,17 +1462,18 @@ function FundingBridge({ result }: { result: R }) {
           { id: "shortfall", label: `${roughMoney(short)} shortfall`, value: short, bg: "#f6d9b0", fg: "#7a3a06" },
         ]
       : [
-          { id: "need", label: `${roughMoney(need)} need`, value: need, bg: BLUE, fg: "#fff" },
-          ...(reserve > 0 ? [{ id: "reserve", label: `${roughMoney(reserve)} reserve`, value: reserve, bg: "#a9bdf0", fg: "#10224d" }] : []),
-          ...(headroom > 0 ? [{ id: "headroom", label: `${roughMoney(headroom)} headroom`, value: headroom, bg: "#dfe7f8", fg: "#10224d" }] : []),
+          { id: "need", label: `${roughMoney(need)} operating capital`, value: need, bg: BLUE, fg: "#fff" },
+          ...(reserve > 0 ? [{ id: "reserve", label: `${roughMoney(reserve)} liquidity reserve`, value: reserve, bg: "#a9bdf0", fg: "#10224d" }] : []),
+          ...(contingency > 0 ? [{ id: "contingency", label: `${roughMoney(contingency)} contingency`, value: contingency, bg: "#c9d6f5", fg: "#10224d" }] : []),
+          ...(headroom > 0 ? [{ id: "headroom", label: `${roughMoney(headroom)} strategic headroom`, value: headroom, bg: "#dfe7f8", fg: "#10224d" }] : []),
         ]
   ).filter((p) => p.value > 0);
   return (
     <figure className="border-line m-0 grid gap-2 rounded-2xl border bg-white p-4" data-funding-bridge="">
-      <figcaption className="text-fg text-[16px] font-semibold">Funding required versus selected capitalization</figcaption>
+      <figcaption className="text-fg text-[16px] font-semibold">Minimum capitalization versus external capital raised</figcaption>
       <div
         role="img"
-        aria-label={`Modeled cash need ${roughMoney(need)}${reserve > 0 ? ` plus a ${roughMoney(reserve)} reserve, ${roughMoney(required)} required` : ""}; selected funding ${roughMoney(selected)}; ${headroom >= 0 ? `${roughMoney(headroom)} headroom` : `${roughMoney(-headroom)} shortfall`}.`}
+        aria-label={`Required operating capital ${roughMoney(need)}${reserve > 0 ? `, minimum liquidity reserve ${roughMoney(reserve)}` : ""}${contingency > 0 ? `, contingency reserve ${roughMoney(contingency)}` : ""}: minimum capitalization ${roughMoney(required)}; external capital raised ${roughMoney(selected)}; ${headroom >= 0 ? `${roughMoney(headroom)} strategic capital headroom` : `${roughMoney(-headroom)} shortfall`}.`}
         className="relative flex h-12 w-full overflow-hidden rounded-xl bg-[#f6f6f4]"
       >
         {parts.map((p) => (
@@ -1476,12 +1490,12 @@ function FundingBridge({ result }: { result: R }) {
         ))}
       </div>
       <p className="text-fg text-[14px] font-semibold">
-        {roughMoney(required)} required{reserve > 0 ? " including the selected reserve" : ""}
+        {roughMoney(required)} minimum capitalization
         <span className="text-fg-mid font-normal"> | </span>
-        {roughMoney(selected)} selected funding
+        {roughMoney(selected)} external capital raised
         <span className="text-fg-mid font-normal"> | </span>
         <span className={headroom >= 0 ? "text-[#0b6b5d]" : "text-[#b45309]"} data-headroom={headroom >= 0 ? "headroom" : "shortfall"}>
-          {headroom >= 0 ? `${roughMoney(headroom)} headroom` : `${roughMoney(-headroom)} shortfall`}
+          {headroom >= 0 ? `${roughMoney(headroom)} strategic capital headroom, unallocated` : `${roughMoney(-headroom)} shortfall`}
         </span>
       </p>
     </figure>
@@ -1518,7 +1532,7 @@ function FundingPeriod({ result }: { result: R }) {
       </figcaption>
       <div
         role="img"
-        aria-label={`Monthly cash balance, months 1 to ${span}${reserve > 0 ? `, against the ${roughMoney(reserve)} reserve` : ""}: lowest ${roughMoney(f.troughCash)} in month ${f.troughMonth}; ${sustained !== null ? `operating cash flow positive from month ${sustained}` : "operating cash flow not positive for good within 60 months"}.`}
+        aria-label={`Monthly cash balance, months 1 to ${span}${reserve > 0 ? `, against the ${roughMoney(reserve)} minimum liquidity reserve` : ""}: lowest ${roughMoney(f.troughCash)} in month ${f.troughMonth}; ${sustained !== null ? `operating cash flow positive from month ${sustained}` : "operating cash flow not positive for good within 60 months"}.`}
       >
         <LineChart
           x={shown.map((_, i) => `Month ${i + 1}`)}
@@ -1526,7 +1540,7 @@ function FundingPeriod({ result }: { result: R }) {
           zero
           series={[
             { label: "Cash balance", values: shown, color: BLUE, width: 3 },
-            ...(reserve > 0 ? [{ label: "Reserve", values: shown.map(() => reserve), color: "#b45309", dash: true }] : []),
+            ...(reserve > 0 ? [{ label: "Minimum liquidity reserve", values: shown.map(() => reserve), color: "#b45309", dash: true }] : []),
           ]}
           marks={marks}
           fmt={roughMoney}
@@ -1540,7 +1554,7 @@ function FundingPeriod({ result }: { result: R }) {
         {reserve > 0 && (
           <li className="inline-flex items-center gap-1.5">
             <span className="inline-block w-4 border-t-2 border-dashed" style={{ borderColor: "#b45309" }} />
-            Required reserve
+            Minimum liquidity reserve
           </li>
         )}
       </ul>
@@ -1577,23 +1591,32 @@ export function CapitalCharts({ result }: { result: R }) {
 }
 
 function SustainabilityExhibit({ result, cases }: { result: R; cases?: FundingCase[] }) {
-  const { need, reserve, selected, auto } = capitalFigures(result);
+  const { need, reserve, contingency, minimum, selected, auto } = capitalFigures(result);
+  const p = productivity(result);
   const a = capitalAssessment(result);
   const tone = a.status === "funded" ? "border-[#1f7a4d]/35 bg-[#eef7f1] text-[#14573a]" : a.status === "additional-funding" ? "border-[#b45309]/40 bg-[#fdf6e7] text-[#7a3a06]" : "border-[#8b2525]/35 bg-[#fdf3f3] text-[#8b2525]";
   return (
     <div className="grid grid-cols-1 gap-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Figure label="Modeled cash need" text={roughMoney(need)} note="Before reserve" testId="need" />
-        <Figure label="Selected funding" text={roughMoney(selected)} note={auto ? "Sized to the cash need" : "Editable seed"} testId="selected" />
-        <Figure label="Required reserve" text={roughMoney(reserve)} note="Selected cash floor" testId="reserve" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Figure label="Required operating capital" text={roughMoney(need)} note="Peak operating need, before reserves" testId="need" />
+        <Figure label="Minimum liquidity reserve" text={roughMoney(reserve)} note="Minimum cash balance" testId="reserve" />
+        {contingency > 0 && <Figure label="Contingency reserve" text={roughMoney(contingency)} note="A share of the operating need" testId="contingency" />}
+        <Figure label="Minimum capitalization" text={roughMoney(minimum)} note="Operating capital plus reserves" testId="minimum" />
+        <Figure label="External capital raised" text={roughMoney(selected)} note={auto ? "Sized to the minimum capitalization" : "Editable seed"} testId="selected" />
       </div>
       <p className={`rounded-xl border px-3 py-2.5 text-[14px] ${tone}`} data-assessment={a.status}>
         <span className="font-semibold">{a.headline}.</span> <span className="text-fg">{a.detail}</span>
       </p>
       <CapitalCharts result={result} />
+      {p && (
+        <p className="text-fg text-[15px]" data-investment-productivity="">
+          <span className="font-semibold">Investment capital productivity, Year 5:</span> {p.crr ?? "N/A"} CRR, {p.arr ?? "N/A"} ARR, {p.revenue ?? "N/A"} revenue and {p.ebitda ?? "N/A"} EBITDA over the
+          external capital raised. <span className="text-fg-mid">Revenue-to-capital and earnings-to-capital ratios, not investment returns or valuation multiples.</span>
+        </p>
+      )}
       <p className="text-fg text-[15px] leading-relaxed" data-capital-roles="">
-        Initial capital has three jobs. <span className="font-semibold">Foundation:</span> the platform, the operating team and each new member until its contract pays back, which is the modeled cash need.{" "}
-        <span className="font-semibold">Resilience:</span> the reserve kept above the lowest point. <span className="font-semibold">Growth:</span> capital beyond both adds value only with a credible plan to grow faster; on its own it only raises the cash balance.
+        Initial capital has three jobs. <span className="font-semibold">Foundation:</span> the platform, the operating team and each new member until its contract pays back, which is the required operating capital.{" "}
+        <span className="font-semibold">Resilience:</span> the minimum liquidity reserve, kept in cash at all times. <span className="font-semibold">Growth:</span> capital raised beyond the minimum capitalization is strategic headroom, unallocated; it adds value only with a credible plan to grow faster.
       </p>
       {cases && cases.length > 1 && (
         <details className="border-line rounded-2xl border bg-white px-4 py-2" data-cases-compare="">

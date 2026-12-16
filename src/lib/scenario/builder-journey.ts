@@ -382,7 +382,7 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "seed",
     stage: 5,
-    label: "Selected funding",
+    label: "External capital raised",
     help: "The seed raised at the start of the plan.",
     control: "currency",
     applies: (inputs) => inputs.fundingMode === 0,
@@ -392,7 +392,7 @@ export const LEVERS: readonly Lever[] = [
     id: "liquidity",
     stage: 5,
     group: G_FUNDING,
-    label: "Required reserve",
+    label: "Minimum liquidity reserve",
     help: "The minimum cash balance the plan keeps at all times.",
     control: "currency",
     applies: () => true,

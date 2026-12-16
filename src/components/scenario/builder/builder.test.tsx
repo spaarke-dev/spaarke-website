@@ -268,10 +268,10 @@ test("stage 6 is the investment case: its actions are Report tools in the title 
   for (const gone of ["Explore Full Financial Analysis", "Generate Financial Presentation", "data-review-actions", "data-compare", "Report readiness"]) assert.ok(!html.includes(gone), gone);
 });
 
-test("Your Investment Case shows six headline metrics and the Steps 2 to 5 charts", () => {
+test("Your Investment Case shows seven headline metrics and the Steps 2 to 5 charts", () => {
   const html = render(6, THREE_LEVERS);
-  // Six metrics: the selected funding is left to the financial result (Ralph's Builder brief, 2026-12-16).
-  assert.equal((html.match(/data-metric="/g) ?? []).length, 6);
+  // Seven metrics: capital productivity joins the capital group (engine 05.22); the capital raised is left to the financial result.
+  assert.equal((html.match(/data-metric="/g) ?? []).length, 7);
   assert.doesNotMatch(html, /data-metric="fundingSelected"/);
   for (const id of ["member", "service", "scale", "cash"]) assert.match(html, new RegExp(`data-case-chart="${id}"`), id);
   assert.match(html, /data-member-panel="alternatives"[\s\S]*data-member-panel="service-margin"[\s\S]*data-member-panel="scale-network"/);
@@ -569,18 +569,20 @@ test("engine 05.19 settings: collapsed groups on Steps 4 and 5, off at 0, errors
   assert.equal(leverText(LEVERS.find((l) => l.id === "onboardingLimit")!, 0), "No limit");
 });
 
-test("Capital Productivity: need, selected funding and reserve, the headroom from the engine's lowest cash, the funding period", () => {
+test("Capital Productivity (engine 05.22): operating capital, liquidity reserve, minimum capitalization, capital raised and strategic headroom, kept apart", () => {
   for (const seed of [0, syntheticV5.seedAmount + 50_000]) {
     const x = { ...syntheticV5, fundingMode: 0, seedAmount: seed, minimumLiquidity: 500 } as InvestorV5Inputs;
     const f = runReport(x).result!.network.funding;
     const html = render(5, x);
-    assert.match(html, /Modeled cash need/);
-    assert.match(html, /Editable seed/);
-    assert.match(html, /Selected cash floor/);
+    for (const label of ["Required operating capital", "Minimum liquidity reserve", "Minimum capitalization", "External capital raised", "Editable seed"]) assert.ok(html.includes(label), label);
     assert.match(html, /data-funding-bridge=""/);
-    // Headroom is the run's lowest cash less the reserve; below zero it is a shortfall, in amber.
-    const headroom = f.troughCash - (f.minimumLiquidity ?? 0);
-    assert.match(html, new RegExp(`data-headroom="${headroom >= 0 ? "headroom" : "shortfall"}">${roughMoney(Math.abs(headroom)).replace("$", "\\$")} ${headroom >= 0 ? "headroom" : "shortfall"}`));
+    assert.ok(!/Selected funding|Required reserve|Modeled cash need/.test(html), "the old labels are gone");
+    // Headroom is the capital raised less the minimum capitalization (engine 05.22); below zero it is a shortfall, in amber.
+    assert.equal(f.minimumCapitalization, f.autoRaise60);
+    const headroom = f.externalCapitalRaised! - f.minimumCapitalization!;
+    if (headroom >= 0) assert.equal(Math.round(headroom), Math.round(f.strategicHeadroom!));
+    assert.match(html, new RegExp(`data-headroom="${headroom >= 0 ? "headroom" : "shortfall"}">${roughMoney(Math.abs(headroom)).replace("$", "\\$")} ${headroom >= 0 ? "strategic capital headroom, unallocated" : "shortfall"}`));
+    if (seed > 0) assert.match(html, /data-investment-productivity=""[\s\S]*?not investment returns or valuation multiples/);
     assert.match(html, /data-member-panel="funding-period"/);
     assert.match(html, new RegExp(`data-funding-milestones=""><span[^>]*>Lowest ${roughMoney(f.troughCash).replace("$", "\\$")}, month ${f.troughMonth}`));
     if (headroom < 0) assert.match(html, /data-part="shortfall"/);
@@ -597,6 +599,8 @@ test("Your Investment Case groups its six headline metrics by scale, profitabili
   assert.match(html, new RegExp(`data-metric="crrArr5"[\\s\\S]*?${roughMoney(y5.crr).replace("$", "\\$")} / ${roughMoney(y5.arr).replace("$", "\\$")}`));
   const signed = r.metrics.years.reduce((t, y) => t + y.signed, 0);
   assert.match(html, new RegExp(`${signed} signed`));
+  assert.match(html, /data-metric="minimumCapitalization"/);
+  if (y5.investmentProductivity.arr !== null) assert.ok(html.includes(`${y5.investmentProductivity.arr.toFixed(1)}x capital raised`));
   assert.equal((html.match(/data-takeaway="/g) ?? []).length, 4);
   assert.match(html, /That is not validated feasibility|data-warning=/);
 });
