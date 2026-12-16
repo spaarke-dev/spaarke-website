@@ -433,4 +433,30 @@ export const memberScaleEconomics: ExhibitDef<R> = {
   status: "approved",
 };
 
-export const PITCH_EXHIBITS = [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomics] as const;
+/** The text for a crossover of 0: the MLO already costs no more than today's model at today's demand. */
+export const LOWER_FROM_DAY_ONE = "Lower from day one";
+
+/**
+ * Version 2 (owner, 2026-12-16): when the MLO costs no more than today's model
+ * at today's demand, the crossover is 0% and reads "Lower from day one";
+ * version 1 read "None", which looked like a missing figure. "None" now means
+ * the costs never meet within 100% growth.
+ */
+const crossoverV2: MetricDef<R> = {
+  ...crossover,
+  label: "Demand growth from which the MLO costs no more than today's model (main firm size)",
+  read: (r) => {
+    const t = growthTerms(r);
+    if (!t) return null;
+    return t.B >= t.F ? 0 : (firmOf(r)?.alternatives ?? r.alternatives).crossoverGrowth;
+  },
+  format: (x) => (x <= 0 ? LOWER_FROM_DAY_ONE : pct(x)),
+};
+
+export const memberScaleEconomicsV2: ExhibitDef<R> = {
+  ...memberScaleEconomics,
+  version: 2,
+  metrics: [crossoverV2, advantage50, advantage100],
+};
+
+export const PITCH_EXHIBITS = [revenueRecurring, msoMemberPayback, scaleRevenueDelivery, memberValueWaterfall, memberScaleEconomicsV2] as const;

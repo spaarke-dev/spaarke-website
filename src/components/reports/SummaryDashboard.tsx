@@ -18,7 +18,7 @@ import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { capitalTornado } from "@/lib/reports/exhibits/capital-tornado";
 import {
   firstYearSentence,
-  memberScaleEconomics,
+  memberScaleEconomicsV2 as memberScaleEconomics,
   memberValueWaterfall,
   msoMemberPayback,
   NOT_IN_PLAN,
