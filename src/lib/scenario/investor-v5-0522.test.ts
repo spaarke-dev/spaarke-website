@@ -24,9 +24,19 @@ test("05.22: the components of capitalization add to the funding requirement", (
       close(f.liquidityReserve, 500, "liquidity reserve");
       close(f.contingencyReserve, (f.peak60 * reserve) / 100, "contingency reserve");
       close(f.minimumCapitalization, f.autoRaise60, "minimum capitalization");
-      if (opening === 0) close((f.requiredOperatingCapital ?? 0) + (f.liquidityReserve ?? 0) + (f.contingencyReserve ?? 0), f.autoRaise60, "components add up");
+      close((f.requiredOperatingCapital ?? 0) + (f.liquidityReserve ?? 0) + (f.contingencyReserve ?? 0) - (f.openingCashCredit ?? 0), f.autoRaise60, "components add up");
+      if (opening === 0) close(f.openingCashCredit, 0, "no credit without opening cash");
     }
   }
+});
+
+test("05.22: opening cash beyond the need is credited against the reserves, so the components still reconcile", () => {
+  const peak = calculate({ ...syntheticV5, reserve: 0, minimumLiquidity: 500 } as InvestorV5Inputs).network.funding.peak60;
+  const f = calculate({ ...syntheticV5, reserve: 0, minimumLiquidity: 500, openingCash: peak + 250 } as InvestorV5Inputs).network.funding;
+  close(f.requiredOperatingCapital, 0, "no operating capital required");
+  close(f.minimumCapitalization, 250, "minimum capitalization");
+  close(f.openingCashCredit, 250, "credit");
+  close((f.requiredOperatingCapital ?? 0) + (f.liquidityReserve ?? 0) + (f.contingencyReserve ?? 0) - (f.openingCashCredit ?? 0), f.minimumCapitalization, "reconciles");
 });
 
 test("05.22: with no reserve percentage the requirement is the operating need plus the minimum cash balance", () => {

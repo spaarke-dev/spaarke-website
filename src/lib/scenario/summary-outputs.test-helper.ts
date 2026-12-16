@@ -42,7 +42,7 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
     const funding = { ...net.funding };
     for (const k of ["capitalSelected", "openingCash", "minimumLiquidity", "reservePercent", "fundingToSustainability"]) delete funding[k];
     // Engine 05.22: the components of capitalization are additive, proven in investor-v5-0522.test.ts.
-    for (const k of ["requiredOperatingCapital", "liquidityReserve", "contingencyReserve", "minimumCapitalization", "externalCapitalRaised", "strategicHeadroom"]) delete funding[k];
+    for (const k of ["requiredOperatingCapital", "liquidityReserve", "contingencyReserve", "openingCashCredit", "minimumCapitalization", "externalCapitalRaised", "strategicHeadroom"]) delete funding[k];
     // Engine 05.20: the sized requirement holds the minimum cash balance, a deliberate change to every release, so the
     // sizing and the cash it finances are proven in investor-v5-0520.test.ts; the operating cash flows stay proven here.
     for (const k of ["autoRaise24", "autoRaise60", "troughMonth", "troughCash", "firstBreachMonth", "gapToZero", "gapToMinimum", "minimumBreaches"]) delete funding[k];
