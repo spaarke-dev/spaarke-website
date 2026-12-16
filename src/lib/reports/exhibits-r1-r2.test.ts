@@ -53,7 +53,8 @@ test("the six exhibits are registered at version 2 (engine 05.04 firm mix), vers
   // The pitch exhibits (2026-12-16) lead R1 with the value waterfall and R2 with the member payback.
   // Member Value v4 (owner brief, 2026-12-16): proposition, membership (fee bridge and premium), investment decision, growth.
   assert.deepEqual(reportById("member-value")?.exhibits, ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.alternatives", "member.scale-economics"]);
-  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.member-payback", "mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"]);
+  // Firm-MSO Profitability v5 (owner brief, 2026-12-16): payback, one Firm-MSO's economics, margin (contract years merged in), productivity.
+  assert.deepEqual(reportById("mso-profitability")?.exhibits, ["mso.member-payback", "mso.unit-economics", "mso.maturity", "mso.contract-year", "mso.released-hours"]);
 });
 
 test("dependencies name real output paths and catalog input keys", () => {

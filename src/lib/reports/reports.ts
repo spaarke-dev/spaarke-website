@@ -46,12 +46,13 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "mso-profitability",
-    version: 4,
+    version: 5,
     title: "Firm-MSO Profitability",
     question: "Can Spaarke deliver profitably?",
     description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
-    // The investor story (2026-12-16): one Firm-MSO by contract year leads.
-    exhibits: ["mso.member-payback", "mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"],
+    // Owner brief "03 Firm-MSO Profitability" (2026-12-16): four sections in order. Investment and payback, one Firm-MSO's
+    // economics, margin transformation (the contract-year view merged in as a separately labeled basis), then productivity.
+    exhibits: ["mso.member-payback", "mso.unit-economics", "mso.maturity", "mso.contract-year", "mso.released-hours"],
     evidence: ["maturity", "workflow"],
     methodology:
       "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
