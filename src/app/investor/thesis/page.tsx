@@ -21,7 +21,7 @@ export default async function InvestorThesis() {
   const { view, shown, lab, actor } = gate.ws;
   if (!hasThesis(shown)) notFound();
   let exhibits = null;
-  if (shown.opportunity) {
+  if (shown.opportunity || shown.brief) {
     // The investor release when one is published (task 063); before the first release, the set the lab shows.
     const [held, released] = await Promise.all([audiencesFor(actor), releasedResult(actor.access.campaign.slug, "investor")]);
     if (released && !released.ok) console.error(`Our Pitch: the investor release cannot be served: ${released.reason}`);
@@ -36,7 +36,7 @@ export default async function InvestorThesis() {
         title={shown.brief ? "Thesis in Brief" : "Our Pitch"}
         lead={shown.brief ? undefined : "Why Spaarke, why now, and who is building it."}
       />
-      {shown.brief && <ThesisBriefSection view={view} shown={shown} />}
+      {shown.brief && <ThesisBriefSection view={view} shown={shown} plan={exhibits} />}
       {shown.deck && <PitchDeckSection view={view} />}
       {shown.founder && <FounderSection view={view} shown={shown} />}
       {/* The exhibit tiles read the investor release, or before the first release the set the Scenario Lab shows. */}
