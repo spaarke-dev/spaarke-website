@@ -115,6 +115,9 @@ export type Lever = {
   /** One line under the control: what it means, in business terms. */
   help: string;
   control: "percent" | "points" | "currency" | "months" | "count" | "choice";
+  /** The entry limits (Ralph, 2026-12-16): 0 and, for a percent, 100 unless set here; a shift in points has no floor. */
+  min?: number;
+  max?: number;
   /** The engine inputs it writes. */
   keys: readonly InvestorV5Key[];
   choices?: LeverChoice[];
@@ -307,6 +310,8 @@ export const LEVERS: readonly Lever[] = [
     label: "Acquisition pace",
     help: "Moves member signings earlier (positive) or later (negative) while keeping the five-year total. A timing profile, not a growth rate.",
     control: "percent",
+    min: -50,
+    max: 50,
     keys: ["acquisitionPace"],
     applies: (inputs) => [0, 2, 3].includes(inputs.launchDriver as number),
     // A set from before 05.18 has no pace: it reads as 0 and, left at 0, writes nothing.

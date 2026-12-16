@@ -353,6 +353,8 @@ export function InvestorLab(props: InvestorLabProps) {
           onPrint={printAnalysis && !readOnly ? (next, selection) => printAnalysis.onPrint("standard", { inputs: next, selection }) : undefined}
           // Save Scenario (addendum v02): an investor's named scenarios, the lab's "Your scenarios".
           onSave={audience !== "staff" && !readOnly && builderProgram ? (next, name) => saveNamedScenario("investor-v5", name, next) : undefined}
+          // Share from the Builder's report tools: the host's own share, as the lab's (Ralph, 2026-12-16).
+          onShare={onShareRequest && !readOnly ? (next) => onShareRequest(snapshot("investor", ed.version, next as unknown as Values)) : undefined}
           generating={printAnalysis?.busy}
           onClose={endGuide}
           // The investor lab's own "About Scenario Lab" above the walkthrough menu, as on the reports.

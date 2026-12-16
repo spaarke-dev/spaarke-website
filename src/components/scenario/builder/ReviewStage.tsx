@@ -17,7 +17,7 @@
  * operationally infeasible scenario never does, but it is never presented as
  * an achievable plan while conditions are unresolved.
  */
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
 import type { Audience } from "@/lib/reports/types";
 import { runReport, type ReportRun } from "@/components/scenario/investor/report-run";
@@ -34,6 +34,88 @@ import { Conditions } from "./Conditions";
 import { leverText } from "./LeverControl";
 import { Readiness, reviseLinkClass } from "./Readiness";
 import { CashChart, MemberCharts, ScaleCharts, ServiceCharts } from "./StageExhibit";
+
+/**
+ * The report's tools in the title row of Your Investment Case (Ralph,
+ * 2026-12-16): Print, Share, Save and Full Analysis, each only where the host
+ * offers it. Save goes to the scenario name field at the foot of the report.
+ */
+export function ReportTools({
+  onPrint,
+  onShare,
+  canSave,
+  onAnalysis,
+  disabled,
+}: {
+  onPrint?: () => void;
+  onShare?: () => void;
+  canSave: boolean;
+  onAnalysis: () => void;
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const save = () => {
+    const field = document.querySelector<HTMLInputElement>("[data-save-name]");
+    field?.scrollIntoView({ block: "center", behavior: "smooth" });
+    field?.focus({ preventScroll: true });
+  };
+  const items = [
+    onPrint ? { id: "print", label: "Print", run: onPrint } : null,
+    onShare ? { id: "share", label: "Share", run: onShare } : null,
+    canSave ? { id: "save", label: "Save", run: save } : null,
+    { id: "analysis", label: "Full Analysis", run: onAnalysis },
+  ].filter((x): x is { id: string; label: string; run: () => void } => x !== null);
+  return (
+    <div ref={box} className="relative shrink-0" data-report-tools="">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-menu`}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#3d63c4] px-5 text-[15px] font-medium text-white hover:bg-[#2f4fa8] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+      >
+        Report tools
+        <svg viewBox="0 0 20 20" className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="m5 8 5 5 5-5" />
+        </svg>
+      </button>
+      {open && (
+        <ul id={`${id}-menu`} className="border-line absolute right-0 z-20 mt-2 min-w-48 rounded-2xl border bg-white p-1.5 shadow-lg">
+          {items.map((it) => (
+            <li key={it.id}>
+              <button
+                type="button"
+                data-tool={it.id}
+                disabled={disabled && it.id !== "save"}
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+                className="text-fg w-full rounded-xl px-3 py-2.5 text-left text-[15px] hover:bg-[#eef2fb] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none disabled:text-[#9aa3b5] disabled:hover:bg-transparent"
+              >
+                {it.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export type ReviewStageProps = {
   /** The Builder's draft scenario and its engine run (the one state). */
@@ -107,10 +189,30 @@ const HIDDEN_KPIS = new Set(["fundingSelected"]);
 
 /** The case in charts: the Steps 2 to 5 components, each with why it matters (Ralph's Builder brief, 2026-12-16). */
 const CASE_CHARTS: { id: string; stage: number; title: string; why: string }[] = [
-  { id: "member", stage: 2, title: "Member Value", why: "Members gain capabilities and a more scalable operating model while controlling costs, so the proposition holds against keeping today's operations and against building the same capabilities alone." },
-  { id: "service", stage: 3, title: "Firm-MSO Economics", why: "Member savings and Spaarke's margin coexist only if delivery cost actually falls. A repeatable member investment pays back, and the recurring margin after it funds growth." },
-  { id: "scale", stage: 4, title: "Enterprise Scale", why: "Recurring member economics and reusable capabilities, not only new members, drive operating leverage: the central team grows far more slowly than revenue." },
-  { id: "cash", stage: 5, title: "Financial Sustainability", why: "Capital establishes the foundation. The cash path shows the lowest point the plan reaches and when operating cash flow sustains the business." },
+  {
+    id: "member",
+    stage: 2,
+    title: "Member Value",
+    why: "A firm becomes a member because the relationship beats both of its alternatives. Keeping today's operations means carrying a cost base that grows with every new matter, and building enterprise technology, AI and operating capability alone costs more than today and takes years to deliver. As a member, the firm pays less for its existing operations, pays a clear fee for new capabilities, and gains an operating model whose cost grows far more slowly than its workload. That advantage is why members sign, renew and expand, and every other step of the case depends on it.",
+  },
+  {
+    id: "service",
+    stage: 3,
+    title: "Firm-MSO Economics",
+    why: "Each Firm-MSO starts at a loss: it takes over the firm's operations at today's cost while charging a lower fee. Technology, AI and engineered workflows then lower the cost of delivering that work, so the margin builds over the transformation and every year after. The upfront investment in each member is repaid within the contract, after which the relationship contributes recurring margin. Because the same method repeats for every member, member savings and Spaarke's profit come from the same source: delivery cost that actually falls.",
+  },
+  {
+    id: "scale",
+    stage: 4,
+    title: "Enterprise Scale",
+    why: "Delivery cost sits inside each Firm-MSO and grows with its own workload, while Spaarke's platform, engineering and operating expertise are built once and shared across the network. As members join, revenue grows with every relationship and central cost grows far more slowly, so operating leverage rises year by year. Growth comes from recurring contracts that expand in scope, not only from signing new members. That is how positive member economics become enterprise EBITDA.",
+  },
+  {
+    id: "cash",
+    stage: 5,
+    title: "Financial Sustainability",
+    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the minimum reserve throughout, without depending on successive funding rounds. The right raise is the amount that delivers the plan with that margin of safety, not the largest amount available.",
+  },
 ];
 
 type Assumption = { id: string; name: string; text: string; stage: number };
@@ -179,6 +281,7 @@ function SaveScenario({ onSave, disabled }: { onSave: (name: string) => Promise<
           id={`${id}-name`}
           value={name}
           maxLength={60}
+          data-save-name=""
           onChange={(e) => setName(e.target.value)}
           aria-describedby={note ? `${id}-note` : undefined}
           className="border-line-strong mt-1 min-h-11 w-full rounded-xl border bg-white px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
@@ -235,25 +338,19 @@ export function ReviewStage(props: ReviewStageProps) {
         </dl>
       )}
 
-      <section aria-labelledby={`${uid}-assumptions`}>
-        <h3 id={`${uid}-assumptions`} className="text-fg text-[17px] font-semibold">
+      {/* Collapsed by default, and read-only: the steps are revised through the walkthrough menu (Ralph, 2026-12-16). */}
+      <details className={`${frame} px-4 py-3`} data-assumptions-section="">
+        <summary className="text-fg min-h-8 cursor-pointer py-1 text-[17px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
           Your key assumptions
-        </h3>
+        </summary>
         <ul className="mt-2 flex flex-wrap gap-2" data-assumptions={assumptions.length}>
           {assumptions.map((a) => (
-            <li key={a.id} data-assumption={a.id}>
-              <button
-                type="button"
-                onClick={() => onRevise(a.stage)}
-                aria-label={`${a.name}: ${a.text}. Revise in ${JOURNEY[a.stage - 1].title}`}
-                className="border-line min-h-11 rounded-full border bg-white px-3.5 py-1.5 text-left text-[14px] hover:border-[#3d63c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
-              >
-                <span className="text-fg-mid">{a.name}:</span> <span className="text-fg font-medium">{a.text}</span>
-              </button>
+            <li key={a.id} data-assumption={a.id} className="border-line rounded-full border bg-white px-3.5 py-1.5 text-[14px]">
+              <span className="text-fg-mid">{a.name}:</span> <span className="text-fg font-medium">{a.text}</span>
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
       {assessment && (
         <p className={`rounded-2xl border px-4 py-3 text-[14px] leading-relaxed ${STATUS_STYLE[assessment.status]}`} data-assessment={assessment.status}>
@@ -268,16 +365,11 @@ export function ReviewStage(props: ReviewStageProps) {
           </h3>
           {CASE_CHARTS.filter((c) => c.id === "scale" || c.id === "cash" || result.levers).map((c) => (
             <div key={c.id} className={`${frame} grid grid-cols-1 gap-3 p-4 md:p-5`} data-case-chart={c.id}>
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-fg text-[16px] font-semibold">{c.title}</h4>
-                <button type="button" className={`${reviseLinkClass} text-[13px]`} onClick={() => onRevise(c.stage)}>
-                  Revise in Step {c.stage}
-                </button>
-              </div>
+              <h4 className="text-fg text-[16px] font-semibold">{c.title}</h4>
               {c.id === "member" ? <MemberCharts result={result} /> : c.id === "service" ? <ServiceCharts result={result} /> : c.id === "scale" ? <ScaleCharts result={result} /> : <CashChart result={result} />}
-              <details className="text-[13px]">
-                <summary className="text-fg-mid min-h-8 cursor-pointer py-1 font-medium hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">Why this matters</summary>
-                <p className="text-fg mt-1 text-[14px] leading-relaxed">{c.why}</p>
+              <details className="rounded-xl bg-[#f6f6f4] px-4 py-2" data-why="">
+                <summary className="text-fg min-h-9 cursor-pointer py-1.5 text-[15px] font-semibold hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">Why this matters</summary>
+                <p className="text-fg mt-1 pb-2 text-[16px] leading-relaxed">{c.why}</p>
               </details>
             </div>
           ))}

@@ -14,7 +14,7 @@ import { draftDefaults, generate, mixError, mixSizesAvailable, selectionChanges,
 import { builderReducer, builderStorageKey, builderStore, clearSaved, openBuilder, readSaved, stageKeys, writeSaved, type BuilderAction } from "./builder-state";
 import { Conditions } from "./Conditions";
 import { LeverControl } from "./LeverControl";
-import { ReviewStage } from "./ReviewStage";
+import { ReportTools, ReviewStage } from "./ReviewStage";
 import { listNamedScenarios, type NamedScenario } from "./save-scenario";
 import { MarketProfiles, MemberPortfolio, StageExhibit } from "./StageExhibit";
 
@@ -63,6 +63,8 @@ export type ScenarioBuilderProps = {
   onPrint?: (next: InvestorV5Inputs, selection?: Selection) => void;
   /** Saves the draft as a named scenario; resolves to an error message, or null when saved. Absent where saving is not offered. */
   onSave?: (next: InvestorV5Inputs, name: string) => Promise<string | null>;
+  /** Shares the draft with colleagues in the workspace; absent where sharing is not offered. */
+  onShare?: (next: InvestorV5Inputs) => void;
   generating?: boolean;
   /** Kept for callers; the lab closes the Builder from its own toolbar (the case menu) or Back. */
   onClose?: () => void;
@@ -149,6 +151,7 @@ export function ScenarioBuilder({
   onUse,
   onPrint,
   onSave,
+  onShare,
   generating = false,
   lead,
   initialStage = 1,
@@ -263,9 +266,20 @@ export function ScenarioBuilder({
       </div>
     <section aria-labelledby={h("q")} data-scenario-builder="" data-builder-stage={state.stage} data-builder-edited={edited ? "" : undefined} className="border-line mt-4 rounded-2xl border bg-white p-4 md:p-6">
       <header>
+        <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 id={h("q")} ref={heading} tabIndex={-1} className="font-display scroll-mt-48 text-[clamp(22px,2.6vw,30px)] leading-tight font-semibold tracking-[-0.01em] focus:outline-none">
           {stage.question}
         </h2>
+        {isReview && (
+          <ReportTools
+            onPrint={onPrint ? () => handOver(true) : undefined}
+            onShare={onShare ? () => onShare(generate(state.draft).inputs as unknown as InvestorV5Inputs) : undefined}
+            canSave={Boolean(onSave)}
+            onAnalysis={() => handOver()}
+            disabled={run.error !== null}
+          />
+        )}
+        </div>
         <p className="text-fg-mid mt-2 max-w-3xl text-[15px] leading-relaxed">{stage.lead}</p>
       </header>
 
