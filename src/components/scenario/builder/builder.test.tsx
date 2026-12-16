@@ -68,18 +68,18 @@ const values = (x: InvestorV5Inputs) => x as unknown as Record<string, number>;
 test("six stages, the investment economics stage out of the journey", () => {
   assert.deepEqual(
     JOURNEY.map((s) => s.title),
-    ["The Market", "Member Value", "Service Economics", "Enterprise Scale", "Financial Sustainability", "Your Investment Case"],
+    ["The Market", "Member Value", "Firm-MSO Economics", "Enterprise Scale", "Financial Sustainability", "Your Investment Case"],
   );
   assert.equal(REVIEW_STAGE, 6);
 });
 
 test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 13);
+  assert.equal(LEVERS.length, 14);
   // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
   for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
   assert.equal(leversOf(4, values(syntheticV5)).length <= 1, true, "no central capacity choice");
   // At most two levers show on a stage, under either pricing model (engine 05.08 adds the three levers).
-  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 ? 3 : 2), `stage ${s}`);
+  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 || s === 2 ? 3 : 2), `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
 });
 
@@ -154,7 +154,7 @@ test("the Builder Walkthrough menu replaces the step rail and says which step is
   const html = render(3);
   // The menu's button is the fixed title; its list (opened on demand) holds the six steps.
   assert.match(html, /aria-haspopup="listbox"[\s\S]*?>Builder Walkthrough</);
-  assert.match(html, /data-builder-step="">Step 3 of 6: <span[^>]*>Service Economics</);
+  assert.match(html, /data-builder-step="">Step 3 of 6: <span[^>]*>Firm-MSO Economics</);
   assert.doesNotMatch(html, /aria-label="Scenario Builder stages"/);
   assert.doesNotMatch(html, /Save &amp; exit/);
 });
@@ -194,16 +194,15 @@ test("stage 1 explains the firms and counts members and fees by size", () => {
   assert.match(html, /same in every starting case/);
   const line = html.match(/data-spend-line="small"[^>]*>(.*?)<\/p>/)![1].replace(/<[^>]+>/g, "");
   assert.doesNotMatch(line, /\.00/);
-  // The five-year target: members by size from the engine's launches, the total as the headline.
-  assert.match(html, /Our 5 Year Target for Firm-MSO Members/);
-  assert.match(html, /data-portfolio="members"/);
+  // The portfolio mix (Ralph's Builder brief, 2026-12-16): one strip of members by size, no donuts, with Year 5 fee shares.
+  assert.match(html, /data-portfolio="strip"/);
+  assert.doesNotMatch(html, /data-portfolio="members"|data-portfolio="revenue"/);
   const total = Object.values(r.sizes.launchesByYear).flat().reduce((t, n) => t + n, 0);
-  assert.match(html, new RegExp(`data-total="">${total}</p>`));
-  // MLO service fees by size, read from the engine (sizes.revenueByYear), rounded.
-  assert.match(html, /data-portfolio="revenue"/);
-  assert.match(html, /Total MLO service fees/);
+  assert.match(html, new RegExp(`Portfolio mix: ${total} Firm-MSO members over five years`));
   const fees = FIRM_SIZE_LIST.reduce((t, s) => t + (r.sizes.revenueByYear?.[s]?.[4] ?? 0), 0);
-  assert.match(html, new RegExp(`data-total="">${roughMoney(fees).replace("$", "\\$")}</p>`));
+  const smallFees = r.sizes.revenueByYear?.small?.[4] ?? 0;
+  assert.match(html, new RegExp(`${Math.round((smallFees / fees) * 100)}% of Year 5 fees`));
+  assert.match(html, /data-portfolio-table=""/);
   // Spend today against the fee, per size, with the premium named and explained.
   // The spend table left the market stage (Ralph's review, 2026-12-14).
   assert.doesNotMatch(html, /data-spend=/);
@@ -260,12 +259,23 @@ test("Continue is blocked by an invalid value, not by a cash breach, which the c
 test("stage 6 is the investment case: outcomes and the three actions", () => {
   const html = render(6);
   assert.match(html, /data-builder-review=""/);
-  assert.match(html, /View Financial Analysis/);
+  assert.match(html, /Explore Full Financial Analysis/);
   assert.doesNotMatch(html, /Generate Financial Presentation/, "printing only where the host offers it");
   assert.doesNotMatch(html, /Save Scenario/, "saving only where the host offers it");
   const all = render(6, syntheticV5, { onPrint: () => assert.fail("rendering never prints"), onSave: async () => null });
   assert.match(all, /Generate Financial Presentation/);
   assert.match(all, /Save Scenario/);
+});
+
+test("Your Investment Case shows six headline metrics and the Steps 2 to 5 charts, then the comparison before the actions", () => {
+  const html = render(6, THREE_LEVERS);
+  // Six metrics: the selected funding is left to the financial result and the comparison (Ralph's Builder brief, 2026-12-16).
+  assert.equal((html.match(/data-metric="/g) ?? []).length, 6);
+  assert.doesNotMatch(html, /data-metric="fundingSelected"/);
+  for (const id of ["member", "service", "scale", "cash"]) assert.match(html, new RegExp(`data-case-chart="${id}"`), id);
+  assert.match(html, /data-member-panel="alternatives"[\s\S]*data-member-panel="service-margin"[\s\S]*data-member-panel="scale-network"/);
+  assert.ok(html.indexOf('data-compare=""') < html.indexOf("data-review-actions"), "the comparison comes before the actions");
+  assert.match(html, /Why this matters/);
 });
 
 test("the reducer navigates six stages, resets a stage's levers and resumes", () => {
@@ -315,8 +325,17 @@ test("Member Value shows savings by firm size and the three ways to get the capa
 
 test("Enterprise Scale shows the operating network and revenue against central cost, with no central capacity choice", () => {
   const html = render(4, syntheticV5Mix);
-  assert.match(html, /data-network-sentence=""/);
+  const r = runReport(syntheticV5Mix).result!;
+  const annual = r.network.annual;
+  // Ralph's Builder brief (2026-12-16): the network as a line, revenue and central cost indexed to the first year with both.
+  assert.match(html, /data-member-panel="scale-network"/);
+  assert.match(html, new RegExp(`${annual[4].live} operating by the end of Year 5`));
+  const first = annual.findIndex((y) => y.revenue > 0 && y.central > 0);
+  assert.match(html, /data-member-panel="scale-leverage"/);
+  assert.match(html, new RegExp(`indexed to Year ${first + 1}`));
+  assert.match(html, new RegExp(`Central cost is ${Math.round((annual[4].central / annual[4].revenue) * 100)}% of revenue in Year 5`));
   assert.match(html, /Spaarke central cost/);
+  assert.match(html, /data-scale-sentence=""/);
   assert.match(html, /New member firms over five years/);
   for (const gone of ["Grows in steps", "Base budget", "Fully activated", "Launched in the year"]) assert.ok(!html.includes(gone), gone);
 });
@@ -326,28 +345,49 @@ const THREE_LEVERS = { ...syntheticV5Mix, leverMode: 1, operatingSavings: 15, ca
 
 test("under the three levers, Steps 2 and 3 ask for savings, premium, efficiency and the period, and nothing else", () => {
   const v = values(THREE_LEVERS);
-  assert.deepEqual(leversOf(2, v).map((l) => l.id), ["operatingSavings", "capabilityPremium"]);
+  assert.deepEqual(leversOf(2, v).map((l) => l.id), ["operatingSavings", "capabilityPremium", "demandGrowth"]);
   assert.deepEqual(leversOf(3, v).map((l) => l.id), ["transformationReduction", "transformationMonths"]);
   const off = values(syntheticV5);
   assert.ok(!leversOf(2, off).some((l) => l.id === "operatingSavings"));
   assert.ok(leversOf(3, off).some((l) => l.id === "improvement"));
 });
 
-test("Member Value under the three levers shows today, existing operations through MLO, and MLO with new capabilities", () => {
-  const html = render(2, THREE_LEVERS);
-  assert.match(html, /data-member-spend=""/);
-  assert.match(html, /Existing operations through MLO/);
-  assert.match(html, /MLO including new capabilities/);
-  assert.match(html, /data-figure="net-change"[\s\S]*?Saves \$/, "15% savings less a 5% premium is a net saving");
-  assert.ok(!html.includes("Expected annual savings"), "the price position view is gone");
+test("Member Value follows the Step 2 brief: three inputs, the three alternatives, the economics of growth and the member advantage", () => {
+  // Synthetic: 15% savings, 5% premium, a build cost, 50% demand growth with 70% and 20% variable shares.
+  const html = render(2, { ...THREE_LEVERS, demandGrowth: 50, variableShareBaseline: 70, variableShareMlo: 20, buildIncremental: 300 } as InvestorV5Inputs);
+  assert.match(html, /Spend less\. Gain more\. Earn more\./);
+  for (const label of ["Savings on existing operations", "Investment in new capabilities", "Growth in operating demand"]) assert.ok(html.includes(label), label);
+  assert.match(html, /data-member-panel="alternatives"/);
+  assert.match(html, />Build independently</);
+  assert.match(html, /annual advantage vs\. build/);
+  assert.match(html, /below today&#x27;s in-scope budget \(10% below\)/, "15% savings less a 5% premium is 10% below today");
+  assert.match(html, /data-member-panel="growth"/);
+  assert.match(html, /annual advantage at 50% growth/);
+  assert.match(html, /Member advantage/);
+  assert.ok(!html.includes("data-member-spend"), "the horizontal fee bars are replaced");
+  // No growth figure (an older record): the growth chart still draws at 0%, a gap of today's saving.
+  const none = render(2, { ...THREE_LEVERS, demandGrowth: 0 } as InvestorV5Inputs);
+  assert.match(none, /at 0% growth/);
 });
 
-test("Service Economics under the three levers shows the margin at launch, after the transformation and in Year 5", () => {
+test("Firm-MSO Economics under the three levers shows fee against cost at three points and one member's payback", () => {
   const html = render(3, THREE_LEVERS);
+  const r = runReport(THREE_LEVERS).result!;
+  const l = r.levers!;
   assert.match(html, /data-service-table=""/);
-  assert.match(html, /Gross margin, at launch/);
+  assert.match(html, /data-member-panel="service-margin"/);
   assert.match(html, /After 10 months/);
-  assert.match(html, /data-figure="margin-inception"[\s\S]*?>-/, "the Firm-MSO starts at a loss on the firm's own cost");
+  // The margins in the panel's foot, read from the engine; the Firm-MSO starts at a loss on the firm's own cost.
+  assert.ok(l.inception.margin! < 0);
+  assert.match(html, new RegExp(`Gross margin ${Number(l.inception.margin!.toFixed(1))}% at launch`));
+  // Efficiency applies to existing operations; total delivery cost falls by less (the brief's 35% against 16% question).
+  const existing = Math.round((1 - l.afterTransformation.costExisting / l.inception.costExisting) * 100);
+  assert.equal(existing, 30);
+  assert.match(html, /lowers the cost of the firm&#x27;s existing operations by 30% over the transformation/);
+  // One member's cumulative cash from signing, with its payback month.
+  const e = r.metrics.bySize.medium!;
+  assert.match(html, /data-member-panel="service-payback"/);
+  assert.match(html, e.paybackAge === null ? /Not paid back within 60 months/ : new RegExp(`Pays back in month ${e.paybackAge} after signing`));
   assert.ok(!html.includes("Months before savings start") && !html.includes("Annual realized cost improvement"));
 });
 
