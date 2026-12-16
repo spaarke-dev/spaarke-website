@@ -233,7 +233,7 @@ export const LEVERS: readonly Lever[] = [
   {
     id: "transformationReduction",
     stage: 3,
-    label: "Delivery efficiency target",
+    label: "Process efficiency gain",
     help: "How far the Firm-MSO lowers the cost of running the firm's existing operations by the end of the transformation, through technology, AI and engineered workflows.",
     control: "percent",
     applies: leversOn,

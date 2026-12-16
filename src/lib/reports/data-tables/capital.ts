@@ -210,7 +210,7 @@ export const capitalSensitivities: InvestorDataTable = {
     NETWORK_UNITS,
     "Each case changes one assumption and keeps the scenario's funding events; the combined downside applies every case at once. Rank orders the cases by the absolute change in the 60-month funding need: the peak cash need through month 60 less opening cash.",
     "Each case applies to every firm size: it changes the base (Medium) terms and the same input in the Small and Large terms where those sizes set their own value.",
-    "With the three levers, the price, delivery cost and readiness cases are operating savings +5 points, the delivery efficiency target 10 points lower and the transformation 6 months longer.",
+    "With the three levers, the price, delivery cost and readiness cases are operating savings +5 points, the process efficiency gain 10 points lower and the transformation 6 months longer.",
     NOT_ADVICE,
     HORIZON,
   ],

@@ -50,7 +50,7 @@ const catalogFields = [
 ];
 const costFields = [
   // Release 05.08: delivery efficiency (read when the set's leverMode is 1)
-  f("transformationReduction", "Delivery efficiency target", 0, 80, 1, "%"),
+  f("transformationReduction", "Process efficiency gain", 0, 80, 1, "%"),
   f("transformationMonths", "Transformation period", 0, 48, 1, "months"),
   f("ongoingEfficiency", "Ongoing efficiency after the transformation, a year", 0, 20, 0.5, "%"),
   f("transformationLead", "Transformation months before go-live", 0, 12, 1, "months"),
