@@ -135,6 +135,10 @@ export type CapitalConclusion = {
   note?: string;
 };
 
+/** The lead under 04's headline (owner wording, 2026-12-16); no figures. */
+export const CAPITAL_LEAD =
+  "Initial capital establishes Spaarke\u2019s technology foundation, operating infrastructure and member network. As recurring operating contribution grows and member investments are recovered, the business is designed to increasingly finance its own expansion.";
+
 /** The owner's line under a sustainable capital conclusion (2026-12-16). True only when the scenario reaches sustained positive cash flow. */
 export const SUSTAINABILITY_NOTE =
   "Spaarke is designed to reach financial sustainability through recurring operating relationships. Additional capital can accelerate member acquisition, transformation and market expansion rather than fund continuing operating losses.";
@@ -327,7 +331,8 @@ function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | 
 
 /** The story's capital headline when the funding carries the plan; otherwise the standing headline. */
 function storyCapital(r: R): string | null {
-  return capitalAssessment(r).status === "funded" ? "The initial funding carries the plan to self-funding." : null;
+  // Owner wording (2026-12-16), only when the selected funding carries the plan.
+  return capitalAssessment(r).status === "funded" ? "Building a business that can fund its own growth." : null;
 }
 
 /** The headlines of the investor story's new cards, each with its truthful alternatives. */
@@ -514,7 +519,16 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
       ? "Monthly cash flow does not turn sustainably positive within 60 months."
       : `Monthly cash flow stays positive from ${monthShort(a.sustainedMonth, "N/A")}.`;
   const gap = gapZero > 0 ? ` Keeping cash above zero needs ${approxK(gapZero)} more.` : "";
-  const capital = `${low} ${sustain}${gap}`;
+  const needed = read(summaryKpis, "capitalNeeded", r);
+  // Owner wording (2026-12-16) when cash stays above zero; the facts as they are otherwise.
+  const capital =
+    needed !== null && selected !== null && trough !== null && trough >= 0
+      ? `The modeled operating plan requires ${moneyK(needed)} in initial capital before a liquidity reserve. With ${moneyK(selected)} in selected funding, the business maintains a minimum cash balance of ${moneyK(trough)} and ${
+          a.sustainedMonth === null || a.sustainedMonth === undefined
+            ? "monthly operating cash flow does not turn sustainably positive within 60 months"
+            : `achieves sustained positive monthly operating cash flow from Month ${a.sustainedMonth}`
+        }.`
+      : `${low} ${sustain}${gap}`;
 
   // 07: staff only.
   const ebitda5 = read(summaryKpis, "ebitda5", r);

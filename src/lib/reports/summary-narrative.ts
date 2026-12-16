@@ -69,7 +69,12 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
   },
   capital: {
     exhibitId: "summary.capital",
-    text: "Our capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Initial capital builds the reusable technology foundation, operating infrastructure and member network. The objective is for recurring operating contribution to fund continued growth, with future capital serving as an accelerator of expansion rather than a requirement for survival.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Spaarke's capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Long-term contracted revenue, rapid member investment recovery and expanding operating margins are the foundations of this approach.",
+      "The combination of repeatable member economics and shared enterprise capabilities creates the potential to reinvest operating cash flow into expanding the network, further strengthening the economics of the business.",
+      "Additional investment can then be evaluated against the incremental growth it enables, rather than simply extending the operating runway. The objective is to maximize capital productivity while maintaining appropriate financial resilience.",
+    ].join("\n\n"),
   },
   growth: {
     exhibitId: "member.scale-economics",

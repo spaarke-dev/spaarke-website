@@ -11,6 +11,7 @@ import { LOWER_FROM_DAY_ONE, memberValueWaterfall, msoMemberPaybackV2 as msoMemb
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { investmentSource, STAFF_EXHIBITS } from "@/lib/reports/staff-exhibits";
 import { SYNTHETIC_STAFF_INVESTMENT } from "@/lib/reports/r6/fixture";
+import { CAPITAL_LEAD } from "@/lib/reports/executive-overview";
 import { executiveOverview, exhibitDescriptions, exhibitHeadlines, headerSentence } from "@/lib/reports/executive-overview";
 import { SUMMARY_NARRATIVE, SUMMARY_NARRATIVE_VERSION, VALUATION_AVAILABILITY } from "@/lib/reports/summary-narrative";
 import { ExpandedChart } from "./SummaryModals";
@@ -485,6 +486,10 @@ test("01 and 03 legends name their series", () => {
   const pb = block(html, "mso.member-payback");
   assert.ok(pb.includes(esc(PAYBACK_LEAD)));
   for (const t of ["Investment recovery", "From signing", "total investment", "Annual contracted revenue", "CRR / TMI"]) assert.ok(pb.includes(t), t);
+  // 04: the owner's lead and card labels (2026-12-16).
+  const cp = block(html, "summary.capital");
+  assert.ok(cp.includes(esc(CAPITAL_LEAD)));
+  for (const t of ["Minimum capital required", "Before liquidity reserve", "Selected capitalization", "minimum cash", "Cash-flow sustainability", "Sustained operating cash flow positive"]) assert.ok(cp.includes(t), t);
   // 03: the owner's lead and card notes (2026-12-16).
   const lv = block(html, "scale.revenue-delivery");
   assert.ok(lv.includes(esc(LEVERAGE_LEAD)));

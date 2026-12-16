@@ -4,6 +4,7 @@ import type { Audience, ExhibitDef, ReportTarget, Unit } from "@/lib/reports/typ
 import {
   approxK,
   capitalConclusion,
+  CAPITAL_LEAD,
   capitalDistinction,
   executiveOverview,
   exhibitDescriptions,
@@ -715,14 +716,32 @@ function CapitalSustainability({ result, level, nav, headline, description }: { 
 
   return (
     <Card exhibitId={summaryCapital.exhibitId} eyebrow="04 / Capital efficiency" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[summaryCapital.exhibitId]} nav={nav}>
+      <p className="text-fg text-[15px] leading-snug font-medium" data-capital-lead="">
+        {CAPITAL_LEAD}
+      </p>
       <Figures columns="grid-cols-3">
-        <Figure id="capitalNeeded" label="Capital needed through M60" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} />
-        <Figure id="capitalSelected" label="Selected funding" value={textOf(summaryCapital, "capitalSelected", result)} />
-        {gapZero !== null && gapZero > 0 ? (
-          <Figure id="gapToZeroHeadline" label="Funding gap to zero" value={approxK(gapZero)} tone="warning" note={`Cash first negative ${monthShort(firstNegative, "N/A")}`} />
-        ) : (
-          <Figure id="lowestCash" label="Lowest cash" value={textOf(summaryCapital, "trough", result)} tone={toneOf(valueOf(summaryCapital, "trough", result))} note={troughMonth === null ? undefined : `In ${monthShort(troughMonth, "N/A")}`} />
-        )}
+        <Figure id="capitalNeeded" label="Minimum capital required" value={textOf(summaryKpis, "capitalNeeded", result)} tone={kpiTone("capitalNeeded", result)} note="Before liquidity reserve" />
+        {/* Owner review (2026-12-16): the lowest cash moves under the selected funding; a shortfall is stated there instead. */}
+        <Figure
+          id="capitalSelected"
+          label="Selected capitalization"
+          value={textOf(summaryCapital, "capitalSelected", result)}
+          note={
+            gapZero !== null && gapZero > 0
+              ? `${approxK(gapZero)} short; cash below zero ${monthShort(firstNegative, "N/A")}`
+              : valueOf(summaryCapital, "trough", result) === null
+                ? undefined
+                : `${textOf(summaryCapital, "trough", result)} minimum cash`
+          }
+          noteTone={gapZero !== null && gapZero > 0 ? "negative" : undefined}
+        />
+        <Figure
+          id="sustainedMonth"
+          label="Cash-flow sustainability"
+          value={sustained === null ? "Not within 60 months" : `Month ${sustained}`}
+          tone={sustained === null ? "negative" : "positive"}
+          note={sustained === null ? undefined : "Sustained operating cash flow positive"}
+        />
       </Figures>
       <Chart print={nav.print} title="Monthly cash against the minimum reserve ($M)" periods={months} series={[cash]} unit="usd" references={references} markers={markers} description={describe} range={`1-${months.length}`} width={nav.print ? 1060 : HALF_WIDTH} />
       <p className="text-fg-mid text-[13px] leading-relaxed" data-capital-distinction="">
