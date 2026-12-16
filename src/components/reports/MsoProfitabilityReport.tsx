@@ -423,7 +423,7 @@ function UnitEconomics({ result }: { result: R }) {
       id="mso.unit-economics"
       number="02"
       title="The Economics of One Firm-MSO"
-      tagline="A profitable recurring operating relationship."
+      tagline={gross < 0 ? "A recurring operating relationship, not yet profitable in this scenario." : "A profitable recurring operating relationship."}
       lead="Spaarke is compensated for delivering integrated operating capabilities through a recurring contractual fee. By leveraging technology, AI and engineered workflows, each Firm-MSO is designed to generate recurring gross profit while providing members with enhanced capabilities and operating efficiency."
     >
       <Kpis four>

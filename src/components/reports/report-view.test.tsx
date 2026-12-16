@@ -639,3 +639,13 @@ test("mso-profitability 01: the chart runs past 18 months to show a later recove
   assert.ok(html.includes('data-periods="30"'), "30 months");
   assert.ok(renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />).includes('data-periods="18"'), "the exhibit's 18 months otherwise");
 });
+
+test("financial-performance leads read the scenario: a Year 5 operating loss does not claim earnings (owner, 2026-12-16)", () => {
+  const base = render("financial-performance", syntheticV5);
+  assert.ok(base.includes("One profitable enterprise.") && base.includes("Generating earnings."), "base plan copy");
+  const stressed: InvestorV5Inputs = { ...syntheticV5, priceAdjustment: -40 };
+  assert.ok(calculate(stressed).network.annual[4].ebitda < 0, "the stress has a Year 5 loss");
+  const fp = render("financial-performance", stressed);
+  for (const k of ["One profitable enterprise.", "Generating earnings.", "creating the potential for substantial earnings growth"]) assert.ok(!fp.includes(k), k);
+  for (const k of ["Not yet one profitable enterprise.", "Earnings not yet reached in this scenario.", "below breakeven in this scenario"]) assert.ok(fp.includes(k), k);
+});

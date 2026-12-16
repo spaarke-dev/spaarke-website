@@ -217,6 +217,9 @@ function firstYearLoss(result: R): string | null {
   return `${opening} Direct delivery costs exceed recognized revenue by ${tenths(-y1.gross) === 0 ? moneyK(-y1.gross) : millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
 }
 
+/** Owner (2026-12-16): the fixed leads claim earnings, so a scenario with a Year 5 operating loss reads its own copy. */
+const lossInYear5 = (r: R) => (r.network.annual[4]?.ebitda ?? 0) < 0;
+
 function Growth({ result, link }: { result: R; link?: Link }) {
   const a = result.network.annual;
   const turn = a.findIndex((y) => y.ebitda > 0);
@@ -227,8 +230,12 @@ function Growth({ result, link }: { result: R; link?: Link }) {
       id={fiveYear.exhibitId}
       number="01"
       title="Growth & Profitability"
-      tagline="Building scale. Expanding margins. Generating earnings."
-      lead="Spaarke's financial model combines long-duration recurring revenue with improving Firm-MSO delivery economics and shared enterprise infrastructure. As the member network expands, recurring operating contribution increasingly exceeds the cost of establishing new members and supporting the enterprise, creating the potential for substantial earnings growth."
+      tagline={lossInYear5(result) ? "Building scale. Earnings not yet reached in this scenario." : "Building scale. Expanding margins. Generating earnings."}
+      lead={
+        lossInYear5(result)
+          ? "Spaarke's financial model combines long-duration recurring revenue with improving Firm-MSO delivery economics and shared enterprise infrastructure. In this scenario, recurring operating contribution does not yet cover the cost of establishing new members and supporting the enterprise by Year 5, so operating EBITDA is still negative. The sections below show where the gap sits."
+          : "Spaarke's financial model combines long-duration recurring revenue with improving Firm-MSO delivery economics and shared enterprise infrastructure. As the member network expands, recurring operating contribution increasingly exceeds the cost of establishing new members and supporting the enterprise, creating the potential for substantial earnings growth."
+      }
     >
       <Kpis four>
         <Kpi id="earned5" label="Y5 recognized revenue" value={textOf(toCash, "earned5", result)} note="Earned during the year" />
@@ -356,8 +363,12 @@ function Bridge({ result, link }: { result: R; link?: Link }) {
       id={bridge.exhibitId}
       number="02"
       title="From Member Contribution to EBITDA"
-      tagline="Two sources of operating leverage. One profitable enterprise."
-      lead="Technology-led transformation improves the delivery economics of individual Firm-MSOs, while shared technology, intellectual property and operating expertise enable Spaarke's central infrastructure to support an expanding network. Together, these two sources of operating leverage translate recurring member contribution into enterprise earnings."
+      tagline={e < 0 ? "Two sources of operating leverage. Not yet one profitable enterprise." : "Two sources of operating leverage. One profitable enterprise."}
+      lead={
+        e < 0
+          ? "Technology-led transformation improves the delivery economics of individual Firm-MSOs, while shared technology, intellectual property and operating expertise enable Spaarke's central infrastructure to support an expanding network. In this scenario, Year 5 member contribution does not yet cover central SG&A and launch costs, so the enterprise is still operating at a loss."
+          : "Technology-led transformation improves the delivery economics of individual Firm-MSOs, while shared technology, intellectual property and operating expertise enable Spaarke's central infrastructure to support an expanding network. Together, these two sources of operating leverage translate recurring member contribution into enterprise earnings."
+      }
     >
       <Kpis four>
         <Kpi id="contribution5" label="Y5 contribution" value={textOf(bridge, "contribution5", result)} note="Before central and launch costs" tone={toneOf(c)} />
@@ -615,8 +626,12 @@ function Margins({ result, link }: { result: R; link?: Link }) {
       id={leverage.exhibitId}
       number="03"
       title="Margin Expansion"
-      tagline="Technology-led delivery supports expanding margins."
-      lead="Profitability improves as member operations mature and shared infrastructure supports a larger revenue base. Rapid acquisition of new members can dilute blended margins even while mature member economics improve."
+      tagline={e5 !== null && e5 < 0 ? "Year 5 margins stay below breakeven in this scenario." : "Technology-led delivery supports expanding margins."}
+      lead={
+        e5 !== null && e5 < 0
+          ? "Profitability is designed to improve as member operations mature and shared infrastructure supports a larger revenue base, but in this scenario the Year 5 EBITDA margin is still negative. Rapid acquisition of new members can dilute blended margins even while mature member economics improve."
+          : "Profitability improves as member operations mature and shared infrastructure supports a larger revenue base. Rapid acquisition of new members can dilute blended margins even while mature member economics improve."
+      }
     >
       <Kpis>
         <Kpi id="grossMargin1" label="Year 1 gross margin" value={textOf(leverage, "grossMargin1", result)} note="Initial network economics" tone={toneOf(valueOf(leverage, "grossMargin1", result))} />
