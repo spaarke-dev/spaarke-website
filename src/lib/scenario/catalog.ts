@@ -242,6 +242,8 @@ const ROWS: Row[] = [
   ["signSmall2", "Small firms signed in Year 2", "The number of small member firms that sign in Year 2; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signSmall3", "Small firms signed in Year 3", "The number of small member firms that sign in Year 3; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signSmall4", "Small firms signed in Year 4", "The number of small member firms that sign in Year 4; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  // Release 05.18: a timing profile on the signings (or launches), keeping the five-year total.
+  ["acquisitionPace", "Acquisition pace", "Moves member signings earlier (positive) or later (negative) while keeping the five-year total: at +20%, a fifth of each year's signings move one year earlier. Signings moved later than Year 5 drop out of the plan and are reported. A timing profile, not a growth rate.", "rate", PCT, "scenario", NETWORK, 4],
   ["signSmall5", "Small firms signed in Year 5", "The number of small member firms that sign in Year 5; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signMedium1", "Medium firms signed in Year 1", "The number of medium member firms that sign in Year 1; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signMedium2", "Medium firms signed in Year 2", "The number of medium member firms that sign in Year 2; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
@@ -561,6 +563,8 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   launches3: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches4: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches5: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  // Release 05.18: not under the funnel driver, which sets its own launches.
+  acquisitionPace: at(4, "material", "portfolio", "percent", { visibleWhen: { key: "launchDriver", in: [0, 2, 3] }, question: "Should members sign sooner or later than planned, keeping the same total?" }),
   // Release 05.05: signings by firm size, shown only when they drive the launches.
   signSmall1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
   signSmall2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),

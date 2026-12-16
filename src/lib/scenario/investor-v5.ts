@@ -57,6 +57,8 @@ import {
   V5_0515_KEYS,
   V5_0517_DEFAULTS,
   V5_0517_KEYS,
+  V5_0518_DEFAULTS,
+  V5_0518_KEYS,
   ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
   LAUNCH_SHARE_KEYS,
@@ -67,6 +69,7 @@ import {
   SIGN_KEYS,
   V5_NEW_INTEGER_KEYS,
   V5_SIGNED_KEYS,
+  type AcquisitionPaceV5,
   type FeeBridge,
   type GrowthPointV5,
   type GrowthV5,
@@ -130,6 +133,8 @@ export {
   V5_0515_KEYS,
   V5_0517_DEFAULTS,
   V5_0517_KEYS,
+  V5_0518_DEFAULTS,
+  V5_0518_KEYS,
   type InvestorV5Inputs,
   type InvestorV5Key,
 };
@@ -192,7 +197,103 @@ const kept = (a: InvestorV5Inputs) => a as unknown as InvestorInputs;
  * still fails validation. The engine entry points apply it, so callers holding
  * older inputs (BP-01 seeding, stored sets) keep their results.
  */
-const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => withGrowthSignings(withDerivedProfile(upgradeToCurrent(a) as InvestorV5Inputs));
+const beforePace = (a: InvestorV5Inputs): InvestorV5Inputs => withGrowthSignings(withDerivedProfile(upgradeToCurrent(a) as InvestorV5Inputs));
+const asCurrent = (a: InvestorV5Inputs): InvestorV5Inputs => withAcquisitionPace(beforePace(a));
+
+// ---------------------------------------------------------------------------
+// Release 05.18: the acquisition pace
+// ---------------------------------------------------------------------------
+
+/**
+ * One year-by-year series with `pace`% of each year's firms moved one year
+ * earlier (pace > 0, Years 2 to 5) or later (pace < 0, Years 1 to 4; Year 5's
+ * share drops out). Whole firms by largest remainder over the five years and
+ * the dropped bucket (ties to the earlier year, the dropped bucket last), so
+ * the kept and dropped firms add up to the series' total exactly.
+ */
+export function paceSeries(series: readonly number[], pace: number): { years: number[]; dropped: number } {
+  const n = series.length;
+  const p = Math.abs(pace) / 100;
+  const exact = new Array<number>(n + 1).fill(0);
+  series.forEach((x, y) => {
+    if (pace > 0 && y > 0) {
+      exact[y - 1] += x * p;
+      exact[y] += x * (1 - p);
+    } else if (pace < 0) {
+      exact[y] += x * (1 - p);
+      exact[y + 1] += x * p; // y + 1 === n is the dropped bucket
+    } else exact[y] += x;
+  });
+  const total = series.reduce((t, x) => t + x, 0);
+  const out = exact.map((x) => Math.floor(x + 1e-9));
+  let left = total - out.reduce((t, x) => t + x, 0);
+  const order = exact.map((x, i) => [x - out[i], i] as const).sort((u, v) => v[0] - u[0] || u[1] - v[1]);
+  for (const [, i] of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return { years: out.slice(0, n), dropped: out[n] };
+}
+
+/** Where the pace applies: signings by firm size under the tiers driver, the launch plan under the plan and target drivers, nothing under the funnel. */
+const paceTarget = (a: InvestorV5Inputs): AcquisitionPaceV5["appliedTo"] =>
+  a.acquisitionPace === 0 ? null : a.launchDriver === LAUNCH_DRIVER.tiers ? "signings" : a.launchDriver === LAUNCH_DRIVER.funnel ? null : "launches";
+
+/**
+ * The inputs with the acquisition pace applied and then set to 0, so applying
+ * it again changes nothing. Under signings by size the moved signings are
+ * entered as they stand (signingsMode 0), since growth rates would rebuild
+ * Years 2 to 5 from Year 1.
+ */
+export function withAcquisitionPace(a: InvestorV5Inputs): InvestorV5Inputs {
+  if (!isRecord(a) || !a.acquisitionPace) return a;
+  if (!Number.isFinite(a.acquisitionPace) || Math.abs(a.acquisitionPace) > 100) throw new Error("The acquisition pace must be -100% to 100%");
+  const to = paceTarget(a);
+  const out: InvestorV5Inputs = { ...a, acquisitionPace: 0 };
+  if (to === "signings") {
+    for (const size of FIRM_SIZES) paceSeries(SIGN_KEYS[size].map((k) => a[k]), a.acquisitionPace).years.forEach((c, i) => (out[SIGN_KEYS[size][i]] = c));
+    out.signingsMode = 0;
+  } else if (to === "launches") {
+    paceSeries(LAUNCH_KEYS.map((k) => a[k]), a.acquisitionPace).years.forEach((c, i) => (out[LAUNCH_KEYS[i]] = c));
+  }
+  return out;
+}
+
+/** What the pace did, from the inputs before it, the metrics' years telling which plan years go over onboarding capacity or the funnel. */
+function paceSummary(pre: InvestorV5Inputs, years: readonly { onboardingGap: number | null; monthsOverOnboardingCapacity: number | null; funnelShortfall: number }[], funnelApplies: boolean): AcquisitionPaceV5 {
+  const to = paceTarget(pre);
+  const series = (b: InvestorV5Inputs): number[] =>
+    to === "signings" || (to === null && pre.launchDriver === LAUNCH_DRIVER.tiers) ? signingsByYear(b) : LAUNCH_KEYS.map((k) => b[k]);
+  const before = series(pre);
+  const post = withAcquisitionPace(pre);
+  const after = series(post);
+  let dropped = 0;
+  if (to === "signings") for (const size of FIRM_SIZES) dropped += paceSeries(SIGN_KEYS[size].map((k) => pre[k]), pre.acquisitionPace).dropped;
+  else if (to === "launches") dropped = paceSeries(before, pre.acquisitionPace).dropped;
+  // Firms moved: the cumulative shift between the series (each firm moves one year at most).
+  let moved = dropped, cb = 0, ca = 0;
+  for (let y = 0; y < before.length - 1; y++) {
+    cb += before[y];
+    ca += after[y];
+    moved += Math.abs(ca - cb);
+  }
+  if (to === null) moved = 0;
+  const overOnboardingCapacity = years.flatMap((y, i) => ((y.onboardingGap ?? 0) > 0 || (y.monthsOverOnboardingCapacity ?? 0) > 0 ? [i + 1] : []));
+  const overFunnel = funnelApplies ? years.flatMap((y, i) => (y.funnelShortfall > 1e-9 ? [i + 1] : [])) : [];
+  return {
+    pace: pre.acquisitionPace,
+    appliedTo: to,
+    before,
+    after,
+    moved,
+    dropped,
+    totalKept: dropped === 0,
+    overOnboardingCapacity,
+    overFunnel,
+    infeasible: overOnboardingCapacity.length > 0 || overFunnel.length > 0,
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Release 05.09: signings from Year 1 and a growth rate for each later year
@@ -1809,7 +1910,7 @@ export function calculate(input: InvestorV5Inputs) {
         sizes.present.map((s) => sizes.bySize[s]!),
         sizes.present.map((s) => sizes.weights[s]),
       );
-  return {
+  const result = {
     engineVersion: INVESTOR_V5_ENGINE_VERSION,
     schema: COMMERCIAL_SCHEMA,
     bridge: firm.bridge,
@@ -1864,6 +1965,10 @@ export function calculate(input: InvestorV5Inputs) {
       metricsBasis!.standalone,
     ),
   };
+  // Release 05.18: what the acquisition pace did, and the years it leaves over onboarding capacity or the funnel.
+  const pre = beforePace(input);
+  const funnelApplies = pre.qualified > 0 && pre.designRate > 0 && pre.signRate > 0;
+  return { ...result, acquisitionPace: paceSummary(pre, result.metrics.years, funnelApplies) };
 }
 
 export type InvestorV5Outputs = ReturnType<typeof calculate>;
@@ -1979,9 +2084,16 @@ export function upgradeTo0517(inputs: unknown): unknown {
   return { ...V5_0517_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.17. */
+/** The declared schema upgrade from release 05.17 to 05.18: a record without acquisitionPace gets 0, which reproduces 05.17. */
+export function upgradeTo0518(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0518_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0518_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.18. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))));
+  upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

@@ -37,6 +37,7 @@ import {
   V5_0514_DEFAULTS,
   V5_0515_DEFAULTS,
   V5_0517_DEFAULTS,
+  V5_0518_DEFAULTS,
   V5_KEPT_KEYS,
   type InvestorV5Inputs,
 } from "./types";
@@ -103,6 +104,7 @@ export function convertV4Inputs(a: InvestorInputs): Conversion {
     ...V5_0514_DEFAULTS,
     ...V5_0515_DEFAULTS,
     ...V5_0517_DEFAULTS,
+    ...V5_0518_DEFAULTS,
   } as InvestorV5Inputs;
   for (const k of INVESTOR_V5_KEYS) if (typeof inputs[k] !== "number") throw new Error(`Conversion left ${k} unset`);
   return { inputs, droppedFeeDecline: a.feeDecline };

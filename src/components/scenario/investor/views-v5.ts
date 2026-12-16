@@ -89,6 +89,7 @@ const budgetFields = [
   f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
 ];
 const launchFields = [
+  f("acquisitionPace", "Acquisition pace (+ earlier, − later)", -50, 50, 5, "%"),
   f("launches1", "New Firm-MSOs in Year 1", 0, LAUNCH_MAX[0]),
   f("launches2", "New Firm-MSOs in Year 2", 0, LAUNCH_MAX[1]),
   f("launches3", "New Firm-MSOs in Year 3", 0, LAUNCH_MAX[2]),
