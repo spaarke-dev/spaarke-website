@@ -83,3 +83,8 @@ test("05.22: centralRule names the rule that sets the central cost charged", () 
   assert.equal(calculate({ ...syntheticV5, capacityMode: 0 } as InvestorV5Inputs).centralRule, "budget");
   assert.equal(calculate({ ...syntheticV5, capacityMode: 3, centralRevenueShare: 5 } as InvestorV5Inputs).centralRule, "revenueShare");
 });
+
+test("05.22: with capacity steps after Year 2 the central budget growth is inactive", () => {
+  assert.ok([...inactiveInputs({ ...syntheticV5, capacityMode: 1 } as InvestorV5Inputs).keys()].includes("centralGrowth"));
+  assert.equal(calculate({ ...syntheticV5, capacityMode: 1 } as InvestorV5Inputs).centralRule, "capacity");
+});

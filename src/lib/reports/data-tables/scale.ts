@@ -230,9 +230,16 @@ export const scaleCentralCapacity: InvestorDataTable = {
     // Release 05.22: while central cost scales with revenue, only the Year 1 budget is read (the floor); the later budget
     // years are inputs the model does not use, so the table shows the cost applied and the rule, not a second schedule.
     const scales = r.centralRule === "revenueShare";
+    // With capacity steps after Year 2 the later budget years are not read either: the Year 2 budget holds and the steps add to it.
+    const stepped = r.centralRule === "capacity";
     return [
       ...(scales
         ? [row("Central cost rule", "text", a.map((_, i) => (i === 0 ? "Year 1 budget, the floor" : "Floor, or the central share of revenue if higher")))]
+        : stepped
+        ? [
+            row("Central cost rule", "text", a.map((_, i) => (i === 0 ? "Year 1 budget" : i === 1 ? "Year 2 budget" : "Year 2 budget plus capacity steps"))),
+            row("Central budget by plan year (Years 1 and 2 applied)", "usd", r.central.map((y, i) => (i < 2 ? y.total : NOT_DEFINED))),
+          ]
         : [
             row("Central budget: direct", "usd", r.central.map((y) => y.direct)),
             row("Central budget: indirect", "usd", r.central.map((y) => y.indirect)),

@@ -319,7 +319,7 @@ const ROWS: Row[] = [
   ["baseCapacity", "Firm-MSOs the base central budget supports", "The number of Firm-MSOs the base central budget can support.", "count", "Firm-MSOs", "base", CENTRAL, 4],
   ["capacityIncrement", "Firm-MSOs added per capacity step", "The number of Firm-MSOs each capacity step adds.", "count", "Firm-MSOs", "base", CENTRAL, 4],
   ["capacityCost", "Annual cost per capacity step", "The annual central cost of each capacity step; with steps from Year 1 and scale economies, the cost of the first step.", "money", K_YEAR, "base", CENTRAL, 4],
-  ["capacityStepDecline", "Scale economies per capacity step", "How much less each capacity step costs than the one before, in percent, with steps from Year 1 and scale economies.", "rate", PCT, "base", CENTRAL, 4],
+  ["capacityStepDecline", "Scale economies per capacity step", "How much less each capacity step costs than the one before, in percent, with capacity steps.", "rate", PCT, "base", CENTRAL, 4],
 
   // Billing (base) and collection (scenario)
   ["baseBilling", "Base fee billing", "When the base fee is billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
@@ -448,7 +448,8 @@ const BY_SIZE = { key: "launchDriver", in: [3] } as const satisfies BuilderVisib
 const NOT_BY_SIZE = { key: "launchDriver", in: [0, 1, 2] } as const satisfies BuilderVisibility;
 const FIXED_SEED = { key: "fundingMode", in: [0] } as const satisfies BuilderVisibility;
 const STEPPED = { key: "capacityMode", in: [1, 2] } as const satisfies BuilderVisibility;
-const STEP_ECONOMIES = { key: "capacityMode", in: [2] } as const satisfies BuilderVisibility;
+// Scale economies apply to capacity steps in both stepped modes: after Year 2 (1) and from Year 1 (2).
+const STEP_ECONOMIES = { key: "capacityMode", in: [1, 2] } as const satisfies BuilderVisibility;
 const SIGNINGS_TYPED = { key: "signingsMode", in: [0] } as const satisfies BuilderVisibility;
 const SIGNINGS_GROWTH = { key: "signingsMode", in: [1] } as const satisfies BuilderVisibility;
 const SIGNINGS_MODE_CHOICES: BuilderChoice[] = [
