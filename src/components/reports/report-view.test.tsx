@@ -204,7 +204,8 @@ for (const id of REPORTS) {
       assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
       assert.ok(html.includes('id="exhibit-scale.revenue-delivery"') && html.includes('data-chart="Revenue against delivery cost"'), "revenue against delivery cost and margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
-      assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
+      // Engine 05.19: with no capex or tax entered, no free cash flow, net income or FCF-basis Rule of 40 is claimed.
+      assert.doesNotMatch(html, /free cash flow is|data-metric="fcf5"|FCF basis/, "no unsupported cash metrics");
     }
     if (id === "enterprise-scale") {
       // Five numbered sections, then the two analyses held in other reports; no empty target card.
@@ -423,4 +424,13 @@ test("in the lab the report's identity, drill links and notes sit behind an (i) 
   }
   // Outside the lab the links stay at the foot.
   assert.match(render("enterprise-scale", syntheticV5), /data-drill=""/);
+});
+
+test("financial-performance and capital-requirements show free cash flow when capex and tax are entered (engine 05.19)", () => {
+  const entered: InvestorV5Inputs = { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21, badDebtRate: 1 };
+  const fp = render("financial-performance", entered);
+  for (const k of ['data-metric="fcf5"', 'data-metric="netIncome5"', 'data-metric="ruleOf40Fcf5"', "free cash flow is", "Bad debt of 1% of billed revenue"]) assert.ok(fp.includes(k), k);
+  assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
+  const cr = render("capital-requirements", entered);
+  assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
 });

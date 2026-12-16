@@ -2,8 +2,8 @@ import type { MouseEvent, ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ReportTarget } from "@/lib/reports/types";
 import { millions, pct } from "@/components/scenario/format";
-import { financeFiveYearSummary as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
-import { financeRevenueToCash as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
+import { financeFiveYearSummaryV2 as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
+import { financeRevenueToCashV2 as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
 import { financeContributionBridge as bridge } from "@/lib/reports/exhibits/story";
 import { scaleRevenueDeliveryV2 as leverage } from "@/lib/reports/exhibits/pitch";
 import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
@@ -16,7 +16,8 @@ import type { ChartSeries } from "./SvgChart";
  * 2026-12-16): four sections, from growth and earnings to the EBITDA bridge, margins and cash conversion.
  * Read-only: no controls. Every figure is an engine output of the selected scenario or a metric of a
  * canonical exhibit (the same reads as the executive summary); the page only sums, subtracts and selects.
- * Capex, tax and payables are not modeled, so no free cash flow or statutory profit is shown. The annual
+ * Capex, depreciation, income tax, payables and bad debt (engine 05.19) show only when the scenario enters them;
+ * otherwise no free cash flow or statutory profit is claimed. The annual
  * P&L, the cash conversion schedule and the monthly schedule stay on the Data tab.
  */
 
@@ -34,6 +35,10 @@ const tenths = (k: number) => Math.round(k / 100);
 const tenthsText = (t: number) => `${t < 0 ? "-" : ""}$${(Math.abs(t) / 10).toFixed(1)}M`;
 const toneOf = (v: number | null): Tone => (v === null ? "plain" : v < 0 ? "negative" : "plain");
 const rows = (label: string, values: (number | null)[], color = "#000"): ChartSeries => ({ label, values, color, kind: "bar" });
+/** Engine 05.19: which of the below-EBITDA and cash inputs the scenario enters. */
+const fcfOn = (r: R) => r.network.financials.entered.capex || r.network.financials.entered.tax;
+const notEntered = (r: R) => !fcfOn(r);
+const enteredList = (r: R) => [r.network.financials.entered.capex ? "depreciation and capex" : "", r.network.financials.entered.tax ? "income tax" : ""].filter(Boolean).join(" and ");
 
 function Section({ id, exhibit, number, title, tagline, lead, children }: { id: string; exhibit?: boolean; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
@@ -214,8 +219,10 @@ function Growth({ result, link }: { result: R; link?: Link }) {
           />
         </div>
         <Basis>
-          Consolidated recognized revenue: the fees earned from member firms in each year, not contracted value or ARR. Firm-MSO contribution is that revenue less direct delivery cost. Operating EBITDA is before capex and tax, which are not
-          modeled. Annual EBITDA is not monthly cash sustainability: operating cash flow{" "}
+          Consolidated recognized revenue: the fees earned from member firms in each year, not contracted value or ARR. Firm-MSO contribution is that revenue less direct delivery cost. {notEntered(result)
+            ? "Operating EBITDA is before capex and tax, which this scenario does not enter."
+            : `Operating EBITDA is before ${enteredList(result)}, which appear in the cash conversion section.`}{" "}
+          Annual EBITDA is not monthly cash sustainability: operating cash flow{" "}
           {cash.startsWith("Month") ? `turns positive and stays positive from ${cash}` : "does not turn sustainably positive within 60 months"}
           {link ? (
             <>
@@ -597,6 +604,11 @@ function Margins({ result, link }: { result: R; link?: Link }) {
             unit="percent"
           />
         </div>
+        {valueOf(fiveYear, "ruleOf40Ebitda5", result) !== null && (
+          <Note data="rule-of-40">
+            Rule of 40 in Year 5: revenue growth of {pct(a[4].revenueGrowth)} plus an operating EBITDA margin of {pct(a[4].ebitdaMargin)} gives {textOf(fiveYear, "ruleOf40Ebitda5", result)}.
+          </Note>
+        )}
         {e1 !== null && e1 < 0 && (
           <Note data="early-margin">
             The Year 1 EBITDA margin of {pct(e1)} reflects a loss of {millions(-y1.ebitda)} on recognized revenue of {millions(y1.revenue)}: a small revenue base in the first year, not a measure of mature economics.
@@ -701,6 +713,13 @@ function CashConversion({ result }: { result: R }) {
         <Kpi id="collected5" label="Year 5 cash collected" value={textOf(toCash, "collected5", result)} note="Includes timing differences" />
         <Kpi id="contractLiabilities5" label="Year 5 contract liabilities" value={textOf(toCash, "contractLiabilities5", result)} note="Year-end balance" />
       </Kpis>
+      {fcfOn(result) && (
+        <Kpis>
+          <Kpi id="fcf5" label="Year 5 free cash flow" value={textOf(fiveYear, "fcf5", result)} note="After capex and income tax paid" tone={toneOf(valueOf(fiveYear, "fcf5", result))} />
+          <Kpi id="netIncome5" label="Year 5 net income" value={textOf(fiveYear, "netIncome5", result)} note="After depreciation and income tax" tone={toneOf(valueOf(fiveYear, "netIncome5", result))} />
+          <Kpi id="ruleOf40Fcf5" label="Year 5 Rule of 40, FCF basis" value={textOf(fiveYear, "ruleOf40Fcf5", result)} note="Revenue growth plus FCF margin" />
+        </Kpis>
+      )}
       <div>
         <ChartTitle>Year 5: revenue earned, billed and collected</ChartTitle>
         <div className="mt-2">
@@ -713,10 +732,14 @@ function CashConversion({ result }: { result: R }) {
         </Note>
         <Note data="cash-ebitda">
           Operating cash flow of {millions(y5.operatingCashFlow)} is {ocfAbove ? "above" : y5.operatingCashFlow < y5.ebitda ? "below" : "equal to"} operating EBITDA of {millions(y5.ebitda)} in Year 5 because of the same timing: cash collected
-          against revenue earned{Math.abs(wc5) < 0.5 ? ", with no other working capital in this scenario" : `, less ${millions(wc5)} of other working capital`}. It is not free cash flow: capex, tax and payables are not modeled.
+          against revenue earned{Math.abs(wc5) < 0.5 ? ", with no other working capital in this scenario" : `, less ${millions(wc5)} of other working capital`}. {fcfOn(result)
+            ? ` After capital expenditure and income tax paid, free cash flow is ${textOf(fiveYear, "fcf5", result)} in Year 5.`
+            : " It is not free cash flow: this scenario enters no capital expenditure or income tax."}
         </Note>
         <Basis>
-          Revenue is earned as services are delivered, billed under the billing terms and collected after the collection lag. Collections assume every invoice is paid after the lag; delayed collections and bad debt are not modeled, so
+          Revenue is earned as services are delivered, billed under the billing terms and collected after the collection lag. {result.network.financials.entered.badDebt
+            ? `Bad debt of ${result.network.financials.badDebtRate}% of billed revenue is written off (${textOf(toCash, "badDebt5", result)} in Year 5); delayed collections beyond the lag are not modeled, so`
+            : "Collections assume every invoice is paid after the lag; delayed collections and bad debt are not entered, so"}
           the figures do not imply that cash conversion is certain. The five-year earned, billed and collected schedule and the year-end balances are on the Data tab.
         </Basis>
       </div>

@@ -463,8 +463,10 @@ function Sustainability({ result }: { result: R }) {
         </p>
       )}
       <Basis>
-        Operating cash flow is cash collected less delivery cost, central cost, launch spend and other working capital. Capital expenditure, investing cash flows and taxes are not modeled, so this is not free cash flow
-        and does not show fully self-funded growth. The month cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. The monthly schedule and
+        Operating cash flow is cash collected less delivery cost, central cost, launch spend and other working capital.{" "}
+        {result.network.financials.entered.capex || result.network.financials.entered.tax
+          ? `The cash balance and the funding need also deduct ${[result.network.financials.entered.capex ? "capital expenditure" : "", result.network.financials.entered.tax ? "income tax paid" : ""].filter(Boolean).join(" and ")}, as entered in the scenario.`
+          : "This scenario enters no capital expenditure or income tax, so operating cash flow is not free cash flow and does not show fully self-funded growth."} The month cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. The monthly schedule and
         cash at month 24 are on the Data tab.
       </Basis>
     </Section>

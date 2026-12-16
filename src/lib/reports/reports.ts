@@ -90,7 +90,8 @@ export const INVESTOR_REPORTS: ReportDef[] = [
     // Revenue against delivery cost (scale.revenue-delivery) moved here from Enterprise Scale (owner decision 2026-12-16): section 03.
     exhibits: ["finance.five-year-summary", "finance.contribution-bridge", "scale.revenue-delivery", "finance.revenue-to-cash"],
     evidence: ["budget"],
-    methodology: "Operating EBITDA is before capex and tax. Capex, tax and payables are not modeled in the lab; the approved Business Plan carries the full statements.",
+    methodology:
+      "Operating EBITDA is before capex and tax. Capital expenditure with straight-line depreciation, income tax with losses carried forward, days payable and bad debt are scenario inputs; each shows only when the scenario enters it, and free cash flow is operating cash flow less capex and income tax paid. Rule of 40 is revenue growth plus margin, on EBITDA and on free cash flow.",
     disclosures: ["Operating EBITDA, before capex and tax; not audited statements."],
     audiences: INVESTOR,
   },
