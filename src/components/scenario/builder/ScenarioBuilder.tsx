@@ -178,6 +178,8 @@ export function ScenarioBuilder({
   const [state, setState] = useState(() => openBuilder(current, axes?.selection ?? NO_SELECTION, initialStage));
   const dispatch = (action: BuilderAction) => setState((s) => builderReducer(set, s, action));
   const [confirm, setConfirm] = useState<null | "reset">(null);
+  // The detailed settings groups the investor opened (a group with an error is open too, and stays open once fixed).
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
   const heading = useRef<HTMLHeadingElement | null>(null);
   const [focus, setFocus] = useState(0);
   const storageKey = program ? builderStorageKey(program) : null;
@@ -195,6 +197,8 @@ export function ScenarioBuilder({
   const mixProblem = offerMix ? mixError(draft, sizes) : null;
   const blocked = run.error !== null || mixProblem !== null;
   const levers = isReview ? [] : leversOf(state.stage, draft).filter((l) => l.id !== "mix");
+  const mainLevers = levers.filter((l) => !l.group);
+  const leverGroups = [...new Set(levers.flatMap((l) => (l.group ? [l.group] : [])))].map((g) => [g, levers.filter((l) => l.group === g)] as const);
   // Step 5 tests the investor's capital across the set's cases (Downside, Plan, Upside): each case's own values with this capital.
   const caseOptions = axes?.choices.find((c) => c.axis === "scenario")?.options;
   const fundingCases = useMemo<FundingCase[] | undefined>(() => {
@@ -268,6 +272,22 @@ export function ScenarioBuilder({
   };
   const set1 = (key: string, n: number) => dispatch({ type: "edit", patch: { [key]: n } });
   const leverError = (keys: readonly string[]) => (keys.some((k) => errorKeys.includes(k as never)) ? errorText : null);
+  const control = (l: (typeof levers)[number]) => (
+    <LeverControl
+      key={l.id}
+      lever={l}
+      value={l.read(draft, start)}
+      start={l.read(start, start)}
+      error={leverError(l.keys)}
+      inputId={h(`lever-${l.id}`)}
+      onChange={(v) => dispatch({ type: "edit", patch: l.write(v, draft, start) as Record<string, number> })}
+    />
+  );
+  // A group with an error opens, and stays open once the error is fixed.
+  const wrongGroups = levers.filter((l) => l.group && leverError(l.keys) !== null).map((l) => l.group!).join("|");
+  useEffect(() => {
+    if (wrongGroups) setOpenGroups((g) => [...new Set([...g, ...wrongGroups.split("|")])]);
+  }, [wrongGroups]);
   const errorHere = levers.some((l) => leverError(l.keys) !== null) || mixProblem !== null;
   const choices = axes ? wizardAxes(axes.choices, showInvestment) : [];
 
@@ -449,21 +469,34 @@ export function ScenarioBuilder({
             </>
           )}
 
-          {levers.length > 0 && (
-            <div className={`grid gap-3 ${levers.length >= 3 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
-              {levers.map((l) => (
-                <LeverControl
-                  key={l.id}
-                  lever={l}
-                  value={l.read(draft, start)}
-                  start={l.read(start, start)}
-                  error={leverError(l.keys)}
-                  inputId={h(`lever-${l.id}`)}
-                  onChange={(v) => dispatch({ type: "edit", patch: l.write(v, draft, start) as Record<string, number> })}
-                />
-              ))}
+          {mainLevers.length > 0 && (
+            <div className={`grid gap-3 ${mainLevers.length >= 3 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>
+              {mainLevers.map(control)}
             </div>
           )}
+          {/* Engine 05.19: the detailed settings, in collapsed groups (open when one is in use or has an error). */}
+          {leverGroups.map(([group, ls]) => {
+            const used = ls.some((l) => l.read(draft, start) !== 0);
+            const wrong = ls.some((l) => leverError(l.keys) !== null);
+            return (
+              <details
+                key={group}
+                open={wrong || openGroups.includes(group)}
+                onToggle={(e) => {
+                  const now = (e.currentTarget as HTMLDetailsElement).open;
+                  setOpenGroups((g) => (now ? (g.includes(group) ? g : [...g, group]) : g.filter((x) => x !== group)));
+                }}
+                className="border-line rounded-2xl border bg-white"
+                data-lever-group={group}
+              >
+                <summary className="text-fg flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-[14px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+                  <span>{group}</span>
+                  <span className="text-fg-mid text-[13px] font-normal">{used ? "In use" : "Off"}</span>
+                </summary>
+                <div className={`grid gap-3 px-3 pb-3 ${ls.length >= 3 ? "md:grid-cols-3" : "sm:grid-cols-2"}`}>{ls.map(control)}</div>
+              </details>
+            );
+          })}
 
           {run.result ? (
             <StageExhibit stage={stage.id} result={run.result} inputs={draft as unknown as InvestorV5Inputs} cases={fundingCases} />

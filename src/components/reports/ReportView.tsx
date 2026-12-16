@@ -93,6 +93,10 @@ export function paramText(value: number | undefined, unit: FieldV5["unit"]): str
       return `${num(value)} min`;
     case "months":
       return `${num(value)} months`;
+    case "days":
+      return `${num(value)} days`;
+    case "years":
+      return `${num(value)} years`;
     default:
       return num(value);
   }

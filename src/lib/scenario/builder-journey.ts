@@ -99,7 +99,17 @@ export type LeverId =
   | "network"
   | "funding"
   | "seed"
-  | "liquidity";
+  | "liquidity"
+  | "onboardingLimit"
+  | "capex1"
+  | "capex2"
+  | "capex3"
+  | "capex4"
+  | "capex5"
+  | "depreciationLife"
+  | "taxRate"
+  | "payablesDays"
+  | "badDebtRate";
 
 export type LeverChoice = { value: number; label: string };
 
@@ -114,7 +124,11 @@ export type Lever = {
   label: string;
   /** One line under the control: what it means, in business terms. */
   help: string;
-  control: "percent" | "points" | "currency" | "months" | "count" | "choice";
+  control: "percent" | "points" | "currency" | "months" | "count" | "choice" | "days" | "years";
+  /** Engine 05.19: a detailed setting, shown in a collapsed group of this name below the stage's levers. */
+  group?: string;
+  /** How a value of 0 reads ("No limit", "Not entered"), where 0 means the setting is off. */
+  zeroText?: string;
   /** The entry limits (Ralph, 2026-12-16): 0 and, for a percent, 100 unless set here; a shift in points has no floor. */
   min?: number;
   max?: number;
@@ -131,6 +145,16 @@ const num = (v: number | undefined) => (typeof v === "number" ? v : NaN);
 /** Engine 05.08: the fee and delivery cost follow the three levers. */
 const leversOn = (inputs: Values) => inputs.leverMode === 1;
 const sum = (inputs: Values, keys: readonly InvestorV5Key[]) => keys.reduce((t, k) => t + num(inputs[k]), 0);
+/** A 05.19 setting: a set from before 05.19 has none, so it reads as 0 (off) and, left at 0, writes nothing. */
+const optional = (key: InvestorV5Key) => ({
+  keys: [key] as const,
+  read: (inputs: Values) => (inputs[key] === undefined ? 0 : num(inputs[key])),
+  write: (value: number, inputs: Values) => (value === 0 && inputs[key] === undefined ? {} : ({ [key]: value } as Values)),
+});
+export const G_CAPEX = "Capital expenditure and depreciation";
+export const G_TAX = "Income tax";
+export const G_CASH = "Payables and bad debt";
+export const G_ONBOARDING = "Onboarding capacity";
 const direct = (key: InvestorV5Key) => ({
   keys: [key] as const,
   read: (inputs: Values) => num(inputs[key]),
@@ -319,6 +343,18 @@ export const LEVERS: readonly Lever[] = [
     write: (value, inputs) => (value === 0 && inputs.acquisitionPace === undefined ? {} : ({ acquisitionPace: value } as Values)),
   },
   {
+    id: "onboardingLimit",
+    stage: 4,
+    group: G_ONBOARDING,
+    label: "Most members onboarded in a year",
+    help: "Caps the members brought live in any one year; the rest wait for the next year. 0 means no limit.",
+    control: "count",
+    max: 1000,
+    zeroText: "No limit",
+    applies: () => true,
+    ...optional("onboardingLimit"),
+  },
+  {
     id: "funding",
     stage: 5,
     label: "Initial capitalization",
@@ -345,6 +381,109 @@ export const LEVERS: readonly Lever[] = [
     control: "currency",
     applies: () => true,
     ...direct("minimumLiquidity"),
+  },
+  {
+    id: "capex1",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Capital expenditure, Year 1",
+    help: "Spending on long-lived assets, depreciated over the life below. 0 means none.",
+    control: "currency",
+    zeroText: "None",
+    applies: () => true,
+    ...optional("capex1"),
+  },
+  {
+    id: "capex2",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Capital expenditure, Year 2",
+    help: "Spent in Year 2. 0 means none.",
+    control: "currency",
+    zeroText: "None",
+    applies: () => true,
+    ...optional("capex2"),
+  },
+  {
+    id: "capex3",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Capital expenditure, Year 3",
+    help: "Spent in Year 3. 0 means none.",
+    control: "currency",
+    zeroText: "None",
+    applies: () => true,
+    ...optional("capex3"),
+  },
+  {
+    id: "capex4",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Capital expenditure, Year 4",
+    help: "Spent in Year 4. 0 means none.",
+    control: "currency",
+    zeroText: "None",
+    applies: () => true,
+    ...optional("capex4"),
+  },
+  {
+    id: "capex5",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Capital expenditure, Year 5",
+    help: "Spent in Year 5. 0 means none.",
+    control: "currency",
+    zeroText: "None",
+    applies: () => true,
+    ...optional("capex5"),
+  },
+  {
+    id: "depreciationLife",
+    stage: 5,
+    group: G_CAPEX,
+    label: "Depreciation life",
+    help: "Years over which capital expenditure is depreciated, straight line. Needed once any capital expenditure is entered.",
+    control: "years",
+    max: 30,
+    zeroText: "Not entered",
+    applies: () => true,
+    ...optional("depreciationLife"),
+  },
+  {
+    id: "taxRate",
+    stage: 5,
+    group: G_TAX,
+    label: "Income tax rate",
+    help: "Tax on profit after earlier losses are carried forward. 0 means no tax is modeled.",
+    control: "percent",
+    max: 99,
+    zeroText: "Not modeled",
+    applies: () => true,
+    ...optional("taxRate"),
+  },
+  {
+    id: "payablesDays",
+    stage: 5,
+    group: G_CASH,
+    label: "Days payable outstanding",
+    help: "Days between incurring an operating cost and paying it. Cash timing only; costs do not change.",
+    control: "days",
+    max: 365,
+    zeroText: "Paid when incurred",
+    applies: () => true,
+    ...optional("payablesDays"),
+  },
+  {
+    id: "badDebtRate",
+    stage: 5,
+    group: G_CASH,
+    label: "Bad debt",
+    help: "Share of billed revenue never collected. 0 means every invoice is collected.",
+    control: "percent",
+    max: 99,
+    zeroText: "None",
+    applies: () => true,
+    ...optional("badDebtRate"),
   },
 ];
 

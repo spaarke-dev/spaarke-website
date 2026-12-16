@@ -6,14 +6,14 @@ import { FIRM_SIZES as FIRM_SIZE_LIST, INVESTOR_V5_KEYS, SIGN_KEYS, V5_0505_KEYS
 import type { AxisSet } from "@/lib/scenario/axis-options";
 import { catalogEntry, keysOfAxis } from "@/lib/scenario/catalog";
 import { executionConditions, JOURNEY, LAUNCH_KEYS, LEVERS, leversOf, scaleSchedule, TIER_KEYS } from "@/lib/scenario/builder-journey";
-import { builderWarnings } from "@/lib/scenario/builder";
+import { builderWarnings, keysOfError } from "@/lib/scenario/builder";
 import { runReport } from "../investor/report-run";
 import { axisChoices } from "../investor/shell-state";
 import { generate } from "../investor/wizard-model";
 import { InvestorLab } from "../investor/InvestorLab";
 import { caseSummary, casesVaryFirms, ScenarioBuilder, type ScenarioBuilderProps } from "./ScenarioBuilder";
 import { MarketProfiles, roughMoney } from "./StageExhibit";
-import { clampLever } from "./LeverControl";
+import { clampLever, leverText } from "./LeverControl";
 import { builderReducer, openBuilder, parseSaved, REVIEW_STAGE, stageKeys, toSaved } from "./builder-state";
 
 const sKey = keysOfAxis("scenario")[0];
@@ -75,12 +75,15 @@ test("six stages, the investment economics stage out of the journey", () => {
 });
 
 test("about ten value levers, at most two showing a stage, each writing real catalog inputs", () => {
-  assert.equal(LEVERS.length, 15);
+  // Fifteen value levers, plus the ten detailed 05.19 settings in collapsed groups.
+  assert.equal(LEVERS.filter((l) => !l.group).length, 15);
+  assert.equal(LEVERS.filter((l) => l.group).length, 10);
   // Member savings has two forms, one figure when every size is priced alike, else a shift; only one applies.
   for (const x of [syntheticV5, { ...syntheticV5, targetVcp: syntheticV5.priceAdjustment }]) assert.equal(leversOf(2, values(x)).length, 1);
-  assert.equal(leversOf(4, values(syntheticV5)).length <= 2, true, "no central capacity choice");
+  const main = (s: number, x: InvestorV5Inputs) => leversOf(s, values(x)).filter((l) => !l.group);
+  assert.equal(main(4, syntheticV5).length <= 2, true, "no central capacity choice");
   // At most two levers show on a stage, under either pricing model (engine 05.08 adds the three levers).
-  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(leversOf(s, values(x as InvestorV5Inputs)).length <= (s === 5 || s === 2 ? 3 : 2), `stage ${s}`);
+  for (const x of [syntheticV5, syntheticV5Mix, { ...syntheticV5, leverMode: 1 }]) for (let s = 1; s <= 5; s++) assert.ok(main(s, x as InvestorV5Inputs).length <= (s === 5 || s === 2 ? 3 : 2), `stage ${s}`);
   for (const l of LEVERS) for (const k of l.keys) assert.ok(catalogEntry(k), `${l.id}: ${k}`);
 });
 
@@ -526,4 +529,37 @@ test("Step 5 tests the investor's capital across the set's cases: a cash chart a
   assert.match(same, /Plan Case \(your scenario\)/);
   // Other steps do not run the cases.
   assert.ok(!render(4).includes("data-funding-cases"));
+});
+
+test("engine 05.19 settings: collapsed groups on Steps 4 and 5, off at 0, errors on the right field, days and years", () => {
+  const v = values(syntheticV5);
+  const groups = (st: number) => [...new Set(leversOf(st, v).flatMap((l) => (l.group ? [l.group] : [])))];
+  assert.deepEqual(groups(4), ["Onboarding capacity"]);
+  assert.deepEqual(groups(5), ["Capital expenditure and depreciation", "Income tax", "Payables and bad debt"]);
+  // A set from before 05.19 has none of the inputs: each reads 0 and, left at 0, writes nothing.
+  const old = Object.fromEntries(Object.entries(v).filter(([k]) => !/^(capex\d|depreciationLife|taxRate|payablesDays|badDebtRate|onboardingLimit)$/.test(k)));
+  for (const l of LEVERS.filter((x) => x.group)) {
+    assert.equal(l.read(old, old), 0, l.id);
+    assert.deepEqual(l.write(0, old, old), {}, l.id);
+  }
+  // Capex without a depreciation life: the engine refuses it, and the message points at the life.
+  const capexOnly = { ...syntheticV5, capex1: 500, depreciationLife: 0 } as InvestorV5Inputs;
+  const err = runReport(capexOnly).error!;
+  assert.match(err, /depreciation life/);
+  assert.deepEqual(keysOfError(err), ["depreciationLife"]);
+  for (const [patch, key] of [[{ taxRate: 100 }, "taxRate"], [{ payablesDays: 400 }, "payablesDays"], [{ badDebtRate: 100 }, "badDebtRate"], [{ onboardingLimit: 2000 }, "onboardingLimit"]] as const)
+    assert.deepEqual(keysOfError(runReport({ ...syntheticV5, ...patch } as InvestorV5Inputs).error!), [key]);
+  const html = render(5, capexOnly);
+  assert.match(html, /<details open=""[^>]*data-lever-group="Capital expenditure and depreciation"/, "the group with the error opens");
+  assert.match(html, /data-lever="depreciationLife"[\s\S]*?role="alert"/);
+  assert.match(html, /data-lever-group="Income tax"[^>]*>[\s\S]*?Off</);
+  assert.match(html, />years</);
+  assert.match(html, />days</);
+  assert.match(render(4), /data-lever-group="Onboarding capacity"/);
+  // Words for the values.
+  const life = LEVERS.find((l) => l.id === "depreciationLife")!;
+  assert.equal(leverText(life, 0), "Not entered");
+  assert.equal(leverText(life, 7), "7 years");
+  assert.equal(leverText(LEVERS.find((l) => l.id === "payablesDays")!, 30), "30 days");
+  assert.equal(leverText(LEVERS.find((l) => l.id === "onboardingLimit")!, 0), "No limit");
 });

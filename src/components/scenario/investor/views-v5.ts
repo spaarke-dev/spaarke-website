@@ -122,9 +122,9 @@ const financeFields = [
   f("capex3", "Capital expenditure, Year 3", 0, 5000, 25, "$K"),
   f("capex4", "Capital expenditure, Year 4", 0, 5000, 25, "$K"),
   f("capex5", "Capital expenditure, Year 5", 0, 5000, 25, "$K"),
-  f("depreciationLife", "Depreciation life, years (0 not entered)", 0, 30),
+  f("depreciationLife", "Depreciation life (0 not entered)", 0, 30, 1, "years"),
   f("taxRate", "Income tax rate, after losses carried forward", 0, 50, 0.5, "%"),
-  f("payablesDays", "Days payable outstanding on operating costs", 0, 120, 5),
+  f("payablesDays", "Days payable outstanding on operating costs", 0, 120, 5, "days"),
   f("badDebtRate", "Bad debt, share of billed revenue", 0, 20, 0.5, "%"),
   f("onboardingLimit", "Most members onboarded in a year (0 no limit)", 0, 100),
 ];
