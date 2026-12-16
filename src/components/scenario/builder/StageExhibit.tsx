@@ -1005,9 +1005,16 @@ export function ScaleCharts({ result }: { result: R }) {
   const times = (x: number | null | undefined) => (x === null || x === undefined ? "N/A" : x >= 10 ? `${Math.round(x)}×` : `${Number(x.toFixed(1))}×`);
   const share = revenue[4] > 0 ? Math.round((central[4] / revenue[4]) * 100) : null;
   const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
-  // Engine 05.18: the acquisition pace, when it moved anything. Onboarding capacity is the flag; the funnel check is the funnel's own.
+  // Engine 05.18: the acquisition pace, when it moved anything, flagged where it outruns onboarding capacity or the funnel's expected signings.
   const pace = result.acquisitionPace && result.acquisitionPace.pace !== 0 && result.acquisitionPace.appliedTo ? result.acquisitionPace : null;
   const what = pace?.appliedTo === "launches" ? "Launches" : "Signings";
+  const years = (ys: number[]) => `Year${ys.length > 1 ? "s" : ""} ${ys.join(", ")}`;
+  const limits = pace
+    ? [
+        pace.overOnboardingCapacity.length > 0 ? `onboarding capacity in ${years(pace.overOnboardingCapacity)}` : null,
+        pace.overFunnel.length > 0 ? `the funnel's expected signings in ${years(pace.overFunnel)}` : null,
+      ].filter((x): x is string => x !== null)
+    : [];
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <Panel
@@ -1046,10 +1053,10 @@ export function ScaleCharts({ result }: { result: R }) {
           At {pace.pace > 0 ? "+" : ""}
           {pace.pace}% pace, {what.toLowerCase()} by year move from {pace.before.join(", ")} to {pace.after.join(", ")}
           {pace.dropped > 0 ? `; ${pace.dropped} move past Year 5 and out of the plan.` : ", with the five-year total kept."}
-          {pace.overOnboardingCapacity.length > 0 && (
+          {limits.length > 0 && (
             <span className="font-medium text-[#8b2525]" data-pace-infeasible="">
               {" "}
-              Not feasible at this pace: {what.toLowerCase()} exceed onboarding capacity in Year{pace.overOnboardingCapacity.length > 1 ? "s" : ""} {pace.overOnboardingCapacity.join(", ")}.
+              Not feasible at this pace: {what.toLowerCase()} exceed {limits.join(" and ")}.
             </span>
           )}
         </p>

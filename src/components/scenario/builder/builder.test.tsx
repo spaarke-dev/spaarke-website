@@ -288,6 +288,11 @@ test("Enterprise Scale offers the acquisition pace (engine 05.18) and says what 
   assert.match(html, /data-pace=""/);
   assert.match(html, new RegExp(`At \\+30% pace, [a-z]+ by year move from ${p.before.join(", ")} to ${p.after.join(", ")}`));
   assert.doesNotMatch(render(4, TIERS), /data-pace=""/, "nothing said at pace 0");
+  // Outrunning the funnel is flagged (synthetic: a funnel far below the signings).
+  const thin = { ...fast, qualified: 1 } as InvestorV5Inputs;
+  const over = runReport(thin).result!.acquisitionPace!.overFunnel;
+  assert.ok(over.length > 0);
+  assert.match(render(4, thin), new RegExp(`data-pace-infeasible="">[^<]*Not feasible at this pace: [a-z]+ exceed the funnel&#x27;s expected signings in Years? ${over.join(", ")}`));
 });
 
 test("the reducer navigates six stages, resets a stage's levers and resumes", () => {
