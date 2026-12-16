@@ -45,18 +45,18 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  // Enterprise Scale v5 (owner brief, 2026-12-16): the five sections in order, then the two analyses that move to other reports.
+  // Enterprise Scale v6 (owner brief, 2026-12-16): the five sections in order, then the top-down check held for Business Planning.
   assert.deepEqual(reportById("enterprise-scale")?.exhibits, [
     "revenue.recurring",
     "network.annual-revenue",
     "scale.operating-leverage",
     "scale.seasoned-margin",
     "scale.launch-feasibility",
-    "scale.revenue-delivery",
     "scale.top-down",
   ]);
   // Financial Performance v3 (owner brief, 2026-12-16): growth and profitability leads, then the bridge and cash conversion.
-  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.contribution-bridge", "finance.revenue-to-cash"]);
+  // Revenue against delivery cost moved from Enterprise Scale to Financial Performance section 03 (owner decision 2026-12-16).
+  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.contribution-bridge", "scale.revenue-delivery", "finance.revenue-to-cash"]);
   assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });
 

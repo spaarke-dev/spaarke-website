@@ -532,10 +532,7 @@ export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   "capital.tornado": [link("Capital Requirements", "capital-requirements", "capital.tornado")],
   "revenue.recurring": [link("Enterprise Scale", "enterprise-scale", "revenue.recurring")],
   "mso.member-payback": [link("Firm-MSO Profitability", "mso-profitability", "mso.member-payback")],
-  "scale.revenue-delivery": [
-    link("Enterprise Scale", "enterprise-scale", "scale.revenue-delivery"),
-    link("Financial Performance", "financial-performance", "finance.five-year-summary"),
-  ],
+  "scale.revenue-delivery": [link("Financial Performance", "financial-performance", "scale.revenue-delivery")],
   "member.value-waterfall": [link("Member Value", "member-value", "member.value-waterfall")],
   "member.scale-economics": [link("Member Value", "member-value", "member.scale-economics")],
 };

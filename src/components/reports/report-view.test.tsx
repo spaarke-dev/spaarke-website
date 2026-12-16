@@ -202,7 +202,7 @@ for (const id of REPORTS) {
     if (id === "financial-performance") {
       assert.equal((html.match(/data-financial-performance=""/g) ?? []).length, 1, "four-section analysis");
       assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
-      assert.ok(html.includes('id="exhibit-finance.margins"'), "margins section");
+      assert.ok(html.includes('id="exhibit-scale.revenue-delivery"') && html.includes('data-chart="Revenue against delivery cost"'), "revenue against delivery cost and margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
       assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
     }

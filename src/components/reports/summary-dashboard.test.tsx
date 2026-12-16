@@ -158,8 +158,8 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
       }
     }
   }
-  // 03 links both of its reports.
-  assert.deepEqual(SUMMARY_SOURCES["scale.revenue-delivery"].map((l) => l.target.report), ["enterprise-scale", "financial-performance"]);
+  // 03 links Financial Performance, where revenue against delivery cost moved (owner decision 2026-12-16).
+  assert.deepEqual(SUMMARY_SOURCES["scale.revenue-delivery"].map((l) => l.target.report), ["financial-performance"]);
   assert.match(exhibitDescriptions(r, "investor").investment, /shows no figures to investors/);
   assert.doesNotMatch(exhibitDescriptions(r, "investor").investment, /\d/);
 });

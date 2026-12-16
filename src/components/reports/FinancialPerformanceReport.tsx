@@ -469,6 +469,88 @@ function MarginChart({ result }: { result: R }) {
   );
 }
 
+/**
+ * Revenue against delivery cost by year (moved from Enterprise Scale, owner decision 2026-12-16): recognized revenue and
+ * delivery cost of every Firm-MSO, the space between them shaded as gross profit. Geometry only.
+ */
+function RevenueDeliveryChart({ result }: { result: R }) {
+  const a = result.network.annual;
+  const revenue = a.map((y) => y.revenue);
+  const delivery = a.map((y) => y.delivery);
+  const ticks = niceTicks(0, Math.max(...revenue, ...delivery, 1) / 1000);
+  const hi = ticks[ticks.length - 1] || 1;
+  const W = 720;
+  const H = 360;
+  const top = 30;
+  const base = H - 46;
+  const left = 70;
+  const right = W - 150;
+  const slot = (right - left) / a.length;
+  const cx = (i: number) => left + slot * i + slot / 2;
+  const y = (k: number) => base - (k / 1000 / hi) * (base - top);
+  const line = (v: number[]) => v.map((k, i) => `${cx(i)},${y(k)}`).join(" ");
+  const shade = `${line(revenue)} ${delivery.map((k, i) => `${cx(i)},${y(k)}`).reverse().join(" ")}`;
+  const ends: [string, number, string][] = [
+    ["Revenue", revenue[4], SUMMARY_COLORS.blue],
+    ["Delivery cost", delivery[4], SUMMARY_COLORS.gray],
+  ];
+  const endY = ends.map(([, k]) => y(k));
+  if (Math.abs(endY[0] - endY[1]) < 34) {
+    const mid = (endY[0] + endY[1]) / 2;
+    endY[0] = mid - 17;
+    endY[1] = mid + 17;
+  }
+  const label = `Recognized revenue ${revenue.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}. Delivery cost ${delivery.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.`;
+  return (
+    <figure className="m-0" data-chart="Revenue against delivery cost">
+      <p className="text-fg-mid m-0 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+        <span>
+          <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.blue }} />
+          Recognized revenue
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.gray }} />
+          Delivery cost
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block h-3 w-4 rounded-sm align-middle" style={{ background: SUMMARY_COLORS.teal, opacity: 0.2 }} />
+          Gross profit
+        </span>
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={label}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={left} x2={right} y1={base - (t / hi) * (base - top)} y2={base - (t / hi) * (base - top)} stroke={t === 0 ? "#6b7280" : "#e3e6eb"} strokeWidth={t === 0 ? 1.5 : 1} />
+            <text x={left - 10} y={base - (t / hi) * (base - top) + 5} textAnchor="end" fontSize={14} className="fill-fg-mid">
+              ${t}M
+            </text>
+          </g>
+        ))}
+        <polygon points={shade} fill={SUMMARY_COLORS.teal} opacity={0.15} />
+        {ends.map(([name, , color], j) => (
+          <g key={name}>
+            <polyline points={line(j === 0 ? revenue : delivery)} fill="none" stroke={color} strokeWidth={4} strokeLinejoin="round" />
+            <text x={cx(4) + 14} y={endY[j] + 5} fontSize={15} fontWeight={600} fill="currentColor">
+              {millions(ends[j][1])}
+            </text>
+          </g>
+        ))}
+        {YEARS.map((n, i) => (
+          <text key={n} x={cx(i)} y={base + 30} textAnchor="middle" fontSize={15} fill="currentColor">
+            {n}
+          </text>
+        ))}
+      </svg>
+      <ChartTable
+        caption="Recognized revenue, delivery cost and gross profit by year"
+        periods={YEARS}
+        series={[{ ...rows("Recognized revenue", revenue), unit: "usd-k" }, { ...rows("Delivery cost", delivery), unit: "usd-k" }, { ...rows("Gross profit", a.map((y) => y.gross)), unit: "usd-k" }]}
+        unit="usd-k"
+      />
+    </figure>
+  );
+}
+
 function Margins({ result, link }: { result: R; link?: Link }) {
   const a = result.network.annual;
   const gain = valueOf(leverage, "grossMarginGain", result);
@@ -477,8 +559,7 @@ function Margins({ result, link }: { result: R; link?: Link }) {
   const e1 = y1.revenue > 0 ? (y1.ebitda / y1.revenue) * 100 : null;
   return (
     <Section
-      id="finance.margins"
-      exhibit={false}
+      id={leverage.exhibitId}
       number="03"
       title="Margin Expansion"
       tagline="Technology-led delivery supports expanding margins."
@@ -495,6 +576,13 @@ function Margins({ result, link }: { result: R; link?: Link }) {
         />
         <Kpi id="ebitdaMargin5" label="Year 5 EBITDA margin" value={textOf(leverage, "ebitdaMargin5", result)} note="Consolidated operating margin" tone={toneOf(e5)} />
       </Kpis>
+      <div>
+        <ChartTitle>Revenue against delivery cost</ChartTitle>
+        <div className="mt-2">
+          <RevenueDeliveryChart result={result} />
+        </div>
+        <Basis>{leverage.conclusion(result)} The space between the lines is gross profit, before central cost and launch cost.</Basis>
+      </div>
       <div>
         <ChartTitle>Gross and operating EBITDA margin by year</ChartTitle>
         <div className="mt-2">
