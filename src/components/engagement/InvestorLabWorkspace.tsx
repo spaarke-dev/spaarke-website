@@ -590,7 +590,21 @@ export function InvestorLabWorkspace({
 
       <InvestorLab
         {...(edition === "v5"
-          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: selectionBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
+          ? {
+              edition: "v5" as const,
+              value: value as unknown as InvestorV5Inputs,
+              baseline: selectionBaseline as unknown as InvestorV5Inputs,
+              onChange: change as unknown as (n: InvestorV5Inputs) => void,
+              presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined,
+              // Share from the Builder's report tools (Ralph, 2026-12-16): the Builder's draft opens the same confirmation
+              // in "Shared in your workspace", never the lab's working copy. The lab's own Share button shows only
+              // without host menus, so it stays hidden here.
+              onShareRequest: (s: Snapshot<InvestorV5Inputs>) => {
+                setShareNote("");
+                setPendingName(null);
+                setPending(s as unknown as Snapshot<Values>);
+              },
+            }
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}
