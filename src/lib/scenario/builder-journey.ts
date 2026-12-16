@@ -203,8 +203,7 @@ export function scaleSchedule(shape: readonly number[], target: number): number[
  * Acquisition timing (Round 2 revision brief, 2026-12-16): three presets in
  * place of the pace percentage, each an engine 05.18 pace. Earlier and Later
  * move signings by this share of the gap to the ends of the period; the
- * five-year total and the mix are kept. A provisional setting, for Ralph to
- * confirm.
+ * five-year total and the mix are kept. ±25, confirmed by Ralph (2026-12-16).
  */
 export const TIMING_PACE = 25;
 const TIMING_CHOICES: LeverChoice[] = [

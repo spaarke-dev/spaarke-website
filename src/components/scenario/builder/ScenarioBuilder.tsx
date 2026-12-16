@@ -108,6 +108,9 @@ export function scrollBelowBars(el: HTMLElement | null) {
 
 const SAVED = "saved:";
 
+/** Step 5's comparison of the investor's funding across the Downside, Plan and Upside cases: off (Ralph, 2026-12-16). */
+export const SHOW_FUNDING_CASES = false;
+
 /**
  * A starting case in a short sentence (Round 2 revision brief, 2026-12-16: a
  * short scenario description in place of the list of changed inputs): what
@@ -209,10 +212,11 @@ export function ScenarioBuilder({
   const levers = isReview ? [] : leversOf(state.stage, draft).filter((l) => l.id !== "mix");
   const mainLevers = levers.filter((l) => !l.group);
   const leverGroups = [...new Set(levers.flatMap((l) => (l.group ? [l.group] : [])))].map((g) => [g, levers.filter((l) => l.group === g)] as const);
-  // Step 5 tests the investor's capital across the set's cases (Downside, Plan, Upside): each case's own values with this capital.
+  // Step 5 can test the investor's capital across the set's cases (Downside, Plan, Upside): each case's own values with this capital.
+  // Hidden for now (Ralph, 2026-12-16), so the cases are not run; set SHOW_FUNDING_CASES to bring the comparison back.
   const caseOptions = axes?.choices.find((c) => c.axis === "scenario")?.options;
   const fundingCases = useMemo<FundingCase[] | undefined>(() => {
-    if (state.stage !== 5 || !run.result || !caseOptions || caseOptions.length === 0) return undefined;
+    if (!SHOW_FUNDING_CASES || state.stage !== 5 || !run.result || !caseOptions || caseOptions.length === 0) return undefined;
     const capital = Object.fromEntries(stageLeverKeys(5).map((k) => [k, draft[k]]).filter(([, v]) => v !== undefined));
     const rank = (label: string) => (/downside/i.test(label) ? 0 : /plan/i.test(label) ? 1 : /upside/i.test(label) ? 2 : 3);
     const same = (a: Record<string, unknown>) => INVESTOR_V5_KEYS.every((k) => Object.is(a[k], draft[k])) && JSON.stringify(a.firmSizes ?? null) === JSON.stringify(draft.firmSizes ?? null);
