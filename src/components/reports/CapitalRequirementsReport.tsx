@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { millions } from "@/components/scenario/format";
 import { SENSITIVITY_CASE_TEXT } from "@/lib/reports/executive-overview";
@@ -47,7 +48,7 @@ function Section({ id, number, title, tagline, lead, children }: { id: string; n
       id={exhibit ? `exhibit-${id}` : id}
       data-exhibit={exhibit}
       aria-labelledby={`cr-${number}`}
-      className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6"
+      className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}
     >
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`cr-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">

@@ -426,6 +426,23 @@ test("in the lab the report's identity, drill links and notes sit behind an (i) 
   assert.match(render("enterprise-scale", syntheticV5), /data-drill=""/);
 });
 
+test("in the lab no question or introduction sits between the views and the first section (Ralph's review, 2026-12-16)", () => {
+  const reports = REPORTS.map((id) => reportById(id)!);
+  for (const id of REPORTS) {
+    const report = reportById(id)!;
+    const html = render(id, syntheticV5, { reports, onReport: () => undefined });
+    assert.doesNotMatch(html, /data-report-intro=""|data-report-conclusion=""/, id);
+    assert.ok(!html.includes(`>${esc(report.question)}<`), `${id}: no question`);
+  }
+});
+
+test("every report section's anchor clears the held headers on desktop", () => {
+  for (const id of REPORTS.slice(1)) {
+    const html = render(id, syntheticV5);
+    for (const m of html.matchAll(/<[a-z]+ id="exhibit-[^"]+"[^>]*>/g)) assert.match(m[0], /md:scroll-mt-\[calc\(var\(--site-h/, `${id}: ${m[0].slice(0, 60)}`);
+  }
+});
+
 test("financial-performance and capital-requirements show free cash flow when capex and tax are entered (engine 05.19)", () => {
   const entered: InvestorV5Inputs = { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21, badDebtRate: 1 };
   const fp = render("financial-performance", entered);

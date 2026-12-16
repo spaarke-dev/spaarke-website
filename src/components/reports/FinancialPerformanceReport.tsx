@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ReportTarget } from "@/lib/reports/types";
 import { millions, pct } from "@/components/scenario/format";
@@ -42,7 +43,7 @@ const enteredList = (r: R) => [r.network.financials.entered.capex ? "depreciatio
 
 function Section({ id, exhibit, number, title, tagline, lead, children }: { id: string; exhibit?: boolean; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
-    <section id={`exhibit-${id}`} data-exhibit={exhibit === false ? undefined : id} aria-labelledby={`fp-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
+    <section id={`exhibit-${id}`} data-exhibit={exhibit === false ? undefined : id} aria-labelledby={`fp-${number}`} className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}>
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`fp-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">
         {title}

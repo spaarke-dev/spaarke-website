@@ -715,7 +715,7 @@ export function ReportView({
           <div className="mt-2">{tabsRow}</div>
         </div>
       )}
-      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-2" : ""}`}>
+      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-5" : ""}`}>
         {/* In the lab the breadcrumb sits beside the report menu (Ralph's UAT, 2026-12-13). */}
         {!isSummary && !lab && breadcrumb("mb-2")}
         {lab ? (
@@ -729,20 +729,9 @@ export function ReportView({
             {report.title}
           </h2>
         )}
-        {lab ? (
-          // In the lab the introduction folds under its question, below the views (Ralph's UAT, 2026-12-13).
-          <details data-report-intro="" className="group">
-            <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-baseline gap-x-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] [&::-webkit-details-marker]:hidden">
-              <span className="text-[17px] font-medium">{report.question}</span>
-              <span className="text-[14px] font-medium text-[#2f4bc0]">
-                <span className="group-open:hidden">More</span>
-                <span className="hidden group-open:inline">Less</span>
-                <span aria-hidden="true" className="ml-1 inline-block transition-transform group-open:rotate-180">⌄</span>
-              </span>
-            </summary>
-            {intro}
-          </details>
-        ) : (
+        {/* In the lab the question and introduction under the views are gone (Ralph's review, 2026-12-16): the report opens on its
+            first section. They stay on hosts outside the lab. */}
+        {!lab && (
           <>
             <p className="mt-1 text-[17px] font-medium">{report.question}</p>
             {intro}

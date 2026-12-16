@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { moneyK } from "@/lib/reports/executive-overview";
 import { memberValueCaptureV3 as valueCapture } from "@/lib/reports/exhibits/member-value-capture";
@@ -27,7 +28,7 @@ const shownK = (k: number) => (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 
 
 export function Section({ id, number, title, tagline, lead, children }: { id: string; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
-    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mv-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
+    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mv-${number}`} className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}>
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`mv-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">
         {title}
@@ -290,7 +291,7 @@ function Membership({ result }: { result: R }) {
         </div>
         <Basis>
           Portfolio-weighted representative member, Year 1 at full scope.{" "}
-          <span id="exhibit-member.value-capture" className="scroll-mt-32" data-exhibit="member.value-capture">
+          <span id="exhibit-member.value-capture" className={`${ANCHOR_SCROLL}`} data-exhibit="member.value-capture">
             {vcp !== null && existing !== null ? `The fee is ${moneyK(existing)} for the existing scope plus the Value Capture Premium of ${moneyK(vcp)} for enhanced capabilities.` : `Value Capture Premium, Year 1: ${textOf(valueCapture, "vcpYear1", result)}.`}
           </span>{" "}
           The fee components, overages and reimbursements are on the Data tab.

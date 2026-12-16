@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { axisMoney, money, pct } from "@/components/scenario/format";
 import { moneyK } from "@/lib/reports/executive-overview";
@@ -35,7 +36,7 @@ const rows = (label: string, values: (number | null)[]): ChartSeries => ({ label
 
 function Section({ id, number, title, tagline, lead, children }: { id: string; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
-    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mso-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
+    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mso-${number}`} className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}>
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`mso-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">
         {title}
@@ -506,7 +507,7 @@ function Margin({ result }: { result: R }) {
           </div>
         </div>
       )}
-      <p id="exhibit-mso.contract-year" data-exhibit="mso.contract-year" className="text-fg-mid m-0 scroll-mt-32 text-[13px] leading-relaxed" data-basis="">
+      <p id="exhibit-mso.contract-year" data-exhibit="mso.contract-year" className={`text-fg-mid m-0 ${ANCHOR_SCROLL} text-[13px] leading-relaxed`} data-basis="">
         The margins in this report are full-scope run-rate margins. The margin on recognized fees of every Firm-MSO in the plan, by contract year, is a different metric and is on the Data tab.
       </p>
     </Section>
