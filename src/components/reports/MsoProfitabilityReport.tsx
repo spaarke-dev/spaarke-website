@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { axisMoney, money, pct } from "@/components/scenario/format";
 import { moneyK } from "@/lib/reports/executive-overview";
@@ -27,6 +28,8 @@ const panel = "rounded-xl bg-[#eef2f7]";
 const SIZES: PitchSize[] = ["small", "medium", "large"];
 /** The Executive Summary payback panel's colors by size, so the two charts read alike. */
 const SIZE_COLORS: Record<PitchSize, string> = { small: SUMMARY_COLORS.blueLight, medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
+/** End label colors by size: each size's line color, the light Small line darkened so its label stays legible. */
+const END_LABEL: Record<PitchSize, string> = { small: "#5f73b8", medium: SUMMARY_COLORS.blue, large: SUMMARY_COLORS.blueDark };
 /** $K at one decimal for bridge labels, as the exhibits' own tables show it, so a bridge's shown steps add up to its result. */
 const bridgeK = (k: number) => money(Math.round(k * 10) / 10);
 /** A percentage as shown (one decimal), back as a number, so differences of shown figures add up on the page. */
@@ -35,7 +38,7 @@ const rows = (label: string, values: (number | null)[]): ChartSeries => ({ label
 
 function Section({ id, number, title, tagline, lead, children }: { id: string; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
-    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mso-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
+    <section id={`exhibit-${id}`} data-exhibit={id} aria-labelledby={`mso-${number}`} className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}>
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`mso-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">
         {title}
@@ -123,7 +126,18 @@ function kTicks(lo: number, hi: number): number[] {
 }
 
 /** A bridge from a starting amount through deductions to a result, on a $K axis. Geometry only. */
-function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: string; k: number; kind: "start" | "less" | "end"; color: string }[]; height?: number }) {
+function Bridge({
+  label,
+  steps,
+  height = 340,
+  units = "auto",
+}: {
+  label: string;
+  steps: { name: string; k: number; kind: "start" | "less" | "end"; color: string; strong?: boolean }[];
+  height?: number;
+  /** "auto": every label in $M once any step reaches $1M, else $0.1K. "mixed": each label $M at one decimal from $1M, whole $K below. */
+  units?: "auto" | "mixed";
+}) {
   // Each bar's top and bottom in $K: start and end stand on zero; a deduction hangs from the running total.
   const bars: ((typeof steps)[number] & { hi: number; lo: number })[] = [];
   for (const s of steps) {
@@ -134,8 +148,8 @@ function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: 
   // Labels as shown: $0.1M once any step reaches $1M, else $0.1K; the largest deduction takes the rounding residual so the
   // shown steps add up to the shown result.
   const inMillions = Math.max(...steps.map((x) => Math.abs(x.k))) >= 999.5;
-  const shown = (k: number) => (inMillions ? Math.round(k / 100) * 100 : Math.round(k * 10) / 10);
-  const fmt = (k: number) => (inMillions ? `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M` : money(k));
+  const shown = (k: number) => (units === "mixed" ? (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k)) : inMillions ? Math.round(k / 100) * 100 : Math.round(k * 10) / 10);
+  const fmt = (k: number) => (units === "mixed" ? moneyK(k) : inMillions ? `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M` : money(k));
   // Long step names wrap onto two lines so neighbors never overlap.
   const lines = (name: string): string[] => {
     if (name.length <= 13 || !name.includes(" ")) return [name];
@@ -177,10 +191,10 @@ function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: 
           <g key={b.name}>
             <rect x={x} y={y(b.hi)} width={bw} height={Math.max(1, y(b.lo) - y(b.hi))} rx={3} fill={b.color} />
             {next && <line x1={x + bw} x2={x + slot} y1={y(level)} y2={y(level)} stroke="#8a9099" strokeDasharray="5 4" />}
-            <text x={x + bw / 2} y={y(b.hi) - 10} textAnchor="middle" fontSize={17} fontWeight={700} fill="currentColor">
+            <text x={x + bw / 2} y={y(b.hi) - 10} textAnchor="middle" fontSize={b.strong ? 22 : 17} fontWeight={700} fill={b.strong ? "#0f6b5f" : "currentColor"} data-bridge-label="">
               {fmt(labels[i])}
             </text>
-            <text x={x + bw / 2} y={base + 24} textAnchor="middle" fontSize={14} fill="currentColor">
+            <text x={x + bw / 2} y={base + 24} textAnchor="middle" fontSize={14} fontWeight={b.strong ? 700 : 400} fill="currentColor">
               {lines(b.name).map((t, j) => (
                 <tspan key={t} x={x + bw / 2} dy={j === 0 ? 0 : 17}>
                   {t}
@@ -196,25 +210,50 @@ function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: 
 
 // ------------------------------------------------------------------ 01
 
-/** Cumulative cash of one Firm-MSO of each size from signing, with the zero line and the main size's recovery. Geometry only. */
+/** The fewest months the cash chart shows: the exhibit's window. */
+const CASH_MONTHS = payback.periods.length;
+
+/**
+ * One size's cumulative cash from its signing month, for `n` months: the engine's `metrics.bySize[size].cumulative`, the same
+ * series the exhibit selects, read further when the recovery falls past the exhibit's window. Nulls past the plan horizon.
+ */
+function cashFromSigning(result: R, size: PitchSize, n: number): (number | null)[] {
+  const e = result.metrics.bySize[size];
+  if (!e) return Array(n).fill(null);
+  return Array.from({ length: n }, (_, i) => e.cumulative[e.signMonth - 1 + i] ?? null);
+}
+
+/** Months the chart shows: the exhibit's window, or enough to show the main size's recovery and a few months after it (whole half-years). */
+function cashMonths(result: R): number {
+  const e = result.metrics.bySize[primarySize(result)];
+  const recovery = e?.paybackAge ?? null;
+  if (!e || recovery === null || recovery <= CASH_MONTHS - 3) return CASH_MONTHS;
+  return Math.min(e.cumulative.length - e.signMonth + 1, Math.ceil((recovery + 4) / 6) * 6);
+}
+
+/** Cumulative cash of one Firm-MSO of each size from signing: the main size as the focal line with its recovery marked, the others as context. Geometry only. */
 function CashRecoveryChart({ result }: { result: R }) {
   const main = primarySize(result);
-  const lines = SIZES.map((s) => ({ size: s, values: payback.series.find((x) => x.seriesId === s)!.values(result) })).filter((l) => l.values.some((v) => v !== null));
+  const n = cashMonths(result);
+  const lines = SIZES.map((s) => ({ size: s, values: cashFromSigning(result, s, n) }))
+    .filter((l) => l.values.some((v) => v !== null))
+    // The focal line draws last, over the context lines.
+    .sort((a, b) => Number(a.size === main) - Number(b.size === main));
   if (!lines.length) return null;
   const all = lines.flatMap((l) => l.values.filter((v): v is number => v !== null));
   const ticks = kTicks(Math.min(0, ...all), Math.max(0, ...all));
   const lo = ticks[0];
   const hi = ticks[ticks.length - 1] || 1;
-  const n = payback.periods.length;
-  const W = 640;
-  const H = 360;
-  const top = 24;
+  const W = 680;
+  const H = 370;
+  // Room above the plot for the recovery label, clear of the lines' end labels.
+  const top = 36;
   const base = H - 64;
   const left = 78;
-  const right = W - 76;
+  const right = W - 84;
   const x = (m: number) => left + ((m - 1) / (n - 1)) * (right - left);
   const y = (k: number) => base - ((k - lo) / (hi - lo)) * (base - top);
-  const recovery = valueOf(paybackV1, "payback", result);
+  const recovery = result.metrics.bySize[main]?.paybackAge ?? null;
   const marker = recovery !== null && recovery <= n ? recovery : null;
   const path = (v: (number | null)[]) =>
     v
@@ -225,11 +264,23 @@ function CashRecoveryChart({ result }: { result: R }) {
     for (let i = v.length - 1; i >= 0; i--) if (v[i] !== null) return { i, k: v[i] as number };
     return null;
   };
-  const monthTicks = [1, 3, 6, 9, 12, 15, 18].filter((m) => m <= n);
-  const summary = `Cumulative cash from signing, ${lines.map((l) => `${sizeLabel(l.size).toLowerCase()} ${moneyK(end(l.values)?.k ?? 0)} by month ${n}`).join(", ")}${marker !== null ? `; the ${sizeLabel(main).toLowerCase()} firm recovers its investment in month ${marker}` : ""}.`;
+  // End labels, pushed apart so close lines never print over each other.
+  const ends = lines
+    .map((l) => ({ size: l.size, e: end(l.values) }))
+    .filter((t): t is { size: PitchSize; e: { i: number; k: number } } => t.e !== null)
+    .map((t) => ({ ...t, ly: y(t.e.k) + 5 }))
+    .sort((a, b) => a.ly - b.ly);
+  for (let i = 1; i < ends.length; i++) ends[i].ly = Math.max(ends[i].ly, ends[i - 1].ly + 18);
+  const step = n <= 18 ? 3 : 6;
+  const monthTicks = [1, ...Array.from({ length: Math.floor(n / step) }, (_, i) => (i + 1) * step)];
+  const name = sizeLabel(main);
+  const summary = `Cumulative cash from signing, ${ends.map((t) => `${sizeLabel(t.size).toLowerCase()} ${moneyK(t.e.k)} by month ${t.e.i + 1}`).join(", ")}${
+    marker !== null ? `; the ${name.toLowerCase()} firm's cumulative cash stays at or above zero from month ${marker}` : ""
+  }.`;
+  const markerRight = marker !== null && x(marker) > right - 180;
   return (
     <figure className="m-0" data-chart="Cumulative cash from signing">
-      <Legend items={lines.map((l) => ({ label: `${sizeLabel(l.size)} firm`, color: SIZE_COLORS[l.size] }))} />
+      <Legend items={SIZES.filter((s) => lines.some((l) => l.size === s)).map((s) => ({ label: `${sizeLabel(s)} firm${s === main ? " (cards)" : ""}`, color: SIZE_COLORS[s] }))} />
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={summary}>
         {ticks.map((t) => (
           <g key={t}>
@@ -242,27 +293,35 @@ function CashRecoveryChart({ result }: { result: R }) {
         {marker !== null && (
           <g data-recovery-marker="">
             <line x1={x(marker)} x2={x(marker)} y1={top} y2={base} stroke={SIZE_COLORS[main]} strokeDasharray="5 4" strokeWidth={1.5} />
-            <text x={x(marker) + 8} y={top + 16} fontSize={15} fontWeight={700} fill={SIZE_COLORS[main]}>
-              {sizeLabel(main)}: month {marker} recovery
+            <text x={markerRight ? x(marker) - 8 : x(marker) + 8} y={top - 12} textAnchor={markerRight ? "end" : "start"} fontSize={15} fontWeight={700} fill={SIZE_COLORS[main]}>
+              {name}: month {marker} recovery
             </text>
           </g>
         )}
         {lines.map((l) => {
-          const e = end(l.values);
+          const focal = l.size === main;
           return (
-            <g key={l.size}>
-              <polyline points={path(l.values)} fill="none" stroke={SIZE_COLORS[l.size]} strokeWidth={l.size === main ? 4 : 3} strokeLinejoin="round" />
-              {e && (
-                <>
-                  <circle cx={x(e.i + 1)} cy={y(e.k)} r={5} fill={SIZE_COLORS[l.size]} />
-                  <text x={x(e.i + 1) + 10} y={y(e.k) + 5} fontSize={14} fontWeight={600} fill="currentColor">
-                    {moneyK(e.k)}
-                  </text>
-                </>
-              )}
-            </g>
+            <polyline
+              key={l.size}
+              points={path(l.values)}
+              fill="none"
+              stroke={SIZE_COLORS[l.size]}
+              strokeWidth={focal ? 4.5 : 2.5}
+              strokeOpacity={focal ? 1 : 0.7}
+              strokeLinejoin="round"
+              data-focal={focal ? "" : undefined}
+            />
           );
         })}
+        {marker !== null && <circle cx={x(marker)} cy={y(0)} r={6} fill="white" stroke={SIZE_COLORS[main]} strokeWidth={3} />}
+        {ends.map((t) => (
+          <g key={t.size}>
+            <circle cx={x(t.e.i + 1)} cy={y(t.e.k)} r={t.size === main ? 5.5 : 4} fill={SIZE_COLORS[t.size]} />
+            <text x={x(t.e.i + 1) + 10} y={t.ly} fontSize={14} fontWeight={t.size === main ? 700 : 600} fill={END_LABEL[t.size]}>
+              {moneyK(t.e.k)}
+            </text>
+          </g>
+        ))}
         {monthTicks.map((m) => (
           <text key={m} x={x(m)} y={base + 24} textAnchor="middle" fontSize={14} fill="currentColor">
             {m}
@@ -272,7 +331,12 @@ function CashRecoveryChart({ result }: { result: R }) {
           Months after signing
         </text>
       </svg>
-      <ChartTable caption="Cumulative cash of one Firm-MSO of each size, months after signing" periods={payback.periods} series={lines.map((l) => rows(`${sizeLabel(l.size)} firm`, l.values))} unit="usd-k" />
+      <ChartTable
+        caption="Cumulative cash of one Firm-MSO of each size, months after signing"
+        periods={Array.from({ length: n }, (_, i) => `M${i + 1}`)}
+        series={SIZES.flatMap((s) => lines.filter((l) => l.size === s)).map((l) => rows(`${sizeLabel(l.size)} firm`, l.values))}
+        unit="usd-k"
+      />
     </figure>
   );
 }
@@ -281,28 +345,22 @@ function Payback({ result }: { result: R }) {
   const main = primarySize(result);
   const size = sizeLabel(main);
   const e = result.metrics.bySize[main] ?? null;
-  const recovery = valueOf(paybackV1, "payback", result);
-  const parts = e
-    ? [
-        `the launch cost (${moneyK(e.launchCost)})`,
-        ...(e.workingCapital !== 0 ? [`working capital (${moneyK(e.workingCapital)})`] : []),
-        ...(e.earlyLoss !== 0 ? [`losses before contribution turns positive for good (${moneyK(e.earlyLoss)})`] : []),
-      ]
-    : [];
-  const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts.join("");
+  const recovery = e?.paybackAge ?? null;
+  // Launch investment is the launch cost alone; the engine's total member investment adds working capital and the early losses.
+  const others = e ? [...(e.workingCapital !== 0 ? ["working capital"] : []), ...(e.earlyLoss !== 0 ? ["the operating losses before contribution turns positive"] : [])] : [];
   return (
     <Section
       id="mso.member-payback"
       number="01"
       title="Member Investment and Payback"
-      tagline="A repeatable, high-value economic unit."
-      lead="Each Firm-MSO requires investment to establish and transform its operations. Recovering that investment through recurring operating contribution enables Spaarke to redeploy capital into new member relationships."
+      tagline="Modest initial investment. Substantial recurring economic value."
+      lead="Each Firm-MSO represents a long-duration commercial relationship established through an initial investment in activation and operating transformation. Recovering that investment through recurring operating cash contribution creates the opportunity to redeploy capital into additional member relationships, supporting increasingly capital-efficient network growth."
     >
       <Kpis four>
-        <Kpi id="payback" label="Cash recovery" value={textOf(paybackV1, "payback", result)} note={`${size} firm; from signing`} tone={recovery === null ? "negative" : "plain"} />
-        <Kpi id="tmi" label="Total member investment" value={textOf(payback, "tmi", result)} note="Launch cost, working capital and early losses" />
-        <Kpi id="peakExposure" label="Peak cash exposure" value={textOf(payback, "peakExposure", result)} note="Maximum cumulative deficit" />
         <Kpi id="annualFee" label="Annual contracted fee" value={textOf(payback, "annualFee", result)} note={`${size} firm`} />
+        <Kpi id="launchInvestment" label="Launch investment" value={e ? moneyK(e.launchCost) : "Not defined"} note="Launch cost only" />
+        <Kpi id="peakExposure" label="Peak cash exposure" value={textOf(payback, "peakExposure", result)} note="Maximum cumulative deficit" />
+        <Kpi id="payback" label="Cash recovery" value={textOf(paybackV1, "payback", result)} note="From signing" tone={recovery === null ? "negative" : "plain"} />
       </Kpis>
       <div>
         <ChartTitle>Recover the investment, then generate recurring cash</ChartTitle>
@@ -310,18 +368,18 @@ function Payback({ result }: { result: R }) {
           <CashRecoveryChart result={result} />
         </div>
         <Basis>
-          One Firm-MSO of each size signed in month 1, cumulative cash for the {payback.periods.length} months from signing; the cards show the {size.toLowerCase()} firm, the size with the largest share of
-          launches. Cash recovery is the first month from which cumulative cash stays at or above zero. Cash counts fees as collected, less delivery cost (which carries the transformation), the launch cost
-          and working capital, each once. Acquisition spend and Spaarke central cost are not included; capex is not modeled.
+          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm, the size with the largest share of launches. Cash recovery is the first month
+          from which cumulative cash stays at or above zero{recovery === null ? "; this firm does not reach it within the plan" : ""}. It counts the firm&rsquo;s own cash only: acquisition spend and
+          Spaarke central cost are excluded, so it is not a full payback on everything spent to win and launch a member.
         </Basis>
         {e && (
           <Basis>
-            <span data-tmi-reconciliation="">
-              Total member investment is {list}. Peak cash exposure is the deepest point of the same cumulative line, so it is not added to the investment
-              {e.peakCash < e.tmi ? "; it is lower when fees collected after go-live offset part of the investment before it is fully spent" : ""}.
-            </span>{" "}
-            {valueOf(payback, "crrToTmi", result) !== null && <>{textOf(payback, "crrToTmi", result)}: the annual contracted fee over the total member investment, a coverage ratio, not an investment return. </>}
-            Investment, peak exposure and recovery for each size are on the Data tab.
+            <span data-launch-qualification="">
+              {others.length
+                ? `Launch investment is the launch cost alone, not the total member investment: the model's total member investment of ${moneyK(e.tmi)} adds ${others.join(" and ")}. Neither includes acquisition spend.`
+                : "Launch investment is the launch cost; it excludes acquisition spend."}{" "}
+              Peak cash exposure is the deepest point of the cumulative line and is not added to the investment. Each size&rsquo;s figures are on the Data tab.
+            </span>
           </Basis>
         )}
       </div>
@@ -344,46 +402,56 @@ function costLines(result: R): { label: string; read: (y: Year) => number; color
   ];
 }
 
+/** Section 02's figures from the unrounded engine outputs: the fee less each delivery cost line is the gross profit, and gross profit over the fee is the margin. */
+export function unitEconomicsFigures(result: R) {
+  const y = result.maturity[0];
+  const lines = costLines(result)
+    .map((l) => ({ label: l.label, color: l.color, k: l.read(y) }))
+    .filter((l) => l.k !== 0);
+  const cost = lines.reduce((t, l) => t + l.k, 0);
+  return { fee: y.revenue, lines, cost, gross: y.revenue - cost, margin: y.revenue > 0 ? ((y.revenue - cost) / y.revenue) * 100 : null };
+}
+
 function UnitEconomics({ result }: { result: R }) {
   const y = result.maturity[0];
-  const lines = costLines(result).filter((l) => l.read(y) !== 0);
+  const f = unitEconomicsFigures(result);
   const levers = result.levers !== null;
   const gross = y.gross;
-  const mix = sizesIn(result).map((s) => `${Math.round(s.weight)}% ${s.label}`);
-  const basis = hasMix(result) ? `The mix-weighted Firm-MSO (${mix.slice(0, -1).join(", ")} and ${mix[mix.length - 1]})` : "One Medium Firm-MSO";
+  const firm = hasMix(result) ? "The mix-weighted Firm-MSO" : "One Medium Firm-MSO";
   return (
     <Section
       id="mso.unit-economics"
       number="02"
       title="The Economics of One Firm-MSO"
-      tagline="One recurring fee. A profitable operating relationship."
-      lead="Spaarke delivers integrated operating capabilities for a contracted recurring fee. The difference between the fee and the cost of delivery establishes the economic contribution of each Firm-MSO before central expenditure."
+      tagline="A profitable recurring operating relationship."
+      lead="Spaarke is compensated for delivering integrated operating capabilities through a recurring contractual fee. By leveraging technology, AI and engineered workflows, each Firm-MSO is designed to generate recurring gross profit while providing members with enhanced capabilities and operating efficiency."
     >
       <Kpis four>
-        <Kpi id="msoFee1" label="Annual contracted fee" value={textOf(unit, "msoFee1", result)} note={hasMix(result) ? "Mix-weighted Firm-MSO" : "Medium Firm-MSO"} />
-        <Kpi id="msoCost1" label="Year 1 delivery cost" value={moneyK(y.cost)} note="Direct delivery cost" />
-        <Kpi id="msoGross" label="Year 1 gross profit" value={moneyK(gross)} note="Before central cost" tone={gross < 0 ? "negative" : "plain"} />
-        <Kpi id="msoMargin1" label="Year 1 gross margin" value={textOf(unit, "msoMargin1", result)} note="Run-rate, full scope" tone={gross < 0 ? "negative" : "plain"} />
+        <Kpi id="msoFee1" label="Annual contracted fee" value={textOf(unit, "msoFee1", result)} note={hasMix(result) ? "Weighted member" : "Medium firm"} />
+        <Kpi id="msoCost1" label="Annualized delivery cost" value={moneyK(y.cost)} note="Full scope" />
+        <Kpi id="msoGross" label="Annualized gross profit" value={moneyK(gross)} note="Before central costs" tone={gross < 0 ? "negative" : "positive"} />
+        <Kpi id="msoMargin1" label="Gross margin" value={textOf(unit, "msoMargin1", result)} note="Full-scope run rate" tone={gross < 0 ? "negative" : "plain"} />
       </Kpis>
       <div>
-        <ChartTitle>From contracted fee to gross profit</ChartTitle>
+        <ChartTitle>From contracted fee to recurring gross profit</ChartTitle>
         <div className="mt-2">
           <Bridge
-            label={`Year 1 at full scope: contracted fee ${bridgeK(y.revenue)}, ${lines.map((l) => `less ${l.label.toLowerCase()} ${bridgeK(l.read(y))}`).join(", ")}, gross profit ${bridgeK(gross)}.`}
+            units="mixed"
+            label={`First contract year at full scope: contracted fee ${moneyK(f.fee)}, ${f.lines.map((l) => `less ${l.label.toLowerCase()} ${moneyK(l.k)}`).join(", ")}, gross profit ${moneyK(gross)}.`}
             steps={[
-              { name: "Contracted fee", k: y.revenue, kind: "start", color: SUMMARY_COLORS.blue },
-              ...lines.map((l) => ({ name: l.label, k: l.read(y), kind: "less" as const, color: l.color })),
-              { name: "Gross profit", k: gross, kind: "end", color: gross < 0 ? SUMMARY_COLORS.red : SUMMARY_COLORS.teal },
+              { name: "Contracted fee", k: f.fee, kind: "start", color: SUMMARY_COLORS.blue },
+              ...f.lines.map((l) => ({ name: l.label, k: l.k, kind: "less" as const, color: l.color })),
+              { name: "Gross profit", k: gross, kind: "end", color: gross < 0 ? SUMMARY_COLORS.red : SUMMARY_COLORS.teal, strong: true },
             ]}
           />
-          <ChartTable caption="From contracted fee to gross profit, Year 1 at full scope" periods={["Contracted fee", ...lines.map((l) => l.label), "Gross profit"]} series={[rows("Year 1", [y.revenue, ...lines.map((l) => -l.read(y)), gross])]} unit="usd" />
+          <ChartTable caption="From contracted fee to gross profit, first contract year at full scope" periods={["Contracted fee", ...f.lines.map((l) => l.label), "Gross profit"]} series={[rows("Year 1", [f.fee, ...f.lines.map((l) => -l.k), gross])]} unit="usd" />
         </div>
         <Basis>
-          {basis}, first contract year at full scope: run-rate economics on the annual contracted fee, not recognized revenue, which is lower while scope activates. Before Spaarke central cost.{" "}
+          <span data-run-rate-note="">Full-scope first-contract-year run rate; not recognized annual P&amp;L.</span> {firm}, before Spaarke central cost.{" "}
           {levers
-            ? "Existing operations is the member's operating cost base as it transfers to the Firm-MSO, its workforce included; the model classes it as one delivery cost line, so delivery personnel has no separate amount. New capabilities is Spaarke's cost of the enhanced capabilities. "
+            ? "Existing operations is the member's operating cost base as it transfers to the Firm-MSO, the workforce embedded in it included: the model does not split out its personnel cost, which is not zero. New capabilities is Spaarke's cost of delivering the enhanced capabilities, not the Value Capture Premium. "
             : ""}
-          Delivery cost is treated as external cost in full until finance reconciles the split. Lines with no cost and the P&L for each size are on the Data tab.
+          Cost classes, firm mix weights and each size&rsquo;s figures are on the Data tab.
         </Basis>
       </div>
     </Section>
@@ -506,7 +574,7 @@ function Margin({ result }: { result: R }) {
           </div>
         </div>
       )}
-      <p id="exhibit-mso.contract-year" data-exhibit="mso.contract-year" className="text-fg-mid m-0 scroll-mt-32 text-[13px] leading-relaxed" data-basis="">
+      <p id="exhibit-mso.contract-year" data-exhibit="mso.contract-year" className={`text-fg-mid m-0 ${ANCHOR_SCROLL} text-[13px] leading-relaxed`} data-basis="">
         The margins in this report are full-scope run-rate margins. The margin on recognized fees of every Firm-MSO in the plan, by contract year, is a different metric and is on the Data tab.
       </p>
     </Section>

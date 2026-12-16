@@ -11,7 +11,7 @@ import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type Re
 import { dataTablesFor } from "@/lib/reports/data-tables";
 import { hasReportHeadline, reportHeadline } from "@/lib/reports/report-headlines";
 import { FieldControl } from "@/components/scenario/parts";
-import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
+import { allInvestorFieldsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
 import { SUMMARY_READS, SummaryDashboard } from "./SummaryDashboard";
 import { MemberValueAnalysis } from "./MemberValueReport";
@@ -31,7 +31,7 @@ import { NOT_AVAILABLE } from "./format";
  * One report screen in the investor Scenario Lab (BP-03 task 035): the
  * report's anatomy over the shared exhibits. Title and question, the computed
  * conclusion (the first exhibit's), each exhibit in the interactive variant
- * at full width, then the evidence models. The report's assumptions are
+ * at full width (the Evidence section of lab models was removed on the owner's decision, 2026-12-16). The report's assumptions are
  * reviewed and edited on its Assumptions view (Ralph's UAT, 2026-12-14: no
  * assumptions pane beside each exhibit).
  *
@@ -358,10 +358,6 @@ export type ReportViewProps = {
   versionLine: string;
   /** R0: opens a report in the lab (the shell's selection); links fall back to `?report=`. */
   onReport?: (id: string) => void;
-  /** Opens an evidence model in the models below the report. */
-  onEvidence?: (modelId: string) => void;
-  /** Renders an evidence model inside its expander (static and print hosts). */
-  renderEvidence?: (modelId: string) => ReactNode;
   /**
    * The reports to choose from: with `onReport`, the title is the report
    * menu ("Select report:"), in place of a row of report buttons (Ralph's
@@ -399,8 +395,6 @@ export function ReportView({
   scenarioLabel,
   versionLine,
   onReport,
-  onEvidence,
-  renderEvidence,
   reports,
   tab: tabProp = "analysis",
   exhibit: exhibitTarget,
@@ -417,7 +411,6 @@ export function ReportView({
   const integer = (key: string) => integerKeys.includes(key);
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const tables = dataTables ?? (dataTablesFor(report.reportId, audience) as DataTableDef<R>[]);
-  const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
   const headline = !run.result
     ? null
     : hasReportHeadline(report.reportId)
@@ -606,32 +599,6 @@ export function ReportView({
           {drillLinks}
         </p>
       )}
-
-      {evidence.length > 0 && (
-        <section data-evidence={report.evidence.join(" ")}>
-          <h3 className="text-fg text-[15px] font-semibold">Evidence: {evidence.length === 1 ? "the model" : `the ${evidence.length} models`} behind this report</h3>
-          <div className="mt-2 grid gap-2">
-            {evidence.map((v) => (
-              <details key={v.id} className="border-line rounded-xl border bg-white px-4 py-2">
-                <summary className="text-fg min-h-8 cursor-pointer py-1 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-                  {v.title}
-                </summary>
-                <p className="text-fg-mid mt-1 text-[14px] leading-relaxed">{v.description}</p>
-                {onEvidence && (
-                  <button
-                    type="button"
-                    onClick={() => onEvidence(v.id)}
-                    className="border-line-strong mt-2 mb-1 min-h-9 rounded-full border bg-white px-4 text-[13px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
-                  >
-                    Open {v.title} with its assumptions
-                  </button>
-                )}
-                {renderEvidence && <div className="mt-3 pb-2">{renderEvidence(v.id)}</div>}
-              </details>
-            ))}
-          </div>
-        </section>
-      )}
     </>
   );
 
@@ -752,7 +719,7 @@ export function ReportView({
           <div className="mt-2">{tabsRow}</div>
         </div>
       )}
-      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-2" : ""}`}>
+      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-5" : ""}`}>
         {/* In the lab the breadcrumb sits beside the report menu (Ralph's UAT, 2026-12-13). */}
         {!isSummary && !lab && breadcrumb("mb-2")}
         {lab ? (
@@ -766,20 +733,9 @@ export function ReportView({
             {report.title}
           </h2>
         )}
-        {lab ? (
-          // In the lab the introduction folds under its question, below the views (Ralph's UAT, 2026-12-13).
-          <details data-report-intro="" className="group">
-            <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-baseline gap-x-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] [&::-webkit-details-marker]:hidden">
-              <span className="text-[17px] font-medium">{report.question}</span>
-              <span className="text-[14px] font-medium text-[#2f4bc0]">
-                <span className="group-open:hidden">More</span>
-                <span className="hidden group-open:inline">Less</span>
-                <span aria-hidden="true" className="ml-1 inline-block transition-transform group-open:rotate-180">⌄</span>
-              </span>
-            </summary>
-            {intro}
-          </details>
-        ) : (
+        {/* In the lab the question and introduction under the views are gone (Ralph's review, 2026-12-16): the report opens on its
+            first section. They stay on hosts outside the lab. */}
+        {!lab && (
           <>
             <p className="mt-1 text-[17px] font-medium">{report.question}</p>
             {intro}

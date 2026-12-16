@@ -30,17 +30,19 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "member-value",
-    version: 4,
+    version: 5,
     title: "Member Value",
     question: "Why will firms join?",
     description: "What a member firm pays, what it gains in capability and capacity, and how that compares with building the capability itself.",
     // Owner brief "02 Member Value" (2026-12-16): four questions in order. The Value Capture Premium and net savings
     // merge into the economics of membership (the fee bridge); the Capability Dividend analysis waits for defensible inputs.
     // member.value-capture stays listed: its premium is the canonical source the summary headline, metrics and Builder read.
+    // Round 2 working review, revision 04 (2026-12-16): a three-column waterfall with the Capability Dividend as text, the
+    // commercial basis as a sentence (its components moved here, to Assumptions), and growth led by the annual advantage.
     exhibits: ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.alternatives", "member.scale-economics"],
     evidence: ["member"],
     methodology:
-      "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
+      "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The fee's commercial basis: the foundation (core platform, governance and operating infrastructure), contracted operating capacity (workload and operating footprint), enhanced capabilities (technology, AI and legal engineering) and service assurance (agreed quality, responsiveness and accessibility). Over five years, maintaining today is the comparable spend as it grows; building independently adds the entered build running cost each year and its upfront cost in Year 1, with no efficiencies modeled; managed operations is the contracted fee plus the transition cost in Year 1. The economics of growth hold the shares of today's spend and of the fee that vary with demand fixed, without capacity step-ups or inflation. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
     disclosures: ["Illustrative scenario, not a forecast."],
     audiences: INVESTOR,
   },
@@ -59,19 +61,25 @@ export const INVESTOR_REPORTS: ReportDef[] = [
     evidence: ["maturity", "workflow"],
     methodology:
       "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
-    disclosures: ["Margin expansion is a target, not a result."],
+    disclosures: [
+      "Margin expansion is a target, not a result.",
+      // Round 2 (owner review, 2026-12-16): section 01's long footnotes move here.
+      "Cash recovery follows one Firm-MSO's own cash: fees as collected, less delivery cost (which carries the transformation), the launch cost and working capital, each once. Acquisition spend and Spaarke central cost are excluded and capex is not modeled, so it is not a full payback on member investment.",
+      "Launch investment is the launch cost alone. The model's total member investment adds working capital and the operating losses before contribution turns positive; neither includes acquisition spend. Peak cash exposure is the deepest point of the cumulative cash line, not an addition to the investment.",
+    ],
     audiences: INVESTOR,
   },
   {
     reportId: "enterprise-scale",
-    version: 6,
+    version: 7,
     title: "Enterprise Scale",
     question: "Can the network scale?",
-    description: "Recurring revenue, the member network, operating leverage, portfolio maturity and commercial execution, with the top-down check against a revenue target.",
-    // Owner brief "04 Enterprise Scale" (2026-12-16): five sections in order, recurring revenue, the member network,
-    // operating leverage, portfolio maturity and commercial execution. Revenue against delivery cost moved to Financial
-    // Performance (owner decision 2026-12-16); the top-down target stays listed until Business Planning carries it.
-    exhibits: ["revenue.recurring", "network.annual-revenue", "scale.operating-leverage", "scale.seasoned-margin", "scale.launch-feasibility", "scale.top-down"],
+    description: "The member network, operating leverage, recurring revenue, portfolio maturity and commercial execution, with the top-down check against a revenue target.",
+    // Owner brief "04 Enterprise Scale" (2026-12-16), reordered by the Round 2 working review v04 (2026-12-16): the member
+    // network leads, then operating leverage, recurring revenue, portfolio maturity and commercial execution. Revenue against
+    // delivery cost moved to Financial Performance (owner decision 2026-12-16); the top-down target stays listed until
+    // Business Planning carries it.
+    exhibits: ["network.annual-revenue", "scale.operating-leverage", "revenue.recurring", "scale.seasoned-margin", "scale.launch-feasibility", "scale.top-down"],
     evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
     methodology:
       "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",

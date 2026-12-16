@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderToStaticMarkup } from "react-dom/server";
 import { calculate } from "@/lib/scenario/investor-v5";
-import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
+import { syntheticV5, syntheticV5Mix } from "@/lib/scenario/commercial/fixtures";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { exhibitById, reportById } from "@/lib/reports/registry";
 import { reportHeadline } from "@/lib/reports/report-headlines";
@@ -15,6 +15,8 @@ import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
 import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
 import { millions } from "@/components/scenario/format";
+import { primarySize } from "@/lib/reports/exhibits/pitch";
+import { MsoProfitabilityAnalysis, unitEconomicsFigures } from "./MsoProfitabilityReport";
 
 // React escapes text; compare against the escaped form.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -38,7 +40,7 @@ function memberValueShown(r: ReturnType<typeof calculate>): string[] {
     ...["savingsPercent", "premiumPercent", "netPercent"].map((id) => text(wf, id)),
     moneyK(r.bridge.comparableBaseline),
     moneyK(r.bridge.total),
-    text(exhibitById("member.value-capture")!, "vcpYear1"),
+    r.levers ? moneyK(r.levers.capabilityPremium) : text(exhibitById("member.value-capture")!, "vcpYear1"),
     moneyK(t.statusQuo),
     moneyK(t.mlo),
     ...growth,
@@ -56,7 +58,7 @@ function capitalShown(r: ReturnType<typeof calculate>): string[] {
     m(f.capitalSelected!),
     m(f.autoRaise60),
     text("capital.monthly-cash", "trough"),
-    text("capital.monthly-cash", "cash60"),
+    text("capital.monthly-cash", "cash24"),
     f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`,
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
@@ -72,14 +74,19 @@ function financialPerformanceShown(r: ReturnType<typeof calculate>): string[] {
   const bridge = exhibitById("finance.contribution-bridge")!;
   const cash = exhibitById("finance.revenue-to-cash")!;
   const lev = exhibitById("scale.revenue-delivery")!;
-  const turn = r.network.annual.findIndex((y) => y.ebitda >= 0);
+  const turn = r.network.annual.findIndex((y) => y.ebitda > 0);
+  const y5 = r.network.annual[4];
+  const t = (k: number) => millions(Math.round(k / 100) * 100);
   return [
     five.conclusion(r),
     text(cash, "earned5"),
     text(five, "ebitda5"),
+    `${text(lev, "ebitdaMargin5")} margin`,
     turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`,
     text(bridge, "contribution5"),
-    text(bridge, "centralShare5"),
+    `${text(bridge, "centralShare5")} of revenue`,
+    t(y5.central),
+    t(y5.launchExpense),
     ...["grossMargin1", "grossMargin5", "ebitdaMargin5"].map((id) => text(lev, id)),
     ...["collected5", "contractLiabilities5", "receivables5"].map((id) => text(cash, id)),
   ];
@@ -92,22 +99,30 @@ const SECTIONED = ["member-value", "mso-profitability", "enterprise-scale", "fin
 function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
   const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
   const a = r.network.annual;
+  const y = r.metrics.years;
   const f = r.acquisition.launchFeasibility;
+  const times = (x: number) => `${x.toFixed(1)}\u00d7`;
   return [
-    exhibitById("revenue.recurring")!.conclusion(r),
+    // The header's conclusion is the first section's exhibit (Round 2: the member network leads).
+    exhibitById("network.annual-revenue")!.conclusion(r),
+    // 01 Building the Member Network
+    text("network.annual-revenue", "firms5"),
+    text("network.annual-revenue", "revenue5"),
+    a[0].live > 0 ? times(a[4].live / a[0].live) : "N/A",
+    // 02 Enterprise Operating Leverage
+    ...(a[0].revenue > 0 && a[0].central > 0 ? [times(a[4].revenue / a[0].revenue), times(a[4].central / a[0].central)] : []),
+    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
+    `${text("finance.contribution-bridge", "central5")} of central expenditure supports ${millions(a[4].revenue)} of recognized revenue in Year 5.`,
+    // 03 Recurring Revenue and Durability
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
-    text("revenue.recurring", "signed5"),
-    text("revenue.recurring", "live5"),
-    text("network.annual-revenue", "revenue5"),
-    text("finance.contribution-bridge", "central5"),
-    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
-    ...(a[0].revenue > 0 && a[0].central > 0 ? [`${(a[4].central / a[0].central).toFixed(1)}\u00d7`] : []),
+    // 04 Portfolio Maturity and Profitability
     text("scale.seasoned-margin", "blended5"),
     text("scale.seasoned-margin", "seasoned5"),
     text("scale.seasoned-margin", "firstYearShare5"),
+    // 05 Commercial Execution
     String(f.years[4].planned),
-    text("scale.launch-feasibility", "beyondHorizon"),
+    String(y[4].signedFirms - y[4].liveFirms),
   ];
 }
 
@@ -117,9 +132,12 @@ function msoShown(r: ReturnType<typeof calculate>): string[] {
   const hours = exhibitById("mso.released-hours")!.metrics.find((m) => m.metricId === "releasedHours")!.read(r) as number;
   return [
     readExhibit(exhibitById("mso.member-payback", 1)!, r).metrics.find((m) => m.id === "payback")!.text,
-    ...["tmi", "peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
-    ...["msoFee1", "msoGross", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
+    ...["peakExposure", "annualFee"].map((id) => text("mso.member-payback", id)),
+    // Round 2: the launch investment is the engine's launch cost of the main size, never labeled total investment.
+    moneyK(r.metrics.bySize[primarySize(r)]!.launchCost),
+    ...["msoFee1", "msoMargin1"].map((id) => text("mso.unit-economics", id)),
     moneyK(r.maturity[0].cost),
+    moneyK(r.maturity[0].gross),
     ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
     moneyK(r.maturity[4].gross),
     ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
@@ -204,14 +222,32 @@ for (const id of REPORTS) {
       assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
       assert.ok(html.includes('id="exhibit-scale.revenue-delivery"') && html.includes('data-chart="Revenue against delivery cost"'), "revenue against delivery cost and margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
+      // Round 2 (v04): 01 has four cards and two aligned panels on their own scales; 02 has four cards, the waterfall and the conversion note.
+      const s1 = html.slice(html.indexOf('id="fp-01"'), html.indexOf('id="fp-02"'));
+      const s2 = html.slice(html.indexOf('id="fp-02"'), html.indexOf('id="fp-03"'));
+      assert.ok(s1.includes("Building scale. Expanding margins. Generating earnings."), "01 tagline");
+      assert.ok(s2.includes("Two sources of operating leverage. One profitable enterprise."), "02 tagline");
+      assert.deepEqual([...s1.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["earned5", "ebitda5", "ebitdaMargin5", "ebitdaPositiveYear"]);
+      assert.deepEqual([...s2.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["contribution5", "central5", "launch5", "ebitda5"]);
+      assert.ok(s1.includes(`data-chart="${esc("Recognized revenue ($M)")}"`) && s1.includes(`data-chart="${esc("Operating EBITDA ($M)")}"`), "two panels");
+      assert.equal(s1.includes("data-first-positive="), r.network.annual.some((y) => y.ebitda > 0), "first positive year annotation");
+      assert.ok(s1.includes("data-ebitda-not-cash=") && /not monthly cash sustainability or free cash flow/.test(s1), "EBITDA is not cash");
+      if (r.network.annual[0].ebitda < 0) assert.ok(s1.includes("data-first-year-loss="), "Year 1 loss drivers");
+      if (r.network.annual[4].gross > 0) assert.match(s2, /contribution-to-EBITDA conversion in Year 5[^<]*not a cash conversion or investment return ratio/);
       // Engine 05.19: with no capex or tax entered, no free cash flow, net income or FCF-basis Rule of 40 is claimed.
       assert.doesNotMatch(html, /free cash flow is|data-metric="fcf5"|FCF basis/, "no unsupported cash metrics");
     }
     if (id === "enterprise-scale") {
-      // Five numbered sections, then the two analyses held in other reports; no empty target card.
+      // Five numbered sections in the Round 2 order, each on its own exhibit anchor, then the analysis held in another report.
       assert.equal((html.match(/data-section-lead=""/g) ?? []).length, 5, "five sections");
+      assert.deepEqual([...html.matchAll(/<section id="exhibit-([^"]+)"/g)].map((x) => x[1]), ["network.annual-revenue", "scale.operating-leverage", "revenue.recurring", "scale.seasoned-margin", "scale.launch-feasibility"]);
+      assert.deepEqual([...html.matchAll(/>Report (0[1-5])</g)].map((x) => x[1]), ["01", "02", "03", "04", "05"]);
+      assert.ok(html.includes('id="exhibit-scale.top-down"'), "top-down anchor kept");
       assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
-      for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      for (const k of ["data-activation-gap", "data-central-supports", "data-central-share", "data-margin-spread", "data-activation-schedule", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      // No dominant gap shading on the recurring chart; the contract qualifications stay.
+      assert.ok(html.includes("Mid-term amendments and step-downs are not modeled. Contract duration is intended, not guaranteed."), "contract qualifications");
+      assert.ok(html.includes("Required, not actual"), "required pipeline is not actual pipeline");
       assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
     }
     if (id === "mso-profitability") {
@@ -220,6 +256,14 @@ for (const id of REPORTS) {
       assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("is a different metric and is on the Data tab"), "contract-year basis kept apart");
       assert.doesNotMatch(html, /in contract year 1/, "no recognized-fee margin on the Analysis tab");
       assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
+      // Round 2 (owner review, 2026-12-16): sections 01 and 02.
+      assert.ok(html.includes("Modest initial investment. Substantial recurring economic value.") && html.includes("A profitable recurring operating relationship."), "taglines");
+      assert.ok(html.includes('data-metric="launchInvestment"') && !html.includes('data-metric="tmi"') && !/>Total member investment</.test(html), "launch investment, never total investment");
+      assert.ok(html.includes("not a full payback") && html.includes("acquisition spend"), "recovery scope stated");
+      assert.ok(html.includes("Full-scope first-contract-year run rate; not recognized annual P&amp;L."), "run-rate note");
+      // Sections 01 and 02 as seen (the screen-reader tables aside): $M at one decimal or whole $K, never "$3,691.7K".
+      const seen = html.split('id="exhibit-mso.maturity"')[0].replace(/<div class="sr-only" data-chart-table=""[\s\S]*?<\/table><\/div>/g, "");
+      assert.doesNotMatch(seen, /\$\d{1,3},\d{3}(\.\d)?K|\$\d+\.\dK/, "no $3,691.7K-style labels");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
@@ -231,8 +275,8 @@ for (const id of REPORTS) {
     // Every chart has its table; inputs are labeled.
     assert.equal((html.match(/<svg[^>]*role="img"/g) ?? []).length <= (html.match(/<table/g) ?? []).length, true);
     for (const m of html.matchAll(/<input id="([^"]+)"/g)) assert.ok(html.includes(`for="${m[1]}"`), `input ${m[1]} labeled`);
-    // Evidence models as collapsed expanders.
-    for (const ev of report.evidence) assert.ok(html.includes(`data-evidence="${report.evidence.join(" ")}"`), ev);
+    // Owner decision (2026-12-16): no Evidence section; the reports cover the models.
+    assert.ok(!html.includes("data-evidence=") && !html.includes("with its assumptions") && !/>Evidence: /.test(html), "no Evidence section");
     assert.doesNotMatch(html, /<details open/);
     assert.doesNotMatch(html, /—/);
   });
@@ -253,7 +297,8 @@ test("R0 links each headline's report and shows the same values as that report",
     // The exhibit cards link each headline's report (the metrics table itself opens in a modal).
     assert.ok(html.includes(`href="?report=${h.reportId}`), h.reportId);
     const v = h.metric.read(r);
-    const shown = v === null ? "N/A" : h.metric.format(v);
+    // Round 2: the Firm-MSO report shows its gross profit card in $M or whole $K (the exhibit keeps its released format).
+    const shown = v === null ? "N/A" : h.reportId === "mso-profitability" && h.metric.metricId === "msoGross" ? moneyK(v) : h.metric.format(v);
     assert.ok(render(h.reportId, syntheticV5).includes(esc(shown)), `${h.metric.metricId} in ${h.reportId}`);
   }
   assert.doesNotMatch(html, /investment-value/);
@@ -426,11 +471,170 @@ test("in the lab the report's identity, drill links and notes sit behind an (i) 
   assert.match(render("enterprise-scale", syntheticV5), /data-drill=""/);
 });
 
+test("in the lab no question or introduction sits between the views and the first section (Ralph's review, 2026-12-16)", () => {
+  const reports = REPORTS.map((id) => reportById(id)!);
+  for (const id of REPORTS) {
+    const report = reportById(id)!;
+    const html = render(id, syntheticV5, { reports, onReport: () => undefined });
+    assert.doesNotMatch(html, /data-report-intro=""|data-report-conclusion=""/, id);
+    assert.ok(!html.includes(`>${esc(report.question)}<`), `${id}: no question`);
+  }
+});
+
+test("every report section's anchor clears the held headers on desktop", () => {
+  for (const id of REPORTS.slice(1)) {
+    const html = render(id, syntheticV5);
+    for (const m of html.matchAll(/<[a-z]+ id="exhibit-[^"]+"[^>]*>/g)) assert.match(m[0], /md:scroll-mt-\[calc\(var\(--site-h/, `${id}: ${m[0].slice(0, 60)}`);
+  }
+});
+
+test("capital-requirements follows the Round 2 brief: taglines, the bridge, the reserve policies, parallel outcomes and the compounding downside", () => {
+  const r = calculate(syntheticV5);
+  const f = r.network.funding;
+  const html = render("capital-requirements", syntheticV5);
+  for (const t of [
+    "Fund the plan. Allocate additional capital deliberately.",
+    "From initial capital consumption to recurring cash generation.",
+    "Capital establishes a recurring revenue enterprise.",
+    "Understand the risks. Manage the operating levers.",
+    "Not an approved optimal raise",
+    "Unallocated headroom",
+    "One capitalization plan, four economic outcomes",
+    "CRR includes ARR and is not additive",
+    "not investment returns",
+    `all ${r.tornado.ranked.length} shocks to the unchanged launch plan`,
+    "unmitigated stress test, not a forecast",
+  ])
+    assert.ok(html.includes(esc(t)), t);
+  // The sizing reserve and the minimum cash balance are named as different policies, and the minimum is tested.
+  assert.match(html, /data-reserve-policy=""[^>]*>The sizing reserve and the minimum cash balance are different policies/);
+  assert.ok(html.includes(`minimum cash balance in every month through month 60`) || f.minimumBreaches > 0, "the minimum is tested month by month");
+  // The 60-month balance chart and the reconciliation moved to Data; the lead chart is the initial funding period.
+  assert.doesNotMatch(html, /Full modeled horizon|data-cash-reconciliation/);
+  assert.ok(html.includes('data-chart="Initial funding period"') && html.includes('data-chart="Monthly operating cash flow"'));
+  // The combined case is larger than the sum of the single cases on this fixture, and the page says why from outputs.
+  const sum = r.tornado.ranked.reduce((a, x) => a + Math.round(x.needDelta / 100) * 100, 0);
+  assert.ok(Math.round(r.tornado.combined.needDelta / 100) * 100 > sum, "fixture compounds");
+  assert.match(html, /data-interaction=""/);
+  assert.ok(html.includes(`moves from month ${f.troughMonth} to month ${r.tornado.combined.troughMonth}`), "trough moves");
+  // Four parallel outcomes under the funding box, with the revenue-to-funding ratios of shown figures.
+  assert.equal((html.match(/data-outcome="/g) ?? []).length, 4);
+  const capital = Math.round(r.network.annual.reduce((s, y) => s + y.financing, 0) / 100) * 100;
+  const x = (k: number) => `${(Math.round(k / 100) * 100 / capital).toFixed(1)}x funding`;
+  const crr5 = exhibitById("revenue.recurring")!.metrics.find((m) => m.metricId === "crr5")!.read(r) as number;
+  assert.ok(html.includes(x(crr5)), "CRR multiple");
+  assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
+  // Without external funding the ratios are N/A.
+  const unfunded = render("capital-requirements", { ...syntheticV5, fundingMode: 0, seedAmount: 0 });
+  assert.equal((unfunded.match(/data-ratio="">N\/A against funding</g) ?? []).length, 2);
+  assert.match(unfunded, /Not covered/);
+});
+
+test("capital cash reconciles: opening cash + funding + cash flows = ending cash, with and without capex and tax", () => {
+  for (const inputs of [syntheticV5, { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21 } as InvestorV5Inputs]) {
+    const r = calculate(inputs);
+    const rows = r.network.rows;
+    const funded = rows.reduce((s, m) => s + m.financing, 0);
+    assert.equal(funded, r.network.annual.reduce((s, y) => s + y.financing, 0), "annual financing is the monthly financing");
+    const flows = rows.reduce((s, m) => s + m.freeCashFlow, 0);
+    assert.ok(Math.abs((r.network.funding.openingCash ?? 0) + funded + flows - rows[59].cash) < 1e-6, "month 60");
+    // Every month: the balance is opening cash plus funding to date plus the cumulative cash flow.
+    let raised = 0;
+    for (const m of rows) {
+      raised += m.financing;
+      assert.ok(Math.abs((r.network.funding.openingCash ?? 0) + raised + m.cumulative - m.cash) < 1e-6, `month ${m.month}`);
+    }
+  }
+});
+
 test("financial-performance and capital-requirements show free cash flow when capex and tax are entered (engine 05.19)", () => {
   const entered: InvestorV5Inputs = { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21, badDebtRate: 1 };
   const fp = render("financial-performance", entered);
   for (const k of ['data-metric="fcf5"', 'data-metric="netIncome5"', 'data-metric="ruleOf40Fcf5"', "free cash flow is", "Bad debt of 1% of billed revenue"]) assert.ok(fp.includes(k), k);
+  // Bad debt is its own step in the Year 5 bridge, so contribution less the steps is operating EBITDA.
+  const y5 = calculate(entered).network.annual[4];
+  assert.ok(fp.includes(`less bad debt ${millions(y5.badDebt)}`) && fp.includes("Less bad debt"), "bad debt step in the bridge");
   assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
   const cr = render("capital-requirements", entered);
   assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
+});
+
+test("member-value follows the Round 2 review: three waterfall columns, the dividend as text, growth led by the advantage", () => {
+  // Synthetic: 20% savings and a 10% premium, a build cost, 70% and 20% variable shares.
+  const inputs: InvestorV5Inputs = { ...syntheticV5, leverMode: 1, operatingSavings: 20, capabilityPremium: 10, variableShareBaseline: 70, variableShareMlo: 20, buildUpfront: 1000, buildIncremental: 500 };
+  const html = render("member-value", inputs);
+  const r = calculate(inputs);
+  for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
+  assert.deepEqual([...html.matchAll(/<h3 id="mv-0[1-4]"[^>]*>([^<]*)</g)].map((m) => m[1].trim()), ["The Member Value Proposition", "The Economics of Membership", "The Strategic Investment Decision", "Changing the Economics of Growth"]);
+  for (const t of ["Acquire the capabilities to compete.", "One recurring fee for an integrated operating capability.", "Maintain, build or acquire the capabilities to compete.", "The economic advantage expands as the member grows."]) assert.ok(html.includes(t), t);
+  // 01: three columns only, the premium never a benefit, the dividend unquantified.
+  const wf = html.match(/data-chart="Member value waterfall"[\s\S]*?<\/svg>/)![0];
+  assert.equal((wf.match(/<rect /g) ?? []).length, 3, "three columns");
+  assert.doesNotMatch(wf, /Economic value|Additional|potential|stroke-dasharray="5 4"/);
+  assert.ok(html.includes("Economic realization is not quantified in this case."));
+  assert.ok(html.includes(`${moneyK(100)} per $1M`), "net savings per $1M");
+  // 02: the commercial basis as a sentence; its component table is on Assumptions.
+  assert.ok(html.includes("data-commercial-basis") && html.includes("legal revenue"));
+  assert.doesNotMatch(html, />Component</);
+  assert.ok(render("member-value", inputs, { tab: "assumptions" }).includes("service assurance (agreed quality"), "commercial basis on Assumptions");
+  // 03: differences with the build-case limitation.
+  for (const t of ["Modeled expenditure differences:", "does not currently model the efficiencies it might achieve", "not validated like-for-like savings"]) assert.ok(html.includes(t), t);
+  // 04: the advantage leads, the cost curves support it; the split, the basis and the simplification.
+  assert.ok(html.indexOf('data-chart="Member advantage as demand grows"') < html.indexOf('data-chart="Member expenditure as demand grows"'), "advantage first");
+  for (const t of ["At double demand:", "attributable to growth", "a demand sensitivity, not a time-series forecast", "Medium firm basis", "70% of conventional operating spend and 20% of the MLO fee", "capacity step-ups and inflation are excluded"]) assert.ok(html.includes(t), t);
+  // No legacy model surface or evidence text, no controls, no house-style breaks.
+  const analysis = html.slice(html.indexOf("data-member-value"));
+  assert.doesNotMatch(analysis, /Evidence|Member economics|<input|<select/);
+  assert.doesNotMatch(analysis, /\u2014|~|\bpartners?\b|\boffer\b|NaN|undefined|Infinity/);
+});
+
+// Round 2 (owner review, 2026-12-16): Firm-MSO Profitability sections 01 and 02.
+const MSO_LEVERS: Partial<InvestorV5Inputs> = { leverMode: 1, operatingSavings: 15, capabilityPremium: 5, capabilityCostShare: 40, transformationReduction: 30, transformationMonths: 10, ongoingEfficiency: 6, deliveryFloor: 60 };
+const msoCases: [string, InvestorV5Inputs][] = [
+  ["syntheticV5", syntheticV5],
+  ["syntheticV5Mix", syntheticV5Mix],
+  ["syntheticV5 with the levers", { ...syntheticV5, ...MSO_LEVERS } as InvestorV5Inputs],
+  ["syntheticV5Mix with the levers", { ...syntheticV5Mix, ...MSO_LEVERS } as InvestorV5Inputs],
+];
+
+test("mso-profitability 02: the fee less each delivery cost line reconciles to gross profit and margin from unrounded values", () => {
+  for (const [name, inputs] of msoCases) {
+    const r = calculate(inputs);
+    const y = r.maturity[0];
+    const f = unitEconomicsFigures(r);
+    const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${name}: ${a} != ${b}`);
+    near(f.fee, y.revenue);
+    near(f.cost, y.cost);
+    near(f.fee - f.lines.reduce((t, l) => t + l.k, 0), y.gross);
+    near(f.gross, y.gross);
+    if (y.margin !== null) near(f.margin!, y.margin);
+    if (r.levers !== null) assert.deepEqual(f.lines.map((l) => l.label), ["Existing operations", "New capabilities"], `${name}: the four-step waterfall`);
+  }
+});
+
+test("mso-profitability 01 and 02: cards, qualifications and the focal recovery line", () => {
+  for (const [name, inputs] of msoCases) {
+    const r = calculate(inputs);
+    const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />);
+    const e = r.metrics.bySize[primarySize(r)]!;
+    const card = (id: string) => html.match(new RegExp(`data-metric="${id}"[\\s\\S]*?<dd[^>]*>([^<]*)<`))?.[1];
+    assert.equal(card("launchInvestment"), moneyK(e.launchCost), name);
+    assert.equal(card("msoGross"), moneyK(r.maturity[0].gross), name);
+    assert.equal(card("msoCost1"), moneyK(r.maturity[0].cost), name);
+    assert.equal((html.match(/data-focal=""/g) ?? []).length, 1, `${name}: one focal line`);
+    assert.equal(html.includes("data-recovery-marker"), e.paybackAge !== null && e.paybackAge <= 18, `${name}: recovery marker`);
+    if (e.tmi !== e.launchCost) assert.ok(html.includes(`total member investment of ${moneyK(e.tmi)}`), `${name}: launch cost against TMI`);
+    if (r.levers !== null) assert.ok(html.includes("not the Value Capture Premium") && html.includes("which is not zero"), `${name}: lever cost lines qualified`);
+    assert.doesNotMatch(html, /—|\bpartners?\b|\boffer\b|NaN|undefined|~/, name);
+  }
+});
+
+test("mso-profitability 01: the chart runs past 18 months to show a later recovery", () => {
+  const r = calculate(syntheticV5);
+  const e = r.metrics.bySize.medium!;
+  const late = { ...r, metrics: { ...r.metrics, bySize: { ...r.metrics.bySize, medium: { ...e, paybackAge: 24 } } } } as typeof r;
+  const html = renderToStaticMarkup(<MsoProfitabilityAnalysis result={late} />);
+  assert.ok(html.includes("Medium: month 24 recovery"), "milestone");
+  assert.ok(html.includes('data-periods="30"'), "30 months");
+  assert.ok(renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />).includes('data-periods="18"'), "the exhibit's 18 months otherwise");
 });

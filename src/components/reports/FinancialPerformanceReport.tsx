@@ -1,7 +1,9 @@
 import type { MouseEvent, ReactNode } from "react";
+import { ANCHOR_SCROLL } from "./anchor";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ReportTarget } from "@/lib/reports/types";
 import { millions, pct } from "@/components/scenario/format";
+import { moneyK } from "@/lib/reports/executive-overview";
 import { financeFiveYearSummaryV2 as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
 import { financeRevenueToCashV2 as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
 import { financeContributionBridge as bridge } from "@/lib/reports/exhibits/story";
@@ -12,8 +14,9 @@ import { ChartTable } from "./SummaryChartTable";
 import type { ChartSeries } from "./SvgChart";
 
 /**
- * The Financial Performance report's Analysis (owner brief "05 Financial Performance", revision 01,
- * 2026-12-16): four sections, from growth and earnings to the EBITDA bridge, margins and cash conversion.
+ * The Financial Performance report's Analysis (owner brief "05 Financial Performance", revision 01, 2026-12-16; sections
+ * 01 and 02 per the Round 2 working review v04): four sections, from growth and earnings to the EBITDA bridge, margins
+ * and cash conversion.
  * Read-only: no controls. Every figure is an engine output of the selected scenario or a metric of a
  * canonical exhibit (the same reads as the executive summary); the page only sums, subtracts and selects.
  * Capex, depreciation, income tax, payables and bad debt (engine 05.19) show only when the scenario enters them;
@@ -38,11 +41,10 @@ const rows = (label: string, values: (number | null)[], color = "#000"): ChartSe
 /** Engine 05.19: which of the below-EBITDA and cash inputs the scenario enters. */
 const fcfOn = (r: R) => r.network.financials.entered.capex || r.network.financials.entered.tax;
 const notEntered = (r: R) => !fcfOn(r);
-const enteredList = (r: R) => [r.network.financials.entered.capex ? "depreciation and capex" : "", r.network.financials.entered.tax ? "income tax" : ""].filter(Boolean).join(" and ");
 
 function Section({ id, exhibit, number, title, tagline, lead, children }: { id: string; exhibit?: boolean; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
-    <section id={`exhibit-${id}`} data-exhibit={exhibit === false ? undefined : id} aria-labelledby={`fp-${number}`} className="border-line min-w-0 scroll-mt-32 rounded-2xl border bg-white p-5 md:p-6">
+    <section id={`exhibit-${id}`} data-exhibit={exhibit === false ? undefined : id} aria-labelledby={`fp-${number}`} className={`border-line min-w-0 ${ANCHOR_SCROLL} rounded-2xl border bg-white p-5 md:p-6`}>
       <p className="m-0 text-[12px] font-semibold tracking-[0.08em] text-[#2f4bc0] uppercase">Report {number}</p>
       <h3 id={`fp-${number}`} className="text-fg m-0 mt-1 text-[22px] leading-tight font-semibold">
         {title}
@@ -66,7 +68,7 @@ function Kpi({ id, label, value, note, tone = "plain" }: { id: string; label: st
   );
 }
 
-const Kpis = ({ children }: { children: ReactNode }) => <dl className="m-0 grid gap-2 sm:grid-cols-3">{children}</dl>;
+const Kpis = ({ children, four = false }: { children: ReactNode; four?: boolean }) => <dl className={`m-0 grid gap-2 ${four ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>{children}</dl>;
 const Basis = ({ children }: { children: ReactNode }) => <p className="text-fg-mid m-0 text-[13px] leading-relaxed" data-basis="">{children}</p>;
 const ChartTitle = ({ children }: { children: ReactNode }) => <h4 className="text-fg m-0 text-[16px] font-semibold">{children}</h4>;
 const Note = ({ children, data }: { children: ReactNode; data: string }) => (
@@ -100,175 +102,202 @@ const axisM = (k: number) => `${k < 0 ? MINUS : ""}$${Math.abs(k / 1000).toLocal
 
 // ------------------------------------------------------------------ 01
 
-/** Recognized revenue as columns, with Firm-MSO contribution and operating EBITDA as directly labeled lines. Geometry only. */
-function GrowthChart({ result }: { result: R }) {
-  const a = result.network.annual;
-  const rev = a.map((y) => y.revenue);
-  const con = a.map((y) => y.gross);
-  const ebitda = a.map((y) => y.ebitda);
-  const { ticks, lo, hi } = domain(Math.min(0, ...con, ...ebitda), Math.max(1, ...rev));
-  const W = 720;
-  const H = 380;
+/** A whole-$M axis value with a true minus sign: 25, −5, 2.5. */
+const axisPlain = (k: number) => `${k < 0 ? MINUS : ""}${Math.abs(k / 1000).toLocaleString("en-US", { maximumFractionDigits: 1 })}`;
+
+/**
+ * One five-year panel on its own scale: a line with labeled points and the area to zero shaded (for EBITDA, the area above
+ * zero only). With `zero`, the zero line is drawn and the first positive year is annotated. Geometry only.
+ */
+function YearPanel({ title, values, color, zero = false }: { title: string; values: number[]; color: string; zero?: boolean }) {
+  const clip = `fp-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`;
+  const min = Math.min(0, ...values);
+  const max = Math.max(1, ...values);
+  // Room under the lowest negative point for its label.
+  const { ticks, lo, hi } = domain(min < 0 ? min - (max - min) * 0.1 : 0, max);
+  const W = 440;
+  const H = 300;
   const top = 34;
-  const base = H - 50;
-  const left = 78;
-  const right = W - 150;
-  const slot = (right - left) / a.length;
-  const bw = slot * 0.56;
+  const base = H - 40;
+  const left = 46;
+  const right = W - 30;
+  const slot = (right - left) / values.length;
   const cx = (i: number) => left + slot * i + slot / 2;
   const y = (k: number) => base - ((k - lo) / (hi - lo || 1)) * (base - top);
-  const line = (v: number[]) => v.map((k, i) => `${cx(i)},${y(k)}`).join(" ");
-  const lines: [string, number[], string][] = [
-    ["Firm-MSO contribution", con, SUMMARY_COLORS.teal],
-    ["Operating EBITDA", ebitda, SUMMARY_COLORS.blueDark],
-  ];
-  // End labels apart by at least 34px.
-  const ends = lines.map(([, v]) => y(v[v.length - 1]));
-  if (Math.abs(ends[0] - ends[1]) < 34) {
-    const mid = (ends[0] + ends[1]) / 2;
-    const up = ends[0] <= ends[1] ? 0 : 1;
-    ends[up] = mid - 17;
-    ends[1 - up] = mid + 17;
-  }
-  const label = `Recognized revenue by year: ${rev.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}. Firm-MSO contribution ${millions(con[0])} in Year 1 and ${millions(con[4])} in Year 5. Operating EBITDA ${millions(ebitda[0])} in Year 1 and ${millions(ebitda[4])} in Year 5.`;
+  const pts = values.map((k, i) => `${cx(i)},${y(k)}`).join(" ");
+  const floor = y(Math.max(lo, 0));
+  const area = `${cx(0)},${floor} ${pts} ${cx(values.length - 1)},${floor}`;
+  const turn = zero ? values.findIndex((k) => k > 0) : -1;
+  // The annotation sits above and left of the first positive point, inside the plot.
+  const noteX = turn < 0 ? 0 : Math.min(Math.max(cx(turn) - 60, left + 70), right - 70);
+  const noteY = turn < 0 ? 0 : Math.max(top + 12, y(values[turn]) - 78);
+  // With no room above the point (the turn is the highest point), the note sits beside it, to its left, with no leader.
+  const beside = turn >= 0 && y(values[turn]) - 78 < top + 12;
+  const label = `${title}: ${values.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.${turn >= 0 ? ` First positive year: ${YEARS[turn]}.` : zero ? " Not positive within five years." : ""}`;
   return (
-    <figure className="m-0" data-chart="Revenue and earnings">
-      <p className="text-fg-mid m-0 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
-        <span>
-          <span className="mr-1.5 inline-block h-3 w-3 rounded-[2px] align-middle" style={{ background: SUMMARY_COLORS.blueLight }} />
-          Recognized revenue
-        </span>
-        {lines.map(([name, , color]) => (
-          <span key={name}>
-            <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: color }} />
-            {name}
-          </span>
-        ))}
-      </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={label}>
+    <figure className="m-0 min-w-0" data-chart={title}>
+      <figcaption className="text-fg m-0 text-[15px] font-semibold">{title}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 block h-auto w-full" role="img" aria-label={label}>
+        <defs>
+          <clipPath id={clip}>
+            <rect x={0} y={0} width={W} height={zero ? floor : H} />
+          </clipPath>
+        </defs>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 ? "#6b7280" : "#e3e6eb"} strokeWidth={t === 0 ? 1.5 : 1} />
-            <text x={left - 10} y={y(t) + 5} textAnchor="end" fontSize={14} className="fill-fg-mid">
-              {axisM(t)}
+            <line x1={left} x2={right} y1={y(t)} y2={y(t)} stroke={t === 0 && zero ? "#6b7280" : "#e3e6eb"} strokeWidth={t === 0 && zero ? 1.5 : 1} />
+            <text x={left - 8} y={y(t) + 5} textAnchor="end" fontSize={14} className="fill-fg-mid">
+              {axisPlain(t)}
             </text>
           </g>
         ))}
-        {rev.map((k, i) => (
-          <g key={i}>
-            <rect x={cx(i) - bw / 2} y={y(Math.max(0, k))} width={bw} height={Math.max(1, Math.abs(y(0) - y(k)))} rx={3} fill={SUMMARY_COLORS.blueLight} />
-            <text x={cx(i)} y={y(Math.max(0, k)) - 8} textAnchor="middle" fontSize={14} fontWeight={600} fill="currentColor">
-              {millions(k)}
-            </text>
-            <text x={cx(i)} y={base + 30} textAnchor="middle" fontSize={15} fill="currentColor">
-              {YEARS[i]}
-            </text>
+        <polygon points={area} fill={color} opacity={0.12} clipPath={`url(#${clip})`} />
+        <polyline points={pts} fill="none" stroke={color} strokeWidth={3.5} strokeLinejoin="round" />
+        {values.map((k, i) => {
+          const below = k < 0;
+          const marked = i === turn;
+          return (
+            <g key={i}>
+              <circle cx={cx(i)} cy={y(k)} r={5} fill={color} />
+              <text
+                x={marked ? cx(i) + 9 : cx(i)}
+                y={marked ? y(k) + 20 : below ? y(k) + 22 : y(k) - 11}
+                textAnchor={marked ? "start" : "middle"}
+                fontSize={14}
+                fontWeight={600}
+                fill="currentColor"
+              >
+                {millions(k)}
+              </text>
+              <text x={cx(i)} y={base + 26} textAnchor="middle" fontSize={14} fill="currentColor">
+                {YEARS[i]}
+              </text>
+            </g>
+          );
+        })}
+        {turn >= 0 && (
+          <g data-first-positive="">
+            {beside ? (
+              <text x={cx(turn) - 14} y={y(values[turn]) + 5} textAnchor="end" fontSize={14} fill="currentColor">
+                First positive year
+              </text>
+            ) : (
+              <>
+                <text x={noteX} y={noteY} textAnchor="middle" fontSize={14} fill="currentColor">
+                  First positive year
+                </text>
+                <line x1={noteX} y1={noteY + 6} x2={cx(turn) - 3} y2={y(values[turn]) - 8} stroke="#6b7280" strokeWidth={1.25} />
+              </>
+            )}
           </g>
-        ))}
-        {lines.map(([name, v, color], j) => (
-          <g key={name}>
-            <polyline points={line(v)} fill="none" stroke={color} strokeWidth={3} />
-            {v.map((k, i) => (
-              <circle key={i} cx={cx(i)} cy={y(k)} r={4} fill={color} />
-            ))}
-            <text x={cx(v.length - 1) + 12} y={ends[j] - 2} fontSize={14} fontWeight={600} fill={color}>
-              {name === "Operating EBITDA" ? "EBITDA" : "Contribution"}
-            </text>
-            <text x={cx(v.length - 1) + 12} y={ends[j] + 15} fontSize={14} fontWeight={700} fill={color}>
-              {millions(v[v.length - 1])}
-            </text>
-          </g>
-        ))}
+        )}
       </svg>
+      <ChartTable caption={`${title.replace(" ($M)", "")} by year`} periods={YEARS} series={[rows(title.replace(" ($M)", ""), values)]} unit="usd" />
     </figure>
   );
 }
 
+/** What operating EBITDA is before, and what free cash flow deducts after it, as the scenario enters them (engine 05.19). */
+const belowEbitda = (r: R) => (notEntered(r) ? "capex and tax" : r.network.financials.entered.capex && r.network.financials.entered.tax ? "depreciation, capex and income tax" : r.network.financials.entered.capex ? "depreciation and capex" : "income tax");
+const fcfDeducts = (r: R) => [r.network.financials.entered.capex ? "capital expenditure" : "", r.network.financials.entered.tax ? "income tax paid" : ""].filter(Boolean).join(" and ");
+
+/** The Year 1 result explained from its cost lines: what makes Year 1 operating EBITDA negative on its revenue. */
+function firstYearLoss(result: R): string | null {
+  const y1 = result.network.annual[0];
+  if (y1.ebitda >= 0) return null;
+  const firstRevenue = result.network.rows.findIndex((m) => m.revenue > 0) + 1;
+  const bad = result.network.financials.entered.badDebt && tenths(y1.badDebt) !== 0 ? ` and bad debt of ${millions(y1.badDebt)}` : "";
+  const opening =
+    tenths(y1.revenue) > 0
+      ? `In Year 1, operating EBITDA is a loss of ${millions(-y1.ebitda)} on recognized revenue of ${millions(y1.revenue)}.`
+      : `In Year 1, with ${y1.revenue > 0 ? "recognized revenue under $0.1M" : "no recognized revenue"}, operating EBITDA is a loss of ${millions(-y1.ebitda)}.`;
+  const timing = firstRevenue > 1 ? `, carried from month 1 while recognized revenue starts in month ${firstRevenue}` : firstRevenue === 0 ? ", carried from month 1" : "";
+  if (y1.gross >= 0)
+    return `${opening} Member contribution after direct delivery costs is ${millions(y1.gross)}; the loss comes from central SG&A of ${millions(y1.central)}${timing}, and from member launch costs of ${millions(y1.launchExpense)}${bad}. It is investment ahead of scale in the central organization and new members, not a loss on member delivery.`;
+  return `${opening} Direct delivery costs exceed recognized revenue by ${tenths(-y1.gross) === 0 ? moneyK(-y1.gross) : millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
+}
+
 function Growth({ result, link }: { result: R; link?: Link }) {
   const a = result.network.annual;
-  const turn = a.findIndex((y) => y.ebitda >= 0);
-  const y1 = a[0];
+  const turn = a.findIndex((y) => y.ebitda > 0);
   const cash = textOf(summaryKpis, "cashPositive", result);
+  const loss = firstYearLoss(result);
   return (
     <Section
       id={fiveYear.exhibitId}
       number="01"
       title="Growth & Profitability"
-      tagline="Commercial scale translates into operating earnings."
-      lead="As the network expands, recurring member contribution absorbs central expenditure and launch costs. The financial model shows when the enterprise moves from initial operating losses to positive earnings."
+      tagline="Building scale. Expanding margins. Generating earnings."
+      lead="Spaarke's financial model combines long-duration recurring revenue with improving Firm-MSO delivery economics and shared enterprise infrastructure. As the member network expands, recurring operating contribution increasingly exceeds the cost of establishing new members and supporting the enterprise, creating the potential for substantial earnings growth."
     >
-      <Kpis>
-        <Kpi id="earned5" label="Year 5 recognized revenue" value={textOf(toCash, "earned5", result)} note="Earned during the year" />
-        <Kpi id="ebitda5" label="Year 5 operating EBITDA" value={textOf(fiveYear, "ebitda5", result)} note="Before capex and tax" tone={toneOf(valueOf(fiveYear, "ebitda5", result))} />
-        <Kpi id="ebitdaPositiveYear" label="Annual EBITDA positive" value={turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`} note="Modeled annual result" tone={turn < 0 ? "negative" : "plain"} />
+      <Kpis four>
+        <Kpi id="earned5" label="Y5 recognized revenue" value={textOf(toCash, "earned5", result)} note="Earned during the year" />
+        <Kpi id="ebitda5" label="Y5 operating EBITDA" value={textOf(fiveYear, "ebitda5", result)} note="Operating earnings" tone={toneOf(valueOf(fiveYear, "ebitda5", result))} />
+        <Kpi id="ebitdaMargin5" label="Y5 EBITDA margin" value={textOf(leverage, "ebitdaMargin5", result)} note="Unrounded EBITDA over revenue" tone={toneOf(valueOf(leverage, "ebitdaMargin5", result))} />
+        <Kpi id="ebitdaPositiveYear" label="Annual profitability" value={turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`} note={turn < 0 ? "No positive annual EBITDA" : "First positive EBITDA"} tone={turn < 0 ? "negative" : "plain"} />
       </Kpis>
-      {y1.ebitda < 0 && (
-        <Note data="first-year-loss">
-          In Year 1, modeled operating EBITDA is a loss of {millions(-y1.ebitda)} as the enterprise invests ahead of scale{y1.revenue > 0 ? `, on recognized revenue of ${millions(y1.revenue)}` : ""}.
-        </Note>
-      )}
       <div>
-        <ChartTitle>Revenue and earnings by year</ChartTitle>
-        <div className="mt-2">
-          <GrowthChart result={result} />
-          <ChartTable
-            caption="Recognized revenue, Firm-MSO contribution and operating EBITDA by year"
-            periods={YEARS}
-            series={[rows("Recognized revenue", a.map((y) => y.revenue)), rows("Firm-MSO contribution", a.map((y) => y.gross)), rows("Operating EBITDA", a.map((y) => y.ebitda))]}
-            unit="usd"
-          />
+        <ChartTitle>Revenue and earnings progression</ChartTitle>
+        <div className="mt-3 grid gap-5 md:grid-cols-2 md:gap-6">
+          <YearPanel title="Recognized revenue ($M)" values={a.map((y) => y.revenue)} color={SUMMARY_COLORS.blue} />
+          <YearPanel title="Operating EBITDA ($M)" values={a.map((y) => y.ebitda)} color={SUMMARY_COLORS.teal} zero />
         </div>
-        <Basis>
-          Consolidated recognized revenue: the fees earned from member firms in each year, not contracted value or ARR. Firm-MSO contribution is that revenue less direct delivery cost. {notEntered(result)
-            ? "Operating EBITDA is before capex and tax, which this scenario does not enter."
-            : `Operating EBITDA is before ${enteredList(result)}, which appear in the cash conversion section.`}{" "}
-          Annual EBITDA is not monthly cash sustainability: operating cash flow{" "}
-          {cash.startsWith("Month") ? `turns positive and stays positive from ${cash}` : "does not turn sustainably positive within 60 months"}
-          {link ? (
-            <>
-              {" "}
-              (
-              <a {...link({ report: "capital-requirements" })} className="underline underline-offset-2">
-                Capital Requirements
-              </a>
-              )
-            </>
-          ) : (
-            " (Capital Requirements)"
-          )}
-          . The annual P&amp;L is on the Data tab.
-        </Basis>
       </div>
+      {loss && <Note data="first-year-loss">{loss}</Note>}
+      <Note data="ebitda-not-cash">
+        Positive annual EBITDA is not monthly cash sustainability or free cash flow. Operating cash flow{" "}
+        {cash.startsWith("Month") ? `turns positive and stays positive from ${cash.replace(/^Month/, "month")}` : "does not turn sustainably positive within 60 months"}
+        {link ? (
+          <>
+            {" "}
+            (
+            <a {...link({ report: "capital-requirements" })} className="underline underline-offset-2">
+              Capital Requirements
+            </a>
+            )
+          </>
+        ) : (
+          " (Capital Requirements)"
+        )}
+        . {notEntered(result) ? "This scenario enters no capital expenditure or income tax, so the report claims no free cash flow." : `Free cash flow also deducts ${fcfDeducts(result)}; see section 04.`}
+      </Note>
+      <Basis>
+        Recognized revenue is the fees earned from member firms in each year, not contracted value or ARR. Operating EBITDA is before {belowEbitda(result)}. The EBITDA margin is calculated from unrounded
+        EBITDA and revenue, so it can differ slightly from the ratio of the rounded figures shown. The annual P&amp;L is on the Data tab.
+      </Basis>
     </Section>
   );
 }
 
 // ------------------------------------------------------------------ 02
 
-/** Year 5 from Firm-MSO contribution, less central SG&A and launch cost, to operating EBITDA. Geometry only. */
+/** Year 5 from Firm-MSO contribution, less central SG&A, member launch costs and any bad debt, to operating EBITDA. Geometry only. */
 function BridgeChart({ result }: { result: R }) {
   const y5 = result.network.annual[4];
+  const bad = result.network.financials.entered.badDebt ? y5.badDebt : 0;
+  type Step = { name: [string, string]; from: number; to: number; color: string; text: string };
   const c = y5.gross;
   const afterCentral = c - y5.central;
+  const afterLaunch = afterCentral - y5.launchExpense;
   const e = y5.ebitda;
-  type Step = { name: [string, string]; from: number; to: number; color: string; text: string };
   const steps: Step[] = [
     { name: ["Firm-MSO", "contribution"], from: 0, to: c, color: SUMMARY_COLORS.teal, text: millions(c) },
     { name: ["Central", "SG&A"], from: c, to: afterCentral, color: SUMMARY_COLORS.gray, text: millions(-y5.central) },
-    { name: ["Launch", "cost"], from: afterCentral, to: afterCentral - y5.launchExpense, color: SUMMARY_COLORS.gray, text: millions(-y5.launchExpense) },
+    { name: ["Member", "launch costs"], from: afterCentral, to: afterLaunch, color: SUMMARY_COLORS.gray, text: millions(-y5.launchExpense) },
+    ...(bad > 0 ? [{ name: ["Bad", "debt"] as [string, string], from: afterLaunch, to: afterLaunch - bad, color: SUMMARY_COLORS.gray, text: millions(-bad) }] : []),
     { name: ["Operating", "EBITDA"], from: 0, to: e, color: e < 0 ? SUMMARY_COLORS.red : SUMMARY_COLORS.blue, text: millions(e) },
   ];
   const { ticks, lo, hi } = domain(Math.min(0, ...steps.map((s) => Math.min(s.from, s.to))), Math.max(1, ...steps.map((s) => Math.max(s.from, s.to))));
   const W = 720;
-  const H = 370;
-  const top = 34;
-  const base = H - 66;
-  const left = 78;
-  const right = W - 20;
+  const H = 360;
+  const top = 40;
+  const base = H - 64;
+  const left = 64;
+  const right = W - 16;
   const slot = (right - left) / steps.length;
-  const bw = slot * 0.58;
+  const bw = slot * 0.62;
   const y = (k: number) => base - ((k - lo) / (hi - lo || 1)) * (base - top);
-  const label = `Year 5: Firm-MSO contribution ${millions(c)}, less central SG&A ${millions(y5.central)}, less launch cost ${millions(y5.launchExpense)}, operating EBITDA ${millions(e)}.`;
+  const label = `Year 5: Firm-MSO contribution ${millions(c)}, less central SG&A ${millions(y5.central)}, less member launch costs ${millions(y5.launchExpense)}${bad > 0 ? `, less bad debt ${millions(bad)}` : ""}, operating EBITDA ${millions(e)}.`;
   return (
     <figure className="m-0" data-chart="Contribution to EBITDA">
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={label}>
@@ -284,16 +313,16 @@ function BridgeChart({ result }: { result: R }) {
           const x = left + slot * i + (slot - bw) / 2;
           const y1 = y(Math.max(s.from, s.to));
           const h = Math.max(1, Math.abs(y(s.from) - y(s.to)));
-          const next = steps[i + 1];
-          const labelAbove = s.to >= s.from && s.to >= 0;
+          const last = i === steps.length - 1;
+          const labelAbove = s.to >= s.from ? s.to >= 0 : s.from > 0;
           return (
             <g key={s.name.join(" ")}>
-              {next && i < 2 && <line x1={x + bw} x2={x + slot} y1={y(s.to)} y2={y(s.to)} stroke="#8a9099" strokeDasharray="4 3" />}
+              {!last && <line x1={x + bw} x2={x + slot} y1={y(s.to)} y2={y(s.to)} stroke="#8a9099" strokeDasharray="4 3" />}
               <rect x={x} y={y1} width={bw} height={h} rx={3} fill={s.color} />
-              <text x={x + bw / 2} y={labelAbove ? y1 - 9 : y1 + h + 20} textAnchor="middle" fontSize={17} fontWeight={700} fill="currentColor">
+              <text x={x + bw / 2} y={labelAbove ? y1 - 10 : y1 + h + 22} textAnchor="middle" fontSize={20} fontWeight={700} fill="currentColor">
                 {s.text}
               </text>
-              <text x={x + bw / 2} y={base + 28} textAnchor="middle" fontSize={15} fill="currentColor">
+              <text x={x + bw / 2} y={base + 26} textAnchor="middle" fontSize={15} fill="currentColor">
                 <tspan x={x + bw / 2} fontWeight={600}>
                   {s.name[0]}
                 </tspan>
@@ -311,10 +340,14 @@ function BridgeChart({ result }: { result: R }) {
 
 function Bridge({ result, link }: { result: R; link?: Link }) {
   const y5 = result.network.annual[4];
-  const [c, s, l, e] = [y5.gross, y5.central, y5.launchExpense, y5.ebitda].map(tenths);
-  const costs = s + l;
-  const adds = c - s - l === e;
-  const margin = valueOf(summaryKpis, "ebitdaMargin5", result);
+  const badOn = result.network.financials.entered.badDebt;
+  const [c, s, l, b, e] = [y5.gross, y5.central, y5.launchExpense, badOn ? y5.badDebt : 0, y5.ebitda].map(tenths);
+  const adds = c - s - l - b === e;
+  // Shares of revenue as the canonical exhibits read them (unrounded), so they match section 01 and Enterprise Scale.
+  const centralShare = valueOf(bridge, "centralShare5", result) === null ? "No revenue in Year 5" : `${textOf(bridge, "centralShare5", result)} of revenue`;
+  const margin = valueOf(leverage, "ebitdaMargin5", result) === null ? undefined : `${textOf(leverage, "ebitdaMargin5", result)} margin`;
+  // The conversion is a ratio of the rounded figures shown.
+  const conversion = c > 0 ? (e / c) * 100 : null;
   const plan = result.central;
   const planTwo = plan.length >= 2 ? tenths(plan[0].total + plan[1].total) : null;
   const appliedTwo = tenths(result.network.annual[0].central + result.network.annual[1].central);
@@ -323,54 +356,67 @@ function Bridge({ result, link }: { result: R; link?: Link }) {
       id={bridge.exhibitId}
       number="02"
       title="From Member Contribution to EBITDA"
-      tagline="Member contribution becomes enterprise profit."
-      lead="Firm-MSO contribution funds shared central capabilities and the cost of establishing new members. The residual is operating EBITDA, demonstrating how the two levels of operating leverage translate into earnings."
+      tagline="Two sources of operating leverage. One profitable enterprise."
+      lead="Technology-led transformation improves the delivery economics of individual Firm-MSOs, while shared technology, intellectual property and operating expertise enable Spaarke's central infrastructure to support an expanding network. Together, these two sources of operating leverage translate recurring member contribution into enterprise earnings."
     >
-      <Kpis>
-        <Kpi id="contribution5" label="Year 5 contribution" value={textOf(bridge, "contribution5", result)} note="Before central and launch costs" tone={toneOf(c)} />
-        <Kpi id="centralLaunch5" label="Year 5 central + launch" value={tenthsText(costs)} note={`${tenthsText(s)} + ${tenthsText(l)}`} />
-        <Kpi id="ebitda5" label="Year 5 operating EBITDA" value={textOf(fiveYear, "ebitda5", result)} note={margin === null ? undefined : `${textOf(summaryKpis, "ebitdaMargin5", result)} of revenue`} tone={toneOf(e)} />
+      <Kpis four>
+        <Kpi id="contribution5" label="Y5 contribution" value={textOf(bridge, "contribution5", result)} note="Before central and launch costs" tone={toneOf(c)} />
+        <Kpi id="central5" label="Y5 central SG&A" value={tenthsText(s)} note={centralShare} />
+        <Kpi id="launch5" label="Y5 launch costs" value={tenthsText(l)} note="New member activation" />
+        <Kpi id="ebitda5" label="Y5 operating EBITDA" value={textOf(fiveYear, "ebitda5", result)} note={margin} tone={toneOf(e)} />
       </Kpis>
       <div>
-        <ChartTitle>Year 5: from Firm-MSO contribution to operating EBITDA</ChartTitle>
+        <ChartTitle>Year 5 contribution-to-earnings bridge</ChartTitle>
         <div className="mt-2">
           <BridgeChart result={result} />
           <ChartTable
             caption="Year 5 bridge from Firm-MSO contribution to operating EBITDA"
             periods={["Year 5"]}
-            series={[rows("Firm-MSO contribution", [y5.gross]), rows("Less central SG&A", [-y5.central]), rows("Less launch cost", [-y5.launchExpense]), rows("Operating EBITDA", [y5.ebitda])]}
+            series={[
+              rows("Firm-MSO contribution", [y5.gross]),
+              rows("Less central SG&A", [-y5.central]),
+              rows("Less member launch costs", [-y5.launchExpense]),
+              ...(badOn ? [rows("Less bad debt", [-y5.badDebt])] : []),
+              rows("Operating EBITDA", [y5.ebitda]),
+            ]}
             unit="usd"
           />
         </div>
-        <Basis>
-          {adds
-            ? `Year 5 bridge, rounded as shown: ${tenthsText(c)} ${MINUS} ${tenthsText(s)} ${MINUS} ${tenthsText(l)} = ${tenthsText(e)}. `
-            : "Year 5 bridge; the figures are rounded and the exact bridge is on the Data tab. "}
-          Firm-MSO contribution is recognized revenue less direct delivery cost. Central SG&amp;A and launch cost are deducted once, at the consolidated level, and neither is in delivery cost. Contribution is an operating measure, not
-          distributable cash. Central SG&amp;A is {textOf(bridge, "centralShare5", result)} of revenue in Year 5.
-        </Basis>
-        {planTwo !== null && (
-          <Basis>
-            <span data-central-budget="">
-              The scenario applies {tenthsText(appliedTwo)} of central SG&amp;A over Years 1 and 2.{" "}
-              {planTwo === appliedTwo ? "It equals the central budget plan for those years" : `The central budget plan, the reference staffing plan, totals ${tenthsText(planTwo)} over the same years`}
-              {link ? (
-                <>
-                  {" "}
-                  (
-                  <a {...link({ report: "enterprise-scale" })} className="underline underline-offset-2">
-                    Enterprise Scale
-                  </a>
-                  )
-                </>
-              ) : (
-                " (Enterprise Scale)"
-              )}
-              . The annual bridge is in the P&amp;L on the Data tab.
-            </span>
-          </Basis>
-        )}
       </div>
+      {conversion !== null && (
+        <Note data="conversion">
+          {conversion.toFixed(1)}% contribution-to-EBITDA conversion in Year 5 ({tenthsText(e)} of {tenthsText(c)}, from the rounded figures shown). This is not a cash conversion or investment return ratio.
+        </Note>
+      )}
+      <Basis>
+        {adds
+          ? `Year 5 bridge, rounded as shown: ${tenthsText(c)} ${MINUS} ${tenthsText(s)} ${MINUS} ${tenthsText(l)}${badOn ? ` ${MINUS} ${tenthsText(b)} of bad debt` : ""} = ${tenthsText(e)}. `
+          : "Year 5 bridge; the figures are rounded and the exact bridge is on the Data tab. "}
+        Firm-MSO contribution is recognized revenue less direct delivery costs. Central SG&amp;A supports the enterprise; member launch costs establish new members. Each is deducted once, at the consolidated level, and neither is in
+        delivery costs{badOn ? "; bad debt on billed revenue is deducted as its own line" : ""}. Revenue is external fees from member firms only, so there are no intercompany fees to eliminate. Contribution is an operating
+        measure, not distributable cash. The annual bridge is on the Data tab.
+      </Basis>
+      {planTwo !== null && (
+        <Basis>
+          <span data-central-budget="">
+            The scenario applies {tenthsText(appliedTwo)} of central SG&amp;A over Years 1 and 2.{" "}
+            {planTwo === appliedTwo ? "It equals the central budget plan for those years" : `The central budget plan, the reference staffing plan, totals ${tenthsText(planTwo)} over the same years`}
+            {link ? (
+              <>
+                {" "}
+                (
+                <a {...link({ report: "enterprise-scale" })} className="underline underline-offset-2">
+                  Enterprise Scale
+                </a>
+                )
+              </>
+            ) : (
+              " (Enterprise Scale)"
+            )}
+            .
+          </span>
+        </Basis>
+      )}
     </Section>
   );
 }
