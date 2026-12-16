@@ -38,7 +38,7 @@ function memberValueShown(r: ReturnType<typeof calculate>): string[] {
     ...["savingsPercent", "premiumPercent", "netPercent"].map((id) => text(wf, id)),
     moneyK(r.bridge.comparableBaseline),
     moneyK(r.bridge.total),
-    text(exhibitById("member.value-capture")!, "vcpYear1"),
+    r.levers ? moneyK(r.levers.capabilityPremium) : text(exhibitById("member.value-capture")!, "vcpYear1"),
     moneyK(t.statusQuo),
     moneyK(t.mlo),
     ...growth,
@@ -450,4 +450,33 @@ test("financial-performance and capital-requirements show free cash flow when ca
   assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
   const cr = render("capital-requirements", entered);
   assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
+});
+
+test("member-value follows the Round 2 review: three waterfall columns, the dividend as text, growth led by the advantage", () => {
+  // Synthetic: 20% savings and a 10% premium, a build cost, 70% and 20% variable shares.
+  const inputs: InvestorV5Inputs = { ...syntheticV5, leverMode: 1, operatingSavings: 20, capabilityPremium: 10, variableShareBaseline: 70, variableShareMlo: 20, buildUpfront: 1000, buildIncremental: 500 };
+  const html = render("member-value", inputs);
+  const r = calculate(inputs);
+  for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
+  assert.deepEqual([...html.matchAll(/<h3 id="mv-0[1-4]"[^>]*>([^<]*)</g)].map((m) => m[1].trim()), ["The Member Value Proposition", "The Economics of Membership", "The Strategic Investment Decision", "Changing the Economics of Growth"]);
+  for (const t of ["Acquire the capabilities to compete.", "One recurring fee for an integrated operating capability.", "Maintain, build or acquire the capabilities to compete.", "The economic advantage expands as the member grows."]) assert.ok(html.includes(t), t);
+  // 01: three columns only, the premium never a benefit, the dividend unquantified.
+  const wf = html.match(/data-chart="Member value waterfall"[\s\S]*?<\/svg>/)![0];
+  assert.equal((wf.match(/<rect /g) ?? []).length, 3, "three columns");
+  assert.doesNotMatch(wf, /Economic value|Additional|potential|stroke-dasharray="5 4"/);
+  assert.ok(html.includes("Economic realization is not quantified in this case."));
+  assert.ok(html.includes(`${moneyK(100)} per $1M`), "net savings per $1M");
+  // 02: the commercial basis as a sentence; its component table is on Assumptions.
+  assert.ok(html.includes("data-commercial-basis") && html.includes("legal revenue"));
+  assert.doesNotMatch(html, />Component</);
+  assert.ok(render("member-value", inputs, { tab: "assumptions" }).includes("service assurance (agreed quality"), "commercial basis on Assumptions");
+  // 03: differences with the build-case limitation.
+  for (const t of ["Modeled expenditure differences:", "does not currently model the efficiencies it might achieve", "not validated like-for-like savings"]) assert.ok(html.includes(t), t);
+  // 04: the advantage leads, the cost curves support it; the split, the basis and the simplification.
+  assert.ok(html.indexOf('data-chart="Member advantage as demand grows"') < html.indexOf('data-chart="Member expenditure as demand grows"'), "advantage first");
+  for (const t of ["At double demand:", "attributable to growth", "a demand sensitivity, not a time-series forecast", "Medium firm basis", "70% of conventional operating spend and 20% of the MLO fee", "capacity step-ups and inflation are excluded"]) assert.ok(html.includes(t), t);
+  // No legacy model surface or evidence text, no controls, no house-style breaks.
+  const analysis = html.slice(html.indexOf("data-member-value"));
+  assert.doesNotMatch(analysis, /Evidence|Member economics|<input|<select/);
+  assert.doesNotMatch(analysis, /\u2014|~|\bpartners?\b|\boffer\b|NaN|undefined|Infinity/);
 });

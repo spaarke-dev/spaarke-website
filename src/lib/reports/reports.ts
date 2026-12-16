@@ -30,17 +30,19 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "member-value",
-    version: 4,
+    version: 5,
     title: "Member Value",
     question: "Why will firms join?",
     description: "What a member firm pays, what it gains in capability and capacity, and how that compares with building the capability itself.",
     // Owner brief "02 Member Value" (2026-12-16): four questions in order. The Value Capture Premium and net savings
     // merge into the economics of membership (the fee bridge); the Capability Dividend analysis waits for defensible inputs.
     // member.value-capture stays listed: its premium is the canonical source the summary headline, metrics and Builder read.
+    // Round 2 working review, revision 04 (2026-12-16): a three-column waterfall with the Capability Dividend as text, the
+    // commercial basis as a sentence (its components moved here, to Assumptions), and growth led by the annual advantage.
     exhibits: ["member.value-waterfall", "member.fee-bridge", "member.value-capture", "member.alternatives", "member.scale-economics"],
     evidence: ["member"],
     methodology:
-      "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
+      "The fee comes from the scenario's quote; the comparison uses the member's comparable spend. With a firm mix, the headline figures are the mix-weighted average firm and each size is shown on its own terms. The fee's commercial basis: the foundation (core platform, governance and operating infrastructure), contracted operating capacity (workload and operating footprint), enhanced capabilities (technology, AI and legal engineering) and service assurance (agreed quality, responsiveness and accessibility). Over five years, maintaining today is the comparable spend as it grows; building independently adds the entered build running cost each year and its upfront cost in Year 1, with no efficiencies modeled; managed operations is the contracted fee plus the transition cost in Year 1. The economics of growth hold the shares of today's spend and of the fee that vary with demand fixed, without capacity step-ups or inflation. The Value Capture Premium and the Capability Dividend are analysis, never revenue.",
     disclosures: ["Illustrative scenario, not a forecast."],
     audiences: INVESTOR,
   },
