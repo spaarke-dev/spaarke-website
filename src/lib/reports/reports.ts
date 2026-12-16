@@ -43,11 +43,12 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "mso-profitability",
-    version: 2,
+    version: 3,
     title: "Firm-MSO Profitability",
     question: "Can Spaarke deliver profitably?",
     description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
-    exhibits: ["mso.unit-economics", "mso.maturity", "mso.released-hours"],
+    // The investor story (2026-12-16): one Firm-MSO by contract year leads.
+    exhibits: ["mso.contract-year", "mso.unit-economics", "mso.maturity", "mso.released-hours"],
     evidence: ["maturity", "workflow"],
     methodology:
       "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
@@ -56,11 +57,11 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "enterprise-scale",
-    version: 2,
+    version: 3,
     title: "Enterprise Scale",
     question: "Can the network scale?",
     description: "Launches, revenue growth, the acquisition funnel, the two layers of operating leverage and a top-down check against the revenue target.",
-    exhibits: ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"],
+    exhibits: ["network.annual-revenue", "scale.seasoned-margin", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"],
     evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
     methodology:
       "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",
@@ -69,11 +70,11 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "financial-performance",
-    version: 1,
+    version: 2,
     title: "Financial Performance",
     question: "How does scale translate into earnings?",
-    description: "A five-year summary from revenue to operating EBITDA and cash.",
-    exhibits: ["finance.five-year-summary", "finance.revenue-to-cash"],
+    description: "How the Firm-MSOs' contribution becomes Spaarke's operating EBITDA, and a five-year summary from revenue to cash.",
+    exhibits: ["finance.contribution-bridge", "finance.five-year-summary", "finance.revenue-to-cash"],
     evidence: ["budget"],
     methodology: "Operating EBITDA is before capex and tax. Capex, tax and payables are not modeled in the lab; the approved Business Plan carries the full statements.",
     disclosures: ["Operating EBITDA, before capex and tax; not audited statements."],
@@ -81,11 +82,12 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "capital-requirements",
-    version: 1,
+    version: 2,
     title: "Capital Requirements",
     question: "Will the proposed funding be sufficient?",
     description: "Monthly cash, the trough, any shortfall or reserve breach, when cash turns sustainably positive, and what moves the requirement most.",
-    exhibits: ["capital.monthly-cash", "capital.funding-summary", "capital.tornado"],
+    // The investor story (2026-12-16): the capital needed against the seed leads.
+    exhibits: ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"],
     evidence: ["funding", "sensitivity"],
     methodology: "Cash follows the scenario's funding events; no deficit is covered by financing that is not in the scenario.",
     disclosures: ["Not funding advice and not the terms of any raise."],

@@ -36,7 +36,7 @@ export const downsideRow = (r: R): ValuationCell[] | null => r.matrix[1] ?? null
 export const share = (f: number) => pct(f * 100);
 /** A simple IRR fraction as a percent; -1 reads "-100.0%". */
 export const irrText = (f: number) => pct(f * 100);
-export const moicText = (m: number) => `${m.toFixed(2)}x`;
+export const moicText = (m: number) => `${m.toFixed(1)}x`;
 export const multipleText = (m: number) => `${num(m)}x`;
 export { millions };
 

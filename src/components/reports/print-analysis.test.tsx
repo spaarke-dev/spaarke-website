@@ -213,10 +213,10 @@ test("each mode prints the executive dashboard first, static: its KPI labels and
     // The refined layout (2026-12-14): no capital strip; exhibits 01 to 07 with their generated headlines and descriptions printed open, the trough panel, the headline table inline.
     assert.doesNotMatch(dash, /data-exhibit="summary\.assessment"/);
     // Block 07 is left out for investors (Ralph's UAT, 2026-12-14).
-    for (const [k, d] of Object.entries(exhibitDescriptions(r, "investor"))) if (k !== "investment") assert.ok(dash.includes(esc(d)), `${mode}: description ${d}`);
+    for (const [k, d] of Object.entries(exhibitDescriptions(r, "investor"))) if (["member", "firm", "portfolio", "parent", "capital", "risks"].includes(k)) assert.ok(dash.includes(esc(d)), `${mode}: description ${d}`);
     assert.doesNotMatch(dash, /data-exhibit="summary\.investment"/);
     assert.match(dash, /<table[^>]*data-exhibit="summary\.headlines"/);
-    for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (k !== "investment") assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
+    for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["member", "firm", "portfolio", "parent", "capital", "risks"].includes(k)) assert.ok(dash.includes(esc(h)), `${mode}: headline ${h}`);
     assert.match(dash, /data-cash-chart="trough"/);
     // 06's more capital measures are gone (UAT 2026-12-14); 04's firm mix detail prints with the descriptions.
     assert.doesNotMatch(dash, /data-more-capital|More capital measures/);
