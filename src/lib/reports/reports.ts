@@ -64,14 +64,15 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "enterprise-scale",
-    version: 6,
+    version: 7,
     title: "Enterprise Scale",
     question: "Can the network scale?",
-    description: "Recurring revenue, the member network, operating leverage, portfolio maturity and commercial execution, with the top-down check against a revenue target.",
-    // Owner brief "04 Enterprise Scale" (2026-12-16): five sections in order, recurring revenue, the member network,
-    // operating leverage, portfolio maturity and commercial execution. Revenue against delivery cost moved to Financial
-    // Performance (owner decision 2026-12-16); the top-down target stays listed until Business Planning carries it.
-    exhibits: ["revenue.recurring", "network.annual-revenue", "scale.operating-leverage", "scale.seasoned-margin", "scale.launch-feasibility", "scale.top-down"],
+    description: "The member network, operating leverage, recurring revenue, portfolio maturity and commercial execution, with the top-down check against a revenue target.",
+    // Owner brief "04 Enterprise Scale" (2026-12-16), reordered by the Round 2 working review v04 (2026-12-16): the member
+    // network leads, then operating leverage, recurring revenue, portfolio maturity and commercial execution. Revenue against
+    // delivery cost moved to Financial Performance (owner decision 2026-12-16); the top-down target stays listed until
+    // Business Planning carries it.
+    exhibits: ["network.annual-revenue", "scale.operating-leverage", "revenue.recurring", "scale.seasoned-margin", "scale.launch-feasibility", "scale.top-down"],
     evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
     methodology:
       "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",
