@@ -590,15 +590,27 @@ export const memberValueWaterfallV2: ExhibitDef<R> = {
 /** Demand growth steps shown, percent. */
 export const GROWTH_STEPS = [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 const firmOf = (r: R) => r.sizes?.bySize?.[primarySize(r)] ?? null;
-/** One firm's baseline B, fee F and variable shares v and w (decimals), Year 1; null when the variable shares are not entered. */
-function growthTerms(r: R): { B: number; F: number; v: number; w: number } | null {
+type GrowthTerms = { B: number; F: number; v: number; w: number; step: number; c: number };
+/**
+ * One firm's baseline B, fee F and variable shares v and w (decimals), Year 1, with the member capacity schedule
+ * (engine 05.21: a tier of c x B at each `step` percent of demand growth; 0 when not entered); null when the variable
+ * shares are not entered.
+ */
+function growthTerms(r: R): GrowthTerms | null {
   const f = firmOf(r);
   const m = f?.member?.[0] ?? r.member[0];
-  const vs = (f?.alternatives ?? r.alternatives).variableShares;
+  const alt = f?.alternatives ?? r.alternatives;
+  const vs = alt.variableShares;
   if (!vs || !(vs.baseline > 0 || vs.mlo > 0)) return null;
-  return { B: m.baseline, F: m.fee, v: vs.baseline / 100, w: vs.mlo / 100 };
+  const cs = alt.capacitySchedule ?? null;
+  return { B: m.baseline, F: m.fee, v: vs.baseline / 100, w: vs.mlo / 100, step: cs?.stepPercent ?? 0, c: (cs?.stepCostPercent ?? 0) / 100 };
 }
-const conventionalAt = (t: { B: number; v: number }, g: number) => t.B * (1 + t.v * g);
+const tiersAt = (step: number, g: number) => (step > 0 ? Math.floor((g * 100 + 1e-9) / step) : 0);
+const conventionalAt = (t: GrowthTerms, g: number) => t.B * (1 + t.v * g) + t.B * t.c * tiersAt(t.step, g);
+/** Release 05.21: the member's capacity schedule as the report states it, or null when not entered. */
+export function memberCapacitySchedule(r: R): { stepPercent: number; stepCostPercent: number } | null {
+  return (firmOf(r)?.alternatives ?? r.alternatives).capacitySchedule ?? null;
+}
 const mloAt = (t: { F: number; w: number }, g: number) => t.F * (1 + t.w * g);
 const advantageAt = (r: R, g: number): number | null => {
   const t = growthTerms(r);
@@ -660,11 +672,11 @@ export const memberScaleEconomics: ExhibitDef<R> = {
     },
   },
   dependsOn: {
-    outputs: ["member.baseline", "member.fee", "alternatives.variableShares", "alternatives.crossoverGrowth"],
-    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo"],
+    outputs: ["member.baseline", "member.fee", "alternatives.variableShares", "alternatives.crossoverGrowth", "alternatives.capacitySchedule"],
+    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo", "memberCapacityStep", "memberCapacityStepCost"],
   },
   methodology:
-    "For the main firm size, today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. Straight lines omit capacity step-ups and inflation.",
+    "For the main firm size, today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. With a member capacity schedule, today's cost also adds a tier of c x B at each step of demand growth (engine 05.21); without one, the straight lines omit capacity step-ups. Inflation is excluded.",
   qualifications: [ILLUSTRATIVE, "Analysis of the member's economics, never Spaarke revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,

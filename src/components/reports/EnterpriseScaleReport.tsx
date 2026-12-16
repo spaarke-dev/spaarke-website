@@ -26,6 +26,7 @@ type R = InvestorV5Outputs;
 const YEARS = ["Year 1", "Year 2", "Year 3", "Year 4", "Year 5"];
 const panel = "rounded-xl bg-[#eef2f7]";
 const GRAY = "#6a7384";
+const NAVY = "#1f2f57";
 /** The model's last month: a go-live after it falls outside the five years. */
 const HORIZON = 60;
 /** $M at one decimal as the cards show it, so differences of shown figures add up on the page. */
@@ -546,13 +547,36 @@ function Execution({ result }: { result: R }) {
   const what = tiers ? "signings" : "launches";
   const one = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
   const opportunities = finite(need5);
+  // Engine 05.21: sales capacity and the secured pipeline (owner, 2026-12-16, Q11).
+  const salesEntered = ys.some((y) => y.salesCapacity !== null);
+  const capShort = ys.filter((y) => finite(y.salesCapacityGap) && y.salesCapacityGap! > 1e-9);
+  const securedEntered = ys.some((y) => y.securedCovered !== null);
+  const coveredTotal = ys.reduce((t, y) => t + (y.securedCovered ?? 0), 0);
+  const neededTotal = ys.reduce((t, y) => t + (y.opportunitiesNeeded ?? 0), 0);
+  const firstToFind = ys.find((y) => (y.stillToFind ?? 0) > 1e-9)?.year ?? null;
+  const salesText = !salesEntered
+    ? ""
+    : !opportunities
+      ? "Sales capacity is entered, but without the funnel's rates the required opportunities are not defined, so it is not tested."
+      : capShort.length
+        ? `Sales capacity falls short of the required opportunities in Year ${capShort.map((y) => y.year).join(", Year ")}, by ${one(capShort[capShort.length - 1].salesCapacityGap!)} in Year ${capShort[capShort.length - 1].year}.`
+        : "Sales capacity covers the required opportunities in every year.";
+  const securedText = !securedEntered
+    ? ""
+    : firstToFind === null
+      ? `The secured pipeline covers all ${one(neededTotal)} opportunities the five years require.`
+      : `The secured pipeline covers ${one(coveredTotal)} of the ${one(neededTotal)} opportunities the five years require; the rest are still to find, from Year ${firstToFind}.`;
   return (
     <Section
       id="scale.launch-feasibility"
       number="05"
       title="Commercial Execution"
       tagline="Turning market opportunity into operating scale."
-      lead="Projected member additions translate into the qualified opportunities, signed agreements and activation capacity they require. The opportunities shown are the pipeline the plan requires, not a pipeline already secured."
+      lead={
+        securedEntered
+          ? "Projected member additions translate into the qualified opportunities, signed agreements and activation capacity they require. The opportunities shown are the pipeline the plan requires; the secured pipeline shows how much of it is already in hand."
+          : "Projected member additions translate into the qualified opportunities, signed agreements and activation capacity they require. The opportunities shown are the pipeline the plan requires, not a pipeline already secured."
+      }
     >
       <Kpis>
         <Kpi id="planned5" label={tiers ? "Year 5 planned signings" : "Year 5 planned launches"} value={num(planned[4])} note="Annual target" />
@@ -576,17 +600,21 @@ function Execution({ result }: { result: R }) {
           <ChartTitle>Qualified opportunities required, by year</ChartTitle>
           {opportunities ? (
             <>
-              {available > 0 && (
+              {(available > 0 || salesEntered) && (
                 <Legend
                   items={[
                     { name: "Required", color: SUMMARY_COLORS.amber, box: true },
-                    { name: "Assumed available (input)", color: GRAY },
+                    ...(available > 0 ? [{ name: "Assumed available (input)", color: GRAY }] : []),
+                    ...(salesEntered ? [{ name: "Sales capacity (input)", color: NAVY }] : []),
                   ]}
                 />
               )}
               <Plot
                 label={`Year 5: ${num(planned[4])} planned ${what} require ${one(need5)} qualified opportunities.`}
-                lines={available > 0 ? [{ name: "available", values: ys.map((y) => y.qualifiedAvailable), color: GRAY, dashed: true, width: 2 }] : []}
+                lines={[
+                  ...(available > 0 ? [{ name: "available", values: ys.map((y) => y.qualifiedAvailable), color: GRAY, dashed: true, width: 2 }] : []),
+                  ...(salesEntered ? [{ name: "sales capacity", values: ys.map((y) => y.salesCapacity ?? 0), color: NAVY, width: 2 }] : []),
+                ]}
                 bars={{ name: "needed", values: needed, color: SUMMARY_COLORS.amber, labels: one }}
                 half
                 format={(v) => num(v)}
@@ -595,7 +623,11 @@ function Execution({ result }: { result: R }) {
               <ChartTable
                 caption="Qualified opportunities required, by year"
                 periods={YEARS}
-                series={[rows("Qualified opportunities required", needed, "count"), ...(available > 0 ? [rows("Qualified opportunities assumed available (input)", ys.map((y) => y.qualifiedAvailable), "count")] : [])]}
+                series={[
+                  rows("Qualified opportunities required", needed, "count"),
+                  ...(available > 0 ? [rows("Qualified opportunities assumed available (input)", ys.map((y) => y.qualifiedAvailable), "count")] : []),
+                  ...(salesEntered ? [rows("Sales capacity (input)", ys.map((y) => y.salesCapacity ?? 0), "count")] : []),
+                ]}
                 unit="count"
               />
             </>
@@ -619,10 +651,16 @@ function Execution({ result }: { result: R }) {
           ? `Activation is capped at ${plural(onb.limit, "go-live", "go-lives")} a year${onb.binding ? `, which holds ${plural(onb.carriedByYear[4], "member", "members")} back at Year 5 end` : ", which does not bind in this scenario"}; signings are not capped by it.`
           : ""}{" "}
         {ftes ? (ftesShort.length ? `Onboarding demand exceeds the FTEs available in Year ${ftesShort.join(", Year ")}.` : "Onboarding demand stays within the FTEs available.") : ""}{" "}
-        {onb.limit > 0 || ftes ? "The model has no sales capacity input, so the capacity to work the required opportunities is not established." : "No onboarding limit, onboarding capacity or sales capacity is entered, so the feasibility of this plan is not yet established."}
+        {salesText} {securedText}{" "}
+        {salesEntered
+          ? ""
+          : onb.limit > 0 || ftes
+            ? "No sales capacity is entered, so the capacity to work the required opportunities is not established."
+            : "No onboarding limit, onboarding capacity or sales capacity is entered, so the feasibility of this plan is not yet established."}
       </Panel>
       <Basis>
-        Required opportunities are modeled expectations at the funnel&rsquo;s conversion rates (fractional values), not an actual pipeline or achieved signings; no pipeline evidence is in the model. {tiers ? "A signing is not a launch: each signed firm goes live after its size's onboarding time." : "Launches are counted after the launch delay."} Signed and operating counts by year, the conversion stages, business cases, acquisition cost per member and capacity gaps are on the Data tab.
+        Required opportunities are modeled expectations at the funnel&rsquo;s conversion rates (fractional values), not an actual pipeline or achieved signings;{" "}
+        {securedEntered ? "the secured pipeline is the scenario's count of opportunities in hand, used against them in year order." : "no pipeline evidence is in the model."} {tiers ? "A signing is not a launch: each signed firm goes live after its size's onboarding time." : "Launches are counted after the launch delay."} Signed and operating counts by year, the conversion stages, business cases, acquisition cost per member and capacity gaps are on the Data tab.
       </Basis>
     </Section>
   );

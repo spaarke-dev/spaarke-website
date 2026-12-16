@@ -649,3 +649,36 @@ test("financial-performance leads read the scenario: a Year 5 operating loss doe
   for (const k of ["One profitable enterprise.", "Generating earnings.", "creating the potential for substantial earnings growth"]) assert.ok(!fp.includes(k), k);
   for (const k of ["Not yet one profitable enterprise.", "Earnings not yet reached in this scenario.", "below breakeven in this scenario"]) assert.ok(fp.includes(k), k);
 });
+
+test("engine 05.21 in the reports: sales capacity, the secured pipeline and the member capacity schedule (owner Q11, 2026-12-16)", () => {
+  const funnel = { qualified: 40, designRate: 50, signRate: 40 };
+  const off = render("enterprise-scale", { ...syntheticV5, ...funnel });
+  assert.ok(off.includes("not a pipeline already secured") && !off.includes("Sales capacity (input)"), "not entered");
+  const need = calculate({ ...syntheticV5, ...funnel }).metrics.years.map((y) => y.opportunitiesNeeded!);
+  const tight: InvestorV5Inputs = { ...syntheticV5, ...funnel, sellers1: 1, sellers2: 1, sellers3: 1, sellers4: 1, sellers5: 1, opportunitiesPerSeller: Math.ceil(need[0]), securedPipeline: Math.ceil(need[0]) };
+  const es = render("enterprise-scale", tight);
+  assert.ok(es.includes("Sales capacity (input)"), "the chart's capacity line");
+  assert.ok(es.includes("Sales capacity falls short of the required opportunities in Year"), "the capacity test");
+  assert.ok(es.includes("The secured pipeline covers") && es.includes("still to find, from Year 2"), "the secured pipeline");
+  assert.ok(es.includes("the secured pipeline shows how much of it is already in hand"), "the lead");
+  assert.ok(!es.includes("No sales capacity is entered"), "no longer reads as missing");
+  const shares = { variableShareBaseline: 70, variableShareMlo: 20 };
+  const mvOff = render("member-value", { ...syntheticV5, ...shares });
+  assert.ok(mvOff.includes("The model has no member capacity schedule"));
+  const mv = render("member-value", { ...syntheticV5, ...shares, memberCapacityStep: 25, memberCapacityStepCost: 5 });
+  assert.ok(mv.includes("Member capacity schedule: today&#x27;s model adds a capacity tier costing 5% of comparable spend at each 25% of demand growth"), "the basis states the schedule");
+  assert.ok(!mv.includes("The model has no member capacity schedule"));
+});
+
+test("engine 05.21: each member capacity tier adds its share of comparable spend to today's cost in the economics of growth", () => {
+  const shares = { variableShareBaseline: 70, variableShareMlo: 20 };
+  const g = exhibitById("member.scale-economics")!;
+  const adv = (r: ReturnType<typeof calculate>, id: string) => g.metrics.find((m) => m.metricId === id)!.read(r)!;
+  const plain = calculate({ ...syntheticV5, ...shares });
+  const tiered = calculate({ ...syntheticV5, ...shares, memberCapacityStep: 25, memberCapacityStepCost: 5 });
+  const B = plain.member[0].baseline;
+  // Four tiers by double demand, two by +50%, none today.
+  assert.ok(Math.abs(adv(tiered, "advantage100") - adv(plain, "advantage100") - B * 0.05 * 4) < 1e-6);
+  assert.ok(Math.abs(adv(tiered, "advantage50") - adv(plain, "advantage50") - B * 0.05 * 2) < 1e-6);
+  assert.ok(Math.abs(adv(tiered, "advantage0") - adv(plain, "advantage0")) < 1e-6);
+});

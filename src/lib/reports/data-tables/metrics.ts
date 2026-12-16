@@ -778,6 +778,11 @@ export const scalePipeline: InvestorDataTable = {
       row("Firms signed in the year", "count", y.map((x) => x.signed)),
       row("Conversion, qualified opportunity to signing", "percent", y.map((x) => or(x.conversion, "Funnel not set"))),
       row("Qualified opportunities needed for the signings", "count", y.map((x) => or(x.opportunitiesNeeded, "Funnel not set")), { emphasis: "subtotal" }),
+      // Engine 05.21: the secured pipeline and the sales capacity against the opportunities needed.
+      row("Covered by the secured pipeline (opportunities in hand)", "count", y.map((x) => or(x.securedCovered, "No secured pipeline entered"))),
+      row("Opportunities still to find", "count", y.map((x) => or(x.stillToFind, "No secured pipeline entered")), { emphasis: "subtotal" }),
+      row("Sales capacity: opportunities the sales team can work", "count", y.map((x) => or(x.salesCapacity, "Sales capacity not entered"))),
+      row("Opportunities needed above sales capacity", "count", y.map((x) => or(x.salesCapacityGap, x.salesCapacity === null ? "Sales capacity not entered" : "Funnel not set")), { emphasis: "subtotal" }),
       row("Opportunities to qualify in the year, given the sales cycle", "count", y.map((x) => cycle(x.opportunitiesToQualify))),
       row("Opportunities in progress at year end", "count", y.map((x) => cycle(x.pipelineAtYearEnd))),
       row("Contracted annual fee of the firms in progress at year end", "usd", y.map((x) => cycle(x.pipelineValue))),
@@ -785,13 +790,14 @@ export const scalePipeline: InvestorDataTable = {
     ];
   },
   dependsOn: {
-    outputs: ["metrics.years.signed", "metrics.years.conversion", "metrics.years.opportunitiesNeeded", "metrics.years.opportunitiesToQualify", "metrics.years.pipelineAtYearEnd", "metrics.years.pipelineValue", "metrics.years.averageSalesCycle"],
-    parameters: [...launchParameters, "qualified", "designRate", "signRate", "salesCycle"],
+    outputs: ["metrics.years.signed", "metrics.years.conversion", "metrics.years.opportunitiesNeeded", "metrics.years.opportunitiesToQualify", "metrics.years.pipelineAtYearEnd", "metrics.years.pipelineValue", "metrics.years.averageSalesCycle", "metrics.years.securedCovered", "metrics.years.stillToFind", "metrics.years.salesCapacity", "metrics.years.salesCapacityGap"],
+    parameters: [...launchParameters, "qualified", "designRate", "signRate", "salesCycle", "securedPipeline", "sellers1", "sellers2", "sellers3", "sellers4", "sellers5", "opportunitiesPerSeller"],
   },
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
     "Conversion is the share of qualified opportunities that advance to design times the share of designs that sign. The opportunities needed are the year's signings over that conversion.",
+    "The secured pipeline is the opportunities actually in hand at the start, used against each year's opportunities needed in turn. Sales capacity is the year's sales headcount times the opportunities one seller can work a year.",
     "With a sales cycle by firm size, each signing's opportunities are qualified that many months before it signs. Signings early in Year 1 may need opportunities qualified before the plan starts, so they fall outside the years shown. Signings after month 60 are not modeled, so the late Year 5 pipeline reads low.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
