@@ -13,7 +13,7 @@ import { readExhibit } from "./ExhibitView";
 import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { reportParameters, ReportView, type ReportViewProps } from "./ReportView";
-import { executiveOverview, exhibitHeadlines, moneyK } from "@/lib/reports/executive-overview";
+import { executiveOverview, exhibitHeadlines, moneyK, scenarioCaseName } from "@/lib/reports/executive-overview";
 import { millions } from "@/components/scenario/format";
 import { primarySize } from "@/lib/reports/exhibits/pitch";
 import { MsoProfitabilityAnalysis, unitEconomicsFigures } from "./MsoProfitabilityReport";
@@ -151,7 +151,7 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   if (reportId === "summary") {
     // The streamlined top states the scenario in one narrative sentence in place of the KPI exhibit's conclusion;
     // the headline table opens in a modal from the header (UAT 2026-12-14), so the KPI figures stand for it here.
-    return [executiveOverview(r).narrative, ...executiveOverview(r).cards.map((c) => c.value)];
+    return [executiveOverview(r, scenarioCaseName("Medium · Standard")).narrative, ...executiveOverview(r).cards.map((c) => c.value)];
   }
   // R1 is the four-question Member Value report (owner brief, 2026-12-16): its cards' figures and the header's
   // conclusion line; each exhibit's own conclusion and rows are on the Data tab.
@@ -195,7 +195,7 @@ for (const id of REPORTS) {
     else assert.equal(line, esc(reportHeadline(id, r) ?? exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
     if (id === "summary") {
-      assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
+      assert.ok(html.includes(esc(executiveOverview(r, scenarioCaseName("Medium · Standard")).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
       // The refined layout (2026-12-14): generated exhibit headlines; each exhibit's Why this matters opens its report, never Data or Assumptions.
       // Block 07 is left out for investors (Ralph's UAT, 2026-12-14).
       // The six pitch exhibits and the sensitivities strip (2026-12-16).

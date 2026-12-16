@@ -100,6 +100,17 @@ const TONES: Record<FundingStatus, OverviewTone> = { funded: "good", "additional
  * has its truthful alternative: no revenue, no sustained positive cash flow,
  * an EBITDA loss.
  */
+/**
+ * The header sentence's case, from the selected plan's label (owner, 2026-12-16):
+ * "Plan Case" reads "the Plan Case scenario"; an investment case after " · " is left out. A label's note in parentheses is
+ * dropped; with no plan selected it reads "your scenario".
+ */
+export function scenarioCaseName(label: string | null | undefined): string {
+  const name = (label ?? "").split(" · ")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (!name || /^your scenario$/i.test(name)) return "your scenario";
+  return `the ${name} scenario`;
+}
+
 export function headerSentence(r: R, caseName = "this scenario"): string {
   const revenue = read(summaryKpis, "revenue5", r);
   const ebitda = read(summaryKpis, "ebitda5", r);

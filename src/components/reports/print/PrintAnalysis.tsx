@@ -22,6 +22,7 @@ import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import { allInvestorFieldsV5 } from "@/components/scenario/investor/views-v5";
 import { ExhibitView, exhibitIdentity, RENDERER_VERSION } from "../ExhibitView";
 import { SummaryDashboard } from "../SummaryDashboard";
+import { scenarioCaseName } from "@/lib/reports/executive-overview";
 import { PrintDataTable } from "./PrintDataTable";
 import { PrintReport } from "./PrintReport";
 
@@ -398,7 +399,7 @@ export function PrintAnalysis(p: PrintAnalysisProps) {
             return (
               <Page key={entry.key} id={entry.key} heading={DASHBOARD_HEADING} eyebrow="Summary" mode={p.mode} identity={identity}>
                 <div data-print-dashboard="" data-print-exhibits={entry.exhibits.map((x) => `${x.exhibitId}@${x.version}`).join(" ")}>
-                  <SummaryDashboard result={p.result} audience={p.viewer === "staff" ? "staff" : "investor"} hrefFor={() => ""} staff={r6} headingLevel={3} identity={base} print />
+                  <SummaryDashboard result={p.result} audience={p.viewer === "staff" ? "staff" : "investor"} hrefFor={() => ""} staff={r6} headingLevel={3} identity={base} caseName={scenarioCaseName(p.scenarioLabel)} print />
                 </div>
               </Page>
             );

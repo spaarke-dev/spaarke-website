@@ -14,6 +14,7 @@ import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
 import { SUMMARY_READS, SummaryDashboard } from "./SummaryDashboard";
+import { scenarioCaseName } from "@/lib/reports/executive-overview";
 import { MemberValueAnalysis } from "./MemberValueReport";
 import { CapitalRequirementsAnalysis } from "./CapitalRequirementsReport";
 import { FinancialPerformanceAnalysis } from "./FinancialPerformanceReport";
@@ -530,6 +531,7 @@ export function ReportView({
       }}
       // In the lab the identity line is in the report's (i) (Ralph's UAT, 2026-12-14).
       identity={exhibits[0] && !inLab ? identityOf(exhibits[0]) : undefined}
+      caseName={scenarioCaseName(scenarioLabel)}
     />
   );
 
