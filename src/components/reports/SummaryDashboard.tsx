@@ -5,8 +5,10 @@ import {
   approxK,
   capitalConclusion,
   CAPITAL_LEAD,
+  CAPITAL_DEPLOYMENT,
   SENSITIVITY_CASE_TEXT,
   SENSITIVITY_LEAD,
+  SENSITIVITY_LEVER,
   executiveOverview,
   exhibitDescriptions,
   exhibitHeadlines,
@@ -776,28 +778,34 @@ const m1 = (k: number) => `$${(Math.abs(k) / 1000).toFixed(1)}M`;
 const sensitivityTrack = "mt-2 block h-6 rounded-md bg-white";
 
 /**
- * The sensitivity panel "What increases our capital requirements?": the cases that move the 60-month funding need
- * most, largest first, each with its owner title and change (exported for the Capital Requirements report, which
- * shows all eight). Widths are display geometry.
+ * "Understanding and managing capital exposure" (owner mock, 2026-12-16): the cases that move the capital
+ * requirement most, largest first, each with the management lever that answers it, then the base plan's
+ * minimum capitalization and the strategic capital headroom the raise leaves. Each case is on its own; the
+ * combined downside is not shown here. Widths are display geometry.
  */
-export function SensitivityCases({ result, level, count = 4 }: { result: R; level: number; count?: number }) {
+export function SensitivityCases({ result, level, count = 5 }: { result: R; level: number; count?: number }) {
   const ranked = result.tornado.ranked.slice(0, count);
   const widest = Math.max(1e-9, ...ranked.map((x) => Math.abs(x.needDelta)));
+  const f = result.network.funding;
+  const minimum = f.minimumCapitalization ?? f.autoRaise60;
+  const raised = f.externalCapitalRaised ?? f.capitalSelected;
+  const headroom = raised === undefined || raised === null ? null : raised - minimum;
   const H = `h${Math.min(6, level)}` as "h3";
   return (
     <div className={`${panel} px-4 py-4`} data-sensitivity-panel="cases">
-      <H className="text-fg m-0 text-[15px] font-semibold">What increases our capital requirements?</H>
-      <p className="text-fg-mid m-0 mt-1 text-[12px]">Additional capital required when individual assumptions change</p>
+      <H className="text-fg m-0 text-[15px] font-semibold">Understanding and managing capital exposure</H>
+      <p className="text-fg-mid m-0 mt-1 text-[12px]">Individual sensitivities: additional capital required when one assumption changes</p>
       <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-sensitivities="">
         {ranked.map((x) => {
           const [title, change] = SENSITIVITY_CASE_TEXT[x.label] ?? [x.label, ""];
+          const lever = SENSITIVITY_LEVER[x.label];
           const up = x.needDelta > 0;
           return (
             <li key={x.label} className="min-w-0">
               <p className="m-0 flex items-end justify-between gap-3">
                 <span className="min-w-0">
-                  <span className="text-fg block text-[13px] font-semibold">{title}</span>
-                  {change && <span className="text-fg-mid block text-[12px]">{change}</span>}
+                  <span className="text-fg text-[13px] font-semibold">{title}</span>
+                  {change && <span className="text-fg-mid text-[12px]"> ({change.charAt(0).toLowerCase() + change.slice(1)})</span>}
                 </span>
                 <span className="text-fg text-[16px] font-semibold tabular-nums">
                   {x.needDelta > 0 ? "+" : x.needDelta < 0 ? "\u2212" : ""}
@@ -807,81 +815,76 @@ export function SensitivityCases({ result, level, count = 4 }: { result: R; leve
               <span className={sensitivityTrack} aria-hidden="true">
                 <span className="block h-6 rounded-md" style={{ width: `${(Math.abs(x.needDelta) / widest) * 100}%`, background: up ? "#c08a3e" : SUMMARY_COLORS.teal }} />
               </span>
+              {lever && (
+                <span className="text-fg-mid mt-1 block text-[12px]" data-lever="">
+                  Management lever: {lever}
+                </span>
+              )}
             </li>
           );
         })}
       </ul>
+      <div className="border-line mt-4 grid grid-cols-2 gap-3 border-t pt-3">
+        <p className="m-0" data-base-requirement="">
+          <span className="text-fg-mid block text-[12px]">Base plan minimum capitalization</span>
+          <span className="text-fg block text-[18px] font-semibold tabular-nums">{m1(minimum)}</span>
+        </p>
+        {headroom !== null && (
+          <p className="m-0" data-headroom="">
+            <span className="text-fg-mid block text-[12px]">{headroom < 0 ? "Shortfall against the capital raised" : "Strategic capital headroom"}</span>
+            <span className={`block text-[18px] font-semibold tabular-nums ${headroom < 0 ? "text-[#c2410c]" : "text-fg"}`}>{m1(headroom)}</span>
+          </p>
+        )}
+      </div>
     </div>
   );
 }
 
-/**
- * The sensitivity panel "Capital resilience under combined downside": the base plan requirement, the selected
- * funding and the combined downside requirement on one scale, with the base headroom and the downside gap
- * (exported for the Capital Requirements report). Widths are display geometry.
- */
-export function DownsidePanel({ result, level }: { result: R; level: number }) {
-  // One basis throughout (owner decision 2026-12-16): requirements include the scenario's reserve, the same basis as the
-  // Capital Requirements funding bridge, and headroom and gaps are taken from the figures as shown ($0.1M).
-  const shown = (k: number) => Math.round(k / 100) * 100;
-  const base = result.network.funding.autoRaise60;
-  const selectedK = valueOf(summaryCapital, "capitalSelected", result);
-  const selected = selectedK === null ? null : shown(selectedK);
-  const downside = result.tornado.combined.autoRaise60;
-  const reserve = result.network.funding.reservePercent;
-  const scale = Math.max(1e-9, base, selected ?? 0, downside);
-  const headroom = selected !== null ? selected - shown(base) : null;
-  const gap = selected !== null ? shown(downside) - selected : null;
-  const orange = "text-[#c2410c]";
+/** "Disciplined capital deployment" (owner, 2026-12-16): the proposed management framework, three steps and the threshold decision. No figures. */
+export function CapitalDeploymentPanel({ level }: { level: number }) {
+  const c = CAPITAL_DEPLOYMENT;
   const H = `h${Math.min(6, level)}` as "h3";
   return (
-    <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
-      <H className="text-fg m-0 text-[15px] font-semibold">Capital resilience under combined downside</H>
-      <p className="text-fg-mid m-0 mt-1 text-[12px]">
-        Capital required through month 60 by scenario{reserve ? `, including the ${reserve}% reserve` : ""}{(result.network.funding.minimumLiquidity ?? 0) > 0 ? " and the minimum cash balance" : ""}
-      </p>
-      <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-downside="">
-        {(
-          [
-            ["Base plan requirement", base, "#8da0b8", "text-fg"],
-            ["Proposed capitalization", selected, SUMMARY_COLORS.blue, "text-fg"],
-            ["Combined downside requirement", downside, "#c08a3e", gap !== null && gap > 0 ? orange : "text-fg"],
-          ] as [string, number | null, string, string][]
-        ).map(([label, k, color, tone]) => (
-          <li key={label} className="min-w-0">
-            <p className="m-0 flex items-end justify-between gap-3">
-              <span className="text-fg text-[13px] font-semibold">{label}</span>
-              <span className={`text-[18px] font-semibold tabular-nums ${tone}`}>{k === null ? NOT_AVAILABLE : m1(k)}</span>
-            </p>
-            <span className={sensitivityTrack} aria-hidden="true">
-              <span className="block h-6 rounded-md" style={{ width: `${k === null ? 0 : (Math.max(0, k) / scale) * 100}%`, background: color }} />
+    <div className={`${panel} px-4 py-4`} data-sensitivity-panel="deployment">
+      <H className="text-fg m-0 text-[15px] font-semibold">{c.title}</H>
+      <p className="text-fg-mid m-0 mt-1 text-[12px]">{c.subtitle}</p>
+      <ol className="m-0 mt-3 grid list-none gap-2 p-0" data-deployment-steps="">
+        {c.steps.map(([name, text], i) => (
+          <li key={name} className="grid gap-0.5">
+            <span className="text-fg-mid text-[12px] tabular-nums" aria-hidden="true">
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <span className="text-fg text-[14px] font-semibold">{name}</span>
+            <span className="text-fg text-[13px] leading-snug">{text}</span>
+            <span className="text-fg-mid text-center text-[14px]" aria-hidden="true">
+              {"\u2193"}
             </span>
           </li>
         ))}
+      </ol>
+      <p className="text-fg m-0 rounded-lg border border-[#8da0b8] bg-white px-3 py-2.5 text-center text-[14px] font-semibold" data-deployment-question="">
+        {c.question}
+      </p>
+      <ul className="m-0 mt-3 grid list-none grid-cols-2 gap-3 p-0" data-deployment-outcomes="">
+        {[
+          [c.yes, "#1f7a4d", "yes"],
+          [c.no, "#b45309", "no"],
+        ].map(([[label, text], color, id]) => (
+          <li key={id as string} className="rounded-lg border border-[#d5dbe3] bg-white px-3 py-2.5" data-outcome={id as string}>
+            <span className="block text-[14px] font-semibold" style={{ color: color as string }}>
+              {label}
+            </span>
+            <span className="text-fg mt-1 block text-[13px] leading-snug">{text}</span>
+          </li>
+        ))}
       </ul>
-      <div className="border-line mt-4 grid grid-cols-2 gap-3 border-t pt-3">
-        {headroom !== null && (
-          <p className="m-0" data-headroom="">
-            <span className={`block text-[18px] font-semibold tabular-nums ${headroom < 0 ? orange : "text-fg"}`}>{m1(headroom)}</span>
-            <span className="text-fg-mid block text-[12px]">{headroom < 0 ? "Base plan funding gap, after reserve" : "Base plan funding headroom, after reserve"}</span>
-          </p>
-        )}
-        {gap !== null && (
-          <p className="m-0" data-downside-gap="">
-            <span className={`block text-[18px] font-semibold tabular-nums ${gap > 0 ? orange : "text-fg"}`}>{m1(gap)}</span>
-            <span className="text-fg-mid block text-[12px]">{gap > 0 ? "Combined downside funding gap, after reserve" : "Combined downside funding headroom, after reserve"}</span>
-          </p>
-        )}
-      </div>
-      <p className="text-fg-mid m-0 mt-3 text-[12px]">Combined downside results are provisional pending calculation validation.</p>
     </div>
   );
 }
 
 /**
  * The sensitivities, full width (owner review, 2026-12-16): the owner's lead, then two panels side by side:
- * the four assumptions that move the capital requirement most, and the base plan, the selected funding and
- * the combined downside requirement.
+ * the individual sensitivities with their management levers, and the proposed capital deployment framework.
  */
 function Sensitivities({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
   return (
@@ -891,9 +894,9 @@ function Sensitivities({ result, level, nav, headline, description }: { result: 
       </p>
       <div className="grid gap-4 lg:grid-cols-2">
         <SensitivityCases result={result} level={level + 1} />
-        <DownsidePanel result={result} level={level + 1} />
+        <CapitalDeploymentPanel level={level + 1} />
       </div>
-      <p className="text-fg-mid text-[12px]">Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies them all together.</p>
+      <p className="text-fg-mid text-[12px]">Sensitivities, not probabilities. Each case moves one assumption and holds the rest of the plan.</p>
     </Card>
   );
 }

@@ -493,10 +493,13 @@ test("01 and 03 legends name their series", () => {
   // Sensitivities (owner review, 2026-12-16): the lead and the two panels, figures from the scenario.
   const sv = block(html, "capital.tornado");
   assert.ok(sv.includes(esc(SENSITIVITY_LEAD)));
-  for (const t of ["What increases our capital requirements?", "Capital resilience under combined downside", "Base plan requirement", "Proposed capitalization", "Combined downside requirement"]) assert.ok(sv.includes(t), t);
-  assert.equal((sv.match(/<li /g) ?? []).length, Math.min(4, r.tornado.ranked.length) + 3);
+  for (const t of ["Understanding and managing capital exposure", "Management lever: ", "Base plan minimum capitalization", "Disciplined capital deployment", "Are operating and financial thresholds met?", "Yes: accelerate", "No: adjust"]) assert.ok(sv.includes(t), t);
+  // Five sensitivities, three framework steps and two outcomes; the combined downside is not shown (owner, 2026-12-16).
+  assert.equal((sv.match(/<li /g) ?? []).length, Math.min(5, r.tornado.ranked.length) + 3 + 2);
   const m1 = (k: number) => `${"$"}${(Math.abs(k) / 1000).toFixed(1)}M`;
-  assert.ok(sv.includes(m1(r.tornado.combined.autoRaise60)), "downside requirement with reserve");
+  assert.ok(!/combined downside|Combined downside/.test(sv), "no combined downside");
+  assert.ok(!sv.includes(m1(r.tornado.combined.autoRaise60)) || m1(r.tornado.combined.autoRaise60) === m1(r.network.funding.minimumCapitalization!), "no combined requirement figure");
+  assert.ok(sv.includes(m1(r.network.funding.minimumCapitalization!)), "base minimum capitalization");
   // 04: the owner's lead and card labels (2026-12-16).
   const cp = block(html, "summary.capital");
   assert.ok(cp.includes(esc(CAPITAL_LEAD)));
