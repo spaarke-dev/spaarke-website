@@ -47,11 +47,11 @@ test("R3 to R5 exhibits are registered, version 1, approved, and listed in their
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  // Enterprise Scale v6 (owner brief, 2026-12-16): the five sections in order, then the top-down check held for Business Planning.
+  // Enterprise Scale v7 (Round 2 working review v04, 2026-12-16): the five sections in order, then the top-down check held for Business Planning.
   assert.deepEqual(reportById("enterprise-scale")?.exhibits, [
-    "revenue.recurring",
     "network.annual-revenue",
     "scale.operating-leverage",
+    "revenue.recurring",
     "scale.seasoned-margin",
     "scale.launch-feasibility",
     "scale.top-down",

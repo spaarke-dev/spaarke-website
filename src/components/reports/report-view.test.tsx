@@ -92,22 +92,30 @@ const SECTIONED = ["member-value", "mso-profitability", "enterprise-scale", "fin
 function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
   const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
   const a = r.network.annual;
+  const y = r.metrics.years;
   const f = r.acquisition.launchFeasibility;
+  const times = (x: number) => `${x.toFixed(1)}\u00d7`;
   return [
-    exhibitById("revenue.recurring")!.conclusion(r),
+    // The header's conclusion is the first section's exhibit (Round 2: the member network leads).
+    exhibitById("network.annual-revenue")!.conclusion(r),
+    // 01 Building the Member Network
+    text("network.annual-revenue", "firms5"),
+    text("network.annual-revenue", "revenue5"),
+    a[0].live > 0 ? times(a[4].live / a[0].live) : "N/A",
+    // 02 Enterprise Operating Leverage
+    ...(a[0].revenue > 0 && a[0].central > 0 ? [times(a[4].revenue / a[0].revenue), times(a[4].central / a[0].central)] : []),
+    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
+    `${text("finance.contribution-bridge", "central5")} of central expenditure supports ${millions(a[4].revenue)} of recognized revenue in Year 5.`,
+    // 03 Recurring Revenue and Durability
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
-    text("revenue.recurring", "signed5"),
-    text("revenue.recurring", "live5"),
-    text("network.annual-revenue", "revenue5"),
-    text("finance.contribution-bridge", "central5"),
-    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
-    ...(a[0].revenue > 0 && a[0].central > 0 ? [`${(a[4].central / a[0].central).toFixed(1)}\u00d7`] : []),
+    // 04 Portfolio Maturity and Profitability
     text("scale.seasoned-margin", "blended5"),
     text("scale.seasoned-margin", "seasoned5"),
     text("scale.seasoned-margin", "firstYearShare5"),
+    // 05 Commercial Execution
     String(f.years[4].planned),
-    text("scale.launch-feasibility", "beyondHorizon"),
+    String(y[4].signedFirms - y[4].liveFirms),
   ];
 }
 
@@ -208,10 +216,16 @@ for (const id of REPORTS) {
       assert.doesNotMatch(html, /free cash flow is|data-metric="fcf5"|FCF basis/, "no unsupported cash metrics");
     }
     if (id === "enterprise-scale") {
-      // Five numbered sections, then the two analyses held in other reports; no empty target card.
+      // Five numbered sections in the Round 2 order, each on its own exhibit anchor, then the analysis held in another report.
       assert.equal((html.match(/data-section-lead=""/g) ?? []).length, 5, "five sections");
+      assert.deepEqual([...html.matchAll(/<section id="exhibit-([^"]+)"/g)].map((x) => x[1]), ["network.annual-revenue", "scale.operating-leverage", "revenue.recurring", "scale.seasoned-margin", "scale.launch-feasibility"]);
+      assert.deepEqual([...html.matchAll(/>Report (0[1-5])</g)].map((x) => x[1]), ["01", "02", "03", "04", "05"]);
+      assert.ok(html.includes('id="exhibit-scale.top-down"'), "top-down anchor kept");
       assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
-      for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      for (const k of ["data-activation-gap", "data-central-supports", "data-central-share", "data-margin-spread", "data-activation-schedule", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      // No dominant gap shading on the recurring chart; the contract qualifications stay.
+      assert.ok(html.includes("Mid-term amendments and step-downs are not modeled. Contract duration is intended, not guaranteed."), "contract qualifications");
+      assert.ok(html.includes("Required, not actual"), "required pipeline is not actual pipeline");
       assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
     }
     if (id === "mso-profitability") {
