@@ -43,6 +43,29 @@ function memberValueShown(r: ReturnType<typeof calculate>): string[] {
   ];
 }
 
+/** The figures the Enterprise Scale report shows: each section's cards, read from the canonical exhibits and engine outputs. */
+function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
+  const text = (id: string, metric: string) => readExhibit(exhibitById(id)!, r).metrics.find((m) => m.id === metric)!.text;
+  const a = r.network.annual;
+  const f = r.acquisition.launchFeasibility;
+  return [
+    exhibitById("revenue.recurring")!.conclusion(r),
+    text("revenue.recurring", "crr5"),
+    text("revenue.recurring", "arr5"),
+    text("revenue.recurring", "signed5"),
+    text("revenue.recurring", "live5"),
+    text("network.annual-revenue", "revenue5"),
+    text("finance.contribution-bridge", "central5"),
+    a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
+    ...(a[0].revenue > 0 && a[0].central > 0 ? [`${(a[4].central / a[0].central).toFixed(1)}\u00d7`] : []),
+    text("scale.seasoned-margin", "blended5"),
+    text("scale.seasoned-margin", "seasoned5"),
+    text("scale.seasoned-margin", "firstYearShare5"),
+    String(f.years[4].planned),
+    text("scale.launch-feasibility", "beyondHorizon"),
+  ];
+}
+
 function expected(reportId: string, inputs: InvestorV5Inputs) {
   const r = calculate(inputs);
   // R0 in ReportView is still the headline table (the dashboard exhibits render in SummaryDashboard,
@@ -55,6 +78,8 @@ function expected(reportId: string, inputs: InvestorV5Inputs) {
   // R1 is the four-question Member Value report (owner brief, 2026-12-16): its cards' figures and the header's
   // conclusion line; each exhibit's own conclusion and rows are on the Data tab.
   if (reportId === "member-value") return memberValueShown(r);
+  // R3 is the five-section Enterprise Scale report (owner brief, 2026-12-16): its cards' figures and the header's conclusion.
+  if (reportId === "enterprise-scale") return enterpriseScaleShown(r);
   return reportById(reportId)!.exhibits.flatMap((id) => {
     const read = readExhibit(exhibitById(id)!, r);
     return [read.conclusion, ...read.metrics.map((m) => m.text), ...read.rows.flatMap((row) => row.cells)];
@@ -95,10 +120,17 @@ for (const id of REPORTS) {
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
-      if (id === "member-value") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
+      if (id === "member-value" || id === "enterprise-scale") assert.ok(html.includes(`id="exhibit-${e}"`) && html.includes(`data-exhibit="${e}"`), `${e} section`);
       else assert.ok(html.includes(`data-exhibit="${e}" data-variant="interactive"`), `${e} interactive`);
     }
     if (id === "member-value") for (const t of memberValueShown(r)) assert.ok(html.includes(esc(t)), t);
+    if (id === "enterprise-scale") {
+      // Five numbered sections, then the two analyses held in other reports; no empty target card.
+      assert.equal((html.match(/data-section-lead=""/g) ?? []).length, 5, "five sections");
+      assert.ok(html.includes("data-moved=") && html.includes("No revenue target is set in this scenario."), "relocated analysis");
+      for (const k of ["data-activation-gap", "data-network-gap", "data-central-share", "data-execution-gap"]) assert.ok(html.includes(k), k);
+      assert.doesNotMatch(html, /\bpartners?\b|\boffer\b|NaN|undefined|Infinity|~/);
+    }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
     assert.doesNotMatch(html, /Assumptions for |role="group"/, "no assumptions pane on Analysis");
     for (const text of expected(id, syntheticV5)) assert.ok(html.includes(esc(text)), `${id} shows ${text}`);
