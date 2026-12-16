@@ -61,7 +61,12 @@ export const INVESTOR_REPORTS: ReportDef[] = [
     evidence: ["maturity", "workflow"],
     methodology:
       "Delivery cost is planned line by line, independent of price. Cost improvement applies only after readiness and retirement; released hours count as savings only when spend is removed. With a firm mix, the headline figures are the mix-weighted average Firm-MSO and each size is shown on its own terms.",
-    disclosures: ["Margin expansion is a target, not a result."],
+    disclosures: [
+      "Margin expansion is a target, not a result.",
+      // Round 2 (owner review, 2026-12-16): section 01's long footnotes move here.
+      "Cash recovery follows one Firm-MSO's own cash: fees as collected, less delivery cost (which carries the transformation), the launch cost and working capital, each once. Acquisition spend and Spaarke central cost are excluded and capex is not modeled, so it is not a full payback on member investment.",
+      "Launch investment is the launch cost alone. The model's total member investment adds working capital and the operating losses before contribution turns positive; neither includes acquisition spend. Peak cash exposure is the deepest point of the cumulative cash line, not an addition to the investment.",
+    ],
     audiences: INVESTOR,
   },
   {
