@@ -5,6 +5,8 @@ import {
   approxK,
   capitalConclusion,
   CAPITAL_LEAD,
+  SENSITIVITY_CASE_TEXT,
+  SENSITIVITY_LEAD,
   capitalDistinction,
   executiveOverview,
   exhibitDescriptions,
@@ -766,36 +768,100 @@ function Growth({ result, level, nav, headline, description }: { result: R; leve
 
 // ------------------------------------------------------ Sensitivities
 
-/** The ranked sensitivity cases as a strip under the six exhibits (owner review, 2026-12-16): each a bar of its change in the funding need. Widths are display geometry. */
+/** $K as $M at one decimal, as the owner's sensitivity mock shows every figure ("$0.9M"). */
+const m1 = (k: number) => `$${(Math.abs(k) / 1000).toFixed(1)}M`;
+
+/**
+ * The sensitivities, full width (owner review, 2026-12-16): the owner's lead, then two panels side by side:
+ * the four assumptions that move the capital requirement most, and the base plan, the selected funding and
+ * the combined downside requirement. Widths are display geometry.
+ */
 function Sensitivities({ result, level, nav, headline, description }: { result: R; level: number; nav: Nav; headline: string; description: string }) {
-  const rows = capitalTornado.table
-    .rows(result)
-    .map((row: { label: string; cells: (number | string | null)[] }) => ({ label: row.label, delta: finite(row.cells[0]) ? (row.cells[0] as number) : null }))
-    .filter((row: { delta: number | null }) => row.delta !== null) as { label: string; delta: number }[];
-  const ranked = rows.slice(0, -1).slice(0, 4);
-  const combined = rows[rows.length - 1];
-  const widest = Math.max(1e-9, ...[...ranked, ...(combined ? [combined] : [])].map((r) => Math.abs(r.delta)));
-  const bar = (r: { label: string; delta: number }, strong = false) => (
-    <li key={r.label} className="min-w-0">
-      <p className="flex justify-between gap-3 text-[13px]">
-        <span className={strong ? "text-fg font-semibold" : "text-fg"}>{r.label.replace(/^\d+\.\s*/, "")}</span>
-        <span className={`tabular-nums font-medium ${r.delta > 0 ? "text-[#a1560b]" : "text-[#0f6b5f]"}`}>
-          {r.delta > 0 ? "+" : r.delta < 0 ? "-" : ""}
-          {formatUnit("usd", Math.abs(r.delta))}
-        </span>
-      </p>
-      <span className="mt-1 block h-2 rounded-full bg-[#eef2f7]" aria-hidden="true">
-        <span className="block h-2 rounded-full" style={{ width: `${(Math.abs(r.delta) / widest) * 100}%`, background: r.delta > 0 ? SUMMARY_COLORS.amber : SUMMARY_COLORS.teal }} />
-      </span>
-    </li>
-  );
+  const t = result.tornado;
+  const ranked = t.ranked.slice(0, 4);
+  const widest = Math.max(1e-9, ...ranked.map((x) => Math.abs(x.needDelta)));
+  const base = valueOf(summaryKpis, "capitalNeeded", result);
+  const selected = valueOf(summaryCapital, "capitalSelected", result);
+  const downside = t.combined.fundingNeed60;
+  const scale = Math.max(1e-9, base ?? 0, selected ?? 0, downside);
+  const headroom = base !== null && selected !== null ? selected - base : null;
+  const gap = selected !== null ? downside - selected : null;
+  const orange = "text-[#c2410c]";
+  const level2 = Math.min(6, level + 1);
+  const H = `h${level2}` as "h3";
+  const track = "mt-2 block h-6 rounded-md bg-white";
   return (
     <Card exhibitId={capitalTornado.exhibitId} eyebrow="Sensitivities" headline={headline} description={description} level={level} links={SUMMARY_SOURCES[capitalTornado.exhibitId]} nav={nav} variant="strip">
-      <p className="text-fg text-[13px] leading-snug font-semibold">Change in the 60-month funding need, by assumption</p>
-      <ul className="m-0 grid list-none gap-x-6 gap-y-2.5 p-0 md:grid-cols-2 lg:grid-cols-5" data-sensitivities="">
-        {ranked.map((r) => bar(r))}
-        {combined && bar(combined, true)}
-      </ul>
+      <p className="text-fg text-[15px] leading-relaxed" data-sensitivity-lead="">
+        {SENSITIVITY_LEAD}
+      </p>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={`${panel} px-4 py-4`} data-sensitivity-panel="cases">
+          <H className="text-fg m-0 text-[15px] font-semibold">What increases our capital requirements?</H>
+          <p className="text-fg-mid m-0 mt-1 text-[12px]">Additional capital required when individual assumptions change</p>
+          <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-sensitivities="">
+            {ranked.map((x) => {
+              const [title, change] = SENSITIVITY_CASE_TEXT[x.label] ?? [x.label, ""];
+              const up = x.needDelta > 0;
+              return (
+                <li key={x.label} className="min-w-0">
+                  <p className="m-0 flex items-end justify-between gap-3">
+                    <span className="min-w-0">
+                      <span className="text-fg block text-[13px] font-semibold">{title}</span>
+                      {change && <span className="text-fg-mid block text-[12px]">{change}</span>}
+                    </span>
+                    <span className="text-fg text-[16px] font-semibold tabular-nums">
+                      {x.needDelta > 0 ? "+" : x.needDelta < 0 ? "\u2212" : ""}
+                      {m1(x.needDelta)}
+                    </span>
+                  </p>
+                  <span className={track} aria-hidden="true">
+                    <span className="block h-6 rounded-md" style={{ width: `${(Math.abs(x.needDelta) / widest) * 100}%`, background: up ? "#c08a3e" : SUMMARY_COLORS.teal }} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
+          <H className="text-fg m-0 text-[15px] font-semibold">Capital resilience under combined downside</H>
+          <p className="text-fg-mid m-0 mt-1 text-[12px]">Total modeled capitalization requirement by scenario</p>
+          <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-downside="">
+            {(
+              [
+                ["Base plan requirement", base, "#8da0b8", "text-fg"],
+                ["Proposed capitalization", selected, SUMMARY_COLORS.blue, "text-fg"],
+                ["Combined downside requirement", downside, "#c08a3e", gap !== null && gap > 0 ? orange : "text-fg"],
+              ] as [string, number | null, string, string][]
+            ).map(([label, k, color, tone]) => (
+              <li key={label} className="min-w-0">
+                <p className="m-0 flex items-end justify-between gap-3">
+                  <span className="text-fg text-[13px] font-semibold">{label}</span>
+                  <span className={`text-[18px] font-semibold tabular-nums ${tone}`}>{k === null ? NOT_AVAILABLE : m1(k)}</span>
+                </p>
+                <span className={track} aria-hidden="true">
+                  <span className="block h-6 rounded-md" style={{ width: `${k === null ? 0 : (Math.max(0, k) / scale) * 100}%`, background: color }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="border-line mt-4 grid grid-cols-2 gap-3 border-t pt-3">
+            {headroom !== null && (
+              <p className="m-0" data-headroom="">
+                <span className={`block text-[18px] font-semibold tabular-nums ${headroom < 0 ? orange : "text-fg"}`}>{m1(headroom)}</span>
+                <span className="text-fg-mid block text-[12px]">{headroom < 0 ? "Base plan funding gap" : "Base plan funding headroom"}</span>
+              </p>
+            )}
+            {gap !== null && (
+              <p className="m-0" data-downside-gap="">
+                <span className={`block text-[18px] font-semibold tabular-nums ${gap > 0 ? orange : "text-fg"}`}>{m1(gap)}</span>
+                <span className="text-fg-mid block text-[12px]">{gap > 0 ? "Combined downside funding gap" : "Combined downside funding headroom"}</span>
+              </p>
+            )}
+          </div>
+          <p className="text-fg-mid m-0 mt-3 text-[12px]">Combined downside results are provisional pending calculation validation.</p>
+        </div>
+      </div>
       <p className="text-fg-mid text-[12px]">Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies them all together.</p>
     </Card>
   );

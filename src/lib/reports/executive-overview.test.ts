@@ -170,7 +170,8 @@ test("exhibit headlines are positive only when the results support them", () => 
   assert.equal(good.capital, "Building a business that can fund its own growth.");
   assert.equal(good.firm, "Each Firm-MSO grows more profitable every contract year.");
   assert.equal(good.parent, "Firm-MSO contribution covers the parent's costs and becomes EBITDA.");
-  assert.match(good.risks, /^A few assumptions carry the plan/);
+  // Owner wording (2026-12-16): the sensitivities strip names what it shows.
+  assert.equal(good.risks, "Understanding the assumptions that drive capital requirements.");
   assert.equal(good.investment, "What could the modeled earnings support?");
 
   const bad = exhibitHeadlines(negative);

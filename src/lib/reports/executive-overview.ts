@@ -135,6 +135,28 @@ export type CapitalConclusion = {
   note?: string;
 };
 
+/** The lead under the sensitivities' headline (owner wording, 2026-12-16); no figures. */
+export const SENSITIVITY_LEAD =
+  "Spaarke\u2019s sensitivity analysis identifies the operating assumptions that have the greatest impact on capital requirements by testing how changes in key variables affect financial outcomes. Importantly, many of these variables are within management\u2019s operational and commercial control, including member activation, contractual payment terms, transformation effectiveness and the pace of expansion. The Firm-MSO operating structure enables Spaarke to monitor performance at the individual member level, identify deviations from plan and adjust the deployment of resources and capital. Scenario Lab provides the framework for ongoing performance assessment, risk management and informed capital allocation.";
+
+/**
+ * Each sensitivity case's display title and the change it makes, in the owner's words (2026-12-16),
+ * keyed by the engine's case label. A label not listed shows as it is, with no second line.
+ */
+export const SENSITIVITY_CASE_TEXT: Record<string, [string, string]> = {
+  "Collection lag +1 month": ["Collection delay", "One additional month"],
+  "Launch expense +$100K": ["Member launch expense", "$100K additional expense"],
+  "Process efficiency gain 10 points lower": ["Transformation efficiency", "10 percentage points lower"],
+  "Launch delay +3 months": ["Member launch delay", "Three additional months"],
+  "Activation ramp +3 months": ["Member activation", "Three additional months"],
+  "Central direct budget +15%": ["Central operating budget", "15% higher"],
+  "Transformation 6 months longer": ["Transformation period", "Six additional months"],
+  "Operating savings +5 points": ["Member operating savings", "5 percentage points higher"],
+  "Price at the comparable baseline": ["Pricing", "At the comparable baseline"],
+  "Staffing and AI cost +15%": ["Staffing and AI cost", "15% higher"],
+  "Readiness delayed 6 months": ["Member readiness", "Six additional months"],
+};
+
 /** The lead under 04's headline (owner wording, 2026-12-16); no figures. */
 export const CAPITAL_LEAD =
   "Initial capital establishes Spaarke\u2019s technology foundation, operating infrastructure and member network. As recurring operating contribution grows and member investments are recovered, the business is designed to increasingly finance its own expansion.";
@@ -369,7 +391,8 @@ function storyHeadlines(r: R): Pick<ExhibitHeadlines, "firm" | "portfolio" | "pa
       ? "Firm-MSO contribution covers the parent's costs and becomes EBITDA."
       : "Firm-MSO contribution does not yet cover central SG&A and launch cost.";
   const top = r.tornado.ranked[0];
-  const risks = top ? `A few assumptions carry the plan; ${top.label.charAt(0).toLowerCase()}${top.label.slice(1)} moves the funding need most.` : "A few assumptions carry the plan.";
+  // Owner wording (2026-12-16): the strip's headline names what it shows, whatever the ranking.
+  const risks = "Understanding the assumptions that drive capital requirements.";
   return { firm, portfolio, parent, risks };
 }
 
