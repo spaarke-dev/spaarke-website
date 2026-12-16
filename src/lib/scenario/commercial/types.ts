@@ -595,6 +595,40 @@ export type FinancialTermsV5 = {
   lossCarryforward: number[];
 };
 
+/**
+ * Keys new in engine release 05.21 (owner, 2026-12-16, Q11: the commercial
+ * capacity inputs the reports named as missing). Every default is 0, which
+ * reproduces 05.20 exactly; 0 reads "not entered".
+ * - `sellers1` to `sellers5`: sales headcount working member opportunities in
+ *   each model year (whole people).
+ * - `opportunitiesPerSeller`: qualified opportunities one seller can work in a
+ *   year. Sales capacity = sellers x opportunities per seller, tested against
+ *   the qualified opportunities the planned signings require.
+ * - `securedPipeline`: qualified opportunities actually in hand at the start
+ *   of the plan (evidence, not an assumption). Applied to the required
+ *   opportunities in year order until used up.
+ * - `memberCapacityStep`: the member's demand growth, percent, at which its
+ *   conventional operation adds a capacity tier (a hire, a team, a system);
+ *   a tier at each multiple of it.
+ * - `memberCapacityStepCost`: what each tier adds to the member's comparable
+ *   spend, percent of that spend. Analysis only: it shapes the economics of
+ *   growth (Member Value 04), not the network's figures.
+ */
+export const SELLER_KEYS = ["sellers1", "sellers2", "sellers3", "sellers4", "sellers5"] as const;
+export const V5_0521_KEYS = [...SELLER_KEYS, "opportunitiesPerSeller", "securedPipeline", "memberCapacityStep", "memberCapacityStepCost"] as const;
+export type V50521Key = (typeof V5_0521_KEYS)[number];
+export const V5_0521_DEFAULTS: Readonly<Record<V50521Key, number>> = {
+  sellers1: 0,
+  sellers2: 0,
+  sellers3: 0,
+  sellers4: 0,
+  sellers5: 0,
+  opportunitiesPerSeller: 0,
+  securedPipeline: 0,
+  memberCapacityStep: 0,
+  memberCapacityStepCost: 0,
+};
+
 export const ONBOARDING_CAPACITY_KEYS =["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
@@ -619,6 +653,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0517_KEYS,
   ...V5_0518_KEYS,
   ...V5_0519_KEYS,
+  ...V5_0521_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -1114,6 +1149,8 @@ export type MemberAlternativesV5 = {
    * rate lies within 0 to 100%.
    */
   crossoverGrowth: number | null;
+  /** Release 05.21: the member's capacity tiers (Member Value 04); null when not entered. */
+  capacitySchedule: { stepPercent: number; stepCostPercent: number } | null;
   /** The variable shares behind the crossover, percent, as entered: today's spend (v) and the MLO fee (w). Zero is "not entered". */
   variableShares: { baseline: number; mlo: number };
   netCapabilityBenefit: CapabilityBenefitYearV5[];

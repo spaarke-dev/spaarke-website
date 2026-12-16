@@ -194,6 +194,9 @@ const ROWS: Row[] = [
   ["realizedMarginGain", "Realized margin gain", "Annual margin the firm actually realizes on existing work from the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
   ["variableShareBaseline", "Variable share of today's spend", "The share of the comparable baseline spend that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
   ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  // Release 05.21: the member's capacity schedule (owner, 2026-12-16)
+  ["memberCapacityStep", "Member capacity step", "The demand growth at which the member's own operation adds a capacity tier (a hire, a team, a system), with a tier at each multiple of it. Zero means not entered.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["memberCapacityStepCost", "Cost of each member capacity tier", "What each capacity tier adds to the member's comparable spend, as a share of that spend.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
   // Release 05.17: member side only; it never moves Spaarke's revenue, cost or capital.
   ["demandGrowth", "Growth in operating demand", "How much the member's operating demand grows over the analysis period, in total. Today's spend grows by its variable share and the MLO fee by its own, so the gap between them shows what growth is worth to the member. Illustrative and linear; it does not change Spaarke's revenue, cost or capital.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
@@ -291,6 +294,14 @@ const ROWS: Row[] = [
   ["onboardingCapacity5", "Onboarding FTEs available, Year 5", "The onboarding FTEs available in Year 5. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
   // Release 05.19: a limit on the members that start operating each year
   ["onboardingLimit", "Most members onboarded in a year", "The most new members that can start operating (go live) in a year. Members over the limit start at the beginning of the next year, ahead of that year's own. Zero means no limit.", "count", "members a year", "scenario", NETWORK, 4],
+  // Release 05.21: commercial capacity (owner, 2026-12-16)
+  ["sellers1", "Sales headcount, Year 1", "The people working member opportunities in Year 1. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers2", "Sales headcount, Year 2", "The people working member opportunities in Year 2. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers3", "Sales headcount, Year 3", "The people working member opportunities in Year 3. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers4", "Sales headcount, Year 4", "The people working member opportunities in Year 4. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers5", "Sales headcount, Year 5", "The people working member opportunities in Year 5. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["opportunitiesPerSeller", "Opportunities per seller", "The qualified opportunities one seller can work through to a decision in a year. Zero means not entered.", "count", "opportunities a year", "scenario", FUNNEL, 4],
+  ["securedPipeline", "Secured pipeline", "Qualified opportunities actually in hand at the start of the plan: evidence, not an assumption. Used against the opportunities the plan requires, in year order. Zero means none entered.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
   ["signRate", "Share of designs that sign", "The share of designs that sign as members.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -544,6 +555,9 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   transitionCost: at(2, "detailed", "profile", "currency", { group: G_ALTERNATIVES }),
   variableShareBaseline: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
   variableShareMlo: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  // Release 05.21
+  memberCapacityStep: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  memberCapacityStepCost: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
   avoidedInvestment: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
   newServiceRevenue: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
   newServiceMargin: at(2, "detailed", "profile", "percent", { group: G_DIVIDEND }),
@@ -631,6 +645,14 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   onboardingCapacity3: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
   onboardingCapacity4: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
   onboardingCapacity5: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  // Release 05.21: sales capacity and the secured pipeline.
+  sellers1: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers2: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers3: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers4: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers5: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  opportunitiesPerSeller: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  securedPipeline: at(4, "detailed", "portfolio", "count", { group: G_FUNNEL }),
   qualified: at(4, "material", "portfolio", "count", { group: G_FUNNEL, question: "How many qualified member opportunities are there each year?" }),
   designRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of them advance to design?" }),
   signRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of designs sign?" }),

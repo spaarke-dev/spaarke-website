@@ -358,6 +358,15 @@ export type MetricsYear = {
   monthsOverOnboardingCapacity: number | null;
   /** Live firms above the firms central capacity supports; null without capacity steps. */
   centralGap: number | null;
+  // Release 05.21: commercial capacity (null where an input is not entered)
+  /** Qualified opportunities the sales team can work in the year: sellers x opportunities per seller. */
+  salesCapacity: number | null;
+  /** Required opportunities above the sales capacity (0 when it covers them); null without the funnel or capacity. */
+  salesCapacityGap: number | null;
+  /** Required opportunities covered by the secured pipeline, applied in year order; null when none is entered or no funnel. */
+  securedCovered: number | null;
+  /** Required opportunities not yet in hand: required less secured covered; null when none is entered or no funnel. */
+  stillToFind: number | null;
 };
 
 /** Phase B gaps: plan-wide cash and break-even milestones, and where the capital went. */
@@ -395,6 +404,10 @@ export type NetworkSeries = {
   qualified?: number;
   conversion?: number;
   onboardingCapacity?: readonly number[];
+  /** Release 05.21: qualified opportunities the sales team can work, by model year; absent when not entered. */
+  salesCapacity?: readonly number[];
+  /** Release 05.21: qualified opportunities in hand at the start; 0 when none entered. */
+  securedPipeline?: number;
 };
 
 export type SizeEconomics = MemberEconomics & {
@@ -524,6 +537,8 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
   });
 
   const years: MetricsYear[] = [];
+  // Release 05.21: the secured pipeline, used against each year's required opportunities in turn.
+  let securedLeft = network.securedPipeline ?? 0;
   for (let y = 0; y < Math.floor(n / 12); y++) {
     const end = months[12 * y + 11];
     const prior = y > 0 ? months[12 * y - 1] : { crr: 0, arr: 0 };
@@ -627,6 +642,11 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
     const cap = network.onboardingCapacity?.[y] ?? 0;
     const capacityApplies = cap > 0 && teamEntered;
     const minimum = network.minimumLiquidity ?? 0;
+    const needed = conv > 0 ? signedNow.length / conv : null;
+    const salesCap = network.salesCapacity ? network.salesCapacity[y] ?? 0 : null;
+    const securedEntered = (network.securedPipeline ?? 0) > 0;
+    const covered = securedEntered && needed !== null ? Math.min(securedLeft, needed) : null;
+    if (covered !== null) securedLeft -= covered;
     years.push({
       year: y + 1,
       crr: end.crr,
@@ -740,6 +760,10 @@ export function investorMetrics(cohorts: readonly MemberSeries[], network: Netwo
       onboardingGap: capacityApplies ? Math.max(0, Math.max(0, ...span.map((i) => onboardingFteMonths[i])) - cap) : null,
       monthsOverOnboardingCapacity: capacityApplies ? span.filter((i) => onboardingFteMonths[i] > cap + 1e-9).length : null,
       centralGap: supported !== null ? Math.max(0, liveFirms - supported) : null,
+      salesCapacity: salesCap,
+      salesCapacityGap: salesCap !== null && needed !== null ? Math.max(0, needed - salesCap) : null,
+      securedCovered: covered,
+      stillToFind: covered !== null && needed !== null ? needed - covered : null,
     });
   }
   const cagr = (f: (y: MetricsYear) => number) => {

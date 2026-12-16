@@ -61,6 +61,9 @@ import {
   V5_0518_KEYS,
   V5_0519_DEFAULTS,
   V5_0519_KEYS,
+  V5_0521_DEFAULTS,
+  V5_0521_KEYS,
+  SELLER_KEYS,
   CAPEX_KEYS,
   ONBOARDING_CAPACITY_KEYS,
   GROWTH_KEYS,
@@ -171,6 +174,10 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "depreciationLife",
   "payablesDays",
   "onboardingLimit",
+  // Release 05.21
+  ...SELLER_KEYS,
+  "opportunitiesPerSeller",
+  "securedPipeline",
 ];
 
 /** Percentages capped at 100. */
@@ -497,6 +504,13 @@ function validateNumbers(a: InvestorV5Inputs): void {
   if (a.payablesDays > 365) throw new Error("Days payable outstanding must be 0 to 365 days");
   if (a.badDebtRate >= 100) throw new Error("Bad debt must be below 100% of billed revenue");
   if (a.onboardingLimit > 1000) throw new Error("The onboarding limit must be 0 (no limit) to 1,000 members a year");
+  // Release 05.21: commercial capacity.
+  for (const k of SELLER_KEYS) if (a[k] > 200) throw new Error("Sales headcount must be 0 (not entered) to 200 in a year");
+  if (a.opportunitiesPerSeller > 1000) throw new Error("Opportunities per seller must be 0 (not entered) to 1,000 a year");
+  if (a.securedPipeline > 100000) throw new Error("The secured pipeline must be 0 (none entered) to 100,000 opportunities");
+  if (a.memberCapacityStep > 100) throw new Error("The member capacity step must be 0 (not entered) to 100% demand growth");
+  if (a.memberCapacityStepCost > 100) throw new Error("Each member capacity tier must add 0 to 100% of comparable spend");
+  if ((a.memberCapacityStep > 0) !== (a.memberCapacityStepCost > 0)) throw new Error("The member capacity schedule needs both the step and the cost of each tier, or neither");
   if (a.advanceMonths < 1 || a.advanceMonths > 12) throw new Error("Advance months must be 1 to 12");
   if (a.seedMonth < 1 || a.seedMonth > HORIZON) throw new Error("The seed month must be 1 to 60");
   if (a.readinessLag > HORIZON || a.retirementLag > HORIZON) throw new Error("Readiness and retirement lags must be 0 to 60 months");
@@ -604,6 +618,22 @@ export function crossoverGrowth(fee: number, baseline: number, variableShareBase
   return g >= 0 && g <= 1 ? g * 100 : null;
 }
 
+/** Release 05.21: capacity tiers a member's conventional operation has added at demand growth g (decimal). */
+export const capacityTiers = (g: number, stepPercent: number) => (stepPercent > 0 ? Math.floor((g * 100 + 1e-9) / stepPercent) : 0);
+
+/**
+ * Release 05.21: the crossover with member capacity tiers. Today's cost B(1 + v g) + B c n(g) steps up at each tier,
+ * so the first growth in 0 to 100% at which it reaches the MLO fee F(1 + w g) is found by scanning in 0.1% steps.
+ */
+export function steppedCrossover(fee: number, baseline: number, variableShareBaseline: number, variableShareMlo: number, stepPercent: number, stepCostPercent: number): number | null {
+  for (let i = 0; i <= 1000; i++) {
+    const g = i / 1000;
+    const today = baseline * (1 + (variableShareBaseline / 100) * g) + baseline * (stepCostPercent / 100) * capacityTiers(g, stepPercent);
+    if (today >= fee * (1 + (variableShareMlo / 100) * g) - 1e-9) return g * 100;
+  }
+  return null;
+}
+
 /**
  * Task 024 (decision M14): the member's alternatives, analysis only. Over five
  * years, the status quo (today's comparable spend), an internal build (that
@@ -637,8 +667,12 @@ export function memberAlternatives(input: InvestorV5Inputs): MemberAlternativesV
     },
     years,
     totals: { statusQuo: sum((y) => y.statusQuo), internalBuild: sum((y) => y.internalBuild), mlo: sum((y) => y.mlo) },
-    crossoverGrowth: crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
+    crossoverGrowth:
+      a.memberCapacityStep > 0
+        ? steppedCrossover(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo, a.memberCapacityStep, a.memberCapacityStepCost)
+        : crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
     variableShares: { baseline: a.variableShareBaseline, mlo: a.variableShareMlo },
+    capacitySchedule: a.memberCapacityStep > 0 ? { stepPercent: a.memberCapacityStep, stepCostPercent: a.memberCapacityStepCost } : null,
     netCapabilityBenefit: rows.map((m) => {
       const avoidedSpend = m.capabilityDividend;
       const incrementalMloCost = m.fee - m.baseline;
@@ -2134,6 +2168,9 @@ export function calculate(input: InvestorV5Inputs) {
         qualified: a.qualified,
         conversion: (a.designRate / 100) * (a.signRate / 100),
         onboardingCapacity: ONBOARDING_CAPACITY_KEYS.map((k) => a[k]),
+        // Release 05.21: sales capacity by year (null when not entered) and the secured pipeline.
+        salesCapacity: a.opportunitiesPerSeller > 0 && SELLER_KEYS.some((k) => a[k] > 0) ? SELLER_KEYS.map((k) => a[k] * a.opportunitiesPerSeller) : undefined,
+        securedPipeline: a.securedPipeline,
       },
       metricsBasis!.standalone,
     ),
@@ -2274,9 +2311,16 @@ export function upgradeTo0519(inputs: unknown): unknown {
   return { ...V5_0519_DEFAULTS, ...inputs };
 }
 
+/** The declared schema upgrade from release 05.20 to 05.21: a record with none of the 05.21 keys gets each at 0 (not entered), which reproduces 05.20. */
+export function upgradeTo0521(inputs: unknown): unknown {
+  if (!inputs || typeof inputs !== "object") return inputs;
+  if (V5_0521_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0521_DEFAULTS, ...inputs };
+}
+
 /** Every declared upgrade in order, 05.02 to 05.19. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))))));
+  upgradeTo0521(upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:
