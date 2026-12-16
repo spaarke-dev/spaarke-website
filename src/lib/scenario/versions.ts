@@ -81,7 +81,10 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // revenue and a yearly onboarding limit; additive outputs for depreciation,
   // EBIT, tax, net income, capex, free cash flow after capex and tax, the FCF
   // margin and the Rule of 40. Every input at 0 reproduces 05.18.
-  "investor-v5": "05.19",
+  // 05.20 (owner, 2026-12-16): the sized funding requirement holds the minimum
+  // cash balance on top of the reserve: peak need x (1 + reserve) + minimum
+  // cash - opening cash. Every other output is unchanged.
+  "investor-v5": "05.20",
   "mlo-v3": "03.00",
 };
 

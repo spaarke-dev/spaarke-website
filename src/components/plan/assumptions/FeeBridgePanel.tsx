@@ -10,7 +10,7 @@ import { feeBridge } from "@/lib/scenario/commercial/fees";
  * plan's revenue comes from the providers month by month.
  */
 
-const k = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}K`;
+const k = (v: number) => `${v < 0 ? "-" : ""}$${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 0 })}K`;
 
 export function FeeBridgePanel({ inputs }: { inputs: PlanInputsV2 }) {
   let bridge;

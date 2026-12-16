@@ -202,7 +202,7 @@ for (const id of REPORTS) {
       for (const [k, h] of Object.entries(exhibitHeadlines(r))) if (["recurring", "payback", "operating", "capital", "value", "growth", "risks"].includes(k)) assert.ok(html.includes(esc(h)), h);
       assert.equal((html.match(/data-exhibit-about=""/g) ?? []).length, 7, "exhibit descriptions (07 is staff only)");
       assert.ok(!html.includes(">View data</a>"), "no view data links in the cards");
-      assert.ok(html.includes(">Open the Capital Requirements report</a>") && html.includes("report=capital-requirements"), "report link targets");
+      assert.ok(html.includes(">Open the Capital Efficiency &amp; Productivity report</a>") && html.includes("report=capital-requirements"), "report link targets");
       assert.match(html, /aria-label="Financial metrics and supporting reports"/);
     }
     for (const e of id === "summary" ? [] : report.exhibits) {
@@ -402,7 +402,7 @@ test("Data shows each table with its units, emphasis, negatives, notes and the e
   assert.ok(html.includes(">Unit<"));
   assert.ok(html.includes(">USD K<") && html.includes(">%<"), "units per row");
   assert.ok(html.includes(">Year 1<") && html.includes(">Year 2<") && html.includes(">Line<"), "columns");
-  assert.ok(html.includes("-$800.0K") && html.includes("-$250.0K"), "negatives keep their minus sign");
+  assert.ok(html.includes("-$800K") && html.includes("-$250K"), "negatives keep their minus sign");
   assert.ok(html.includes("12.5%") && html.includes(">N/A<"), "percent and a missing figure");
   assert.match(html, /data-emphasis="total"[^>]*font-semibold/);
   assert.match(html, /data-emphasis="subtotal"[^>]*font-semibold/);
@@ -506,8 +506,9 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
     "unmitigated stress test, not a forecast",
   ])
     assert.ok(html.includes(esc(t)), t);
-  // The sizing reserve and the minimum cash balance are named as different policies, and the minimum is tested.
-  assert.match(html, /data-reserve-policy=""[^>]*>The sizing reserve and the minimum cash balance are different policies/);
+  // Engine 05.20 (owner, 2026-12-16): the requirement holds the reserve and the minimum cash balance, both on the bridge.
+  assert.match(html, /data-reserve-policy=""[^>]*>The requirement holds both liquidity policies/);
+  assert.ok(html.includes(">Minimum cash<") && html.includes(">Funding requirement<"), "the bridge and the card name the minimum cash");
   assert.ok(html.includes(`minimum cash balance in every month through month 60`) || f.minimumBreaches > 0, "the minimum is tested month by month");
   // The 60-month balance chart and the reconciliation moved to Data; the lead chart is the initial funding period.
   assert.doesNotMatch(html, /Full modeled horizon|data-cash-reconciliation/);
@@ -637,4 +638,14 @@ test("mso-profitability 01: the chart runs past 18 months to show a later recove
   assert.ok(html.includes("Medium: month 24 recovery"), "milestone");
   assert.ok(html.includes('data-periods="30"'), "30 months");
   assert.ok(renderToStaticMarkup(<MsoProfitabilityAnalysis result={r} />).includes('data-periods="18"'), "the exhibit's 18 months otherwise");
+});
+
+test("financial-performance leads read the scenario: a Year 5 operating loss does not claim earnings (owner, 2026-12-16)", () => {
+  const base = render("financial-performance", syntheticV5);
+  assert.ok(base.includes("One profitable enterprise.") && base.includes("Generating earnings."), "base plan copy");
+  const stressed: InvestorV5Inputs = { ...syntheticV5, priceAdjustment: -40 };
+  assert.ok(calculate(stressed).network.annual[4].ebitda < 0, "the stress has a Year 5 loss");
+  const fp = render("financial-performance", stressed);
+  for (const k of ["One profitable enterprise.", "Generating earnings.", "creating the potential for substantial earnings growth"]) assert.ok(!fp.includes(k), k);
+  for (const k of ["Not yet one profitable enterprise.", "Earnings not yet reached in this scenario.", "below breakeven in this scenario"]) assert.ok(fp.includes(k), k);
 });

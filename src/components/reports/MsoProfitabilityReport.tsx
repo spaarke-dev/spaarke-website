@@ -135,7 +135,7 @@ function Bridge({
   label: string;
   steps: { name: string; k: number; kind: "start" | "less" | "end"; color: string; strong?: boolean }[];
   height?: number;
-  /** "auto": every label in $M once any step reaches $1M, else $0.1K. "mixed": each label $M at one decimal from $1M, whole $K below. */
+  /** "auto": every label in $M once any step reaches $1M, else whole $K. "mixed": each label $M at one decimal from $1M, whole $K below. */
   units?: "auto" | "mixed";
 }) {
   // Each bar's top and bottom in $K: start and end stand on zero; a deduction hangs from the running total.
@@ -145,10 +145,10 @@ function Bridge({
     const from = before ? (before.kind === "less" ? before.lo : before.k) : 0;
     bars.push(s.kind === "less" ? { ...s, hi: from, lo: from - s.k } : { ...s, hi: Math.max(0, s.k), lo: Math.min(0, s.k) });
   }
-  // Labels as shown: $0.1M once any step reaches $1M, else $0.1K; the largest deduction takes the rounding residual so the
+  // Labels as shown: $0.1M once any step reaches $1M, else whole $K; the largest deduction takes the rounding residual so the
   // shown steps add up to the shown result.
   const inMillions = Math.max(...steps.map((x) => Math.abs(x.k))) >= 999.5;
-  const shown = (k: number) => (units === "mixed" ? (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k)) : inMillions ? Math.round(k / 100) * 100 : Math.round(k * 10) / 10);
+  const shown = (k: number) => (units === "mixed" ? (Math.abs(k) >= 999.5 ? Math.round(k / 100) * 100 : Math.round(k)) : inMillions ? Math.round(k / 100) * 100 : Math.round(k));
   const fmt = (k: number) => (units === "mixed" ? moneyK(k) : inMillions ? `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M` : money(k));
   // Long step names wrap onto two lines so neighbors never overlap.
   const lines = (name: string): string[] => {
@@ -368,7 +368,7 @@ function Payback({ result }: { result: R }) {
           <CashRecoveryChart result={result} />
         </div>
         <Basis>
-          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm, the size with the largest share of launches. Cash recovery is the first month
+          One Firm-MSO of each size signed in month 1; the cards and the thicker line are the {size.toLowerCase()} firm. Cash recovery is the first month
           from which cumulative cash stays at or above zero{recovery === null ? "; this firm does not reach it within the plan" : ""}. It counts the firm&rsquo;s own cash only: acquisition spend and
           Spaarke central cost are excluded, so it is not a full payback on everything spent to win and launch a member.
         </Basis>
@@ -423,7 +423,7 @@ function UnitEconomics({ result }: { result: R }) {
       id="mso.unit-economics"
       number="02"
       title="The Economics of One Firm-MSO"
-      tagline="A profitable recurring operating relationship."
+      tagline={gross < 0 ? "A recurring operating relationship, not yet profitable in this scenario." : "A profitable recurring operating relationship."}
       lead="Spaarke is compensated for delivering integrated operating capabilities through a recurring contractual fee. By leveraging technology, AI and engineered workflows, each Firm-MSO is designed to generate recurring gross profit while providing members with enhanced capabilities and operating efficiency."
     >
       <Kpis four>

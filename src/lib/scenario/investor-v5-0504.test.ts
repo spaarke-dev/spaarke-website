@@ -50,9 +50,9 @@ const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.
 // changed only the corrected views (portfolio, scale, capacity, tornado) and the funnel and sensitivity fields the review added; the
 // helper drops the corrected views, so a digest differing from here on means another figure moved.
 const DIGESTS_0503 = {
-  syntheticV5: "4b2f8312cb446ac0ad017388073fa22949a03511ae96a2b009f0a256e91dacdb",
-  syntheticV5Catalogue: "f545cc01d061916bdbb0e4cc19c2bf0cc0d870daeddaabb1084704dff08abf19",
-  convertedFromV4Fixture: "a6d4f01cac3c39b34616dd7aa56ac90e8049a21f3dd24b61dda049ca2ab8d963",
+  syntheticV5: "b54bc247e5e12339760d2627298aabc5dd42ab0dc291110db5f6627b9f3c5f72",
+  syntheticV5Catalogue: "6c8bf6ed0a7c701e09e243923639244b8ca608c62b6caa30403f2db484e5a875",
+  convertedFromV4Fixture: "a666c9b4a16a9b33e5b10d2dbbccc0684f5227f0c55884d7117c7fcda0d8335a",
 };
 
 const strip0504 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).filter(([k]) => !(V5_0504_KEYS as readonly string[]).includes(k))) as InvestorV5Inputs;
@@ -70,7 +70,7 @@ const mix = (s: number, m: number, l: number, base: InvestorV5Inputs = PLAN): In
 // ---------------------------------------------------------------------------
 
 test("05.04 defaults equal 05.03: every 05.03 output is unchanged on the synthetic and catalog fixtures", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.19");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.20");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0504_KEYS) assert.equal(f[k], V5_0504_DEFAULTS[k], `${name}.${k} is at its default`);

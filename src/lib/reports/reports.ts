@@ -106,7 +106,7 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   {
     reportId: "capital-requirements",
     version: 3,
-    title: "Capital Requirements",
+    title: "Capital Efficiency & Productivity",
     question: "Will the proposed funding be sufficient?",
     description: "Monthly cash, the trough, any shortfall or reserve breach, when cash turns sustainably positive, and what moves the requirement most.",
     // Owner brief "06 Capital Efficiency & Productivity" (2026-12-16): four sections in order. The funding bridge

@@ -24,6 +24,11 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 // summary.headlines formats some cells as text, so its two hashes were reset after checking only the rounding changed.
 // Pitch exhibits (2026-12-16): summary.headlines reads the premium from member.value-capture version 3; the values are equal
 // with the levers off and only the row label changed, so its two hashes were reset again.
+// Engine 05.20 (owner, 2026-12-16): the sized requirement holds the minimum cash balance, so capital.funding-summary
+// reads differently by design; it is checked in investor-v5-0520.test.ts and no longer frozen here. summary.headlines' two hashes
+// were reset after checking only its 24-month raise moved, by exactly the minimum cash balance, and again after the
+// Capital report took its new name (owner, 2026-12-16), and again for the house money format ("$240K", "$1.1M"), text
+// cells only: its metrics and series are numbers and did not move.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const rendered = (e: Any, r: any) => digest({ rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
 
@@ -46,9 +51,8 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "finance.five-year-summary": "572c5af007d87acb48ac9cfcef4be10b69847b8a0a68c7fee52b5cb2becb0b80",
     "finance.revenue-to-cash": "a9de99dd3a61c8b8294a7d5b47778e0be3e1c768e60440723e851c9aab9c1da5",
     "capital.monthly-cash": "a0580fe1dbf3076dea047e0f95617ac1aba09759dfa71643e0a432f7faed453e",
-    "capital.funding-summary": "41d5efc2c2de3c8468f88c8bcf5b3068f53651611bb398111eb85cc76acfb5a7",
     "capital.tornado": "000917a176d7e3e08f4363949ff10ef6c4aa794f40976dc84a3d86cf356cdaf4",
-    "summary.headlines": "740ba0d09493069195cdddd0c0370e56c70ce6d62a8fb50cb8b434e3bc8f7d50",
+    "summary.headlines": "ae953b6b649a6f619437a0a44641c4a8ba3a73123bcfad32f8de89840c7a9a7f",
   },
   syntheticV5Catalogue: {
     "network.annual-revenue": "df760a2ada0b2090677ebfb23336d56ae1c55393feb13db6125c7fc7ca274210",
@@ -63,9 +67,8 @@ const BEFORE_0504: Record<string, Record<string, string>> = {
     "finance.five-year-summary": "cb22e3f4dc39634c4ad4d3434f96a941efd5f7c1aff7211494245ebed84be1cb",
     "finance.revenue-to-cash": "5891867129827e58b0917b0ce7a392cf5f037201eec79f2e6b46f4464eb3d22b",
     "capital.monthly-cash": "f06dce6538a3be7935ce8bec1e39851d2aef2da748dbaa232f15033e90c39a99",
-    "capital.funding-summary": "9adc0e06ce2a83c5021dc0b86d283fd8652cad14757acde53f01a3e2355a1e86",
     "capital.tornado": "e20779c421dc94ac73e9362f1d86c4c7e82b00a6ae5269ef7abd8d81684cc46a",
-    "summary.headlines": "99e1452c03830cc4442d00d605e95fb1cc57fcd778ebdd114d1377937fcc4f29",
+    "summary.headlines": "250ea3477572d87799270f1157c2e57569f190e1bf86103199a25f7efc6475d9",
   },
 };
 

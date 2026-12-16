@@ -21,7 +21,7 @@ const monthText = (m: number | null, none: string) => (m === null ? none : `Mont
 const fixed = (f: F) => f.mode === "fixedSeed";
 
 const raise: MetricDef<R> = { metricId: "raise", label: "Auto-sized 24-month raise", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise24, format: millions };
-const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month requirement with reserve", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
+const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month funding requirement, with reserve and minimum cash", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
 const seed: MetricDef<R> = { metricId: "seed", label: "Fixed seed in the scenario", unit: "usd", period: "point", read: (r) => (fixed(r.network.funding) ? r.network.funding.seedAmount : null), format: millions };
 const trough: MetricDef<R> = { metricId: "trough", label: "Lowest cash balance with the chosen funding", unit: "usd", period: "point", read: (r) => r.network.funding.troughCash, format: millions };
 const gap: MetricDef<R> = { metricId: "gapToZero", label: "Further funding needed to stay above zero", unit: "usd", period: "point", read: (r) => r.network.funding.gapToZero, format: millions };

@@ -53,16 +53,16 @@ const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).di
 // changed only the corrected views (portfolio, scale, capacity, tornado) and the funnel and sensitivity fields the review added; the
 // helper drops the corrected views, so a digest differing from here on means another figure moved.
 const DIGESTS_0502 = {
-  syntheticV5: "7abe63e76e7e0aac4f52c0a83bec35acdc5ea1fef9d86e74d67f20f86b44ecfa",
-  syntheticV5Catalogue: "7842b04642346224ddb50a8170c7aedb7793473d02616af86e44d18a744c27ef",
-  convertedFromV4Fixture: "342f66b469d2db3e0bc4f87d91cb46be513cd60b46bd199a6759493641d7952f",
+  syntheticV5: "69ff8144147703102b79e3bfa77aa0af0360779f792fc85b50693087311d993c",
+  syntheticV5Catalogue: "3f83fb249061b4b7ec34e4e87e87bcbfbbc97620a9d5f55ff5916c93f63a91c6",
+  convertedFromV4Fixture: "1573bc09225197812fb0ebcdbaf4c2c476b78315b1ea9a07607c36564c887df5",
 };
 
 const strip0503 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).filter(([k]) => !(V5_0503_KEYS as readonly string[]).includes(k)));
 
 test("05.03 defaults equal 05.02: every 05.02 output is unchanged", () => {
   // Release 05.04 since 2026-12-13; with every 05.03 and 05.04 input at its default the 05.02 outputs still hold.
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.19");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.20");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0503_KEYS) assert.equal(f[k], V5_0503_DEFAULTS[k], `${name}.${k} is at its default`);

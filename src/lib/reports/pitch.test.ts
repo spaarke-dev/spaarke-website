@@ -138,12 +138,17 @@ test("02: the payback lines are each size's cumulative cash from its signing mon
   }
 });
 
-test("primarySize: the largest share of launches, ties to medium, then small", () => {
+test("primarySize: always the Medium firm (owner, 2026-12-16); the largest share of launches only without Medium terms", () => {
   const withWeights = (w: Record<string, number>) => ({ ...plain, sizes: { ...plain.sizes, weights: w } }) as R;
-  assert.equal(primarySize(withWeights({ small: 50, medium: 30, large: 20 })), "small");
-  assert.equal(primarySize(withWeights({ small: 40, medium: 40, large: 20 })), "medium");
-  assert.equal(primarySize(withWeights({ small: 30, medium: 0, large: 30 })), "small");
-  assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "large");
+  assert.equal(primarySize(withWeights({ small: 50, medium: 30, large: 20 })), "medium");
+  assert.equal(primarySize(withWeights({ small: 0, medium: 0, large: 100 })), "medium");
+  const noMedium = (w: Record<string, number>) => {
+    const r = withWeights(w);
+    const rest = Object.fromEntries(Object.entries(r.metrics.bySize).filter(([k]) => k !== "medium"));
+    return { ...r, metrics: { ...r.metrics, bySize: rest } } as unknown as R;
+  };
+  assert.equal(primarySize(noMedium({ small: 50, medium: 0, large: 20 })), "small");
+  assert.equal(primarySize(noMedium({ small: 0, medium: 0, large: 100 })), "large");
 });
 
 test("03: margins are derived from the same year's engine figures", () => {
@@ -303,7 +308,7 @@ test("03 version 2: the gross margin change and the owner's wording, from the sc
     // The change is taken from the margins as shown, so the cards add up.
     assert.ok(Math.abs(gain - (r1(g5) - r1(g1))) < 1e-9);
     const c = scaleRevenueDeliveryV2.conclusion(r);
-    assert.match(c, /^Over five years, revenue grows from \$[\d.]+M to \$[\d.]+M, while gross margin /);
+    assert.match(c, /^Over five years, revenue grows from \$[\d.]+[MK] to \$[\d.]+[MK], while gross margin /);
     assert.match(c, /\. Combined with central operating leverage, this produces a Year 5 EBITDA margin of -?[\d.]+%\.$/);
     if (gain > 0) assert.ok(c.includes(`gross margin expands by ${gain.toFixed(1)} percentage points, reaching ${r1(g5).toFixed(1)}%`), c);
   }

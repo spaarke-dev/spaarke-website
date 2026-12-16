@@ -35,8 +35,12 @@ const money = (k: number): string => {
   return a >= 999.5 ? `${sign}$${(a / 1000).toFixed(1)}M` : `${sign}$${Math.round(a)}K`;
 };
 
-/** The size with the largest share of launches (ties: medium, then small, then large); medium when the result names none. */
+/**
+ * The one-firm basis: the Medium firm (owner, 2026-12-16), so every report and the summary read the same firm. Only when
+ * the result has no Medium terms does it fall back to the size with the largest share of launches.
+ */
 export function primarySize(r: R): PitchSize {
+  if (r.metrics?.bySize?.medium) return "medium";
   const w = r.sizes?.weights as Partial<Record<PitchSize, number>> | undefined;
   const order: PitchSize[] = ["medium", "small", "large"];
   if (!w) return "medium";
@@ -251,7 +255,7 @@ export const msoMemberPayback: ExhibitDef<R> = {
     parameters: ["baseFee", "comparableBaseline", "operatingSavings", "capabilityPremium", "transformationReduction", "transformationMonths", "collectionLag", "onboardSmall", "onboardMedium", "onboardLarge", "launchShareSmall", "launchShareMedium", "launchShareLarge"],
   },
   methodology:
-    "One Firm-MSO of each size, signed in month 1, followed month by month: cash collected less delivery cost, launch cost and working capital, accumulated. Total member investment is the launch cost, working capital and the early losses before contribution turns positive for good. Cash recovery is the first month after signing from which the cumulative cash stays at or above zero. The figures show the size with the largest share of launches.",
+    "One Firm-MSO of each size, signed in month 1, followed month by month: cash collected less delivery cost, launch cost and working capital, accumulated. Total member investment is the launch cost, working capital and the early losses before contribution turns positive for good. Cash recovery is the first month after signing from which the cumulative cash stays at or above zero. The figures show the Medium firm.",
   qualifications: [ILLUSTRATIVE, "Before central cost."],
   variants: VARIANTS,
   audiences: AUDIENCES,

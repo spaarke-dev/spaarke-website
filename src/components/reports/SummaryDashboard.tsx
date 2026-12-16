@@ -838,7 +838,7 @@ export function DownsidePanel({ result, level }: { result: R; level: number }) {
     <div className={`${panel} px-4 py-4`} data-sensitivity-panel="downside">
       <H className="text-fg m-0 text-[15px] font-semibold">Capital resilience under combined downside</H>
       <p className="text-fg-mid m-0 mt-1 text-[12px]">
-        Capital required through month 60 by scenario{reserve ? `, including the ${reserve}% reserve` : ""}
+        Capital required through month 60 by scenario{reserve ? `, including the ${reserve}% reserve` : ""}{(result.network.funding.minimumLiquidity ?? 0) > 0 ? " and the minimum cash balance" : ""}
       </p>
       <ul className="m-0 mt-3 grid list-none gap-3 p-0" data-downside="">
         {(

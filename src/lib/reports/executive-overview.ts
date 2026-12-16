@@ -11,6 +11,7 @@
  * A shortfall is never softened because it is small. Engine amounts are $K.
  */
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { money } from "@/components/scenario/format";
 import type { Audience, ExhibitDef } from "./types";
 import type { FundingStatus } from "./funding-assessment";
 import {
@@ -46,10 +47,7 @@ export type ExecutiveOverview = {
 
 /** Money from $K, at most one decimal (owner, 2026-12-16: more suggests precision a forecast does not have): $7.3M, $288K. */
 export function moneyK(k: number): string {
-  const n = k * 1000;
-  const a = Math.abs(n);
-  const s = a >= 999_500 ? `$${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `$${(a / 1e3).toFixed(0)}K` : `$${a.toFixed(0)}`;
-  return n < 0 && s !== "$0" ? `-${s}` : s;
+  return money(k);
 }
 
 /** A rounded amount for the funding gaps: $50K, $1.2M. No "~" (owner, 2026-12-16): the rounding is plain from the figure. */
