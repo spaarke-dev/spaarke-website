@@ -151,7 +151,8 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
         assert.ok(!b.includes(">View data<") && !b.includes(">Assumptions<"), `${id}: no view data or assumptions links`);
         const links = id === "summary.investment" && audience !== "staff" ? [] : SUMMARY_SOURCES[id];
         for (const l of links) {
-          assert.ok(b.includes(esc(hrefFor(l.target))), `${id}: ${l.label}`);
+          // Each opens its report at the top (Ralph, 2026-12-16), not the exhibit.
+          assert.ok(b.includes(esc(hrefFor({ report: l.target.report, tab: "analysis" }))), `${id}: ${l.label}`);
           assert.ok(b.includes(`>Open the ${esc(l.label)} report</a>`), `${id}: ${l.label} label`);
         }
         if (links.length === 0) assert.doesNotMatch(b.slice(b.indexOf("data-exhibit-about")), /<a /, `${id}: no link for investors`);

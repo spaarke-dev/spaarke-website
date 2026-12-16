@@ -99,8 +99,8 @@ export default async function InvestorOverview({ searchParams }: { searchParams:
         )}
         {shown.lab && (
           <StartCard
-            // Overview opens the lab in the guided walkthrough (FR-44) when the Builder is shown; the nav's Scenario Lab opens it directly.
-            href={shown.builder === false ? INVESTOR_ROUTES.lab : `${INVESTOR_ROUTES.lab}?guide=1`}
+            // Overview opens the lab itself, as the nav does (Ralph, 2026-12-16); the Builder starts from the lab.
+            href={INVESTOR_ROUTES.lab}
             icon="model"
             title="Test the business model"
             text="Explore the economics yourself. Change assumptions, test our financial model and see what drives returns."

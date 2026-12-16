@@ -61,7 +61,8 @@ export const reportPageName = (reportId: string): string => `print-report-${repo
  * running header and footer are Print Analysis's own (print-analysis.css).
  */
 export function reportPageCss(reportId: string): string {
-  return `@page ${reportPageName(reportId)}{size:letter portrait;margin:0}`;
+  // The page number upper right, as print-analysis.css sets it for the analysis's own pages (Ralph, 2026-12-16).
+  return `@page ${reportPageName(reportId)}{size:letter portrait;margin:0.3in 0 0 0;@top-right{content:"Page " counter(page) " of " counter(pages);padding-right:0.75in;vertical-align:bottom;font-family:Inter,Arial,sans-serif;font-size:7.5pt;color:#5b6270}}`;
 }
 
 /**

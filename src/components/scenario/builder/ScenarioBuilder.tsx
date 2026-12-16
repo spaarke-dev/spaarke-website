@@ -277,12 +277,18 @@ export function ScenarioBuilder({
   const finish = () => {
     if (storageKey) clearSaved(builderStore(), storageKey);
   };
-  const handOver = (print = false) => {
+  const handOver = () => {
     if (blocked) return;
     const out = generate(state.draft);
     finish();
     onUse(out.inputs as unknown as InvestorV5Inputs, out.selection);
-    if (print) onPrint?.(out.inputs as unknown as InvestorV5Inputs, out.selection);
+  };
+  // Print opens the stored analysis in a new tab and leaves the Builder where it is, so closing the print
+  // returns to this step (Ralph, 2026-12-16). The lab's scenario is not changed by printing.
+  const printDraft = () => {
+    if (blocked) return;
+    const out = generate(state.draft);
+    onPrint?.(out.inputs as unknown as InvestorV5Inputs, out.selection);
   };
   const set1 = (key: string, n: number) => dispatch({ type: "edit", patch: { [key]: n } });
   const leverError = (keys: readonly string[]) => (keys.some((k) => errorKeys.includes(k as never)) ? errorText : null);
@@ -304,6 +310,13 @@ export function ScenarioBuilder({
   }, [wrongGroups]);
   const errorHere = levers.some((l) => leverError(l.keys) !== null) || mixProblem !== null;
   const choices = axes ? wizardAxes(axes.choices, showInvestment) : [];
+  // The starting scenario's name: a saved scenario, a case, or the lab's own scenario.
+  const startingScenario = (() => {
+    if (savedBase) return named.find((n) => n.id === savedBase.id)?.name ?? scenarioLabel;
+    const chosen = state.draft.selection.scenario;
+    if (chosen) return optionsOf(set, "scenario").find((o) => o.id === chosen)?.label ?? scenarioLabel;
+    return choices.some((c) => c.axis === "scenario") ? "Your lab scenario" : scenarioLabel;
+  })();
 
   return (
     <div data-builder-root="">
@@ -316,6 +329,14 @@ export function ScenarioBuilder({
         items={JOURNEY.map((s) => ({ id: String(s.number), title: s.title, description: s.question }))}
         active={String(state.stage)}
         onSelect={(id) => navigate({ type: "go", stage: Number(id) })}
+        // The scenario the walkthrough started from, from step 2 on (Ralph, 2026-12-16).
+        actions={
+          state.stage >= 2 ? (
+            <span className="text-[15px] font-bold text-[#2f4bc0]" data-builder-scenario="">
+              {startingScenario}
+            </span>
+          ) : undefined
+        }
         aside={
           <span className="text-fg-mid text-[15px]" data-builder-step="">
             Step {state.stage} of {JOURNEY.length}: <span className="text-fg font-medium">{stage.title}</span>
@@ -331,7 +352,7 @@ export function ScenarioBuilder({
         </h2>
         {isReview && (
           <ReportTools
-            onPrint={onPrint ? () => handOver(true) : undefined}
+            onPrint={onPrint ? printDraft : undefined}
             onShare={onShare ? () => onShare(generate(state.draft).inputs as unknown as InvestorV5Inputs) : undefined}
             canSave={Boolean(onSave)}
             onSaveRequest={() => setSaveOpen(true)}
@@ -354,7 +375,7 @@ export function ScenarioBuilder({
             audience={audience}
             onRevise={(n) => navigate({ type: "go", stage: n })}
             onViewAnalysis={() => handOver()}
-            onGenerate={onPrint ? () => handOver(true) : undefined}
+            onGenerate={onPrint ? printDraft : undefined}
             onSave={onSave ? (name) => onSave(generate(state.draft).inputs as unknown as InvestorV5Inputs, name) : undefined}
             generating={generating}
             saveOpen={saveOpen}

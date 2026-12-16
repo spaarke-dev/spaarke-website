@@ -156,7 +156,7 @@ const pct = (x: number) => `${Math.round(x)}%`;
  * apply. Switching carries the current launches across (launch-mode.ts).
  * Under bottom up it states the mix the signings make, which the engine uses.
  */
-function LaunchSwitch({ inputs, onChange }: { inputs: InvestorV5Inputs; onChange?: (next: InvestorV5Inputs) => void }) {
+function LaunchSwitch({ inputs, onChange, onReset, resetDisabled }: { inputs: InvestorV5Inputs; onChange?: (next: InvestorV5Inputs) => void; onReset?: () => void; resetDisabled?: boolean }) {
   const mode = launchMode(inputs);
   const mix = signedMix(inputs);
   const firms = signingsBySize(inputs);
@@ -167,6 +167,7 @@ function LaunchSwitch({ inputs, onChange }: { inputs: InvestorV5Inputs; onChange
           <h4 className="text-fg text-[15px] font-semibold">How the launches are set</h4>
           <p className="text-fg-mid mt-1 text-[13px] leading-relaxed">{MODES.find((m) => m.mode === mode)!.hint}</p>
         </div>
+        <div className="flex items-center gap-2">
         <div role="group" aria-label="How the launches are set" className="border-line inline-flex rounded-full border p-1">
           {MODES.map((m) => (
             <button
@@ -181,6 +182,23 @@ function LaunchSwitch({ inputs, onChange }: { inputs: InvestorV5Inputs; onChange
               {m.label}
             </button>
           ))}
+        </div>
+        {/* Reset to the right of the switch (Ralph, 2026-12-16): this report's parameters back to the preset. */}
+        {onReset !== undefined && (
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={resetDisabled}
+            data-reset-report=""
+            title="Reset this report's parameters to the preset"
+            aria-label="Reset this report's parameters to the preset"
+            className="text-fg-mid hover:text-fg border-line inline-flex h-9 w-9 items-center justify-center rounded-full border bg-white focus-visible:ring-2 focus-visible:ring-[#2f4bc0] focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 10a6 6 0 1 0 1.8-4.3M4 3.5v3.2h3.2" />
+            </svg>
+          </button>
+        )}
         </div>
       </div>
       {mode === "bottom-up" && (
@@ -217,6 +235,8 @@ function AssumptionsPanel({
   const groups = reportParameters(report.reportId, inputs);
   // The switch shows where the report depends on how the launches are set.
   const launchSwitch = reportParameters(report.reportId).some((g) => g.entries.some((e) => LAUNCH_SWITCH_KEYS.has(e.id)));
+  // Every parameter the report can show, under either launch mode, plus the switch's own keys.
+  const resetKeys = [...new Set([...reportParameters(report.reportId).flatMap((g) => g.entries.map((e) => e.id)), ...LAUNCH_SWITCH_KEYS])] as (keyof InvestorV5Inputs)[];
   const changed = baseline ? groups.flatMap((g) => g.entries).filter((e) => differs(inputs[e.id], baseline[e.id])).length : 0;
   return (
     <div className="grid gap-6">
@@ -227,7 +247,14 @@ function AssumptionsPanel({
           {baseline ? ` ${changed === 0 ? "None is changed." : changed === 1 ? "One is changed." : `${changed} are changed.`}` : ""} An edit here changes
           the one scenario, so every report and the summary move with it.
         </p>
-        {launchSwitch && <LaunchSwitch inputs={inputs} onChange={onChange} />}
+        {launchSwitch && (
+          <LaunchSwitch
+            inputs={inputs}
+            onChange={onChange}
+            onReset={onChange && baseline ? () => onChange({ ...inputs, ...Object.fromEntries(resetKeys.map((k) => [k, baseline[k]])) } as InvestorV5Inputs) : undefined}
+            resetDisabled={!baseline || resetKeys.every((k) => JSON.stringify(inputs[k]) === JSON.stringify(baseline[k]))}
+          />
+        )}
         {groups.map((g) => (
           <section key={g.title} className="border-line rounded-2xl border bg-white p-4 md:p-5">
             <h4 className="text-fg text-[15px] font-semibold">{g.title}</h4>

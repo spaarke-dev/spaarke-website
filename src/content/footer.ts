@@ -12,7 +12,7 @@ export type FooterPartnersPanel = {
   partners: { name: string; logo: { src: string; alt: string } }[];
 };
 
-export type SocialPlatform = "linkedin" | "x" | "medium" | "bluesky";
+export type SocialPlatform = "linkedin" | "x" | "medium" | "bluesky" | "substack";
 
 export type SocialLink = {
   label: string;

@@ -326,8 +326,8 @@ test("a report chapter: title block, its own named page with no page margin, and
     if (expected) assert.ok(html.includes(esc(expected)), `${id}: conclusion printed`);
     assert.ok(html.includes("Not stored (preview)"), `${id}: an unstored print says so`);
     assert.ok(html.includes(`page:${reportPageName(id)}`), `${id}: on its named page`);
-    // No page margin, so the browser prints no header or footer of its own; the chapter's padding is the margin.
-    assert.equal(reportPageCss(id), `@page ${reportPageName(id)}{size:letter portrait;margin:0}`);
+    // A thin top margin holding the page number; a margin box with content keeps the browser's own header and footer off.
+    assert.match(reportPageCss(id), new RegExp(`^@page ${reportPageName(id)}\\{size:letter portrait;margin:0\\.3in 0 0 0;@top-right\\{content:"Page " counter\\(page\\) " of " counter\\(pages\\);`));
     // Numbered sections with their taglines and leads, as on screen; no links, buttons or expanders.
     assert.ok((html.match(/data-section-lead=""/g) ?? []).length >= 4, `${id}: sections`);
     for (const tag of ["<button", "<a ", "<details", "<summary", "<input", "<select"]) assert.ok(!html.includes(tag), `${id}: ${tag}`);
