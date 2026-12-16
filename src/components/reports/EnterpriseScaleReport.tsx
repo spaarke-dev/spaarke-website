@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import { millions, num, pct } from "@/components/scenario/format";
-import { revenueRecurringV2 as recurring, scaleRevenueDeliveryV2 as revenueDelivery } from "@/lib/reports/exhibits/pitch";
+import { revenueRecurringV2 as recurring } from "@/lib/reports/exhibits/pitch";
 import { networkAnnualRevenue as network } from "@/lib/reports/exhibits/network-annual-revenue";
 import { financeContributionBridge as bridge, scaleSeasonedMargin as seasoned } from "@/lib/reports/exhibits/story";
 import { scaleLaunchFeasibility as feasibility } from "@/lib/reports/exhibits/scale-launch-feasibility";
@@ -517,9 +517,6 @@ function Moved({ result }: { result: R }) {
         Analysis held in other reports
       </h3>
       <ul className="text-fg m-0 mt-2 grid list-disc gap-1 pl-5 text-[15px] leading-relaxed">
-        <li id={`exhibit-${revenueDelivery.exhibitId}`} className="scroll-mt-32" data-exhibit={revenueDelivery.exhibitId}>
-          Revenue against delivery cost (scaling through technology, not headcount) is in Financial Performance and Summary 03.
-        </li>
         <li id={`exhibit-${topDown.exhibitId}`} className="scroll-mt-32" data-exhibit={topDown.exhibitId}>
           The top-down check against a Year 5 revenue target belongs to Business Planning. {set ? topDown.conclusion(result) : "No revenue target is set in this scenario."}
         </li>

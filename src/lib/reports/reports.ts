@@ -46,10 +46,13 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "mso-profitability",
-    version: 5,
+    version: 6,
     title: "Firm-MSO Profitability",
     question: "Can Spaarke deliver profitably?",
-    description: "The unit economics of one Firm-MSO before central costs, and how productivity becomes realized cost reduction.",
+    description:
+      "One Firm-MSO at full scope, before Spaarke central cost: the member investment and its recovery, the contracted fee against delivery cost, the margin path as delivery matures, and how productivity becomes realized cost reduction.",
+    // Owner decision (2026-12-16): the headline is the full-scope run-rate margin (report-headlines.ts), the same basis as
+    // sections 02 and 03. mso.contract-year (version 2) is the recognized-fee margin, a different metric, on the Data tab only.
     // Owner brief "03 Firm-MSO Profitability" (2026-12-16): four sections in order. Investment and payback, one Firm-MSO's
     // economics, margin transformation (the contract-year view merged in as a separately labeled basis), then productivity.
     exhibits: ["mso.member-payback", "mso.unit-economics", "mso.maturity", "mso.contract-year", "mso.released-hours"],
@@ -61,14 +64,14 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "enterprise-scale",
-    version: 5,
+    version: 6,
     title: "Enterprise Scale",
     question: "Can the network scale?",
-    description: "Launches, revenue growth, the acquisition funnel, the two layers of operating leverage and a top-down check against the revenue target.",
+    description: "Recurring revenue, the member network, operating leverage, portfolio maturity and commercial execution, with the top-down check against a revenue target.",
     // Owner brief "04 Enterprise Scale" (2026-12-16): five sections in order, recurring revenue, the member network,
-    // operating leverage, portfolio maturity and commercial execution. Revenue against delivery cost moves to Financial
-    // Performance and the top-down target to Business Planning; both stay listed (anchors, Data and Assumptions) until moved.
-    exhibits: ["revenue.recurring", "network.annual-revenue", "scale.operating-leverage", "scale.seasoned-margin", "scale.launch-feasibility", "scale.revenue-delivery", "scale.top-down"],
+    // operating leverage, portfolio maturity and commercial execution. Revenue against delivery cost moved to Financial
+    // Performance (owner decision 2026-12-16); the top-down target stays listed until Business Planning carries it.
+    exhibits: ["revenue.recurring", "network.annual-revenue", "scale.operating-leverage", "scale.seasoned-margin", "scale.launch-feasibility", "scale.top-down"],
     evidence: ["network", "scale", "capacity", "portfolio", "acquisition"],
     methodology:
       "Revenue sums the fees each Firm-MSO earns by month, each on the terms of its size in the firm mix. Launches come from one driver: the launch plan, the acquisition funnel or the Year 5 revenue target. Central cost follows one source at a time: the budget or the capacity rule.",
@@ -77,16 +80,18 @@ export const INVESTOR_REPORTS: ReportDef[] = [
   },
   {
     reportId: "financial-performance",
-    version: 3,
+    version: 4,
     title: "Financial Performance",
     question: "How does scale translate into earnings?",
-    description: "How member contribution becomes consolidated earnings and cash: growth and profitability, the bridge to operating EBITDA, margins, and revenue to cash.",
+    description: "How member contribution becomes consolidated earnings and cash: growth and profitability, the bridge to operating EBITDA, revenue against delivery cost and margins, and revenue to cash.",
     // Owner brief "05 Financial Performance" (2026-12-16): growth and profitability leads (its conclusion heads the report), then
     // the Year 5 bridge to EBITDA, margin expansion and cash conversion. The margins section reads the summary's operating
     // leverage metrics; the annual P&L, the cash conversion schedule and the monthly schedule stay on the Data tab.
-    exhibits: ["finance.five-year-summary", "finance.contribution-bridge", "finance.revenue-to-cash"],
+    // Revenue against delivery cost (scale.revenue-delivery) moved here from Enterprise Scale (owner decision 2026-12-16): section 03.
+    exhibits: ["finance.five-year-summary", "finance.contribution-bridge", "scale.revenue-delivery", "finance.revenue-to-cash"],
     evidence: ["budget"],
-    methodology: "Operating EBITDA is before capex and tax. Capex, tax and payables are not modeled in the lab; the approved Business Plan carries the full statements.",
+    methodology:
+      "Operating EBITDA is before capex and tax. Capital expenditure with straight-line depreciation, income tax with losses carried forward, days payable and bad debt are scenario inputs; each shows only when the scenario enters it, and free cash flow is operating cash flow less capex and income tax paid. Rule of 40 is revenue growth plus margin, on EBITDA and on free cash flow.",
     disclosures: ["Operating EBITDA, before capex and tax; not audited statements."],
     audiences: INVESTOR,
   },

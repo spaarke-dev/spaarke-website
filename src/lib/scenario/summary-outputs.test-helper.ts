@@ -1,3 +1,8 @@
+/** Engine 05.19: the monthly network fields it added. */
+export const ENGINE_0519_ROW_FIELDS: readonly string[] = ["badDebt", "depreciation", "ebit", "tax", "netIncome", "capex", "taxPaid", "costsPaid", "payables"];
+/** Engine 05.19: the annual network fields it added. */
+export const ENGINE_0519_ANNUAL_FIELDS: readonly string[] = [...ENGINE_0519_ROW_FIELDS, "lossCarryforward", "ebitdaMargin", "fcfMargin", "revenueGrowth", "ruleOf40", "ruleOf40Fcf"];
+
 /** The executive summary's additive outputs (2026-12-13), removed so the earlier releases' digests still prove their figures unchanged. */
 export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T): T {
   const o = { ...out } as Record<string, unknown>;
@@ -11,7 +16,8 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
   delete o.capacity;
   delete o.tornado;
   if (Array.isArray(o.sensitivities))
-    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, ...x }) => (void _n, void _d, x));
+    // 2026-12-16: troughMonth and autoRaise60 are additive too.
+    o.sensitivities = o.sensitivities.map(({ fundingNeed60: _n, needDelta: _d, troughMonth: _t, autoRaise60: _r, ...x }) => (void _n, void _d, void _t, void _r, x));
   const acq = o.acquisition as
     { launchFeasibility: { years: Record<string, unknown>[] } } | undefined;
   if (acq) {
@@ -19,12 +25,21 @@ export function withoutSummaryOutputs<T extends Record<string, unknown>>(out: T)
     o.acquisition = { ...acq, launchFeasibility: { ...acq.launchFeasibility, years } };
   }
   const net = o.network as
-    | { annual: Record<string, unknown>[]; funding: Record<string, unknown> }
+    | { rows: Record<string, unknown>[]; annual: Record<string, unknown>[]; funding: Record<string, unknown>; financials?: unknown }
     | undefined;
   if (net) {
     const funding = { ...net.funding };
     for (const k of ["capitalSelected", "openingCash", "minimumLiquidity", "reservePercent", "fundingToSustainability"]) delete funding[k];
-    o.network = { ...net, funding, annual: net.annual.map(({ fullScope: _f, exits: _e, ...y }) => (void _f, void _e, y)) };
+    // Engine 05.19: the capex, tax, payables and bad debt fields are additive (0 at the defaults, which reproduce 05.18).
+    const without = (x: Record<string, unknown>, keys: readonly string[]) => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k)));
+    const { financials: _fin, ...rest } = net;
+    void _fin;
+    o.network = {
+      ...rest,
+      rows: net.rows.map((r) => without(r, ENGINE_0519_ROW_FIELDS)),
+      funding,
+      annual: net.annual.map(({ fullScope: _f, exits: _e, ...y }) => (void _f, void _e, without(y, ENGINE_0519_ANNUAL_FIELDS))),
+    };
   }
   return o as T;
 }

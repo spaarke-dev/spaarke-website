@@ -62,7 +62,7 @@ const strip0503 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).
 
 test("05.03 defaults equal 05.02: every 05.02 output is unchanged", () => {
   // Release 05.04 since 2026-12-13; with every 05.03 and 05.04 input at its default the 05.02 outputs still hold.
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.18");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.19");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0503_KEYS) assert.equal(f[k], V5_0503_DEFAULTS[k], `${name}.${k} is at its default`);
@@ -260,9 +260,9 @@ test("tornado: the cases ranked by the absolute change in the 60-month funding n
 
 test("tornado: ties keep the case order", () => {
   const rows = [
-    { label: "x", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: 5 },
-    { label: "y", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -9 },
-    { label: "z", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -5 },
+    { label: "x", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: 5, troughMonth: 1, autoRaise60: 0 },
+    { label: "y", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -9, troughMonth: 1, autoRaise60: 0 },
+    { label: "z", troughCash: 0, firstBreachMonth: null, gapToZero: 0, autoRaise24: 0, autoRaiseDelta: 0, firstSustainedPositiveMonth: null, fundingNeed60: 0, needDelta: -5, troughMonth: 1, autoRaise60: 0 },
   ];
   assert.deepEqual(tornado(syntheticV5, rows).ranked.map((r) => r.label), ["y", "x", "z"]);
 });

@@ -140,6 +140,33 @@ export const msoContractYear: ExhibitDef<R> = {
   status: "approved",
 };
 
+/**
+ * Version 2 (owner decision 2026-12-16): the Firm-MSO Profitability headline is the full-scope run-rate margin
+ * (mso.unit-economics, mso.maturity). This view is a different metric, the margin on recognized fees of every
+ * Firm-MSO in the plan by contract year, so its labels say so and never read as the same gross margin.
+ */
+export const msoContractYearV2: ExhibitDef<R> = {
+  ...msoContractYear,
+  version: 2,
+  title: "Recognized-fee margin by contract year",
+  question: "How does the margin on recognized fees develop from a Firm-MSO's first contract year to its fifth?",
+  metrics: [
+    { ...cyMargin1, label: "Recognized-fee margin, contract year 1 (every Firm-MSO in the plan)" },
+    { ...cyMarginLast, label: "Recognized-fee margin, latest contract year reached (every Firm-MSO in the plan)" },
+    cyLast,
+    { ...cyMarginChange, label: "Recognized-fee margin change, contract year 1 to the latest contract year (derived)" },
+  ],
+  table: {
+    columns: msoContractYear.table.columns,
+    rows: (r) =>
+      msoContractYear.table.rows(r).map((row) => ({
+        ...row,
+        label: row.label.replace(/gross margin$/, "recognized-fee margin"),
+      })),
+  },
+  methodology: `${msoContractYear.methodology} Fees are counted as recognized while scope activates, so this margin differs from the full-scope run-rate gross margin in the Firm-MSO Profitability headline; the two are different metrics and are never combined.`,
+};
+
 // ------------------------------------------ seasoned against blended margin
 
 const rowsByCy = (r: R) => r.metrics.marginByContractYear.rows;

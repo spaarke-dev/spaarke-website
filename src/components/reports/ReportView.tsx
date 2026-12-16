@@ -9,6 +9,7 @@ import { launchMode, signedMix, signingsBySize, toBottomUp, toTopDown, type Laun
 import { exhibitById } from "@/lib/reports/registry";
 import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
 import { dataTablesFor } from "@/lib/reports/data-tables";
+import { hasReportHeadline, reportHeadline } from "@/lib/reports/report-headlines";
 import { FieldControl } from "@/components/scenario/parts";
 import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
@@ -413,7 +414,13 @@ export function ReportView({
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const tables = dataTables ?? (dataTablesFor(report.reportId, audience) as DataTableDef<R>[]);
   const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
-  const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
+  const headline = !run.result
+    ? null
+    : hasReportHeadline(report.reportId)
+      ? reportHeadline(report.reportId, run.result)
+      : exhibits[0]
+        ? exhibits[0].conclusion(run.result)
+        : null;
   const isSummary = report.reportId === "summary";
   // Without a host to own it, the tabs keep the view themselves.
   const [ownTab, setOwnTab] = useState<ReportTab>(tabProp);

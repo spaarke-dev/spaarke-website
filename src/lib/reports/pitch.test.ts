@@ -82,7 +82,7 @@ test("registered (06 at version 2), approved, listed in their reports, with real
     for (const p of e.dependsOn.parameters) assert.ok(catalogEntry(p), `${e.exhibitId}: parameter ${p}`);
   }
   assert.ok(reportById("enterprise-scale")?.exhibits.includes("revenue.recurring"));
-  assert.ok(reportById("enterprise-scale")?.exhibits.includes("scale.revenue-delivery"));
+  assert.ok(reportById("financial-performance")?.exhibits.includes("scale.revenue-delivery"));
   assert.equal(reportById("mso-profitability")?.exhibits[0], "mso.member-payback");
   assert.equal(reportById("member-value")?.exhibits[0], "member.value-waterfall");
   assert.ok(reportById("member-value")?.exhibits.includes("member.scale-economics"));

@@ -2,8 +2,8 @@ import type { MouseEvent, ReactNode } from "react";
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { ReportTarget } from "@/lib/reports/types";
 import { millions, pct } from "@/components/scenario/format";
-import { financeFiveYearSummary as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
-import { financeRevenueToCash as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
+import { financeFiveYearSummaryV2 as fiveYear } from "@/lib/reports/exhibits/finance-five-year-summary";
+import { financeRevenueToCashV2 as toCash } from "@/lib/reports/exhibits/finance-revenue-to-cash";
 import { financeContributionBridge as bridge } from "@/lib/reports/exhibits/story";
 import { scaleRevenueDeliveryV2 as leverage } from "@/lib/reports/exhibits/pitch";
 import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
@@ -16,7 +16,8 @@ import type { ChartSeries } from "./SvgChart";
  * 2026-12-16): four sections, from growth and earnings to the EBITDA bridge, margins and cash conversion.
  * Read-only: no controls. Every figure is an engine output of the selected scenario or a metric of a
  * canonical exhibit (the same reads as the executive summary); the page only sums, subtracts and selects.
- * Capex, tax and payables are not modeled, so no free cash flow or statutory profit is shown. The annual
+ * Capex, depreciation, income tax, payables and bad debt (engine 05.19) show only when the scenario enters them;
+ * otherwise no free cash flow or statutory profit is claimed. The annual
  * P&L, the cash conversion schedule and the monthly schedule stay on the Data tab.
  */
 
@@ -34,6 +35,10 @@ const tenths = (k: number) => Math.round(k / 100);
 const tenthsText = (t: number) => `${t < 0 ? "-" : ""}$${(Math.abs(t) / 10).toFixed(1)}M`;
 const toneOf = (v: number | null): Tone => (v === null ? "plain" : v < 0 ? "negative" : "plain");
 const rows = (label: string, values: (number | null)[], color = "#000"): ChartSeries => ({ label, values, color, kind: "bar" });
+/** Engine 05.19: which of the below-EBITDA and cash inputs the scenario enters. */
+const fcfOn = (r: R) => r.network.financials.entered.capex || r.network.financials.entered.tax;
+const notEntered = (r: R) => !fcfOn(r);
+const enteredList = (r: R) => [r.network.financials.entered.capex ? "depreciation and capex" : "", r.network.financials.entered.tax ? "income tax" : ""].filter(Boolean).join(" and ");
 
 function Section({ id, exhibit, number, title, tagline, lead, children }: { id: string; exhibit?: boolean; number: string; title: string; tagline: string; lead: string; children: ReactNode }) {
   return (
@@ -214,8 +219,10 @@ function Growth({ result, link }: { result: R; link?: Link }) {
           />
         </div>
         <Basis>
-          Consolidated recognized revenue: the fees earned from member firms in each year, not contracted value or ARR. Firm-MSO contribution is that revenue less direct delivery cost. Operating EBITDA is before capex and tax, which are not
-          modeled. Annual EBITDA is not monthly cash sustainability: operating cash flow{" "}
+          Consolidated recognized revenue: the fees earned from member firms in each year, not contracted value or ARR. Firm-MSO contribution is that revenue less direct delivery cost. {notEntered(result)
+            ? "Operating EBITDA is before capex and tax, which this scenario does not enter."
+            : `Operating EBITDA is before ${enteredList(result)}, which appear in the cash conversion section.`}{" "}
+          Annual EBITDA is not monthly cash sustainability: operating cash flow{" "}
           {cash.startsWith("Month") ? `turns positive and stays positive from ${cash}` : "does not turn sustainably positive within 60 months"}
           {link ? (
             <>
@@ -469,6 +476,88 @@ function MarginChart({ result }: { result: R }) {
   );
 }
 
+/**
+ * Revenue against delivery cost by year (moved from Enterprise Scale, owner decision 2026-12-16): recognized revenue and
+ * delivery cost of every Firm-MSO, the space between them shaded as gross profit. Geometry only.
+ */
+function RevenueDeliveryChart({ result }: { result: R }) {
+  const a = result.network.annual;
+  const revenue = a.map((y) => y.revenue);
+  const delivery = a.map((y) => y.delivery);
+  const ticks = niceTicks(0, Math.max(...revenue, ...delivery, 1) / 1000);
+  const hi = ticks[ticks.length - 1] || 1;
+  const W = 720;
+  const H = 360;
+  const top = 30;
+  const base = H - 46;
+  const left = 70;
+  const right = W - 150;
+  const slot = (right - left) / a.length;
+  const cx = (i: number) => left + slot * i + slot / 2;
+  const y = (k: number) => base - (k / 1000 / hi) * (base - top);
+  const line = (v: number[]) => v.map((k, i) => `${cx(i)},${y(k)}`).join(" ");
+  const shade = `${line(revenue)} ${delivery.map((k, i) => `${cx(i)},${y(k)}`).reverse().join(" ")}`;
+  const ends: [string, number, string][] = [
+    ["Revenue", revenue[4], SUMMARY_COLORS.blue],
+    ["Delivery cost", delivery[4], SUMMARY_COLORS.gray],
+  ];
+  const endY = ends.map(([, k]) => y(k));
+  if (Math.abs(endY[0] - endY[1]) < 34) {
+    const mid = (endY[0] + endY[1]) / 2;
+    endY[0] = mid - 17;
+    endY[1] = mid + 17;
+  }
+  const label = `Recognized revenue ${revenue.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}. Delivery cost ${delivery.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.`;
+  return (
+    <figure className="m-0" data-chart="Revenue against delivery cost">
+      <p className="text-fg-mid m-0 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
+        <span>
+          <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.blue }} />
+          Recognized revenue
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.gray }} />
+          Delivery cost
+        </span>
+        <span>
+          <span className="mr-1.5 inline-block h-3 w-4 rounded-sm align-middle" style={{ background: SUMMARY_COLORS.teal, opacity: 0.2 }} />
+          Gross profit
+        </span>
+      </p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 block h-auto w-full" role="img" aria-label={label}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={left} x2={right} y1={base - (t / hi) * (base - top)} y2={base - (t / hi) * (base - top)} stroke={t === 0 ? "#6b7280" : "#e3e6eb"} strokeWidth={t === 0 ? 1.5 : 1} />
+            <text x={left - 10} y={base - (t / hi) * (base - top) + 5} textAnchor="end" fontSize={14} className="fill-fg-mid">
+              ${t}M
+            </text>
+          </g>
+        ))}
+        <polygon points={shade} fill={SUMMARY_COLORS.teal} opacity={0.15} />
+        {ends.map(([name, , color], j) => (
+          <g key={name}>
+            <polyline points={line(j === 0 ? revenue : delivery)} fill="none" stroke={color} strokeWidth={4} strokeLinejoin="round" />
+            <text x={cx(4) + 14} y={endY[j] + 5} fontSize={15} fontWeight={600} fill="currentColor">
+              {millions(ends[j][1])}
+            </text>
+          </g>
+        ))}
+        {YEARS.map((n, i) => (
+          <text key={n} x={cx(i)} y={base + 30} textAnchor="middle" fontSize={15} fill="currentColor">
+            {n}
+          </text>
+        ))}
+      </svg>
+      <ChartTable
+        caption="Recognized revenue, delivery cost and gross profit by year"
+        periods={YEARS}
+        series={[rows("Recognized revenue", revenue), rows("Delivery cost", delivery), rows("Gross profit", a.map((y) => y.gross))]}
+        unit="usd"
+      />
+    </figure>
+  );
+}
+
 function Margins({ result, link }: { result: R; link?: Link }) {
   const a = result.network.annual;
   const gain = valueOf(leverage, "grossMarginGain", result);
@@ -477,8 +566,7 @@ function Margins({ result, link }: { result: R; link?: Link }) {
   const e1 = y1.revenue > 0 ? (y1.ebitda / y1.revenue) * 100 : null;
   return (
     <Section
-      id="finance.margins"
-      exhibit={false}
+      id={leverage.exhibitId}
       number="03"
       title="Margin Expansion"
       tagline="Technology-led delivery supports expanding margins."
@@ -496,6 +584,13 @@ function Margins({ result, link }: { result: R; link?: Link }) {
         <Kpi id="ebitdaMargin5" label="Year 5 EBITDA margin" value={textOf(leverage, "ebitdaMargin5", result)} note="Consolidated operating margin" tone={toneOf(e5)} />
       </Kpis>
       <div>
+        <ChartTitle>Revenue against delivery cost</ChartTitle>
+        <div className="mt-2">
+          <RevenueDeliveryChart result={result} />
+        </div>
+        <Basis>{leverage.conclusion(result)} The space between the lines is gross profit, before central cost and launch cost.</Basis>
+      </div>
+      <div>
         <ChartTitle>Gross and operating EBITDA margin by year</ChartTitle>
         <div className="mt-2">
           <MarginChart result={result} />
@@ -509,6 +604,11 @@ function Margins({ result, link }: { result: R; link?: Link }) {
             unit="percent"
           />
         </div>
+        {valueOf(fiveYear, "ruleOf40Ebitda5", result) !== null && (
+          <Note data="rule-of-40">
+            Rule of 40 in Year 5: revenue growth of {pct(a[4].revenueGrowth)} plus an operating EBITDA margin of {pct(a[4].ebitdaMargin)} gives {textOf(fiveYear, "ruleOf40Ebitda5", result)}.
+          </Note>
+        )}
         {e1 !== null && e1 < 0 && (
           <Note data="early-margin">
             The Year 1 EBITDA margin of {pct(e1)} reflects a loss of {millions(-y1.ebitda)} on recognized revenue of {millions(y1.revenue)}: a small revenue base in the first year, not a measure of mature economics.
@@ -613,6 +713,13 @@ function CashConversion({ result }: { result: R }) {
         <Kpi id="collected5" label="Year 5 cash collected" value={textOf(toCash, "collected5", result)} note="Includes timing differences" />
         <Kpi id="contractLiabilities5" label="Year 5 contract liabilities" value={textOf(toCash, "contractLiabilities5", result)} note="Year-end balance" />
       </Kpis>
+      {fcfOn(result) && (
+        <Kpis>
+          <Kpi id="fcf5" label="Year 5 free cash flow" value={textOf(fiveYear, "fcf5", result)} note="After capex and income tax paid" tone={toneOf(valueOf(fiveYear, "fcf5", result))} />
+          <Kpi id="netIncome5" label="Year 5 net income" value={textOf(fiveYear, "netIncome5", result)} note="After depreciation and income tax" tone={toneOf(valueOf(fiveYear, "netIncome5", result))} />
+          <Kpi id="ruleOf40Fcf5" label="Year 5 Rule of 40, FCF basis" value={textOf(fiveYear, "ruleOf40Fcf5", result)} note="Revenue growth plus FCF margin" />
+        </Kpis>
+      )}
       <div>
         <ChartTitle>Year 5: revenue earned, billed and collected</ChartTitle>
         <div className="mt-2">
@@ -625,10 +732,14 @@ function CashConversion({ result }: { result: R }) {
         </Note>
         <Note data="cash-ebitda">
           Operating cash flow of {millions(y5.operatingCashFlow)} is {ocfAbove ? "above" : y5.operatingCashFlow < y5.ebitda ? "below" : "equal to"} operating EBITDA of {millions(y5.ebitda)} in Year 5 because of the same timing: cash collected
-          against revenue earned{Math.abs(wc5) < 0.5 ? ", with no other working capital in this scenario" : `, less ${millions(wc5)} of other working capital`}. It is not free cash flow: capex, tax and payables are not modeled.
+          against revenue earned{Math.abs(wc5) < 0.5 ? ", with no other working capital in this scenario" : `, less ${millions(wc5)} of other working capital`}. {fcfOn(result)
+            ? ` After capital expenditure and income tax paid, free cash flow is ${textOf(fiveYear, "fcf5", result)} in Year 5.`
+            : " It is not free cash flow: this scenario enters no capital expenditure or income tax."}
         </Note>
         <Basis>
-          Revenue is earned as services are delivered, billed under the billing terms and collected after the collection lag. Collections assume every invoice is paid after the lag; delayed collections and bad debt are not modeled, so
+          Revenue is earned as services are delivered, billed under the billing terms and collected after the collection lag. {result.network.financials.entered.badDebt
+            ? `Bad debt of ${result.network.financials.badDebtRate}% of billed revenue is written off (${textOf(toCash, "badDebt5", result)} in Year 5); delayed collections beyond the lag are not modeled, so`
+            : "Collections assume every invoice is paid after the lag; delayed collections and bad debt are not entered, so"}{" "}
           the figures do not imply that cash conversion is certain. The five-year earned, billed and collected schedule and the year-end balances are on the Data tab.
         </Basis>
       </div>

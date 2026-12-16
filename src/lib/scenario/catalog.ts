@@ -126,6 +126,8 @@ const MIX: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise
 const DRIVER: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
 const STAFFING: CatalogReportId[] = ["mso-profitability", "enterprise-scale"];
 const DURABILITY: CatalogReportId[] = ["financial-performance", "capital-requirements", "summary"];
+const CAPEX: CatalogReportId[] = ["financial-performance", "capital-requirements", "investment-value", "summary"];
+const BILLING_RISK: CatalogReportId[] = ["financial-performance", "capital-requirements", "summary"];
 
 const K_YEAR = "USD K a year";
 const K_ONCE = "USD K";
@@ -287,6 +289,8 @@ const ROWS: Row[] = [
   ["onboardingCapacity3", "Onboarding FTEs available, Year 3", "The onboarding FTEs available in Year 3. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
   ["onboardingCapacity4", "Onboarding FTEs available, Year 4", "The onboarding FTEs available in Year 4. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
   ["onboardingCapacity5", "Onboarding FTEs available, Year 5", "The onboarding FTEs available in Year 5. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  // Release 05.19: a limit on the members that start operating each year
+  ["onboardingLimit", "Most members onboarded in a year", "The most new members that can start operating (go live) in a year. Members over the limit start at the beginning of the next year, ahead of that year's own. Zero means no limit.", "count", "members a year", "scenario", NETWORK, 4],
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
   ["signRate", "Share of designs that sign", "The share of designs that sign as members.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -311,6 +315,9 @@ const ROWS: Row[] = [
   ["optionBilling", "Option fee billing", "When option fees are billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
   ["advanceMonths", "Months billed per advance invoice", "The number of months each advance invoice covers.", "months", "months", "base", BILLING, 5],
   ["collectionLag", "Collection lag", "The time between billing and collecting cash.", "months", "months", "scenario", BILLING, 5],
+  // Release 05.19: collection risk and payables timing
+  ["badDebtRate", "Bad debt", "The share of billed revenue that is never collected: an expense in the month billed, inside EBITDA, and the same share of each collection lost. Zero means every invoice is paid.", "rate", PCT, "scenario", BILLING_RISK, 5],
+  ["payablesDays", "Days payable outstanding", "The days between incurring an operating cost (delivery, central and launch cost) and paying it. Cash timing only: costs and EBITDA do not change. Zero means costs are paid in the month incurred.", "count", "days", "scenario", BILLING, 5],
 
   // Funding and cash (base; the scenario owns reserve and launch expense)
   ["fundingMode", "Funding", "Whether the plan uses a fixed seed or a raise sized to the cash need.", "choice", "code", "base", FUNDING, 5],
@@ -325,6 +332,14 @@ const ROWS: Row[] = [
   ["launchShareMedium", "Launch cost, medium firms", "The one-time cost of launching a medium firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
   ["launchShareLarge", "Launch cost, large firms", "The one-time cost of launching a large firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
   ["otherWorkingCapital", "Other working capital per MSO", "Working capital each Firm-MSO needs, excluding receivables.", "money", K_ONCE, "base", FUNDING, 5],
+  // Release 05.19: capital expenditure, depreciation and income tax
+  ["capex1", "Capital expenditure, Year 1", "Central capital expenditure in Year 1, spent evenly over the year: a cash outflow below operating cash flow, depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex2", "Capital expenditure, Year 2", "Central capital expenditure in Year 2, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex3", "Capital expenditure, Year 3", "Central capital expenditure in Year 3, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex4", "Capital expenditure, Year 4", "Central capital expenditure in Year 4, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex5", "Capital expenditure, Year 5", "Central capital expenditure in Year 5, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["depreciationLife", "Depreciation life", "The years over which capital expenditure is depreciated, straight line from the month it is spent. Depreciation is a non-cash expense below EBITDA. Needed when any capital expenditure is entered; zero means not entered.", "years", "years", "base", CAPEX, 5],
+  ["taxRate", "Income tax rate", "The tax rate on positive pre-tax income, after losses from earlier years are used. Computed for each model year and paid in the year's last month. Zero means tax is not modeled.", "rate", PCT, "base", CAPEX, 5],
 
   // Steady-state illustrations outside the axes (base). Model review 2026-12-15 (F3): the portfolio reads the firm sizes now,
   // so the seven count, fee and cost illustrations below are retired; they stay in the schema so older sets still parse.
@@ -457,6 +472,8 @@ const G_LEVERAGE = "Operating leverage illustration";
 const G_BILLING = "Billing and collections";
 const G_WORKING = "Working capital";
 const G_ILLUSTRATIONS = "Illustrations outside the cash plan";
+const G_CAPEX = "Capital expenditure and depreciation";
+const G_TAX = "Income tax";
 
 const MIX_Q = "What share of the Firm-MSOs serve small, medium and large member firms?";
 const LAUNCH_Q = "How many Firm-MSOs launch in each year?";
@@ -621,6 +638,8 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   activationRamp: at(4, "material", "portfolio", "months", { question: "How long does a new Firm-MSO take to reach its full scope?" }),
   launchDelay: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
   exitAfterMonths: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
+  // Release 05.19: a yearly limit on members starting to operate.
+  onboardingLimit: at(4, "detailed", "portfolio", "count", { group: G_TIMING }),
   launchExpense: at(4, "detailed", "enterprise", "currency", { group: G_LAUNCH_COST }),
   launchShareSmall: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
   launchShareMedium: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
@@ -651,6 +670,16 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   optionBilling: at(5, "detailed", "portfolio", "choice", { group: G_BILLING, choices: BILLING_CHOICES, visibleWhen: CATALOGUE }),
   advanceMonths: at(5, "detailed", "portfolio", "months", { group: G_BILLING }),
   otherWorkingCapital: at(5, "detailed", "portfolio", "currency", { group: G_WORKING }),
+  // Release 05.19
+  payablesDays: at(5, "detailed", "enterprise", "number", { group: G_WORKING }),
+  badDebtRate: at(5, "detailed", "portfolio", "percent", { group: G_BILLING }),
+  capex1: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex2: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex3: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex4: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex5: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  depreciationLife: at(5, "detailed", "enterprise", "number", { group: G_CAPEX }),
+  taxRate: at(5, "detailed", "enterprise", "percent", { group: G_TAX }),
   initialCapital: at(5, "detailed", "portfolio", "currency", { group: G_ILLUSTRATIONS }),
 };
 

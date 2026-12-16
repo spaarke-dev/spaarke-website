@@ -11,7 +11,7 @@ export function ChartTable({ caption, periods, series, unit, visible = false }: 
   if (!visible)
     return (
       // The wrapper, not the table, is visually hidden: a table ignores sr-only's 1px width and would widen the page.
-      <div className="sr-only">
+      <div className="sr-only" data-chart-table="" data-periods={periods.length}>
         <table>
           <caption>{caption}</caption>
           <thead>

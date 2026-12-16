@@ -11,6 +11,7 @@ import { PrintButton } from "@/components/reports/print/PrintButton";
 import { staffPrint } from "./staff-print";
 import { SYNTHETIC_STAFF_INVESTMENT, syntheticDownside } from "@/lib/reports/r6/fixture";
 import "@/components/reports/print/print-analysis.css";
+import "@/components/reports/print/print-report.css";
 
 export const dynamic = "force-dynamic";
 

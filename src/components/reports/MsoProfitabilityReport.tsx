@@ -5,7 +5,6 @@ import { moneyK } from "@/lib/reports/executive-overview";
 import { msoMemberPayback as paybackV1, msoMemberPaybackV2 as payback, primarySize, sizeLabel, type PitchSize } from "@/lib/reports/exhibits/pitch";
 import { msoUnitEconomics as unit } from "@/lib/reports/exhibits/mso-unit-economics";
 import { msoMaturity as maturity } from "@/lib/reports/exhibits/mso-maturity";
-import { msoContractYear as contractYear } from "@/lib/reports/exhibits/story";
 import { msoReleasedHours as released } from "@/lib/reports/exhibits/mso-released-hours";
 import { hasMix, sizesIn } from "@/lib/reports/exhibits/firm-sizes";
 import { millionTicks, SUMMARY_COLORS, textOf, valueOf } from "./SummaryDashboard";
@@ -132,8 +131,18 @@ function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: 
     const from = before ? (before.kind === "less" ? before.lo : before.k) : 0;
     bars.push(s.kind === "less" ? { ...s, hi: from, lo: from - s.k } : { ...s, hi: Math.max(0, s.k), lo: Math.min(0, s.k) });
   }
-  // Labels as shown, to one decimal; the largest deduction takes the rounding residual so the shown steps add up to the shown result.
-  const shown = (k: number) => Math.round(k * 10) / 10;
+  // Labels as shown: $0.1M once any step reaches $1M, else $0.1K; the largest deduction takes the rounding residual so the
+  // shown steps add up to the shown result.
+  const inMillions = Math.max(...steps.map((x) => Math.abs(x.k))) >= 999.5;
+  const shown = (k: number) => (inMillions ? Math.round(k / 100) * 100 : Math.round(k * 10) / 10);
+  const fmt = (k: number) => (inMillions ? `${k < 0 ? "-" : ""}$${(Math.abs(k) / 1000).toFixed(1)}M` : money(k));
+  // Long step names wrap onto two lines so neighbors never overlap.
+  const lines = (name: string): string[] => {
+    if (name.length <= 13 || !name.includes(" ")) return [name];
+    const cut = name.lastIndexOf(" ", Math.ceil(name.length / 2) + 3);
+    const at = cut > 0 ? cut : name.indexOf(" ");
+    return [name.slice(0, at), name.slice(at + 1)];
+  };
   const labels = bars.map((b) => shown(b.kind === "less" ? -b.k : b.k));
   const less = bars.flatMap((b, i) => (b.kind === "less" ? [i] : []));
   if (bars[0]?.kind === "start" && bars[bars.length - 1]?.kind === "end" && less.length) {
@@ -169,10 +178,14 @@ function Bridge({ label, steps, height = 340 }: { label: string; steps: { name: 
             <rect x={x} y={y(b.hi)} width={bw} height={Math.max(1, y(b.lo) - y(b.hi))} rx={3} fill={b.color} />
             {next && <line x1={x + bw} x2={x + slot} y1={y(level)} y2={y(level)} stroke="#8a9099" strokeDasharray="5 4" />}
             <text x={x + bw / 2} y={y(b.hi) - 10} textAnchor="middle" fontSize={17} fontWeight={700} fill="currentColor">
-              {bridgeK(labels[i])}
+              {fmt(labels[i])}
             </text>
-            <text x={x + bw / 2} y={base + 26} textAnchor="middle" fontSize={14} fill="currentColor">
-              {b.name}
+            <text x={x + bw / 2} y={base + 24} textAnchor="middle" fontSize={14} fill="currentColor">
+              {lines(b.name).map((t, j) => (
+                <tspan key={t} x={x + bw / 2} dy={j === 0 ? 0 : 17}>
+                  {t}
+                </tspan>
+              ))}
             </text>
           </g>
         );
@@ -349,7 +362,7 @@ function UnitEconomics({ result }: { result: R }) {
       <Kpis four>
         <Kpi id="msoFee1" label="Annual contracted fee" value={textOf(unit, "msoFee1", result)} note={hasMix(result) ? "Mix-weighted Firm-MSO" : "Medium Firm-MSO"} />
         <Kpi id="msoCost1" label="Year 1 delivery cost" value={moneyK(y.cost)} note="Direct delivery cost" />
-        <Kpi id="msoGross" label="Year 1 gross profit" value={textOf(unit, "msoGross", result)} note="Before central cost" tone={gross < 0 ? "negative" : "plain"} />
+        <Kpi id="msoGross" label="Year 1 gross profit" value={moneyK(gross)} note="Before central cost" tone={gross < 0 ? "negative" : "plain"} />
         <Kpi id="msoMargin1" label="Year 1 gross margin" value={textOf(unit, "msoMargin1", result)} note="Run-rate, full scope" tone={gross < 0 ? "negative" : "plain"} />
       </Kpis>
       <div>
@@ -363,7 +376,7 @@ function UnitEconomics({ result }: { result: R }) {
               { name: "Gross profit", k: gross, kind: "end", color: gross < 0 ? SUMMARY_COLORS.red : SUMMARY_COLORS.teal },
             ]}
           />
-          <ChartTable caption="From contracted fee to gross profit, Year 1 at full scope" periods={["Contracted fee", ...lines.map((l) => l.label), "Gross profit"]} series={[rows("Year 1", [y.revenue, ...lines.map((l) => -l.read(y)), gross])]} unit="usd-k" />
+          <ChartTable caption="From contracted fee to gross profit, Year 1 at full scope" periods={["Contracted fee", ...lines.map((l) => l.label), "Gross profit"]} series={[rows("Year 1", [y.revenue, ...lines.map((l) => -l.read(y)), gross])]} unit="usd" />
         </div>
         <Basis>
           {basis}, first contract year at full scope: run-rate economics on the annual contracted fee, not recognized revenue, which is lower while scope activates. Before Spaarke central cost.{" "}
@@ -441,7 +454,7 @@ function MarginGapChart({ result }: { result: R }) {
         caption="Contracted fee, delivery cost and gross profit by contract year, at full scope"
         periods={maturity.periods}
         series={[rows("Contracted fee", fee), rows("Delivery cost", cost), rows("Gross profit", result.maturity.map((r) => r.gross))]}
-        unit="usd-k"
+        unit="usd"
       />
     </figure>
   );
@@ -453,8 +466,6 @@ function Margin({ result }: { result: R }) {
   const change = m1 === null || m5 === null ? null : shownPct(shownPct(m5) - shownPct(m1));
   const points = (d: number) => `${d > 0 ? "+" : d < 0 ? "-" : ""}${Math.abs(d).toFixed(1)} pts`;
   const sizes = sizesIn(result);
-  const cy1 = valueOf(contractYear, "cyMargin1", result);
-  const cyN = valueOf(contractYear, "cyLast", result);
   return (
     <Section
       id="mso.maturity"
@@ -464,8 +475,8 @@ function Margin({ result }: { result: R }) {
       lead="As member operations mature, reusable technology, AI and legal engineering can reduce the cost of delivering equivalent operating capabilities. Spaarke captures realized delivery efficiencies while maintaining contracted capacity, quality and service commitments."
     >
       <Kpis four>
-        <Kpi id="msoMargin1" label="Year 1 gross margin" value={textOf(maturity, "msoMargin1", result)} note={hasMix(result) ? "Mix-weighted Firm-MSO" : "Medium Firm-MSO"} />
-        <Kpi id="msoMargin5" label="Year 5 gross margin" value={textOf(maturity, "msoMargin5", result)} note="Same basis; a target" tone={m5 !== null && m5 < 0 ? "negative" : "plain"} />
+        <Kpi id="msoMargin1" label="Year 1 gross margin" value={textOf(maturity, "msoMargin1", result)} note="Run-rate, full scope" />
+        <Kpi id="msoMargin5" label="Year 5 gross margin" value={textOf(maturity, "msoMargin5", result)} note="Run-rate, full scope; a target" tone={m5 !== null && m5 < 0 ? "negative" : "plain"} />
         <Kpi id="marginChange" label={change !== null && change < 0 ? "Margin change" : "Margin expansion"} value={change === null ? "Not defined" : points(change)} note="Year 1 to Year 5" tone={change !== null && change < 0 ? "negative" : "plain"} />
         <Kpi id="msoGross5" label="Year 5 gross profit" value={moneyK(result.maturity[4].gross)} note="Before central cost" tone={result.maturity[4].gross < 0 ? "negative" : "plain"} />
       </Kpis>
@@ -496,9 +507,7 @@ function Margin({ result }: { result: R }) {
         </div>
       )}
       <p id="exhibit-mso.contract-year" data-exhibit="mso.contract-year" className="text-fg-mid m-0 scroll-mt-32 text-[13px] leading-relaxed" data-basis="">
-        A different basis, not combined with the figures above: following every Firm-MSO in the network by contract year, on fees as recognized while scope activates and only the months reached within
-        the 60-month plan, gross margin is {textOf(contractYear, "cyMargin1", result)} in contract year 1
-        {cy1 !== null && cyN !== null && cyN > 1 ? ` and ${textOf(contractYear, "cyMarginLast", result)} in contract year ${cyN}` : ""}. The schedules by contract year and by size are on the Data tab.
+        The margins in this report are full-scope run-rate margins. The margin on recognized fees of every Firm-MSO in the plan, by contract year, is a different metric and is on the Data tab.
       </p>
     </Section>
   );

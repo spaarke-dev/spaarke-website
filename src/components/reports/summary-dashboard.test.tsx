@@ -158,8 +158,8 @@ test("every exhibit ends with a collapsed Why this matters: one to three generat
       }
     }
   }
-  // 03 links both of its reports.
-  assert.deepEqual(SUMMARY_SOURCES["scale.revenue-delivery"].map((l) => l.target.report), ["enterprise-scale", "financial-performance"]);
+  // 03 links Financial Performance, where revenue against delivery cost moved (owner decision 2026-12-16).
+  assert.deepEqual(SUMMARY_SOURCES["scale.revenue-delivery"].map((l) => l.target.report), ["financial-performance"]);
   assert.match(exhibitDescriptions(r, "investor").investment, /shows no figures to investors/);
   assert.doesNotMatch(exhibitDescriptions(r, "investor").investment, /\d/);
 });
@@ -496,7 +496,7 @@ test("01 and 03 legends name their series", () => {
   for (const t of ["What increases our capital requirements?", "Capital resilience under combined downside", "Base plan requirement", "Proposed capitalization", "Combined downside requirement"]) assert.ok(sv.includes(t), t);
   assert.equal((sv.match(/<li /g) ?? []).length, Math.min(4, r.tornado.ranked.length) + 3);
   const m1 = (k: number) => `${"$"}${(Math.abs(k) / 1000).toFixed(1)}M`;
-  assert.ok(sv.includes(m1(r.tornado.combined.fundingNeed60)));
+  assert.ok(sv.includes(m1(r.tornado.combined.autoRaise60)), "downside requirement with reserve");
   // 04: the owner's lead and card labels (2026-12-16).
   const cp = block(html, "summary.capital");
   assert.ok(cp.includes(esc(CAPITAL_LEAD)));

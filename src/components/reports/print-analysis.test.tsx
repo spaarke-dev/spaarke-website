@@ -14,7 +14,10 @@ import { syntheticV5, syntheticV5Catalogue } from "@/lib/scenario/commercial/fix
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { exhibitById } from "@/lib/reports/registry";
 import { makeSnapshot, outputHash } from "@/lib/reports/snapshot";
-import { printPlan, printRecord, PRINT_MODES, PRINT_TITLE, readPrintRecord, type PrintExhibitEntry, type PrintMode } from "@/lib/reports/print-plan";
+import { printPlan, printRecord, PRINT_MODES, PRINT_TITLE, readPrintRecord, type PrintExhibitEntry, type PrintMode, type PrintReportEntry } from "@/lib/reports/print-plan";
+import { reportById } from "@/lib/reports/registry";
+import { PrintReport, REPORT_ANALYSES, reportConclusion, reportPageCss, reportPageName } from "./print/PrintReport";
+import { hasReportHeadline, reportHeadline } from "@/lib/reports/report-headlines";
 import { openPrintSnapshot, PRINT_REFUSALS } from "@/lib/reports/print-snapshot";
 import type { ExhibitDef } from "@/lib/reports/types";
 import { runReport } from "@/components/scenario/investor/report-run";
@@ -85,8 +88,16 @@ for (const [label, inputs] of INPUTS)
       assert.ok(opened.ok);
       const html = renderToStaticMarkup(<PrintAnalysis {...props(mode, opened.inputs, opened.result, { snapshotId: snap.snapshotId })} />);
 
+      // Chapters: the report's own Analysis, as the Analysis tab renders it for the lab's result, verbatim.
+      const chapters = printPlan(mode, "investor").filter((e): e is PrintReportEntry => e.kind === "report");
+      assert.ok(chapters.length >= 1);
+      for (const entry of chapters) {
+        const page = pageOf(html, entry.key);
+        assert.ok(page.includes(renderToStaticMarkup(<>{REPORT_ANALYSES[entry.reportId](lab.result)}</>)), `${entry.reportId}: the Analysis as on screen`);
+        assert.ok(page.includes(`>${esc(reportById(entry.reportId)!.title)}</h2>`), `${entry.reportId}: title`);
+        for (const part of [LABEL, VERSION_LINE, AS_OF, snap.snapshotId, `${entry.reportId} v${entry.version}`]) assert.ok(page.includes(esc(part)), `${entry.reportId}: identity ${part}`);
+      }
       const entries = printPlan(mode, "investor").filter((e): e is PrintExhibitEntry => e.kind === "exhibit");
-      assert.ok(entries.length >= 1);
       for (const entry of entries) {
         const e = exhibitById(entry.exhibitId, entry.version) as ExhibitDef<R>;
         // Unrounded: metric ids, units, periods, values, series and table equal the lab's.
@@ -123,7 +134,7 @@ test("each mode renders its cover, its pages in plan order, and the identity on 
     assert.match(html, /counter\(page\) " of " counter\(pages\)/);
     // One h1 (the cover); every page is a labeled section.
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1);
-    if (mode === "standard") assert.ok(html.includes("A target, not a result"));
+    if (mode !== "executive") for (const id of Object.keys(REPORT_ANALYSES)) assert.ok(html.includes(`data-print-report="${id}"`), `${mode}: ${id} chapter`);
     if (mode === "detailed") {
       assert.ok(html.includes("Assumptions register") && html.includes("Methodology and disclosures"));
       for (const g of assumptionRegister(syntheticV5)) for (const row of g.rows) assert.ok(html.includes(`data-assumption="${row.key}"`), row.key);
@@ -147,11 +158,13 @@ test("a stored print snapshot re-renders identically, and a tampered one is refu
   const read = readPrintRecord(JSON.parse(JSON.stringify(record)))!;
   const pins = read.exhibits;
   const tablePins = read.tables;
+  const reportPins = read.reports;
   assert.ok(tablePins && tablePins.length > 0);
+  assert.ok(reportPins && reportPins.length === Object.keys(REPORT_ANALYSES).length);
   const render = (s: typeof stored) => {
     const opened = openPrintSnapshot(s);
     assert.ok(opened.ok);
-    return renderToStaticMarkup(<PrintAnalysis {...props(record.mode, opened.inputs, opened.result, { snapshotId: s.snapshotId, pins, tablePins })} />);
+    return renderToStaticMarkup(<PrintAnalysis {...props(record.mode, opened.inputs, opened.result, { snapshotId: s.snapshotId, pins, tablePins, reportPins })} />);
   };
   const first = render(stored);
   const again = render(JSON.parse(JSON.stringify(stored)));
@@ -297,4 +310,27 @@ test("staff tables print for staff only; an investor print ignores them", () => 
     const investor = renderToStaticMarkup(<PrintAnalysis {...props(mode, syntheticV5, r, { staff: hook })} />);
     for (const t of STAFF_DATA_TABLES) assert.ok(!investor.includes(`data-print-table="${t.tableId}"`), `${mode}: ${t.tableId}`);
   }
+});
+
+test("a report chapter: title block, its own named page with running header and page numbers, and nothing interactive", () => {
+  const r = calculate(syntheticV5);
+  for (const id of Object.keys(REPORT_ANALYSES)) {
+    const report = reportById(id)!;
+    const html = renderToStaticMarkup(<PrintReport reportId={id} result={r} identity={{ scenarioLabel: LABEL, versionLine: VERSION_LINE, asOf: AS_OF }} headingLevel={1} />);
+    assert.match(html, new RegExp(`<h1 id="[^"]+" class="pr-heading">${esc(report.title)}</h1>`), id);
+    assert.ok(html.includes(esc(report.description)), `${id}: standfirst`);
+    // The conclusion line, by the Analysis tab's rule: the report headline, else the first exhibit's conclusion.
+    const expected = hasReportHeadline(id) ? reportHeadline(id, r) : exhibitById(report.exhibits[0])!.conclusion(r);
+    assert.equal(reportConclusion(id, r), expected, `${id}: conclusion rule`);
+    if (expected) assert.ok(html.includes(esc(expected)), `${id}: conclusion printed`);
+    assert.ok(html.includes("Not stored (preview)"), `${id}: an unstored print says so`);
+    assert.ok(html.includes(`page:${reportPageName(id)}`), `${id}: on its named page`);
+    const css = reportPageCss(id, report.title, "x");
+    assert.match(css, new RegExp(`^@page ${reportPageName(id)}\\{size:letter portrait;`));
+    assert.ok(css.includes(`@top-left{content:"${report.title}"`) && css.includes('counter(page) " of " counter(pages)'), id);
+    // Numbered sections with their taglines and leads, as on screen; no links, buttons or expanders.
+    assert.ok((html.match(/data-section-lead=""/g) ?? []).length >= 4, `${id}: sections`);
+    for (const tag of ["<button", "<a ", "<details", "<summary", "<input", "<select"]) assert.ok(!html.includes(tag), `${id}: ${tag}`);
+  }
+  assert.equal(renderToStaticMarkup(<PrintReport reportId="summary" result={r} identity={{ scenarioLabel: LABEL, versionLine: VERSION_LINE, asOf: AS_OF }} />), "");
 });

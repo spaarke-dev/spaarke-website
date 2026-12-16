@@ -463,8 +463,10 @@ function Sustainability({ result }: { result: R }) {
         </p>
       )}
       <Basis>
-        Operating cash flow is cash collected less delivery cost, central cost, launch spend and other working capital. Capital expenditure, investing cash flows and taxes are not modeled, so this is not free cash flow
-        and does not show fully self-funded growth. The month cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. The monthly schedule and
+        Operating cash flow is cash collected less delivery cost, central cost, launch spend and other working capital.{" "}
+        {result.network.financials.entered.capex || result.network.financials.entered.tax
+          ? `The cash balance and the funding need also deduct ${[result.network.financials.entered.capex ? "capital expenditure" : "", result.network.financials.entered.tax ? "income tax paid" : ""].filter(Boolean).join(" and ")}, as entered in the scenario.`
+          : "This scenario enters no capital expenditure or income tax, so operating cash flow is not free cash flow and does not show fully self-funded growth."} The month cash flow turns positive is the first month from which it stays at or above zero through month 60; nothing is asserted beyond month 60. The monthly schedule and
         cash at month 24 are on the Data tab.
       </Basis>
     </Section>
@@ -550,7 +552,8 @@ function Resilience({ result }: { result: R }) {
   const top = t.ranked[0] ?? null;
   const c = t.combined;
   const selectedK = valueOf(summaryCapital, "capitalSelected", result);
-  const gap = selectedK === null ? null : shown(c.fundingNeed60) - shown(selectedK);
+  // Against the requirement with reserve, the same basis as section 01's headroom (owner decision 2026-12-16).
+  const gap = selectedK === null ? null : shown(c.autoRaise60) - shown(selectedK);
   const sumOfCases = t.ranked.reduce((a, x) => a + shown(x.needDelta), 0);
   const singles = t.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => (SENSITIVITY_CASE_TEXT[x.label] ?? [x.label])[0]);
   return (
@@ -572,7 +575,7 @@ function Resilience({ result }: { result: R }) {
         <Kpi id="combinedDelta" label="Combined downside" value={signed(shown(c.needDelta))} note="Incremental 60-month need" tone={c.needDelta > 0 ? "warning" : "plain"} />
         <Kpi
           id="stressedGap"
-          label={gap !== null && gap <= 0 ? "Stressed funding headroom" : "Stressed funding gap"}
+          label={gap !== null && gap <= 0 ? "Stressed funding headroom, after reserve" : "Stressed funding gap, after reserve"}
           value={gap === null ? "Not available" : millions(Math.abs(gap))}
           note={selectedK === null ? undefined : `Against ${millions(shown(selectedK))} ${fixed(result.network.funding) ? "seed" : "raise"}`}
           tone={gap !== null && gap > 0 ? "warning" : "plain"}
@@ -592,15 +595,15 @@ function Resilience({ result }: { result: R }) {
         />
         <p className="text-fg m-0 mt-3 text-[15px]" data-stress-schedule="">
           {c.firstBreachMonth !== null
-            ? `Under the combined downside, with the scenario's funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(shown(c.troughCash))} at its lowest.`
-            : `Under the combined downside, with the scenario's funding, cash stays above zero, at ${money(shown(c.troughCash))} at its lowest.`}{" "}
+            ? `Under the combined downside, with the scenario's funding, cash first goes below zero in month ${c.firstBreachMonth} and reaches ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`
+            : `Under the combined downside, with the scenario's funding, cash stays above zero, at ${money(shown(c.troughCash))} at its lowest, in month ${c.troughMonth}.`}{" "}
           {c.firstSustainedPositiveMonth === null ? "Operating cash flow does not stay positive within 60 months." : `Operating cash flow stays positive from month ${c.firstSustainedPositiveMonth}.`}
           {singles.length ? ` On its own, cash goes below zero under: ${singles.join("; ")}.` : " No single case takes cash below zero."}
         </p>
         <Basis>
           Sensitivities, not probabilities. Each case moves one assumption and holds the rest; the combined downside applies all {t.ranked.length} together on the same funding.
-          {shown(c.needDelta) > sumOfCases ? ` Its effect is larger than the sum of the individual cases (${signed(sumOfCases)}) because the changes compound.` : ""} The cases keep the scenario&rsquo;s launch plan: the model does not slow launches when cash runs short, so the stressed gap assumes unconstrained launches. The base need,
-          the combined requirement and the gap are all before any reserve. Every case&rsquo;s full results are on the Data tab.
+          {shown(c.needDelta) > sumOfCases ? ` Its effect is larger than the sum of the individual cases (${signed(sumOfCases)}) because the changes compound.` : ""} The cases keep the scenario&rsquo;s launch plan: the model does not slow launches when cash runs short, so the stressed gap assumes unconstrained launches. The case impacts
+          are changes in the 60-month need before reserve; the base and combined requirements, the headroom and the stressed gap include the scenario&rsquo;s reserve, the funding bridge&rsquo;s basis. Every case&rsquo;s full results are on the Data tab.
         </Basis>
       </div>
     </Section>

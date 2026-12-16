@@ -5,6 +5,7 @@ import { calculate } from "@/lib/scenario/investor-v5";
 import { syntheticV5 } from "@/lib/scenario/commercial/fixtures";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { exhibitById, reportById } from "@/lib/reports/registry";
+import { reportHeadline } from "@/lib/reports/report-headlines";
 import { SUMMARY_HEADLINES } from "@/lib/reports/exhibits/summary";
 import { reportsFor } from "@/components/scenario/investor/shell-state";
 import { REPORT_INTEGER_KEYS, runReport } from "@/components/scenario/investor/report-run";
@@ -60,7 +61,7 @@ function capitalShown(r: ReturnType<typeof calculate>): string[] {
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
     text("finance.five-year-summary", "ebitda5"),
-    m(r.tornado.combined.fundingNeed60),
+    m(r.tornado.combined.autoRaise60),
   ];
 }
 
@@ -121,7 +122,6 @@ function msoShown(r: ReturnType<typeof calculate>): string[] {
     moneyK(r.maturity[0].cost),
     ...["msoMargin1", "msoMargin5"].map((id) => text("mso.maturity", id)),
     moneyK(r.maturity[4].gross),
-    text("mso.contract-year", "cyMargin1"),
     ...(hours > 0 ? [Math.round(hours).toLocaleString("en-US"), ...["modeledSaving", "modeledReduction"].map((id) => text("mso.released-hours", id))] : [exhibitById("mso.released-hours")!.conclusion(r)]),
   ];
 }
@@ -170,11 +170,11 @@ for (const id of REPORTS) {
     const level4 = render(id, syntheticV5, { tab: "assumptions" });
     assert.ok(level4.includes(esc(report.methodology)), "methodology");
     for (const d of report.disclosures) assert.ok(level4.includes(esc(d)), "disclosure");
-    // The computed conclusion line is the first exhibit's.
+    // The computed conclusion line is the report's own headline (report-headlines.ts) or the first exhibit's.
     // On R0 the dashboard carries the conclusion itself, so the header does not repeat it.
     const line = html.match(/data-report-conclusion=""[^>]*>([^<]*)</)?.[1];
     if (id === "summary") assert.equal(line, undefined, "no repeated conclusion on R0");
-    else assert.equal(line, esc(exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
+    else assert.equal(line, esc(reportHeadline(id, r) ?? exhibitById(report.exhibits[0])!.conclusion(r)), "conclusion line");
     // R0 is the executive dashboard, with the headline table collapsed below it (task 101).
     if (id === "summary") {
       assert.ok(html.includes(esc(executiveOverview(r).narrative)) && html.includes("<table"), "summary dashboard and chart tables");
@@ -202,9 +202,10 @@ for (const id of REPORTS) {
     if (id === "financial-performance") {
       assert.equal((html.match(/data-financial-performance=""/g) ?? []).length, 1, "four-section analysis");
       assert.equal((html.match(/<h3 id="fp-0[1-4]"/g) ?? []).length, 4, "four sections");
-      assert.ok(html.includes('id="exhibit-finance.margins"'), "margins section");
+      assert.ok(html.includes('id="exhibit-scale.revenue-delivery"') && html.includes('data-chart="Revenue against delivery cost"'), "revenue against delivery cost and margins section");
       assert.ok(html.includes("report=capital-requirements") && html.includes("report=enterprise-scale"), "links to the related reports");
-      assert.doesNotMatch(html, /free cash flow of|FCF margin|Rule of 40/, "no unsupported cash metrics");
+      // Engine 05.19: with no capex or tax entered, no free cash flow, net income or FCF-basis Rule of 40 is claimed.
+      assert.doesNotMatch(html, /free cash flow is|data-metric="fcf5"|FCF basis/, "no unsupported cash metrics");
     }
     if (id === "enterprise-scale") {
       // Five numbered sections, then the two analyses held in other reports; no empty target card.
@@ -216,7 +217,8 @@ for (const id of REPORTS) {
     if (id === "mso-profitability") {
       // Each section names its basis; the margin section keeps the contract-year view apart; no realized-cash claim.
       assert.equal((html.match(/data-basis=""/g) ?? []).length >= 4, true, "bases");
-      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("not combined with the figures above"), "contract-year basis kept apart");
+      assert.ok(html.includes('id="exhibit-mso.contract-year"') && html.includes("is a different metric and is on the Data tab"), "contract-year basis kept apart");
+      assert.doesNotMatch(html, /in contract year 1/, "no recognized-fee margin on the Analysis tab");
       assert.ok(!html.includes("Realized cash savings"), "no realized-cash claim");
     }
     // No assumptions pane beside the exhibits (UAT 2026-12-14): the Assumptions view holds them.
@@ -422,4 +424,13 @@ test("in the lab the report's identity, drill links and notes sit behind an (i) 
   }
   // Outside the lab the links stay at the foot.
   assert.match(render("enterprise-scale", syntheticV5), /data-drill=""/);
+});
+
+test("financial-performance and capital-requirements show free cash flow when capex and tax are entered (engine 05.19)", () => {
+  const entered: InvestorV5Inputs = { ...syntheticV5, capex1: 600, capex3: 1200, depreciationLife: 3, taxRate: 21, badDebtRate: 1 };
+  const fp = render("financial-performance", entered);
+  for (const k of ['data-metric="fcf5"', 'data-metric="netIncome5"', 'data-metric="ruleOf40Fcf5"', "free cash flow is", "Bad debt of 1% of billed revenue"]) assert.ok(fp.includes(k), k);
+  assert.doesNotMatch(fp, /NaN|undefined|Infinity|\bpartners?\b|\boffer\b/);
+  const cr = render("capital-requirements", entered);
+  assert.ok(cr.includes("also deduct capital expenditure and income tax paid"), "capital basis names capex and tax");
 });

@@ -3,14 +3,17 @@
  * so loading the sheet elsewhere changes nothing. The pattern of the plan
  * report (admin/plan/[planId]/report/report.css): in print, every sibling
  * along the analysis's ancestor chain is hidden (site header and footer,
- * workspace navigation), the analysis prints on landscape pages, each page
+ * workspace navigation), the analysis prints on portrait Letter pages (one
+ * width for the whole document: Chromium lays every page out at the first
+ * page's width, and the report chapters, print-report.css, are set for
+ * portrait), each page
  * of the plan starts a new sheet, and no table row is split across sheets.
  * The page number and identity line sit in the page margin; PrintAnalysis
  * writes them into the named page with the scenario's own text.
  */
 @page print-analysis {
-  size: letter landscape;
-  margin: 10mm 12mm 14mm;
+  size: letter portrait;
+  margin: 0.8in 0.75in 0.75in;
 }
 
 #print-analysis {
@@ -75,6 +78,10 @@
     /* Slide scale: one exhibit, its tiles, chart, table and qualifications on one landscape sheet. */
     zoom: 0.62;
   }
+  /* A data table on a portrait sheet: larger than the exhibit scale, a 12-month block still fits the width. */
+  #print-analysis .print-page:has([data-print-table]) {
+    zoom: 0.8;
+  }
   /* The page margin carries the identity line on every sheet; the in-flow copy is for the screen. */
   #print-analysis .print-page > .print-identity {
     display: none;
@@ -105,11 +112,11 @@
   #print-analysis [data-print-table] td {
     font-size: 12px;
   }
-  /* Metric tiles in rows of four on paper, whatever the screen breakpoint. */
-  #print-analysis [data-exhibit] > div > dl.grid {
+  /* Metric tiles in rows of four on paper, whatever the screen breakpoint (exhibit pages; chapters typeset their own, print-report.css). */
+  #print-analysis .print-page [data-exhibit] > div > dl.grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  #print-analysis [data-exhibit] > div > dl.grid > div {
+  #print-analysis .print-page [data-exhibit] > div > dl.grid > div {
     padding: 8px 12px;
   }
   #print-analysis th,

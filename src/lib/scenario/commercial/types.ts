@@ -527,7 +527,75 @@ export type AcquisitionPaceV5 = {
   infeasible: boolean;
 };
 
-export const ONBOARDING_CAPACITY_KEYS = ["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
+/**
+ * Keys new in engine release 05.19 (2026-12-16, the reports' missing
+ * financial inputs). Every default is 0, which reproduces 05.18 exactly.
+ * - `capex1` to `capex5`: capital expenditure in each model year, USD K,
+ *   spent evenly over the year's twelve months. A cash outflow below
+ *   operating cash flow; depreciated straight line over `depreciationLife`.
+ * - `depreciationLife`: whole years, 1 to 30; 0 is not entered, and is
+ *   refused while any capex is entered. Depreciation runs monthly from the
+ *   month the capex is spent, a non-cash expense below EBITDA.
+ * - `taxRate`: percent of positive pre-tax income (EBIT; the model has no
+ *   interest), after losses carried forward from earlier model years. Computed
+ *   per model year and booked and paid in the year's last month.
+ * - `payablesDays`: days payable outstanding on operating costs (delivery,
+ *   central and launch cost), whole days 0 to 365. Cash timing only: costs are
+ *   paid `payablesDays / (365 / 12)` months after they are incurred, split
+ *   between the two whole months around that lag.
+ * - `badDebtRate`: percent of billed revenue never collected. An expense in
+ *   the month billed (in EBITDA) and the same share of each collection lost.
+ * - `onboardingLimit`: the most members that start operating (go live) in a
+ *   model year; 0 is no limit. Members over the limit go live at the start of
+ *   the next year, ahead of that year's own; past month 60 they fall outside
+ *   the horizon.
+ */
+export const CAPEX_KEYS = ["capex1", "capex2", "capex3", "capex4", "capex5"] as const;
+export const V5_0519_KEYS = [...CAPEX_KEYS, "depreciationLife", "taxRate", "payablesDays", "badDebtRate", "onboardingLimit"] as const;
+export type V50519Key = (typeof V5_0519_KEYS)[number];
+export const V5_0519_DEFAULTS: Readonly<Record<V50519Key, number>> = {
+  capex1: 0,
+  capex2: 0,
+  capex3: 0,
+  capex4: 0,
+  capex5: 0,
+  depreciationLife: 0,
+  taxRate: 0,
+  payablesDays: 0,
+  badDebtRate: 0,
+  onboardingLimit: 0,
+};
+
+/** Release 05.19: the onboarding limit's effect on when members start operating, by model year. */
+export type OnboardingLimitV5 = {
+  /** The most members that go live in a model year; 0 is no limit. */
+  limit: number;
+  /** Members due to go live in each year before the limit, and those that do after it. */
+  plannedByYear: number[];
+  startedByYear: number[];
+  /** Members still waiting at each year end: planned to date less started to date. */
+  carriedByYear: number[];
+  /** Members due within the horizon that the limit pushes past month 60. */
+  beyondHorizon: number;
+  /** True when the limit moves any member. */
+  binding: boolean;
+};
+
+/** Release 05.19: the terms behind the capex, tax, payables and bad debt rows, echoed for the reports. */
+export type FinancialTermsV5 = {
+  capexByYear: number[];
+  depreciationLife: number;
+  taxRate: number;
+  payablesDays: number;
+  badDebtRate: number;
+  /** Which of the 05.19 inputs the scenario enters (above 0); the reports read "Not modeled" for the others. */
+  entered: { capex: boolean; tax: boolean; payables: boolean; badDebt: boolean; onboardingLimit: boolean };
+  onboarding: OnboardingLimitV5;
+  /** Losses carried forward at each year end, after the year's taxable income used them. */
+  lossCarryforward: number[];
+};
+
+export const ONBOARDING_CAPACITY_KEYS =["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
@@ -550,6 +618,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0515_KEYS,
   ...V5_0517_KEYS,
   ...V5_0518_KEYS,
+  ...V5_0519_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -905,7 +974,7 @@ export type NetworkMonthV5 = {
   central: number;
   launchExpense: number;
   ebitda: number;
-  /** EBITDA less depreciation; equal in the investor lab, which has no capital expenditure. */
+  /** EBITDA less depreciation (release 05.19; equal to EBITDA with no capital expenditure). */
   ebita: number;
   billed: number;
   collected: number;
@@ -914,7 +983,25 @@ export type NetworkMonthV5 = {
   contractLiabilities: number;
   otherWC: number;
   operatingCashFlow: number;
+  /** Operating cash flow less capital expenditure and tax paid (release 05.19; equal to it with neither). */
   freeCashFlow: number;
+  // Release 05.19: bad debt, depreciation, tax, capex and payables. Each is 0 at the inputs' defaults.
+  /** Billed revenue never collected, an expense in the month billed (inside EBITDA). */
+  badDebt: number;
+  /** Straight-line depreciation of the capital expenditure, non-cash. */
+  depreciation: number;
+  /** EBITDA less depreciation (no amortization), the pre-tax income: the model has no interest. */
+  ebit: number;
+  /** Income tax booked: the year's tax in the year's last month, 0 in the others. */
+  tax: number;
+  netIncome: number;
+  capex: number;
+  /** Income tax paid in the month (the year's last month). */
+  taxPaid: number;
+  /** Operating costs paid in the month (delivery, central and launch cost, after the payables days). */
+  costsPaid: number;
+  /** Operating costs incurred and not yet paid, at month end. */
+  payables: number;
   /** Funding received this month (the seed in fixed-seed mode). */
   financing: number;
   /** Cash at month end under the funding mode; may be negative (a shortfall, never filled). */
@@ -971,6 +1058,10 @@ export type SensitivityRowV5 = {
   fundingNeed60: number;
   /** The change in the 60-month funding need against the scenario: the measure the tornado ranks. */
   needDelta: number;
+  /** 2026-12-16, additive: the month of the lowest cash balance in this case. */
+  troughMonth: number;
+  /** 2026-12-16, additive: the 60-month requirement with the scenario's reserve in this case (the base plan's `autoRaise60` basis). */
+  autoRaise60: number;
 };
 
 /** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
