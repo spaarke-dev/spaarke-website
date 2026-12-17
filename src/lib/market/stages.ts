@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { cachedFor, CAMPAIGN_TTL_MS, dropCached } from "@/lib/ttl-cache";
 import { audit } from "@/lib/market/audit";
 import { listContactActivities, recordActivity } from "@/lib/market/activity";
 import { campaignWindow } from "@/lib/market/results";
@@ -174,6 +175,11 @@ export async function listStages(slug: string): Promise<Stage[]> {
   return out.sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 }
 
+/** listStages, kept briefly for the investor view (ttl-cache.ts); staff writes on this instance drop it. */
+export function listStagesCached(slug: string): Promise<Stage[]> {
+  return cachedFor(`stages:${slug}`, CAMPAIGN_TTL_MS, () => listStages(slug));
+}
+
 export async function getStage(slug: string, id: string): Promise<Stage | null> {
   if (!ID_RE.test(id)) return null;
   const t = await table();
@@ -207,6 +213,7 @@ export async function applyInvestorTemplate(slug: string, who: string, now = new
   for (const s of made) {
     try {
       await t.createEntity(toEntity(s));
+      dropCached(`stages:${slug}`);
     } catch (err) {
       // 409: a concurrent call wrote it first. Same ID, same content.
       if (statusOf(err) !== 409) throw err;
@@ -266,6 +273,7 @@ export async function editStage(slug: string, id: string, patch: StagePatch, who
   if (!changed.length) return before;
   after.updatedAt = now.toISOString();
   await (await table()).updateEntity(toEntity(after), "Replace");
+  dropCached(`stages:${slug}`);
   const action = changed.length === 1 && changed[0] === "enabled" ? "stage.switch" : "stage.edit";
   await audit({ who, action, entity: "stage", entityId: `${slug}/${id}`, before: b, after: a }, now);
   return after;
@@ -283,6 +291,7 @@ export async function reorderStages(slug: string, ids: unknown, who: string, now
   const out: Stage[] = [];
   for (const [i, id] of (ids as string[]).entries()) {
     const s = byId.get(id)!;
+    dropCached(`stages:${slug}`);
     if (s.order !== i) await t.updateEntity({ partitionKey: slug, rowKey: id, order: i, updatedAt: now.toISOString() }, "Merge");
     out.push({ ...s, order: i });
   }

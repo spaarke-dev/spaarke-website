@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { pitchExhibitsFor } from "@/lib/engagement/pitch-source";
 import { audiencesFor, visibleTo } from "@/lib/reports/audience";
-import { releasedResult } from "@/lib/reports/released";
+import { servedRelease } from "@/lib/reports/released";
 import { hasThesis } from "@/components/engagement/investor-workspace";
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { FounderSection, OpportunitySection, PitchDeckSection, ThesisBriefSection, ViewHeader } from "@/components/engagement/investor-sections";
@@ -23,7 +23,7 @@ export default async function InvestorThesis() {
   let exhibits = null;
   if (shown.opportunity || shown.brief) {
     // The investor release when one is published (task 063); before the first release, the set the lab shows.
-    const [held, released] = await Promise.all([audiencesFor(actor), releasedResult(actor.access.campaign.slug, "investor")]);
+    const [held, released] = await Promise.all([audiencesFor(actor), servedRelease(actor.access.campaign.slug, "investor")]);
     if (released && !released.ok) console.error(`Our Pitch: the investor release cannot be served: ${released.reason}`);
     // Our Pitch is investor material: the exhibits show only in the variants this participant's audiences admit (contract L5).
     exhibits = pitchExhibitsFor(lab, released, (exhibit, variant) => visibleTo(held, exhibit, variant));

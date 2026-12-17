@@ -4,7 +4,11 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-export type NavItem = { id: string; label: string; href: string };
+/**
+ * `preload`: fetch the view in full in the background once the link is on screen, so the first click shows
+ * it at once (investor tab speed, 2026-12-16). Only for views whose rendering records nothing.
+ */
+export type NavItem = { id: string; label: string; href: string; preload?: boolean };
 
 /**
  * The workspace navigation (Engagement Method FR-20; contract C3), in the
@@ -35,6 +39,7 @@ export function Nav({ items, home, inline = false }: { items: NavItem[]; home: s
             <li key={n.id} className="shrink-0">
               <Link
                 href={n.href}
+                prefetch={n.preload ? true : undefined}
                 aria-current={on ? "page" : undefined}
                 className={`focus-visible:ring-cta-blue font-display relative inline-flex min-h-10 items-center rounded-sm px-1 text-[15px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none ${
                   on ? "text-fg" : "text-fg-mid hover:text-fg"
