@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 import { isMarketConfigured } from "@/lib/market/tables";
-import { MEMBER_STATUSES, type MemberStatus } from "@/lib/market/campaigns";
+import { listCampaigns, MEMBER_STATUSES, type MemberStatus } from "@/lib/market/campaigns";
 import { campaignResults, filterResults, type Funnel, type ResultRow } from "@/lib/market/results";
 import { Badge } from "@/components/admin/Badge";
 import { AddMembersForm } from "@/components/admin/AddMembersForm";
@@ -43,6 +43,8 @@ import { MATRIX_NAMES } from "@/lib/engagement/fit-score";
 import { EngagementsSection } from "./EngagementsSection";
 import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
 import { ModelWorkbook } from "@/components/admin/ModelWorkbook";
+import { CopyInvestorSetup } from "@/components/admin/CopyInvestorSetup";
+import { isStaffTestCampaign, syncTargets } from "@/lib/market/investor-setup-copy";
 import { currentSet } from "@/lib/scenario/assumption-sets";
 import { canApprove } from "@/lib/plan/approval";
 import { campaignFeatures } from "@/lib/engagement/features";
@@ -358,6 +360,8 @@ export default async function CampaignPage({
   const group = one(sp, "group");
   // The raise pipeline (investor raise FR-24), for an admin with the investor role.
   const pipeline = campaign.kind === "raise" && canSeeInvestor(principal) ? await campaignPipeline(campaign, rows, stages) : null;
+  // The other raise campaigns, for the model publish and Copy investor setup (2026-12-17).
+  const raiseCampaigns = pipeline ? (await listCampaigns()).filter((c) => c.kind === "raise") : null;
   // Access requests waiting for approval: shared inboxes (investor raise FR-27) and the sign-in page (FR-30).
   const requests: AccessRequest[] = pipeline ? await listAccessRequests(campaign.slug) : [];
   const stageParam = one(sp, "stage");
@@ -466,8 +470,36 @@ export default async function CampaignPage({
           <p className="text-sm text-fg-mid">
             The assumptions behind the Scenario Lab, the reports and the pitch deck. Download the workbook to review the assumptions and the results of
             the Plan, Downside and Upside Cases; upload an edited copy to see every change and its effect, then publish it as a new version.
+            {isStaffTestCampaign(campaign.slug)
+              ? " This is a staff test campaign, so a publish here stays here."
+              : " A publish goes to every open investor campaign, so each batch shows the same model. Staff test campaigns are left alone."}
           </p>
-          <ModelWorkbook slug={campaign.slug} liveVersion={(await currentSet(campaign.slug, "investor-v5"))?.version ?? null} mayPublish={canApprove(access.principal)} />
+          <ModelWorkbook
+            slug={campaign.slug}
+            liveVersion={(await currentSet(campaign.slug, "investor-v5"))?.version ?? null}
+            mayPublish={canApprove(access.principal)}
+            alsoTo={raiseCampaigns ? syncTargets(campaign.slug, raiseCampaigns).map((c) => c.slug) : []}
+          />
+        </section>
+      ) : null}
+
+      {pipeline && raiseCampaigns ? (
+        <section aria-labelledby="investor-setup" className="space-y-3">
+          <h2 id="investor-setup" className="text-lg font-semibold">
+            Investor setup
+          </h2>
+          <p className="text-sm text-fg-mid">
+            Start a new batch from one that is ready. Copy investor setup brings over the model sets, the deck, the photo, the slides and the investor
+            texts with their approval. Members, releases, snapshots and scenarios stay where they are.
+          </p>
+          <CopyInvestorSetup
+            slug={campaign.slug}
+            sources={raiseCampaigns
+              .filter((c) => c.kind === "raise" && c.slug !== campaign.slug)
+              .sort((a, b) => a.slug.localeCompare(b.slug))
+              .map((c) => ({ slug: c.slug, name: c.name, closed: Boolean(c.closedAt) }))}
+            mayCopy={canApprove(access.principal)}
+          />
         </section>
       ) : null}
 

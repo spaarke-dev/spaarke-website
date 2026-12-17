@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { fail, json, raiseRequest, who } from "@/lib/market/admin-api";
 import { audit } from "@/lib/market/audit";
+import { publishToOpenRaises } from "@/lib/market/investor-setup-copy";
 import { canApprove } from "@/lib/plan/approval";
 import { clearSetCache, currentSet, listSetVersions, parseAssumptionSet, putAssumptionSet, SetError, type AssumptionSet } from "@/lib/scenario/assumption-sets";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
@@ -50,6 +51,10 @@ const today = () => new Date().toISOString().slice(0, 10);
  *                        load. Approvers only (PLAN_APPROVERS); `confirm` must
  *                        repeat the number of changes the person reviewed, and
  *                        the workbook must come from the live version.
+ *                        The same version is then put on every other open
+ *                        raise campaign, staff test campaigns ("uat-...")
+ *                        aside (Ralph, 2026-12-17); a publish on a staff test
+ *                        campaign stays there.
  */
 export async function GET(request: Request, { params }: Ctx) {
   const { slug } = await params;
@@ -154,5 +159,7 @@ export async function POST(request: Request, { params }: Ctx) {
     // Which inputs changed, never their values (figures stay out of logs).
     after: { version, changes: changes.length, inputs: [...new Set(changes.map((c) => c.key))].join(" ").slice(0, 900) },
   }).catch((err: Error) => console.warn("[model] audit failed:", err.name));
-  return json({ ...summary, published: version });
+  // Every open investor campaign shows the same model, so a new batch never goes out on an old one.
+  const sync = await publishToOpenRaises(ctx.campaign.slug, raw, "investor-v5", version, who(ctx.principal));
+  return json({ ...summary, published: version, appliedTo: [{ slug: ctx.campaign.slug, name: ctx.campaign.name }, ...sync.applied], failedOn: sync.failed });
 }

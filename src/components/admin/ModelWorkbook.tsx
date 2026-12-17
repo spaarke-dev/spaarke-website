@@ -14,7 +14,18 @@ type Checked = {
   impact: { caseId: string; rows: Headline[] }[];
   mayPublish: boolean;
   published?: string;
+  /** After a publish: the campaigns the version went to, this one first, and any it could not be put on. */
+  appliedTo?: { slug: string; name: string }[];
+  failedOn?: { slug: string; name: string; error: string }[];
 };
+
+type Applied = { version: string; appliedTo: { slug: string; name: string }[]; failedOn: { slug: string; name: string; error: string }[] };
+
+/** "a", "a and b", "a, b and c". */
+function list(items: string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
 
 const CASE_NAMES: Record<string, string> = { plan: "Plan Case", downside: "Downside Case", upside: "Upside Case" };
 const button = "rounded-full bg-black px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -37,14 +48,25 @@ function headline(v: number | string | null, unit: string): string {
  * download it from the live set, upload an edited copy, review every change
  * and its effect on the headline results, then publish (approvers only).
  */
-export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string; liveVersion: string | null; mayPublish: boolean }) {
+export function ModelWorkbook({
+  slug,
+  liveVersion,
+  mayPublish,
+  alsoTo = [],
+}: {
+  slug: string;
+  liveVersion: string | null;
+  mayPublish: boolean;
+  /** The other open investor campaigns a publish here also goes to (none for a staff test campaign). */
+  alsoTo?: string[];
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState<"check" | "publish" | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [checked, setChecked] = useState<Checked | null>(null);
   const [confirmed, setConfirmed] = useState(false);
-  const [published, setPublished] = useState<string | null>(null);
+  const [published, setPublished] = useState<Applied | null>(null);
   const url = `/api/admin/campaigns/${encodeURIComponent(slug)}/model`;
 
   async function send(action: "check" | "publish") {
@@ -69,7 +91,7 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
       }
       setChecked(data as unknown as Checked);
       if (action === "publish" && data.published) {
-        setPublished(data.published);
+        setPublished({ version: data.published, appliedTo: data.appliedTo ?? [], failedOn: data.failedOn ?? [] });
         setFile(null);
         if (fileRef.current) fileRef.current.value = "";
       }
@@ -90,7 +112,7 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
         <a href={url} className={button} download>
           Download model workbook
         </a>
-        <span className="text-fg-mid">Live model: version {published ?? liveVersion}. Generated when you download, so it always matches the live model.</span>
+        <span className="text-fg-mid">Live model: version {published?.version ?? liveVersion}. Generated when you download, so it always matches the live model.</span>
       </div>
 
       <div className="space-y-2 rounded-lg border border-line p-4">
@@ -129,22 +151,39 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
       ) : null}
 
       {published ? (
-        <p role="status" className="rounded-lg border border-[#107c10] bg-[#f1faf1] p-4 font-medium" data-model-published="">
-          Published as version {published}. Investors see it at their next page load. Download the workbook again for the updated results.
-        </p>
+        <div role="status" className="space-y-2 rounded-lg border border-[#107c10] bg-[#f1faf1] p-4" data-model-published="">
+          <p className="font-medium">
+            Published as version {published.version}
+            {published.appliedTo.length ? ` on ${list(published.appliedTo.map((c) => c.slug))}` : ""}. Investors see it at their next page load. Download the
+            workbook again for the updated results.
+          </p>
+          {published.failedOn.length ? (
+            <div role="alert" className="text-[#a4262c]">
+              <p className="font-medium">Not applied to {published.failedOn.length === 1 ? "this campaign" : "these campaigns"}:</p>
+              <ul className="list-disc pl-5">
+                {published.failedOn.map((c) => (
+                  <li key={c.slug || c.name}>
+                    {c.slug || c.name}: {c.error}
+                  </li>
+                ))}
+              </ul>
+              <p>Use Copy investor setup on that campaign to bring it up to date.</p>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {checked && !published ? (
         <section aria-label="Changes in the workbook" className="space-y-4 rounded-lg border border-line p-4" data-model-changes={checked.changes.length}>
           <h3 className="text-base font-semibold">
             {checked.changes.length === 0
-              ? "No changes: the workbook matches the live model."
+              ? "No changes: the workbook matches the live model. There is nothing to publish."
               : `${checked.changes.length} ${checked.changes.length === 1 ? "change" : "changes"} from version ${checked.liveVersion}`}
           </h3>
           {checked.stale ? (
             <p role="alert" className="font-medium text-[#a4262c]">
               This workbook was made from version {checked.sourceVersion}, but the live model is now {checked.liveVersion}. The list compares it with the live
-              model, so it may undo changes made since. Download a fresh workbook and make your changes again.
+              model, so it may undo changes made since. You cannot publish from this workbook. Download a fresh workbook and make your changes again.
             </p>
           ) : null}
           {checked.changes.some((c) => c.unused) ? (
@@ -226,6 +265,9 @@ export function ModelWorkbook({ slug, liveVersion, mayPublish }: { slug: string;
                   <span>
                     I have reviewed these {checked.changes.length} changes. Publish them as version {checked.nextVersion}, the model investors, the Scenario Lab
                     and Update Pitch Deck use.
+                    {alsoTo.length
+                      ? ` It also goes to the other open investor ${alsoTo.length === 1 ? "campaign" : "campaigns"}: ${list(alsoTo)}.`
+                      : " It applies to this campaign only."}
                   </span>
                 </label>
                 <button type="button" className={button} disabled={!confirmed || busy !== null} onClick={() => send("publish")}>
