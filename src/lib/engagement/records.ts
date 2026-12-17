@@ -299,6 +299,33 @@ export async function engagementFor(campaign: Campaign, contact: Contact, now = 
   return engagement;
 }
 
+/**
+ * After a member is taken out of a program: drop their engagement when nobody
+ * is left in it and staff never acted on it (no disposition, no diligence).
+ * Its grouping index rows go too, so a later add starts a fresh engagement.
+ * Returns whether it was dropped.
+ */
+export async function dropEngagementIfEmpty(programSlug: string, id: string, now = new Date()): Promise<boolean> {
+  const e = await getEngagement(programSlug, id);
+  if (!e || e.disposition || e.diligence) return false;
+  const { listMembers } = await import("@/lib/market/campaigns");
+  if ((await listMembers(programSlug)).some((m) => m.engagementId === id)) return false;
+  const table = (await getTable("engagements"))!;
+  const indexPartition = `${INDEX_PREFIX}${programSlug}`;
+  for await (const row of table.listEntities<IndexEntity>({
+    queryOptions: { filter: `PartitionKey eq '${indexPartition.replace(/'/g, "''")}'` },
+  })) {
+    if (row.id === id) await table.deleteEntity(indexPartition, row.rowKey).catch((err) => {
+      if (statusOf(err) !== 404) throw err;
+    });
+  }
+  await table.deleteEntity(programSlug, id).catch((err) => {
+    if (statusOf(err) !== 404) throw err;
+  });
+  await audit({ who: "system", action: "engagement.drop_empty", entity: "engagement", entityId: `${programSlug}/${id}` }, now);
+  return true;
+}
+
 /** "Ada Lovelace" -> "AL", "Ada" -> "A"; with no name, the first letter of the email, upper case. */
 export function initialsFor(c: Pick<Contact, "name" | "email">): string {
   const words = (c.name ?? "")

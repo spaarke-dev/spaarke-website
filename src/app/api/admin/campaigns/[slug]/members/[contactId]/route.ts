@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { campaignRequest, fail, json, who } from "@/lib/market/admin-api";
-import { CampaignError, overrideStatus, parseOverride, stopMemberSteps } from "@/lib/market/campaign-admin";
+import { CampaignError, overrideStatus, parseOverride, removeMember, stopMemberSteps } from "@/lib/market/campaign-admin";
 import { visibleContact } from "@/lib/market/queries";
 
 export const dynamic = "force-dynamic";
@@ -29,5 +29,23 @@ export async function PATCH(request: Request, { params }: Ctx) {
     if (err instanceof CampaignError) return fail(err.status, err.message);
     console.error("[admin] status override failed:", (err as Error).message);
     return fail(500, "The status was not saved");
+  }
+}
+
+/**
+ * Remove the member from this campaign. The contact stays, with its timeline,
+ * and can be added again; the personal link stops working at once.
+ */
+export async function DELETE(request: Request, { params }: Ctx) {
+  const { slug, contactId } = await params;
+  const ctx = await campaignRequest(request, slug, { body: false });
+  if (ctx instanceof NextResponse) return ctx;
+  if (!(await visibleContact(contactId, ctx.principal.roles))) return fail(404, "No such member");
+  try {
+    const member = await removeMember(ctx.campaign.slug, contactId, who(ctx.principal));
+    return member ? json({ ok: true }) : fail(404, "No such member");
+  } catch (err) {
+    console.error("[admin] member removal failed:", (err as Error).message);
+    return fail(500, "The member was not removed");
   }
 }

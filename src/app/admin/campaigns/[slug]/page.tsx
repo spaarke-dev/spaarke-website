@@ -23,6 +23,7 @@ import { RecomputeButton } from "@/components/admin/RecomputeButton";
 import { CloseCampaign } from "@/components/admin/CloseCampaign";
 import { StatusOverride } from "@/components/admin/StatusOverride";
 import { StopSteps } from "@/components/admin/StopSteps";
+import { RemoveMember } from "@/components/admin/RemoveMember";
 import { CampaignSteps } from "@/components/admin/CampaignSteps";
 import { listSteps } from "@/lib/market/steps";
 import { listStages, TRIGGER_LABELS } from "@/lib/market/stages";
@@ -196,7 +197,7 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
   };
 }
 
-function columns(slug: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
+function columns(slug: string, campaignName: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
   return [
     {
       key: "contact",
@@ -263,6 +264,7 @@ function columns(slug: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
             stopped={Boolean(r.stopSteps)}
             who={r.contactName || r.contactEmail}
           />
+          <RemoveMember slug={slug} contactId={r.contactId} who={r.contactName || r.contactEmail} campaignName={campaignName} />
         </div>
       ),
     },
@@ -685,7 +687,7 @@ export default async function CampaignPage({
         {shown.length ? (
           <DataTable
             rows={shown}
-            columns={columns(campaign.slug, pipeline ? stageColumn(campaign.slug, pipeline, names) : undefined)}
+            columns={columns(campaign.slug, campaign.name, pipeline ? stageColumn(campaign.slug, pipeline, names) : undefined)}
             rowKey={(r) => r.contactId}
             caption="Members"
           />

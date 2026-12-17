@@ -6,6 +6,8 @@ import { isVisibleTo } from "@/lib/market/visibility";
 import {
   addMember,
   CAMPAIGN_KINDS,
+  deleteMember,
+  findMemberByBriefLabel,
   editCampaign,
   getCampaign,
   getMember,
@@ -23,6 +25,7 @@ import {
 import { checkPrefixChange, isCodePrefix } from "@/lib/market/codes";
 import { recomputeCampaign } from "@/lib/market/results";
 import { applyInvestorTemplate } from "@/lib/market/stages";
+import { dropCached } from "@/lib/ttl-cache";
 import { VISIBILITIES, type Visibility } from "@/lib/market/types";
 
 /**
@@ -270,6 +273,60 @@ export async function stopMemberSteps(
     );
   }
   return r.after;
+}
+
+/**
+ * Take a member out of one campaign (admin "Remove from campaign"). Their
+ * personal link and connector key stop at once, they leave the campaign's
+ * counts, funnel and engagement, and an engagement left empty and untouched
+ * is dropped. The contact stays, with its timeline, and is not blocked: it can
+ * be added to this campaign again. Audited with what the member held.
+ */
+export async function removeMember(slug: string, contactId: string, who: string, now = new Date()): Promise<Member | null> {
+  const member = await getMember(slug, contactId);
+  if (!member) return null;
+  const [{ listCampaignBriefRows, deleteBrief }, { retireConnectorKey }] = await Promise.all([
+    import("@/lib/private-brief"),
+    import("@/lib/engagement/connector-keys"),
+  ]);
+  // The personal link: delete its brief rows only when the label is this member's alone.
+  let linksDeleted = 0;
+  if (member.briefLabel) {
+    const ref = await findMemberByBriefLabel(member.briefLabel);
+    if (ref?.campaignSlug === slug && ref.contactId === contactId) {
+      for (const r of (await listCampaignBriefRows(slug)).filter((r) => r.label === member.briefLabel)) {
+        await deleteBrief(r.key);
+        linksDeleted += 1;
+      }
+    }
+  }
+  if (member.connectorKeyHash) await retireConnectorKey(slug, contactId);
+  const before = await deleteMember(slug, contactId);
+  if (!before) return null;
+  let engagementDropped = false;
+  if (before.engagementId) {
+    const { dropEngagementIfEmpty } = await import("@/lib/engagement/records");
+    engagementDropped = await dropEngagementIfEmpty(slug, before.engagementId, now);
+  }
+  dropCached(`stages:${slug}`);
+  await audit(
+    {
+      who,
+      action: "member.remove",
+      entity: "member",
+      entityId: `${slug}/${contactId}`,
+      before: {
+        code: before.code,
+        briefLabel: before.briefLabel,
+        group: before.group,
+        status: before.statusOverride ?? before.status,
+        engagementId: before.engagementId,
+      },
+      after: { removed: true, linksDeleted, engagementDropped },
+    },
+    now,
+  );
+  return before;
 }
 
 /** Check an override body: `{ status: <status> | null }`. */
