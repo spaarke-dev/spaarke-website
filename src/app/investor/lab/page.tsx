@@ -4,7 +4,7 @@ import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspa
 import { FoldAiOnLoad } from "@/components/investor/AiPane";
 import { heldChangeFor } from "@/lib/scenario/what-if-server";
 import { versionLabel } from "@/lib/scenario/versions";
-import { releasedResult } from "@/lib/reports/released";
+import { servedRelease } from "@/lib/reports/released";
 import { pinnedFor, type LabRelease } from "@/lib/reports/release-identity";
 import { participantFeatures } from "@/lib/engagement/features";
 
@@ -37,7 +37,7 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
   const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open, lab) : null;
   // The investor release (task 063): a v5 lab opens on the released snapshot and names it on its pinned exhibits.
   // Without a release, or when it cannot be verified, the lab opens on the served set as before; it calculates live either way.
-  const released = lab?.edition === "v5" ? await releasedResult(actor.access.campaign.slug, "investor") : null;
+  const released = lab?.edition === "v5" ? await servedRelease(actor.access.campaign.slug, "investor") : null;
   if (released && !released.ok) console.error(`Scenario Lab: the investor release cannot be served: ${released.reason}`);
   const labRelease: LabRelease | undefined =
     released?.ok

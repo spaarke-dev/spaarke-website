@@ -141,17 +141,24 @@ export function hasThesis(shown: Shown): boolean {
  * The informational view (FR-26) has no Fit: the fit questions are a funding
  * prompt. The view itself stays open by its address.
  */
-export function investorNav(shown: Shown): { id: string; label: string; href: string }[] {
-  const items: ({ id: string; label: string; href: string } | false)[] = [
-    { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
-    hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis },
-    shown.round && !shown.informational && shown.fit !== false && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit }, // before the lab (Ralph, 2026-12-16)
-    shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
+type InvestorNavItem = { id: string; label: string; href: string; preload?: boolean };
+
+/**
+ * `preload` marks the views the browser loads in full in the background, so a first-time visitor's first click
+ * is instant (investor tab speed, 2026-12-16). Business Plan and Diligence are left out: rendering them writes
+ * an audit record (plan.viewed, the diligence access check), which a background load must not.
+ */
+export function investorNav(shown: Shown): InvestorNavItem[] {
+  const items: (InvestorNavItem | false)[] = [
+    { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview, preload: true },
+    hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis, preload: true },
+    shown.round && !shown.informational && shown.fit !== false && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit, preload: true }, // before the lab (Ralph, 2026-12-16)
+    shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab, preload: true },
     shown.plan === true && { id: "plan", label: "Business Plan", href: INVESTOR_ROUTES.plan },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
-    { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet },
+    { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet, preload: true },
   ];
-  return items.filter((i): i is { id: string; label: string; href: string } => Boolean(i));
+  return items.filter((i): i is InvestorNavItem => Boolean(i));
 }
 
 /** The secondary actions: Share always; the visitor's own AI as a view when Spaarke's chat fills the pane. */

@@ -3,9 +3,9 @@ import { scoreFit, type FitResult } from "@/lib/engagement/fit-score";
 import { getOrganization } from "@/lib/market/organizations";
 import { firstName, type InvestorAccess } from "@/lib/market/investor-access";
 import { ensureConnectorKey } from "@/lib/engagement/connector-keys";
-import { deckSlides, fileInfo, signedFileUrl, type DeckSlides } from "@/lib/market/investor-files";
+import { deckSlides, fileInfoCached, signedFileUrlCached, type DeckSlides } from "@/lib/market/investor-files";
 import { questionsByView, suggestedQuestions, type MaterialName, type MaterialText, approvedMaterial } from "@/lib/market/investor-material";
-import { listStages, stageProgress, type StageTrigger } from "@/lib/market/stages";
+import { listStagesCached, stageProgress, type StageTrigger } from "@/lib/market/stages";
 import type { Activity } from "@/lib/market/types";
 
 /**
@@ -175,14 +175,14 @@ export async function loadInvestorView(access: InvestorAccess): Promise<Investor
   const { campaign, member, contact, key } = access;
   const [activities, stages, material, video, deck, org, slides, connectorKey, photoUrl] = await Promise.all([
     listContactActivities(member.contactId, 2000),
-    listStages(campaign.slug),
+    listStagesCached(campaign.slug),
     approvedMaterial(campaign.slug),
-    fileInfo(campaign.slug, "video"),
-    fileInfo(campaign.slug, "deck"),
+    fileInfoCached(campaign.slug, "video"),
+    fileInfoCached(campaign.slug, "deck"),
     contact.organizationId ? getOrganization(contact.organizationId) : Promise.resolve(null),
     deckSlides(campaign.slug),
     ensureConnectorKey(access).catch(() => null),
-    signedFileUrl(campaign.slug, "photo"),
+    signedFileUrlCached(campaign.slug, "photo"),
   ]);
   const answers = fitAnswersOf(member);
   const progress = stageProgress(campaign, member, activities, stages);
