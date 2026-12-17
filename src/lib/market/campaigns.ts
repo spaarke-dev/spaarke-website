@@ -400,6 +400,35 @@ export async function setStopSteps(
 }
 
 /**
+ * Take a member out of a campaign: the member row goes, and so do the code and
+ * brief-label index rows that point at this member alone. A shared label stays.
+ * The contact, its log and its other campaigns are untouched, and the contact
+ * can be added again later. Returns the member as it was, or null.
+ */
+export async function deleteMember(slug: string, contactId: string): Promise<Member | null> {
+  const table = await getTable("members");
+  const before = await getMember(slug, contactId);
+  if (!table || !before) return null;
+  const drop = async (pk: string, rk: string) => {
+    try {
+      await table.deleteEntity(pk, rk);
+    } catch (err) {
+      if (statusOf(err) !== 404) throw err;
+    }
+  };
+  for (const [partition, key] of [
+    [CODE_PARTITION, before.code],
+    [BRIEF_PARTITION, before.briefLabel],
+  ] as const) {
+    if (!key) continue;
+    const ref = await readIndex(partition, key);
+    if (ref?.campaignSlug === slug && ref.contactId === contactId) await drop(partition, key);
+  }
+  await drop(slug, contactId);
+  return before;
+}
+
+/**
  * Set or clear "Not right now" for one member (investor raise FR-12). The
  * reason is optional free text, cut to 500 characters. Returns the member
  * before and after, or null.

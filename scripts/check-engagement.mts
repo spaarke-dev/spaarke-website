@@ -982,6 +982,45 @@ async function newContact(local: string) {
 }
 
 {
+  // Remove from campaign: the member, its code, link and lone engagement go; the contact stays and can come back.
+  const brief = await import("@/lib/private-brief");
+  const cb = await import("@/lib/market/campaign-brief");
+  const slug = `rm-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check remove", kind: "raise", visibility: "investor" }, who);
+  const gone = await newContact("rm-gone");
+  const stays = (await contacts.resolveContact({ email: addr("rm-stays", `rm-${run}.example.test`), name: "Check stays" }, { source: "contact.added" })).contact;
+  const peer = (await contacts.resolveContact({ email: addr("rm-peer", `rm-${run}.example.test`), name: "Check peer" }, { source: "contact.added" })).contact;
+  const key = cb.newBriefKey();
+  const code = `RM${run}-1`;
+  await brief.putBrief(key, { label: `rm-${run}-gone`, text: "", active: true, campaign: slug, audience: "investor" });
+  await camp.addMember({ campaignSlug: slug, contactId: gone.id, code, briefKey: key, briefLabel: `rm-${run}-gone` });
+  await camp.addMember({ campaignSlug: slug, contactId: stays.id });
+  await camp.addMember({ campaignSlug: slug, contactId: peer.id });
+  const before = (await camp.getMember(slug, gone.id))!;
+  assert.ok(before.engagementId, "a raise member gets an engagement");
+  assert.ok(await access.accessForKey(key), "the personal link works before removal");
+
+  const removed = await campAdmin.removeMember(slug, gone.id, who);
+  assert.equal(removed?.contactId, gone.id);
+  assert.equal(await camp.getMember(slug, gone.id), null, "the member row is gone");
+  assert.equal(await camp.findMemberByCode(code), null, "the code no longer resolves");
+  assert.equal(await camp.findMemberByBriefLabel(`rm-${run}-gone`), null, "the label no longer resolves");
+  assert.equal(await access.accessForKey(key), null, "the personal link stops working");
+  assert.equal((await brief.listCampaignBriefRows(slug)).filter((r) => r.label === `rm-${run}-gone`).length, 0, "the link row is deleted");
+  assert.equal(await records.getEngagement(slug, before.engagementId!), null, "an empty, untouched engagement is dropped");
+  assert.deepEqual((await camp.listMembers(slug)).map((m) => m.contactId).sort(), [stays.id, peer.id].sort(), "the other members stay");
+  const shared = (await camp.getMember(slug, peer.id))!.engagementId!;
+  await campAdmin.removeMember(slug, peer.id, who);
+  assert.ok(await records.getEngagement(slug, shared), "an engagement with someone left in it stays");
+  assert.ok(await contacts.getContact(gone.id), "the contact stays");
+  assert.equal(await campAdmin.removeMember(slug, gone.id, who), null, "removing twice finds nothing");
+
+  const back = await camp.addMember({ campaignSlug: slug, contactId: gone.id });
+  assert.ok(back?.engagementId && back.engagementId !== before.engagementId, "the contact can be added again, in a fresh engagement");
+  console.log("ok - remove from campaign");
+}
+
+{
   const slug = `raise-${run}`;
   const created = await campAdmin.createCampaign({ slug, name: "Check raise", kind: "raise", visibility: "general" }, who);
   assert.equal(created.kind, "raise");

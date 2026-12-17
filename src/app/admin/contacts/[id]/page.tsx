@@ -5,6 +5,7 @@ import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 import { contactMemberships, contactTimeline, visibleContact } from "@/lib/market/queries";
 import type { Activity } from "@/lib/market/types";
 import { StopSteps } from "@/components/admin/StopSteps";
+import { RemoveMember } from "@/components/admin/RemoveMember";
 import { Badge } from "@/components/admin/Badge";
 import { EmptyState } from "@/components/admin/EmptyState";
 import { ContactEditForm } from "@/components/admin/ContactEditForm";
@@ -255,12 +256,18 @@ export default async function ContactPage({
                         .filter(Boolean)
                         .join(" · ")}
                     </div>
-                    <div className="mt-2">
+                    <div className="mt-2 flex flex-wrap items-start gap-4">
                       <StopSteps
                         slug={m.campaignSlug}
                         contactId={contact.id}
                         stopped={Boolean(m.stopSteps)}
                         who={m.campaignName}
+                      />
+                      <RemoveMember
+                        slug={m.campaignSlug}
+                        contactId={contact.id}
+                        who={title}
+                        campaignName={m.campaignName}
                       />
                     </div>
                   </li>
