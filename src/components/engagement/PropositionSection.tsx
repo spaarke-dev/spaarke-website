@@ -160,7 +160,8 @@ export function PropositionSection({
         <h3 className={`${H3} mt-8`}>The five-year investment case</h3>
         <div className="mt-4 grid gap-3 @min-[600px]:grid-cols-3">
           <Tile id="live5" label="Operating members" value={members5} note="Year 5" />
-          <Tile id="arr5" label="Activated ARR" value={textOf(revenueRecurring, "arr5", result)} note="Year-end run rate" />
+          {/* Revenue, not ARR, beside EBITDA: the margin is on revenue, as in the deck and the executive summary (Ralph, 2026-12-17). ARR stays in the recurring revenue panel below. */}
+          <Tile id="revenue5" label="Revenue" value={textOf(summaryKpis, "revenue5", result)} note="Year 5, recognized" />
           <Tile
             id="ebitda5"
             label="Operating EBITDA"

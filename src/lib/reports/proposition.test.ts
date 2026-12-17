@@ -82,6 +82,7 @@ test("the Proposition's figures are the canonical exhibits' figures for the Plan
     [revenueRecurringV2, "live5"],
     [revenueRecurringV2, "arr5"],
     [revenueRecurringV2, "crr5"],
+    [summaryKpis, "revenue5"],
     [summaryKpis, "ebitda5"],
     [summaryKpis, "capitalNeeded"],
     [summaryKpis, "fundingSelected"],
