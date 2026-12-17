@@ -34,36 +34,36 @@ export const financeRevenueBridge: InvestorDataTable = {
   tableId: "finance.revenue-bridge",
   version: VERSION,
   reportId: "financial-performance",
-  title: "Contracted, in-force and recognized revenue",
+  title: "CARR, ARR and revenue",
   period: "year",
   columns: () => YEARS,
   rows: (r) => {
     const y = r.metrics.years;
     return [
-      row("Contracted recurring revenue (CRR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
+      row("Contracted ARR (CARR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
       row("Of which signed firms not yet live", "usd", y.map((x) => x.signedNotLive)),
       row("Of which live firms' scope not yet activated", "usd", y.map((x) => x.notYetActivated)),
-      row("In-force recurring revenue (ARR) at year end", "usd", y.map((x) => x.arr), { emphasis: "subtotal" }),
-      row("Recognized revenue in the year", "usd", y.map((x) => x.revenue), { emphasis: "total" }),
-      row("CRR growth on the prior year", "percent", y.map((x) => or(x.crrGrowth))),
+      row("ARR at year end (live contracts)", "usd", y.map((x) => x.arr), { emphasis: "subtotal" }),
+      row("Revenue in the year", "usd", y.map((x) => x.revenue), { emphasis: "total" }),
+      row("CARR growth on the prior year", "percent", y.map((x) => or(x.crrGrowth))),
       row("ARR growth on the prior year", "percent", y.map((x) => or(x.arrGrowth))),
-      row("Recognized revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
+      row("Revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
       row("Firms signed in the year", "count", y.map((x) => x.signed)),
-      row("New CRR signed in the year", "usd", y.map((x) => x.newCrr)),
-      row("Net new CRR (change in year-end CRR)", "usd", y.map((x) => x.netNewCrr)),
+      row("New CARR signed in the year", "usd", y.map((x) => x.newCrr)),
+      row("Net new CARR (change in year-end CARR)", "usd", y.map((x) => x.netNewCrr)),
       row("Net new ARR (change in year-end ARR)", "usd", y.map((x) => x.netNewArr)),
-      row("CRR compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.crr)]),
+      row("CARR compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.crr)]),
       row("ARR compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.arr)]),
-      row("Recognized revenue compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.revenue)]),
+      row("Revenue compound annual growth, Year 1 to Year 5", "percent", [null, null, null, null, or(r.metrics.cagr.revenue)]),
     ];
   },
   dependsOn: { outputs: BRIDGE_OUTPUTS, parameters: financeParameters },
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
-    "CRR is the annualized contracted fee, committed fees less credits at full scope, of every firm signed and not exited, including firms still onboarding. It is a commitment, not revenue or cash.",
-    "ARR is the annualized fee of live firms at the share of scope activated so far. CRR less ARR is the signed firms not yet live plus the live firms' scope still to activate.",
-    "Expected variable fees, such as overage, are not contracted and are left out of CRR and ARR; recognized revenue includes them as earned.",
+    "Contracted ARR (CARR) is the annualized value of every signed recurring contract: committed fees less credits at full scope, for every firm signed and not exited, including firms still onboarding. It is a commitment, not revenue or cash.",
+    "ARR is the annualized fee of live contracts at year end, at the share of scope activated so far. CARR includes ARR and is not additive with it. CARR less ARR is the signed firms not yet live plus the live firms' scope still to activate.",
+    "Expected variable fees, such as overage, are not contracted and are left out of CARR and ARR; recognized revenue includes them as earned.",
     "Compound annual growth runs from the Year 1 figure to the Year 5 figure, over four years, and needs a Year 1 figure above zero.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
@@ -86,7 +86,7 @@ export const financeMarginByContractYear: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
-    "Recognized revenue less delivery cost of the firms in each contract year, before central cost. Contract year 1 is the initial margin, including the activation ramp and the delivery floor; later contract years show the margin as firms mature.",
+    "Revenue less delivery cost of the firms in each contract year, before central cost. Contract year 1 is the initial margin, including the activation ramp and the delivery floor; later contract years show the margin as firms mature.",
     "Each plan year mixes firms of different ages, so the network margin in the P&L moves with the mix as well as with each firm's maturity.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
@@ -174,18 +174,18 @@ export const capitalEfficiency: InvestorDataTable = {
       row("Net new ARR", "usd", y.map((x) => x.netNewArr)),
       row("Burn multiple (burn over net new ARR)", "multiple", y.map((x) => or(x.burnMultiple, x.burn === 0 ? "Cash positive" : NOT_MEANINGFUL)), { emphasis: "subtotal" }),
       row("External capital raised to date", "usd", y.map((x) => x.externalCapitalRaised), { emphasis: "subtotal" }),
-      row("Investment capital productivity: CRR over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.crr))),
+      row("Investment capital productivity: CARR over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.crr))),
       row("Investment capital productivity: ARR over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.arr))),
-      row("Investment capital productivity: recognized revenue over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.revenue))),
+      row("Investment capital productivity: revenue over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.revenue))),
       row("Investment capital productivity: operating EBITDA over capital raised", "multiple", y.map((x) => or(x.investmentProductivity.ebitda))),
       row("Operating funding need to date (peak cumulative operating need, before reserves)", "usd", y.map((x) => x.capitalConsumed), { emphasis: "subtotal" }),
-      row("Operating capital efficiency: CRR over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.crr))),
+      row("Operating capital efficiency: CARR over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.crr))),
       row("Operating capital efficiency: ARR over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.arr))),
-      row("Operating capital efficiency: recognized revenue over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.revenue))),
+      row("Operating capital efficiency: revenue over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.revenue))),
       row("Operating capital efficiency: operating EBITDA over the operating funding need", "multiple", y.map((x) => or(x.operatingEfficiency.ebitda))),
       row("Capital utilization: operating funding need over capital raised", "percent", y.map((x) => (x.capitalUtilization === null ? NOT_MEANINGFUL : x.capitalUtilization * 100))),
       row("Member investment of the firms signed in the year", "usd", y.map((x) => x.memberInvestment)),
-      row("Member investment per dollar of new CRR", "multiple", y.map((x) => or(x.tmiPerNewCrr))),
+      row("Member investment per dollar of new CARR", "multiple", y.map((x) => or(x.tmiPerNewCrr))),
     ];
   },
   dependsOn: {
@@ -208,8 +208,8 @@ export const capitalEfficiency: InvestorDataTable = {
     NETWORK_UNITS,
     "Burn is operating cash flow when negative; funding is excluded. Capex and tax are not modeled, so operating cash flow stands in for free cash flow.",
     "Capital raised, the funding requirement and the operating funding need are different figures. Capital raised is the external funding received. The operating funding need is the deepest cumulative operating cash need up to year end, before any reserve: not gross expenditure, and it does not fall when cash flow turns positive.",
-    "Investment capital productivity (outputs over capital raised) is the primary investor measure; operating capital efficiency (over the operating funding need) is a secondary management measure. These are revenue-to-capital and earnings-to-capital ratios, not investment returns or valuation multiples. CRR and ARR are year-end run rates; revenue and EBITDA are the year's.",
-    "Member investment per new CRR dollar uses each firm size's total member investment from Firm-MSO Profitability, for the firms signed in the year.",
+    "Investment capital productivity (outputs over capital raised) is the primary investor measure; operating capital efficiency (over the operating funding need) is a secondary management measure. These are revenue-to-capital and earnings-to-capital ratios, not investment returns or valuation multiples. CARR and ARR are year-end run rates; revenue and EBITDA are the year's.",
+    "Member investment per new CARR dollar uses each firm size's total member investment from Firm-MSO Profitability, for the firms signed in the year.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,
@@ -225,7 +225,7 @@ export const financeGrowthEfficiency: InvestorDataTable = {
   rows: (r) => {
     const y = r.metrics.years;
     return [
-      row("Recognized revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
+      row("Revenue growth on the prior year", "percent", y.map((x) => or(x.revenueGrowth))),
       row("Free cash flow in the year", "usd", y.map((x) => x.freeCashFlow)),
       row("Free cash flow margin", "percent", y.map((x) => or(x.fcfMargin))),
       row("Rule of 40 (revenue growth plus free cash flow margin, in points)", "percent", y.map((x) => or(x.ruleOf40)), { emphasis: "subtotal" }),
@@ -251,7 +251,7 @@ export const financeGrowthEfficiency: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
-    "The Rule of 40 adds the year's recognized revenue growth to its free cash flow margin. Capex and tax are not modeled, so free cash flow is operating cash flow. It is a software-company yardstick, shown for context; a services network with launch costs and a ramp reads differently.",
+    "The Rule of 40 adds the year's revenue growth to its free cash flow margin. Capex and tax are not modeled, so free cash flow is operating cash flow. It is a software-company yardstick, shown for context; a services network with launch costs and a ramp reads differently.",
     "Incremental margins compare each year with the one before. They are not meaningful in Year 1 or when revenue did not grow.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
@@ -270,7 +270,7 @@ export const financeContractValue: InvestorDataTable = {
     const none = (x: number | null) => or(x, "No firms");
     return [
       row("Firms signed and not exited at year end", "count", y.map((x) => x.signedFirms)),
-      row("ACV per signed firm (CRR over signed firms)", "usd-k", y.map((x) => none(x.acvSigned)), { emphasis: "subtotal" }),
+      row("ACV per signed firm (CARR over signed firms)", "usd-k", y.map((x) => none(x.acvSigned)), { emphasis: "subtotal" }),
       row("Live firms at year end", "count", y.map((x) => x.liveFirms)),
       row("ACV per live firm (ARR over live firms)", "usd-k", y.map((x) => none(x.acvLive)), { emphasis: "subtotal" }),
       row("Lowest contracted annual fee, one firm", "usd-k", y.map((x) => none(x.acvLowest))),
@@ -289,7 +289,7 @@ export const financeContractValue: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     "Amounts in US dollars thousands, per firm.",
-    "ACV per signed firm divides year-end CRR by the firms signed and not exited, including firms still onboarding. ACV per live firm divides ARR, the fee at the scope activated so far, by the live firms.",
+    "ACV per signed firm divides year-end CARR by the firms signed and not exited, including firms still onboarding. ACV per live firm divides ARR, the fee at the scope activated so far, by the live firms.",
     "Firms of one size share terms, so the spread across firms comes from the firm mix and from each firm's contract year, as fees escalate.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
@@ -306,7 +306,7 @@ export const msoFiveYearContribution: InvestorDataTable = {
   rows: (r) => {
     const e = sizesOf(r).map((s) => r.metrics.bySize[s]!.fiveYear);
     return [
-      row("Recognized revenue over the five years", "usd-k", e.map((x) => x.revenue)),
+      row("Revenue over the five years", "usd-k", e.map((x) => x.revenue)),
       row("Delivery cost over the five years", "usd-k", e.map((x) => x.delivery)),
       row("Contribution (cash collected less delivery cost)", "usd-k", e.map((x) => x.contribution), { emphasis: "subtotal" }),
       row("Launch cost and other working capital", "usd-k", e.map((x) => x.investment)),
@@ -342,7 +342,7 @@ export const financeContractCommitments: InvestorDataTable = {
     const y = r.metrics.years;
     const term = (x: number | null) => or(x, "No fixed term");
     return [
-      row("Contracted recurring revenue (CRR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
+      row("Contracted ARR (CARR) at year end", "usd", y.map((x) => x.crr), { emphasis: "subtotal" }),
       row("Of which on a fixed term", "usd", y.map((x) => x.crrFixedTerm)),
       row("Of which with no fixed term (may leave after notice)", "usd", y.map((x) => x.crrNoTerm)),
       row("Total contract value (TCV) signed in the year, initial terms", "usd", y.map((x) => x.tcvSigned)),
@@ -450,8 +450,8 @@ export const financeConcentration: InvestorDataTable = {
     return [
       row("Largest firm's share of year-end ARR", "percent", y.map((x) => none(x.largestArrShare)), { emphasis: "subtotal" }),
       row("Top five firms' share of year-end ARR", "percent", y.map((x) => none(x.topFiveArrShare))),
-      row("Largest firm's share of the year's recognized revenue", "percent", y.map((x) => none(x.largestRevenueShare))),
-      row("Top five firms' share of the year's recognized revenue", "percent", y.map((x) => none(x.topFiveRevenueShare))),
+      row("Largest firm's share of the year's revenue", "percent", y.map((x) => none(x.largestRevenueShare))),
+      row("Top five firms' share of the year's revenue", "percent", y.map((x) => none(x.topFiveRevenueShare))),
       row("Live firms at year end", "count", y.map((x) => x.liveFirms)),
     ];
   },
@@ -513,9 +513,9 @@ export const scaleStaffingLeverage: InvestorDataTable = {
       row("Onboarding FTEs, average in the year", "count", y.map((x) => fte(x.onboardingFtes))),
       row("Central FTEs, average in the year", "count", y.map((x) => fte(x.centralFtes))),
       row("All FTEs, average in the year", "count", y.map((x) => fte(x.totalFtes)), { emphasis: "subtotal" }),
-      row("Recognized revenue per delivery FTE", "usd-k", y.map((x) => fte(x.revenuePerDeliveryFte))),
+      row("Revenue per delivery FTE", "usd-k", y.map((x) => fte(x.revenuePerDeliveryFte))),
       row("Gross profit per delivery FTE", "usd-k", y.map((x) => fte(x.grossPerDeliveryFte))),
-      row("Recognized revenue per FTE, all FTEs", "usd-k", y.map((x) => fte(x.revenuePerFte)), { emphasis: "subtotal" }),
+      row("Revenue per FTE, all FTEs", "usd-k", y.map((x) => fte(x.revenuePerFte)), { emphasis: "subtotal" }),
       row("Gross profit per FTE, all FTEs", "usd-k", y.map((x) => fte(x.grossPerFte))),
       row("Contracted fee per delivery FTE at year end (capacity per FTE)", "usd-k", y.map((x) => fte(x.feePerDeliveryFte))),
       row("Live firms per central FTE at year end", "multiple", y.map((x) => fte(x.membersPerCentralFte))),
@@ -649,7 +649,7 @@ export const msoFirmByContractYear: InvestorDataTable = {
       return [
         row(`${SIZE_LABEL[s]}: months of the contract year within the 60 months`, "months", c.map((x) => x.months)),
         row(`${SIZE_LABEL[s]}: contracted annual fee`, "usd-k", c.map((x) => live(x.contractedFee))),
-        row(`${SIZE_LABEL[s]}: recognized revenue`, "usd-k", c.map((x) => live(x.revenue))),
+        row(`${SIZE_LABEL[s]}: revenue`, "usd-k", c.map((x) => live(x.revenue))),
         row(`${SIZE_LABEL[s]}: delivery cost`, "usd-k", c.map((x) => live(x.delivery))),
         row(`${SIZE_LABEL[s]}: gross profit`, "usd-k", c.map((x) => live(x.gross)), { emphasis: "subtotal" }),
         row(`${SIZE_LABEL[s]}: gross margin`, "percent", c.map((x) => live(x.margin))),
@@ -676,7 +676,7 @@ export const financeRecurringMargin: InvestorDataTable = {
   rows: (r) => {
     const y = r.metrics.years;
     return [
-      row("Recognized revenue (all recurring)", "usd", y.map((x) => x.revenue)),
+      row("Revenue (all recurring)", "usd", y.map((x) => x.revenue)),
       row("Delivery cost", "usd", y.map((x) => x.delivery)),
       row("Recurring service gross margin", "percent", y.map((x) => or(x.grossMargin)), { emphasis: "subtotal" }),
       row("Launch cost (one-time, below gross profit)", "usd", y.map((x) => x.launchCost)),
@@ -693,7 +693,7 @@ export const financeRecurringMargin: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     NETWORK_UNITS,
-    "The model has no one-time fees, so all recognized revenue is recurring and the recurring service gross margin is the gross margin. Launch cost is the one-time cost of bringing firms live and sits below gross profit; the margin after launch cost shows its weight.",
+    "The model has no one-time fees, so all revenue is recurring and the recurring service gross margin is the gross margin. Launch cost is the one-time cost of bringing firms live and sits below gross profit; the margin after launch cost shows its weight.",
     "Capex and tax are not modeled, so free cash flow is operating cash flow.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,

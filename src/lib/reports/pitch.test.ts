@@ -119,7 +119,7 @@ test("01: recurring revenue is the engine's CRR and ARR; the first-year sentence
   const y1 = plain.metrics.years[0];
   const one = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 1 }, ...plain.metrics.years.slice(1)] } };
   const none = { ...plain, metrics: { ...plain.metrics, years: [{ ...y1, signedFirms: 0 }, ...plain.metrics.years.slice(1)] } };
-  assert.match(firstYearSentence(one), /^In the first year we close 1 new Firm-MSO member and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\.$/);
+  assert.match(firstYearSentence(one), /^In the first year we close 1 new Firm-MSO member and generate \$[\d.]+M in contracted ARR \(CARR\)\.$/);
   assert.equal(firstYearSentence(none), "No Firm-MSO member signs in the first year.");
   assert.ok(revenueRecurring.conclusion(plain).endsWith(firstYearSentence(plain)));
 });
@@ -283,7 +283,7 @@ test("01 version 2: the lead sentence, the CRR growth rate and the activated sha
     const c = revenueRecurringV2.conclusion(r);
     const shown = (k: number) => Math.round(k / 100) / 10;
     const gap = shown(y5.crr) - shown(y5.arr);
-    if (gap > 0) assert.ok(c.endsWith(`with a further ${"$"}${gap.toFixed(1)}M in contracted recurring revenue awaiting activation.`), c);
+    if (gap > 0) assert.ok(c.endsWith(`with a further ${"$"}${gap.toFixed(1)}M of CARR awaiting activation.`), c);
   }
   // Counts below ten are written out; one member is singular.
   const y1 = plain.metrics.years[0];
@@ -311,11 +311,11 @@ test("02 version 2: recovery in months, CRR over TMI and the owner's wording, al
     const m = metric(msoMemberPaybackV2, "payback");
     if (e.paybackAge !== null) assert.equal(m.format(e.paybackAge), `${e.paybackAge} ${e.paybackAge === 1 ? "month" : "months"}`);
     const c = msoMemberPaybackV2.conclusion(r);
-    assert.match(c, /^A (mix-weighted|medium) Firm-MSO generates \$[\d.]+M in annual contracted recurring revenue against a total member investment of \$\d+(\.\d)?[KM]\. Peak cash exposure is \$\d+(\.\d)?[KM], /);
+    assert.match(c, /^A (mix-weighted|medium) Firm-MSO generates \$[\d.]+M in contracted ARR \(CARR\) against a total member investment of \$\d+(\.\d)?[KM]\. Peak cash exposure is \$\d+(\.\d)?[KM], /);
     assert.ok(c.endsWith(", before Spaarke central operating costs."), c);
     if (e.paybackAge !== null && e.paybackAge < 10) assert.match(c, /with capital recovered within (one month|[a-z]+ months) of signing/);
   }
-  assert.equal(metric(msoMemberPaybackV2, "crrToTmi").format(22.2222), "22.2× CRR / TMI");
+  assert.equal(metric(msoMemberPaybackV2, "crrToTmi").format(22.2222), "22.2× CARR / TMI");
   // Not recovered within the horizon: said plainly.
   const late = { ...plain, metrics: { ...plain.metrics, oneFirm: { ...oneFirm(plain)!, paybackAge: null } } } as R;
   assert.match(msoMemberPaybackV2.conclusion(late), /its cumulative cash does not recover within 60 months/);

@@ -141,7 +141,7 @@ export const HEADLINE_LABELS: Record<HeadlineKey, string> = {
   cumulative: "Five-year cumulative savings",
   msoGross: "Firm-MSO Year 1 gross profit",
   firms5: "Year 5 operating Firm-MSOs",
-  revenue5: "Year 5 recognized revenue",
+  revenue5: "Year 5 revenue",
   financing: "24-month financing",
 };
 

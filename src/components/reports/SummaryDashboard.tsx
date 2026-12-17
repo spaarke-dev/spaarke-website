@@ -457,7 +457,7 @@ function Recurring({ result, level, nav, headline, description }: { result: R; l
       <Figures columns="grid-cols-3">
         <Figure
           id="crr5"
-          label="CRR at Y5"
+          label="CARR at Y5"
           value={textOf(revenueRecurring, "crr5", result)}
           note={valueOf(revenueRecurring, "crrCagr", result) === null ? undefined : textOf(revenueRecurring, "crrCagr", result)}
           // Growth reads green, a decline red (owner mock, 2026-12-16).
@@ -471,7 +471,7 @@ function Recurring({ result, level, nav, headline, description }: { result: R; l
         />
         <Figure id="signed5" label="Members signed by Y5" value={textOf(revenueRecurring, "signed5", result)} note={`${textOf(revenueRecurring, "live5", result)} operating`} />
       </Figures>
-      <Chart print={nav.print} title="Contracted (CRR) and activated (ARR) recurring revenue ($M)" periods={revenueRecurring.periods} series={lines} unit="usd" />
+      <Chart print={nav.print} title="CARR and ARR ($M)" periods={revenueRecurring.periods} series={lines} unit="usd" />
       <p className="text-fg-mid text-[12px]">The gap is signed scope awaiting activation. Recognized revenue is a separate measure of fees earned.</p>
     </Card>
   );

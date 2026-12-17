@@ -47,7 +47,7 @@ export const financeFiveYearSummary: ExhibitDef<R> = {
   metrics: [ebitda5, ebitda1, margin5, ocf5],
   periods: YEARS,
   series: [
-    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
+    { seriesId: "revenue", label: "Revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
     { seriesId: "gross", label: "Gross profit", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.gross) },
     { seriesId: "ebitda", label: EBITDA, unit: "usd", kind: "line", values: (r) => r.network.annual.map((y) => y.ebitda) },
     { seriesId: "operatingCashFlow", label: "Operating cash flow", unit: "usd", kind: "line", values: (r) => r.network.annual.map((y) => y.operatingCashFlow) },
@@ -55,7 +55,7 @@ export const financeFiveYearSummary: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Gross profit", cells: r.network.annual.map((y) => y.gross), unit: "usd" },
       { label: "Central cost", cells: r.network.annual.map((y) => y.central), unit: "usd" },
       { label: "Launch expense", cells: r.network.annual.map((y) => y.launchExpense), unit: "usd" },
@@ -103,7 +103,7 @@ export const financeFiveYearSummary: ExhibitDef<R> = {
     ],
   },
   methodology:
-    "Gross profit is recognized revenue less planned delivery cost. Operating EBITDA, before capex and tax, is gross profit less central cost and launch expense. Operating cash flow is cash collected less delivery cost, central cost, launch expense and other working capital. Capex, tax and payables are not modeled in the investor engine, so EBITA equals EBITDA and free cash flow equals operating cash flow; the approved Business Plan carries the full statements.",
+    "Gross profit is revenue less planned delivery cost. Operating EBITDA, before capex and tax, is gross profit less central cost and launch expense. Operating cash flow is cash collected less delivery cost, central cost, launch expense and other working capital. Capex, tax and payables are not modeled in the investor engine, so EBITA equals EBITDA and free cash flow equals operating cash flow; the approved Business Plan carries the full statements.",
   qualifications: [
     "Illustrative scenario, not a forecast.",
     "Operating EBITDA, before capex and tax; not audited statements.",
@@ -181,7 +181,7 @@ export const financeFiveYearSummaryV2: ExhibitDef<R> = {
       const a = r.network.annual;
       const on = entered(r);
       return [
-        { label: "Recognized revenue", cells: a.map((y) => y.revenue), unit: "usd" },
+        { label: "Revenue", cells: a.map((y) => y.revenue), unit: "usd" },
         percentRow("Revenue growth over the prior year", a.map((y) => y.revenueGrowth)),
         { label: "Gross profit", cells: a.map((y) => y.gross), unit: "usd" },
         { label: "Central cost", cells: a.map((y) => y.central), unit: "usd" },
@@ -226,7 +226,7 @@ export const financeFiveYearSummaryV2: ExhibitDef<R> = {
     parameters: [...financeFiveYearSummary.dependsOn.parameters, "capex1", "capex2", "capex3", "capex4", "capex5", "depreciationLife", "taxRate", "payablesDays", "badDebtRate", "onboardingLimit"],
   },
   methodology:
-    "Gross profit is recognized revenue less planned delivery cost. Operating EBITDA is gross profit less central cost, launch expense and bad debt (the share of billed revenue never collected). EBIT is EBITDA less straight-line depreciation of the capital expenditure, from the month it is spent; the model has no interest, so EBIT is the pre-tax income. Income tax is the tax rate on each year's positive EBIT after losses carried forward from earlier years, booked and paid in the year's last month; net income is EBIT less income tax. Operating cash flow is cash collected, net of bad debt, less operating costs paid after the payables days and other working capital. Free cash flow is operating cash flow less capital expenditure and income tax paid. Revenue growth is recognized revenue over the prior year's. The Rule of 40 adds revenue growth to the EBITDA margin; the variant adds it to the free cash flow margin. Both are undefined in Year 1.",
+    "Gross profit is revenue less planned delivery cost. Operating EBITDA is gross profit less central cost, launch expense and bad debt (the share of billed revenue never collected). EBIT is EBITDA less straight-line depreciation of the capital expenditure, from the month it is spent; the model has no interest, so EBIT is the pre-tax income. Income tax is the tax rate on each year's positive EBIT after losses carried forward from earlier years, booked and paid in the year's last month; net income is EBIT less income tax. Operating cash flow is cash collected, net of bad debt, less operating costs paid after the payables days and other working capital. Free cash flow is operating cash flow less capital expenditure and income tax paid. Revenue growth is revenue over the prior year's. The Rule of 40 adds revenue growth to the EBITDA margin; the variant adds it to the free cash flow margin. Both are undefined in Year 1.",
   qualifications: [
     "Illustrative scenario, not a forecast.",
     "Operating EBITDA, EBIT and net income from the scenario's inputs; not audited statements.",

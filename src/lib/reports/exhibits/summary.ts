@@ -70,8 +70,8 @@ function conclusion(r: R): string {
 
   const scale =
     revenue === null || revenue <= 0
-      ? "By Year 5 the network earns no recognized revenue."
-      : `By Year 5 the network has ${num(firms ?? 0)} operating Firm-MSOs and ${millions(revenue)} of recognized revenue.`;
+      ? "By Year 5 the network earns no revenue."
+      : `By Year 5 the network has ${num(firms ?? 0)} operating Firm-MSOs and ${millions(revenue)} of revenue.`;
   const earnings =
     ebitda === null
       ? ""

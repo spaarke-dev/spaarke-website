@@ -38,7 +38,7 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
     text: [
       "Spaarke establishes long-term, integrated operating relationships rather than selling individual software subscriptions or transactional services. Each Firm-MSO represents a significant recurring revenue commitment, with contemplated service agreements of 10\u201315 years or longer, supporting revenue durability and long-term economic value.",
       "Growth is driven by both the addition of new members and the expansion of operating capabilities within existing members. Spaarke leverages its shared technology, intellectual property and operating expertise across an expanding network, creating the potential for increasing revenue without a proportional increase in central operating costs.",
-      "Contracted recurring revenue (CRR) provides forward visibility into the revenue base, while activated recurring revenue (ARR) reflects operating relationships already generating recurring fees. The difference represents the opportunity to convert existing commercial commitments into operating revenue.",
+      "Contracted ARR (CARR) provides forward visibility into the revenue base, while ARR reflects operating relationships already generating recurring fees. The difference represents the opportunity to convert existing commercial commitments into operating revenue.",
     ].join("\n\n"),
   },
   financial: {
@@ -63,7 +63,7 @@ export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: 
     exhibitId: "mso.member-payback",
     // Owner wording, 2026-12-16.
     text: [
-      "Unlike conventional customer acquisition, each new Firm-MSO establishes a long-term operating relationship with substantial contracted recurring revenue. The initial member investment establishes the foundation for years of recurring economic contribution.",
+      "Unlike conventional customer acquisition, each new Firm-MSO establishes a long-term operating relationship with substantial contracted ARR. The initial member investment establishes the foundation for years of recurring economic contribution.",
       "As technology, AI and legal engineering improve delivery economics, Spaarke can realize increasing margins while members benefit from enhanced capabilities and operating efficiency.",
       "Short investment recovery periods allow Spaarke to redeploy capital into establishing additional Firm-MSOs, creating the potential for increasingly self-funded growth and reduced dependence on external capital.",
     ].join("\n\n"),

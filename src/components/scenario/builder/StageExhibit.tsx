@@ -1244,7 +1244,7 @@ export function ScaleCharts({ result, inputs }: { result: R; inputs?: InvestorV5
       )}
       {y5 && (
         <p className="text-fg text-[14px] leading-snug lg:col-span-2" data-recurring="">
-          <span className="font-semibold">Year 5 recurring revenue:</span> {roughMoney(y5.crr)} contracted (CRR) and {roughMoney(y5.arr)} in force (ARR). CRR counts every signed member at full scope; ARR counts live members at the scope they have activated.
+          <span className="font-semibold">Year 5 recurring revenue:</span> {roughMoney(y5.crr)} contracted ARR (CARR) and {roughMoney(y5.arr)} ARR from live contracts. CARR counts every signed member at full scope, including members not yet live; ARR counts live members at the scope they have activated.
         </p>
       )}
       {pace && (
@@ -1280,9 +1280,9 @@ export function ScaleCharts({ result, inputs }: { result: R; inputs?: InvestorV5
             { label: "MLO service revenue", values: revenue.map(roughMoney) },
             ...(result.metrics?.years
               ? [
-                  { label: "CRR at year end", values: result.metrics.years.map((y) => roughMoney(y.crr)) },
+                  { label: "CARR at year end", values: result.metrics.years.map((y) => roughMoney(y.crr)) },
                   { label: "ARR at year end", values: result.metrics.years.map((y) => roughMoney(y.arr)) },
-                  { label: "CRR signed, not yet live", values: result.metrics.years.map((y) => roughMoney(y.signedNotLive ?? 0)) },
+                  { label: "CARR signed, not yet live", values: result.metrics.years.map((y) => roughMoney(y.signedNotLive ?? 0)) },
                 ]
               : []),
             { label: "Spaarke central cost", values: central.map(roughMoney) },
@@ -1620,7 +1620,7 @@ function SustainabilityExhibit({ result, cases }: { result: R; cases?: FundingCa
       <CapitalCharts result={result} />
       {p && (
         <p className="text-fg text-[15px]" data-investment-productivity="">
-          <span className="font-semibold">Investment capital productivity, Year 5:</span> {p.crr ?? "N/A"} CRR, {p.arr ?? "N/A"} ARR, {p.revenue ?? "N/A"} revenue and {p.ebitda ?? "N/A"} EBITDA over the
+          <span className="font-semibold">Investment capital productivity, Year 5:</span> {p.crr ?? "N/A"} CARR, {p.arr ?? "N/A"} ARR, {p.revenue ?? "N/A"} revenue and {p.ebitda ?? "N/A"} EBITDA over the
           external capital raised. <span className="text-fg-mid">Revenue-to-capital and earnings-to-capital ratios, not investment returns or valuation multiples.</span>
         </p>
       )}

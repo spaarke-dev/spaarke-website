@@ -117,7 +117,7 @@ export function headerSentence(r: R, caseName = "this scenario"): string {
   const live = read(summaryKpis, "firms5", r);
   const signed = read(revenueRecurring, "signed5", r);
   const lead = `In ${caseName}, by Year 5`;
-  if (revenue === null || revenue <= 0) return `${lead} the network earns no recognized revenue.`;
+  if (revenue === null || revenue <= 0) return `${lead} the network earns no revenue.`;
   const members =
     signed === null || signed <= 0
       ? "we add no Firm-MSO members"
@@ -514,8 +514,8 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
         : `At the end of Year 5, ${count(live5)} ${live5 === 1 ? "Firm-MSO is" : "Firm-MSOs are"} operating, against ${count(live1)} at the end of Year 1, and ${activated}.`;
   const revenue =
     rev5 === null || rev5 <= 0
-      ? "The network earns no recognized revenue in Year 5."
-      : `Recognized revenue moves from ${moneyOr(rev1)} in Year 1 to ${text(networkAnnualRevenue, "revenue5", r)} in Year 5, from the fees each operating Firm-MSO pays.`;
+      ? "The network earns no revenue in Year 5."
+      : `Revenue moves from ${moneyOr(rev1)} in Year 1 to ${text(networkAnnualRevenue, "revenue5", r)} in Year 5, from the fees each operating Firm-MSO pays.`;
   const commercial = `${network} ${revenue}`;
 
   // 02: revenue, gross profit and operating EBITDA, with the margin.

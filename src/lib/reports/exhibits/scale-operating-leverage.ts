@@ -50,7 +50,7 @@ export const scaleOperatingLeverage: ExhibitDef<R> = {
   metrics: [centralShare, perCentralDollar, centralPerMso, breakEven, capacityShare],
   periods: YEARS,
   series: [
-    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
+    { seriesId: "revenue", label: "Revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
     { seriesId: "gross", label: "Gross profit", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.gross) },
     { seriesId: "central", label: "Central cost", unit: "usd", kind: "line", values: (r) => r.network.annual.map((y) => y.central) },
   ],
@@ -58,7 +58,7 @@ export const scaleOperatingLeverage: ExhibitDef<R> = {
     columns: YEARS,
     rows: (r) => [
       { label: "Operating Firm-MSOs at year end", cells: r.network.annual.map((y) => y.live), unit: "count" },
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Gross profit", cells: r.network.annual.map((y) => y.gross), unit: "usd" },
       { label: "Central cost", cells: r.network.annual.map((y) => y.central), unit: "usd" },
     ],
@@ -104,7 +104,7 @@ export const scaleOperatingLeverage: ExhibitDef<R> = {
     ],
   },
   methodology:
-    "The lean-operator figures hold the central budget and the contracted fee constant at the scenario's network size; gross profit uses the planned delivery cost of one Firm-MSO at full scope, and launch expense is excluded. The stepped-capacity share adds a capacity cost for each step above the base capacity. The five-year view sets the network's central cost against its recognized revenue and gross profit by year.",
+    "The lean-operator figures hold the central budget and the contracted fee constant at the scenario's network size; gross profit uses the planned delivery cost of one Firm-MSO at full scope, and launch expense is excluded. The stepped-capacity share adds a capacity cost for each step above the base capacity. The five-year view sets the network's central cost against its revenue and gross profit by year.",
   qualifications: ["Illustrative scenario, not a forecast.", "The capacity steps are planning hypotheses, not staffing limits or a capacity guarantee."],
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],

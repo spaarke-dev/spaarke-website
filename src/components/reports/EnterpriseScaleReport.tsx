@@ -208,7 +208,7 @@ function Network({ result }: { result: R }) {
     >
       <Kpis>
         <Kpi id="firms5" label="Operating Firm-MSOs" value={textOf(network, "firms5", result)} note="Year 5, at year end" />
-        <Kpi id="revenue5" label="Recognized revenue" value={textOf(network, "revenue5", result)} note="Year 5, earned in the year" />
+        <Kpi id="revenue5" label="Revenue" value={textOf(network, "revenue5", result)} note="Year 5, earned in the year" />
         <Kpi id="networkGrowth" label="Network growth" value={growth === null ? "N/A" : times(growth)} note={growth === null ? "No operating Firm-MSO in Year 1" : `Year 1 to Year 5, from ${plural(live1, "member", "members")} in Year 1`} />
       </Kpis>
       <div>
@@ -257,25 +257,25 @@ function Leverage({ result }: { result: R }) {
       <Kpis>
         <Kpi id="revenueGrowth" label="Revenue growth" value={finite(rGrowth) ? times(rGrowth) : "Not defined"} note={finite(rGrowth) ? "Year 1 to Year 5, modeled" : "Needs Year 1 revenue and central cost"} />
         <Kpi id="centralGrowth" label="Central cost growth" value={finite(cGrowth) ? times(cGrowth) : "Not defined"} note={finite(cGrowth) ? "Year 1 to Year 5, modeled" : "Needs Year 1 revenue and central cost"} />
-        <Kpi id="centralShare5" label="Central cost / revenue" value={share5 === null ? "Not defined" : pct(share5)} note="Year 5, share of recognized revenue" />
+        <Kpi id="centralShare5" label="Central cost / revenue" value={share5 === null ? "Not defined" : pct(share5)} note="Year 5, share of revenue" />
       </Kpis>
       {central5 !== null && a[4].revenue > 0 && (
         <p className="text-fg m-0 text-[16px] font-semibold" data-central-supports="">
-          {millions(central5)} of central expenditure supports {millions(a[4].revenue)} of recognized revenue in Year 5.
+          {millions(central5)} of central expenditure supports {millions(a[4].revenue)} of revenue in Year 5.
         </p>
       )}
       <div>
-        <ChartTitle>Growth multiples since Year 1: recognized revenue and central cost (Year 1 = 1{"×"})</ChartTitle>
+        <ChartTitle>Growth multiples since Year 1: revenue and central cost (Year 1 = 1{"×"})</ChartTitle>
         {indexed ? (
           <>
             <Legend
               items={[
-                { name: "Recognized revenue", color: SUMMARY_COLORS.blue },
+                { name: "Revenue", color: SUMMARY_COLORS.blue },
                 { name: "Central cost", color: SUMMARY_COLORS.amber },
               ]}
             />
             <Plot
-              label={`Since Year 1, recognized revenue grows ${times(rGrowth!)} and central cost ${times(cGrowth!)} by Year 5.`}
+              label={`Since Year 1, revenue grows ${times(rGrowth!)} and central cost ${times(cGrowth!)} by Year 5.`}
               lines={[
                 { name: "revenue", values: revenueIndex, color: SUMMARY_COLORS.blue, end: `${times(rGrowth!)} revenue` },
                 { name: "central", values: centralIndex, color: SUMMARY_COLORS.amber, end: `${times(cGrowth!)} central cost`, width: 3.5 },
@@ -284,10 +284,10 @@ function Leverage({ result }: { result: R }) {
               yTitle="Multiple of Year 1"
             />
             <ChartTable
-              caption="Recognized revenue and central cost, and each as a multiple of Year 1"
+              caption="Revenue and central cost, and each as a multiple of Year 1"
               periods={YEARS}
               series={[
-                rows("Recognized revenue", a.map((y) => y.revenue), "usd"),
+                rows("Revenue", a.map((y) => y.revenue), "usd"),
                 rows("Central cost", a.map((y) => y.central), "usd"),
                 rows("Revenue, multiple of Year 1 (derived)", revenueIndex, "multiple"),
                 rows("Central cost, multiple of Year 1 (derived)", centralIndex, "multiple"),
@@ -296,11 +296,11 @@ function Leverage({ result }: { result: R }) {
             />
           </>
         ) : (
-          <p className="text-fg-mid m-0 mt-2 text-[15px]">Growth since Year 1 is not defined: it needs Year 1 recognized revenue and central cost above zero.</p>
+          <p className="text-fg-mid m-0 mt-2 text-[15px]">Growth since Year 1 is not defined: it needs Year 1 revenue and central cost above zero.</p>
         )}
       </div>
       <div>
-        <ChartTitle>Central cost as a share of recognized revenue, by year</ChartTitle>
+        <ChartTitle>Central cost as a share of revenue, by year</ChartTitle>
         <dl className="m-0 mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5" data-central-share="">
           {a.map((y, i) => (
             <div key={i} className={`${panel} px-3 py-2`}>
@@ -311,8 +311,8 @@ function Leverage({ result }: { result: R }) {
         </dl>
       </div>
       <Basis>
-        {indexed && `Year 1 recognized revenue is ${millions(r1)}, a small base while the first Firm-MSOs activate, so the revenue multiple is large and describes the build-out rather than a rate to extend. `}
-        Central cost is the parent&rsquo;s shared cost in the network model, set against the network&rsquo;s recognized revenue in the same year. It excludes Firm-MSO delivery cost and launch cost: central leverage is not the delivery cost efficiency within each Firm-MSO (Firm-MSO Profitability) and not consolidated EBITDA (Financial Performance).{" "}
+        {indexed && `Year 1 revenue is ${millions(r1)}, a small base while the first Firm-MSOs activate, so the revenue multiple is large and describes the build-out rather than a rate to extend. `}
+        Central cost is the parent&rsquo;s shared cost in the network model, set against the network&rsquo;s revenue in the same year. It excludes Firm-MSO delivery cost and launch cost: central leverage is not the delivery cost efficiency within each Firm-MSO (Firm-MSO Profitability) and not consolidated EBITDA (Financial Performance).{" "}
         {gap === null ? "Central capacity steps are not entered, so staffing capacity is not validated." : gap > 0 ? `${plural(gap, "live firm is", "live firms are")} above central capacity at Year 5 end.` : "Live firms stay within central capacity at Year 5 end."}{" "}
         The steady-state view, a fixed network of {num(s.members)} Firm-MSOs with central cost per Firm-MSO and break-even size, is a different basis from these five-year results and stays on the Data tab with central cost by year.
       </Basis>
@@ -339,16 +339,16 @@ function Recurring({ result }: { result: R }) {
       number="03"
       title="Recurring Revenue and Durability"
       tagline="Long-term operating relationships create recurring revenue."
-      lead="Each Firm-MSO represents an integrated operating relationship with substantial annual contract value and an intended agreement duration of 10 to 15 years or longer. Contracted recurring revenue provides forward visibility; activated ARR reflects scope already in operation."
+      lead="Each Firm-MSO represents an integrated operating relationship with substantial annual contract value and an intended agreement duration of 10 to 15 years or longer. Contracted ARR (CARR) provides forward visibility; ARR reflects live contracts already in operation."
     >
       <Kpis>
-        <Kpi id="crr5" label="Year 5 CRR" value={textOf(recurring, "crr5", result)} note="Annualized signed scope" />
-        <Kpi id="arr5" label="Year 5 ARR" value={textOf(recurring, "arr5", result)} note="Annualized active scope" />
-        <Kpi id="crrCagr" label="CRR CAGR" value={cagr === null ? "Not defined" : `${Math.round(cagr)}%`} note={cagr === null ? "No Year 1 CRR to grow from" : "Year 1 to Year 5, four annual intervals"} tone={cagr !== null && cagr < 0 ? "negative" : "plain"} />
+        <Kpi id="crr5" label="Year 5 CARR" value={textOf(recurring, "crr5", result)} note="Every signed contract" />
+        <Kpi id="arr5" label="Year 5 ARR" value={textOf(recurring, "arr5", result)} note="Live contracts" />
+        <Kpi id="crrCagr" label="CARR CAGR" value={cagr === null ? "Not defined" : `${Math.round(cagr)}%`} note={cagr === null ? "No Year 1 CARR to grow from" : "Year 1 to Year 5, four annual intervals"} tone={cagr !== null && cagr < 0 ? "negative" : "plain"} />
       </Kpis>
       {y5.crr > 0 && (
         <SplitBar
-          label="Year 5 contracted recurring revenue composition"
+          label="Year 5 CARR composition"
           parts={[
             { name: "activated", value: shownM(y5.arr), text: millions(y5.arr), color: SUMMARY_COLORS.teal },
             { name: "awaiting activation", value: gap, text: `$${gap.toFixed(1)}M`, color: SUMMARY_COLORS.blueLight },
@@ -359,20 +359,20 @@ function Recurring({ result }: { result: R }) {
         <ChartTitle>Recurring revenue growth ($M, annualized at year end)</ChartTitle>
         <Legend
           items={[
-            { name: "Activated (ARR)", color: SUMMARY_COLORS.teal },
-            { name: "Contracted (CRR)", color: SUMMARY_COLORS.blue },
+            { name: "ARR", color: SUMMARY_COLORS.teal },
+            { name: "CARR", color: SUMMARY_COLORS.blue },
           ]}
         />
         <Plot
-          label={`Activated recurring revenue reaches ${millions(y5.arr)} and contracted recurring revenue ${millions(y5.crr)} at Year 5 end.`}
+          label={`ARR reaches ${millions(y5.arr)} and CARR ${millions(y5.crr)} at Year 5 end.`}
           lines={[
-            { name: "crr", values: crr, color: SUMMARY_COLORS.blue, end: `${millions(y5.crr)} CRR`, dashed: true, width: 2 },
+            { name: "crr", values: crr, color: SUMMARY_COLORS.blue, end: `${millions(y5.crr)} CARR`, dashed: true, width: 2 },
             { name: "arr", values: arr, color: SUMMARY_COLORS.teal, end: `${millions(y5.arr)} ARR`, width: 4 },
           ]}
           format={(v) => `$${num(v / 1000)}M`}
           yTitle="$M annualized"
         />
-        <ChartTable caption="Contracted and activated recurring revenue at year end" periods={recurring.periods} series={recurring.series.map((x) => rows(x.label, x.values(result)))} unit="usd" />
+        <ChartTable caption="CARR and ARR at year end" periods={recurring.periods} series={recurring.series.map((x) => rows(x.label, x.values(result)))} unit="usd" />
       </div>
       <Panel data-activation-gap="">
         {gap > 0 ? (
@@ -385,14 +385,14 @@ function Recurring({ result }: { result: R }) {
                 : "all of it from scope still activating within live firms."}
           </>
         ) : y5.crr > 0 ? (
-          "At Year 5 end, all contracted recurring revenue is activated."
+          "At Year 5 end, ARR equals CARR: every signed contract is live and fully activated."
         ) : (
           "No recurring revenue is contracted within the five years."
         )}{" "}
-        {exited > 0 ? `${plural(exited, "firm leaves", "firms leave")} the network within the five years, by exit or at a term end; ${exited === 1 ? "its" : "their"} scope is out of CRR.` : "No exits or term expirations occur within the five years in this scenario."} Mid-term amendments and step-downs are not modeled. Contract duration is intended, not guaranteed.
+        {exited > 0 ? `${plural(exited, "firm leaves", "firms leave")} the network within the five years, by exit or at a term end; ${exited === 1 ? "its" : "their"} scope is out of CARR.` : "No exits or term expirations occur within the five years in this scenario."} Mid-term amendments and step-downs are not modeled. Contract duration is intended, not guaranteed.
       </Panel>
       <Basis>
-        CRR and ARR are annualized point-in-time measures at year end, not recognized revenue or guaranteed contract value. Agreements are intended as long-duration commitments, subject to the actual agreement terms. The CAGR runs over four annual intervals, from Year 1 to Year 5 CRR, and is not defined without Year 1 CRR. The annual CRR and ARR schedule, with the activation gap split, is on the Data tab of Financial Performance.
+        CARR and ARR are annualized point-in-time measures at year end, not recognized revenue or guaranteed contract value. Agreements are intended as long-duration commitments, subject to the actual agreement terms. The CAGR runs over four annual intervals, from Year 1 to Year 5 CARR, and is not defined without Year 1 CARR. The annual CARR and ARR schedule, with the activation gap split, is on the Data tab of Financial Performance.
       </Basis>
     </Section>
   );
@@ -449,7 +449,7 @@ function Maturity({ result }: { result: R }) {
       )}
       <div className="grid gap-6 lg:grid-cols-2">
         <figure className="m-0 min-w-0" data-chart="Revenue by member maturity">
-          <ChartTitle>Revenue by contract year (% of recognized revenue)</ChartTitle>
+          <ChartTitle>Revenue by contract year (% of revenue)</ChartTitle>
           <Legend
             items={[
               { name: "First contract year", color: GRAY, box: true },
@@ -457,7 +457,7 @@ function Maturity({ result }: { result: R }) {
             ]}
           />
           <Plot
-            label={f5 === null ? "Revenue mix by contract year." : `In Year 5, ${pct(f5)} of recognized revenue comes from Firm-MSOs in their first contract year.`}
+            label={f5 === null ? "Revenue mix by contract year." : `In Year 5, ${pct(f5)} of revenue comes from Firm-MSOs in their first contract year.`}
             lines={[{ name: "first", values: first, color: "#3f4756", end: f5 === null ? undefined : pct(f5), points: (v) => `${Math.round(v)}%` }]}
             bands={[
               { upper: hundred, lower: first, color: SUMMARY_COLORS.teal, opacity: 0.75 },
@@ -468,7 +468,7 @@ function Maturity({ result }: { result: R }) {
             format={(v) => `${v}%`}
             yTitle="% of revenue"
           />
-          <ChartTable caption="Share of recognized revenue by contract year" periods={YEARS} series={[rows("First contract year", first, "percent"), rows("Later contract years", later, "percent")]} unit="percent" />
+          <ChartTable caption="Share of revenue by contract year" periods={YEARS} series={[rows("First contract year", first, "percent"), rows("Later contract years", later, "percent")]} unit="percent" />
         </figure>
         <figure className="m-0 min-w-0" data-chart="Delivery margin progression">
           <ChartTitle>Delivery margin: network blended and contract year 3+ (%)</ChartTitle>

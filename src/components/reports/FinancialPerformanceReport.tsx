@@ -209,12 +209,12 @@ function firstYearLoss(result: R): string | null {
   const bad = result.network.financials.entered.badDebt && tenths(y1.badDebt) !== 0 ? ` and bad debt of ${millions(y1.badDebt)}` : "";
   const opening =
     tenths(y1.revenue) > 0
-      ? `In Year 1, operating EBITDA is a loss of ${millions(-y1.ebitda)} on recognized revenue of ${millions(y1.revenue)}.`
-      : `In Year 1, with ${y1.revenue > 0 ? "recognized revenue under $0.1M" : "no recognized revenue"}, operating EBITDA is a loss of ${millions(-y1.ebitda)}.`;
-  const timing = firstRevenue > 1 ? `, carried from month 1 while recognized revenue starts in month ${firstRevenue}` : firstRevenue === 0 ? ", carried from month 1" : "";
+      ? `In Year 1, operating EBITDA is a loss of ${millions(-y1.ebitda)} on revenue of ${millions(y1.revenue)}.`
+      : `In Year 1, with ${y1.revenue > 0 ? "revenue under $0.1M" : "no revenue"}, operating EBITDA is a loss of ${millions(-y1.ebitda)}.`;
+  const timing = firstRevenue > 1 ? `, carried from month 1 while revenue starts in month ${firstRevenue}` : firstRevenue === 0 ? ", carried from month 1" : "";
   if (y1.gross >= 0)
     return `${opening} Member contribution after direct delivery costs is ${millions(y1.gross)}; the loss comes from central SG&A of ${millions(y1.central)}${timing}, and from member launch costs of ${millions(y1.launchExpense)}${bad}. It is investment ahead of scale in the central organization and new members, not a loss on member delivery.`;
-  return `${opening} Direct delivery costs exceed recognized revenue by ${tenths(-y1.gross) === 0 ? moneyK(-y1.gross) : millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
+  return `${opening} Direct delivery costs exceed revenue by ${tenths(-y1.gross) === 0 ? moneyK(-y1.gross) : millions(-y1.gross)}. Central SG&A of ${millions(y1.central)}${timing}, and member launch costs of ${millions(y1.launchExpense)}${bad} add to the loss.`;
 }
 
 /** Owner (2026-12-16): the fixed leads claim earnings, so a scenario with a Year 5 operating loss reads its own copy. */
@@ -238,7 +238,7 @@ function Growth({ result, link }: { result: R; link?: Link }) {
       }
     >
       <Kpis four>
-        <Kpi id="earned5" label="Y5 recognized revenue" value={textOf(toCash, "earned5", result)} note="Earned during the year" />
+        <Kpi id="earned5" label="Y5 revenue" value={textOf(toCash, "earned5", result)} note="Earned during the year" />
         <Kpi id="ebitda5" label="Y5 operating EBITDA" value={textOf(fiveYear, "ebitda5", result)} note="Operating earnings" tone={toneOf(valueOf(fiveYear, "ebitda5", result))} />
         <Kpi id="ebitdaMargin5" label="Y5 EBITDA margin" value={textOf(leverage, "ebitdaMargin5", result)} note="Unrounded EBITDA over revenue" tone={toneOf(valueOf(leverage, "ebitdaMargin5", result))} />
         <Kpi id="ebitdaPositiveYear" label="Annual profitability" value={turn < 0 ? "Not within 5 years" : `Year ${turn + 1}`} note={turn < 0 ? "No positive annual EBITDA" : "First positive EBITDA"} tone={turn < 0 ? "negative" : "plain"} />
@@ -246,7 +246,7 @@ function Growth({ result, link }: { result: R; link?: Link }) {
       <div>
         <ChartTitle>Revenue and earnings progression</ChartTitle>
         <div className="mt-3 grid gap-5 md:grid-cols-2 md:gap-6">
-          <YearPanel title="Recognized revenue ($M)" values={a.map((y) => y.revenue)} color={SUMMARY_COLORS.blue} />
+          <YearPanel title="Revenue ($M)" values={a.map((y) => y.revenue)} color={SUMMARY_COLORS.blue} />
           <YearPanel title="Operating EBITDA ($M)" values={a.map((y) => y.ebitda)} color={SUMMARY_COLORS.teal} zero />
         </div>
       </div>
@@ -404,7 +404,7 @@ function Bridge({ result, link }: { result: R; link?: Link }) {
         {adds
           ? `Year 5 bridge, rounded as shown: ${tenthsText(c)} ${MINUS} ${tenthsText(s)} ${MINUS} ${tenthsText(l)}${badOn ? ` ${MINUS} ${tenthsText(b)} of bad debt` : ""} = ${tenthsText(e)}. `
           : "Year 5 bridge; the figures are rounded and the exact bridge is on the Data tab. "}
-        Firm-MSO contribution is recognized revenue less direct delivery costs. Central SG&amp;A supports the enterprise; member launch costs establish new members. Each is deducted once, at the consolidated level, and neither is in
+        Firm-MSO contribution is revenue less direct delivery costs. Central SG&amp;A supports the enterprise; member launch costs establish new members. Each is deducted once, at the consolidated level, and neither is in
         delivery costs{badOn ? "; bad debt on billed revenue is deducted as its own line" : ""}. Revenue is external fees from member firms only, so there are no intercompany fees to eliminate. Contribution is an operating
         measure, not distributable cash. The annual bridge is on the Data tab.
       </Basis>
@@ -565,13 +565,13 @@ function RevenueDeliveryChart({ result }: { result: R }) {
     endY[0] = mid - 17;
     endY[1] = mid + 17;
   }
-  const label = `Recognized revenue ${revenue.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}. Delivery cost ${delivery.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.`;
+  const label = `Revenue ${revenue.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}. Delivery cost ${delivery.map((k, i) => `${YEARS[i]} ${millions(k)}`).join(", ")}.`;
   return (
     <figure className="m-0" data-chart="Revenue against delivery cost">
       <p className="text-fg-mid m-0 flex flex-wrap gap-x-4 gap-y-1 text-[14px]">
         <span>
           <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.blue }} />
-          Recognized revenue
+          Revenue
         </span>
         <span>
           <span className="mr-1.5 inline-block h-[3px] w-4 rounded-full align-middle" style={{ background: SUMMARY_COLORS.gray }} />
@@ -607,9 +607,9 @@ function RevenueDeliveryChart({ result }: { result: R }) {
         ))}
       </svg>
       <ChartTable
-        caption="Recognized revenue, delivery cost and gross profit by year"
+        caption="Revenue, delivery cost and gross profit by year"
         periods={YEARS}
-        series={[rows("Recognized revenue", revenue), rows("Delivery cost", delivery), rows("Gross profit", a.map((y) => y.gross))]}
+        series={[rows("Revenue", revenue), rows("Delivery cost", delivery), rows("Gross profit", a.map((y) => y.gross))]}
         unit="usd"
       />
     </figure>
@@ -673,11 +673,11 @@ function Margins({ result, link }: { result: R; link?: Link }) {
         )}
         {e1 !== null && e1 < 0 && (
           <Note data="early-margin">
-            The Year 1 EBITDA margin of {pct(e1)} reflects a loss of {millions(-y1.ebitda)} on recognized revenue of {millions(y1.revenue)}: a small revenue base in the first year, not a measure of mature economics.
+            The Year 1 EBITDA margin of {pct(e1)} reflects a loss of {millions(-y1.ebitda)} on revenue of {millions(y1.revenue)}: a small revenue base in the first year, not a measure of mature economics.
           </Note>
         )}
         <Basis>
-          Margins are calculated from unrounded recognized revenue and are not shown for a year without revenue. Gross margin is revenue less direct delivery cost, before central SG&amp;A and launch cost. The blended margin includes newly
+          Margins are calculated from unrounded revenue and are not shown for a year without revenue. Gross margin is revenue less direct delivery cost, before central SG&amp;A and launch cost. The blended margin includes newly
           launched Firm-MSOs; margin by portfolio maturity is on the{" "}
           {link ? (
             <a {...link({ report: "enterprise-scale" })} className="underline underline-offset-2">
@@ -771,7 +771,7 @@ function CashConversion({ result }: { result: R }) {
       lead="Revenue recognition, billing and collection measure different stages of the commercial relationship. Billing in advance can support working capital, but cash received before services are earned represents an obligation to deliver those services."
     >
       <Kpis>
-        <Kpi id="earned5" label="Year 5 revenue earned" value={textOf(toCash, "earned5", result)} note="Recognized revenue" />
+        <Kpi id="earned5" label="Year 5 revenue earned" value={textOf(toCash, "earned5", result)} note="Fees earned in the year" />
         <Kpi id="collected5" label="Year 5 cash collected" value={textOf(toCash, "collected5", result)} note="Includes timing differences" />
         <Kpi id="contractLiabilities5" label="Year 5 contract liabilities" value={textOf(toCash, "contractLiabilities5", result)} note="Year-end balance" />
       </Kpis>

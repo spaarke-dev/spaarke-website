@@ -431,7 +431,7 @@ export function InvestorResults({ view, a, reference }: { view: InvestorViewId; 
               ]
             : [
                 ["Year 5 operating MSOs", num(last.live)],
-                ["Year 5 recognized revenue", millions(last.revenue)],
+                ["Year 5 revenue", millions(last.revenue)],
                 ["Year 5 operating contribution", millions(last.operating)],
                 ["Year 5 activated annualized fees", millions(last.exitFees)],
                 ["Year 5 gross margin", pct(last.margin)],
@@ -473,7 +473,7 @@ export function InvestorResults({ view, a, reference }: { view: InvestorViewId; 
       ) : (
         <>
           <LineChart
-            title="Recognized revenue, gross profit and operating contribution ($K)"
+            title="Revenue, gross profit and operating contribution ($K)"
             labels={yr.map((x) => `Y${x.year}`)}
             series={[
               { name: "Revenue", values: yr.map((x) => x.revenue) },
@@ -487,7 +487,7 @@ export function InvestorResults({ view, a, reference }: { view: InvestorViewId; 
             series={[
               { name: "Contracted annualized fees", values: yr.map((x) => x.contractedFees) },
               { name: "Activated annualized fees", values: yr.map((x) => x.exitFees) },
-              { name: "Recognized revenue", values: yr.map((x) => x.revenue) },
+              { name: "Revenue", values: yr.map((x) => x.revenue) },
             ]}
           />
         </>
