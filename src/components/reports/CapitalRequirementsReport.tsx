@@ -505,7 +505,7 @@ function Productivity({ result }: { result: R }) {
   const crrX = ratio(crr);
   const arrX = ratio(arr);
   const outcomes: [string, string, string, string][] = [
-    ["CRR", textOf(recurring, "crr5", result), crrX === null ? "N/A against capital raised" : `${crrX} capital raised`, SUMMARY_COLORS.blue],
+    ["CARR", textOf(recurring, "crr5", result), crrX === null ? "N/A against capital raised" : `${crrX} capital raised`, SUMMARY_COLORS.blue],
     ["ARR", textOf(recurring, "arr5", result), arrX === null ? "N/A against capital raised" : `${arrX} capital raised`, SUMMARY_COLORS.teal],
     ["Operating members", live5 === null ? "Not available" : String(live5), signed5 === null ? "" : `${signed5} signed`, "#3b5a8f"],
     ["Operating EBITDA", textOf(finance, "ebitda5", result), "Year 5", ebitda !== null && ebitda < 0 ? SUMMARY_COLORS.red : NAVY],
@@ -519,8 +519,8 @@ function Productivity({ result }: { result: R }) {
       lead="The investment thesis is to establish long-duration operating relationships that generate recurring revenue and economic contribution. Investment capital productivity measures the modeled operating scale achieved relative to the external capital raised, rather than simply the cash remaining."
     >
       <Kpis>
-        <Kpi id="crr5" label="Year 5 CRR" value={textOf(recurring, "crr5", result)} note="Signed annualized scope" />
-        <Kpi id="arr5" label="Year 5 ARR" value={textOf(recurring, "arr5", result)} note="Activated annualized scope" />
+        <Kpi id="crr5" label="Year 5 CARR" value={textOf(recurring, "crr5", result)} note="Every signed contract" />
+        <Kpi id="arr5" label="Year 5 ARR" value={textOf(recurring, "arr5", result)} note="Live contracts" />
         <Kpi id="ebitda5" label="Year 5 operating EBITDA" value={textOf(finance, "ebitda5", result)} note="Modeled earnings, before capex and tax" tone={ebitda !== null && ebitda < 0 ? "negative" : "plain"} />
       </Kpis>
       <figure className="m-0 min-w-0" data-chart="Capital productivity">
@@ -528,7 +528,7 @@ function Productivity({ result }: { result: R }) {
         <div
           className="mt-3"
           role="img"
-          aria-label={`External capital raised ${millions(capital)}. Parallel Year 5 outcomes: CRR ${outcomes[0][1]}, ${outcomes[0][2]}; ARR ${outcomes[1][1]}, ${outcomes[1][2]}; ${outcomes[2][1]} operating members${signed5 === null ? "" : `, ${signed5} signed`}; operating EBITDA ${outcomes[3][1]}.`}
+          aria-label={`External capital raised ${millions(capital)}. Parallel Year 5 outcomes: CARR ${outcomes[0][1]}, ${outcomes[0][2]}; ARR ${outcomes[1][1]}, ${outcomes[1][2]}; ${outcomes[2][1]} operating members${signed5 === null ? "" : `, ${signed5} signed`}; operating EBITDA ${outcomes[3][1]}.`}
         >
           <div className="mx-auto max-w-[320px] rounded-xl px-5 py-4 text-center text-white" style={{ background: NAVY }} data-funding-box="">
             <p className="m-0 text-[15px] font-semibold">External capital raised</p>
@@ -544,7 +544,7 @@ function Productivity({ result }: { result: R }) {
                   <p className="m-0 text-[15px] font-semibold">{name}</p>
                   <p className="font-display m-0 mt-1 text-[30px] leading-tight font-semibold tabular-nums">{value}</p>
                   {note && (
-                    <p className="m-0 mt-1 text-[15px] font-semibold" data-ratio={name === "CRR" || name === "ARR" ? "" : undefined}>
+                    <p className="m-0 mt-1 text-[15px] font-semibold" data-ratio={name === "CARR" || name === "ARR" ? "" : undefined}>
                       {note}
                     </p>
                   )}
@@ -555,13 +555,13 @@ function Productivity({ result }: { result: R }) {
         </div>
         <ChartTable
           caption="External capital raised and the Year 5 outcomes"
-          periods={["External capital raised", "Year 5 CRR", "Year 5 ARR", "Year 5 operating EBITDA"]}
+          periods={["External capital raised", "Year 5 CARR", "Year 5 ARR", "Year 5 operating EBITDA"]}
           series={[rows("Amount", [capitalK, crr, arr, ebitda])]}
           unit="usd"
         />
       </figure>
       <Text data-members="">
-        All outputs are parallel results of the same modeled operating plan; CRR includes ARR and is not additive. Ratios are revenue-to-capital measures, not investment returns or valuation multiples. They follow from the operating
+        All outputs are parallel results of the same modeled operating plan; CARR includes ARR and is not additive. Ratios are revenue-to-capital measures, not investment returns or valuation multiples. They follow from the operating
         plan: more capital raised alone does not change the outcomes.
       </Text>
       {secondary && (
@@ -571,7 +571,7 @@ function Productivity({ result }: { result: R }) {
         </Text>
       )}
       <Basis>
-        CRR and ARR are Year 5 year-end annualized run rates, the same figures as the Enterprise Scale report. Investment capital productivity divides them, as shown, by the cumulative external capital raised through month 60 (
+        CARR and ARR are Year 5 year-end annualized run rates, the same figures as the Enterprise Scale report. Investment capital productivity divides them, as shown, by the cumulative external capital raised through month 60 (
         {millions(capital)}); with no capital raised the ratio is N/A. Capital raised, the funding requirement and the operating funding need are different figures. Every ratio, including revenue and EBITDA to capital, is on the
         Data tab (capital productivity, efficiency and utilization).
       </Basis>

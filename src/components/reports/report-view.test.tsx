@@ -111,7 +111,7 @@ function enterpriseScaleShown(r: ReturnType<typeof calculate>): string[] {
     // 02 Enterprise Operating Leverage
     ...(a[0].revenue > 0 && a[0].central > 0 ? [times(a[4].revenue / a[0].revenue), times(a[4].central / a[0].central)] : []),
     a[4].revenue > 0 ? text("finance.contribution-bridge", "centralShare5") : "Not defined",
-    `${text("finance.contribution-bridge", "central5")} of central expenditure supports ${millions(a[4].revenue)} of recognized revenue in Year 5.`,
+    `${text("finance.contribution-bridge", "central5")} of central expenditure supports ${millions(a[4].revenue)} of revenue in Year 5.`,
     // 03 Recurring Revenue and Durability
     text("revenue.recurring", "crr5"),
     text("revenue.recurring", "arr5"),
@@ -228,7 +228,7 @@ for (const id of REPORTS) {
       assert.ok(s2.includes("Two sources of operating leverage. One profitable enterprise."), "02 tagline");
       assert.deepEqual([...s1.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["earned5", "ebitda5", "ebitdaMargin5", "ebitdaPositiveYear"]);
       assert.deepEqual([...s2.matchAll(/data-metric="([^"]+)"/g)].map((m) => m[1]), ["contribution5", "central5", "launch5", "ebitda5"]);
-      assert.ok(s1.includes(`data-chart="${esc("Recognized revenue ($M)")}"`) && s1.includes(`data-chart="${esc("Operating EBITDA ($M)")}"`), "two panels");
+      assert.ok(s1.includes(`data-chart="${esc("Revenue ($M)")}"`) && s1.includes(`data-chart="${esc("Operating EBITDA ($M)")}"`), "two panels");
       assert.equal(s1.includes("data-first-positive="), r.network.annual.some((y) => y.ebitda > 0), "first positive year annotation");
       assert.ok(s1.includes("data-ebitda-not-cash=") && /not monthly cash sustainability or free cash flow/.test(s1), "EBITDA is not cash");
       if (r.network.annual[0].ebitda < 0) assert.ok(s1.includes("data-first-year-loss="), "Year 1 loss drivers");
@@ -499,7 +499,7 @@ test("capital-requirements follows the Round 2 brief: taglines, the bridge, the 
     "Not an approved optimal raise",
     "Strategic capital headroom",
     "One capitalization plan, four economic outcomes",
-    "CRR includes ARR and is not additive",
+    "CARR includes ARR and is not additive",
     "not investment returns",
     `all ${r.tornado.ranked.length} shocks to the unchanged launch plan`,
     "unmitigated stress test, not a forecast",

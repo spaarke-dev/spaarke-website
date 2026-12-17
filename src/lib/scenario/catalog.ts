@@ -240,7 +240,7 @@ const ROWS: Row[] = [
 
   // Launch driver and the top-down revenue target (scenario, release 05.04)
   ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1), the plan scaled to reach the Year 5 revenue target (2) or the signings by firm size (3).", "choice", "code", "scenario", DRIVER, 4],
-  ["revenueTarget5", "Year 5 revenue target", "The Year 5 recognized revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
+  ["revenueTarget5", "Year 5 revenue target", "The Year 5 revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
 
   // Signings by firm size, with onboarding and ramp by size (scenario, release 05.05)
   ["signSmall1", "Small firms signed in Year 1", "The number of small member firms that sign in Year 1; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],

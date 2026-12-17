@@ -265,7 +265,7 @@ test("chart values reconcile to the canonical exhibits' series", () => {
   };
   const fmt = (unit: Parameters<typeof formatUnit>[0], vs: (number | null)[]) => vs.map((v) => esc(formatUnit(unit, v)));
   const of = (e: typeof revenueRecurring, unit: Parameters<typeof formatUnit>[0], ids: string[]) => ids.map((id) => fmt(unit, e.series.find((s) => s.seriesId === id)!.values(r)));
-  assert.deepEqual(table("Contracted (CRR) and activated (ARR) recurring revenue ($M)").map((c) => c[1]), of(revenueRecurring, "usd", ["crr", "arr"]));
+  assert.deepEqual(table("CARR and ARR ($M)").map((c) => c[1]), of(revenueRecurring, "usd", ["crr", "arr"]));
   const sizes = ["small", "medium", "large"].filter((id) => msoMemberPayback.series.find((s) => s.seriesId === id)!.values(r).some((v) => v !== null));
   assert.ok(sizes.length > 0);
   assert.deepEqual(table("Cumulative cash of one Firm-MSO, months after signing ($K)").map((c) => c[1]), of(msoMemberPayback, "usd-k", sizes));
@@ -484,13 +484,13 @@ test("the header cards are not repeated in the exhibit cards; each card shows it
 });
 test("01 and 03 legends name their series", () => {
   const html = render();
-  for (const l of ["CRR, contracted", "ARR, activated"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
-  for (const l of ["Recognized revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
+  for (const l of ["CARR", "ARR"]) assert.ok(block(html, "revenue.recurring").includes(l), l);
+  for (const l of ["Revenue", "Delivery cost"]) assert.ok(block(html, "scale.revenue-delivery").includes(l), l);
   // 01 states the first year in a sentence.
   // 02: the owner's lead and card labels (2026-12-16).
   const pb = block(html, "mso.member-payback");
   assert.ok(pb.includes(esc(PAYBACK_LEAD)));
-  for (const t of ["Investment recovery", "From signing", "total investment", "Annual contracted revenue", "CRR / TMI"]) assert.ok(pb.includes(t), t);
+  for (const t of ["Investment recovery", "From signing", "total investment", "Annual contracted revenue", "CARR / TMI"]) assert.ok(pb.includes(t), t);
   // Sensitivities (owner review, 2026-12-16): the lead and the two panels, figures from the scenario.
   const sv = block(html, "capital.tornado");
   assert.ok(sv.includes(esc(SENSITIVITY_LEAD)));
@@ -511,10 +511,10 @@ test("01 and 03 legends name their series", () => {
   for (const t of ["Initial economics", "pts expansion", "Enterprise profitability"]) assert.ok(lv.includes(t), t);
   // 01 leads with the owner's sentence, figures from the scenario (2026-12-16), and the CRR growth rate under the CRR figure.
   assert.ok(block(html, "revenue.recurring").includes(`data-first-year="">${esc(recurringLead(r))}<`));
-  assert.match(recurringLead(r), /^In Year 1, we sign [a-z]+ new Firm-MSO members? and generate \$[\d.]+M in contracted recurring revenue \(CRR\)\. Contracted recurring revenue grows at a compound annual growth rate of \d+%, reaching \$[\d.]+M by Year 5, with \d+ signed and \d+ operating Firm-MSOs\.$/);
+  assert.match(recurringLead(r), /^In Year 1, we sign [a-z]+ new Firm-MSO members? and generate \$[\d.]+M in contracted ARR \(CARR\)\. CARR grows at a compound annual growth rate of \d+%, reaching \$[\d.]+M by Year 5, with \d+ signed and \d+ operating Firm-MSOs\.$/);
   const crr = block(html, "revenue.recurring").slice(block(html, "revenue.recurring").indexOf('data-metric="crr5"'));
   assert.match(crr.slice(0, crr.indexOf("</div>")), /\d+% CAGR/);
-  assert.match(block(html, "revenue.recurring"), /[\d.]+% of CRR activated/);
+  assert.match(block(html, "revenue.recurring"), /[\d.]+% of CARR live/);
 });
 test("the capital conclusion sits under the KPIs and follows the scenario", () => {
   const kinds = [r, short, negative].map((x) => /data-capital-conclusion="([a-z-]+)"/.exec(renderFor(x))?.[1]);

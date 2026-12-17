@@ -106,7 +106,7 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     const monthly = rows("finance.monthly");
     const annual = rows("finance.annual-pl");
     for (const [m, a] of [
-      ["Recognized revenue", "Recognized revenue"],
+      ["Revenue", "Revenue"],
       ["Consolidated operating EBITDA, before capex and tax", "Consolidated operating EBITDA, before capex and tax"],
       ["Less delivery cost", "Delivery cost"],
       ["Operating cash flow", "Operating cash flow"],
@@ -119,7 +119,7 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
   test(`${name}: P&L identities hold in the tables`, () => {
     for (const id of ["finance.annual-pl", "finance.monthly"]) {
       const t = rows(id);
-      const revenue = rowOf(t, "Recognized revenue");
+      const revenue = rowOf(t, "Revenue");
       const delivery = rowOf(t, id === "finance.monthly" ? "Less delivery cost" : "Delivery cost");
       const gross = rowOf(t, "Firm-MSO gross profit, before central cost");
       const central = rowOf(t, "Less central cost");
@@ -133,7 +133,7 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     const pl = rows("finance.annual-pl");
     const fees = ["Base fees", "Options", "Overage", "Dedicated capacity", "Reimbursables"].map((l) => rowOf(pl, l));
     const credits = rowOf(pl, "Less credits");
-    rowOf(pl, "Recognized revenue").forEach((v, i) => close(fees.reduce((s, f) => s + f[i], 0) - credits[i], v, `fees to revenue ${i}`));
+    rowOf(pl, "Revenue").forEach((v, i) => close(fees.reduce((s, f) => s + f[i], 0) - credits[i], v, `fees to revenue ${i}`));
     const costs = ["Delivery personnel", "Technology and AI", "Other delivery cost", "Dedicated capacity cost", "Assurance and minimum cost"].map((l) => rowOf(pl, l));
     rowOf(pl, "Delivery cost").forEach((v, i) => close(costs.reduce((s, f) => s + f[i], 0), v, `costs to delivery ${i}`));
   });
@@ -144,14 +144,14 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     const firms5 = metric("network.annual-revenue", "firms5");
     const ebitda5 = metric("finance.five-year-summary", "ebitda5");
     const five = rows("summary.five-year");
-    assert.equal(rowOf(five, "Recognized revenue")[4], revenue5);
+    assert.equal(rowOf(five, "Revenue")[4], revenue5);
     assert.equal(rowOf(five, "Consolidated operating EBITDA, before capex and tax")[4], ebitda5);
     assert.equal(rowOf(five, "Operating Firm-MSOs at year end")[4], firms5);
     const head = rows("summary.headline-metrics");
-    assert.equal(rowOf(head, "Year 5 recognized revenue")[0], revenue5);
+    assert.equal(rowOf(head, "Year 5 revenue")[0], revenue5);
     assert.equal(rowOf(head, "Year 5 consolidated operating EBITDA, before capex and tax")[0], ebitda5);
     assert.equal(rowOf(head, "Year 5 operating Firm-MSOs at year end")[0], firms5);
-    assert.equal(rowOf(rows("finance.annual-pl"), "Recognized revenue")[4], revenue5);
+    assert.equal(rowOf(rows("finance.annual-pl"), "Revenue")[4], revenue5);
     assert.equal(rowOf(rows("scale.annual-activation"), "Operating Firm-MSOs at year end")[4], firms5);
     assert.equal(rowOf(rows("scale.monthly-cohorts"), "Operating Firm-MSOs")[59], firms5);
     assert.equal(rowOf(rows("summary.headline-metrics"), "Year-one contracted fee, one member at full scope (not revenue)")[0], metric("member.fee-bridge", "fee"));

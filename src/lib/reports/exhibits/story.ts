@@ -284,7 +284,7 @@ export const financeContributionBridge: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: annual(r).map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: annual(r).map((y) => y.revenue), unit: "usd" },
       { label: "Firm-MSO delivery cost", cells: annual(r).map((y) => y.delivery), unit: "usd" },
       { label: "Firm-MSO contribution", cells: annual(r).map((y) => y.gross), unit: "usd" },
       { label: "Central SG&A", cells: annual(r).map((y) => y.central), unit: "usd" },

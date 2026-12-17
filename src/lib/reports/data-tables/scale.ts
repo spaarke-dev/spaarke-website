@@ -247,7 +247,7 @@ export const scaleCentralCapacity: InvestorDataTable = {
           ]),
       row("Central cost applied in the network model", "usd", a.map((y) => y.central), { emphasis: "total" }),
       row("Operating Firm-MSOs at year end", "count", a.map((y) => y.live)),
-      row("Central cost as a share of recognized revenue (derived)", "percent", a.map((y) => derivedPercent(y.central, y.revenue) ?? NOT_DEFINED)),
+      row("Central cost as a share of revenue (derived)", "percent", a.map((y) => derivedPercent(y.central, y.revenue) ?? NOT_DEFINED)),
     ];
   },
   dependsOn: {

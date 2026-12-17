@@ -98,3 +98,16 @@ test("the Proposition's figures are the canonical exhibits' figures for the Plan
   assert.ok(html.includes("Capitalization strategy") && html.includes("Establish."));
   assert.ok(html.includes("Revenue-to-capital ratios over the external capital raised, not investment returns or valuation multiples."));
 });
+
+test("the Proposition uses the investor terms: CARR and ARR, never CRR or activated ARR (owner, 2026-12-17)", () => {
+  const plan = pitchExhibitsFor(lab, null, all)!;
+  const result = calculate(syntheticV5);
+  const links = { summary: "/investor/lab", lab: "/investor/lab", capital: "/c", scale: "/s", member: "/m" };
+  const html = renderToStaticMarkup(createElement(PropositionSection, { o: parseOpportunity(MATERIAL), plan, result, links }));
+  // Visible text only: ids, data attributes and keys such as data-metric="crr5" stay as they are.
+  const text = html.replace(/<[^>]*>/g, " ");
+  assert.match(text, /\bCARR\b/);
+  assert.match(text, /\bARR\b/);
+  assert.doesNotMatch(text, /\bCRR\b/);
+  assert.doesNotMatch(text, /activated ARR|contracted recurring revenue|recognized revenue/i);
+});

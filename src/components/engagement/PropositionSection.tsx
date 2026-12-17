@@ -202,9 +202,9 @@ export function PropositionSection({
           <Panel
             title="Scale translates into earnings"
             lead="A growing member network and improving delivery economics support enterprise profitability."
-            note={`Y5 recognized revenue ${revenue5 === null ? "not available" : millions(revenue5)}. ${turn === null ? "Annual operating EBITDA stays negative through Year 5." : turn === 1 ? "Annual operating EBITDA positive from Y1." : `Annual operating EBITDA positive in Y${turn}.`}`}
+            note={`Y5 revenue ${revenue5 === null ? "not available" : millions(revenue5)}. ${turn === null ? "Annual operating EBITDA stays negative through Year 5." : turn === 1 ? "Annual operating EBITDA positive from Y1." : `Annual operating EBITDA positive in Y${turn}.`}`}
           >
-            <SvgChart label="Recognized revenue and operating EBITDA by year" periods={summaryTrajectory.periods.map((p) => p.replace("Year ", "Y"))} series={earnings} unit="usd" compact zeroLine viewWidth={540} />
+            <SvgChart label="Revenue and operating EBITDA by year" periods={summaryTrajectory.periods.map((p) => p.replace("Year ", "Y"))} series={earnings} unit="usd" compact zeroLine viewWidth={540} />
           </Panel>
         </div>
       </div>
@@ -241,7 +241,7 @@ export function PropositionSection({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl bg-[#eef2f7] p-4" data-metric="crr5">
-                  <p className={TILE_LABEL}>Y5 CRR</p>
+                  <p className={TILE_LABEL}>Y5 CARR</p>
                   <p className={TILE_FIGURE}>{textOf(revenueRecurring, "crr5", result)}</p>
                   {timesFunding(crr5, funding) && <p className={TILE_NOTE}>{timesFunding(crr5, funding)}</p>}
                 </div>

@@ -19,7 +19,7 @@ test("a host's presentation changes labels, title style and the table, never the
   const pitch = render(PITCH);
   assert.match(plain, /<table/);
   assert.doesNotMatch(pitch, /<table/);
-  assert.match(plain, /Year 5 recognized revenue/);
+  assert.match(plain, /Year 5 revenue/);
   assert.match(pitch, /Revenue Y5/);
   assert.match(pitch, /Number of Firms/);
   assert.doesNotMatch(pitch, /Year 5 operating Firm-MSOs/);

@@ -72,18 +72,18 @@ export const oneFirmLabel = (r: R) => (oneFirmIsMix(r) ? "Mix-weighted" : "Mediu
 // ------------------------------------------------- 01 recurring revenue
 
 const years = (r: R) => r.metrics.years;
-const crr5: MetricDef<R> = { metricId: "crr5", label: "Contracted recurring revenue (CRR) at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].crr, format: millions };
-const arr5: MetricDef<R> = { metricId: "arr5", label: "Activated recurring revenue (ARR) at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].arr, format: millions };
+const crr5: MetricDef<R> = { metricId: "crr5", label: "Contracted ARR (CARR) at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].crr, format: millions };
+const arr5: MetricDef<R> = { metricId: "arr5", label: "ARR at Year 5 end", unit: "usd", period: "year", read: (r) => years(r)[4].arr, format: millions };
 const signed5: MetricDef<R> = { metricId: "signed5", label: "Firm-MSO members signed by Year 5 end", unit: "count", period: "year", read: (r) => years(r)[4].signedFirms, format: num };
 const live5: MetricDef<R> = { metricId: "live5", label: "Firm-MSO members operating at Year 5 end", unit: "count", period: "year", read: (r) => years(r)[4].liveFirms, format: num };
 const signed1: MetricDef<R> = { metricId: "signed1", label: "Firm-MSO members signed in Year 1", unit: "count", period: "year", read: (r) => years(r)[0].signedFirms, format: num };
-const crr1: MetricDef<R> = { metricId: "crr1", label: "Contracted recurring revenue (CRR) at Year 1 end", unit: "usd", period: "year", read: (r) => years(r)[0].crr, format: millions };
+const crr1: MetricDef<R> = { metricId: "crr1", label: "Contracted ARR (CARR) at Year 1 end", unit: "usd", period: "year", read: (r) => years(r)[0].crr, format: millions };
 
 /** "In the first year we close N new Firm-MSO members and contract $X of recurring revenue." Empty when none sign in Year 1. */
 export function firstYearSentence(r: R): string {
   const n = years(r)[0].signedFirms;
   if (!(n > 0)) return "No Firm-MSO member signs in the first year.";
-  return `In the first year we close ${num(n)} new Firm-MSO ${n === 1 ? "member" : "members"} and generate ${millions(years(r)[0].crr)} in contracted recurring revenue (CRR).`;
+  return `In the first year we close ${num(n)} new Firm-MSO ${n === 1 ? "member" : "members"} and generate ${millions(years(r)[0].crr)} in contracted ARR (CARR).`;
 }
 
 function recurringConclusion(r: R): string {
@@ -91,7 +91,7 @@ function recurringConclusion(r: R): string {
   if (!(y.crr > 0)) return "No recurring revenue is contracted within the five years.";
   const gap = y.crr - y.arr;
   const awaiting = gap > 0 ? `; the ${millions(gap)} gap is signed scope awaiting activation` : "";
-  return `By Year 5, ${num(y.signedFirms)} Firm-MSO members have signed ${millions(y.crr)} of contracted recurring revenue, of which ${millions(y.arr)} is activated${awaiting}. ${firstYearSentence(r)}`;
+  return `By Year 5, ${num(y.signedFirms)} Firm-MSO members have signed ${millions(y.crr)} of contracted ARR (CARR), of which ${millions(y.arr)} is live as ARR${awaiting}. ${firstYearSentence(r)}`;
 }
 
 export const revenueRecurring: ExhibitDef<R> = {
@@ -104,14 +104,14 @@ export const revenueRecurring: ExhibitDef<R> = {
   metrics: [crr5, arr5, signed5, live5, signed1, crr1],
   periods: YEARS,
   series: [
-    { seriesId: "crr", label: "CRR, contracted", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.crr) },
-    { seriesId: "arr", label: "ARR, activated", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.arr) },
+    { seriesId: "crr", label: "CARR", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.crr) },
+    { seriesId: "arr", label: "ARR", unit: "usd", kind: "line", values: (r) => years(r).map((y) => y.arr) },
   ],
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Contracted recurring revenue (CRR) at year end", cells: years(r).map((y) => y.crr), unit: "usd" },
-      { label: "Activated recurring revenue (ARR) at year end", cells: years(r).map((y) => y.arr), unit: "usd" },
+      { label: "Contracted ARR (CARR) at year end", cells: years(r).map((y) => y.crr), unit: "usd" },
+      { label: "ARR at year end (live contracts)", cells: years(r).map((y) => y.arr), unit: "usd" },
       { label: "Signed, awaiting activation", cells: years(r).map((y) => y.crr - y.arr), unit: "usd" },
       { label: "Firm-MSO members signed (cumulative)", cells: years(r).map((y) => y.signedFirms), unit: "count" },
       { label: "Firm-MSO members operating", cells: years(r).map((y) => y.liveFirms), unit: "count" },
@@ -122,8 +122,8 @@ export const revenueRecurring: ExhibitDef<R> = {
     parameters: ["baseFee", "comparableBaseline", "operatingSavings", "capabilityPremium", "launches1", "launches2", "launches3", "launches4", "launches5", "activationRamp", "launchDelay", "contractTerm", "renewalRate"],
   },
   methodology:
-    "CRR is the annualized recurring fee every signed Firm-MSO member has contracted, live or awaiting activation, at year end. ARR is the annualized recurring fee in force from activated scope at year end. The gap is signed scope not yet activated. Recognized revenue is a separate measure of fees earned in the period.",
-  qualifications: [ILLUSTRATIVE, "A member with no fixed term may leave after notice; CRR is not a measure of contract duration."],
+    "Contracted ARR (CARR) is the annualized value of every signed recurring contract at year end, including members not yet live. ARR is the annualized fee of live contracts at year end, at the scope activated so far. CARR includes ARR and is not additive with it. The gap is signed scope not yet activated. Recognized revenue is a separate measure of fees earned in the period.",
+  qualifications: [ILLUSTRATIVE, "A member with no fixed term may leave after notice; CARR is not a measure of contract duration."],
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
@@ -140,7 +140,7 @@ const shownM = (k: number) => Math.round(k / 100) / 10;
 /** CRR compound annual growth from Year 1 to Year 5 (four years of growth), percent; null without Year 1 CRR. */
 const crrCagr: MetricDef<R> = {
   metricId: "crrCagr",
-  label: "CRR compound annual growth rate, Year 1 to Year 5 (derived)",
+  label: "CARR compound annual growth rate, Year 1 to Year 5 (derived)",
   unit: "percent",
   period: "year",
   read: (r) => {
@@ -154,17 +154,17 @@ const crrCagr: MetricDef<R> = {
 /** The share of Year 5 CRR that is activated (ARR / CRR), percent. */
 const activatedShare5: MetricDef<R> = {
   metricId: "activatedShare5",
-  label: "Share of Year 5 CRR activated (derived)",
+  label: "Share of Year 5 CARR live as ARR (derived)",
   unit: "percent",
   period: "year",
   read: (r) => (years(r)[4].crr > 0 ? (years(r)[4].arr / years(r)[4].crr) * 100 : null),
-  format: (x) => `${pct(x)} of CRR activated`,
+  format: (x) => `${pct(x)} of CARR live`,
   empty: "Not defined",
 };
 
 /**
  * The lead under 01's headline (owner wording, 2026-12-16): "In Year 1, we sign three new Firm-MSO members and generate
- * $6.6M in contracted recurring revenue (CRR). Contracted recurring revenue grows at a compound annual growth rate of 157%,
+ * $6.6M in contracted ARR (CARR). CARR grows at a compound annual growth rate of 157%,
  * reaching $288.0M by Year 5, with 78 signed and 65 operating Firm-MSOs." Every figure is the scenario's.
  */
 export function recurringLead(r: R): string {
@@ -172,15 +172,15 @@ export function recurringLead(r: R): string {
   const y5 = years(r)[4];
   const first =
     y1.signedFirms > 0
-      ? `In Year 1, we sign ${countWord(y1.signedFirms)} new Firm-MSO ${y1.signedFirms === 1 ? "member" : "members"} and generate ${millions(y1.crr)} in contracted recurring revenue (CRR).`
+      ? `In Year 1, we sign ${countWord(y1.signedFirms)} new Firm-MSO ${y1.signedFirms === 1 ? "member" : "members"} and generate ${millions(y1.crr)} in contracted ARR (CARR).`
       : "No Firm-MSO member signs in Year 1.";
   if (!(y5.crr > 0)) return `${first} No recurring revenue is contracted by Year 5.`;
   const cagr = crrCagr.read(r);
   const firms = `with ${num(y5.signedFirms)} signed and ${num(y5.liveFirms)} operating Firm-MSOs`;
   const growth =
     cagr === null
-      ? `Contracted recurring revenue reaches ${millions(y5.crr)} by Year 5, ${firms}.`
-      : `Contracted recurring revenue grows at a compound annual growth rate of ${wholePct(cagr)}, reaching ${millions(y5.crr)} by Year 5, ${firms}.`;
+      ? `CARR reaches ${millions(y5.crr)} by Year 5, ${firms}.`
+      : `CARR grows at a compound annual growth rate of ${wholePct(cagr)}, reaching ${millions(y5.crr)} by Year 5, ${firms}.`;
   return `${first} ${growth}`;
 }
 
@@ -189,8 +189,8 @@ function recurringConclusionV2(r: R): string {
   const y = years(r)[4];
   if (!(y.crr > 0)) return "No recurring revenue is contracted within the five years.";
   const gap = shownM(y.crr) - shownM(y.arr);
-  const rest = gap > 0 ? `, with a further $${gap.toFixed(1)}M in contracted recurring revenue awaiting activation` : ", all of it activated";
-  return `By Year 5, ${millions(y.crr)} in contracted recurring revenue supports ${millions(y.arr)} in activated recurring revenue${rest}.`;
+  const rest = gap > 0 ? `, with a further $${gap.toFixed(1)}M of CARR awaiting activation` : ", all of it activated";
+  return `By Year 5, ${millions(y.crr)} in CARR supports ${millions(y.arr)} in ARR${rest}.`;
 }
 
 /** Version 2 (owner review, 2026-12-16): the CRR growth rate and the activated share, and the owner's wording. */
@@ -199,7 +199,7 @@ export const revenueRecurringV2: ExhibitDef<R> = {
   version: 2,
   conclusion: recurringConclusionV2,
   metrics: [crr5, arr5, signed5, live5, signed1, crr1, crrCagr, activatedShare5],
-  methodology: `${revenueRecurring.methodology} The CRR growth rate is the compound annual rate from Year 1 to Year 5 CRR, four years of growth. The awaiting-activation figure is CRR less ARR as each is shown, to one decimal.`,
+  methodology: `${revenueRecurring.methodology} The CARR growth rate is the compound annual rate from Year 1 to Year 5 CARR, four years of growth. The awaiting-activation figure is CARR less ARR as each is shown, to one decimal.`,
 };
 
 // ----------------------------------------------- 02 one Firm-MSO's payback
@@ -292,7 +292,7 @@ const crrToTmi: MetricDef<R> = {
     const e = primaryEcon(r);
     return e && shownK(e.tmi) > 0 ? shownK(e.contractedFee) / shownK(e.tmi) : null;
   },
-  format: (x) => `${x.toFixed(1)}\u00d7 CRR / TMI`,
+  format: (x) => `${x.toFixed(1)}\u00d7 CARR / TMI`,
   empty: "Not defined",
 };
 /** Recovery in months, as the owner writes it on the card ("6 months"). */
@@ -306,7 +306,7 @@ function paybackConclusionV2(r: R): string {
     e.paybackAge === null
       ? "and its cumulative cash does not recover within 60 months"
       : `with capital recovered within ${countWord(e.paybackAge)} ${e.paybackAge === 1 ? "month" : "months"} of signing`;
-  return `A ${oneFirmAdjective(r)} Firm-MSO generates ${millions(e.contractedFee)} in annual contracted recurring revenue against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
+  return `A ${oneFirmAdjective(r)} Firm-MSO generates ${millions(e.contractedFee)} in contracted ARR (CARR) against a total member investment of ${money(e.tmi)}. Peak cash exposure is ${money(e.peakCash)}, ${recover}, before Spaarke central operating costs.`;
 }
 
 /** The lead under 02's headline (owner wording, 2026-12-16); no figures. */
@@ -319,7 +319,7 @@ export const msoMemberPaybackV2: ExhibitDef<R> = {
   version: 2,
   conclusion: paybackConclusionV2,
   metrics: [paybackMonthsV2, peakPrimary, tmiPrimary, feePrimary, crrToTmi],
-  methodology: `${msoMemberPayback.methodology} CRR / TMI is the annual contracted fee over the total member investment, for the same size, each rounded as shown.`,
+  methodology: `${msoMemberPayback.methodology} CARR / TMI is the annual contracted fee over the total member investment, for the same size, each rounded as shown.`,
 };
 
 // --------------------------------------- 03 revenue against delivery cost
@@ -354,13 +354,13 @@ export const scaleRevenueDelivery: ExhibitDef<R> = {
   metrics: [grossMargin1, grossMargin5, ebitdaMargin5],
   periods: YEARS,
   series: [
-    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "line", values: (r) => annual(r).map((y) => y.revenue) },
+    { seriesId: "revenue", label: "Revenue", unit: "usd", kind: "line", values: (r) => annual(r).map((y) => y.revenue) },
     { seriesId: "delivery", label: "Delivery cost", unit: "usd", kind: "line", values: (r) => annual(r).map((y) => y.delivery) },
   ],
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: annual(r).map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: annual(r).map((y) => y.revenue), unit: "usd" },
       { label: "Delivery cost", cells: annual(r).map((y) => y.delivery), unit: "usd" },
       { label: "Gross profit", cells: annual(r).map((y) => y.gross), unit: "usd" },
       { label: "Gross margin (derived)", cells: annual(r).map((y) => derivedShare(y.gross, y.revenue)), unit: "percent" },
@@ -372,7 +372,7 @@ export const scaleRevenueDelivery: ExhibitDef<R> = {
     parameters: ["transformationReduction", "transformationMonths", "transformationLead", "ongoingEfficiency", "capabilityCostShare", "operatingSavings", "capabilityPremium"],
   },
   methodology:
-    "Recognized revenue and delivery cost of every Firm-MSO, by plan year. The space between the lines is gross profit, before central cost and launch cost. Margins are derived from the same year's engine figures.",
+    "Revenue and delivery cost of every Firm-MSO, by plan year. The space between the lines is gross profit, before central cost and launch cost. Margins are derived from the same year's engine figures.",
   qualifications: [ILLUSTRATIVE, "Delivery cost falls with the process efficiency gain over the transformation and with ongoing efficiency after it."],
   variants: VARIANTS,
   audiences: AUDIENCES,

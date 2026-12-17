@@ -17,7 +17,7 @@ const metric = (m: MetricDef<R>) => m;
 
 export const INVESTOR_METRICS = {
   firms5: metric({ metricId: "firms5", label: "Year 5 operating Firm-MSOs", unit: "count", period: "year", read: (r) => r.network.annual[4].live, format: num }),
-  revenue5: metric({ metricId: "revenue5", label: "Year 5 recognized revenue", unit: "usd", period: "year", read: (r) => r.network.annual[4].revenue, format: millions }),
+  revenue5: metric({ metricId: "revenue5", label: "Year 5 revenue", unit: "usd", period: "year", read: (r) => r.network.annual[4].revenue, format: millions }),
   ebitda5: metric({ metricId: "ebitda5", label: "Year 5 EBITDA", unit: "usd", period: "year", read: (r) => r.network.annual[4].ebitda, format: millions }),
   ebitda1: metric({ metricId: "ebitda1", label: "Year 1 EBITDA", unit: "usd", period: "year", read: (r) => r.network.annual[0].ebitda, format: millions }),
   margin5: metric({ metricId: "margin5", label: "Year 5 gross margin", unit: "percent", period: "year", read: (r) => r.network.annual[4].margin, format: (n) => pct(n) }),

@@ -65,14 +65,14 @@ const ebitdaMargin5: MetricDef<R> = {
 
 function kpiConclusion(r: R): string {
   const y5 = r.network.annual[4];
-  if (y5.revenue <= 0) return "By Year 5 the network earns no recognized revenue, so no EBITDA margin is defined.";
+  if (y5.revenue <= 0) return "By Year 5 the network earns no revenue, so no EBITDA margin is defined.";
   const m = ebitdaMargin5.read(r);
   const earn =
     y5.ebitda < 0
       ? `operating EBITDA is a loss of ${millions(-y5.ebitda)} (a ${percent(m ?? 0)} margin), before capex and tax`
       : `operating EBITDA is ${millions(y5.ebitda)}, a ${percent(m ?? 0)} margin before capex and tax`;
   const note = y5.ebitda > 0 ? " Positive EBITDA alone does not make the plan self-funding: the capital assessment says whether it is." : "";
-  return `By Year 5, ${num(y5.live)} Firm-MSOs are operating and recognized revenue is ${millions(y5.revenue)}; ${earn}.${note}`;
+  return `By Year 5, ${num(y5.live)} Firm-MSOs are operating and revenue is ${millions(y5.revenue)}; ${earn}.${note}`;
 }
 
 /** Version 1 (before the investor story of 2026-12-16). Kept so old releases re-render identically. */
@@ -100,7 +100,7 @@ export const summaryKpisV1: ExhibitDef<R> = {
     parameters: unique([...networkAnnualRevenue.dependsOn.parameters, ...financeFiveYearSummary.dependsOn.parameters]),
   },
   methodology:
-    "Operating Firm-MSOs are those live at the end of Year 5. Recognized revenue sums the fees each Firm-MSO earns by month. Operating EBITDA is before capex and tax. The EBITDA margin is derived here as Year 5 operating EBITDA divided by Year 5 recognized revenue, both engine outputs.",
+    "Operating Firm-MSOs are those live at the end of Year 5. Revenue sums the fees each Firm-MSO earns by month. Operating EBITDA is before capex and tax. The EBITDA margin is derived here as Year 5 operating EBITDA divided by Year 5 revenue, both engine outputs.",
   qualifications: [ILLUSTRATIVE, "Each figure keeps the qualifications of the report it comes from.", "The EBITDA margin is derived from two engine outputs; it is not defined when revenue is zero."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -168,7 +168,7 @@ function trajectoryConclusion(r: R): string {
       : firstPositive === 0
         ? "Operating EBITDA is positive from Year 1."
         : `Operating EBITDA is negative through Year ${firstPositive} and turns positive in Year ${firstPositive + 1}.`;
-  return `Recognized revenue moves from ${millions(a[0].revenue)} in Year 1 to ${millions(a[4].revenue)} in Year 5, and gross profit from ${millions(a[0].gross)} to ${millions(a[4].gross)}. ${turn}`;
+  return `Revenue moves from ${millions(a[0].revenue)} in Year 1 to ${millions(a[4].revenue)} in Year 5, and gross profit from ${millions(a[0].gross)} to ${millions(a[4].gross)}. ${turn}`;
 }
 
 export const summaryTrajectory: ExhibitDef<R> = {
@@ -181,7 +181,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
   metrics: [own(financeFiveYearSummary, "ebitda1"), ebitda5, own(financeFiveYearSummary, "margin5"), ebitdaMargin5],
   periods: YEARS,
   series: [
-    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
+    { seriesId: "revenue", label: "Revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
     { seriesId: "gross", label: "Gross profit", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.gross) },
     { seriesId: "ebitda", label: "Operating EBITDA", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.ebitda) },
     { seriesId: "grossMargin", label: "Gross margin", unit: "percent", kind: "line", values: (r) => r.network.annual.map((y) => y.margin) },
@@ -190,7 +190,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Gross profit", cells: r.network.annual.map((y) => y.gross), unit: "usd" },
       { label: "Central cost", cells: r.network.annual.map((y) => y.central), unit: "usd" },
       { label: "Launch expense", cells: r.network.annual.map((y) => y.launchExpense), unit: "usd" },
@@ -204,7 +204,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
     parameters: financeFiveYearSummary.dependsOn.parameters,
   },
   methodology:
-    "Annual sums of the network's monthly schedule. Gross profit is recognized revenue less Firm-MSO delivery cost; operating EBITDA deducts central cost and launch expense, before capex and tax. Money and percentages are drawn on separate charts. The EBITDA margin is derived as operating EBITDA over recognized revenue for the year.",
+    "Annual sums of the network's monthly schedule. Gross profit is revenue less Firm-MSO delivery cost; operating EBITDA deducts central cost and launch expense, before capex and tax. Money and percentages are drawn on separate charts. The EBITDA margin is derived as operating EBITDA over revenue for the year.",
   qualifications: [ILLUSTRATIVE, "Operating EBITDA, before capex and tax; not audited statements.", "Margins are not defined in a year without revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -367,7 +367,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
     const a = r.network.annual;
     const share1 = derivedShare(a[0].central, a[0].revenue);
     const share5 = derivedShare(a[4].central, a[4].revenue);
-    if (share5 === null) return "The network earns no recognized revenue in Year 5, so central expenditure has no revenue to spread over.";
+    if (share5 === null) return "The network earns no revenue in Year 5, so central expenditure has no revenue to spread over.";
     const from = share1 === null ? "" : ` from ${percent(share1)} in Year 1`;
     const direction = share1 !== null && share5 > share1 ? "rises" : "falls";
     return `Central expenditure ${direction}${from} to ${percent(share5)} of revenue in Year 5, while the Firm-MSO delivery margin is ${percent(a[4].margin ?? 0)} in Year 5.`;
@@ -392,7 +392,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Firm-MSO delivery cost", cells: r.network.annual.map((y) => y.delivery), unit: "usd" },
       { label: "Central expenditure", cells: r.network.annual.map((y) => y.central), unit: "usd" },
       { label: "Firm-MSO delivery margin", cells: r.network.annual.map((y) => y.margin), unit: "percent" },
@@ -404,7 +404,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
     parameters: unique([...financeFiveYearSummary.dependsOn.parameters, "scaleBudget"]),
   },
   methodology:
-    "From the annual network schedules: the Firm-MSO delivery margin is recognized revenue less delivery cost, over revenue (an engine output). Central expenditure as a share of revenue is derived here as the year's central cost over the year's recognized revenue.",
+    "From the annual network schedules: the Firm-MSO delivery margin is revenue less delivery cost, over revenue (an engine output). Central expenditure as a share of revenue is derived here as the year's central cost over the year's revenue.",
   qualifications: [ILLUSTRATIVE, "The central share is derived from two engine outputs; it is not defined in a year without revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,

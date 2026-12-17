@@ -209,7 +209,7 @@ function headlineGroups(metrics: { id: string; text: string }[], result: NonNull
       title: "Profitability",
       tiles: [
         ...tile("ebitda5", "Year 5 EBITDA", margin ? `${margin.text} margin` : undefined),
-        ...(y5 ? [{ id: "crrArr5", label: "Year 5 CRR / ARR", text: `${roughMoney(y5.crr)} / ${roughMoney(y5.arr)}`, note: "Contracted / in force" }] : []),
+        ...(y5 ? [{ id: "crrArr5", label: "Year 5 CARR / ARR", text: `${roughMoney(y5.crr)} / ${roughMoney(y5.arr)}`, note: "Signed / live" }] : []),
       ],
     },
     {

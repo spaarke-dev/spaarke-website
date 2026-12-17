@@ -387,7 +387,7 @@ test("Enterprise Scale shows the operating network and revenue against central c
   assert.match(html, new RegExp(`${Number(((annual[4].central / annual[4].revenue) * 100).toFixed(1))}% of Year 5 revenue`));
   // CRR and ARR for the same run, and feasibility stated as an assumption, never as validated.
   const y5 = r.metrics.years[4];
-  assert.match(html, new RegExp(`${roughMoney(y5.crr).replace("$", "\\$")} contracted \\(CRR\\) and ${roughMoney(y5.arr).replace("$", "\\$")} in force \\(ARR\\)`));
+  assert.match(html, new RegExp(`${roughMoney(y5.crr).replace("$", "\\$")} contracted ARR \\(CARR\\) and ${roughMoney(y5.arr).replace("$", "\\$")} ARR from live contracts`));
   assert.match(html, /data-feasibility="">[\s\S]*?Execution feasibility is an assumption, not a model result/);
   assert.match(html, /Spaarke central cost/);
   assert.match(html, /data-scale-sentence=""/);
