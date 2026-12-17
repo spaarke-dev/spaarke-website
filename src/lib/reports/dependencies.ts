@@ -41,6 +41,10 @@ export const CONSUMERS: readonly Consumer[] = [
   { consumerId: "our-pitch.network-annual-revenue", surface: "our-pitch", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
   // Our Pitch's `plan:revenue` tile is the card variant (task 012); pinned too, so it renders from a release (task 063).
   { consumerId: "our-pitch.network-annual-revenue-card", surface: "our-pitch", exhibitId: "network.annual-revenue", variant: "card", audience: "investor" },
+  // The Investment Proposition (PropositionSection) reads the Plan Case's headline figures and trajectory; without
+  // these pins any published release sent Our Pitch back to the older, material-only layout (Ralph, 2026-12-16).
+  { consumerId: "our-pitch.summary-kpis", surface: "our-pitch", exhibitId: "summary.kpis", variant: "card", audience: "investor" },
+  { consumerId: "our-pitch.summary-trajectory", surface: "our-pitch", exhibitId: "summary.trajectory", variant: "card", audience: "investor" },
   { consumerId: "plan.network-annual-revenue", surface: "plan", exhibitId: "network.annual-revenue", variant: "detailed", audience: "investor-plan" },
   { consumerId: "print.network-annual-revenue", surface: "print", exhibitId: "network.annual-revenue", variant: "exhibit", audience: "investor" },
   { consumerId: "deck.network-annual-revenue", surface: "deck", exhibitId: "network.annual-revenue", variant: "card", audience: "investor" },

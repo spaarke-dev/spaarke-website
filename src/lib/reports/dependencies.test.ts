@@ -45,3 +45,10 @@ test("diffInputs feeds affectedBy", () => {
   assert.ok(a.exhibits.includes("network.annual-revenue"));
   assert.deepEqual(a.consumers, CONSUMERS.filter((c) => a.exhibits.includes(c.exhibitId)));
 });
+
+test("Our Pitch pins what the Investment Proposition reads, so a release keeps the full section", () => {
+  const pitch = CONSUMERS.filter((c) => c.surface === "our-pitch").map((c) => `${c.exhibitId}:${c.variant}`);
+  // PropositionSection renders only when summary.kpis (card) is pinned; it also reads summary.trajectory.
+  assert.ok(pitch.includes("summary.kpis:card"));
+  assert.ok(pitch.includes("summary.trajectory:card"));
+});
