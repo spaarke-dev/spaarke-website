@@ -141,7 +141,7 @@ export function hasThesis(shown: Shown): boolean {
  * The informational view (FR-26) has no Fit: the fit questions are a funding
  * prompt. The view itself stays open by its address.
  */
-type InvestorNavItem = { id: string; label: string; href: string; preload?: boolean };
+type InvestorNavItem = { id: string; label: string; href: string; preload?: boolean; external?: boolean };
 
 /**
  * `preload` marks the views the browser loads in full in the background, so a first-time visitor's first click
@@ -157,6 +157,8 @@ export function investorNav(shown: Shown): InvestorNavItem[] {
     shown.plan === true && { id: "plan", label: "Business Plan", href: INVESTOR_ROUTES.plan },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet, preload: true },
+    // The public website, last, in a new tab so the workspace stays open (Ralph, 2026-12-17).
+    { id: "website", label: "spaarke.com", href: "/", external: true },
   ];
   return items.filter((i): i is InvestorNavItem => Boolean(i));
 }
