@@ -1100,6 +1100,76 @@ async function newContact(local: string) {
 }
 
 {
+  // What investors see (2026-12-17): the campaign page's one-click publish stages the served set on its
+  // default case, approves it as the signed-in approver and publishes it. Synthetic figures only.
+  const sets = await import("@/lib/scenario/assumption-sets");
+  const releases = await import("@/lib/reports/releases");
+  const status = await import("@/lib/reports/release-status");
+  const resolve = await import("@/app/admin/reports/releases/resolve");
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const slug = `rel-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check releases", kind: "raise", visibility: "investor" }, who);
+  const setFile = (version: string) => ({
+    engine: "investor-v5",
+    engineVersion: "investor-v5",
+    version,
+    modelVersion: "09.01",
+    status: "reconciled",
+    illustrative: [],
+    approvedAt: "2026-12-17",
+    defaultPreset: "synthetic",
+    presets: [{ id: "synthetic", label: "Synthetic Case", inputs: {}, investors: true }],
+    inputs: syntheticV5,
+  });
+  const v1 = `2026-12-17-${run}`;
+  await sets.putAssumptionSet(slug, setFile(v1), "investor-v5");
+  sets.clearSetCache();
+  const store = releases.blobReleaseStore();
+  assert.ok(store, "the release store opens on the emulator");
+  const deps = { store: store! };
+  const approverP = { identityProvider: "aad", userId: "release-approver", userDetails: who, roles: ["admin", "investor"] };
+  const otherP = { ...approverP, userId: "someone-else" };
+  const campaign = (await camp.getCampaign(slug))!;
+  const live = await resolve.liveModel(campaign);
+  assert.deepEqual(live, { version: v1, modelVersion: "09.01", caseLabel: "Synthetic Case" }, "the live model is the served set and its default case");
+  let seen = await resolve.publishedWithSet(deps, slug, "investor");
+  assert.equal(status.releaseStatus(seen.release, seen.pinned, live).state, "none");
+  const approversBefore = process.env.PLAN_APPROVERS;
+  process.env.PLAN_APPROVERS = "aad:release-approver";
+  try {
+    await assert.rejects(resolve.publishLiveModel(deps, campaign, "investor", otherP, who, v1), releases.ReleaseError, "only an approver publishes");
+    assert.equal(await releases.readPointer(deps, slug, "investor"), null, "a refused publish writes nothing");
+    await assert.rejects(resolve.publishLiveModel(deps, campaign, "investor", approverP, who, "2026-01-01"), /changed/, "a stale page is refused");
+    const first = await resolve.publishLiveModel(deps, campaign, "investor", approverP, who, v1, new Date(Date.UTC(2026, 11, 17, 9)));
+    assert.equal(first.pointer.releaseId, first.release.releaseId, "the release is published");
+    assert.equal(first.release.approvedBy, who, "approved as the signed-in approver");
+    seen = await resolve.publishedWithSet(deps, slug, "investor");
+    assert.equal(seen.pinned?.version, v1, "the published pointer names the served set's version");
+    assert.equal(status.releaseStatus(seen.release, seen.pinned, live).state, "matches");
+    assert.equal(await releases.readPointer(deps, slug, "investor-plan"), null, "the other audience is untouched");
+
+    // A new model version: the release is behind until it is published again.
+    const v2 = `2026-12-18-${run}`;
+    await sets.putAssumptionSet(slug, { ...setFile(v2), modelVersion: "09.02" }, "investor-v5");
+    sets.clearSetCache();
+    const live2 = await resolve.liveModel(campaign);
+    assert.equal(status.releaseStatus(seen.release, seen.pinned, live2).state, "behind");
+    const second = await resolve.publishLiveModel(deps, campaign, "investor", approverP, who, v2, new Date(Date.UTC(2026, 11, 18, 9)));
+    assert.equal(second.release.supersedes, first.release.releaseId, "the new release supersedes the old one");
+    seen = await resolve.publishedWithSet(deps, slug, "investor");
+    assert.equal(seen.pinned?.version, v2);
+    assert.ok(status.isOlderRelease(first.release, second.release), "publishing the first one again is a rollback");
+  } finally {
+    if (approversBefore === undefined) delete process.env.PLAN_APPROVERS;
+    else process.env.PLAN_APPROVERS = approversBefore;
+  }
+  const actionSrc = (await import("node:fs")).readFileSync("src/app/admin/reports/releases/actions.ts", "utf8");
+  const oneClick = actionSrc.slice(actionSrc.indexOf("export async function publishLiveModelAction"));
+  assert.ok(/action: "release\.approve"/.test(oneClick) && /action: "release\.publish"/.test(oneClick), "the one-click publish is audited as an approve and a publish");
+  ok("the campaign page's one-click publish stages the served set, approves it as the signed-in approver and publishes it; others are refused before any write (2026-12-17)");
+}
+
+{
   // Remove from campaign: the member, its code, link and lone engagement go; the contact stays and can come back.
   const brief = await import("@/lib/private-brief");
   const cb = await import("@/lib/market/campaign-brief");

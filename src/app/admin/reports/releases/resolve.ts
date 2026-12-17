@@ -5,8 +5,11 @@
  */
 import type { Campaign } from "@/lib/market/campaigns";
 import { RENDERER_VERSION } from "@/components/reports/ExhibitView";
-import { readStoredSnapshot, stageProposal, type Proposal, type SnapshotRef } from "@/lib/reports/release-admin";
-import { currentRelease, ReleaseError, type Release, type ReleaseDeps } from "@/lib/reports/releases";
+import type { Principal } from "@/lib/market/principal";
+import { canApprove } from "@/lib/plan/approval";
+import { newReleaseId, publishSnapshot, readStoredSnapshot, stageProposal, type Proposal, type SnapshotRef } from "@/lib/reports/release-admin";
+import { pinnedSnapshot, versionText, type LiveModel, type PinnedSnapshot } from "@/lib/reports/release-status";
+import { currentRelease, ReleaseError, type Release, type ReleaseDeps, type ReleasePointer } from "@/lib/reports/releases";
 import { makeSnapshot } from "@/lib/reports/snapshot";
 import type { Audience } from "@/lib/reports/types";
 import { investorV5Engine } from "@/lib/scenario/investor-v5";
@@ -96,4 +99,55 @@ export async function stage(deps: ReleaseDeps, campaign: Pick<Campaign, "slug" |
   const snapshot = await resolveSnapshot(deps, campaign, source, ref, staff);
   const current = await currentWithInputs(deps, campaign.slug, audience);
   return { proposal: stageProposal({ audience, snapshot: snapshot.record, current, rendererVersion: RENDERER_VERSION }), snapshot };
+}
+
+/** The live model a program serves investors: its v5 set version and default case; null when no v5 set is served. */
+export async function liveModel(campaign: Pick<Campaign, "slug" | "kind">): Promise<LiveModel | null> {
+  const lab = await servedInvestorLab(campaign);
+  if (!lab || lab.edition !== "v5") return null;
+  const caseLabel = lab.set.defaultPreset ? (lab.cases.find((c) => c.id === lab.set.defaultPreset)?.label ?? lab.set.defaultPreset) : null;
+  return { version: lab.set.version, modelVersion: lab.set.modelVersion ?? null, caseLabel };
+}
+
+/** The audience's published release and the set behind its snapshot; both null when nothing is published. */
+export async function publishedWithSet(deps: ReleaseDeps, program: string, audience: Audience): Promise<{ release: Release | null; pinned: PinnedSnapshot | null }> {
+  const release = await currentRelease(deps, program, audience);
+  if (!release) return { release: null, pinned: null };
+  const record = await readStoredSnapshot(deps, program, release.snapshotId).catch(() => null);
+  return { release, pinned: pinnedSnapshot(release.snapshotId, record) };
+}
+
+/**
+ * The campaign page's one-click publish: a snapshot of the served set on its
+ * default case, approved by the signed-in approver and published for the
+ * audience. `expectedVersion` is the set version the page showed; a different
+ * served version is refused, so the approver publishes what they confirmed.
+ */
+export async function publishLiveModel(
+  deps: ReleaseDeps,
+  campaign: Pick<Campaign, "slug" | "kind">,
+  audience: Audience,
+  approver: Principal,
+  staff: string,
+  expectedVersion: string,
+  now = new Date(),
+): Promise<{ release: Release; pointer: ReleasePointer; live: LiveModel }> {
+  // Checked before anything is read or calculated; publishSnapshot checks again before any write.
+  if (!(deps.isApprover ?? ((p: Principal) => canApprove(p)))(approver)) throw new ReleaseError("Only an approver may publish a release");
+  const live = await liveModel(campaign);
+  if (!live) throw new ReleaseError("No approved investor-v5 model is served for this campaign");
+  if (live.version !== expectedVersion) {
+    throw new ReleaseError(`The live model changed to version ${versionText(live)} after the page loaded. Review it and publish again.`);
+  }
+  const snapshot = await resolveSnapshot(deps, campaign, "served", "", staff);
+  if (snapshot.record.setId !== expectedVersion) throw new ReleaseError("The live model changed while publishing. Review it and publish again.");
+  const { release, pointer } = await publishSnapshot(deps, campaign.slug, {
+    audience,
+    snapshot: snapshot.record,
+    rendererVersion: RENDERER_VERSION,
+    releaseId: newReleaseId(audience, now),
+    rationale: `Published the live model, version ${versionText(live)}, on its ${live.caseLabel ?? "default case"}, from the campaign page.`,
+    approver,
+  });
+  return { release, pointer, live };
 }
