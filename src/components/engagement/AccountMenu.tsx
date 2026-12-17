@@ -120,6 +120,16 @@ export function AccountMenu({ secondary }: { secondary: SecondaryItem[] }) {
             </li>
           ))}
           <li>
+            {/* The public website, in a new tab so the workspace stays open (Ralph, 2026-12-17). */}
+            <a href="/" target="_blank" rel="noopener" className={`${row} gap-1.5`}>
+              spaarke.com
+              <svg aria-hidden="true" className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+          <li>
             <Link href="/privacy" className={row}>
               Privacy
             </Link>

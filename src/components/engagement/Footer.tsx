@@ -30,6 +30,11 @@ export function Footer() {
             <p className="text-fg-low">{copyright}</p>
             <ul className="flex gap-5">
               <li>
+                <a href="/" target="_blank" rel="noopener" className={LINK}>
+                  spaarke.com<span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              </li>
+              <li>
                 <Link href="/privacy" className={LINK}>
                   Privacy
                 </Link>

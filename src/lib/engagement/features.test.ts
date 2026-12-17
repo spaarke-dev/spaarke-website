@@ -102,3 +102,10 @@ test("the Fit outcome suggests the Scenario Lab only when the workspace has it",
   assert.ok(hrefs(true).includes("/investor/lab"));
   assert.ok(!hrefs(false).some((h) => h?.startsWith("/investor/lab")));
 });
+
+test("the nav ends with spaarke.com, marked external so it opens in a new tab", () => {
+  const nav = investorNav(SHOWN);
+  const last = nav[nav.length - 1];
+  assert.deepEqual([last.id, last.label, last.href, last.external], ["website", "spaarke.com", "/", true]);
+  assert.ok(!last.preload, "the public site is not preloaded");
+});
