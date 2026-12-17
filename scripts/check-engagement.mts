@@ -164,10 +164,14 @@ const authz = await import("@/lib/engagement/authorize");
 {
   // No investor route bypasses the check: each one goes through investorRequest, whose
   // options require an action and a resource, or is an entry route that starts a session.
-  const { readdirSync, readFileSync } = await import("node:fs");
+  const { existsSync, readdirSync, readFileSync } = await import("node:fs");
   const root = new URL("../src/app/api/investor/", import.meta.url);
   const ENTRY = new Set(["access", "claim", "link", "request", "session"]);
-  for (const dir of readdirSync(root)) {
+  // A folder with no route of its own (lab) holds routes one level down (lab/export).
+  const dirs = readdirSync(root).flatMap((d) =>
+    existsSync(new URL(`${d}/route.ts`, root)) ? [d] : readdirSync(new URL(`${d}/`, root)).map((sub) => `${d}/${sub}`),
+  );
+  for (const dir of dirs) {
     const text = readFileSync(new URL(`${dir}/route.ts`, root), "utf8");
     if (ENTRY.has(dir)) {
       assert.ok(!/investor-files|getMaterial|deckSlides/.test(text), `entry route ${dir} serves no material`);
@@ -1166,19 +1170,32 @@ async function newContact(local: string) {
   assert.equal((await access.accessForSession(token))!.member.contactId, inv.id);
   const forged = access.sealSession({ slug, contactId: other.id, key: ivyKey })!;
   assert.equal(await access.accessForSession(forged), null, "a session must name the key's own member");
+  const tracking = await import("@/lib/market/investor-tracking");
+  const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
   const day = new Date("2026-04-02T10:00:00.000Z");
-  await access.logVisit(a, day);
-  await access.logVisit(a, new Date("2026-04-02T18:00:00.000Z"));
-  await access.logVisit(a, new Date("2026-04-03T09:00:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0001", { userAgent: CHROME }, day);
+  await tracking.logBrowserVisit(a, "visitaaaa0001", { userAgent: CHROME }, new Date("2026-04-02T10:05:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0002", { userAgent: CHROME }, new Date("2026-04-02T18:00:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0003", { userAgent: CHROME, webdriver: true }, new Date("2026-04-03T09:00:00.000Z"));
+  await tracking.logTab(a, "visitaaaa0002", "lab", new Date("2026-04-02T18:01:00.000Z"));
+  await tracking.logTab(a, "visitaaaa0002", "lab", new Date("2026-04-02T18:02:00.000Z"));
   const activityLib = await import("@/lib/market/activity");
-  const visits = (await activityLib.listContactActivities(inv.id, 500)).filter((x) => x.type === "investor.visit");
-  assert.equal(visits.length, 2, "one visit a day");
+  const mine = await activityLib.listContactActivities(inv.id, 500);
+  const visits = mine.filter((x) => x.type === "investor.visit");
+  assert.equal(visits.length, 3, "each visit logs once, however often the browser reports it");
   assert.ok(visits.every((v) => v.campaignSlug === slug && v.visibility === "investor"));
-  ok("a session works for its own member, and a visit logs once a day (FR-01, FR-02)");
+  assert.equal(visits.filter((v) => v.scanner).length, 1, "an automated browser's visit is marked");
+  const tabs = mine.filter((x) => x.type === "investor.tab");
+  assert.equal(tabs.length, 1, "a tab logs once per visit");
+  assert.equal(tabs[0].subject, "Scenario Lab");
+  ok("a session works for its own member; each visit and its tabs log, and automation is marked (FR-01, FR-02)");
 
   // The route: cookie, relative redirect, no key in the address.
   const route = await import("@/app/i/[key]/route");
   const res = await route.GET(new Request(`http://localhost/i/${ivyKey}`), { params: Promise.resolve({ key: ivyKey }) });
+  const opens = (await activityLib.listContactActivities(inv.id, 500)).filter((x) => x.type === "investor.link_opened");
+  assert.equal(opens.length, 1, "opening the link is logged as a link open, not a visit");
+  assert.equal(opens[0].scanner, true, "a request with no browser identified is marked");
   assert.equal(res.status, 303);
   assert.equal(res.headers.get("location"), "/investor");
   assert.equal(res.headers.get("referrer-policy"), "no-referrer");
@@ -1315,6 +1332,8 @@ async function newContact(local: string) {
     // A legacy row (no status) counts as approved, introductory, investor.
     const tables = await import("@/lib/market/tables");
     await (await tables.getTable("investorMaterial"))!.upsertEntity({ partitionKey: s2, rowKey: "memo", text: "Legacy memo." }, "Replace");
+    // A raw table write skips the 60-second read cache (ttl-cache.ts); the app's own writes clear it.
+    (await import("@/lib/ttl-cache")).dropCached(`material:${s2}:`);
     const legacy = (await material.getMaterial(s2)).memo;
     assert.deepEqual([legacy.status, legacy.audience.program, legacy.audience.class], ["approved", "investor", "introductory"]);
     assert.equal((await material.approvedMaterial(s2)).memo.text, "Legacy memo.");
@@ -2861,6 +2880,7 @@ async function newContact(local: string) {
     ["Share and Use your own AI", /secondary=\{investorSecondary\(shown\)\}/],
     ["the phone bar", /<PhoneBar /],
     ["the session renewal", /<SessionRenew \/>/],
+    ["the visit and tab tracking", /<VisitTracker \/>/],
   ] as const) assert.ok(re.test(layout), `the layout keeps ${what}`);
   assert.ok(/Sign out/.test(src("components/engagement/AccountMenu.tsx")) && /<SignOut \/>/.test(gate), "sign out is in the account menu and the page note");
 

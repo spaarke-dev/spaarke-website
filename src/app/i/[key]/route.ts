@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { accessForKey, claimCookie, isSharedAccess, logVisit, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { accessForKey, claimCookie, isSharedAccess, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { logLinkOpen } from "@/lib/market/investor-tracking";
 
 export const dynamic = "force-dynamic";
 
@@ -9,17 +10,20 @@ const PRIVATE = { "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-re
 
 /**
  * A personal link (investor raise FR-01). A key of an active member of an
- * open raise campaign signs them in on this browser, logs the visit and goes
- * to /investor, so the key leaves the address bar. Any other key goes to the
+ * open raise campaign signs them in on this browser, logs that the link was
+ * opened and goes to /investor, so the key leaves the address bar. Any other key goes to the
  * form with a plain message and logs nothing. The key is never logged.
  *
  * The redirect is relative, so it stays on whichever host served the link
  * (production, or a preview environment during UAT).
  *
+ * The open is not a visit: mail gateways open links before the person does.
+ * The page logs the visit from the browser (investor-tracking.ts).
+ *
  * A shared inbox's link (FR-27) signs no one in: it sets a two-hour claim,
  * and /investor asks for the person's own work email.
  */
-export async function GET(_request: Request, { params }: Ctx) {
+export async function GET(request: Request, { params }: Ctx) {
   const { key } = await params;
   let access = null;
   try {
@@ -33,7 +37,7 @@ export async function GET(_request: Request, { params }: Ctx) {
   if (!access || !token) {
     return new NextResponse(null, { status: 303, headers: { ...PRIVATE, Location: "/investor?link=unknown" } });
   }
-  await logVisit(access);
+  await logLinkOpen(access, request.headers.get("user-agent"));
   const res = new NextResponse(null, { status: 303, headers: { ...PRIVATE, Location: "/investor" } });
   res.cookies.set(shared ? claimCookie(token) : sessionCookie(token));
   return res;

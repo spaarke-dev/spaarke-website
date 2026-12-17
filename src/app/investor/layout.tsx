@@ -11,6 +11,7 @@ import {
 import { hasAssistant, InvestorAssistant } from "@/components/engagement/InvestorAssistant";
 import { ProgressStrip } from "@/components/investor/ProgressStrip";
 import { SessionRenew } from "@/components/investor/SessionRenew";
+import { VisitTracker } from "@/components/investor/VisitTracker";
 import { PhoneBar } from "@/components/investor/PhoneBar";
 
 /**
@@ -46,6 +47,7 @@ export default async function InvestorLayout({ children }: { children: ReactNode
       assistant={<InvestorAssistant view={view} shown={shown} />}
     >
       <SessionRenew />
+      <VisitTracker />
       <div className="pb-32 lg:pb-24">{children}</div>
       {/* The informational view (FR-26) drops the booking prompt; Meet stays in the navigation. */}
       <PhoneBar showAsk={hasAssistant(shown)} showBook={!shown.informational} />

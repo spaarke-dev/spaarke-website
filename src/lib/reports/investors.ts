@@ -32,6 +32,7 @@ import type { ReportSection } from "@/lib/reports/daily";
 /** What the report counts, in the order it prints them. */
 export const COUNTED = {
   "investor.visit": ["visit", "visits"],
+  "investor.tab": ["tab opened", "tabs opened"],
   "investor.video": ["video play", "video plays"],
   "investor.overview": ["overview read", "overview reads"],
   "investor.deck": ["deck view", "deck views"],
@@ -82,7 +83,7 @@ export function digestActivities(activities: readonly Activity[]): InvestorDiges
     return l;
   };
   for (const a of activities) {
-    if (!a.campaignSlug) continue;
+    if (!a.campaignSlug || a.scanner) continue;
     if (isCounted(a.type)) {
       const l = line(a);
       l.counts[a.type] = (l.counts[a.type] ?? 0) + 1;

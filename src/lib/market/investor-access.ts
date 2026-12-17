@@ -1,5 +1,4 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { recordActivitySafe } from "@/lib/market/activity";
 import { findMemberByBriefLabel, findMemberByCode, getCampaign, getMember, isMemberCode, type Campaign, type Member } from "@/lib/market/campaigns";
 import { findContactByEmail, getContact } from "@/lib/market/contacts";
 import { normalizeEmail, sha256 } from "@/lib/market/keys";
@@ -234,18 +233,4 @@ export function firstName(contact: Pick<Contact, "name" | "email">): string {
 /** The day in UTC, for once-a-day entries. */
 export function dayKey(now = new Date()): string {
   return now.toISOString().slice(0, 10);
-}
-
-/** Log `investor.visit`, at most once a day per member (FR-01, plan decision). */
-export async function logVisit(access: InvestorAccess, now = new Date()) {
-  return recordActivitySafe({
-    type: "investor.visit",
-    source: "investor",
-    sourceId: `visit:${access.campaign.slug}:${access.member.contactId}:${dayKey(now)}`,
-    occurredAt: now,
-    contactId: access.member.contactId,
-    campaignSlug: access.campaign.slug,
-    memberId: access.member.contactId,
-    visibility: "investor",
-  });
 }

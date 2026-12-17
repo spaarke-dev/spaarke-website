@@ -420,6 +420,8 @@ export function stageActivities(
 ): Activity[] {
   const { from, to } = campaignWindow(campaign, member);
   return activities.filter((a) => {
+    // A visit or link open marked as a scanner completes no stage.
+    if (a.scanner) return false;
     if (a.campaignSlug) return a.campaignSlug === campaign.slug;
     if (!WINDOWED.has(a.type)) return false;
     return a.occurredAt >= from && (!to || a.occurredAt <= to);

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { accessForMember, isSharedAccess, logVisit, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { accessForMember, isSharedAccess, sealSession, sessionCookie } from "@/lib/market/investor-access";
 import { redeemTransferCode } from "@/lib/engagement/transfer";
 import { sha256 } from "@/lib/market/keys";
 
@@ -24,8 +24,8 @@ export async function GET(_request: Request, { params }: Ctx) {
     const access = ref ? await accessForMember(ref.slug, ref.contactId) : null;
     // A code made under a key that has since been reset does nothing (FR-08).
     if (access && ref && sha256(access.key) === ref.keyHash && !isSharedAccess(access)) {
+      // The page logs the visit from the browser (investor-tracking.ts).
       token = sealSession({ slug: access.campaign.slug, contactId: access.member.contactId, key: access.key });
-      if (token) await logVisit(access);
     }
   } catch (err) {
     console.error("[investor] transfer check failed:", (err as Error).message);

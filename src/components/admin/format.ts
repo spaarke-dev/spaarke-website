@@ -70,6 +70,8 @@ const ACTIVITY_LABELS: Record<ActivityType, string> = {
   "list.import": "Added from a list",
   "contact.added": "Added by hand",
   "investor.visit": "Visited the investor page",
+  "investor.link_opened": "Opened the personal link",
+  "investor.tab": "Opened a tab",
   "investor.video": "Watched the video",
   "investor.overview": "Read the overview",
   "investor.deck": "Opened the deck",

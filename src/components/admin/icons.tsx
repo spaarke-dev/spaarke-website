@@ -16,6 +16,7 @@ import {
   Eye16Regular,
   Flag16Regular,
   Info16Regular,
+  Link16Regular,
   LockClosed16Regular,
   LockOpen16Regular,
   MailArrowUp16Regular,
@@ -31,6 +32,7 @@ import {
   PlugConnected16Regular,
   Share16Regular,
   Sparkle16Regular,
+  TabDesktop16Regular,
   Video16Regular,
 } from "@fluentui/react-icons";
 import type { FluentIcon } from "@fluentui/react-icons";
@@ -74,6 +76,8 @@ const ICONS: Record<string, [FluentIcon, keyof typeof TINT]> = {
   "contact.added": [PersonAdd16Regular, "touch"],
   // Investor raise (task 010).
   "investor.visit": [Eye16Regular, "engagement"],
+  "investor.link_opened": [Link16Regular, "touch"],
+  "investor.tab": [TabDesktop16Regular, "engagement"],
   "investor.video": [Video16Regular, "engagement"],
   "investor.overview": [DocumentText16Regular, "engagement"],
   "investor.deck": [DocumentPdf16Regular, "engagement"],

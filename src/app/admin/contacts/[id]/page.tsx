@@ -17,6 +17,7 @@ import { ContactFollowUps } from "@/components/admin/ContactFollowUps";
 import { listContactFollowUps, todayKey } from "@/lib/market/followups";
 import { ActivityIcon, ArrowLeft20Regular } from "@/components/admin/icons";
 import { activityLabel, formatDay, formatWhen, label } from "@/components/admin/format";
+import { scannerNote } from "@/lib/market/investor-tracking-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +39,22 @@ function outlookLink(url: string | undefined): string | null {
   }
 }
 
-function TimelineItem({ a }: { a: Activity }) {
+function TimelineItem({ a, scanner }: { a: Activity; scanner: string | null }) {
   const link = outlookLink(a.webLink);
-  const summary = a.summary && a.summary !== activityLabel(a.type) ? a.summary : null;
+  const summary = a.summary && a.summary !== activityLabel(a.type) && a.summary !== scanner ? a.summary : null;
   return (
     <li className="flex gap-3 border-t border-line py-3 first:border-t-0">
       <ActivityIcon type={a.type} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <span className="font-medium">{activityLabel(a.type)}</span>
+          <span className="font-medium">
+            {activityLabel(a.type)}
+            {scanner ? (
+              <span className="ml-2 rounded bg-[#fdf3e1] px-1.5 py-0.5 text-xs font-normal text-[#8a5a00]" title={scanner}>
+                Possible scanner
+              </span>
+            ) : null}
+          </span>
           <span className="text-xs text-fg-mid">{formatWhen(a.occurredAt)}</span>
         </div>
         {a.subject ? <div className="mt-1 text-sm [overflow-wrap:anywhere]">{a.subject}</div> : null}
@@ -59,6 +67,7 @@ function TimelineItem({ a }: { a: Activity }) {
           <div className="mt-1 text-sm text-fg-mid [overflow-wrap:anywhere]">{summary}</div>
         ) : null}
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-low">
+          {scanner ? <span>{scanner}; counts toward nothing</span> : null}
           {a.source === "admin" && a.type !== "note" ? <span>Logged by hand</span> : null}
           {a.campaignSlug ? <span>Campaign: {a.campaignSlug}</span> : null}
           {a.utm?.campaign ? <span>UTM: {a.utm.campaign}</span> : null}
@@ -142,7 +151,7 @@ export default async function ContactPage({
           {timeline.rows.length ? (
             <ol className="rounded-lg border border-line bg-surface px-4">
               {timeline.rows.map((a) => (
-                <TimelineItem key={a.id} a={a} />
+                <TimelineItem key={a.id} a={a} scanner={scannerNote(a, timeline.rows)} />
               ))}
             </ol>
           ) : (
