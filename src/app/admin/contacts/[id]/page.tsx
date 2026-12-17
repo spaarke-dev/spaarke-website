@@ -19,6 +19,8 @@ import { listContactFollowUps, todayKey } from "@/lib/market/followups";
 import { ActivityIcon, ArrowLeft20Regular } from "@/components/admin/icons";
 import { activityLabel, formatDay, formatWhen, label } from "@/components/admin/format";
 import { scannerNote } from "@/lib/market/investor-tracking-rules";
+import { getCampaign } from "@/lib/market/campaigns";
+import { isVisibleTo } from "@/lib/market/visibility";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +42,7 @@ function outlookLink(url: string | undefined): string | null {
   }
 }
 
-function TimelineItem({ a, scanner }: { a: Activity; scanner: string | null }) {
+function TimelineItem({ a, scanner, campaignName }: { a: Activity; scanner: string | null; campaignName?: string }) {
   const link = outlookLink(a.webLink);
   const summary = a.summary && a.summary !== activityLabel(a.type) && a.summary !== scanner ? a.summary : null;
   return (
@@ -70,7 +72,7 @@ function TimelineItem({ a, scanner }: { a: Activity; scanner: string | null }) {
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-fg-low">
           {scanner ? <span>{scanner}; counts toward nothing</span> : null}
           {a.source === "admin" && a.type !== "note" ? <span>Logged by hand</span> : null}
-          {a.campaignSlug ? <span>Campaign: {a.campaignSlug}</span> : null}
+          {a.campaignSlug ? <span title={a.campaignSlug}>Campaign: {campaignName || a.campaignSlug}</span> : null}
           {a.utm?.campaign ? <span>UTM: {a.utm.campaign}</span> : null}
           {a.mailbox ? <span>Mailbox: {a.mailbox}</span> : null}
           {a.visibility === "investor" ? <span>Investor only</span> : null}
@@ -119,6 +121,11 @@ export default async function ContactPage({
     listContactFollowUps(contact.id),
   ]);
   const campaignNames = new Map(memberships.map((m) => [m.campaignSlug, m.campaignName]));
+  // Timeline entries can name a campaign the contact has left: look those up too; the slug stays when there is none.
+  const unnamed = [...new Set(timeline.rows.map((a) => a.campaignSlug).filter((s): s is string => Boolean(s) && !campaignNames.has(s!)))];
+  for (const c of await Promise.all(unnamed.map((s) => getCampaign(s).catch(() => null)))) {
+    if (c && isVisibleTo(c, roles)) campaignNames.set(c.slug, c.name);
+  }
   const title = contact.name || contact.email;
 
   return (
@@ -152,7 +159,7 @@ export default async function ContactPage({
           {timeline.rows.length ? (
             <ol className="rounded-lg border border-line bg-surface px-4">
               {timeline.rows.map((a) => (
-                <TimelineItem key={a.id} a={a} scanner={scannerNote(a, timeline.rows)} />
+                <TimelineItem key={a.id} a={a} scanner={scannerNote(a, timeline.rows)} campaignName={a.campaignSlug ? campaignNames.get(a.campaignSlug) : undefined} />
               ))}
             </ol>
           ) : (
