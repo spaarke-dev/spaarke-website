@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import {
   accessForSession,
   clearedCookie,
-  logVisit,
   sealSession,
   SESSION_COOKIE,
   sessionCookie,
@@ -14,7 +13,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * Renew the session on a visit (investor raise FR-02): the page calls this
- * once when it loads. It resets the 90 days and logs the day's visit. A
+ * once when it loads. It resets the 90 days. The visit itself is logged by
+ * /api/investor/track once the person uses the page. A
  * session that no longer works (member removed, key off, campaign closed) is
  * cleared. It also records the device for the sharing alert.
  */
@@ -26,7 +26,6 @@ export async function POST(request: Request) {
     return res;
   }
   const token = sealSession({ slug: access.campaign.slug, contactId: access.member.contactId, key: access.key });
-  await logVisit(access);
   // The device record behind the sharing alert (Engagement Method FR-08).
   const jar = await cookies();
   const known = jar.get(DEVICE_COOKIE)?.value;

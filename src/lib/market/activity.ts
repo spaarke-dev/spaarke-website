@@ -50,6 +50,8 @@ export type ActivityInput = {
   subject?: string;
   webLink?: string;
   mailbox?: string;
+  /** A mail scanner or automated client, not a person: kept on the timeline, counted toward nothing. */
+  scanner?: boolean;
 };
 
 export type RecordResult =
@@ -79,6 +81,7 @@ type ActivityEntity = {
   webLink?: string;
   mailbox?: string;
   codeRewritten?: boolean;
+  scanner?: boolean;
 };
 
 type MarkerEntity = { partitionKey: string; rowKey: string; contactId: string; activityId: string };
@@ -209,6 +212,7 @@ export async function recordActivity(input: ActivityInput): Promise<RecordResult
     webLink: trimTo(input.webLink, 2000),
     mailbox: trimTo(input.mailbox, 200),
     codeRewritten: codeRewritten && member ? true : undefined,
+    scanner: input.scanner === true ? true : undefined,
   };
   const row = stripUndefined(entity);
 
@@ -374,6 +378,7 @@ export function activityFromEntity(e: ActivityEntity): Activity {
     webLink: e.webLink,
     mailbox: e.mailbox,
     codeRewritten: e.codeRewritten === true ? true : undefined,
+    scanner: e.scanner === true ? true : undefined,
   };
 }
 

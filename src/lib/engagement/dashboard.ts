@@ -209,7 +209,7 @@ export async function loadDashboard(roles: readonly string[], since: string, now
           listContactActivities(r.contactId, 1000).catch(() => [] as Activity[]),
           chatTopicsSince(r.contactId, campaign.slug, since).catch(() => []),
         ]);
-        return [r.contactId, { acts: acts.filter((a) => !a.campaignSlug || a.campaignSlug === campaign.slug), chats }] as const;
+        return [r.contactId, { acts: acts.filter((a) => !a.scanner && (!a.campaignSlug || a.campaignSlug === campaign.slug)), chats }] as const;
       }),
     );
 

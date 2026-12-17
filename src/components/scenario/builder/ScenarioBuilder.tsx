@@ -175,6 +175,10 @@ export function ScenarioBuilder({
   const set = useMemo<AxisSet>(() => (savedBase ? ({ ...ownSet, inputs: savedBase.inputs } as unknown as AxisSet) : ownSet), [ownSet, savedBase]);
   // The investor's saved scenarios ("Your scenarios"), offered as starting points where saving is offered.
   const [named, setNamed] = useState<NamedScenario[]>([]);
+  // The investor page logs the Builder as a view (VisitTracker); elsewhere nothing listens.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("spaarke:investor-view", { detail: "builder" }));
+  }, []);
   useEffect(() => {
     if (!onSave) return;
     let live = true;

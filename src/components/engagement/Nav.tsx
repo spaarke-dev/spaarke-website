@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { reportInvestorView } from "@/components/investor/VisitTracker";
+import { isInvestorTab } from "@/lib/market/investor-tracking-rules";
 
 /**
  * `preload`: fetch the view in full in the background once the link is on screen, so the first click shows
@@ -41,7 +43,7 @@ export function Nav({ items, home, inline = false }: { items: NavItem[]; home: s
             // Outside the workspace: a new tab, never over the workspace (`external`).
             return (
               <li key={n.id} className="shrink-0">
-                <a href={n.href} target="_blank" rel="noopener" className={`${LINK_CLASS} text-fg-mid hover:text-fg gap-1`}>
+                <a href={n.href} target="_blank" rel="noopener" onClick={() => isInvestorTab(n.id) && reportInvestorView(n.id)} className={`${LINK_CLASS} text-fg-mid hover:text-fg gap-1`}>
                   {n.label}
                   <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" strokeLinecap="round" strokeLinejoin="round" />
