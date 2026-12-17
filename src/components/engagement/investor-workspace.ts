@@ -145,9 +145,9 @@ export function investorNav(shown: Shown): { id: string; label: string; href: st
   const items: ({ id: string; label: string; href: string } | false)[] = [
     { id: "overview", label: "Overview", href: INVESTOR_ROUTES.overview },
     hasThesis(shown) && { id: "thesis", label: "Our Pitch", href: INVESTOR_ROUTES.thesis },
+    shown.round && !shown.informational && shown.fit !== false && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit }, // before the lab (Ralph, 2026-12-16)
     shown.lab && { id: "lab", label: "Scenario Lab", href: INVESTOR_ROUTES.lab },
     shown.plan === true && { id: "plan", label: "Business Plan", href: INVESTOR_ROUTES.plan },
-    shown.round && !shown.informational && shown.fit !== false && { id: "fit", label: "Investment Fit", href: INVESTOR_ROUTES.fit },
     { id: "diligence", label: "Diligence", href: INVESTOR_ROUTES.diligence },
     { id: "meet", label: "Let's Meet", href: INVESTOR_ROUTES.meet },
   ];

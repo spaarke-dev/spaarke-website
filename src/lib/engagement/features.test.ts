@@ -85,6 +85,7 @@ const SHOWN: Shown = {
 test("hidden Fit leaves the nav and the process links; the lab leaves with its set", () => {
   const ids = (s: Shown) => investorNav(s).map((i) => i.id);
   assert.ok(ids(SHOWN).includes("fit"));
+  assert.ok(ids(SHOWN).indexOf("fit") < ids(SHOWN).indexOf("lab"), "Investment Fit comes before the Scenario Lab");
   assert.ok(!ids({ ...SHOWN, fit: false }).includes("fit"));
   assert.ok(!ids({ ...SHOWN, lab: false }).includes("lab"));
   assert.equal(phaseHref("/investor/fit", { ...SHOWN, fit: false }), undefined);
