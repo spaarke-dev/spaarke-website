@@ -24,9 +24,11 @@ export const metadata: Metadata = { title: "Scenario Lab preview" };
  * dilution illustration on its own staff-only set. Investor role only.
  * Nothing here saves: changes last until the page is left.
  *
- * `?edition=v5` shows the commercial-v2 lab (investor-v5, BP-02) on the v5
- * set, approved or not, with every preset. Investors keep the current model
- * until the set is approved and their saved scenarios are converted (task 081).
+ * It opens on the model investors are served (servedInvestorSet): the
+ * commercial-v2 lab (investor-v5) once its set is approved, the earlier
+ * investor-v4 lab before that. `?edition=v5` or `?edition=v4` picks one; the
+ * v5 lab shows the set approved or not, with every preset, and the v4 lab
+ * keeps the staff-only dilution illustration.
  */
 export default async function LabPreviewPage({
   params,
@@ -36,7 +38,7 @@ export default async function LabPreviewPage({
   searchParams: Promise<{ edition?: string }>;
 }) {
   const { slug } = await params;
-  const v5 = (await searchParams).edition === "v5";
+  const edition = (await searchParams).edition;
   const access = await requireAdmin(`/admin/campaigns/${encodeURIComponent(slug)}/lab`);
   if (access.status !== "ok") return null;
   if (!isMarketConfigured() || !canSeeInvestor(access.principal)) notFound();
@@ -48,6 +50,11 @@ export default async function LabPreviewPage({
     currentSet<InvestorV5Inputs>(campaign.slug, "investor-v5"),
   ]);
   const v5Approved = isApprovedV5(v5Set);
+  // Investors are served v5 once its set is approved; the preview opens on what they see.
+  const v5 = edition === "v5" || (edition !== "v4" && v5Approved);
+  const served = (
+    <span className="ml-1.5 rounded-full bg-cta-blue/10 px-1.5 py-0.5 text-[11px] font-medium text-cta-blue">Investors see this</span>
+  );
   const tab = (on: boolean) =>
     `rounded-full border px-3 py-1 text-sm ${on ? "border-fg bg-fg text-bg" : "border-line text-fg-mid hover:text-fg"}`;
 
@@ -60,11 +67,13 @@ export default async function LabPreviewPage({
         <h1 className="mt-3 text-2xl font-semibold">Scenario Lab preview</h1>
         {(v5 ? v5Set : set) ? <p className="mt-1 text-xs text-fg-mid">{versionLabel(v5 ? v5Set!.engineVersion : set!.engineVersion, v5 ? v5Set : set)}</p> : null}
         <nav aria-label="Model version" className="mt-3 flex flex-wrap gap-2">
-          <Link href={`/admin/campaigns/${campaign.slug}/lab`} aria-current={v5 ? undefined : "page"} className={tab(!v5)}>
-            Current model (investor-v4)
-          </Link>
           <Link href={`/admin/campaigns/${campaign.slug}/lab?edition=v5`} aria-current={v5 ? "page" : undefined} className={tab(v5)}>
             Commercial v2 (investor-v5)
+            {v5Approved ? served : null}
+          </Link>
+          <Link href={`/admin/campaigns/${campaign.slug}/lab?edition=v4`} aria-current={v5 ? undefined : "page"} className={tab(!v5)}>
+            Earlier model (investor-v4)
+            {v5Approved ? null : served}
           </Link>
         </nav>
         <div className="mt-3 max-w-3xl space-y-2 text-sm text-fg-mid">
@@ -72,20 +81,20 @@ export default async function LabPreviewPage({
             <>
               <p>
                 {v5Set
-                  ? `The commercial-v2 lab on the v5 set (version ${v5Set.version}, ${v5Approved ? `approved ${v5Set.approvedAt}` : "not yet approved"}). ${
-                      v5Approved
-                        ? "Investors in this campaign still see the current model: they move to v5 only once their saved scenarios are converted."
-                        : "Investors in this campaign keep the current model, and the figures here are illustrative until the set is approved."
-                    } Changes here are not saved.`
-                  : "No investor-v5 set is uploaded for this campaign. Upload one with npm run engagement:upload (engine investor-v5); investors keep the current model until it is approved."}
+                  ? v5Approved
+                    ? `The lab as every investor in this campaign sees it: the commercial-v2 model on set ${v5Set.version}, approved ${v5Set.approvedAt}. Changes here are not saved and never reach an investor.`
+                    : `The commercial-v2 lab on set ${v5Set.version}, not yet approved. Investors in this campaign see the earlier model until the set is approved, and the figures here are illustrative until then. Changes here are not saved.`
+                  : "No investor-v5 set is uploaded for this campaign. Upload one with npm run engagement:upload (engine investor-v5); investors see the earlier model until it is approved."}
               </p>
               {v5Set?.illustrative?.length ? <p>Inputs still flagged illustrative: {v5Set.illustrative.join(", ")}.</p> : null}
             </>
           ) : (
             <>
               <p>
-                The lab as every investor in this campaign sees it, on the published assumption set
-                {set ? ` (version ${set.version}, ${set.status})` : ""}. Changes here are not saved and never reach an investor.
+                {v5Approved
+                  ? `The earlier model, on set ${set ? set.version : "(none)"}. Investors no longer see it: they are served the commercial-v2 model. It stays here for reference and for the staff-only dilution illustration.`
+                  : `The lab as every investor in this campaign sees it, on the published assumption set${set ? ` (version ${set.version}, ${set.status})` : ""}.`}{" "}
+                Changes here are not saved and never reach an investor.
               </p>
               <p>
                 {dilution
