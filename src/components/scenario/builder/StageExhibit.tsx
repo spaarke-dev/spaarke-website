@@ -825,7 +825,7 @@ export function MemberCharts({ result }: { result: R }) {
             </p>
             <GrowthChart growth={growth} />
             <p className="text-fg-mid text-[13px] leading-snug">
-              Annual spend as operating workload grows. Today&apos;s spend grows with {Math.round(growth.variableShareBaseline)}% of it; the MLO fee with {Math.round(growth.variableShareMlo)}%. Illustrative and linear: a sensitivity on the member&apos;s spend that does not change Spaarke&apos;s capacity, pricing or costs.
+              Annual spend as operating workload grows. Today&apos;s spend grows with {Math.round(growth.variableShareBaseline)}% of it; the MLO fee with {Math.round(growth.growthPassThrough)}%, the share of growth the contract passes on. Illustrative and linear: a sensitivity on the member&apos;s spend that does not change Spaarke&apos;s capacity, pricing or costs.
             </p>
           </Panel>
         )}
