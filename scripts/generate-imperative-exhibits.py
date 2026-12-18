@@ -433,33 +433,62 @@ def _():
 
 @exhibit(S3, 3)
 def _():
+    # Revenue replacement under hourly billing: at a constant collected rate and matter mix,
+    # the volume growth needed to hold revenue is h / (1 - h), where h is the share of hours saved.
+    need = lambda h: h / (1 - h) * 100
+    ax = Axes(200, 110, 1060, 490, 0, 60, 0, 150)
+    body = ax.ygrid(range(0, 151, 25), lambda t: f"{t}%", "Matter volume increase needed")
+    body += ax.xticks(range(0, 61, 10), lambda t: f"{t}%", "Reduction in billable hours per matter")
+    hs = [i / 200 for i in range(0, 121)]
+    body += poly([(ax.X(h * 100), ax.Y(need(h))) for h in hs], BLUE, 5)
+    for h in (0.2, 0.4, 0.5, 0.6):
+        x, y = ax.X(h * 100), ax.Y(need(h))
+        hot = h == 0.5
+        body += line(x, y + 10, x, ax.y1, MID, 1.5)
+        body += dot(x, y, NAVY if hot else BLUE, 10 if hot else 7)
+        lab = f"+{need(h):.1f}%".replace(".0%", "%")
+        if h == 0.6:
+            body += text(x - 16, y - 4, lab, 19, BLUE, "end", 700)
+        else:
+            body += text(x - 12, y - 18, lab, 19, NAVY if hot else BLUE, "end", 700)
+    body += note("Constant collected hourly rate and matter mix. Volume growth needed = h / (1 - h), where h is the "
+                 "share of hours saved. Revenue only.")
+    return ("Halving the hours per matter requires twice as many matters to keep hourly revenue whole",
+            "A curve rising more steeply as hours per matter fall. To preserve hourly revenue, a 20% reduction in "
+            "billable hours per matter needs 25% more matters, a 40% reduction needs 66.7% more, a 50% reduction "
+            "needs 100% more, and a 60% reduction needs 150% more.",
+            body)
+
+
+@exhibit(S3, 4)
+def _():
     rate_cost, hours0, other0, hours1, other1, fee0 = 200, 15, 500, 9, 700, 5000
     cost0 = hours0 * rate_cost + other0
     cost1 = hours1 * rate_cost + other1
     hourly_rate = fee0 / hours0
-    fees = [fee0, round(hourly_rate * hours1), fee0, 4500]
+    fees = [fee0, round(hourly_rate * hours1), 4500, fee0]
     costs = [cost0, cost1, cost1, cost1]
     contrib = [f - c for f, c in zip(fees, costs)]
     ax = Axes(200, 110, 1100, 490, 0, 6000, 0, 6000)
     body = ax.ygrid(range(0, 6001, 1000), lambda t: f"${t:,}", "Per service")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
     body += stacked_bars(ax, [["Traditional", "delivery"], ["Technology-led,", "billed hourly"],
-                              ["Technology-led,", "unchanged fixed fee"], ["Technology-led,", "fixed fee of $4,500"]],
+                              ["Technology-led,", "fixed fee of $4,500"], ["Technology-led,", "unchanged fixed fee"]],
                          [("Allocated delivery cost", SLATE, costs), ("Contribution", BLUE, contrib)],
                          150, lambda v, i: f"${contrib[i]:,} ({contrib[i] / fees[i]:.0%})", 16)
     body += legend(700, 70, [("Allocated delivery cost", SLATE, "box"), ("Contribution", BLUE, "box")])
     body += note(f"Hypothetical: {hours0} vs {hours1} attorney hours at ${rate_cost}/hour allocated cost; other costs "
                  f"${other0} vs ${other1}. Allocated cost is not necessarily avoidable cash cost.", h=H_)
-    return ("The same productivity gain produces different contribution under hourly billing, an unchanged fixed fee "
-            "and a reduced fixed fee",
+    return ("The same productivity gain produces $500, $2,000 or $2,500 of contribution as pricing moves from hourly "
+            "to a reduced and then an unchanged fixed fee",
             "Four stacked bars of allocated cost and contribution per service. Traditional delivery: $5,000 price, "
             "$3,500 cost, $1,500 contribution. Technology-led, billed hourly: $3,000 price, $2,500 cost, $500 "
-            "contribution. Technology-led at an unchanged fixed fee: $5,000 price, $2,500 cost, $2,500 contribution. "
-            "Technology-led at a fixed fee of $4,500: $2,500 cost, $2,000 contribution.",
+            "contribution. Technology-led at a fixed fee of $4,500: $2,500 cost, $2,000 contribution. Technology-led "
+            "at an unchanged fixed fee: $5,000 price, $2,500 cost, $2,500 contribution.",
             body)
 
 
-@exhibit(S3, 4)
+@exhibit(S3, 5)
 def _():
     lawyers, hours, rev, margin, premium = 12, 170, 350, 0.65, 257000
     full = lawyers * hours * rev * margin
