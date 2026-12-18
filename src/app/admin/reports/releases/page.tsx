@@ -8,8 +8,9 @@ import { isMarketConfigured } from "@/lib/market/tables";
 import { isVisibleTo } from "@/lib/market/visibility";
 import { canApprove } from "@/lib/plan/approval";
 import { CONSUMERS } from "@/lib/reports/dependencies";
-import { AUDIENCE_LABELS, knownReleaseIds, newReleaseId, RELEASE_ONE_AUDIENCES, type Proposal } from "@/lib/reports/release-admin";
-import { blobReleaseStore, currentRelease, readPointer, ReleaseError, type Release, type ReleaseDeps, type ReleasePointer } from "@/lib/reports/releases";
+import { AUDIENCE_LABELS, knownReleaseIds, newReleaseId, readStoredSnapshot, RELEASE_ONE_AUDIENCES, type Proposal } from "@/lib/reports/release-admin";
+import { isOlderRelease, pinnedSnapshot, versionText } from "@/lib/reports/release-status";
+import { blobReleaseStore, currentRelease, readPointer, readRelease, ReleaseError, type Release, type ReleaseDeps, type ReleasePointer } from "@/lib/reports/releases";
 import type { Audience } from "@/lib/reports/types";
 import { Badge } from "@/components/admin/Badge";
 import { EmptyState } from "@/components/admin/EmptyState";
@@ -51,14 +52,14 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
   if (!canSeeInvestor(access.principal)) notFound();
   const sp = await searchParams;
 
-  const header = (
+  const header = (title = "Report releases") => (
     <div>
       <p className="text-sm">
         <Link href="/admin/reports/preview" className="text-fg-mid hover:underline">
           Report renderer preview
         </Link>
       </p>
-      <h1 className="mt-1 text-2xl font-semibold">Report releases</h1>
+      <h1 className="mt-1 text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
       <p className="mt-2 max-w-3xl text-sm text-fg-mid">
         A release pins one snapshot and the exhibit versions every surface renders from it, for one audience. Propose a release from a snapshot, review
         what it changes and which surfaces it reaches, then an approver stores it and publishes it. Releases never change once stored; rolling back
@@ -71,7 +72,7 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
   if (!store || !isMarketConfigured()) {
     return (
       <article className="space-y-8">
-        {header}
+        {header()}
         <EmptyState title="Storage is not configured">Releases are kept in private storage. Set the storage connection setting to use this page.</EmptyState>
       </article>
     );
@@ -83,7 +84,7 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
   if (!campaign) {
     return (
       <article className="space-y-8">
-        {header}
+        {header()}
         <EmptyState title="No raise program">Releases belong to an investor program. None is visible to you.</EmptyState>
       </article>
     );
@@ -122,14 +123,25 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
       }
       const known = knownReleaseIds(pointer?.history ?? [], current?.supersedes ? [current.supersedes] : []);
       if (freshAudience === audience && freshRelease && !known.includes(freshRelease)) known.unshift(freshRelease);
-      const publishable = known.filter((id) => id !== current?.releaseId);
-      return { audience, current, pointer, readError, staged, stageError, source, ref, publishable };
+      const publishable = await Promise.all(
+        known
+          .filter((id) => id !== current?.releaseId)
+          .map(async (id) => {
+            // A stored release approved before the published one would take investors back: say so.
+            const r = readError ? null : await readRelease(deps, campaign.slug, audience, id).catch(() => null);
+            const older = r ? isOlderRelease(r, current) : false;
+            const model = r ? await modelOf(deps, campaign.slug, r.snapshotId) : "";
+            return { id, older, model };
+          }),
+      );
+      const currentModel = current ? await modelOf(deps, campaign.slug, current.snapshotId) : "";
+      return { audience, current, currentModel, pointer, readError, staged, stageError, source, ref, publishable };
     }),
   );
 
   return (
     <article className="space-y-10">
-      {header}
+      {header(`Releases for ${campaign.name}`)}
 
       {notice ? (
         <p role="status" className="rounded-md border border-spaarke-blue/40 bg-spaarke-blue/5 px-4 py-3 text-sm">
@@ -146,7 +158,7 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
         {programs.length > 1 ? (
           <form method="get" action={PATH} className="flex flex-wrap items-end gap-3">
             <label className="block font-medium">
-              Program
+              Campaign
               <select name="program" defaultValue={campaign.slug} className={field}>
                 {programs.map((p) => (
                   <option key={p.slug} value={p.slug}>
@@ -156,12 +168,12 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
               </select>
             </label>
             <button type="submit" className={quiet}>
-              Show
+              Switch campaign
             </button>
           </form>
         ) : (
           <p>
-            Program: <span className="font-medium">{campaign.name}</span>
+            Campaign: <span className="font-medium">{campaign.name}</span>
           </p>
         )}
         <p className={approver ? "" : "text-fg-mid"}>
@@ -186,23 +198,34 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
             </p>
           ) : (
             <>
-              <CurrentRelease release={s.current} />
+              <CurrentRelease release={s.current} model={s.currentModel} />
               <History pointer={s.pointer} />
 
               {s.publishable.length || s.current?.supersedes ? (
                 <div className="space-y-4">
                   <h3 className="text-base font-semibold">Publish or roll back</h3>
-                  {s.publishable.map((id) => (
+                  {s.publishable.map(({ id, older, model }) => (
                     <form key={id} action={publishReleaseAction} className="max-w-xl space-y-3 rounded-lg border border-line p-4 text-sm">
                       <Hidden program={campaign.slug} audience={s.audience} />
                       <input type="hidden" name="releaseId" value={id} />
                       <p>
-                        Release <span className="font-mono">{id}</span> is stored and not published for this audience.
+                        Release <span className="font-mono">{id}</span>
+                        {model ? `, model ${model},` : ""} is stored and not published for this audience.
                       </p>
+                      {older && s.current ? (
+                        <p role="note" className="rounded-md border border-warning/60 px-3 py-2 text-[#8a4f00]">
+                          This is a rollback. This replaces the newer release {s.current.releaseId}. Investors would go back to{" "}
+                          {model ? `model ${model}` : `release ${id}`}.
+                        </p>
+                      ) : null}
                       <fieldset disabled={!approver} className="space-y-3">
-                        <Confirm>I confirm: point {s.audience} at release {id}. Surfaces serve it at once.</Confirm>
-                        <button type="submit" className={button}>
-                          Publish {id}
+                        <Confirm>
+                          {older && s.current
+                            ? `I confirm: roll ${s.audience} in ${campaign.name} back from release ${s.current.releaseId} to the older release ${id}. Surfaces serve it at once.`
+                            : `I confirm: point ${s.audience} in ${campaign.name} at release ${id}. Surfaces serve it at once.`}
+                        </Confirm>
+                        <button type="submit" className={older ? quiet : button}>
+                          {older ? `Roll back to ${id}` : `Publish ${id}`}
                         </button>
                       </fieldset>
                       {!approver ? <Reason /> : null}
@@ -268,6 +291,13 @@ export default async function ReleasesPage({ searchParams }: { searchParams: Pro
   );
 }
 
+/** The model a release's snapshot was made from, as people read it; empty when it cannot be told. */
+async function modelOf(deps: ReleaseDeps, program: string, snapshotId: string): Promise<string> {
+  const record = await readStoredSnapshot(deps, program, snapshotId).catch(() => null);
+  const p = pinnedSnapshot(snapshotId, record);
+  return p.version ? versionText({ version: p.version, modelVersion: p.modelVersion }) : "";
+}
+
 function Hidden({ program, audience }: { program: string; audience: Audience }) {
   return (
     <>
@@ -331,7 +361,7 @@ function ManifestTable({ rows, caption }: { rows: Release["exhibits"]; caption: 
   );
 }
 
-function CurrentRelease({ release }: { release: Release | null }) {
+function CurrentRelease({ release, model }: { release: Release | null; model: string }) {
   if (!release) return <EmptyState title="Nothing published">This audience has no release yet. Surfaces follow the rule from before releases.</EmptyState>;
   return (
     <div className="space-y-3">
@@ -342,6 +372,7 @@ function CurrentRelease({ release }: { release: Release | null }) {
         <Row label="Release">
           <span className="font-mono">{release.releaseId}</span>
         </Row>
+        <Row label="Model">{model || "Not recorded"}</Row>
         <Row label="Snapshot">
           <span className="font-mono">{release.snapshotId}</span> <span className="text-fg-mid">output {short(release.outputHash)}</span>
         </Row>

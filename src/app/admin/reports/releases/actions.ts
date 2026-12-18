@@ -13,10 +13,11 @@ import { audit } from "@/lib/market/audit";
 import { getCampaign } from "@/lib/market/campaigns";
 import { isVisibleTo } from "@/lib/market/visibility";
 import { cleanNote } from "@/lib/plan/approval";
-import { approveProposal, RELEASE_ONE_AUDIENCES } from "@/lib/reports/release-admin";
+import { approveProposal, AUDIENCE_LABELS, RELEASE_ONE_AUDIENCES } from "@/lib/reports/release-admin";
+import { SEES_LABELS } from "@/lib/reports/release-status";
 import { blobReleaseStore, publishRelease, ReleaseError, rollback, type ReleaseDeps } from "@/lib/reports/releases";
 import type { Audience } from "@/lib/reports/types";
-import { stage } from "./resolve";
+import { publishLiveModel, stage } from "./resolve";
 
 const PATH = "/admin/reports/releases";
 
@@ -126,5 +127,38 @@ export async function rollbackReleaseAction(f: FormData): Promise<void> {
     target = back(c.program, c.audience, { error: failure(err) });
   }
   revalidatePath(PATH);
+  redirect(target);
+}
+
+/**
+ * The campaign page's one-click publish (Ralph, 2026-12-17): stage the served
+ * set on its default case, approve it as the signed-in approver and publish it
+ * for one audience. Audited as an approve and a publish, like the two steps on
+ * this page. Returns to the campaign page.
+ */
+export async function publishLiveModelAction(f: FormData): Promise<void> {
+  const c = await context(f);
+  const campaignPath = `/admin/campaigns/${c.program}`;
+  const to = (k: "releaseNotice" | "releaseError", msg: string) => `${campaignPath}?${new URLSearchParams({ [k]: msg }).toString()}#releases`;
+  let target: string;
+  try {
+    if (!c.deps) throw new ReleaseError("Storage is not configured");
+    if (text(f, "confirm") !== "yes") throw new ReleaseError(CONFIRM);
+    const { release, pointer, live } = await publishLiveModel(c.deps, c.campaign, c.audience, c.principal, c.who, text(f, "setVersion"));
+    const approved = await record({
+      who: c.who,
+      action: "release.approve",
+      entity: "release",
+      entityId: `${c.program}/${c.audience}/${release.releaseId}`,
+      after: { snapshotId: release.snapshotId, outputHash: release.outputHash, exhibits: release.exhibits.length, supersedes: release.supersedes ?? null, changedParameters: release.changedParameters.length, setVersion: live.version, via: "campaign-page" },
+    });
+    const last = pointer.history[pointer.history.length - 1];
+    const published = await record({ who: c.who, action: "release.publish", entity: "release-pointer", entityId: `${c.program}/${c.audience}`, before: { releaseId: last?.from ?? null }, after: { releaseId: pointer.releaseId, via: "campaign-page" } });
+    target = to("releaseNotice", `${SEES_LABELS[c.audience] ?? AUDIENCE_LABELS[c.audience]} now see release ${release.releaseId}, the live model.${approved || published}`);
+  } catch (err) {
+    target = to("releaseError", failure(err));
+  }
+  revalidatePath(PATH);
+  revalidatePath(campaignPath);
   redirect(target);
 }

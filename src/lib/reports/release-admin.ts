@@ -23,7 +23,7 @@ import type { Principal } from "@/lib/market/principal";
 import { canApprove } from "@/lib/plan/approval";
 import { affectedBy, CONSUMERS, diffInputs, type Consumer } from "./dependencies";
 import { exhibitById } from "./registry";
-import { createRelease, ReleaseError, validateDraft, type Release, type ReleaseDeps, type ReleaseDraft, type ReleaseExhibit } from "./releases";
+import { createRelease, currentRelease, publishRelease, ReleaseError, validateDraft, type Release, type ReleaseDeps, type ReleaseDraft, type ReleaseExhibit, type ReleasePointer } from "./releases";
 import type { Audience } from "./types";
 
 /** The audiences release 1 covers (decision M17, task 080). */
@@ -217,6 +217,48 @@ export async function approveProposal(
     }
   }
   return createRelease(deps, program, draft, approver);
+}
+
+/**
+ * Stage, approve and publish one snapshot for an audience in one step: the
+ * campaign page's "Publish the live model" (Ralph, 2026-12-17). The same rules
+ * as the three steps on the release page: the approver is checked before
+ * anything is written, the snapshot and release are written once, and the
+ * pointer moves last. If the publish fails after the approval, the release
+ * stays stored and unpublished, and the error says so.
+ */
+export async function publishSnapshot(
+  deps: ReleaseDeps,
+  program: string,
+  input: {
+    audience: Audience;
+    snapshot: SnapshotRef & Record<string, unknown>;
+    rendererVersion: string;
+    releaseId: string;
+    rationale: string;
+    approver: Principal | null;
+    consumers?: readonly Consumer[];
+  },
+): Promise<{ release: Release; pointer: ReleasePointer }> {
+  const isApprover = deps.isApprover ?? ((p: Principal) => canApprove(p));
+  if (!input.approver || !isApprover(input.approver)) throw new ReleaseError("Only an approver may publish a release");
+  const cur = await currentRelease(deps, program, input.audience);
+  const stored = cur ? await readStoredSnapshot(deps, program, cur.snapshotId).catch(() => null) : null;
+  const proposal = stageProposal({
+    audience: input.audience,
+    snapshot: input.snapshot,
+    current: cur ? { release: cur, inputs: stored?.inputs ?? null } : null,
+    rendererVersion: input.rendererVersion,
+    ...(input.consumers ? { consumers: input.consumers } : {}),
+  });
+  const release = await approveProposal(deps, program, proposal, input.snapshot, input.releaseId, input.rationale, input.approver);
+  try {
+    const pointer = await publishRelease(deps, program, input.audience, release.releaseId, input.approver);
+    return { release, pointer };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : "the publish failed";
+    throw new ReleaseError(`Release ${release.releaseId} is approved and stored, but it was not published: ${why}. Publish it from the release page.`);
+  }
 }
 
 /** The release ids a page can offer to publish: the pointer history and the current release's chain, newest first. */

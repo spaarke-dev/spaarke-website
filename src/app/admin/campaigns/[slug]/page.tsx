@@ -41,6 +41,7 @@ import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
 import { FIT_QUESTIONS, QUESTION_NAMES, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
 import { MATRIX_NAMES } from "@/lib/engagement/fit-score";
 import { EngagementsSection } from "./EngagementsSection";
+import { ReleasesSection } from "./ReleasesSection";
 import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
 import { ModelWorkbook } from "@/components/admin/ModelWorkbook";
 import { CopyInvestorSetup } from "@/components/admin/CopyInvestorSetup";
@@ -481,6 +482,10 @@ export default async function CampaignPage({
             alsoTo={raiseCampaigns ? syncTargets(campaign.slug, raiseCampaigns).map((c) => c.slug) : []}
           />
         </section>
+      ) : null}
+
+      {pipeline ? (
+        <ReleasesSection campaign={campaign} principal={access.principal} notice={one(sp, "releaseNotice", 500)} error={one(sp, "releaseError", 500)} />
       ) : null}
 
       {pipeline && raiseCampaigns ? (
