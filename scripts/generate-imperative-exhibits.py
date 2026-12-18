@@ -469,26 +469,89 @@ def _():
     fees = [fee0, round(hourly_rate * hours1), 4500, fee0]
     costs = [cost0, cost1, cost1, cost1]
     contrib = [f - c for f, c in zip(fees, costs)]
-    ax = Axes(200, 110, 1100, 490, 0, 6000, 0, 6000)
-    body = ax.ygrid(range(0, 6001, 1000), lambda t: f"${t:,}", "Per service")
+    saves = [None] + [fee0 - f for f in fees[1:]]
+    dcon = [None] + [c - contrib[0] for c in contrib[1:]]
+    W, H = 1200, 760
+    ax = Axes(200, 120, 1100, 440, 0, 6000, 0, 6000)
+    body = ax.ygrid(range(0, 6001, 1000), lambda t: f"${t:,}", "Fee per service")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    body += stacked_bars(ax, [["Traditional", "delivery"], ["Technology-led,", "billed hourly"],
-                              ["Technology-led,", "fixed fee of $4,500"], ["Technology-led,", "unchanged fixed fee"]],
-                         [("Allocated delivery cost", SLATE, costs), ("Contribution", BLUE, contrib)],
-                         150, lambda v, i: f"${contrib[i]:,} ({contrib[i] / fees[i]:.0%})", 16)
-    body += legend(700, 70, [("Allocated delivery cost", SLATE, "box"), ("Contribution", BLUE, "box")])
-    body += note(f"Hypothetical: {hours0} vs {hours1} attorney hours at ${rate_cost}/hour allocated cost; other costs "
-                 f"${other0} vs ${other1}. Allocated cost is not necessarily avoidable cash cost.", h=H_)
-    return ("The same productivity gain produces $500, $2,000 or $2,500 of contribution as pricing moves from hourly "
-            "to a reduced and then an unchanged fixed fee",
-            "Four stacked bars of allocated cost and contribution per service. Traditional delivery: $5,000 price, "
-            "$3,500 cost, $1,500 contribution. Technology-led, billed hourly: $3,000 price, $2,500 cost, $500 "
-            "contribution. Technology-led at a fixed fee of $4,500: $2,500 cost, $2,000 contribution. Technology-led "
-            "at an unchanged fixed fee: $5,000 price, $2,500 cost, $2,500 contribution.",
-            body)
+    body += stacked_bars(ax, [["Original", "service"], ["Technology-led,", "billed hourly"],
+                              ["Technology-led,", "lower fixed fee"], ["Technology-led,", "same fixed fee"]],
+                         [("Allocated delivery cost", SLATE, costs), ("Firm contribution", BLUE, contrib)],
+                         150, lambda v, i: money(fees[i]), 16)
+    step = (ax.x1 - ax.x0) / 4
+    for i in range(4):
+        cx = ax.x0 + step * (i + 0.5)
+        yc = (ax.Y(costs[i]) + ax.Y(0)) / 2 + 6
+        body += text(cx, yc, money(costs[i]), 16, "#FFFFFF", "middle", 600)
+        yk = (ax.Y(costs[i] + contrib[i]) + ax.Y(costs[i])) / 2 + 6
+        body += text(cx, yk, money(contrib[i]), 16, "#FFFFFF", "middle", 600)
+    r1, r2 = 548, 622
+    body += line(ax.x0, r1 - 36, ax.x1, r1 - 36, GRID, 1.5)
+    body += text(60, r1 + 10, "Client saves", 17, MUTED, "start", 600)
+    body += text(60, r2 + 10, "Change in firm", 17, MUTED, "start", 600)
+    body += text(60, r2 + 32, "contribution", 17, MUTED, "start", 600)
+    for i in range(4):
+        cx = ax.x0 + step * (i + 0.5)
+        if saves[i] is None:
+            body += text(cx, r1 + 10, "Baseline", 17, MUTED, "middle")
+            body += text(cx, r2 + 10, "Baseline", 17, MUTED, "middle")
+            continue
+        body += text(cx, r1 + 10, money(saves[i]), 20, NAVY, "middle", 700)
+        d = dcon[i]
+        body += text(cx, r2 + 10, ("+" if d > 0 else "-") + money(abs(d)), 20, BLUE if d > 0 else NAVY, "middle", 700)
+    body += legend(700, 74, [("Allocated delivery cost", SLATE, "box"), ("Firm contribution", BLUE, "box")])
+    body += note(f"Hypothetical, equivalent scope and quality: {hours0} vs {hours1} attorney hours at ${rate_cost}/hour "
+                 f"allocated cost; other costs ${other0} vs ${other1}. Changes are against the original service.", h=H)
+    return ("A $4,500 fixed fee leaves the client and the firm each $500 ahead",
+            "Four stacked bars of allocated delivery cost and firm contribution per service. Original service: "
+            "$5,000 fee, $3,500 cost, $1,500 contribution. Technology-led, billed hourly: $3,000 fee, $2,500 cost, "
+            "$500 contribution; the client saves $2,000 and firm contribution falls $1,000. Lower fixed fee of $4,500: "
+            "$2,000 contribution; the client saves $500 and contribution rises $500. Same fixed fee of $5,000: $2,500 "
+            "contribution; the client saves nothing and contribution rises $1,000.",
+            body, W, H)
 
 
 @exhibit(S3, 6)
+def _():
+    base, save_pct, prem_pct = 2.570, 0.10, 0.20
+    saving = base * save_pct
+    existing = base - saving
+    prem = base * prem_pct
+    total = existing + prem
+    ax = Axes(200, 110, 1100, 470, 0, 3.0, 0, 3.0)
+    body = ax.ygrid([0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], lambda t: f"${t:.1f}M", "Annual spending")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    bars = [("Today", 0, base, SLATE, f"${base:.3f}M"),
+            ("Saving on existing operations", existing, base, MID, f"-${saving * 1000:,.0f}K"),
+            ("Existing scope", 0, existing, SLATE, f"${existing:.3f}M"),
+            ("New capabilities", existing, total, BLUE, f"+${prem * 1000:,.0f}K"),
+            ("Total fee", 0, total, NAVY, f"${total:.3f}M")]
+    step = (ax.x1 - ax.x0) / len(bars)
+    bw = 120
+    prev_top = None
+    for i, (lab, lo, hi, color, val) in enumerate(bars):
+        cx = ax.x0 + step * (i + 0.5)
+        body += rect(cx - bw / 2, ax.Y(hi), bw, ax.Y(lo) - ax.Y(hi), color)
+        body += text(cx, ax.Y(hi) - 12, val, 19, BLUE if i == 3 else NAVY, "middle", 700)
+        words = lab.split(" ")
+        rows = [lab] if len(lab) < 16 else [" ".join(words[:2]), " ".join(words[2:])]
+        body += lines(cx, ax.y1 + 30, rows, 17, NAVY, "middle")
+        if i:
+            px = ax.x0 + step * (i - 0.5) + bw / 2
+            level = {1: base, 2: existing, 3: existing, 4: total}[i]
+            body += line(px, ax.Y(level), cx - bw / 2, ax.Y(level), SLATE, 1.5)
+    body += note(f"Hypothetical: {save_pct:.0%} lower price on existing operations; new capabilities priced at "
+                 f"{prem_pct:.0%} of today's spending. Net additional investment ${(total - base) * 1000:,.0f}K a year.")
+    return ("Savings on existing operations fund half the cost of the new capabilities",
+            f"A waterfall of annual spending at today's workload. Today: ${base:.3f} million. A saving of "
+            f"${saving * 1000:,.0f},000 on existing operations brings existing scope to ${existing:.3f} million. New "
+            f"capabilities add ${prem * 1000:,.0f},000, for a total fee of ${total:.3f} million, a net additional "
+            f"investment of ${(total - base) * 1000:,.0f},000 a year.",
+            body)
+
+
+@exhibit(S3, 7)
 def _():
     lawyers, hours, rev, margin, premium = 12, 170, 350, 0.65, 257000
     full = lawyers * hours * rev * margin
