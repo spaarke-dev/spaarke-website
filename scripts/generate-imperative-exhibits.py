@@ -488,7 +488,7 @@ def _():
             body)
 
 
-@exhibit(S3, 5)
+@exhibit(S3, 6)
 def _():
     lawyers, hours, rev, margin, premium = 12, 170, 350, 0.65, 257000
     full = lawyers * hours * rev * margin
