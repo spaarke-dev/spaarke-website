@@ -147,6 +147,17 @@ export function isVisible(entry: CatalogEntry, inputs: BuilderInputs, seen: Read
   return typeof v !== "number" || w.in.includes(v);
 }
 
+/**
+ * Whether an input applies under these inputs: the Builder's visibleWhen
+ * conditions, without its own `hidden` flag. The reports' Assumptions view
+ * lists only the parameters that apply (Ralph, 2026-12-15): under signings by
+ * firm size the mix and the launch plan do not, under the three levers the
+ * cost lines they replace do not.
+ */
+export function appliesTo(entry: CatalogEntry, inputs: BuilderInputs): boolean {
+  return isVisible(entry, inputs, new Set([entry.id]));
+}
+
 export type BuilderFieldGroup = { group: string; entries: CatalogEntry[] };
 
 export type BuilderFields = {
@@ -218,6 +229,12 @@ const PHRASES: [RegExp, InvestorV5Key[]][] = [
   [/no Year 5 revenue target is entered/, ["revenueTarget5", "launchDriver"]],
   [/the plan needs at least one launch/, [...LAUNCHES, "launchDriver"]],
   [/revenue target is out of reach/, ["revenueTarget5", ...LAUNCHES]],
+  // Engine 05.19: capital expenditure needs a depreciation life, so that message points at the life, not the capex.
+  [/depreciation life must be/, ["depreciationLife"]],
+  [/income tax rate must be/, ["taxRate"]],
+  [/^Days payable outstanding must be/, ["payablesDays"]],
+  [/^Bad debt must be/, ["badDebtRate"]],
+  [/onboarding limit must be/, ["onboardingLimit"]],
 ];
 
 /** Messages of the form "<key> must ...", "Invalid input: <key>" and the like. */

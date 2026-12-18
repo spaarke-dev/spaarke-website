@@ -121,6 +121,11 @@ export type InvestorLabProps = EditionProps & {
   /** Open the guided walkthrough (FR-44) when the lab loads, e.g. from Overview. */
   startGuided?: boolean;
   /**
+   * Whether the Scenario Builder (the v4 Wizard) is shown at all: false when
+   * an admin hides it for the campaign or the engagement (features.ts). Default true.
+   */
+  builder?: boolean;
+  /**
    * The host's scenario menus (Presets, Save). When given, the lab's actions
    * move into one row above the model menu, in Ralph's order (2026-12-13):
    * Wizard, Presets, Reset, each the same width, with Save at the far right.
@@ -136,6 +141,8 @@ export type InvestorLabProps = EditionProps & {
    * (Ralph's UAT, 2026-12-14). The row is held at the top while the reports scroll.
    */
   rowTitle?: ReactNode;
+  /** The host's About panel (its toggle sits in rowTitle); shown above the Builder too. */
+  aboutPanel?: ReactNode;
   /** The activation disclosure is shown by the host (the report's (i)), not under the models. */
   disclosureElsewhere?: boolean;
   /**
@@ -203,10 +210,12 @@ export function InvestorLab(props: InvestorLabProps) {
   initialPreset,
   reference,
   startGuided = false,
+  builder: builderShown = true,
   menus,
   rowEnd,
   rowStart,
   rowTitle,
+  aboutPanel,
   disclosureElsewhere = false,
   beforeViews,
   released,
@@ -217,6 +226,8 @@ export function InvestorLab(props: InvestorLabProps) {
   scenarioLabel,
   } = props;
   const ed = EDITIONS[props.edition ?? "v4"];
+  // The Builder (or the v4 Wizard) when this edition has one and the workspace shows it.
+  const walkthrough = ed.walkthrough && builderShown;
   // The two editions share the chrome; values are read by key, and each edition's engine checks its own.
   const a = props.value as unknown as Values;
   const baseline = props.baseline as unknown as Values;
@@ -224,7 +235,7 @@ export function InvestorLab(props: InvestorLabProps) {
   const onShareRequest = props.onShareRequest as ((s: Snapshot<Values>) => void) | undefined;
   const presets = props.presets as { id: string; label: string; inputs: Partial<Values> }[] | undefined;
   const isInteger = (key: string) => ed.integer.includes(key);
-  const [guided, setGuided] = useState(startGuided && !readOnly && ed.walkthrough);
+  const [guided, setGuided] = useState(startGuided && !readOnly && walkthrough);
   // The toolbar is held at the top while the reports scroll; the report's title row rests under it,
   // so the toolbar's height is kept in --lab-bar-h on its zone (Ralph's UAT, 2026-12-13).
   const bar = useRef<HTMLDivElement>(null);
@@ -249,10 +260,12 @@ export function InvestorLab(props: InvestorLabProps) {
     // The Builder reads these once, when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v5, axes, guided]);
-  // A Builder draft saved for this program (a reload while building) reopens the Builder.
+  // A Builder draft saved for this program reopens the Builder only on a reload while building (the address
+  // still carries ?builder=1). The nav's Scenario Lab always opens the lab itself (Ralph, 2026-12-16).
   useEffect(() => {
-    if (v5 && !readOnly && builderProgram && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
-  }, [v5, readOnly, builderProgram]);
+    const building = new URL(window.location.href).searchParams.get("builder") === "1";
+    if (v5 && !readOnly && walkthrough && builderProgram && building && hasSavedBuilder(builderStorageKey(builderProgram))) setGuided(true);
+  }, [v5, readOnly, walkthrough, builderProgram]);
   const lab = useRef<HTMLDivElement | null>(null);
   const endGuide = () => {
     setGuided(false);
@@ -345,10 +358,12 @@ export function InvestorLab(props: InvestorLabProps) {
           onPrint={printAnalysis && !readOnly ? (next, selection) => printAnalysis.onPrint("standard", { inputs: next, selection }) : undefined}
           // Save Scenario (addendum v02): an investor's named scenarios, the lab's "Your scenarios".
           onSave={audience !== "staff" && !readOnly && builderProgram ? (next, name) => saveNamedScenario("investor-v5", name, next) : undefined}
+          // Share from the Builder's report tools: the host's own share, as the lab's (Ralph, 2026-12-16).
+          onShare={onShareRequest && !readOnly ? (next) => onShareRequest(snapshot("investor", ed.version, next as unknown as Values)) : undefined}
           generating={printAnalysis?.busy}
           onClose={endGuide}
           // The investor lab's own "About Scenario Lab" above the walkthrough menu, as on the reports.
-          lead={rowTitle ? <div className="-mt-2 mb-4"><AboutScenarioLab /></div> : undefined}
+          lead={aboutPanel ? <div className="-mt-2 mb-4">{aboutPanel}</div> : rowTitle ? <div className="-mt-2 mb-4"><AboutScenarioLab /></div> : undefined}
         />
       </BuilderPage>
     ) : null;
@@ -390,7 +405,9 @@ export function InvestorLab(props: InvestorLabProps) {
           }
           className={`relative grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden ${rowTitle ? "w-full sm:w-auto sm:justify-end" : ""}`}>
           {rowStart && <div className="col-span-3 flex flex-wrap items-center gap-2 sm:contents">{rowStart}</div>}
-          {ed.walkthrough && (
+          {/* Beside the title, the save line sits left of the buttons, ahead of the case menu (Ralph, 2026-12-16). */}
+          {rowEnd && rowTitle && <div className="order-last col-span-3 flex items-center gap-3 sm:order-first sm:mr-1">{rowEnd}</div>}
+          {walkthrough && (
             <button
               type="button"
               title="Build a scenario step by step, with each assumption explained"
@@ -405,7 +422,7 @@ export function InvestorLab(props: InvestorLabProps) {
           {menus}
           {/* Share is in the host's "Shared in your workspace" section, and Reset is an icon in its
               Presets menu (Ralph's UAT, 2026-12-13). */}
-          {rowEnd && <div className={`col-span-3 flex items-center gap-3 sm:order-[90] ${rowTitle ? "" : "sm:ml-auto"}`}>{rowEnd}</div>}
+          {rowEnd && !rowTitle && <div className="col-span-3 flex items-center gap-3 sm:order-[90] sm:ml-auto">{rowEnd}</div>}
         </div>
         </div>
       )}
@@ -425,7 +442,7 @@ export function InvestorLab(props: InvestorLabProps) {
               <StatusInfo status={status} />
             ) : (
             <>
-              {!readOnly && ed.walkthrough && (
+              {!readOnly && walkthrough && (
                 <button
                   type="button"
                   title="Build a scenario step by step, with each assumption explained"

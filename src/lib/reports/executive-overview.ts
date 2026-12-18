@@ -11,6 +11,7 @@
  * A shortfall is never softened because it is small. Engine amounts are $K.
  */
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { money } from "@/components/scenario/format";
 import type { Audience, ExhibitDef } from "./types";
 import type { FundingStatus } from "./funding-assessment";
 import {
@@ -27,6 +28,8 @@ import { memberFeeBridge } from "./exhibits/member-fee-bridge";
 import { memberValueCapture } from "./exhibits/member-value-capture";
 import { msoMaturity } from "./exhibits/mso-maturity";
 import { networkAnnualRevenue } from "./exhibits/network-annual-revenue";
+import { financeContributionBridge, msoContractYear, scaleSeasonedMargin } from "./exhibits/story";
+import { memberScaleEconomicsV3 as memberScaleEconomics, memberValueWaterfallV2 as memberValueWaterfall, msoMemberPaybackV2 as msoMemberPayback, oneFirm, oneFirmAdjective, revenueRecurringV2 as revenueRecurring, scaleRevenueDeliveryV2 as scaleRevenueDelivery } from "./exhibits/pitch";
 
 type R = InvestorV5Outputs;
 
@@ -41,28 +44,25 @@ export type ExecutiveOverview = {
   assessment: { status: FundingStatus; tone: OverviewTone; label: string; facts: string[] };
 };
 
-/** Exact money from $K, as the figures elsewhere: $7.34M, $288.2K. */
+/** Money from $K, at most one decimal (owner, 2026-12-16: more suggests precision a forecast does not have): $7.3M, $288K. */
 export function moneyK(k: number): string {
-  const n = k * 1000;
-  const a = Math.abs(n);
-  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(2)}M` : a >= 1e3 ? `$${(a / 1e3).toFixed(1)}K` : `$${a.toFixed(0)}`;
-  return n < 0 ? `-${s}` : s;
+  return money(k);
 }
 
-/** A rounded amount for the funding gaps: ~$50K, ~$1.2M. */
+/** A rounded amount for the funding gaps: $50K, $1.2M. No "~" (owner, 2026-12-16): the rounding is plain from the figure. */
 export function approxK(k: number): string {
   const n = Math.abs(k * 1000);
-  if (n >= 1e6) return `~$${(Math.round(n / 1e5) / 10).toFixed(1)}M`;
-  if (n >= 1e4) return `~$${Math.round(n / 1e4) * 10}K`;
-  if (n >= 1e3) return `~$${Math.round(n / 1e3)}K`;
-  return `~$${Math.round(n)}`;
+  if (n >= 1e6) return `$${(Math.round(n / 1e5) / 10).toFixed(1)}M`;
+  if (n >= 1e4) return `$${Math.round(n / 1e4) * 10}K`;
+  if (n >= 1e3) return `$${Math.round(n / 1e3)}K`;
+  return `$${Math.round(n)}`;
 }
 
-/** A rounded amount to about three figures, for the member and Firm-MSO figures: ~$1.67M, ~$218K; negative as ~-$218K. */
+/** A rounded amount for the member and Firm-MSO figures: $1.7M, $218K; negative as -$218K. No "~" and at most one decimal (owner, 2026-12-16). */
 export function approxSig(k: number): string {
   const n = Math.abs(k * 1000);
-  const s = n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
-  return k < 0 && Math.round(n) > 0 ? `~-${s}` : `~${s}`;
+  const s = n >= 999_500 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `$${Math.round(n / 1e3)}K` : `$${Math.round(n)}`;
+  return k < 0 && Math.round(n) > 0 ? `-${s}` : s;
 }
 
 /** A month as the summary writes it: M29. */
@@ -91,27 +91,139 @@ export const ASSESSMENT_LABEL: Record<FundingStatus, string> = {
 const TONES: Record<FundingStatus, OverviewTone> = { funded: "good", "additional-funding": "caution", "not-sustainable": "risk" };
 
 /**
- * The header's one sentence. Margin wording only when Year 5 EBITDA is
- * positive. The capital outcome is not restated here: capitalConclusion()
- * gives it its own line under the KPIs (owner spec 4.4, 2026-12-14).
+ * The header's one sentence (owner wording, 2026-12-16): "In our Plan Case,
+ * by Year 5 we add N Firm-MSO members, earn $X in revenue, are cash flow
+ * positive by Month M, and generate $Y in EBITDA at a Z% margin." `caseName`
+ * names the case ("our Plan Case"); without it the sentence speaks of "this
+ * scenario", since an investor's edited scenario is not the plan. Each clause
+ * has its truthful alternative: no revenue, no sustained positive cash flow,
+ * an EBITDA loss.
  */
-export function headerSentence(r: R): string {
+/**
+ * The header sentence's case, from the selected plan's label (owner, 2026-12-16):
+ * "Plan Case" reads "the Plan Case scenario"; an investment case after " · " is left out. A label's note in parentheses is
+ * dropped; with no plan selected it reads "your scenario".
+ */
+export function scenarioCaseName(label: string | null | undefined): string {
+  const name = (label ?? "").split(" · ")[0].replace(/\s*\([^)]*\)\s*$/, "").trim();
+  if (!name || /^your scenario$/i.test(name)) return "your scenario";
+  return `the ${name} scenario`;
+}
+
+export function headerSentence(r: R, caseName = "this scenario"): string {
   const revenue = read(summaryKpis, "revenue5", r);
   const ebitda = read(summaryKpis, "ebitda5", r);
   const margin = read(summaryKpis, "ebitdaMargin5", r);
-  let opening: string;
-  if (revenue === null || revenue <= 0) opening = "The scenario earns no recognized revenue by Year 5";
-  else if (ebitda !== null && ebitda > 0 && margin !== null)
-    opening = `Year 5 modeled revenue reaches ${moneyK(revenue)} at a ${text(summaryKpis, "ebitdaMargin5", r)} operating EBITDA margin`;
-  else opening = `Year 5 modeled revenue reaches ${moneyK(revenue)} with operating EBITDA of ${ebitda === null ? "N/A" : moneyK(ebitda)}`;
-  return `${opening}.`;
+  const live = read(summaryKpis, "firms5", r);
+  const signed = read(revenueRecurring, "signed5", r);
+  const lead = `In ${caseName}, by Year 5`;
+  if (revenue === null || revenue <= 0) return `${lead} the network earns no revenue.`;
+  const members =
+    signed === null || signed <= 0
+      ? "we add no Firm-MSO members"
+      : live !== null && live !== signed
+        ? `we add ${count(signed)} Firm-MSO members (${count(live)} operating)`
+        : `we add ${count(signed)} Firm-MSO members`;
+  const sustained = read(summaryKpis, "cashPositive", r);
+  const cash = sustained === null ? "are not yet cash flow positive within 60 months" : `are cash flow positive by Month ${sustained}`;
+  const earn =
+    ebitda === null
+      ? "report no operating EBITDA"
+      : ebitda > 0 && margin !== null
+        ? `generate ${moneyK(ebitda)} in operating EBITDA at a ${text(summaryKpis, "ebitdaMargin5", r)} margin`
+        : `run an operating EBITDA loss of ${moneyK(Math.abs(ebitda))}`;
+  return `${lead} ${members}, earn ${moneyK(revenue)} in revenue, ${cash}, and ${earn}.`;
 }
 
 export type CapitalConclusion = {
   kind: "sustainable" | "below-zero" | "reserve" | "not-sustainable" | "unavailable";
   tone: OverviewTone;
   text: string;
+  /** A second sentence under the conclusion; only when the plan reaches sustainability. */
+  note?: string;
 };
+
+/** The lead under the sensitivities' headline (owner wording, 2026-12-16); no figures. */
+export const SENSITIVITY_LEAD =
+  "Spaarke\u2019s sensitivity analysis identifies the operating assumptions that have the greatest impact on capital requirements by testing how changes in key variables affect financial outcomes. Importantly, many of these variables are within management\u2019s operational and commercial control, including member activation, contractual payment terms, transformation effectiveness and the pace of expansion. The Firm-MSO operating structure enables Spaarke to monitor performance at the individual member level, identify deviations from plan and adjust the deployment of resources and capital. Scenario Lab provides the framework for ongoing performance assessment, risk management and informed capital allocation.";
+
+/**
+ * Each sensitivity case's display title and the change it makes, in the owner's words (2026-12-16),
+ * keyed by the engine's case label. A label not listed shows as it is, with no second line.
+ */
+export const SENSITIVITY_CASE_TEXT: Record<string, [string, string]> = {
+  "Collection lag +1 month": ["Collection delay", "One additional month"],
+  "Launch expense +$100K": ["Member launch expense", "$100K additional expense"],
+  "Process efficiency gain 10 points lower": ["Transformation efficiency", "10 percentage points lower"],
+  "Launch delay +3 months": ["Member launch delay", "Three additional months"],
+  "Activation ramp +3 months": ["Member activation", "Three additional months"],
+  "Central direct budget +15%": ["Central operating budget", "15% higher"],
+  "Transformation 6 months longer": ["Transformation period", "Six additional months"],
+  "Operating savings +5 points": ["Member operating savings", "5 percentage points higher"],
+  "Price at the comparable baseline": ["Pricing", "At the comparable baseline"],
+  "Staffing and AI cost +15%": ["Staffing and AI cost", "15% higher"],
+  "Readiness delayed 6 months": ["Member readiness", "Six additional months"],
+};
+
+/**
+ * The management lever under each sensitivity (owner mock, 2026-12-16), keyed by the engine's case label.
+ * A label not listed shows no lever line.
+ */
+export const SENSITIVITY_LEVER: Record<string, string> = {
+  "Collection lag +1 month": "Billing terms and collection discipline",
+  "Launch expense +$100K": "Transition scope and investment controls",
+  "Process efficiency gain 10 points lower": "Validate delivery economics before scaling",
+  "Launch delay +3 months": "Stagger activation and resource commitments",
+  "Activation ramp +3 months": "Stagger activation and resource commitments",
+  "Central direct budget +15%": "Milestone-based organizational expansion",
+  "Transformation 6 months longer": "Validate delivery economics before scaling",
+  "Operating savings +5 points": "Pricing discipline at signing",
+  "Price at the comparable baseline": "Pricing discipline at signing",
+  "Staffing and AI cost +15%": "Delivery cost controls",
+  "Readiness delayed 6 months": "Stagger activation and resource commitments",
+};
+
+/**
+ * The proposed capital deployment framework beside the sensitivities (owner, 2026-12-16), in place of the
+ * combined downside requirement: a management process, so it carries no figures.
+ */
+export const CAPITAL_DEPLOYMENT = {
+  title: "Disciplined capital deployment",
+  subtitle: "Proposed management framework",
+  steps: [
+    ["Establish", "Activate the initial Firm-MSOs and measure actual delivery economics."],
+    ["Validate", "Confirm member margins, service quality, cash recovery and commercial adoption."],
+    ["Assess", "Evaluate liquidity, central capacity and the economics of the next member cohort."],
+  ] as [string, string][],
+  question: "Are operating and financial thresholds met?",
+  yes: ["Yes: accelerate", "Commit capital to the next member cohort."] as [string, string],
+  no: ["No: adjust", "Improve economics, defer expansion and protect liquidity."] as [string, string],
+};
+
+/**
+ * The Sensitivities card's "In this scenario" (owner, 2026-12-16): the case that moves the capital requirement
+ * most on its own and whether any single case takes cash below zero. The combined downside is not quoted here.
+ */
+export function sensitivityDescription(r: Pick<R, "tornado">): string {
+  const top = r.tornado.ranked[0];
+  if (!top) return "No sensitivity cases ran for this scenario.";
+  const [title, change] = SENSITIVITY_CASE_TEXT[top.label] ?? [top.label, ""];
+  const amount = `$${(Math.abs(top.needDelta) / 1000).toFixed(1)}M`;
+  const lead = `${title} moves the capital requirement most on its own: ${change ? `${change.charAt(0).toLowerCase()}${change.slice(1)} ` : ""}${top.needDelta >= 0 ? "adds" : "removes"} ${amount}.`;
+  const below = r.tornado.ranked.filter((x) => x.firstBreachMonth !== null).map((x) => (SENSITIVITY_CASE_TEXT[x.label] ?? [x.label])[0]);
+  const cash = below.length
+    ? `With the scenario's funding, cash goes below zero under ${below.join(", ")}.`
+    : "With the scenario's funding, cash stays above zero in every case on its own.";
+  return `${lead} ${cash}`;
+}
+
+/** The lead under 04's headline (owner wording, 2026-12-16); no figures. */
+export const CAPITAL_LEAD =
+  "Initial capital establishes Spaarke\u2019s technology foundation, operating infrastructure and member network. As recurring operating contribution grows and member investments are recovered, the business is designed to increasingly finance its own expansion.";
+
+/** The owner's line under a sustainable capital conclusion (2026-12-16). True only when the scenario reaches sustained positive cash flow. */
+export const SUSTAINABILITY_NOTE =
+  "Spaarke is designed to reach financial sustainability through recurring operating relationships. Additional capital can accelerate member acquisition, transformation and market expansion rather than fund continuing operating losses.";
 
 /**
  * The capital sufficiency conclusion under the four KPIs (owner spec 4.4,
@@ -127,7 +239,20 @@ export function capitalConclusion(r: R): CapitalConclusion {
   const trough = read(summaryCapital, "trough", r);
   if (trough === null) return { kind: "unavailable", tone: "caution", text: "The capital sufficiency assessment is not available for this scenario." };
   const a = capitalAssessment(r);
-  if (a.status === "funded") return { kind: "sustainable", tone: "good", text: "Initial capitalization supports the modeled path to financial sustainability." };
+  if (a.status === "funded") {
+    const needed = read(summaryKpis, "capitalNeeded", r);
+    const selected = read(summaryKpis, "fundingSelected", r);
+    const month = monthShort(a.sustainedMonth, "N/A");
+    return {
+      kind: "sustainable",
+      tone: "good",
+      text:
+        needed === null || selected === null
+          ? "Initial capitalization supports the modeled path to financial sustainability."
+          : `The ${moneyK(selected)} of initial funding carries the plan: it needs ${moneyK(needed)}, and operating cash flow is positive from ${month} onward.`,
+      note: SUSTAINABILITY_NOTE,
+    };
+  }
   if (!a.sustainable)
     return {
       kind: "not-sustainable",
@@ -154,35 +279,47 @@ export function assessmentFacts(r: R): string[] {
     facts.push(lowest, `Sustained positive cash flow: ${monthShort(a.sustainedMonth, "Not within 60 months")}`);
   } else if (a.status === "additional-funding") {
     if (gapZero > 0) {
-      facts.push(`Approx. ${approxK(gapZero).slice(1)} shortfall`, `First negative cash: ${monthShort(a.firstNegativeMonth, "None")}`);
-      if (gapMin > gapZero) facts.push(`Approx. ${approxK(gapMin).slice(1)} to hold the minimum liquidity`);
+      facts.push(`${approxK(gapZero)} shortfall`, `First negative cash: ${monthShort(a.firstNegativeMonth, "None")}`);
+      if (gapMin > gapZero) facts.push(`${approxK(gapMin)} to hold the minimum liquidity`);
     } else {
-      facts.push(`Approx. ${approxK(gapMin).slice(1)} shortfall to the minimum liquidity`, lowest);
+      facts.push(`${approxK(gapMin)} shortfall to the minimum liquidity`, lowest);
     }
   } else {
     facts.push("Sustained positive cash flow: Not within 60 months");
-    if (gapZero > 0) facts.push(`Approx. ${approxK(gapZero).slice(1)} shortfall`, `First negative cash: ${monthShort(a.firstNegativeMonth, "None")}`);
+    if (gapZero > 0) facts.push(`${approxK(gapZero)} shortfall`, `First negative cash: ${monthShort(a.firstNegativeMonth, "None")}`);
     else facts.push(lowest);
   }
   facts.push(liquidity);
   return facts;
 }
 
-export function executiveOverview(r: R): ExecutiveOverview {
+export function executiveOverview(r: R, caseName?: string): ExecutiveOverview {
   const a = capitalAssessment(r);
   return {
-    narrative: headerSentence(r),
+    narrative: headerSentence(r, caseName),
     cards: [
-      { id: "firms5", label: "Number of Firm-MSOs at Y5", value: text(summaryKpis, "firms5", r) },
       { id: "revenue5", label: "Revenue at Y5", value: text(summaryKpis, "revenue5", r) },
-      { id: "ebitda5", label: "EBITDA at Y5", value: text(summaryKpis, "ebitda5", r) },
-      { id: "ebitdaMargin5", label: "Margin at Y5", value: text(summaryKpis, "ebitdaMargin5", r) },
+      { id: "ebitda5", label: "Operating EBITDA at Y5", value: text(summaryKpis, "ebitda5", r) },
+      // Owner review (2026-12-16): the EBITDA margin replaces the capital needed, which moves to the capital card.
+      { id: "ebitdaMargin5", label: "EBITDA margin at Y5", value: text(summaryKpis, "ebitdaMargin5", r, "Not defined") },
+      { id: "cashPositive", label: "Cash flow positive from", value: text(summaryKpis, "cashPositive", r) },
     ],
     assessment: { status: a.status, tone: TONES[a.status], label: ASSESSMENT_LABEL[a.status], facts: assessmentFacts(r) },
   };
 }
 
 export type ExhibitHeadlines = {
+  /** The six pitch exhibits (2026-12-16). */
+  recurring: string;
+  payback: string;
+  operating: string;
+  value: string;
+  growth: string;
+  /** The investor story's cards (2026-12-16, first layout). */
+  firm: string;
+  portfolio: string;
+  parent: string;
+  risks: string;
   commercial: string;
   financial: string;
   member: string;
@@ -241,8 +378,81 @@ export function exhibitHeadlines(r: R): ExhibitHeadlines {
         : "Cash flow does not turn sustainably positive within five years.";
 
   const investment = ebitda5 !== null && ebitda5 > 0 ? "What could the modeled earnings support?" : "Modeled earnings do not yet support an earnings-based value.";
+  const story = storyHeadlines(r);
+  return { ...story, ...pitchHeadlines(r), commercial, financial, member, unitEconomics, leverage, capital: storyCapital(r) ?? capital, investment };
+}
 
-  return { commercial, financial, member, unitEconomics, leverage, capital, investment };
+/** The headlines of the six pitch exhibits, each with its truthful alternatives. */
+function pitchHeadlines(r: R): Pick<ExhibitHeadlines, "recurring" | "payback" | "operating" | "value" | "growth"> {
+  const crr5 = read(revenueRecurring, "crr5", r);
+  const recurring = crr5 === null || crr5 <= 0 ? "No recurring revenue is contracted within five years." : "Building a durable recurring revenue base.";
+  const months = read(msoMemberPayback, "payback", r);
+  const size = oneFirmAdjective(r);
+  const payback =
+    oneFirm(r) === null
+      ? "No Firm-MSO of the main size is in the scenario."
+      : months === null
+        ? `A ${size} Firm-MSO does not recover its investment within 60 months.`
+        : `A ${size} Firm-MSO recovers its investment within ${count(months)} months of signing.`;
+  const g1 = read(scaleRevenueDelivery, "grossMargin1", r);
+  const g5 = read(scaleRevenueDelivery, "grossMargin5", r);
+  const operating =
+    g5 === null ? "The network earns no Year 5 revenue to show a margin on." : g1 !== null && g5 > g1 ? "Scaling through technology, not headcount." : "Delivery cost keeps pace with revenue; the margin does not widen.";
+  const net = read(memberValueWaterfall, "netSavings", r);
+  const value =
+    net === null ? "The member waterfall needs the three-lever pricing model." : net >= 0 ? "From cost savings to strategic value creation." : "The member pays more than today before the value of new capabilities.";
+  const a100 = read(memberScaleEconomics, "advantage100", r);
+  const growth =
+    a100 === null
+      ? "The economics of growth are not yet in the plan."
+      : a100 > 0
+        ? // Owner wording (2026-12-16) when the advantage grows with demand.
+          a100 > (read(memberScaleEconomics, "advantage0", r) ?? 0)
+          ? "Changing the economics of practice growth."
+          : "The relationship becomes more valuable as member demand grows."
+        : "Growth in demand does not yet favor the MLO.";
+  return { recurring, payback, operating, value, growth };
+}
+
+/** The story's capital headline when the funding carries the plan; otherwise the standing headline. */
+function storyCapital(r: R): string | null {
+  // Owner wording (2026-12-16), only when the selected funding carries the plan.
+  return capitalAssessment(r).status === "funded" ? "Building a business that can fund its own growth." : null;
+}
+
+/** The headlines of the investor story's new cards, each with its truthful alternatives. */
+function storyHeadlines(r: R): Pick<ExhibitHeadlines, "firm" | "portfolio" | "parent" | "risks"> {
+  const m1 = read(msoContractYear, "cyMargin1", r);
+  const mN = read(msoContractYear, "cyMarginLast", r);
+  const last = read(msoContractYear, "cyLast", r);
+  const firm =
+    m1 === null || mN === null || last === null
+      ? "No Firm-MSO margin by contract year is defined."
+      : last < 2
+        ? "No Firm-MSO reaches a second contract year within five years."
+        : mN > m1
+          ? m1 < 0
+            ? "A Firm-MSO turns profitable as its transformation takes hold."
+            : "Each Firm-MSO grows more profitable every contract year."
+          : "Firm-MSO margins do not rise with contract year.";
+  const blended = read(scaleSeasonedMargin, "blended5", r);
+  const seasoned = read(scaleSeasonedMargin, "seasoned5", r);
+  const portfolio =
+    blended === null
+      ? "The network earns no Year 5 revenue to show a margin on."
+      : seasoned === null
+        ? "Too few Firm-MSOs mature within five years to show a seasoned margin."
+        : seasoned > blended
+          ? "Growth holds the blended margin down; seasoned Firm-MSOs show where it goes."
+          : "New Firm-MSOs do not hold the network margin down.";
+  const a = r.network.annual[4];
+  const parent =
+    a.gross > a.central + a.launchExpense
+      ? "Firm-MSO contribution covers the parent's costs and becomes EBITDA."
+      : "Firm-MSO contribution does not yet cover central SG&A and launch cost.";
+  // Owner wording (2026-12-16): the strip's headline names what it shows, whatever the ranking.
+  const risks = "Understanding the assumptions that drive capital requirements.";
+  return { firm, portfolio, parent, risks };
 }
 
 /** One sentence keeping operating profitability, cash-flow sustainability and funding sufficiency apart. */
@@ -304,8 +514,8 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
         : `At the end of Year 5, ${count(live5)} ${live5 === 1 ? "Firm-MSO is" : "Firm-MSOs are"} operating, against ${count(live1)} at the end of Year 1, and ${activated}.`;
   const revenue =
     rev5 === null || rev5 <= 0
-      ? "The network earns no recognized revenue in Year 5."
-      : `Recognized revenue moves from ${moneyOr(rev1)} in Year 1 to ${text(networkAnnualRevenue, "revenue5", r)} in Year 5, from the fees each operating Firm-MSO pays.`;
+      ? "The network earns no revenue in Year 5."
+      : `Revenue moves from ${moneyOr(rev1)} in Year 1 to ${text(networkAnnualRevenue, "revenue5", r)} in Year 5, from the fees each operating Firm-MSO pays.`;
   const commercial = `${network} ${revenue}`;
 
   // 02: revenue, gross profit and operating EBITDA, with the margin.
@@ -393,8 +603,17 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
     a.sustainedMonth === null || a.sustainedMonth === undefined
       ? "Monthly cash flow does not turn sustainably positive within 60 months."
       : `Monthly cash flow stays positive from ${monthShort(a.sustainedMonth, "N/A")}.`;
-  const gap = gapZero > 0 ? ` Keeping cash above zero needs about ${approxK(gapZero).slice(1)} more.` : "";
-  const capital = `${low} ${sustain}${gap}`;
+  const gap = gapZero > 0 ? ` Keeping cash above zero needs ${approxK(gapZero)} more.` : "";
+  const needed = read(summaryKpis, "capitalNeeded", r);
+  // Owner wording (2026-12-16) when cash stays above zero; the facts as they are otherwise.
+  const capital =
+    needed !== null && selected !== null && trough !== null && trough >= 0
+      ? `The modeled operating plan requires ${moneyK(needed)} in initial capital before a liquidity reserve. With ${moneyK(selected)} in selected funding, the business maintains a minimum cash balance of ${moneyK(trough)} and ${
+          a.sustainedMonth === null || a.sustainedMonth === undefined
+            ? "monthly operating cash flow does not turn sustainably positive within 60 months"
+            : `achieves sustained positive monthly operating cash flow from Month ${a.sustainedMonth}`
+        }.`
+      : `${low} ${sustain}${gap}`;
 
   // 07: staff only.
   const ebitda5 = read(summaryKpis, "ebitda5", r);
@@ -405,7 +624,24 @@ export function exhibitDescriptions(r: R, audience: Audience = "investor"): Exhi
         ? `Year 5 operating EBITDA is ${moneyOr(ebitda5)}, so an earnings-based enterprise value is not meaningful for this scenario.`
         : `Illustrative enterprise values apply a range of hypothetical multiples to Year 5 operating EBITDA of ${moneyK(ebitda5)}. They are not market evidence, a forecast or investor proceeds.`;
 
-  return { commercial, financial, member, unitEconomics, leverage, capital, investment };
+  return {
+    recurring: revenueRecurring.conclusion(r),
+    payback: msoMemberPayback.conclusion(r),
+    operating: scaleRevenueDelivery.conclusion(r),
+    value: memberValueWaterfall.conclusion(r),
+    growth: memberScaleEconomics.conclusion(r),
+    firm: msoContractYear.conclusion(r),
+    portfolio: scaleSeasonedMargin.conclusion(r),
+    parent: financeContributionBridge.conclusion(r),
+    risks: sensitivityDescription(r),
+    commercial,
+    financial,
+    member,
+    unitEconomics,
+    leverage,
+    capital,
+    investment,
+  };
 }
 
 /**

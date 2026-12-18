@@ -1,0 +1,476 @@
+/*
+ * A report printed as a publication chapter (PrintReport.tsx, 2026-12-16).
+ *
+ * Every rule is scoped to .print-report, so loading the sheet elsewhere changes nothing. The chapter renders
+ * the report's own Analysis components; this sheet only typesets them for US Letter: a title block, numbered
+ * sections whose opening stays with its first figure, KPI rows as a ruled figure row (no cards), numbered figure and table
+ * captions from CSS counters, basis notes set small under each figure, time-series values as small visible
+ * tables, and the side-by-side figures kept side by side at the page's width. The page box itself (size,
+ * margins, running header and footer) is the named page PrintReport writes for each report.
+ *
+ * The same rules apply on screen, so the print page previews the publication as it prints.
+ */
+
+.print-report {
+  --pr-ink: #14171c;
+  --pr-mid: #4b525e;
+  --pr-rule: #c9ced6;
+  --pr-accent: #2f4bc0;
+  color: var(--pr-ink);
+  font-family: var(--font-body), Inter, Arial, sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.45;
+  max-width: 7in;
+  margin: 0 auto;
+  padding: 32px 0;
+}
+#print-analysis .print-page + .print-report,
+#print-analysis .print-report + .print-page,
+#print-analysis .print-report + .print-report {
+  border-top: 1px dashed rgb(0 0 0 / 0.2);
+}
+
+/* ---------------------------------------------------------------- title block */
+
+.print-report .pr-title {
+  border-bottom: 1.5pt solid var(--pr-ink);
+  padding-bottom: 12pt;
+  margin-bottom: 18pt;
+  break-inside: avoid;
+}
+.print-report .pr-kicker {
+  margin: 0;
+  color: var(--pr-accent);
+  font-size: 8pt;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.print-report .pr-heading {
+  margin: 6pt 0 0;
+  font-family: var(--font-display), var(--font-body), Inter, Arial, sans-serif;
+  font-size: 28pt;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+}
+.print-report .pr-standfirst {
+  margin: 8pt 0 0;
+  max-width: 5.6in;
+  color: var(--pr-mid);
+  font-size: 11pt;
+  line-height: 1.4;
+}
+.print-report .pr-conclusion {
+  margin: 10pt 0 0;
+  padding-left: 9pt;
+  border-left: 2pt solid var(--pr-accent);
+  font-size: 10.5pt;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.print-report .pr-identity {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6pt 18pt;
+  margin: 14pt 0 0;
+  padding-top: 8pt;
+  border-top: 0.5pt solid var(--pr-rule);
+  font-size: 8pt;
+}
+.print-report .pr-identity dt {
+  color: var(--pr-mid);
+  font-size: 7pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.print-report .pr-identity dd {
+  margin: 1pt 0 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.print-report .pr-disclosure {
+  margin: 8pt 0 0;
+  color: var(--pr-mid);
+  font-size: 7.5pt;
+  font-style: italic;
+}
+
+/* ---------------------------------------------------------------- the Analysis, as a publication */
+
+/* The Analysis wrapper: a column of sections with no card gaps; the counters number sections and their figures. */
+.print-report .pr-body > div {
+  display: block;
+  counter-reset: pr-section;
+}
+.print-report .pr-body > div > section {
+  counter-increment: pr-section;
+  counter-reset: pr-figure pr-table;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+}
+.print-report .pr-body > div > section + section {
+  margin-top: 28pt;
+}
+/* Sections run on; each opening (number, title, tagline, lead) stays with its first figure row, and no figure splits. */
+.print-report .pr-body > div > section + section:not([data-moved]) {
+  margin-top: 26pt;
+  padding-top: 0;
+}
+
+/* Section opening: the number, title, tagline and lead read as one block and never end a page. */
+.print-report .pr-body > div > section > p:first-child {
+  margin: 0;
+  color: var(--pr-accent);
+  font-size: 0;
+  letter-spacing: 0.1em;
+}
+/* The screen's "Report 01" eyebrow prints as the chapter's section number, the one the figure numbers use. */
+.print-report .pr-body > div > section > p:first-child::before {
+  content: "Section " counter(pr-section);
+  font-size: 8pt;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.print-report .pr-body > div > section > h3 {
+  margin: 3pt 0 0;
+  padding-bottom: 6pt;
+  border-bottom: 0.5pt solid var(--pr-rule);
+  font-family: var(--font-display), var(--font-body), Inter, Arial, sans-serif;
+  font-size: 18pt;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.print-report .pr-body > div > section > h3 + p {
+  margin-top: 9pt;
+  font-size: 11pt;
+  font-weight: 600;
+}
+.print-report .pr-body [data-section-lead] {
+  margin-top: 3pt;
+  font-size: 10pt;
+  line-height: 1.5;
+}
+.print-report .pr-body > div > section > :is(p, h3) {
+  break-after: avoid;
+  break-inside: avoid;
+}
+/* The section body flows as blocks (the most dependable fragmentation): a KPI row stays with the figure after it. */
+.print-report .pr-body > div > section > div.grid {
+  display: block;
+  margin-top: 12pt;
+}
+.print-report .pr-body > div > section > div.grid > * + * {
+  margin-top: 12pt;
+}
+/* A KPI row stays with its section opening (the opening never ends a page); the figure after it may start the next page. */
+
+/* Body copy inside a section. */
+.print-report .pr-body section p {
+  font-size: 9.5pt;
+}
+.print-report .pr-body section li {
+  font-size: 9.5pt;
+}
+
+/* ---------------------------------------------------------------- KPI rows */
+
+/* Every metric row (dl.grid): one ruled row of figures, whatever the screen breakpoints, no cards. */
+.print-report .pr-body dl.grid {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0;
+  margin: 0;
+  border-top: 1.25pt solid var(--pr-ink);
+  border-bottom: 0.5pt solid var(--pr-rule);
+  break-inside: avoid;
+}
+.print-report .pr-body dl.grid > div {
+  background: none;
+  border-radius: 0;
+  padding: 5pt 8pt 6pt;
+}
+.print-report .pr-body dl.grid > div:first-child {
+  padding-left: 0;
+}
+.print-report .pr-body dl.grid > div + div {
+  border-left: 0.5pt solid var(--pr-rule);
+}
+.print-report .pr-body dl.grid dt {
+  color: var(--pr-mid);
+  font-size: 7.5pt;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.print-report .pr-body dl.grid dd {
+  margin-top: 2pt;
+  font-size: 15pt;
+  line-height: 1.15;
+}
+.print-report .pr-body dl.grid dd + dd {
+  margin-top: 1pt;
+  color: var(--pr-mid);
+  font-size: 7.5pt;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+/* ---------------------------------------------------------------- figures */
+
+/* A figure's caption (the chart title) is numbered within its section: Figure 2.1, or Table 2.1 for a table. */
+.print-report .pr-body > div > section h4 {
+  counter-increment: pr-figure;
+  margin: 4pt 0 0;
+  font-size: 9.5pt;
+  font-weight: 600;
+  line-height: 1.3;
+  break-after: avoid;
+}
+.print-report .pr-body > div > section h4::before {
+  content: "Figure " counter(pr-section) "." counter(pr-figure);
+  margin-right: 8pt;
+  color: var(--pr-accent);
+  font-weight: 700;
+}
+.print-report .pr-body > div > section h4:has(+ div > .overflow-x-auto > table) {
+  counter-increment: pr-table;
+}
+.print-report .pr-body > div > section h4:has(+ div > .overflow-x-auto > table)::before {
+  content: "Table " counter(pr-section) "." counter(pr-table);
+}
+/* A side-by-side pair keeps its two captions level. */
+.print-report .pr-body figure h4 {
+  min-height: 2.6em;
+}
+
+/*
+ * A caption never ends a page and a chart, table or panel never splits. The values table and basis note
+ * under a chart may run on to the next page, so a figure that does not fit no longer leaves half a page empty.
+ */
+.print-report .pr-body table,
+.print-report .pr-body [data-sensitivity-panel],
+.print-report .pr-body svg {
+  break-inside: avoid;
+}
+.print-report .pr-body figure {
+  margin: 0;
+}
+/* A chart's caption and legend stay with the chart under it. */
+.print-report .pr-body figure > p:first-child,
+.print-report .pr-body p:has(+ svg[role="img"]) {
+  break-after: avoid;
+}
+.print-report .pr-body svg[role="img"] {
+  break-before: avoid;
+}
+.print-report .pr-body figcaption {
+  font-size: 8.5pt;
+}
+
+/* Charts sized for the page; side-by-side figures stay side by side at the page's width. */
+.print-report .pr-body svg[role="img"] {
+  max-height: 2.3in;
+}
+.print-report .pr-body .grid.lg\:grid-cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14pt;
+}
+.print-report .pr-body .grid.lg\:grid-cols-2 svg[role="img"] {
+  max-height: 2.4in;
+}
+.print-report .pr-body .grid.sm\:grid-cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+/* Capital productivity: the funding box over four parallel outcomes, in one row with their connectors. */
+.print-report .pr-body [data-chart="Capital productivity"] {
+  break-inside: avoid;
+}
+.print-report .pr-body [data-chart="Capital productivity"] .md\:grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.print-report .pr-body [data-chart="Capital productivity"] .md\:block {
+  display: block;
+}
+.print-report .pr-body [data-chart="Capital productivity"] p.font-display {
+  font-size: 18pt;
+}
+
+/* Basis and source notes: small, under the figure. */
+.print-report .pr-body [data-basis] {
+  margin-top: 5pt;
+  color: var(--pr-mid);
+  font-size: 7.5pt;
+  line-height: 1.45;
+}
+
+/* A basis note stays with the figure or paragraph above it. */
+.print-report .pr-body [data-basis] {
+  break-before: avoid;
+}
+
+/* The sensitivity panels (Capital Requirements 04), set compactly so the pair shares a page. */
+.print-report .pr-body [data-sensitivity-panel] {
+  padding: 8pt 10pt;
+}
+.print-report .pr-body [data-sensitivity-panel] :is(h5, h6) {
+  font-size: 9.5pt;
+}
+.print-report .pr-body [data-sensitivity-panel] p,
+.print-report .pr-body [data-sensitivity-panel] span {
+  font-size: 8pt;
+  line-height: 1.3;
+}
+.print-report .pr-body [data-sensitivity-panel] p > span:last-child,
+.print-report .pr-body [data-sensitivity-panel] [data-headroom] > span:first-child,
+.print-report .pr-body [data-sensitivity-panel] [data-downside-gap] > span:first-child {
+  font-size: 10pt;
+}
+.print-report .pr-body [data-sensitivity-panel] ul {
+  gap: 5pt;
+  margin-top: 6pt;
+}
+.print-report .pr-body [data-sensitivity-panel] li > span {
+  height: 7pt;
+  margin-top: 2pt;
+  border-radius: 2pt;
+}
+.print-report .pr-body [data-sensitivity-panel] li > span > span {
+  height: 7pt;
+  border-radius: 2pt;
+}
+
+/* Callout panels: a light rule, not a tinted card. */
+.print-report .pr-body [class*="bg-[#eef2f7]"]:not(dl.grid > div) {
+  background: #f5f7fa;
+  border: 0.5pt solid var(--pr-rule);
+  border-radius: 2pt;
+}
+
+/* ---------------------------------------------------------------- tables */
+
+.print-report .pr-body .overflow-x-auto {
+  overflow: visible;
+}
+.print-report .pr-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.5pt;
+  font-variant-numeric: tabular-nums;
+}
+.print-report .pr-body .overflow-x-auto > table thead tr {
+  background: none;
+  color: var(--pr-ink);
+}
+.print-report .pr-body .overflow-x-auto > table {
+  border-top: 1.25pt solid var(--pr-ink);
+  border-bottom: 1.25pt solid var(--pr-ink);
+}
+.print-report .pr-body .overflow-x-auto > table thead th {
+  padding: 4pt 8pt 4pt 0;
+  border-bottom: 0.5pt solid var(--pr-ink);
+  font-size: 7.5pt;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.print-report .pr-body .overflow-x-auto > table tbody tr {
+  background: none;
+}
+.print-report .pr-body .overflow-x-auto > table tbody tr + tr {
+  border-top: 0.5pt solid var(--pr-rule);
+}
+.print-report .pr-body .overflow-x-auto > table :is(tbody th, tbody td) {
+  padding: 3.5pt 8pt 3.5pt 0;
+}
+
+/*
+ * A time-series chart's values (its screen-reader table, ChartTable) print under the chart as a small table:
+ * five or six periods (five years, or the demand growth steps). Comparisons, bridges and waterfalls (two to
+ * four bars, or more steps than years) label every value on the chart itself, and monthly series are too long
+ * for the page, so their tables stay hidden.
+ */
+.print-report .pr-body [data-chart-table]:is([data-periods="5"], [data-periods="6"]) {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 6pt 0 0;
+  padding: 0;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
+}
+.print-report .pr-body [data-chart-table] table {
+  border-top: 0.5pt solid var(--pr-ink);
+  border-bottom: 0.5pt solid var(--pr-ink);
+  font-size: 7.5pt;
+}
+.print-report .pr-body [data-chart-table] caption {
+  caption-side: top;
+  padding-bottom: 2pt;
+  color: var(--pr-mid);
+  font-size: 7pt;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.print-report .pr-body [data-chart-table] caption::before {
+  content: "Values: ";
+}
+.print-report .pr-body [data-chart-table] th,
+.print-report .pr-body [data-chart-table] td {
+  padding: 2pt 6pt 2pt 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.print-report .pr-body [data-chart-table] thead th {
+  border-bottom: 0.5pt solid var(--pr-rule);
+  color: var(--pr-mid);
+  font-weight: 500;
+}
+.print-report .pr-body [data-chart-table] :is(thead th:first-child, tbody th) {
+  text-align: left;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- the closing note (Enterprise Scale) */
+
+.print-report .pr-body > div > section[data-moved] {
+  counter-increment: none;
+  margin-top: 18pt;
+  padding-top: 6pt;
+  border-top: 0.5pt solid var(--pr-rule);
+  break-inside: avoid;
+}
+.print-report .pr-body > div > section[data-moved] h3 {
+  font-size: 9.5pt;
+}
+.print-report .pr-body > div > section[data-moved] li {
+  color: var(--pr-mid);
+  font-size: 8.5pt;
+}
+
+/* ---------------------------------------------------------------- print */
+
+@media print {
+  .print-report {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    color: #000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #print-analysis .print-report {
+    break-before: page;
+    border-top: 0 !important;
+  }
+  #print-analysis > .print-report:first-of-type:first-child {
+    break-before: auto;
+  }
+}

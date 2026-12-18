@@ -35,13 +35,24 @@ import {
 const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
 
 /** The outputs 05.04 added; everything else is a 05.03 output. */
-const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms"];
-const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(out)).filter(([k]) => !NEW_0504.includes(k)));
+// Release 05.10 added the investor metrics, an additive output.
+// Release 05.18 added acquisitionPace, an additive report of what the pace moved.
+const NEW_0504 = ["launchPlan", "sizes", "topDown", "signedFirms", "metrics", "acquisitionPace"];
+// The pitch exhibits (2026-12-16) added alternatives.variableShares, an output that echoes two inputs; it is left out here.
+const withoutAdditions = (out: ReturnType<typeof calculate>) => {
+  const alternatives: Partial<typeof out.alternatives> = { ...out.alternatives };
+  delete alternatives.variableShares;
+  return { ...out, alternatives: alternatives as typeof out.alternatives };
+};
+const as0503 = (out: ReturnType<typeof calculate>) => Object.fromEntries(Object.entries(withoutSummaryOutputs(withoutAdditions(out))).filter(([k]) => !NEW_0504.includes(k)));
 
+// Model review 2026-12-15: the digests were reset once. On these fixtures an old-versus-new comparison of every output
+// changed only the corrected views (portfolio, scale, capacity, tornado) and the funnel and sensitivity fields the review added; the
+// helper drops the corrected views, so a digest differing from here on means another figure moved.
 const DIGESTS_0503 = {
-  syntheticV5: "c0879de9221ee13f86126342aee7afadd2c4902befe5d6a23e8384e3d86c74b5",
-  syntheticV5Catalogue: "c19ecd9a6227647536aa8692fa3b926d867c930551350de59f2591eca43fd46a",
-  convertedFromV4Fixture: "19f1e1983b6686a5376aa347036c296ac414ae8a930286ff41f34b28b1fe5374",
+  syntheticV5: "b54bc247e5e12339760d2627298aabc5dd42ab0dc291110db5f6627b9f3c5f72",
+  syntheticV5Catalogue: "6c8bf6ed0a7c701e09e243923639244b8ca608c62b6caa30403f2db484e5a875",
+  convertedFromV4Fixture: "a666c9b4a16a9b33e5b10d2dbbccc0684f5227f0c55884d7117c7fcda0d8335a",
 };
 
 const strip0504 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).filter(([k]) => !(V5_0504_KEYS as readonly string[]).includes(k))) as InvestorV5Inputs;
@@ -59,7 +70,7 @@ const mix = (s: number, m: number, l: number, base: InvestorV5Inputs = PLAN): In
 // ---------------------------------------------------------------------------
 
 test("05.04 defaults equal 05.03: every 05.03 output is unchanged on the synthetic and catalog fixtures", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.08");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0504_KEYS) assert.equal(f[k], V5_0504_DEFAULTS[k], `${name}.${k} is at its default`);

@@ -44,7 +44,8 @@ async function readJson(res: Response): Promise<Record<string, unknown>> {
 }
 
 function same(a: InvestorInputs, b: InvestorInputs): boolean {
-  return Object.keys(a).every((k) => a[k] === b[k]);
+  // Values are numbers, except the firm terms (an object), which compare by content.
+  return Object.keys(a).every((k) => a[k] === b[k] || (typeof a[k] === "object" && JSON.stringify(a[k]) === JSON.stringify(b[k])));
 }
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
@@ -154,7 +155,10 @@ function MenuButton({
   );
 }
 
-/** Spaarke's presets as the host groups them (the v5 lab: business scenarios, and firm mixes that are not segments). */
+/**
+ * Spaarke's presets as the host groups them (the v5 lab: business scenarios, and firm mixes that are not segments).
+ * `pick` opens the case on its own values (Ralph, 2026-12-15): choosing a case always goes to that case.
+ */
 export type PresetGroup = { heading: string; items: { key: string; label: string; on: boolean; pick: () => void }[] };
 
 export function ScenarioMenus({
@@ -193,7 +197,8 @@ export function ScenarioMenus({
   const [menu, setMenu] = useState<"presets" | "save" | null>(null);
   const [named, setNamed] = useState<Named[] | null>(null);
   // The saved scenario last put in the lab: Save offers its name, to update it.
-  const [openedId, setOpenedId] = useState<string | null>(null);
+  // The saved scenario chosen or saved on this visit; null once a case is chosen; undefined before either.
+  const [openedId, setOpenedId] = useState<string | null | undefined>(undefined);
   const [name, setName] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -315,6 +320,21 @@ export function ScenarioMenus({
     presetsButton.current?.focus();
   };
 
+  // The saved scenario now open, if any (Ralph's review, 2026-12-15): it alone takes the check and names
+  // the menu button; the case it was built on is marked as its starting point, not checked as well.
+  // A saved scenario with the same values as a case (one saved without changes) must not hold the menu
+  // (Ralph, 2026-12-15): once a case is chosen it is the case; before any choice on this visit, a case
+  // whose values match wins over a saved scenario that matches too.
+  const caseShown = cases.some((c) => same(c.inputs, value));
+  const ownOpen =
+    openedId === null
+      ? null
+      : openedId !== undefined
+        ? (named?.find((n) => n.id === openedId && n.inputs && same(n.inputs, value)) ?? null)
+        : caseShown
+          ? null
+          : (named?.find((n) => n.inputs && same(n.inputs, value)) ?? null);
+
   const item = (key: string, label: string, inputs: InvestorInputs, savedId: string | null, extra?: ReactNode) => {
     const on = same(inputs, value);
     return (
@@ -338,7 +358,7 @@ export function ScenarioMenus({
     <div className={compact ? "contents print:hidden" : "flex items-center gap-2 print:hidden"}>
       {/* First in the lab's action row (owner, 2026-12-14), before the Builder. */}
       <div ref={presetsWrap} className={compact ? `order-first sm:relative ${presetsLabel ? "col-span-3 sm:col-span-1" : ""}` : "relative"}>
-        <MenuButton label={presetsLabel ?? "Presets"} wide={Boolean(presetsLabel)} compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
+        <MenuButton label={ownOpen?.name ?? presetsLabel ?? "Presets"} wide={Boolean(ownOpen || presetsLabel)} compact={compact} open={menu === "presets"} controls={`${id}-presets`} buttonRef={presetsButton} onClick={() => toggle("presets")} />
         {menu === "presets" && (
           <div id={`${id}-presets`} role="dialog" aria-label="Presets" className={`${panel} ${compact ? "left-0 w-full sm:w-[min(22rem,calc(100vw-2rem))]" : "right-0 w-[min(22rem,calc(100vw-2rem))]"}`}>
             {onReset && (
@@ -362,24 +382,38 @@ export function ScenarioMenus({
                 <div key={g.heading} className={gi > 0 ? "mt-4" : ""}>
                   <h3 className={heading}>{g.heading}</h3>
                   <ul className="mt-1">
-                    {g.items.map((it) => (
-                      <li key={it.key}>
-                        <button
-                          type="button"
-                          disabled={busy || locked}
-                          aria-current={it.on ? "true" : undefined}
-                          onClick={() => {
-                            close();
-                            presetsButton.current?.focus();
-                            if (!it.on) it.pick();
-                          }}
-                          className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${it.on ? "font-medium" : ""} ${FOCUS}`}
-                        >
-                          <Check on={it.on} />
-                          <span className="[overflow-wrap:anywhere]">{it.label}</span>
-                        </button>
-                      </li>
-                    ))}
+                    {g.items.map((it) => {
+                      const on = it.on && !ownOpen;
+                      const startsHere = it.on && Boolean(ownOpen);
+                      return (
+                        <li key={it.key}>
+                          <button
+                            type="button"
+                            disabled={busy || locked}
+                            aria-current={on ? "true" : undefined}
+                            onClick={() => {
+                              close();
+                              presetsButton.current?.focus();
+                              // Choosing a case opens that case on its own values (Ralph, 2026-12-15), the checked one
+                              // included: any changes on screen would otherwise still win and nothing would switch.
+                              setOpenedId(null);
+                              it.pick();
+                            }}
+                            className={`flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-[15px] hover:bg-[#f1f1ee] disabled:opacity-50 ${on ? "font-medium" : ""} ${FOCUS}`}
+                          >
+                            <Check on={on} />
+                            <span className="min-w-0">
+                              <span className="block [overflow-wrap:anywhere]">{it.label}</span>
+                              {startsHere && (
+                                <span className="text-fg-low block text-[12px]" data-starts-here="">
+                                  Starting point of {ownOpen!.name}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               ))
@@ -480,7 +514,7 @@ export function ScenarioMenus({
         )}
       </div>
 
-      {/* In the lab's row Save is last, at the far right after the save line (Ralph's UAT, 2026-12-13). */}
+      {/* In the lab's row Save is last, at the far right (Ralph's UAT, 2026-12-13); the save line is left of the buttons (2026-12-16). */}
       <div ref={saveWrap} className={compact ? "sm:relative sm:order-[100]" : "relative"}>
         <MenuButton label="Save" primary compact={compact} open={menu === "save"} controls={`${id}-save`} buttonRef={saveButton} onClick={() => toggle("save")} />
         {menu === "save" && (

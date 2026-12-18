@@ -64,8 +64,10 @@ const STAGE_OF: Partial<Record<ActivityType, MemberStage>> = {
   "meeting.in_person": "meeting",
   // A calendar meeting counts once it has taken place (phase 2 FR-08); booked, moved and canceled do not.
   "calendar.held": "meeting",
-  // Investor raise (task 010). These are logged only behind a signed-in investor
-  // session, never by a link scanner, so they skip the engagement filter. Using
+  // Investor raise (task 010). These are logged behind a signed-in investor
+  // session. A visit is logged from the browser; one that looked automated is
+  // marked `scanner` and dropped by withoutScanners. Opening the link
+  // (investor.link_opened) and tabs count toward no stage. Using
   // the page is engaged; answering the fit question, asking for more or saying
   // not right now is a reply. Shares, invitations, connector use and marked
   // steps count toward no stage of their own.
@@ -80,6 +82,7 @@ const STAGE_OF: Partial<Record<ActivityType, MemberStage>> = {
   "investor.timing": "replied",
   "investor.more_info": "replied",
   "investor.not_now": "replied",
+  "investor.stay_connected": "replied",
 };
 
 /** Untagged activities of these kinds count inside the campaign's window. */
@@ -147,7 +150,9 @@ const HIT_KIND: Partial<Record<ActivityType, Hit["kind"]>> = { "brief.read": "re
  * The activities without the brief reads and Ask AI clicks the scanner filter
  * gives to machines. Hits before the member's first sent email are tests.
  */
-export function withoutScanners(activities: readonly Activity[]): Activity[] {
+export function withoutScanners(input: readonly Activity[]): Activity[] {
+  // Marked at the time as a scanner or automated client (investor visits, link opens).
+  const activities = input.filter((a) => !a.scanner);
   const hits: (Hit & { a: Activity })[] = [];
   let since: number | undefined;
   for (const a of activities) {
@@ -156,7 +161,7 @@ export function withoutScanners(activities: readonly Activity[]): Activity[] {
     if (kind) hits.push({ kind, at, rewritten: a.codeRewritten, a });
     else if (a.type === "email.sent" && (since === undefined || at < since)) since = at;
   }
-  if (!hits.length) return [...activities];
+  if (!hits.length) return activities;
   const kept = new Set(engagedHits(hits, { since }).map((h) => (h as Hit & { a: Activity }).a));
   return activities.filter((a) => !HIT_KIND[a.type] || kept.has(a));
 }

@@ -1,4 +1,5 @@
 import { BlobSASPermissions, BlobServiceClient } from "@azure/storage-blob";
+import { cachedFor, CAMPAIGN_TTL_MS } from "@/lib/ttl-cache";
 
 /**
  * The deck, the welcome video and Ralph's photo (investor raise FR-07, FR-08, FR-23, owner
@@ -46,6 +47,16 @@ export async function fileInfo(slug: string, kind: FileKind): Promise<FileInfo |
   } catch {
     return null;
   }
+}
+
+/** fileInfo, kept briefly for the investor view (ttl-cache.ts); uploads show within a minute. */
+export function fileInfoCached(slug: string, kind: FileKind): Promise<FileInfo | null> {
+  return cachedFor(`file:${slug}:${kind}`, CAMPAIGN_TTL_MS, () => fileInfo(slug, kind));
+}
+
+/** A view link to a file, kept briefly (ttl-cache.ts); still valid for nearly LINK_TTL_MS when served. */
+export function signedFileUrlCached(slug: string, kind: FileKind): Promise<string | null> {
+  return cachedFor(`signed:${slug}:${kind}`, CAMPAIGN_TTL_MS, () => signedFileUrl(slug, kind));
 }
 
 /**

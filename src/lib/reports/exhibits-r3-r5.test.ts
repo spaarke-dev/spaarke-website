@@ -8,10 +8,10 @@ import { exhibitById, reportById } from "./registry";
 import { scaleOperatingLeverage } from "./exhibits/scale-operating-leverage";
 import { scaleLaunchFeasibility } from "./exhibits/scale-launch-feasibility";
 import { scaleTopDown } from "./exhibits/scale-top-down";
-import { financeFiveYearSummary, NOT_MODELED } from "./exhibits/finance-five-year-summary";
-import { financeRevenueToCash } from "./exhibits/finance-revenue-to-cash";
+import { financeFiveYearSummary, financeFiveYearSummaryV2, NOT_MODELED } from "./exhibits/finance-five-year-summary";
+import { financeRevenueToCash, financeRevenueToCashV2 } from "./exhibits/finance-revenue-to-cash";
 import { capitalMonthlyCash } from "./exhibits/capital-monthly-cash";
-import { capitalFundingSummary } from "./exhibits/capital-funding-summary";
+import { capitalFundingSummary, capitalFundingSummaryV2 } from "./exhibits/capital-funding-summary";
 import { capitalTornado } from "./exhibits/capital-tornado";
 
 const EXHIBITS = [scaleOperatingLeverage, scaleLaunchFeasibility, scaleTopDown, financeFiveYearSummary, financeRevenueToCash, capitalMonthlyCash, capitalFundingSummary, capitalTornado];
@@ -30,18 +30,36 @@ function resolve(root: unknown, path: string): unknown {
 
 test("R3 to R5 exhibits are registered, version 1, approved, and listed in their reports", () => {
   for (const e of EXHIBITS) {
-    assert.equal(exhibitById(e.exhibitId), e, e.exhibitId);
-    // Engine 05.04: the launch feasibility names the launch driver (version 2); version 1 stays resolvable.
-    assert.equal(e.version, e === scaleLaunchFeasibility ? 2 : 1);
-    if (e === scaleLaunchFeasibility) assert.equal(exhibitById(e.exhibitId, 1)?.version, 1);
+    // The investor story (2026-12-16): the funding summary leads with the capital needed (version 2); the tests below read version 1.
+    // Engine 05.19: both finance exhibits carry the figures below EBITDA and to free cash flow (version 2); the tests below read version 1.
+    const latest = e === capitalFundingSummary ? capitalFundingSummaryV2 : e === financeFiveYearSummary ? financeFiveYearSummaryV2 : e === financeRevenueToCash ? financeRevenueToCashV2 : e;
+    assert.equal(exhibitById(e.exhibitId), latest, e.exhibitId);
+    // Engine 05.04: the launch feasibility names the launch driver (version 2). Model review 2026-12-15: it shows the pipeline
+    // (version 3) and the tornado ranks the 60-month funding need (version 2). Earlier versions stay resolvable.
+    assert.equal(e.version, e === scaleLaunchFeasibility ? 3 : e === capitalTornado ? 2 : 1);
+    if (e === scaleLaunchFeasibility)
+      for (const v of [1, 2])
+        assert.equal(exhibitById(e.exhibitId, v)?.version, v);
+    if (e === capitalTornado)
+      assert.equal(exhibitById(e.exhibitId, 1)?.version, 1);
     assert.equal(e.engine, "investor-v5");
     assert.equal(e.status, "approved");
     assert.deepEqual(e.variants, ["card", "exhibit", "interactive", "detailed"]);
     assert.deepEqual(e.audiences, ["investor", "investor-plan", "staff"]);
   }
-  assert.deepEqual(reportById("enterprise-scale")?.exhibits, ["network.annual-revenue", "scale.operating-leverage", "scale.launch-feasibility", "scale.top-down"]);
-  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.revenue-to-cash"]);
-  assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.monthly-cash", "capital.funding-summary", "capital.tornado"]);
+  // Enterprise Scale v7 (Round 2 working review v04, 2026-12-16): the five sections in order, then the top-down check held for Business Planning.
+  assert.deepEqual(reportById("enterprise-scale")?.exhibits, [
+    "network.annual-revenue",
+    "scale.operating-leverage",
+    "revenue.recurring",
+    "scale.seasoned-margin",
+    "scale.launch-feasibility",
+    "scale.top-down",
+  ]);
+  // Financial Performance v3 (owner brief, 2026-12-16): growth and profitability leads, then the bridge and cash conversion.
+  // Revenue against delivery cost moved from Enterprise Scale to Financial Performance section 03 (owner decision 2026-12-16).
+  assert.deepEqual(reportById("financial-performance")?.exhibits, ["finance.five-year-summary", "finance.contribution-bridge", "scale.revenue-delivery", "finance.revenue-to-cash"]);
+  assert.deepEqual(reportById("capital-requirements")?.exhibits, ["capital.funding-summary", "capital.monthly-cash", "capital.tornado"]);
 });
 
 for (const [name, inputs] of Object.entries(FIXTURES)) {
@@ -67,7 +85,7 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     const f = scaleLaunchFeasibility;
     const lf = r.acquisition.launchFeasibility;
     assert.deepEqual(f.series[0].values(r), lf.years.map((y) => y.planned));
-    assert.deepEqual(f.series[1].values(r), lf.years.map((y) => y.expectedSigned));
+    assert.deepEqual(f.series[1].values(r), lf.years.map((y) => y.qualifiedNeeded));
     assert.deepEqual(f.table.rows(r)[2].cells, lf.years.map((y) => (y.shortfall ? "Shortfall" : "None")));
     assert.equal(f.metrics[0].read(r), r.acquisition.signed);
     assert.equal(f.metrics[3].read(r), lf.beyondHorizon);
@@ -104,12 +122,12 @@ for (const [name, inputs] of Object.entries(FIXTURES)) {
     assert.deepEqual(sustained?.cells, [f.firstSustainedPositiveMonth === null ? "Not within 60 months" : `Month ${f.firstSustainedPositiveMonth}`]);
 
     const t = capitalTornado;
-    assert.deepEqual(t.series[0].values(r), [...r.tornado.ranked.map((x) => x.autoRaiseDelta), r.tornado.combined.autoRaiseDelta]);
+    assert.deepEqual(t.series[0].values(r), [...r.tornado.ranked.map((x) => x.needDelta), r.tornado.combined.needDelta]);
     const rows = t.table.rows(r);
     assert.equal(rows.length, r.tornado.ranked.length + 1);
     assert.equal(rows[0].label, `1. ${r.tornado.ranked[0].label}`);
     assert.equal(rows[rows.length - 1].label, r.tornado.combined.label);
-    assert.equal(t.metrics[1].read(r), r.tornado.combined.autoRaiseDelta);
+    assert.equal(t.metrics[1].read(r), r.tornado.combined.needDelta);
     assert.match(t.conclusion(r), new RegExp(r.tornado.ranked[0].label.replace(/[+$]/g, "\\$&")));
   });
 }

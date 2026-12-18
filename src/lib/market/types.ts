@@ -58,6 +58,8 @@ export const ACTIVITY_TYPES = [
   "contact.added",
   // Investor raise (projects/investor-raise, task 010).
   "investor.visit",
+  "investor.link_opened",
+  "investor.tab",
   "investor.video",
   "investor.overview",
   "investor.deck",
@@ -66,6 +68,7 @@ export const ACTIVITY_TYPES = [
   "investor.timing",
   "investor.more_info",
   "investor.not_now",
+  "investor.stay_connected",
   "investor.resumed",
   "investor.shared",
   "investor.invited_by",
@@ -173,4 +176,6 @@ export type Activity = {
    * did: a mail gateway rewrote the link. A link scanner, never a person (task 051).
    */
   codeRewritten?: boolean;
+  /** Marked at the time as a mail scanner or automated client, not a person. Counts toward nothing. */
+  scanner?: boolean;
 };

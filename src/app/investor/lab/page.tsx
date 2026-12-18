@@ -1,10 +1,12 @@
 import { investorGate, investorMetadata, PageNote } from "@/components/engagement/investor-gate";
 import { NOT_YET, ViewHeader } from "@/components/engagement/investor-sections";
 import { InvestorLabWorkspace } from "@/components/engagement/InvestorLabWorkspace";
+import { FoldAiOnLoad } from "@/components/investor/AiPane";
 import { heldChangeFor } from "@/lib/scenario/what-if-server";
 import { versionLabel } from "@/lib/scenario/versions";
-import { releasedResult } from "@/lib/reports/released";
+import { servedRelease } from "@/lib/reports/released";
 import { pinnedFor, type LabRelease } from "@/lib/reports/release-identity";
+import { participantFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Lab");
@@ -27,13 +29,15 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
   const guide = params.guide === "1";
   const gate = await investorGate();
   if (!gate.ws) return gate.page;
-  const { view, actor, lab } = gate.ws;
+  const { view, actor, lab, shown } = gate.ws;
+  // The Scenario Builder only when an admin shows it (features.ts); ?guide=1 then opens the lab without it.
+  const builder = shown.builder !== false;
   // A change the assistant modeled (FR-40, task 031): the link carries an id only; the
   // participant's own held change, under 24 hours old, opens as unsaved changes.
   const held = lab && typeof params.open === "string" ? await heldChangeFor(actor, params.open, lab) : null;
   // The investor release (task 063): a v5 lab opens on the released snapshot and names it on its pinned exhibits.
   // Without a release, or when it cannot be verified, the lab opens on the served set as before; it calculates live either way.
-  const released = lab?.edition === "v5" ? await releasedResult(actor.access.campaign.slug, "investor") : null;
+  const released = lab?.edition === "v5" ? await servedRelease(actor.access.campaign.slug, "investor") : null;
   if (released && !released.ok) console.error(`Scenario Lab: the investor release cannot be served: ${released.reason}`);
   const labRelease: LabRelease | undefined =
     released?.ok
@@ -47,6 +51,8 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
       : undefined;
   return (
     <>
+      {/* Ask Spaarke starts closed every time the lab opens (Ralph, 2026-12-16). */}
+      <FoldAiOnLoad />
       {lab ? (
         <div>
           <InvestorLabWorkspace
@@ -76,7 +82,8 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
                   }
                 : undefined
             }
-            startGuided={guide && !held}
+            startGuided={guide && builder && !held}
+            builder={builder}
             held={held ?? undefined}
             heldMissing={Boolean(lab && params.open && !held)}
             engagementName={actor.engagement.name}
@@ -87,7 +94,11 @@ export default async function InvestorScenarioLab({ searchParams }: { searchPara
       ) : (
         <>
           <ViewHeader id="lab-h" title={TITLE} lead={LEAD_TEXT} />
-          <p className={NOT_YET}>The Scenario Lab opens once Spaarke publishes the model&rsquo;s assumptions.</p>
+          <p className={NOT_YET}>
+            {participantFeatures(actor).lab
+              ? "The Scenario Lab opens once Spaarke publishes the model\u2019s assumptions."
+              : "The Scenario Lab is not part of this workspace."}
+          </p>
         </>
       )}
       <PageNote disclaimer={view.material.disclaimer.text} />

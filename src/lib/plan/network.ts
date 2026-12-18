@@ -169,7 +169,9 @@ export function commercialMonths(inputs: PlanInputsV2, scenario?: PlanScenario):
       }
     }
     kernel = providerKernel(list, { detail: true });
-    bill = billingSchedule(kernel, (cohort) => ({ components: terms.components, collectionLag: list[cohort - 1].collectionLag })).months;
+    // As investor-v5 05.16: a cohort still under contract after month 60 keeps its advance invoices going past the horizon.
+    const stop = (cohort: number) => list[cohort - 1].stopMonth;
+    bill = billingSchedule(kernel, (cohort) => ({ components: terms.components, collectionLag: list[cohort - 1].collectionLag, continues: stop(cohort) === null || stop(cohort)! > HORIZON_MONTHS })).months;
   } catch (err) {
     // The messages name a rule, a component or a cohort number, never a figure.
     throw new Error(`Network schedule: ${(err as Error).message.replace(/^Network schedule: /, "")}`);

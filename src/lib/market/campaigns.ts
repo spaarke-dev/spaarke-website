@@ -1,3 +1,4 @@
+import { applyFeaturePatch, featureText, parseFeatureText, type FeatureSetting, type FeatureSettings, type WorkspaceFeature } from "@/lib/engagement/features";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { isSharedSetting, type SharedSetting } from "@/lib/market/shared-inbox";
 import { isSafeKey, sha256 } from "@/lib/market/keys";
@@ -64,6 +65,8 @@ export type Campaign = {
   resultsAt?: string;
   /** Set when Ralph closes the campaign (investor raise, campaign close); unset means open. */
   closedAt?: string;
+  /** Which workspace features its participants see (features.ts); unset uses the defaults. */
+  features?: FeatureSettings;
 };
 
 export type Member = {
@@ -98,9 +101,11 @@ export type Member = {
   /** When they expect to decide (investor raise FR-11, step 2 of the fit card). */
   timing?: string;
   timingAt?: string;
-  /** The fit questionnaire's other answers as JSON (Engagement Method FR-23): stage, range, comfort, objectives. Private. */
+  /** The fit questionnaire's answers as JSON (Engagement Method FR-23; question set v2 since 2026-12-16). Private. */
   fitDetail?: string;
   fitDetailAt?: string;
+  /** When they asked, from the fit result, to stay connected: a real opt-in to updates (fit brief v02). */
+  stayConnectedAt?: string;
   /** Set by hand: whether the address is a shared inbox (investor raise FR-27). Unset, the address decides. */
   sharedInbox?: SharedSetting;
   /** The engagement this member belongs to, in a program campaign (Engagement Method C1). */
@@ -160,7 +165,12 @@ function stripUndefined<T extends object>(o: T): T {
   return Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
 }
 
-type CampaignEntity = Omit<Campaign, "slug"> & { partitionKey: string; rowKey: string };
+type CampaignEntity = Omit<Campaign, "slug" | "features"> & {
+  partitionKey: string;
+  rowKey: string;
+  /** "lab:show,builder:hide" (features.ts). */
+  features?: string;
+};
 type MemberEntity = Omit<Member, "campaignSlug" | "contactId" | "reached"> & {
   partitionKey: string;
   rowKey: string;
@@ -185,6 +195,7 @@ function campaignFromEntity(e: CampaignEntity): Campaign {
     updatedAt: e.updatedAt,
     resultsAt: e.resultsAt,
     closedAt: e.closedAt || undefined,
+    features: parseFeatureText(e.features),
   };
 }
 
@@ -221,6 +232,7 @@ function memberFromEntity(e: MemberEntity): Member {
     timingAt: e.timingAt || undefined,
     fitDetail: e.fitDetail || undefined,
     fitDetailAt: e.fitDetailAt || undefined,
+    stayConnectedAt: e.stayConnectedAt || undefined,
     sharedInbox: isSharedSetting(e.sharedInbox) ? e.sharedInbox : undefined,
     engagementId: e.engagementId && ENGAGEMENT_ID_RE.test(e.engagementId) ? e.engagementId : undefined,
     connectorKeyHash: e.connectorKeyHash && /^[0-9a-f]{64}$/.test(e.connectorKeyHash) ? e.connectorKeyHash : undefined,
@@ -271,6 +283,7 @@ export async function upsertCampaign(input: CampaignInput, now = new Date()): Pr
     notes: clean(input.notes, 2000) ?? existing?.notes,
     codePrefix: existing?.codePrefix,
     closedAt: existing?.closedAt,
+    features: featureText(existing?.features),
     createdAt: existing?.createdAt ?? at,
     updatedAt: at,
   });
@@ -296,6 +309,8 @@ export type CampaignPatch = Partial<Record<CampaignText, string | null>> & {
   codePrefix?: string | null;
   /** Close (true) or reopen (false) the campaign (investor raise, campaign close). */
   closed?: boolean;
+  /** Show or hide workspace features (features.ts). */
+  features?: Partial<Record<WorkspaceFeature, FeatureSetting | null>>;
 };
 
 /**
@@ -331,12 +346,13 @@ export async function editCampaign(
   next.visibility = visibilityFor(next.kind, next.visibility);
   if (patch.closed === true && !before.closedAt) next.closedAt = now.toISOString();
   if (patch.closed === false) next.closedAt = undefined;
+  if (patch.features) next.features = applyFeaturePatch(before.features, patch.features);
   if (next.startDate !== before.startDate || next.endDate !== before.endDate) next.resultsAt = undefined;
 
-  const { slug: _slug, ...fields } = next;
+  const { slug: _slug, features, ...fields } = next;
   void _slug;
   await table.upsertEntity(
-    stripUndefined({ partitionKey: CAMPAIGN_PARTITION, rowKey: slug, ...fields }) as CampaignEntity,
+    stripUndefined({ partitionKey: CAMPAIGN_PARTITION, rowKey: slug, ...fields, features: featureText(features) }) as CampaignEntity,
     "Replace",
   );
   return { before, after: next };
@@ -384,6 +400,35 @@ export async function setStopSteps(
 }
 
 /**
+ * Take a member out of a campaign: the member row goes, and so do the code and
+ * brief-label index rows that point at this member alone. A shared label stays.
+ * The contact, its log and its other campaigns are untouched, and the contact
+ * can be added again later. Returns the member as it was, or null.
+ */
+export async function deleteMember(slug: string, contactId: string): Promise<Member | null> {
+  const table = await getTable("members");
+  const before = await getMember(slug, contactId);
+  if (!table || !before) return null;
+  const drop = async (pk: string, rk: string) => {
+    try {
+      await table.deleteEntity(pk, rk);
+    } catch (err) {
+      if (statusOf(err) !== 404) throw err;
+    }
+  };
+  for (const [partition, key] of [
+    [CODE_PARTITION, before.code],
+    [BRIEF_PARTITION, before.briefLabel],
+  ] as const) {
+    if (!key) continue;
+    const ref = await readIndex(partition, key);
+    if (ref?.campaignSlug === slug && ref.contactId === contactId) await drop(partition, key);
+  }
+  await drop(slug, contactId);
+  return before;
+}
+
+/**
  * Set or clear "Not right now" for one member (investor raise FR-12). The
  * reason is optional free text, cut to 500 characters. Returns the member
  * before and after, or null.
@@ -421,7 +466,7 @@ export async function setNotNow(
 export async function saveMemberAnswers(
   slug: string,
   contactId: string,
-  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt">>,
+  fields: Partial<Pick<Member, "fitAnswer" | "fitNote" | "fitAt" | "moreInfoText" | "moreInfoAt" | "timing" | "timingAt" | "fitDetail" | "fitDetailAt" | "stayConnectedAt">>,
   now = new Date(),
 ): Promise<void> {
   const table = await getTable("members");

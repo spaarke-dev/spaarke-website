@@ -1,4 +1,5 @@
 import { audit } from "@/lib/market/audit";
+import { cachedFor, CAMPAIGN_TTL_MS, dropCached } from "@/lib/ttl-cache";
 import { getTable, statusOf } from "@/lib/market/tables";
 import { opportunityErrors } from "@/lib/engagement/pitch";
 
@@ -262,6 +263,7 @@ export async function saveMaterial(
   };
   const row = toEntity(slug, next);
   await t.upsertEntity(row, "Replace");
+  dropCached(`material:${slug}:`);
   await audit(
     {
       who,
@@ -286,6 +288,7 @@ export async function approveMaterial(slug: string, name: MaterialName, who: str
   const at = now.toISOString();
   const row = toEntity(slug, { ...before, status: "approved", approvedText: undefined, approvedAt: at, approvedBy: who });
   await t.upsertEntity(row, "Replace");
+  dropCached(`material:${slug}:`);
   await audit({ who, action: "material.approve", entity: "campaign", entityId: `${slug}/${name}`, before: { status: "draft" }, after: { status: "approved", characters: before.text.length } }, now);
   return fromEntity(row);
 }
@@ -299,6 +302,7 @@ export async function setMaterialAudience(slug: string, name: MaterialName, cls:
   if (before.audience.class === cls) return before;
   const row = toEntity(slug, { ...before, audience: { ...before.audience, class: cls } });
   await t.upsertEntity(row, "Replace");
+  dropCached(`material:${slug}:`);
   await audit({ who, action: "material.audience", entity: "campaign", entityId: `${slug}/${name}`, before: { audience: before.audience.class }, after: { audience: cls } }, now);
   return fromEntity(row);
 }
@@ -319,7 +323,8 @@ export async function undoMaterial(slug: string, name: MaterialName, who: string
  * share emails and the connector read only this.
  */
 export async function approvedMaterial(slug: string, cls: MaterialClass = "introductory"): Promise<Record<MaterialName, MaterialText>> {
-  const all = await getMaterial(slug);
+  // The same for every visitor of the campaign: kept briefly so a tab switch does not wait on storage (ttl-cache.ts).
+  const all = await cachedFor(`material:${slug}:all`, CAMPAIGN_TTL_MS, () => getMaterial(slug));
   return Object.fromEntries(
     MATERIAL_NAMES.map((n) => {
       const m = all[n];

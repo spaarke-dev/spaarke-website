@@ -84,17 +84,24 @@ function leverCostLines(a: InvestorV5Inputs): CostLine[] {
       driver: "activation",
       annual: a.comparableBaseline,
       annualChange: 0,
-      path: { reduction: a.transformationReduction, months: a.transformationMonths, ongoing: a.ongoingEfficiency },
+      // Release 05.13: lead months of the path are done during onboarding, before go-live.
+      path: { reduction: a.transformationReduction, months: a.transformationMonths, ongoing: a.ongoingEfficiency, lead: a.transformationLead },
+      // Model review 2026-12-15 (F6): the firm's operations move over as scope activates, so their cost follows scope with no floor;
+      // the delivery floor stays on Spaarke's own capability cost, staffed ahead of revenue.
+      followsActivation: true,
     },
   ];
-  if (a.capabilityPremium > 0 && a.capabilityCostShare > 0) {
+  // Release 05.10 (financial spec, cost separation): an own annual cost, when set, replaces the share of the fee,
+  // so a change to the fee no longer moves the cost. It does not escalate with the fee.
+  const own = a.capabilityCost > 0;
+  if (a.capabilityPremium > 0 && (own || a.capabilityCostShare > 0)) {
     lines.push({
       id: "capability",
       label: "New capabilities",
       classification: "technology",
       driver: "activation",
-      annual: (capabilityFee(a) * a.capabilityCostShare) / 100,
-      annualChange: a.feeEscalation,
+      annual: own ? a.capabilityCost : (capabilityFee(a) * a.capabilityCostShare) / 100,
+      annualChange: own ? 0 : a.feeEscalation,
     });
   }
   return lines;

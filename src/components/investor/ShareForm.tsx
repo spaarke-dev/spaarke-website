@@ -25,11 +25,11 @@ export function ShareForm({ recaptchaSiteKey, sharer }: { recaptchaSiteKey: stri
   const recaptchaRef = useRef<ReCAPTCHA>(null);
   const firstRef = useRef<HTMLInputElement>(null);
 
-  // "Not you? Get your own access" links to #share-self: open with the cursor in the first name box.
+  // "Not you? Get your own access" links to #share-self: open at the top of the page with the cursor in the first name box (Ralph, 2026-12-16).
   useEffect(() => {
     const focusIfAsked = () => {
       if (window.location.hash === "#share-self") {
-        document.getElementById("share")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        window.scrollTo({ top: 0 });
         firstRef.current?.focus({ preventScroll: true });
       }
     };

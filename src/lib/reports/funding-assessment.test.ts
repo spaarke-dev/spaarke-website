@@ -32,7 +32,7 @@ test("positive EBITDA with cash below zero is additional funding, never funded",
   const a = assessFunding({ ...base, firstBreachMonth: 29, troughCash: -2880, gapToZero: 2880, gapToMinimum: 3380, minimumBreaches: 12 }, 6.32e6);
   assert.equal(a.status, "additional-funding");
   assert.equal(a.aboveZero, false);
-  assert.match(a.detail, /Positive Year 5 EBITDA, but cash falls below zero in month 29; \$2\.88M/);
+  assert.match(a.detail, /Positive Year 5 EBITDA, but cash falls below zero in month 29; \$2\.9M/);
 });
 
 test("a reserve breach alone is additional funding, with cash still above zero", () => {

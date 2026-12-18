@@ -19,8 +19,21 @@ import { scaleLaunchFeasibility, scaleLaunchFeasibilityV1 } from "./exhibits/sca
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = ExhibitDef<any>;
 const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
+// Figures only (owner, 2026-12-16): conclusions now print money to one decimal, so the digest leaves out the wording; the
+// rows, metrics and series it hashes are the raw figures, unchanged since the 05.03 engine (recomputed on main, fc736324).
+// summary.headlines formats some cells as text, so its two hashes were reset after checking only the rounding changed.
+// Pitch exhibits (2026-12-16): summary.headlines reads the premium from member.value-capture version 3; the values are equal
+// with the levers off and only the row label changed, so its two hashes were reset again.
+// Engine 05.20 (owner, 2026-12-16): the sized requirement holds the minimum cash balance, so capital.funding-summary
+// reads differently by design; it is checked in investor-v5-0520.test.ts and no longer frozen here. summary.headlines' two hashes
+// were reset after checking only its 24-month raise moved, by exactly the minimum cash balance, and again after the
+// Capital report took its new name (owner, 2026-12-16), and again for the house money format ("$240K", "$1.1M"), text
+// cells only: its metrics and series are numbers and did not move.
+// Investor terms (owner, 2026-12-17): "Recognized revenue" became "Revenue" in row labels, so network.annual-revenue,
+// scale.operating-leverage, finance.five-year-summary and summary.headlines were reset after checking that each digest,
+// with the old label put back, still equals its previous hash.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const rendered = (e: Any, r: any) => digest({ c: e.conclusion(r), rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
+const rendered = (e: Any, r: any) => digest({ rows: e.table.rows(r), m: e.metrics.map((m) => m.read(r)), s: e.series.map((s) => s.values(r)) });
 
 /**
  * Each exhibit's conclusion, rows, metrics and series on the 05.03 engine
@@ -29,41 +42,41 @@ const rendered = (e: Any, r: any) => digest({ c: e.conclusion(r), rows: e.table.
  */
 const BEFORE_0504: Record<string, Record<string, string>> = {
   syntheticV5: {
-    "network.annual-revenue": "e375545152d62a65e880f504bf034c03262941691375e9578ad97e5dee0df0b0",
-    "member.fee-bridge": "9e850217ef29744075206b93fc3d84699905ab5765a6c052a1c8da9aa3289006",
-    "member.value-capture": "a47a6c4aa3ad1ff8c392a8d05e33a081109dddc065c26a53810dd7d6d83ba0b0",
-    "member.alternatives": "6f6dd9c6883585998e3fb6dc793a62e763db20fbbd0f79ab6616e4314f8a0a79",
-    "mso.unit-economics": "287a54f91d7a1f819f8ecaf4417684150247bf5143b8ec0d2cec919455714480",
-    "mso.maturity": "93d23230fd8a51f0bcd95062c9c6ba5db22ddfeb8431c28b7a49d033cc6480cf",
-    "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "daeae3e9d69b8199338a1eff1308a3a04299d0a0ac3f21b617686893e27e2076",
-    "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
-    "finance.five-year-summary": "330951ef75e35666b0fee9be88c19530580890eef2582f5cd9988d3cdff5bd85",
-    "finance.revenue-to-cash": "9a34594c60c11d67137d44c7ada03b794716665c1c7107f75aa51deb979af2a6",
-    "capital.monthly-cash": "241be6eb0dee0fb26cbf35b57ac1aeb70e6ff0e2333299f5417d054110d93351",
-    "capital.funding-summary": "cd81c3bcfef67d65f8d3f1beb84cf5bea989bc109fb0c65a66744e67930edce9",
-    "capital.tornado": "47c1946476656e05658ea296a4b5c15bf2cca7e38ee7ec60a666d6edbceba573",
-    "summary.headlines": "2c9d24c5cb5a857d45ed5ca5c637fff40a81d26330caafc90e4d1645b6f102e5",
+    "network.annual-revenue": "8414eb520c7fbad4ed50723fae5160ed085e0d39feef4c29e5fecc50c83f19a9",
+    "member.fee-bridge": "ee644cd7eeea64a26f6e13cf43e78bed8aa747c9825484636abb6469735a2bec",
+    "member.value-capture": "5b8d776e288d32f1b8f2f6fcf6e32352d283a1086e6a55385b16fbdf04414030",
+    "member.alternatives": "340266209beb5ecbab4ddeeb83f7171c3c770ff372ae05541661869064080294",
+    "mso.unit-economics": "6e1008e16415816107882f1d5e650898b67a3f96747b64fdac00f7925505ef54",
+    "mso.maturity": "61e13f3c276276b72049066d693ae3c0f7f88b597d4334e712166cdc7d60d9e5",
+    "mso.released-hours": "244e16ecfd441b68b6541f6a2b6c682a7687fd9b45b0b9223928230474e14459",
+    "scale.operating-leverage": "ed241d96ef47fb139433fdef6f8e830b07b2e15751081e93284ad8356c0dad46",
+    "scale.launch-feasibility": "09d7f3da63c1d60dd0a1a198c3df67764ef852a38d77ea99b6012de19af21a62",
+    "finance.five-year-summary": "dffb507cd7a2d576910e559decab5ab8c8651e12f0f5253b96591f9642eb1cb0",
+    "finance.revenue-to-cash": "a9de99dd3a61c8b8294a7d5b47778e0be3e1c768e60440723e851c9aab9c1da5",
+    "capital.monthly-cash": "a0580fe1dbf3076dea047e0f95617ac1aba09759dfa71643e0a432f7faed453e",
+    "capital.tornado": "000917a176d7e3e08f4363949ff10ef6c4aa794f40976dc84a3d86cf356cdaf4",
+    "summary.headlines": "c022111368ecd800bb7d7f9cac9e8d3e2b0b9e11fa9984811bd445c3814733bb",
   },
   syntheticV5Catalogue: {
-    "network.annual-revenue": "b3c2908147306c7c8775e9de31a8c3ad87d07e5beb2e9ce33589d141e2b59024",
-    "member.fee-bridge": "8fe1b9bec5c66e07ace48f403e80d7aa583e2bf222e4b53f8b79d254d5b5a561",
-    "member.value-capture": "bb66820d464962a997cfb4cbe0e8f825cf38cbfb2f93269b8dede14c993256cc",
-    "member.alternatives": "99222650683ce4fd11473f6a8c6cc0ffcfa68d1ffb963623768bda2be9564abf",
-    "mso.unit-economics": "d7b6915c65d25c70225a07cc9fff1c2214f75a461668d8f4947e396c7d164885",
-    "mso.maturity": "518be6e81c0876e81e36e4291b08f1d42209b2fcdb6c7670c0f902c1d43b00f7",
-    "mso.released-hours": "b8c7a1b69b1fdccc76c6d66e8ac2486dfde528889beff99a7decca89b7a14799",
-    "scale.operating-leverage": "3fda9d690e0ec6e218ca99ab13a3633f7b7d2135af272075e709840a336441e2",
-    "scale.launch-feasibility": "893dfed7102ec160d6c235e9ed986093cedb401e0ab07ff21e9174fb1f565301",
-    "finance.five-year-summary": "bd4aa07990830abecfaea3a2d44d6a893f5a1f8148f0afec59392aba9ae7e3a1",
-    "finance.revenue-to-cash": "13f6fa5098589fa725ba4c15cc9a2e17c77d5a6fbbae9b10684b1689cbcc063b",
-    "capital.monthly-cash": "9fad705936960253bf798d5a094a4d0b274d4ae6e892b038fe4488a88f6f4029",
-    "capital.funding-summary": "3b42976c22cc04b485de449442f98b3aeaea3bf45cb843d3f4e778865ca5e379",
-    "capital.tornado": "fd538f17385e3a2be35800f42573950129634cc97fd7d951632f143847879313",
-    "summary.headlines": "4cfbe8a870d2d3777ed27b1224966bd05e260d5c6452f765df15c2a036f81368",
+    "network.annual-revenue": "998d76f871118f151f24eb631aa4bae850f0bd683abdba37b78ff0a7439a28e0",
+    "member.fee-bridge": "1faab8c04dc242cb531b73af3fc7fbbecb591d1ff3fc7df8224c033c3022e82e",
+    "member.value-capture": "b59abec9497d5ef68056803067dd39b0cfef45c1e7a20d3c79b86f3051dc1b23",
+    "member.alternatives": "9da24ef87b41783902253ae185d4e8c1d08a771487e76d8ad3515825a83b92d8",
+    "mso.unit-economics": "70270f3db92178a796dd4571cf121c885cea479b7e093c0e87dbc78f7e5080b7",
+    "mso.maturity": "e94d580a2fb4f7fe3b3328752071acbefb8095265e0140f2408967c946533fef",
+    "mso.released-hours": "244e16ecfd441b68b6541f6a2b6c682a7687fd9b45b0b9223928230474e14459",
+    "scale.operating-leverage": "b0cf804f80ef0f7de4ed4b952031b32b9a364f55222bbc531d46ab94e820ece4",
+    "scale.launch-feasibility": "09d7f3da63c1d60dd0a1a198c3df67764ef852a38d77ea99b6012de19af21a62",
+    "finance.five-year-summary": "dc91d8025c1cd8585b3b037799ab58b791372c841fce7fb2660105f64c173c39",
+    "finance.revenue-to-cash": "5891867129827e58b0917b0ce7a392cf5f037201eec79f2e6b46f4464eb3d22b",
+    "capital.monthly-cash": "f06dce6538a3be7935ce8bec1e39851d2aef2da748dbaa232f15033e90c39a99",
+    "capital.tornado": "e20779c421dc94ac73e9362f1d86c4c7e82b00a6ae5269ef7abd8d81684cc46a",
+    "summary.headlines": "86cc6d17a4e0a264e1fbfa770761bcd20f6bc58b864f25ba301d4fcc666aca21",
   },
 };
 
+// Model review 2026-12-15: scale.operating-leverage (steady-state firm in contract Year 5) and capital.tornado (version 2,
+// the 60-month funding need) were reset; an old-versus-new comparison showed no other exhibit moved.
 const MEMBER_LEVEL = ["member.fee-bridge", "member.value-capture", "member.alternatives", "mso.unit-economics", "mso.maturity", "mso.released-hours"];
 
 for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue })) {
@@ -71,14 +84,22 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
     const r = calculate(inputs);
     for (const [id, before] of Object.entries(BEFORE_0504[name])) {
       // The launch feasibility adds one row naming the driver; version 1 is the comparison.
-      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : exhibitById(id)!;
+      // The investor story (2026-12-16) adds capital.funding-summary version 2; version 1 is the comparison.
+      // The pitch exhibits (2026-12-16) add member.value-capture version 3 (the premium as the capability fee); version 2 is the comparison.
+      // Engine 05.19 adds finance.five-year-summary and finance.revenue-to-cash version 2; version 1 is the comparison.
+      const v1 = id === "capital.funding-summary" || id === "finance.five-year-summary" || id === "finance.revenue-to-cash";
+      const e = id === "scale.launch-feasibility" ? scaleLaunchFeasibilityV1 : v1 ? exhibitById(id, 1)! : id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
       assert.equal(rendered(e, r), before, id);
     }
     // Version 2 of the launch feasibility: the same conclusion, metrics and series, plus the driver row.
     const v1 = scaleLaunchFeasibilityV1.table.rows(r);
     const v2 = scaleLaunchFeasibility.table.rows(r);
     assert.deepEqual(v2.slice(0, v1.length), v1);
-    assert.deepEqual(v2.slice(v1.length).map((x) => x.label), ["Launches by plan year, set by the launch plan"]);
+    // Model review 2026-12-15: version 3 adds the pipeline the launches need before the driver row.
+    assert.deepEqual(
+      v2.slice(v1.length).map((x) => x.label),
+      ["Business cases needed", "Qualified opportunities needed", "Allocated acquisition cost per firm launched or signed", "Launches by plan year, set by the launch plan"],
+    );
     assert.equal(scaleLaunchFeasibility.conclusion(r), scaleLaunchFeasibilityV1.conclusion(r));
   });
 }
@@ -86,7 +107,8 @@ for (const [name, inputs] of Object.entries({ syntheticV5, syntheticV5Catalogue 
 test("with a firm mix, the member-level exhibits add one row per size and state the size differences", () => {
   const r = calculate(syntheticV5Mix);
   for (const id of MEMBER_LEVEL) {
-    const e = exhibitById(id)!;
+    // member.value-capture version 3 (2026-12-16) is tested in story.test.ts; version 2 adds the rows by size.
+    const e = id === "member.value-capture" ? exhibitById(id, 2)! : exhibitById(id)!;
     assert.equal(e.version, 2, id);
     const v1 = exhibitById(id, 1)!;
     const rows = e.table.rows(r);
@@ -172,7 +194,13 @@ test("top-down: the plan reaching the target, the funnel covering it, the target
 test("under signings by firm size (05.05) the feasibility exhibit names the signings, not the revenue target", () => {
   const r = calculate({ ...syntheticV5, launchDriver: 3, signMedium1: 1, signMedium2: 2, signMedium3: 3, signMedium4: 4, signMedium5: 5, onboardMedium: 5, rampMedium: 3 });
   const text = scaleLaunchFeasibility.conclusion(r);
-  assert.match(text, /^Launches in this scenario are set by the signings by firm size: each firm goes live after its size's onboarding time\./);
+  // Model review 2026-12-15 (F4): the signings are the plan, so the conclusion gives them and the pipeline they need.
+  assert.match(
+    text,
+    /^Launches in this scenario are set by the signings by firm size: 15 firms sign over five years, from 1 in Year 1 to 5 in Year 5, and each goes live after its size's onboarding time\./,
+  );
+  assert.match(text, /qualified opportunities/);
+  assert.doesNotMatch(text, /[Ss]hortfall/);
   assert.doesNotMatch(text, /revenue target/);
   assert.ok(scaleLaunchFeasibility.table.rows(r).some((row) => row.label === "Launches by plan year, set by the signings by firm size"));
 });

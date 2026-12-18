@@ -16,11 +16,65 @@ import { MSO_TABLES } from "./mso";
 import { SCALE_TABLES } from "./scale";
 import { FINANCE_TABLES } from "./finance";
 import { CAPITAL_TABLES } from "./capital";
+import {
+  capitalEfficiency,
+  scaleCapacityGaps,
+  scalePipeline,
+  capitalLiquidity,
+  capitalMilestones,
+  financeRecurringMargin,
+  msoFirmByContractYear,
+  scaleMemberCounts,
+  financeConcentration,
+  financeContractCommitments,
+  financeContractValue,
+  financeGrowthEfficiency,
+  financeMarginByContractYear,
+  financeRetention,
+  financeRevenueBridge,
+  msoFiveYearContribution,
+  msoMemberInvestment,
+  msoStaffingByContractYear,
+  scaleConcurrentOnboarding,
+  scaleStaffingLeverage,
+} from "./metrics";
 
 export type { InvestorDataTable } from "./common";
 
 /** The investor tables (task 102), in the Data view's order: report by report, R0 to R5. */
-export const DATA_TABLES: InvestorDataTable[] = [...SUMMARY_TABLES, ...MEMBER_TABLES, ...MSO_TABLES, ...SCALE_TABLES, ...FINANCE_TABLES, ...CAPITAL_TABLES];
+export const DATA_TABLES: InvestorDataTable[] = [
+  ...SUMMARY_TABLES,
+  ...MEMBER_TABLES,
+  ...MSO_TABLES,
+  // Engine 05.10 (financial spec Phase B): the investor metrics, each in its report.
+  msoMemberInvestment,
+  msoFiveYearContribution,
+  msoStaffingByContractYear,
+  // Phase B gaps (additive, no new release).
+  msoFirmByContractYear,
+  ...SCALE_TABLES,
+  // Engine 05.12 (financial spec Phase D): operating leverage.
+  scaleStaffingLeverage,
+  scaleConcurrentOnboarding,
+  scaleMemberCounts,
+  // Engine 05.15 (financial spec Phase E): pipeline and capacity gaps.
+  scalePipeline,
+  scaleCapacityGaps,
+  ...FINANCE_TABLES,
+  financeRevenueBridge,
+  financeMarginByContractYear,
+  financeGrowthEfficiency,
+  financeContractValue,
+  // Engine 05.11 (financial spec Phase C): contract durability.
+  financeContractCommitments,
+  financeRetention,
+  financeConcentration,
+  financeRecurringMargin,
+  ...CAPITAL_TABLES,
+  capitalEfficiency,
+  capitalLiquidity,
+  capitalMilestones,
+];
 
 export const dataTableById = (id: string) => DATA_TABLES.find((t) => t.tableId === id);
 

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { canSeeInvestor, requireAdmin } from "@/lib/market/auth";
 import { isMarketConfigured } from "@/lib/market/tables";
-import { MEMBER_STATUSES, type MemberStatus } from "@/lib/market/campaigns";
+import { listCampaigns, MEMBER_STATUSES, type MemberStatus } from "@/lib/market/campaigns";
 import { campaignResults, filterResults, type Funnel, type ResultRow } from "@/lib/market/results";
 import { Badge } from "@/components/admin/Badge";
 import { AddMembersForm } from "@/components/admin/AddMembersForm";
@@ -23,6 +23,7 @@ import { RecomputeButton } from "@/components/admin/RecomputeButton";
 import { CloseCampaign } from "@/components/admin/CloseCampaign";
 import { StatusOverride } from "@/components/admin/StatusOverride";
 import { StopSteps } from "@/components/admin/StopSteps";
+import { RemoveMember } from "@/components/admin/RemoveMember";
 import { CampaignSteps } from "@/components/admin/CampaignSteps";
 import { listSteps } from "@/lib/market/steps";
 import { listStages, TRIGGER_LABELS } from "@/lib/market/stages";
@@ -37,8 +38,17 @@ import { AccessRequestActions, NewKeyButton, SharedInboxToggle } from "@/compone
 import { listAccessRequests, type AccessRequest } from "@/lib/market/access-requests";
 import { campaignPipeline, DONE, filterPipeline, type Pipeline } from "@/lib/market/pipeline";
 import { FIT_ANSWERS, TIMING_LABELS } from "@/lib/market/investor-page";
-import { FIT_QUESTIONS, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
+import { FIT_QUESTIONS, QUESTION_NAMES, fitTexts, optionLabel, type FitAnswers } from "@/lib/market/investor-answers";
+import { MATRIX_NAMES } from "@/lib/engagement/fit-score";
 import { EngagementsSection } from "./EngagementsSection";
+import { ReleasesSection } from "./ReleasesSection";
+import { WorkspaceFeatures } from "@/components/admin/WorkspaceFeatures";
+import { ModelWorkbook } from "@/components/admin/ModelWorkbook";
+import { CopyInvestorSetup } from "@/components/admin/CopyInvestorSetup";
+import { isStaffTestCampaign, syncTargets } from "@/lib/market/investor-setup-copy";
+import { currentSet } from "@/lib/scenario/assumption-sets";
+import { canApprove } from "@/lib/plan/approval";
+import { campaignFeatures } from "@/lib/engagement/features";
 
 export const dynamic = "force-dynamic";
 
@@ -115,14 +125,7 @@ function PipelineTiles({ pipeline, base, current }: { pipeline: Pipeline; base: 
   );
 }
 
-const FIT_NAMES: Record<(typeof FIT_QUESTIONS)[number], string> = {
-  interests: "Interests",
-  stage: "Stage",
-  range: "Range",
-  comfort: "Model",
-  timing: "Timing",
-  objectives: "Relationship",
-};
+const FIT_NAMES = QUESTION_NAMES;
 const FIT_TEXTS = fitTexts("");
 
 /** A member's questionnaire answers, folded, for Ralph (Engagement Method FR-23, FR-24). */
@@ -169,8 +172,9 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
             {m.fit ? <Badge tone={m.fit === "no" ? "neutral" : "blue"}>{FIT_SHORT[m.fit]}</Badge> : null}
             {m.timing ? <Badge tone="neutral">Decides: {TIMING_LABELS[m.timing].toLowerCase()}</Badge> : null}
             {m.fitScore ? (
-              <Badge tone={m.fitScore.band === "aligned" || m.fitScore.band === "potential" ? "blue" : "neutral"}>
-                Fit score {m.fitScore.score}: {m.fitScore.name}
+              <Badge tone={m.fitScore.band === "strong" || m.fitScore.band === "promising" ? "blue" : "neutral"}>
+                Fit {m.fitScore.score} ({m.fitScore.coverage}% answered): {m.fitScore.name}
+                {m.fitScore.matrix ? `, ${MATRIX_NAMES[m.fitScore.matrix].toLowerCase()}` : ""}
               </Badge>
             ) : null}
             {m.notNow ? <Badge tone="amber">Not right now</Badge> : null}
@@ -196,7 +200,7 @@ function stageColumn(slug: string, pipeline: Pipeline, names: Map<string, string
   };
 }
 
-function columns(slug: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
+function columns(slug: string, campaignName: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
   return [
     {
       key: "contact",
@@ -263,6 +267,7 @@ function columns(slug: string, stage?: Column<ResultRow>): Column<ResultRow>[] {
             stopped={Boolean(r.stopSteps)}
             who={r.contactName || r.contactEmail}
           />
+          <RemoveMember slug={slug} contactId={r.contactId} who={r.contactName || r.contactEmail} campaignName={campaignName} />
         </div>
       ),
     },
@@ -356,6 +361,8 @@ export default async function CampaignPage({
   const group = one(sp, "group");
   // The raise pipeline (investor raise FR-24), for an admin with the investor role.
   const pipeline = campaign.kind === "raise" && canSeeInvestor(principal) ? await campaignPipeline(campaign, rows, stages) : null;
+  // The other raise campaigns, for the model publish and Copy investor setup (2026-12-17).
+  const raiseCampaigns = pipeline ? (await listCampaigns()).filter((c) => c.kind === "raise") : null;
   // Access requests waiting for approval: shared inboxes (investor raise FR-27) and the sign-in page (FR-30).
   const requests: AccessRequest[] = pipeline ? await listAccessRequests(campaign.slug) : [];
   const stageParam = one(sp, "stage");
@@ -442,7 +449,66 @@ export default async function CampaignPage({
         </section>
       ) : null}
 
-      {pipeline ? <EngagementsSection slug={campaign.slug} names={names} /> : null}
+      {pipeline ? (
+        <section aria-labelledby="workspace" className="space-y-3">
+          <h2 id="workspace" className="text-lg font-semibold">
+            Investor workspace
+          </h2>
+          <p className="text-sm text-fg-mid">
+            What investors in this campaign see. Hiding the Scenario Lab also hides the Scenario Builder. An engagement below can
+            override any of these for its firm. A change applies at each investor&apos;s next page load; the Scenario Lab preview always shows
+            everything.
+          </p>
+          <WorkspaceFeatures level="campaign" slug={campaign.slug} settings={campaignFeatures(campaign.features)} />
+        </section>
+      ) : null}
+
+      {pipeline ? (
+        <section aria-labelledby="model" className="space-y-3">
+          <h2 id="model" className="text-lg font-semibold">
+            Financial model
+          </h2>
+          <p className="text-sm text-fg-mid">
+            The assumptions behind the Scenario Lab, the reports and the pitch deck. Download the workbook to review the assumptions and the results of
+            the Plan, Downside and Upside Cases; upload an edited copy to see every change and its effect, then publish it as a new version.
+            {isStaffTestCampaign(campaign.slug)
+              ? " This is a staff test campaign, so a publish here stays here."
+              : " A publish goes to every open investor campaign, so each batch shows the same model. Staff test campaigns are left alone."}
+          </p>
+          <ModelWorkbook
+            slug={campaign.slug}
+            liveVersion={(await currentSet(campaign.slug, "investor-v5"))?.version ?? null}
+            mayPublish={canApprove(access.principal)}
+            alsoTo={raiseCampaigns ? syncTargets(campaign.slug, raiseCampaigns).map((c) => c.slug) : []}
+          />
+        </section>
+      ) : null}
+
+      {pipeline ? (
+        <ReleasesSection campaign={campaign} principal={access.principal} notice={one(sp, "releaseNotice", 500)} error={one(sp, "releaseError", 500)} />
+      ) : null}
+
+      {pipeline && raiseCampaigns ? (
+        <section aria-labelledby="investor-setup" className="space-y-3">
+          <h2 id="investor-setup" className="text-lg font-semibold">
+            Investor setup
+          </h2>
+          <p className="text-sm text-fg-mid">
+            Start a new batch from one that is ready. Copy investor setup brings over the model sets, the deck, the photo, the slides and the investor
+            texts with their approval. Members, releases, snapshots and scenarios stay where they are.
+          </p>
+          <CopyInvestorSetup
+            slug={campaign.slug}
+            sources={raiseCampaigns
+              .filter((c) => c.kind === "raise" && c.slug !== campaign.slug)
+              .sort((a, b) => a.slug.localeCompare(b.slug))
+              .map((c) => ({ slug: c.slug, name: c.name, closed: Boolean(c.closedAt) }))}
+            mayCopy={canApprove(access.principal)}
+          />
+        </section>
+      ) : null}
+
+      {pipeline ? <EngagementsSection slug={campaign.slug} names={names} campaign={campaignFeatures(campaign.features)} /> : null}
 
       <section aria-labelledby="brief" className="space-y-3">
         <h2 id="brief" className="text-lg font-semibold">
@@ -535,7 +601,7 @@ export default async function CampaignPage({
               <Link href={`${base}/fit-rules`} className="underline">
                 Fit score rules
               </Link>
-              <span className="text-fg-mid">: how the six fit answers become a score and a suggested next step.</span>
+              <span className="text-fg-mid">: how the Investment Fit answers become an assessment (ruleset v2, read only).</span>
               <br />
               <Link href={`${base}/lab`} className="underline">
                 Scenario Lab preview
@@ -658,7 +724,7 @@ export default async function CampaignPage({
         {shown.length ? (
           <DataTable
             rows={shown}
-            columns={columns(campaign.slug, pipeline ? stageColumn(campaign.slug, pipeline, names) : undefined)}
+            columns={columns(campaign.slug, campaign.name, pipeline ? stageColumn(campaign.slug, pipeline, names) : undefined)}
             rowKey={(r) => r.contactId}
             caption="Members"
           />

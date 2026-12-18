@@ -14,6 +14,7 @@ import {
   type PrintEntry,
   type PrintMode,
   type PrintPin,
+  type PrintReportPin,
   type PrintTablePin,
   type PrintViewer,
 } from "@/lib/reports/print-plan";
@@ -21,7 +22,9 @@ import type { DataTableDef, ExhibitDef } from "@/lib/reports/types";
 import { allInvestorFieldsV5 } from "@/components/scenario/investor/views-v5";
 import { ExhibitView, exhibitIdentity, RENDERER_VERSION } from "../ExhibitView";
 import { SummaryDashboard } from "../SummaryDashboard";
+import { scenarioCaseName } from "@/lib/reports/executive-overview";
 import { PrintDataTable } from "./PrintDataTable";
+import { PrintReport } from "./PrintReport";
 
 /**
  * Print Analysis (BP-03 task 050): "Spaarke Investment Economics: Scenario
@@ -29,9 +32,10 @@ import { PrintDataTable } from "./PrintDataTable";
  * registry's exhibits for one engine result (print-plan.ts decides which).
  *
  * The four levels of the drill-down (task 105): the R0 executive dashboard
- * (SummaryDashboard in its static print form), the reports' exhibits, their
- * registered data tables (PrintDataTable), and the assumptions, methodology,
- * dependencies and qualifications.
+ * (SummaryDashboard in its static print form), the reports (R1 to R5 as
+ * publication chapters of their on-screen Analysis, PrintReport; R6's
+ * exhibits for staff), their registered data tables (PrintDataTable), and
+ * the assumptions, methodology, dependencies and qualifications.
  *
  * Every figure comes from the exhibits' and tables' own selections;
  * this module formats an assumption's value for the register and computes
@@ -72,6 +76,8 @@ export type PrintAnalysisProps = {
   pins?: readonly PrintPin[];
   /** The stored print's data tables and versions (absent on prints stored before task 105, which reprint without tables). */
   tablePins?: readonly PrintTablePin[];
+  /** The stored print's chapter reports and versions (absent on prints stored before chapters, which reprint their exhibits). */
+  reportPins?: readonly PrintReportPin[];
   /**
    * Staff-only R6 hook (decision M6): the staff registry's exhibits and their
    * results by engine id, built by a staff route (app/admin/reports/print/staff-print.ts).
@@ -186,6 +192,7 @@ function entryHeading(e: PrintEntry): string {
       return DASHBOARD_HEADING;
     case "exhibit":
     case "table":
+    case "report":
       return e.heading;
     case "methodology":
       return "Methodology and disclosures";
@@ -200,7 +207,7 @@ const DASHBOARD_HEADING = "Executive Financial Summary";
 
 /** The reports whose exhibits the print shows, in report order. */
 function printedReports(entries: PrintEntry[]) {
-  const ids = new Set(entries.flatMap((e) => (e.kind === "dashboard" ? ["summary"] : e.kind === "exhibit" || e.kind === "table" ? [e.reportId] : [])));
+  const ids = new Set(entries.flatMap((e) => (e.kind === "dashboard" ? ["summary"] : e.kind === "exhibit" || e.kind === "table" || e.kind === "report" ? [e.reportId] : [])));
   const investor = INVESTOR_REPORTS.filter((r) => ids.has(r.reportId) && r.reportId !== INVESTMENT_REPORT_ID);
   const r6 = ids.has(INVESTMENT_REPORT_ID) ? [reportById(INVESTMENT_REPORT_ID)].filter((r) => r !== null) : [];
   return [...investor, ...r6];
@@ -298,7 +305,10 @@ export function printDependencies(entries: readonly PrintEntry[], staff?: StaffP
         ? e.exhibits.map((p) => resolvePrintExhibit(p.exhibitId, p.version))
         : e.kind === "exhibit" && e.reportId === reportId
           ? [resolvePrintExhibit(e.exhibitId, e.version, staff?.exhibits)]
-          : [],
+          : // A chapter reads the exhibits its report lists.
+            e.kind === "report" && e.reportId === reportId
+            ? (reportById(reportId)?.exhibits ?? []).map((id) => resolvePrintExhibit(id, undefined))
+            : [],
     );
     const tables = entries.flatMap((e) => (e.kind === "table" && e.reportId === reportId ? [resolvePrintTable(e.tableId, e.version, staff?.tables)] : []));
     return { exhibits: exhibits.filter((x) => x !== null), tables: tables.filter((x) => x !== null) };
@@ -338,20 +348,34 @@ function Dependencies({ entries, staff }: { entries: PrintEntry[]; staff?: Staff
   );
 }
 
-/** Page margin boxes: the identity at the bottom left and the page number at the bottom right of every printed page. */
-function MarginBoxes({ identity }: { identity: string }) {
-  const css = `@page print-analysis{@bottom-left{content:${cssString(identity)};font:8pt Inter,Arial,sans-serif;color:#555}@bottom-right{content:"Page " counter(page) " of " counter(pages);font:8pt Inter,Arial,sans-serif;color:#555}}`;
-  return <style data-print-margins="" dangerouslySetInnerHTML={{ __html: css }} />;
+/**
+ * The running header and footer (Ralph, 2026-12-16). The pages have no margin, so the browser prints none of
+ * its own date, title, address or page count; these two lines, fixed in print, repeat on every sheet instead.
+ * Hidden on screen and from assistive technology (the cover and each page carry the same identity).
+ */
+function Running({ identity, scenarioLabel }: { identity: string; scenarioLabel: string }) {
+  return (
+    <>
+      <div className="pa-running pa-running-head" aria-hidden="true" data-print-running="head">
+        <span>{PRINT_TITLE}</span>
+        <span>{scenarioLabel}</span>
+      </div>
+      <div className="pa-running pa-running-foot" aria-hidden="true" data-print-running="foot">
+        <span>{identity}</span>
+        <span>Illustrative scenario, not a forecast</span>
+      </div>
+    </>
+  );
 }
 
 export function PrintAnalysis(p: PrintAnalysisProps) {
   const staff = p.viewer === "staff" ? p.staff : undefined;
-  const entries = printPlan(p.mode, p.viewer, p.pins, staff?.exhibits, { tablePins: p.tablePins, staffTables: staff?.tables });
+  const entries = printPlan(p.mode, p.viewer, p.pins, staff?.exhibits, { tablePins: p.tablePins, reportPins: p.reportPins, staffTables: staff?.tables });
   const identity = identityLine(p);
   const base = { scenarioLabel: p.scenarioLabel, asOf: p.asOf, versionLine: p.versionLine, ...(p.snapshotId ? { snapshotId: p.snapshotId } : {}) };
   return (
     <article id="print-analysis" data-print-mode={p.mode} data-print-viewer={p.viewer} data-tone="light" className="text-fg bg-white">
-      <MarginBoxes identity={identity} />
+      <Running identity={identity} scenarioLabel={p.scenarioLabel} />
       {entries.map((entry) => {
         switch (entry.kind) {
           case "cover":
@@ -375,7 +399,7 @@ export function PrintAnalysis(p: PrintAnalysisProps) {
             return (
               <Page key={entry.key} id={entry.key} heading={DASHBOARD_HEADING} eyebrow="Summary" mode={p.mode} identity={identity}>
                 <div data-print-dashboard="" data-print-exhibits={entry.exhibits.map((x) => `${x.exhibitId}@${x.version}`).join(" ")}>
-                  <SummaryDashboard result={p.result} audience={p.viewer === "staff" ? "staff" : "investor"} hrefFor={() => ""} staff={r6} headingLevel={3} identity={base} print />
+                  <SummaryDashboard result={p.result} audience={p.viewer === "staff" ? "staff" : "investor"} hrefFor={() => ""} staff={r6} headingLevel={3} identity={base} caseName={scenarioCaseName(p.scenarioLabel)} print />
                 </div>
               </Page>
             );
@@ -392,6 +416,8 @@ export function PrintAnalysis(p: PrintAnalysisProps) {
               </Page>
             );
           }
+          case "report":
+            return <PrintReport key={entry.key} reportId={entry.reportId} result={p.result} identity={base} entryKey={entry.key} />;
           case "assumptions":
             return (
               <Page key={entry.key} id={entry.key} heading="Assumptions register" eyebrow="Appendix" mode={p.mode} identity={identity}>

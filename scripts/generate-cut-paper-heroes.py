@@ -705,6 +705,19 @@ def _():
     return "".join(out)
 
 
+@hero("beyond-cost-savings",
+      "Five paper columns stand on a navy base. The first three, in white, light cyan and pale violet, step down "
+      "in height; the last two, in light violet and a cyan to violet to magenta to orange gradient, rise well above "
+      "them.")
+def _():
+    out = [glow(1060, 330, 250)]
+    out.append(rr(360, 720, 880, 60, 20, NV, "l"))
+    cols = [(395, 330, W), (565, 270, CYL), (735, 210, VIP), (905, 360, VIL), (1075, 500, AI)]
+    for x, h, fl in cols:
+        out.append(rr(x, 720 - h, 130, h, 14, fl, "s" if fl == AI else "p"))
+    return "".join(out)
+
+
 # ------------------------------------------------------------------ output
 def titles():
     t = {}

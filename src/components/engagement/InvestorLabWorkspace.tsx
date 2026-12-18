@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import type { InvestorReference } from "@/components/scenario/investor/Results";
@@ -15,12 +15,11 @@ import {
   parseLabLink,
   reportById,
   reportsFor,
-  requestAxisChange,
   resolveAxisChange,
   type PendingAxisChange,
   type Selection,
 } from "@/components/scenario/investor/shell-state";
-import { axisDefaults } from "@/lib/scenario/state";
+import { axisDefaults, resolveInputs } from "@/lib/scenario/state";
 import { sanitizeSelection, type AxisOption, type AxisSet, type SetSegments } from "@/lib/scenario/axis-options";
 import { reportForModel } from "@/lib/reports/reports";
 import type { ReportTab, ReportTarget } from "@/lib/reports/types";
@@ -28,7 +27,7 @@ import type { LabRelease } from "@/lib/reports/release-identity";
 import type { OptionAxis } from "@/lib/scenario/catalog";
 import { clearViewDetail, setViewDetail } from "./view-detail";
 import { ScenarioMenus, type PresetGroup } from "./ScenarioMenus";
-import { AboutScenarioLab } from "./AboutScenarioLab";
+import { AboutButton, AboutPanel } from "./AboutScenarioLab";
 import { LabShell } from "./LabShell";
 import { ReportView } from "@/components/reports/ReportView";
 import { DataExport } from "@/components/reports/DataExport";
@@ -93,7 +92,7 @@ const API = "/api/engagement/scenarios";
 /** The view title, as investor-sections' H1 (not imported: that module is server-only). */
 const H1 = "font-display text-[32px] leading-tight font-medium tracking-[-0.02em] sm:text-[40px]";
 const SAVE_DELAY_MS = 800;
-/** The end of the shell, just above the evidence models: where "open the model" scrolls. */
+/** The end of the shell, just above the model views of the earlier edition (the v5 lab shows none). */
 const MODELS_ID = "lab-report-models";
 /** The growth inputs Segment and Method set (Ralph's UAT, 2026-12-13). */
 const GROWTH_KEYS = [
@@ -130,6 +129,7 @@ export function InvestorLabWorkspace({
   presets,
   reference,
   startGuided,
+  builder = true,
   held,
   heldMissing,
   engagementName,
@@ -151,6 +151,8 @@ export function InvestorLabWorkspace({
   reference?: InvestorReference;
   /** Open the guided walkthrough on load (from Overview's link). */
   startGuided?: boolean;
+  /** Whether the Scenario Builder is shown (features.ts). Default true. */
+  builder?: boolean;
   /** A change the assistant modeled (FR-40): applied over the working copy, unsaved until kept. */
   held?: Values;
   /** The link named a change that has expired or is not theirs. */
@@ -177,6 +179,8 @@ export function InvestorLabWorkspace({
   // Before the first save the lab opens on the released snapshot when there is one (task 063),
   // otherwise on the set's default case, if it names one (v5: premium).
   const opening = released ? { ...released.inputs } : { ...baseline, ...(presets?.find((p) => p.id === initialPreset)?.inputs ?? {}) };
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const aboutId = `${useId()}-about`;
   const [value, setValue] = useState<Values>(opening);
   // The scenario bar (v5): the set's options, the selections and an axis change waiting for an answer.
   const axisSet = useMemo<AxisSet | null>(
@@ -465,19 +469,14 @@ export function InvestorLabWorkspace({
   // investor's growth: those inputs are always the chosen case's.
   const growthOf = (v: Values): Values => Object.fromEntries(GROWTH_KEYS.map((k) => [k, v[k] ?? 0]));
   const withoutGrowth = (v: Values, sel: Selection): Values => (axisSet ? { ...v, ...growthOf(axisDefaults(axisSet, sel) as unknown as Values) } : v);
-  /** An axis change: the chosen options' inputs, asking first about the investor's other changes. */
-  const applyAxis = (axis: OptionAxis, id: string | null) => {
+  /** A case opened on its own values: the other selections stay, every change of the investor's goes. */
+  const openCase = (id: string) => {
     if (!axisSet) return;
-    const step = requestAxisChange(axisSet, withoutGrowth(value, selection), selection, axis, id);
-    if (step.kind === "confirm") {
-      setPendingAxis(step.pending);
-      return;
-    }
+    const next = { ...selection, scenario: id };
     setPendingAxis(null);
-    setSelection({ profile: step.state.profile, scenario: step.state.scenario, investment: step.state.investment });
-    change(step.inputs as unknown as Values);
+    setSelection(next);
+    change(resolveInputs(axisSet, { ...next, overrides: {} }) as unknown as Values);
   };
-  const chooseAxis = (axis: OptionAxis, id: string | null) => applyAxis(axis, id);
   const answerAxis = (choice: "keep" | "replace" | "cancel") => {
     const p = pendingAxis;
     setPendingAxis(null);
@@ -511,16 +510,12 @@ export function InvestorLabWorkspace({
                 heading: "Business plan",
                 items: choices
                   .find((c) => c.axis === "scenario")!
-                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: () => chooseAxis("scenario", o.id) })),
+                  .options.map((o) => ({ key: o.id, label: o.label, on: selection.scenario === o.id, pick: () => openCase(o.id) })),
               },
             ]
           : []),
       ]
     : undefined;
-  const openEvidence = (id: string) => {
-    pickView(id);
-    requestAnimationFrame(() => document.getElementById(MODELS_ID)?.scrollIntoView({ block: "start", behavior: "smooth" }));
-  };
   // Reset (the Presets menu's icon): back to what the segment, method and business scenario set.
   const labBaseline = axisSet ? (axisDefaults(axisSet, selection) as unknown as Values) : baseline;
   // What the selections set: the presets' values with the segment's launch plan. Reset returns here, and the\n  // Assumptions view compares against it, so a segment's own launches never read as the investor's changes.
@@ -553,15 +548,16 @@ export function InvestorLabWorkspace({
     setHeldNote("");
   };
 
-  // The version beside the title; no lead line (Ralph's UAT, 2026-12-13).
+  // "About" beside the title; the engine and model version inside it (Ralph, 2026-12-16).
   const titleBlock = (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
       <h1 id={headingId} className={H1}>
         {title}
       </h1>
-      {versionLabel ? <p className="text-fg-mid text-[13px]">{versionLabel}</p> : null}
+      <AboutButton open={aboutOpen} onToggle={() => setAboutOpen((o) => !o)} controls={aboutId} />
     </div>
   );
+  const aboutPanel = <AboutPanel open={aboutOpen} id={aboutId} version={versionLabel} />;
   // The report's (i) notes: the activation disclosure, as InvestorLab words it.
   const labNotes = [labDisclosure((value as { activationRamp?: number }).activationRamp ?? 1, disclosure)].filter((n): n is string => Boolean(n));
 
@@ -593,7 +589,21 @@ export function InvestorLabWorkspace({
 
       <InvestorLab
         {...(edition === "v5"
-          ? { edition: "v5" as const, value: value as unknown as InvestorV5Inputs, baseline: selectionBaseline as unknown as InvestorV5Inputs, onChange: change as unknown as (n: InvestorV5Inputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined }
+          ? {
+              edition: "v5" as const,
+              value: value as unknown as InvestorV5Inputs,
+              baseline: selectionBaseline as unknown as InvestorV5Inputs,
+              onChange: change as unknown as (n: InvestorV5Inputs) => void,
+              presets: presets as { id: string; label: string; inputs: Partial<InvestorV5Inputs> }[] | undefined,
+              // Share from the Builder's report tools (Ralph, 2026-12-16): the Builder's draft opens the same confirmation
+              // in "Shared in your workspace", never the lab's working copy. The lab's own Share button shows only
+              // without host menus, so it stays hidden here.
+              onShareRequest: (s: Snapshot<InvestorV5Inputs>) => {
+                setShareNote("");
+                setPendingName(null);
+                setPending(s as unknown as Snapshot<Values>);
+              },
+            }
           : { value: value as unknown as InvestorInputs, baseline: baseline as unknown as InvestorInputs, onChange: change as unknown as (n: InvestorInputs) => void, presets: presets as { id: string; label: string; inputs: Partial<InvestorInputs> }[] | undefined })}
         initialPreset={initialPreset}
         released={edition === "v5" ? released : undefined}
@@ -606,6 +616,7 @@ export function InvestorLabWorkspace({
         presetPills={false}
         reference={reference}
         startGuided={startGuided}
+        builder={builder}
         // The Wizard starts from the scenario bar and, on Use, sets it to the Wizard's selections (task 042).
         // Investors never see the investment case there until R6 is released (decision M10).
         axes={
@@ -621,14 +632,16 @@ export function InvestorLabWorkspace({
               }
             : undefined
         }
-        // The report's evidence: its models, with the requested one expanded.
-        views={report.evidence as InvestorViewId[]}
+        // Owner decision (2026-12-16): the reports cover the models, so the v5 lab shows no model views below the report.
+        // report.evidence still routes legacy ?view=<model> links to the report that owned the model. The earlier
+        // edition, which has no report screen, keeps its models.
+        views={edition === "v5" ? [] : (report.evidence as InvestorViewId[])}
         view={activeModel ?? undefined}
         onViewChange={pickView}
         beforeViews={
           <>
           <div className="-mt-2 mb-4">
-            <AboutScenarioLab />
+            {aboutPanel}
             {firmNotice && (
               <p role="status" data-firm-terms-notice="" className="mt-3 flex items-start gap-3 rounded-2xl bg-black/[0.04] px-4 py-3 text-[15px] text-black/75 print:hidden">
                 <span className="flex-1">Your saved scenario now uses the latest assumptions for firm sizes, revenue, operating spend, pricing and launch costs. Your signings and funding choices are unchanged.</span>
@@ -658,7 +671,6 @@ export function InvestorLabWorkspace({
                   versionLine={versionLabel ?? "investor-v5"}
                   onReport={pickReport}
                   reports={reports}
-                  onEvidence={openEvidence}
                   baseline={selectionBaseline as unknown as InvestorV5Inputs}
                   tab={drill.tab}
                   exhibit={drill.exhibit}
@@ -691,6 +703,7 @@ export function InvestorLabWorkspace({
         // Segment and Method, before Wizard (Ralph's UAT, 2026-12-13).
         rowStart={undefined}
         rowTitle={titleBlock}
+        aboutPanel={aboutPanel}
         disclosureElsewhere={Boolean(reportRun)}
         menus={
           <ScenarioMenus compact engine={engine} value={value} baseline={baseline} presets={presets} groups={presetGroups} presetsLabel={axisSet && selection.scenario ? optionLabel("scenario", selection.scenario) : undefined} locked={review !== null} onOpen={openScenario} onReset={resetScenario} />

@@ -84,16 +84,27 @@ function subscribeXl(onChange: () => void) {
  * for the lab; the other views keep the workspace's fold, open by default.
  */
 const LAB_PATH = /^\/investor\/lab(\/|$)/;
-const onLab = () => LAB_PATH.test(window.location.pathname);
-const storeKey = () => (onLab() ? `${STORE}-lab` : STORE);
+const here = () => window.location.pathname;
+/**
+ * Investment Fit opens with the pane beside the questions on a wide screen,
+ * whatever the fold elsewhere (Ralph, 2026-12-16). It keeps its own fold,
+ * which each arrival resets, so folding it there changes no other view.
+ */
+const FIT_PATH = /^\/investor\/fit(\/|$)/;
+const storeKey = (path = here()) => (LAB_PATH.test(path) ? `${STORE}-lab` : FIT_PATH.test(path) ? `${STORE}-fit` : STORE);
 
-/** Whether the visitor folded the pane, kept in this browser. */
-function readFolded(): boolean {
+/**
+ * Whether the visitor folded the pane, kept in this browser. Rendering passes
+ * the route being rendered: during a move between views the address can
+ * still show the last one.
+ */
+function readFolded(path = here()): boolean {
+  const lab = LAB_PATH.test(path);
   try {
-    const v = window.localStorage.getItem(storeKey());
-    return v === null ? onLab() : v === "collapsed";
+    const v = window.localStorage.getItem(storeKey(path));
+    return v === null ? lab : v === "collapsed";
   } catch {
-    return onLab(); // Storage blocked: the pane starts open, except in the lab.
+    return lab; // Storage blocked: the pane starts open, except in the lab.
   }
 }
 
@@ -127,9 +138,20 @@ function subscribeFolded(onChange: () => void) {
  */
 export function AiPane({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
-  // Read on every route change: the lab keeps its own fold (readFolded).
-  usePathname();
-  const collapsed = useSyncExternalStore(subscribeFolded, readFolded, () => false);
+  // Read on every route change: the lab and Fit keep their own fold (readFolded).
+  const pathname = usePathname();
+  const collapsed = useSyncExternalStore(subscribeFolded, () => readFolded(pathname ?? here()), () => false);
+
+  // Each arrival on Investment Fit opens the pane on a wide screen (a phone keeps the page).
+  useEffect(() => {
+    if (!FIT_PATH.test(pathname ?? "") || !window.matchMedia(WIDE).matches) return;
+    try {
+      window.localStorage.removeItem(`${STORE}-fit`);
+    } catch {
+      // Storage blocked: the fold reads open by default.
+    }
+    window.dispatchEvent(new Event(FOLD_EVENT));
+  }, [pathname]);
   const [phoneOpen, setPhoneOpen] = useState(false);
 
   useEffect(() => {
@@ -394,6 +416,18 @@ function FoldedAsk({ title, controls, onOpen }: { title: string; controls: strin
 export function OpenAiOnLoad() {
   useEffect(() => {
     if (window.matchMedia(WIDE).matches && readFolded()) writeFolded(false);
+  }, []);
+  return null;
+}
+
+/**
+ * Folds the AI pane each time the Scenario Lab opens (Ralph, 2026-12-16): the
+ * lab starts with Ask Spaarke closed even after a visitor opened it there on
+ * an earlier visit. Opening it during the visit still works.
+ */
+export function FoldAiOnLoad() {
+  useEffect(() => {
+    if (!readFolded()) writeFolded(true);
   }, []);
   return null;
 }

@@ -23,7 +23,7 @@ const NOT_SET = "Not set";
 const needed = (r: R) => (r.topDown.needed && r.topDown.needed.reachable ? r.topDown.needed : null);
 
 const target: MetricDef<R> = { metricId: "revenueTarget5", label: "Year 5 revenue target", unit: "usd", period: "year", read: (r) => (r.topDown.set ? r.topDown.target : null), format: millions, empty: NOT_SET };
-const planRevenue: MetricDef<R> = { metricId: "planRevenue5", label: "Year 5 recognized revenue of the launch plan", unit: "usd", period: "year", read: (r) => r.topDown.plan.revenue5, format: millions };
+const planRevenue: MetricDef<R> = { metricId: "planRevenue5", label: "Year 5 revenue of the launch plan", unit: "usd", period: "year", read: (r) => r.topDown.plan.revenue5, format: millions };
 const revenueGap: MetricDef<R> = { metricId: "revenueGap5", label: "Revenue gap to the target, Year 5", unit: "usd", period: "year", read: (r) => r.topDown.revenueGap, format: millions, empty: NOT_SET };
 const neededTotal: MetricDef<R> = { metricId: "targetFirms", label: "Firm-MSOs the target needs over five years", unit: "count", period: "point", read: (r) => needed(r)?.total ?? null, format: num, empty: NOT_SET };
 const firmGap: MetricDef<R> = { metricId: "targetFirmGap", label: "Firm-MSOs the target needs beyond the launch plan", unit: "count", period: "point", read: (r) => r.topDown.firmGap, format: num, empty: NOT_SET };
@@ -100,7 +100,7 @@ export const scaleTopDown: ExhibitDef<R> = {
     parameters: ["revenueTarget5", "launchDriver", "launches1", "launches2", "launches3", "launches4", "launches5", "launchDelay", "activationRamp", "qualified", "designRate", "signRate", "mixSmall", "mixMedium", "mixLarge"],
   },
   methodology:
-    "The bottom-up plan is the launch plan as entered, run through the network model to its Year 5 recognized revenue. The launches the target needs keep the plan's year-by-year shape: the plan is scaled by one factor and rounded to whole Firm-MSOs (largest remainder), and the smallest such plan whose Year 5 recognized revenue is at or above the target is the answer, searched up to ten times the plan or 1,000 Firm-MSOs. The firm mix applies to the needed launches as to the plan. Expected signings are the qualified opportunities times the design and signing rates, a fractional expectation for one year; a year in which the target needs more launches, after the launch delay, than the funnel is expected to sign is a shortfall. With no target entered, no comparison is shown.",
+    "The bottom-up plan is the launch plan as entered, run through the network model to its Year 5 revenue. The launches the target needs keep the plan's year-by-year shape: the plan is scaled by one factor and rounded to whole Firm-MSOs (largest remainder), and the smallest such plan whose Year 5 revenue is at or above the target is the answer, searched up to ten times the plan or 1,000 Firm-MSOs. The firm mix applies to the needed launches as to the plan. Expected signings are the qualified opportunities times the design and signing rates, a fractional expectation for one year; a year in which the target needs more launches, after the launch delay, than the funnel is expected to sign is a shortfall. With no target entered, no comparison is shown.",
   qualifications: [
     "Illustrative scenario, not a forecast.",
     "The revenue target is a planning input, not a projection; reaching it depends on signing and launching the Firm-MSOs it needs.",

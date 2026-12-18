@@ -7,37 +7,88 @@
  * plainly. Copy is the owner's, supplied 2026-12-14
  * (Spaarke_Executive_Summary_Why_This_Matters.md), used verbatim; rewording
  * is a code change that bumps the version.
+ *
+ * Version 2 (the investor story, 2026-12-16): the owner's paragraphs move
+ * with the story's cards. Unit economics sits on One Firm-MSO
+ * (mso.contract-year), the Services as Software paragraph on The portfolio
+ * (scale.seasoned-margin), operating leverage on The parent
+ * (finance.contribution-bridge). "What has to be true" (capital.tornado) is a
+ * draft for the owner's wording.
+ *
+ * Version 3 (the six pitch exhibits, 2026-12-16): the owner's paragraphs move
+ * again. The long-term relationship paragraph sits on recurring revenue
+ * (revenue.recurring), capability-based pricing on one Firm-MSO's payback
+ * (mso.member-payback), Services as Software on revenue against delivery cost
+ * (scale.revenue-delivery). The member paragraph is rewritten to the owner's
+ * direction (cost savings, no upfront technology investment, long-term
+ * capabilities for margin and growth) on the member value waterfall, and the
+ * economics of growth (member.scale-economics) is new: both are drafts for the
+ * owner's wording.
  */
 
-export const SUMMARY_NARRATIVE_VERSION = "1";
+export const SUMMARY_NARRATIVE_VERSION = "5";
 
-export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment";
+export type NarrativeKey = "commercial" | "financial" | "member" | "unitEconomics" | "leverage" | "capital" | "investment" | "growth";
 
 /** Each block's paragraph, with the canonical exhibit its card shows. */
 export const SUMMARY_NARRATIVE: Record<NarrativeKey, { exhibitId: string; text: string }> = {
   commercial: {
-    exhibitId: "summary.network",
-    text: "Each Firm-MSO represents a long-term commercial relationship encompassing the agreed operating capabilities of a law firm, rather than an individual software subscription. As the network expands, Spaarke deploys its technology, intellectual property and operating expertise across a larger revenue base. Growth can come from both new members and expanded contracted capabilities.",
+    exhibitId: "revenue.recurring",
+    // Owner wording, 2026-12-16; paragraphs are separated by a blank line.
+    text: [
+      "Spaarke establishes long-term, integrated operating relationships rather than selling individual software subscriptions or transactional services. Each Firm-MSO represents a significant recurring revenue commitment, with contemplated service agreements of 10\u201315 years or longer, supporting revenue durability and long-term economic value.",
+      "Growth is driven by both the addition of new members and the expansion of operating capabilities within existing members. Spaarke leverages its shared technology, intellectual property and operating expertise across an expanding network, creating the potential for increasing revenue without a proportional increase in central operating costs.",
+      "Contracted ARR (CARR) provides forward visibility into the revenue base, while ARR reflects operating relationships already generating recurring fees. The difference represents the opportunity to convert existing commercial commitments into operating revenue.",
+    ].join("\n\n"),
   },
   financial: {
-    exhibitId: "summary.trajectory",
-    text: "Traditional services businesses grow largely by adding people. Spaarke's Services as Software model is designed to decouple revenue growth from proportional growth in delivery expenditure. Reusable technology, governed AI and engineered workflows create the opportunity for expanding margins. The investment thesis depends on converting technology-led productivity into realized operating earnings.",
+    exhibitId: "scale.revenue-delivery",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Traditional services businesses scale primarily through the addition of human resources. Spaarke\u2019s Services as Software model is designed to change that relationship by increasingly delivering operating capabilities through reusable technology, AI, legal engineering and shared expertise.",
+      "Capability-based pricing enables Spaarke to capture the economic value of these delivery improvements rather than reducing revenue as human effort declines. Members benefit from enhanced capabilities, while Spaarke benefits from improving delivery economics.",
+      "This creates two sources of operating leverage: expanding profitability within each Firm-MSO and the ability to support a growing network without a proportional increase in central infrastructure and resources. Together, these underpin the potential for sustained enterprise margin expansion.",
+    ].join("\n\n"),
   },
   member: {
-    exhibitId: "member.value-capture",
-    text: "The imperative for law firms is not simply to reduce costs, but to become technology-led legal services businesses. Through Managed Operating Capacity, members acquire capabilities they would otherwise need to finance, build and maintain themselves. The Value Capture Premium monetizes these capabilities, while the Capability Dividend enables members to scale, compete and earn differently.",
+    exhibitId: "member.value-waterfall",
+    // Owner wording, 2026-12-16.
+    text: [
+      "The fundamental member value proposition is not simply to operate at a lower cost, but to operate with capabilities that would otherwise require significant investment, expertise and organizational change.",
+      "Through the Managed Legal Operations model, operating efficiencies create the opportunity to reduce existing expenditure while funding enhanced capabilities through the Value Capture Premium. The member gains access to enterprise technology, AI and legal engineering without having to build and maintain that infrastructure independently.",
+      "The greater strategic opportunity is the Capability Dividend: the ability to improve productivity, expand operating capacity, enhance client services and strengthen practice profitability. As these capabilities advance, the economic value realized by the member can extend well beyond the initial cost savings.",
+    ].join("\n\n"),
   },
   unitEconomics: {
-    exhibitId: "summary.unit-economics",
-    text: "Capability-based pricing allows Spaarke to capture the economic value of improving service delivery rather than simply monetizing human effort. As technology replaces or augments manual processes, Spaarke can retain realized delivery efficiencies while members benefit from enhanced capabilities and operating capacity. Managed Capability Assurance is designed to protect service quality, capacity and access to human support as delivery evolves.",
+    exhibitId: "mso.member-payback",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Unlike conventional customer acquisition, each new Firm-MSO establishes a long-term operating relationship with substantial contracted ARR. The initial member investment establishes the foundation for years of recurring economic contribution.",
+      "As technology, AI and legal engineering improve delivery economics, Spaarke can realize increasing margins while members benefit from enhanced capabilities and operating efficiency.",
+      "Short investment recovery periods allow Spaarke to redeploy capital into establishing additional Firm-MSOs, creating the potential for increasingly self-funded growth and reduced dependence on external capital.",
+    ].join("\n\n"),
   },
   leverage: {
-    exhibitId: "summary.operating-leverage",
+    exhibitId: "finance.contribution-bridge",
     text: "Spaarke is designed to achieve operating leverage at two levels. Within each Firm-MSO, technology reduces the effort required to deliver contracted capabilities. Across the enterprise, a lean MSO operator leverages common technology, legal engineering, process expertise and shared services across a growing network. Dedicated Firm-MSO management limits the need for proportional expansion of central infrastructure.",
   },
   capital: {
     exhibitId: "summary.capital",
-    text: "Our capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Initial capital builds the reusable technology foundation, operating infrastructure and member network. The objective is for recurring operating contribution to fund continued growth, with future capital serving as an accelerator of expansion rather than a requirement for survival.",
+    // Owner wording, 2026-12-16.
+    text: [
+      "Spaarke's capitalization strategy is designed to establish a financially sustainable enterprise rather than a business dependent on successive funding rounds. Long-term contracted revenue, rapid member investment recovery and expanding operating margins are the foundations of this approach.",
+      "The combination of repeatable member economics and shared enterprise capabilities creates the potential to reinvest operating cash flow into expanding the network, further strengthening the economics of the business.",
+      "Additional investment can then be evaluated against the incremental growth it enables, rather than simply extending the operating runway. The objective is to maximize capital productivity while maintaining appropriate financial resilience.",
+    ].join("\n\n"),
+  },
+  growth: {
+    exhibitId: "member.scale-economics",
+    // Owner wording, 2026-12-16.
+    text: [
+      "One of the fundamental challenges of growing a legal practice is that operating costs tend to increase alongside operating demand. This creates a structural constraint on profitability, investment capacity and growth.",
+      "Spaarke's Managed Legal Operations model is designed to change that relationship. Technology, AI, engineered workflows and shared expertise enable members to support greater operating demand without a proportional increase in operating expenditure.",
+      "For members, this creates the potential for expanding practice margins and greater competitive flexibility. For Spaarke, it strengthens the long-term value of the commercial relationship and creates opportunities to provide additional operating capabilities as member requirements evolve.",
+    ].join("\n\n"),
   },
   investment: {
     exhibitId: "summary.investment",

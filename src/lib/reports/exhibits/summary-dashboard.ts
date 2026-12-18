@@ -65,17 +65,18 @@ const ebitdaMargin5: MetricDef<R> = {
 
 function kpiConclusion(r: R): string {
   const y5 = r.network.annual[4];
-  if (y5.revenue <= 0) return "By Year 5 the network earns no recognized revenue, so no EBITDA margin is defined.";
+  if (y5.revenue <= 0) return "By Year 5 the network earns no revenue, so no EBITDA margin is defined.";
   const m = ebitdaMargin5.read(r);
   const earn =
     y5.ebitda < 0
       ? `operating EBITDA is a loss of ${millions(-y5.ebitda)} (a ${percent(m ?? 0)} margin), before capex and tax`
       : `operating EBITDA is ${millions(y5.ebitda)}, a ${percent(m ?? 0)} margin before capex and tax`;
   const note = y5.ebitda > 0 ? " Positive EBITDA alone does not make the plan self-funding: the capital assessment says whether it is." : "";
-  return `By Year 5, ${num(y5.live)} Firm-MSOs are operating and recognized revenue is ${millions(y5.revenue)}; ${earn}.${note}`;
+  return `By Year 5, ${num(y5.live)} Firm-MSOs are operating and revenue is ${millions(y5.revenue)}; ${earn}.${note}`;
 }
 
-export const summaryKpis: ExhibitDef<R> = {
+/** Version 1 (before the investor story of 2026-12-16). Kept so old releases re-render identically. */
+export const summaryKpisV1: ExhibitDef<R> = {
   exhibitId: "summary.kpis",
   version: 1,
   engine: "investor-v5",
@@ -99,11 +100,59 @@ export const summaryKpis: ExhibitDef<R> = {
     parameters: unique([...networkAnnualRevenue.dependsOn.parameters, ...financeFiveYearSummary.dependsOn.parameters]),
   },
   methodology:
-    "Operating Firm-MSOs are those live at the end of Year 5. Recognized revenue sums the fees each Firm-MSO earns by month. Operating EBITDA is before capex and tax. The EBITDA margin is derived here as Year 5 operating EBITDA divided by Year 5 recognized revenue, both engine outputs.",
+    "Operating Firm-MSOs are those live at the end of Year 5. Revenue sums the fees each Firm-MSO earns by month. Operating EBITDA is before capex and tax. The EBITDA margin is derived here as Year 5 operating EBITDA divided by Year 5 revenue, both engine outputs.",
   qualifications: [ILLUSTRATIVE, "Each figure keeps the qualifications of the report it comes from.", "The EBITDA margin is derived from two engine outputs; it is not defined when revenue is zero."],
   variants: VARIANTS,
   audiences: AUDIENCES,
   status: "approved",
+};
+
+const fundingOf = (r: R) => r.network.funding;
+const capitalNeeded: MetricDef<R> = {
+  metricId: "capitalNeeded",
+  label: "Required operating capital: peak operating need through month 60, before reserves",
+  unit: "usd",
+  period: "point",
+  read: (r) => fundingOf(r).fundingToSustainability ?? null,
+  format: millions,
+};
+const fundingSelected: MetricDef<R> = { metricId: "fundingSelected", label: "Selected funding", unit: "usd", period: "point", read: (r) => fundingOf(r).capitalSelected ?? null, format: millions };
+const cashPositive: MetricDef<R> = {
+  metricId: "cashPositive",
+  label: "Operating cash flow positive, and stays positive, from",
+  unit: "count",
+  period: "month",
+  read: (r) => fundingOf(r).firstSustainedPositiveMonth,
+  format: (n) => `Month ${num(n)}`,
+  empty: "Not within 60 months",
+};
+
+/**
+ * Version 2 (the investor story, 2026-12-16): the headline adds the capital
+ * the plan needs against the selected funding and the month operating cash
+ * flow turns positive and stays positive, beside Year 5 revenue and EBITDA.
+ */
+export const summaryKpis: ExhibitDef<R> = {
+  ...summaryKpisV1,
+  version: 2,
+  question: "How large and how profitable is the network by Year 5, and is the selected funding enough to get there?",
+  metrics: [...summaryKpisV1.metrics, capitalNeeded, fundingSelected, cashPositive],
+  table: {
+    ...summaryKpisV1.table,
+    rows: (r) => [
+      ...summaryKpisV1.table.rows(r),
+      { label: capitalNeeded.label, cells: [capitalNeeded.read(r)], unit: "usd" },
+      { label: fundingSelected.label, cells: [fundingSelected.read(r)], unit: "usd" },
+      { label: cashPositive.label, cells: [cashPositive.read(r) === null ? "Not within 60 months" : cashPositive.format(cashPositive.read(r)!)], unit: "text" },
+    ],
+  },
+  dependsOn: {
+    outputs: unique([...summaryKpisV1.dependsOn.outputs, "network.funding.fundingToSustainability", "network.funding.capitalSelected", "network.funding.firstSustainedPositiveMonth"]),
+    parameters: unique([...summaryKpisV1.dependsOn.parameters, ...capitalFundingSummary.dependsOn.parameters]),
+  },
+  methodology:
+    summaryKpisV1.methodology +
+    " Capital needed is the external funding that keeps cash at or above zero through month 60, before any reserve; the month cash flow turns positive is the first month from which operating cash flow stays at or above zero through month 60, judged over each billing period.",
 };
 
 // ------------------------------------------------- B. Five-year trajectory
@@ -119,7 +168,7 @@ function trajectoryConclusion(r: R): string {
       : firstPositive === 0
         ? "Operating EBITDA is positive from Year 1."
         : `Operating EBITDA is negative through Year ${firstPositive} and turns positive in Year ${firstPositive + 1}.`;
-  return `Recognized revenue moves from ${millions(a[0].revenue)} in Year 1 to ${millions(a[4].revenue)} in Year 5, and gross profit from ${millions(a[0].gross)} to ${millions(a[4].gross)}. ${turn}`;
+  return `Revenue moves from ${millions(a[0].revenue)} in Year 1 to ${millions(a[4].revenue)} in Year 5, and gross profit from ${millions(a[0].gross)} to ${millions(a[4].gross)}. ${turn}`;
 }
 
 export const summaryTrajectory: ExhibitDef<R> = {
@@ -132,7 +181,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
   metrics: [own(financeFiveYearSummary, "ebitda1"), ebitda5, own(financeFiveYearSummary, "margin5"), ebitdaMargin5],
   periods: YEARS,
   series: [
-    { seriesId: "revenue", label: "Recognized revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
+    { seriesId: "revenue", label: "Revenue", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.revenue) },
     { seriesId: "gross", label: "Gross profit", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.gross) },
     { seriesId: "ebitda", label: "Operating EBITDA", unit: "usd", kind: "bar", values: (r) => r.network.annual.map((y) => y.ebitda) },
     { seriesId: "grossMargin", label: "Gross margin", unit: "percent", kind: "line", values: (r) => r.network.annual.map((y) => y.margin) },
@@ -141,7 +190,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Gross profit", cells: r.network.annual.map((y) => y.gross), unit: "usd" },
       { label: "Central cost", cells: r.network.annual.map((y) => y.central), unit: "usd" },
       { label: "Launch expense", cells: r.network.annual.map((y) => y.launchExpense), unit: "usd" },
@@ -155,7 +204,7 @@ export const summaryTrajectory: ExhibitDef<R> = {
     parameters: financeFiveYearSummary.dependsOn.parameters,
   },
   methodology:
-    "Annual sums of the network's monthly schedule. Gross profit is recognized revenue less Firm-MSO delivery cost; operating EBITDA deducts central cost and launch expense, before capex and tax. Money and percentages are drawn on separate charts. The EBITDA margin is derived as operating EBITDA over recognized revenue for the year.",
+    "Annual sums of the network's monthly schedule. Gross profit is revenue less Firm-MSO delivery cost; operating EBITDA deducts central cost and launch expense, before capex and tax. Money and percentages are drawn on separate charts. The EBITDA margin is derived as operating EBITDA over revenue for the year.",
   qualifications: [ILLUSTRATIVE, "Operating EBITDA, before capex and tax; not audited statements.", "Margins are not defined in a year without revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -318,7 +367,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
     const a = r.network.annual;
     const share1 = derivedShare(a[0].central, a[0].revenue);
     const share5 = derivedShare(a[4].central, a[4].revenue);
-    if (share5 === null) return "The network earns no recognized revenue in Year 5, so central expenditure has no revenue to spread over.";
+    if (share5 === null) return "The network earns no revenue in Year 5, so central expenditure has no revenue to spread over.";
     const from = share1 === null ? "" : ` from ${percent(share1)} in Year 1`;
     const direction = share1 !== null && share5 > share1 ? "rises" : "falls";
     return `Central expenditure ${direction}${from} to ${percent(share5)} of revenue in Year 5, while the Firm-MSO delivery margin is ${percent(a[4].margin ?? 0)} in Year 5.`;
@@ -343,7 +392,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
   table: {
     columns: YEARS,
     rows: (r) => [
-      { label: "Recognized revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
+      { label: "Revenue", cells: r.network.annual.map((y) => y.revenue), unit: "usd" },
       { label: "Firm-MSO delivery cost", cells: r.network.annual.map((y) => y.delivery), unit: "usd" },
       { label: "Central expenditure", cells: r.network.annual.map((y) => y.central), unit: "usd" },
       { label: "Firm-MSO delivery margin", cells: r.network.annual.map((y) => y.margin), unit: "percent" },
@@ -355,7 +404,7 @@ export const summaryOperatingLeverage: ExhibitDef<R> = {
     parameters: unique([...financeFiveYearSummary.dependsOn.parameters, "scaleBudget"]),
   },
   methodology:
-    "From the annual network schedules: the Firm-MSO delivery margin is recognized revenue less delivery cost, over revenue (an engine output). Central expenditure as a share of revenue is derived here as the year's central cost over the year's recognized revenue.",
+    "From the annual network schedules: the Firm-MSO delivery margin is revenue less delivery cost, over revenue (an engine output). Central expenditure as a share of revenue is derived here as the year's central cost over the year's revenue.",
   qualifications: [ILLUSTRATIVE, "The central share is derived from two engine outputs; it is not defined in a year without revenue."],
   variants: VARIANTS,
   audiences: AUDIENCES,
@@ -440,6 +489,20 @@ export const summaryCapital: ExhibitDef<R> = {
 /** The dashboard's exhibits, in display order (blocks A to E; F is R6, resolved by staff hosts only). */
 export const SUMMARY_DASHBOARD_EXHIBITS = [summaryKpis, summaryTrajectory, summaryNetwork, summaryUnitEconomics, summaryOperatingLeverage, summaryCapital] as const;
 
+/**
+ * The investor story's order (2026-12-16): why firms join, one Firm-MSO by contract year, the portfolio, the parent, cash and
+ * capital, and what has to be true. Each card names the canonical exhibit it draws.
+ */
+export const SUMMARY_STORY = [
+  { key: "recurring", exhibitId: "revenue.recurring", eyebrow: "01 / Revenue and growth" },
+  { key: "payback", exhibitId: "mso.member-payback", eyebrow: "02 / Unit economics" },
+  { key: "leverage", exhibitId: "scale.revenue-delivery", eyebrow: "03 / Operating leverage" },
+  { key: "capital", exhibitId: "summary.capital", eyebrow: "04 / Capital efficiency" },
+  { key: "member", exhibitId: "member.value-waterfall", eyebrow: "05 / Member value" },
+  { key: "growth", exhibitId: "member.scale-economics", eyebrow: "06 / Member scale economics" },
+  { key: "risks", exhibitId: "capital.tornado", eyebrow: "Sensitivities" },
+] as const;
+
 /** A drill-down link: what it opens and how it reads. */
 export type SummaryLink = { label: string; target: ReportTarget };
 
@@ -452,7 +515,7 @@ const link = (label: string, report: string, exhibit: string): SummaryLink => ({
  */
 export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
   "summary.kpis": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
-  "summary.assessment": [link("Capital Requirements", "capital-requirements", "capital.funding-summary")],
+  "summary.assessment": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary")],
   "summary.trajectory": [link("Financial Performance", "financial-performance", "finance.five-year-summary")],
   "summary.network": [link("Enterprise Scale", "enterprise-scale", "network.annual-revenue")],
   "member.value-capture": [link("Member Value", "member-value", "member.value-capture")],
@@ -461,8 +524,17 @@ export const SUMMARY_SOURCES: Record<string, SummaryLink[]> = {
     link("Enterprise Scale", "enterprise-scale", "scale.operating-leverage"),
     link("Firm-MSO Profitability", "mso-profitability", "mso.maturity"),
   ],
-  "summary.capital": [link("Capital Requirements", "capital-requirements", "capital.monthly-cash")],
+  "summary.capital": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.monthly-cash")],
   "summary.investment": [link("Enterprise & Investment Value", "investment-value", "investment.valuation-matrix")],
+  "mso.contract-year": [link("Firm-MSO Profitability", "mso-profitability", "mso.contract-year")],
+  "scale.seasoned-margin": [link("Enterprise Scale", "enterprise-scale", "scale.seasoned-margin")],
+  "finance.contribution-bridge": [link("Financial Performance", "financial-performance", "finance.contribution-bridge")],
+  "capital.tornado": [link("Capital Efficiency & Productivity", "capital-requirements", "capital.tornado")],
+  "revenue.recurring": [link("Enterprise Scale", "enterprise-scale", "revenue.recurring")],
+  "mso.member-payback": [link("Firm-MSO Profitability", "mso-profitability", "mso.member-payback")],
+  "scale.revenue-delivery": [link("Financial Performance", "financial-performance", "scale.revenue-delivery")],
+  "member.value-waterfall": [link("Member Value", "member-value", "member.value-waterfall")],
+  "member.scale-economics": [link("Member Value", "member-value", "member.scale-economics")],
 };
 
 /** The Firm-MSO detail behind block 04's progressive disclosure: the margin path and the productivity ledger. */
@@ -477,6 +549,9 @@ export const KPI_SOURCES: Record<string, SummaryLink> = {
   revenue5: link("Enterprise Scale", "enterprise-scale", "network.annual-revenue"),
   ebitda5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
   ebitdaMargin5: link("Financial Performance", "financial-performance", "finance.five-year-summary"),
+  capitalNeeded: link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary"),
+  fundingSelected: link("Capital Efficiency & Productivity", "capital-requirements", "capital.funding-summary"),
+  cashPositive: link("Capital Efficiency & Productivity", "capital-requirements", "capital.monthly-cash"),
 };
 
 /** The Data view of a link's report (level 3 of the drill-down). */

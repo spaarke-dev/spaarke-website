@@ -3,7 +3,7 @@ import { getIpHash } from "@/lib/ip-hash";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { verifyCaptcha } from "@/lib/meet/service";
 import { trackEvent } from "@/lib/logger";
-import { accessForCode, claimCookie, isAccessConfigured, isSharedAccess, logVisit, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
+import { accessForCode, claimCookie, isAccessConfigured, isSharedAccess, sealClaim, sealSession, sessionCookie } from "@/lib/market/investor-access";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       trackEvent("investor.access_failed");
       return NextResponse.json({ ok: false, error: "NO_MATCH" }, { status: 401 });
     }
-    await logVisit(access);
+    // The page logs the visit from the browser (investor-tracking.ts).
     trackEvent("investor.access_ok");
     const res = NextResponse.json({ ok: true });
     res.cookies.set(shared ? claimCookie(token) : sessionCookie(token));

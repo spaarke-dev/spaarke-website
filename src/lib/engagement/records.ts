@@ -7,6 +7,14 @@ import { getContact } from "@/lib/market/contacts";
 import { audit } from "@/lib/market/audit";
 import type { Campaign, Member } from "@/lib/market/campaigns";
 import type { Contact } from "@/lib/market/types";
+import {
+  applyFeaturePatch,
+  featureText,
+  parseFeatureText,
+  type FeatureSetting,
+  type FeatureSettings,
+  type WorkspaceFeature,
+} from "@/lib/engagement/features";
 
 /**
  * Engagements (Engagement Method FR-01, FR-02; contract C1).
@@ -59,6 +67,8 @@ export type Engagement = {
   disposition?: { state: Disposition; rationale: string; nextAction?: string; by: string; at: string };
   diligence?: { openedAt: string; openedBy: string; reason: string; closedAt?: string; closedBy?: string };
   mloAccess?: ("law" | "corporate")[];
+  /** Overrides of the campaign's workspace features (features.ts); a feature left out follows the campaign. */
+  features?: FeatureSettings;
   createdAt: string;
   updatedAt: string;
 };
@@ -85,6 +95,8 @@ type EngagementEntity = {
   diligence?: string;
   /** Comma-separated. */
   mloAccess?: string;
+  /** "lab:hide,fit:show" (features.ts). */
+  features?: string;
   createdAt: string;
   updatedAt: string;
 };
@@ -128,6 +140,7 @@ function fromEntity(e: EngagementEntity): Engagement {
     disposition: disposition && DISPOSITIONS.includes(disposition.state) ? disposition : undefined,
     diligence: parseJson<Engagement["diligence"]>(e.diligence),
     mloAccess: mlo.length ? mlo : undefined,
+    features: parseFeatureText(e.features),
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   };
@@ -147,6 +160,7 @@ function toEntity(e: Engagement): EngagementEntity {
     disposition: e.disposition ? JSON.stringify(e.disposition) : undefined,
     diligence: e.diligence ? JSON.stringify(e.diligence) : undefined,
     mloAccess: e.mloAccess?.length ? e.mloAccess.join(",") : undefined,
+    features: featureText(e.features),
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
   });
@@ -283,6 +297,33 @@ export async function engagementFor(campaign: Campaign, contact: Contact, now = 
     now,
   );
   return engagement;
+}
+
+/**
+ * After a member is taken out of a program: drop their engagement when nobody
+ * is left in it and staff never acted on it (no disposition, no diligence).
+ * Its grouping index rows go too, so a later add starts a fresh engagement.
+ * Returns whether it was dropped.
+ */
+export async function dropEngagementIfEmpty(programSlug: string, id: string, now = new Date()): Promise<boolean> {
+  const e = await getEngagement(programSlug, id);
+  if (!e || e.disposition || e.diligence) return false;
+  const { listMembers } = await import("@/lib/market/campaigns");
+  if ((await listMembers(programSlug)).some((m) => m.engagementId === id)) return false;
+  const table = (await getTable("engagements"))!;
+  const indexPartition = `${INDEX_PREFIX}${programSlug}`;
+  for await (const row of table.listEntities<IndexEntity>({
+    queryOptions: { filter: `PartitionKey eq '${indexPartition.replace(/'/g, "''")}'` },
+  })) {
+    if (row.id === id) await table.deleteEntity(indexPartition, row.rowKey).catch((err) => {
+      if (statusOf(err) !== 404) throw err;
+    });
+  }
+  await table.deleteEntity(programSlug, id).catch((err) => {
+    if (statusOf(err) !== 404) throw err;
+  });
+  await audit({ who: "system", action: "engagement.drop_empty", entity: "engagement", entityId: `${programSlug}/${id}` }, now);
+  return true;
 }
 
 /** "Ada Lovelace" -> "AL", "Ada" -> "A"; with no name, the first letter of the email, upper case. */
@@ -524,6 +565,33 @@ export async function recordDisposition(programSlug: string, id: string, input: 
   await logToParticipants(
     after,
     { type: "disposition.recorded", key: `disposition:${at}`, summary: clip(input.nextAction ? `${label}. Next: ${input.nextAction}` : label) },
+    now,
+  );
+  return after;
+}
+
+/**
+ * Show or hide workspace features for one engagement, over its campaign's
+ * settings (Ralph, 2026-12-15). Null clears an override, so the feature
+ * follows the campaign again. Audited; nothing is logged on the timeline.
+ */
+export async function setEngagementFeatures(
+  programSlug: string,
+  id: string,
+  patch: Partial<Record<WorkspaceFeature, FeatureSetting | null>>,
+  who: string,
+  now = new Date(),
+): Promise<Engagement> {
+  const { before, after } = await changeEngagement(programSlug, id, (e) => ({ ...e, features: applyFeaturePatch(e.features, patch) }), now);
+  await audit(
+    {
+      who,
+      action: "engagement.features",
+      entity: "engagement",
+      entityId: `${programSlug}/${id}`,
+      before: { features: featureText(before.features) ?? "campaign" },
+      after: { features: featureText(after.features) ?? "campaign" },
+    },
     now,
   );
   return after;

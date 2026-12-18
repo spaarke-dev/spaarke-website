@@ -41,7 +41,7 @@ const net = (a: InvestorInputs, e: Engine) => (e.n ??= network(a));
 
 export const FIGURES = {
   firms5: { label: "Year 5 operating Firm-MSOs", read: (a, e) => net(a, e).annual[4].live, format: num },
-  revenue5: { label: "Year 5 recognized revenue", read: (a, e) => net(a, e).annual[4].revenue, format: millions },
+  revenue5: { label: "Year 5 revenue", read: (a, e) => net(a, e).annual[4].revenue, format: millions },
   operating5: { label: "Year 5 operating contribution", read: (a, e) => net(a, e).annual[4].operating, format: millions },
   operating1: { label: "Year 1 operating contribution", read: (a, e) => net(a, e).annual[0].operating, format: millions },
   margin5: { label: "Year 5 gross margin", read: (a, e) => net(a, e).annual[4].margin, format: (n) => pct(n) },

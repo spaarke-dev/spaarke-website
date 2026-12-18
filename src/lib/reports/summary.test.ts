@@ -72,7 +72,7 @@ test("the conclusion states unfavorable results plainly", () => {
   const loss = { ...base, network: { ...base.network, annual: base.network.annual.map((y) => ({ ...y, ebitda: -1200 })) } };
   assert.match(summaryHeadlines.conclusion(loss), /loss of/);
   const noRevenue = { ...base, network: { ...base.network, annual: base.network.annual.map((y) => ({ ...y, revenue: 0 })) } };
-  assert.match(summaryHeadlines.conclusion(noRevenue), /no recognized revenue/);
+  assert.match(summaryHeadlines.conclusion(noRevenue), /no revenue/);
   const unit = { ...base, maturity: base.maturity.map((y) => ({ ...y, gross: -10 })) };
   assert.match(summaryHeadlines.conclusion(unit), /does not cover its delivery cost/);
   // A real scenario with no funding: cash goes below zero.

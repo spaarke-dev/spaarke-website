@@ -11,6 +11,7 @@ import { authorize, introductory, isDiligenceOpen, ownDiligence } from "@/lib/en
 import { describeViewContext, labViewList, parseViewContext } from "@/lib/engagement/view-context";
 import { deckSlides } from "@/lib/market/investor-files";
 import { servedInvestorLab } from "@/lib/scenario/served";
+import { participantFeatures } from "@/lib/engagement/features";
 import { axisListsFor } from "@/lib/scenario/axis-options";
 import { investorFail, investorJson, investorRequest } from "@/lib/market/investor-api";
 import { CHAT_PER_DAY, chatsToday, investorChatEnabled, saveChat, type ChatPart } from "@/lib/market/investor-chat-log";
@@ -79,7 +80,8 @@ export async function POST(request: Request) {
   const [m, slides, labSet] = await Promise.all([
     approvedMaterial(access.campaign.slug),
     deckSlides(access.campaign.slug).catch(() => null),
-    servedInvestorLab(access.campaign).catch(() => null),
+    // A lab an admin hid (features.ts) is no lab to the assistant either.
+    participantFeatures(ctx.actor).lab ? servedInvestorLab(access.campaign).catch(() => null) : Promise.resolve(null),
   ]);
   const material: InvestorMaterialTexts = {
     overview: m.overview.text,

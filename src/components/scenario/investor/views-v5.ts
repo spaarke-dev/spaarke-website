@@ -50,10 +50,12 @@ const catalogFields = [
 ];
 const costFields = [
   // Release 05.08: delivery efficiency (read when the set's leverMode is 1)
-  f("transformationReduction", "Delivery efficiency target", 0, 80, 1, "%"),
+  f("transformationReduction", "Process efficiency gain", 0, 80, 1, "%"),
   f("transformationMonths", "Transformation period", 0, 48, 1, "months"),
   f("ongoingEfficiency", "Ongoing efficiency after the transformation, a year", 0, 20, 0.5, "%"),
+  f("transformationLead", "Transformation months before go-live", 0, 12, 1, "months"),
   f("capabilityCostShare", "Cost of new capabilities, share of their fee", 0, 100, 1, "%"),
+  f("capabilityCost", "Annual cost of new capabilities", 0, 10000, 10, "$K"),
   f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
   f("costTechnology", "Technology and AI cost per year", 0, 5000, 10, "$K"),
   f("costOther", "Other delivery cost per year", 0, 5000, 10, "$K"),
@@ -78,6 +80,9 @@ const memberFields = [
   f("realizedMarginGain", "Realized margin gain a year (0 not entered)", 0, 10000, 25, "$K"),
   f("variableShareBaseline", "Variable share of today's spend", 0, 100, 1, "%"),
   f("variableShareMlo", "Variable share of the MLO fee", 0, 100, 1, "%"),
+  f("memberCapacityStep", "Member capacity step: demand growth per tier (0 not entered)", 0, 100, 5, "%"),
+  f("memberCapacityStepCost", "Cost of each member capacity tier, share of comparable spend", 0, 100, 1, "%"),
+  f("demandGrowth", "Growth in operating demand", 0, 200, 5, "%"),
 ];
 const budgetFields = [
   f("direct1", "Year 1 direct budget", 500, 5000, 25, "$K"),
@@ -86,6 +91,7 @@ const budgetFields = [
   f("centralGrowth", "Annual central budget growth after Year 2", 0, 60, 1, "%"),
 ];
 const launchFields = [
+  f("acquisitionPace", "Acquisition pace (+ earlier, − later)", -50, 50, 5, "%"),
   f("launches1", "New Firm-MSOs in Year 1", 0, LAUNCH_MAX[0]),
   f("launches2", "New Firm-MSOs in Year 2", 0, LAUNCH_MAX[1]),
   f("launches3", "New Firm-MSOs in Year 3", 0, LAUNCH_MAX[2]),
@@ -111,15 +117,55 @@ const fundingFields = [
   f("launchShareLarge", "Launch cost, large firms (share of spend today)", 0, 25, 0.5, "%"),
   f("otherWorkingCapital", "Other working capital per MSO (excluding receivables)", 0, 500, 25, "$K"),
 ];
+// Engine 05.19: capital expenditure, depreciation, income tax, payables, bad debt and the onboarding limit.
+const financeFields = [
+  f("capex1", "Capital expenditure, Year 1", 0, 5000, 25, "$K"),
+  f("capex2", "Capital expenditure, Year 2", 0, 5000, 25, "$K"),
+  f("capex3", "Capital expenditure, Year 3", 0, 5000, 25, "$K"),
+  f("capex4", "Capital expenditure, Year 4", 0, 5000, 25, "$K"),
+  f("capex5", "Capital expenditure, Year 5", 0, 5000, 25, "$K"),
+  f("depreciationLife", "Depreciation life (0 not entered)", 0, 30, 1, "years"),
+  f("taxRate", "Income tax rate, after losses carried forward", 0, 50, 0.5, "%"),
+  f("payablesDays", "Days payable outstanding on operating costs", 0, 120, 5, "days"),
+  f("badDebtRate", "Bad debt, share of billed revenue", 0, 20, 0.5, "%"),
+  f("onboardingLimit", "Most members onboarded in a year (0 no limit)", 0, 100),
+  // Engine 05.21: commercial capacity.
+  f("sellers1", "Sales headcount, Year 1 (0 not entered)", 0, 50),
+  f("sellers2", "Sales headcount, Year 2 (0 not entered)", 0, 50),
+  f("sellers3", "Sales headcount, Year 3 (0 not entered)", 0, 50),
+  f("sellers4", "Sales headcount, Year 4 (0 not entered)", 0, 50),
+  f("sellers5", "Sales headcount, Year 5 (0 not entered)", 0, 50),
+  f("opportunitiesPerSeller", "Qualified opportunities one seller works a year (0 not entered)", 0, 200),
+  f("securedPipeline", "Secured pipeline: qualified opportunities in hand (0 none)", 0, 500),
+];
 const capacityFields = [
   f("baseCapacity", "Firm-MSOs the base central budget supports", 1, 30),
   f("capacityIncrement", "Firm-MSOs added per capacity step", 1, 30),
   f("capacityCost", "Annual cost per capacity step", 0, 5000, 50, "$K"),
+  f("capacityStepDecline", "Scale economies: each capacity step costs less by", 0, 50, 1, "%"),
+  f("centralRevenueShare", "Central cost as a share of revenue", 0, 30, 0.5, "%"),
+  f("centralShareDecline", "Fall in the central share per doubling of revenue", 0, 49, 1, "%"),
 ];
 const rampFields = [
   f("activationRamp", "Months for services to reach full scope", 1, 18, 1, "months"),
   f("launchDelay", "Delay to every launch", 0, 24, 1, "months"),
   f("exitAfterMonths", "Months before a Firm-MSO exits (0 no exits)", 0, 60, 1, "months"),
+  // Engine 05.11: contract term, renewal and early termination
+  f("contractTerm", "Contract term from go-live (0 no fixed term)", 0, 120, 1, "months"),
+  f("renewalRate", "Renewal rate at term end", 0, 100, 5, "%"),
+  f("terminationNotice", "Termination notice", 0, 24, 1, "months"),
+  f("terminationFee", "Early termination fee, months of fee", 0, 24, 1, "months"),
+  // Engine 05.12: staffing, for the operating leverage metrics
+  f("deliveryFteCost", "Loaded cost per delivery FTE (0 not entered)", 0, 500, 5, "$K"),
+  f("onboardingTeam", "Onboarding team per firm, FTEs", 0, 20, 0.5),
+  f("centralFteCost", "Loaded cost per central FTE (0 not entered)", 0, 500, 5, "$K"),
+  // Engine 05.15: the sales cycle and onboarding capacity, report only
+  f("salesCycle", "Sales cycle, qualified opportunity to signing (0 not entered)", 0, 24, 1, "months"),
+  f("onboardingCapacity1", "Onboarding FTEs available, Year 1 (0 no limit)", 0, 100),
+  f("onboardingCapacity2", "Onboarding FTEs available, Year 2 (0 no limit)", 0, 100),
+  f("onboardingCapacity3", "Onboarding FTEs available, Year 3 (0 no limit)", 0, 100),
+  f("onboardingCapacity4", "Onboarding FTEs available, Year 4 (0 no limit)", 0, 100),
+  f("onboardingCapacity5", "Onboarding FTEs available, Year 5 (0 no limit)", 0, 100),
   f("deliveryFloor", "Delivery cost incurred during the ramp, at minimum", 0, 100, 5, "%"),
   // Stepped central capacity is no longer offered (Ralph, 2026-12-14): the central team grows by its budget growth.
 ];
@@ -160,8 +206,22 @@ const tierFields = [
   f("signQ2", "Share of signings in quarter 2", 0, 100, 5, "%"),
   f("signQ3", "Share of signings in quarter 3", 0, 100, 5, "%"),
   f("signQ4", "Share of signings in quarter 4", 0, 100, 5, "%"),
+  // Release 05.09: signings from Year 1 and growth rates by size and year
+  f("signingsMode", "Signings set from Year 1 and growth rates (1) or entered by year (0)", 0, 1),
+  f("growthSmall2", "Small firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthSmall3", "Small firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthSmall4", "Small firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthSmall5", "Small firm signings growth in Year 5", -50, 200, 5, "%"),
+  f("growthMedium2", "Medium firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthMedium3", "Medium firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthMedium4", "Medium firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthMedium5", "Medium firm signings growth in Year 5", -50, 200, 5, "%"),
+  f("growthLarge2", "Large firm signings growth in Year 2", -50, 200, 5, "%"),
+  f("growthLarge3", "Large firm signings growth in Year 3", -50, 200, 5, "%"),
+  f("growthLarge4", "Large firm signings growth in Year 4", -50, 200, 5, "%"),
+  f("growthLarge5", "Large firm signings growth in Year 5", -50, 200, 5, "%"),
 ];
-const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...rampFields, ...mixFields];
+const networkFields = [...launchFields, ...driverFields, ...tierFields, ...feeFields, ...costFields, ...budgetFields, ...billingFields, ...fundingFields, ...financeFields, ...rampFields, ...mixFields];
 
 export type InvestorViewV5 = { id: InvestorViewId; title: string; description: string; fields: FieldV5[]; group: LabGroup };
 
@@ -276,7 +336,7 @@ export { LAB_GROUPS };
  * stays a field, for the staff Business Planning Lab and older records.
  */
 const offViewFields = [
-  f("capacityMode", "Stepped central capacity after Year 2 (1 on, 0 off)", 0, 1),
+  f("capacityMode", "Central capacity (0 budget, 1 steps after Year 2, 2 steps from Year 1 with scale economies, 3 share of revenue)", 0, 3),
   // Release 05.08: the set's pricing and cost model
   f("leverMode", "Three levers (1) or price position and planned cost (0)", 0, 1),
   // Release 05.07: the firm's cost structure, set-owned; attorneys above 0 derives revenue, partner profit and the comparable baseline

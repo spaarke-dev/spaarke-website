@@ -590,6 +590,128 @@ def _():
             body, 1200, 600)
 
 
+# ================================================================== Beyond cost savings (companion)
+S6 = "beyond-cost-savings"
+
+
+@exhibit(S6, 2)
+def _():
+    base, saving, new_cap = 1000, 200, 100
+    existing = base - saving
+    total = existing + new_cap
+    ax = Axes(200, 110, 1100, 470, 0, 1100, 0, 1100)
+    body = ax.ygrid(range(0, 1001, 250), lambda t: f"${t:,}K", "Annual fee")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    step = (ax.x1 - ax.x0) / 4
+    bw = 150
+    bars = [(["Today's fee for", "the portfolio"], 0, base, SLATE, f"${base:,}K"),
+            (["Lower price for", "the same work"], existing, base, NAVY, f"-${saving}K"),
+            (["New capabilities,", "priced separately"], existing, existing + new_cap, BLUE, f"+${new_cap}K"),
+            (["New total fee"], 0, total, SLATE, f"${total:,}K")]
+    for i, (lab, lo, hi, col, val) in enumerate(bars):
+        cx = ax.x0 + step * (i + 0.5)
+        body += rect(cx - bw / 2, ax.Y(hi), bw, ax.Y(lo) - ax.Y(hi), col, 4)
+        body += text(cx, ax.Y(hi) - 12, val, 19, NAVY, "middle", 600)
+        body += lines(cx, ax.y1 + 30, lab, 17, NAVY, "middle", 400, 22)
+        if i < 3:
+            yv = ax.Y(hi if i != 1 else lo)
+            body += line(cx + bw / 2, yv, cx + step - bw / 2, yv, GRID, 2)
+    body += note(f"Hypothetical. Existing scope priced {saving / base:.0%} lower; new capabilities priced at "
+                 f"{new_cap / base:.0%} of today's fee. The client pays {1 - total / base:.0%} less in total and "
+                 "receives more.", h=600)
+    return ("A lower price for today's work and a separate price for new capabilities can reduce the total fee",
+            f"A bridge of four bars. Today's fee for the portfolio is ${base:,},000. A lower price for the same work "
+            f"removes ${saving},000, leaving ${existing},000. New capabilities, priced separately, add ${new_cap},000. "
+            f"The new total fee is ${total},000, {1 - total / base:.0%} below today's.",
+            body, 1200, 600)
+
+
+@exhibit(S6, 4)
+def _():
+    sources = [("New business growth", ["New clients, matters", "and services"]),
+               ("Premium on services", ["Higher value for faster,", "more reliable work"]),
+               ("Work protected", ["Work that would otherwise", "go to competitors"])]
+    lx, lw, bh, gap, top = 60, 330, 108, 22, 70
+    body = text(lx, top - 22, "Sources of value", 17, MUTED, "start", 600)
+    mx, mw, my, mh = 480, 300, 140, 200
+    for i, (t, rows) in enumerate(sources):
+        y = top + i * (bh + gap)
+        body += rect(lx, y, lw, bh, PALE, 12, EDGE)
+        body += text(lx + 24, y + 38, t, 21, NAVY, "start", 600)
+        body += lines(lx + 24, y + 68, rows, 17, NAVY, "start", 400, 24)
+        body += line(lx + lw + 8, y + bh / 2, mx - 10, my + mh / 2 + (i - 1) * 50, BLUE, 2.5, True)
+    body += rect(mx, my, mw, mh, PALE, 12, EDGE)
+    body += lines(mx + mw / 2, my + 62, ["Value of the", "business opportunity"], 22, NAVY, "middle", 600, 30)
+    body += lines(mx + mw / 2, my + 140, ["What the organization", "gains, or avoids losing"], 17, NAVY, "middle", 400, 24)
+    rx, rw = 870, 270
+    body += line(mx + mw + 8, my + mh / 2, rx - 10, my + mh / 2, BLUE, 2.5, True)
+    body += rect(rx, my, rw, mh, BLUE, 12)
+    body += lines(rx + rw / 2, my + 62, ["Investment", "budget"], 22, "#FFFFFF", "middle", 600, 30)
+    body += lines(rx + rw / 2, my + 140, ["Sized to the", "opportunity"], 17, "#FFFFFF", "middle", 400, 24)
+    body += note("Top-down view. The bottom-up view (Exhibit 2) starts instead from savings on existing work; "
+                 "a strategic budget uses both.", h=500)
+    return ("Top down, the investment is sized to the value of the business opportunity",
+            "Three source boxes on the left feed one box in the middle. New business growth: new clients, matters "
+            "and services. Premium on services: higher value for faster, more reliable work. Work protected: work "
+            "that would otherwise go to competitors. Together they make up the value of the business opportunity, "
+            "which leads to a highlighted box: the investment budget, sized to the opportunity.",
+            body, 1200, 500)
+
+
+@exhibit(S6, 5)
+def _():
+    base, fee, conv_var, mlo_var = 1.0, 0.9, 0.7, 0.2
+    conv = lambda g: base * (1 + conv_var * g)
+    mlo = lambda g: fee * (1 + mlo_var * g)
+    ax = Axes(200, 110, 1000, 470, 0, 1.0, 0.6, 1.8)
+    body = ax.ygrid([0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8], lambda t: f"${t:.1f}M", "Annual cost")
+    body += ax.xticks([0, 0.25, 0.5, 0.75, 1.0], lambda t: "Today" if t == 0 else f"+{t:.0%}",
+                      "Growth in workload")
+    pts = [i / 20 for i in range(21)]
+    body += poly([(ax.X(g), ax.Y(conv(g))) for g in pts], SLATE, 4)
+    body += poly([(ax.X(g), ax.Y(mlo(g))) for g in pts], BLUE, 4)
+    for g in (0, 0.5, 1.0):
+        x, yc, ym = ax.X(g), ax.Y(conv(g)), ax.Y(mlo(g))
+        body += dot(x, yc, SLATE) + dot(x, ym, BLUE)
+        gap = round((conv(g) - mlo(g)) * 1000)
+        if g == 0:
+            body += line(x + 22, yc, x + 22, ym, NAVY, 2)
+            body += text(x + 4, yc - 34, f"${gap}K lower", 17, NAVY, "start", 600)
+        elif g < 1:
+            body += line(x + 22, yc, x + 22, ym, NAVY, 2)
+            body += text(x + 32, (yc + ym) / 2 + 6, f"${gap}K lower", 17, NAVY, "start", 600)
+        else:
+            body += line(x - 22, yc, x - 22, ym, NAVY, 2)
+            body += text(x - 32, (yc + ym) / 2 + 6, f"${gap}K lower", 17, NAVY, "end", 600)
+    body += text(ax.X(1.0) + 14, ax.Y(conv(1.0)) + 6, f"${conv(1.0):.2f}M", 17, SLATE, "start", 600)
+    body += text(ax.X(1.0) + 14, ax.Y(mlo(1.0)) + 6, f"${mlo(1.0):.2f}M", 17, BLUE, "start", 600)
+    body += legend(240, 70, [("Conventional operations (70% of cost rises with workload)", SLATE, "line"),
+                             ("Managed fee (20% rises with workload)", BLUE, "line")], 16)
+    body += note("Hypothetical $1 million baseline and $900,000 managed fee. Straight-line growth; excludes "
+                 "inflation, capacity steps and new services.", h=600)
+    return ("As workload grows, a fee that rises less with volume widens the gap with conventional operations",
+            "Two lines against growth in workload. Conventional operations cost $1.0 million today, $1.35 million at "
+            "50% more workload and $1.7 million at double the workload. The managed fee is $900,000 today, $990,000 "
+            "at 50% growth and $1.08 million at double. The gap grows from $100,000 to $360,000 to $620,000 a year.",
+            body, 1200, 600)
+
+
+@exhibit(S6, 7)
+def _():
+    body = flow([("Access", ["Technology, data,", "engineering and", "governed AI"]),
+                 ("Transform", ["Workflows and", "delivery redesigned"]),
+                 ("Realize", ["Expenditure removed", "or capacity put", "to paid use"]),
+                 ("Compete", ["New services, and", "more direct service", "to clients and", "the business"])],
+                y=60, h=250, focus=3)
+    body += lines(600, 360, ["Illustrative pattern of realization, not a timetable. Each stage depends on how "
+                             "the organization uses the capability."], 17, MUTED, "middle")
+    return ("Access to capability comes first, and economic and competitive benefits follow from how it is used",
+            "Four boxes joined by arrows. Access: technology, data, engineering and governed AI. Transform: workflows "
+            "and delivery redesigned. Realize: expenditure removed or capacity put to paid use. Compete, highlighted: "
+            "new services, and more direct service to clients and the business.",
+            body, 1200, 400)
+
+
 # ================================================================== IP companion
 S5 = "the-imperative-to-transform-ip-law"
 

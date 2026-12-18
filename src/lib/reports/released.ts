@@ -18,6 +18,7 @@
  *
  * Ids, hashes and reasons only: no figure is logged or put in a reason.
  */
+import { cachedFor, CAMPAIGN_TTL_MS } from "@/lib/ttl-cache";
 import { readStoredSnapshot } from "./release-admin";
 import { blobReleaseStore, currentRelease, type Release, type ReleaseStore } from "./releases";
 import { verifySnapshot } from "./snapshot";
@@ -96,4 +97,13 @@ export async function releasedResult<O = InvestorV5Outputs>(program: string, aud
   }
   if (!verified || result === undefined) return fail(release, `Snapshot ${s.snapshotId} does not reproduce its stored hashes`);
   return { ok: true, release, snapshot: s, result };
+}
+
+/**
+ * The release a campaign's investors are served, as releasedResult reads it, kept briefly (ttl-cache.ts) so
+ * Our Pitch and the Scenario Lab do not read and check the snapshot on every visit. Publishing or rolling back
+ * on this instance drops it; other instances follow within a minute.
+ */
+export function servedRelease(program: string, audience: Audience): Promise<Released | null> {
+  return cachedFor(`release:${program}:${audience}`, CAMPAIGN_TTL_MS, () => releasedResult(program, audience));
 }

@@ -3,10 +3,12 @@
 import { useId, useState } from "react";
 
 /**
- * "About Scenario Lab" under the lab's description (Ralph, 2026-12-13): a
- * link that opens four cards, one per business function the lab serves, in
- * the site's card style (the Investment Opportunity cards: line icons, a
- * rounded tinted panel). Closed by default; static text, nothing is logged.
+ * "About" beside the Scenario Lab's title (Ralph, 2026-12-13; moved and
+ * renamed 2026-12-16): a toggle that opens four cards, one per business
+ * function the lab serves, in the site's card style, with the engine and
+ * model version at the panel's upper right. Closed by default; static text,
+ * nothing is logged. The toggle and the panel can sit apart (AboutButton in
+ * the title row, AboutPanel below it) or together (AboutScenarioLab).
  */
 
 type Card = {
@@ -49,90 +51,78 @@ const CARDS: Card[] = [
   },
 ];
 
-export function AboutScenarioLab() {
-  const [open, setOpen] = useState(false);
-  const id = useId();
+const INFO = (
+  <svg aria-hidden="true" viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.4">
+    <circle cx="8" cy="8" r="6.3" />
+    <path d="M8 7.2v4" strokeLinecap="round" />
+    <circle cx="8" cy="4.9" r="0.4" fill="currentColor" />
+  </svg>
+);
+
+export function AboutButton({ open, onToggle, controls }: { open: boolean; onToggle: () => void; controls: string }) {
   return (
-    <div className="mt-3 print:hidden">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={`${id}-about`}
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[15px] font-medium text-[#2f4bc0] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0]"
-      >
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="h-4 w-4"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-        >
-          <circle cx="8" cy="8" r="6.3" />
-          <path d="M8 7.2v4" strokeLinecap="round" />
-          <circle cx="8" cy="4.9" r="0.4" fill="currentColor" />
-        </svg>
-        About Scenario Lab
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 12 12"
-          className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-        >
-          <path
-            d="M2.5 4.5L6 8l3.5-3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
-      <section
-        id={`${id}-about`}
-        hidden={!open}
-        aria-labelledby={`${id}-about-h`}
-        className="@container mt-3 rounded-3xl bg-black/[0.04] p-4 sm:p-6"
-      >
-        <h2
-          id={`${id}-about-h`}
-          className="text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[26px]"
-        >
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      data-about-toggle=""
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-[15px] font-medium text-[#2f4bc0] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2f4bc0] print:hidden"
+    >
+      {INFO}
+      About
+      <svg aria-hidden="true" viewBox="0 0 12 12" className={`h-3 w-3 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="1.8">
+        <path d="M2.5 4.5L6 8l3.5-3.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
+export function AboutPanel({ open, id, version }: { open: boolean; id: string; version?: string }) {
+  return (
+    <section
+      id={id}
+      hidden={!open}
+      aria-labelledby={`${id}-h`}
+      data-about-panel=""
+      className="@container mt-3 rounded-3xl bg-black/[0.04] p-4 sm:p-6 print:hidden"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1">
+        <h2 id={`${id}-h`} className="text-[22px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[26px]">
           Explore the possibilities. Understand the economics.
         </h2>
-        <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">
-          An interactive business and economic modeling environment supporting
-          strategic decisions, financial planning and performance measurement.
-        </p>
-        <ul className="mt-5 grid gap-3 @min-[560px]:grid-cols-2 @min-[960px]:grid-cols-4">
-          {CARDS.map((c) => (
-            <li key={c.title} className={`min-w-0 rounded-2xl p-5 ${c.tint}`}>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className={`h-8 w-8 ${c.ink}`}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d={c.icon} />
-              </svg>
-              <h3 className="mt-4 text-[18px] leading-snug font-semibold">
-                {c.title}
-              </h3>
-              <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">
-                {c.text}
-              </p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-6 border-t border-black/15 pt-5 text-[17px] font-medium text-[#2f4bc0]">
-          Four business functions. One economic framework.
-        </p>
-      </section>
+        {version && (
+          <p data-about-version="" className="text-fg-mid pt-1 text-[13px]">
+            {version}
+          </p>
+        )}
+      </div>
+      <p className="text-fg-mid mt-2 text-[16px] leading-relaxed">
+        An interactive business and economic modeling environment supporting strategic decisions, financial planning and performance measurement.
+      </p>
+      <ul className="mt-5 grid gap-3 @min-[560px]:grid-cols-2 @min-[960px]:grid-cols-4">
+        {CARDS.map((c) => (
+          <li key={c.title} className={`min-w-0 rounded-2xl p-5 ${c.tint}`}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" className={`h-8 w-8 ${c.ink}`} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d={c.icon} />
+            </svg>
+            <h3 className="mt-4 text-[18px] leading-snug font-semibold">{c.title}</h3>
+            <p className="text-fg-mid mt-2 text-[15px] leading-relaxed">{c.text}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The toggle and its panel together, each with its own state. */
+export function AboutScenarioLab({ version }: { version?: string }) {
+  const [open, setOpen] = useState(false);
+  const id = `${useId()}-about`;
+  return (
+    <div className="mt-3 print:hidden">
+      <AboutButton open={open} onToggle={() => setOpen((o) => !o)} controls={id} />
+      <AboutPanel open={open} id={id} version={version} />
     </div>
   );
 }

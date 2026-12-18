@@ -164,10 +164,14 @@ const authz = await import("@/lib/engagement/authorize");
 {
   // No investor route bypasses the check: each one goes through investorRequest, whose
   // options require an action and a resource, or is an entry route that starts a session.
-  const { readdirSync, readFileSync } = await import("node:fs");
+  const { existsSync, readdirSync, readFileSync } = await import("node:fs");
   const root = new URL("../src/app/api/investor/", import.meta.url);
   const ENTRY = new Set(["access", "claim", "link", "request", "session"]);
-  for (const dir of readdirSync(root)) {
+  // A folder with no route of its own (lab) holds routes one level down (lab/export).
+  const dirs = readdirSync(root).flatMap((d) =>
+    existsSync(new URL(`${d}/route.ts`, root)) ? [d] : readdirSync(new URL(`${d}/`, root)).map((sub) => `${d}/${sub}`),
+  );
+  for (const dir of dirs) {
     const text = readFileSync(new URL(`${dir}/route.ts`, root), "utf8");
     if (ENTRY.has(dir)) {
       assert.ok(!/investor-files|getMaterial|deckSlides/.test(text), `entry route ${dir} serves no material`);
@@ -978,6 +982,233 @@ async function newContact(local: string) {
 }
 
 {
+  // Investor batch sync (2026-12-17): a model publish reaches every open investor campaign,
+  // and Copy investor setup brings a new batch up to the same setup. Synthetic figures only.
+  const sets = await import("@/lib/scenario/assumption-sets");
+  const setup = await import("@/lib/market/investor-setup-copy");
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const { BlobServiceClient } = await import("@azure/storage-blob");
+  const blobs = BlobServiceClient.fromConnectionString(cs).getContainerClient("private-investor");
+  await blobs.createIfNotExists();
+
+  const src = `sync-a-${run}`;
+  const open = `sync-b-${run}`;
+  const closed = `sync-c-${run}`;
+  const uat = `uat-sync-${run}`;
+  const plain = `sync-o-${run}`;
+  for (const [slug, kind] of [[src, "raise"], [open, "raise"], [closed, "raise"], [uat, "raise"], [plain, "outreach"]] as const) {
+    await campAdmin.createCampaign({ slug, name: `Check ${slug}`, kind, visibility: "investor" }, who);
+  }
+  await campAdmin.updateCampaign(closed, { closed: true }, who);
+
+  const targets = setup.syncTargets(src, await camp.listCampaigns()).map((c) => c.slug);
+  assert.ok(targets.includes(open), "an open raise campaign is a target");
+  assert.ok(!targets.includes(src) && !targets.includes(closed) && !targets.includes(uat) && !targets.includes(plain), "never the source, a closed one, a staff test one, or another kind");
+  assert.deepEqual(setup.syncTargets(uat, await camp.listCampaigns()), [], "a staff test campaign syncs nowhere");
+
+  // The multi-campaign publish: the same set version on the source and every open raise campaign.
+  const version = `2026-12-17-${run}`;
+  const v5 = { engine: "investor-v5", engineVersion: "investor-v5", version, status: "unreconciled", illustrative: ["costPersonnel"], inputs: syntheticV5 };
+  await sets.putAssumptionSet(src, v5, "investor-v5");
+  const sync = await setup.publishToOpenRaises(src, v5, "investor-v5", version, who);
+  assert.ok(sync.applied.some((c) => c.slug === open), "applied to the open batch");
+  assert.ok(!sync.failed.some((c) => [src, open].includes(c.slug)), "no failure on the campaigns of this run");
+  sets.clearSetCache();
+  assert.equal((await sets.currentSet(open, "investor-v5"))?.version, version, "the open batch now serves the published version");
+  for (const s of [closed, uat, plain]) assert.equal(await sets.currentSet(s, "investor-v5"), null, `${s} is left alone`);
+  const uatOnly = await setup.publishToOpenRaises(uat, v5, "investor-v5", version, who);
+  assert.deepEqual([uatOnly.applied, uatOnly.failed], [[], []], "a publish on a staff test campaign stays there");
+  const routeSrc = (await import("node:fs")).readFileSync("src/app/api/admin/campaigns/[slug]/model/route.ts", "utf8");
+  assert.ok(/publishToOpenRaises\(ctx\.campaign\.slug, raw, "investor-v5", version/.test(routeSrc) && /appliedTo/.test(routeSrc) && /failedOn/.test(routeSrc), "model publish applies to the open campaigns and reports where");
+
+  // A source campaign with the whole setup, plus things that must never be copied.
+  await sets.putAssumptionSet(src, { engine: "investor-dilution", engineVersion: "investor-v4", version: "2026-12-17", status: "unreconciled", inputs: { investorOwnership: 20, memberEquityPool: 10 } }, "investor-dilution");
+  const put = async (name: string, body: string, headers: { blobContentType: string; blobCacheControl?: string; blobContentDisposition?: string }) =>
+    blobs.getBlockBlobClient(name).upload(body, Buffer.byteLength(body), { blobHTTPHeaders: headers });
+  await put(`${src}/deck.pdf`, "%PDF synthetic", { blobContentType: "application/pdf", blobContentDisposition: 'inline; filename="deck.pdf"' });
+  await put(`${src}/photo.jpg`, "jpeg synthetic", { blobContentType: "image/jpeg", blobCacheControl: "private, max-age=300" });
+  await put(`${src}/slides/2026-12-17/manifest.json`, JSON.stringify({ version: "2026-12-17", slides: [{ n: 1, full: "01.webp", thumb: "01-thumb.webp", alt: "Slide 1" }] }), { blobContentType: "application/json", blobCacheControl: "no-store" });
+  await put(`${src}/slides/2026-12-17/01.webp`, "webp", { blobContentType: "image/webp", blobCacheControl: "private, max-age=31536000, immutable" });
+  await put(`${src}/slides/2026-12-17/01-thumb.webp`, "webp-thumb", { blobContentType: "image/webp" });
+  await put(`${src}/slides/current.json`, JSON.stringify({ version: "2026-12-17" }), { blobContentType: "application/json", blobCacheControl: "no-store" });
+  for (const dir of ["held", "saved", "scenarios", "releases", "snapshots"]) await put(`${src}/${dir}/x.json`, "{}", { blobContentType: "application/json" });
+  await material.saveMaterial(src, "bio", "Synthetic bio.", who, new Date(), { approve: true });
+  await material.saveMaterial(src, "summary", "Synthetic summary.", who, new Date(), { approve: true });
+  await material.saveMaterial(src, "summary", "Synthetic summary, edited.", who);
+  await material.setMaterialAudience(src, "summary", "diligence", who);
+  const member = await newContact("sync-member");
+  await camp.addMember({ campaignSlug: src, contactId: member.id });
+
+  // The route: investor role, an approver, a confirmed source.
+  const principalFor = (roles: string[]) =>
+    Buffer.from(JSON.stringify({ identityProvider: "aad", userId: "setup-approver", userDetails: who, userRoles: ["anonymous", "authenticated", ...roles] })).toString("base64");
+  const setupRoute = await import("@/app/api/admin/campaigns/[slug]/investor-setup/route");
+  const copy = (to: string, roles: string[], from: string) =>
+    setupRoute.POST(
+      new Request(`http://localhost/api/admin/campaigns/${to}/investor-setup`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", "x-ms-client-principal": principalFor(roles) },
+        body: JSON.stringify({ from }),
+      }),
+      { params: Promise.resolve({ slug: to }) },
+    );
+  const target = `sync-d-${run}`;
+  await campAdmin.createCampaign({ slug: target, name: "Check new batch", kind: "raise", visibility: "investor" }, who);
+  const approversBefore = process.env.PLAN_APPROVERS;
+  process.env.PLAN_APPROVERS = "aad:setup-approver";
+  try {
+    assert.equal((await copy(target, ["admin"], src)).status, 404, "an admin without the investor role gets 404");
+    process.env.PLAN_APPROVERS = "aad:someone-else";
+    assert.equal((await copy(target, ["admin", "investor"], src)).status, 403, "only an approver copies");
+    process.env.PLAN_APPROVERS = "aad:setup-approver";
+    assert.equal((await copy(target, ["admin", "investor"], target)).status, 400, "not from itself");
+    assert.equal((await copy(target, ["admin", "investor"], plain)).status, 404, "only from a raise campaign");
+    const res = await copy(target, ["admin", "investor"], src);
+    assert.equal(res.status, 200, "the copy runs");
+    const body = (await res.json()) as setup.SetupCopyResult;
+    assert.deepEqual(body.sets.map((s) => `${s.engine}@${s.version}`).sort(), [`investor-dilution@2026-12-17`, `investor-v5@${version}`].sort(), "the sets that exist are copied");
+    assert.deepEqual(body.setsFailed, []);
+    assert.deepEqual(body.files.sort(), ["deck.pdf", "photo.jpg", "slides/2026-12-17/01-thumb.webp", "slides/2026-12-17/01.webp", "slides/2026-12-17/manifest.json", "slides/current.json"]);
+    assert.deepEqual(body.texts.sort(), ["bio", "summary"]);
+  } finally {
+    if (approversBefore === undefined) delete process.env.PLAN_APPROVERS;
+    else process.env.PLAN_APPROVERS = approversBefore;
+  }
+  sets.clearSetCache();
+  for (const engine of ["investor-v5", "investor-dilution"] as const) {
+    const a = await blobs.getBlobClient(`${src}/assumptions/${engine}/current.json`).downloadToBuffer();
+    const b = await blobs.getBlobClient(`${target}/assumptions/${engine}/current.json`).downloadToBuffer();
+    assert.equal(b.toString(), a.toString(), `current.json of ${engine} names the same version`);
+  }
+  assert.equal(await sets.currentSet(target, "investor"), null, "a set the source lacks is not invented");
+  const props = await blobs.getBlobClient(`${target}/deck.pdf`).getProperties();
+  assert.deepEqual([props.contentType, props.contentDisposition], ["application/pdf", 'inline; filename="deck.pdf"'], "the deck keeps its headers");
+  const slide = await blobs.getBlobClient(`${target}/slides/2026-12-17/01.webp`).getProperties();
+  assert.deepEqual([slide.contentType, slide.cacheControl], ["image/webp", "private, max-age=31536000, immutable"], "a slide keeps its headers");
+  assert.equal((await blobs.getBlobClient(`${target}/slides/current.json`).downloadToBuffer()).toString(), JSON.stringify({ version: "2026-12-17" }));
+  for (const dir of ["held", "saved", "scenarios", "releases", "snapshots"]) assert.equal(await blobs.getBlobClient(`${target}/${dir}/x.json`).exists(), false, `${dir}/ is never copied`);
+  const texts = await material.getMaterial(target);
+  assert.deepEqual([texts.bio.status, texts.bio.text], ["approved", "Synthetic bio."], "an approved text arrives approved");
+  assert.deepEqual([texts.summary.status, material.liveText(texts.summary), texts.summary.text, texts.summary.audience.class], ["draft", "Synthetic summary.", "Synthetic summary, edited.", "diligence"], "a draft keeps its live text, its pending draft and its audience");
+  assert.equal(texts.memo.updatedAt, undefined, "a text never written stays unwritten");
+  assert.deepEqual(await camp.listMembers(target), [], "members are never copied");
+  const month = new Date().toISOString().slice(0, 7);
+  const log = await (await import("@/lib/market/audit")).listAudit(month, 100_000);
+  assert.ok(log.some((e) => e.action === "campaign.copy_investor_setup" && e.entityId === target), "the copy is audited");
+  assert.ok(log.some((e) => e.action === "model.publish_sync" && e.entityId === open), "each synced campaign is audited");
+  ok("a model publish reaches every open investor campaign but closed and staff test ones; Copy investor setup brings sets, deck, photo, slides and texts, and nothing else (2026-12-17)");
+}
+
+{
+  // What investors see (2026-12-17): the campaign page's one-click publish stages the served set on its
+  // default case, approves it as the signed-in approver and publishes it. Synthetic figures only.
+  const sets = await import("@/lib/scenario/assumption-sets");
+  const releases = await import("@/lib/reports/releases");
+  const status = await import("@/lib/reports/release-status");
+  const resolve = await import("@/app/admin/reports/releases/resolve");
+  const { syntheticV5 } = await import("@/lib/scenario/commercial/fixtures");
+  const slug = `rel-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check releases", kind: "raise", visibility: "investor" }, who);
+  const setFile = (version: string) => ({
+    engine: "investor-v5",
+    engineVersion: "investor-v5",
+    version,
+    modelVersion: "09.01",
+    status: "reconciled",
+    illustrative: [],
+    approvedAt: "2026-12-17",
+    defaultPreset: "synthetic",
+    presets: [{ id: "synthetic", label: "Synthetic Case", inputs: {}, investors: true }],
+    inputs: syntheticV5,
+  });
+  const v1 = `2026-12-17-${run}`;
+  await sets.putAssumptionSet(slug, setFile(v1), "investor-v5");
+  sets.clearSetCache();
+  const store = releases.blobReleaseStore();
+  assert.ok(store, "the release store opens on the emulator");
+  const deps = { store: store! };
+  const approverP = { identityProvider: "aad", userId: "release-approver", userDetails: who, roles: ["admin", "investor"] };
+  const otherP = { ...approverP, userId: "someone-else" };
+  const campaign = (await camp.getCampaign(slug))!;
+  const live = await resolve.liveModel(campaign);
+  assert.deepEqual(live, { version: v1, modelVersion: "09.01", caseLabel: "Synthetic Case" }, "the live model is the served set and its default case");
+  let seen = await resolve.publishedWithSet(deps, slug, "investor");
+  assert.equal(status.releaseStatus(seen.release, seen.pinned, live).state, "none");
+  const approversBefore = process.env.PLAN_APPROVERS;
+  process.env.PLAN_APPROVERS = "aad:release-approver";
+  try {
+    await assert.rejects(resolve.publishLiveModel(deps, campaign, "investor", otherP, who, v1), releases.ReleaseError, "only an approver publishes");
+    assert.equal(await releases.readPointer(deps, slug, "investor"), null, "a refused publish writes nothing");
+    await assert.rejects(resolve.publishLiveModel(deps, campaign, "investor", approverP, who, "2026-01-01"), /changed/, "a stale page is refused");
+    const first = await resolve.publishLiveModel(deps, campaign, "investor", approverP, who, v1, new Date(Date.UTC(2026, 11, 17, 9)));
+    assert.equal(first.pointer.releaseId, first.release.releaseId, "the release is published");
+    assert.equal(first.release.approvedBy, who, "approved as the signed-in approver");
+    seen = await resolve.publishedWithSet(deps, slug, "investor");
+    assert.equal(seen.pinned?.version, v1, "the published pointer names the served set's version");
+    assert.equal(status.releaseStatus(seen.release, seen.pinned, live).state, "matches");
+    assert.equal(await releases.readPointer(deps, slug, "investor-plan"), null, "the other audience is untouched");
+
+    // A new model version: the release is behind until it is published again.
+    const v2 = `2026-12-18-${run}`;
+    await sets.putAssumptionSet(slug, { ...setFile(v2), modelVersion: "09.02" }, "investor-v5");
+    sets.clearSetCache();
+    const live2 = await resolve.liveModel(campaign);
+    assert.equal(status.releaseStatus(seen.release, seen.pinned, live2).state, "behind");
+    const second = await resolve.publishLiveModel(deps, campaign, "investor", approverP, who, v2, new Date(Date.UTC(2026, 11, 18, 9)));
+    assert.equal(second.release.supersedes, first.release.releaseId, "the new release supersedes the old one");
+    seen = await resolve.publishedWithSet(deps, slug, "investor");
+    assert.equal(seen.pinned?.version, v2);
+    assert.ok(status.isOlderRelease(first.release, second.release), "publishing the first one again is a rollback");
+  } finally {
+    if (approversBefore === undefined) delete process.env.PLAN_APPROVERS;
+    else process.env.PLAN_APPROVERS = approversBefore;
+  }
+  const actionSrc = (await import("node:fs")).readFileSync("src/app/admin/reports/releases/actions.ts", "utf8");
+  const oneClick = actionSrc.slice(actionSrc.indexOf("export async function publishLiveModelAction"));
+  assert.ok(/action: "release\.approve"/.test(oneClick) && /action: "release\.publish"/.test(oneClick), "the one-click publish is audited as an approve and a publish");
+  ok("the campaign page's one-click publish stages the served set, approves it as the signed-in approver and publishes it; others are refused before any write (2026-12-17)");
+}
+
+{
+  // Remove from campaign: the member, its code, link and lone engagement go; the contact stays and can come back.
+  const brief = await import("@/lib/private-brief");
+  const cb = await import("@/lib/market/campaign-brief");
+  const slug = `rm-${run}`;
+  await campAdmin.createCampaign({ slug, name: "Check remove", kind: "raise", visibility: "investor" }, who);
+  const gone = await newContact("rm-gone");
+  const stays = (await contacts.resolveContact({ email: addr("rm-stays", `rm-${run}.example.test`), name: "Check stays" }, { source: "contact.added" })).contact;
+  const peer = (await contacts.resolveContact({ email: addr("rm-peer", `rm-${run}.example.test`), name: "Check peer" }, { source: "contact.added" })).contact;
+  const key = cb.newBriefKey();
+  const code = `RM${run}-1`;
+  await brief.putBrief(key, { label: `rm-${run}-gone`, text: "", active: true, campaign: slug, audience: "investor" });
+  await camp.addMember({ campaignSlug: slug, contactId: gone.id, code, briefKey: key, briefLabel: `rm-${run}-gone` });
+  await camp.addMember({ campaignSlug: slug, contactId: stays.id });
+  await camp.addMember({ campaignSlug: slug, contactId: peer.id });
+  const before = (await camp.getMember(slug, gone.id))!;
+  assert.ok(before.engagementId, "a raise member gets an engagement");
+  assert.ok(await access.accessForKey(key), "the personal link works before removal");
+
+  const removed = await campAdmin.removeMember(slug, gone.id, who);
+  assert.equal(removed?.contactId, gone.id);
+  assert.equal(await camp.getMember(slug, gone.id), null, "the member row is gone");
+  assert.equal(await camp.findMemberByCode(code), null, "the code no longer resolves");
+  assert.equal(await camp.findMemberByBriefLabel(`rm-${run}-gone`), null, "the label no longer resolves");
+  assert.equal(await access.accessForKey(key), null, "the personal link stops working");
+  assert.equal((await brief.listCampaignBriefRows(slug)).filter((r) => r.label === `rm-${run}-gone`).length, 0, "the link row is deleted");
+  assert.equal(await records.getEngagement(slug, before.engagementId!), null, "an empty, untouched engagement is dropped");
+  assert.deepEqual((await camp.listMembers(slug)).map((m) => m.contactId).sort(), [stays.id, peer.id].sort(), "the other members stay");
+  const shared = (await camp.getMember(slug, peer.id))!.engagementId!;
+  await campAdmin.removeMember(slug, peer.id, who);
+  assert.ok(await records.getEngagement(slug, shared), "an engagement with someone left in it stays");
+  assert.ok(await contacts.getContact(gone.id), "the contact stays");
+  assert.equal(await campAdmin.removeMember(slug, gone.id, who), null, "removing twice finds nothing");
+
+  const back = await camp.addMember({ campaignSlug: slug, contactId: gone.id });
+  assert.ok(back?.engagementId && back.engagementId !== before.engagementId, "the contact can be added again, in a fresh engagement");
+  console.log("ok - remove from campaign");
+}
+
+{
   const slug = `raise-${run}`;
   const created = await campAdmin.createCampaign({ slug, name: "Check raise", kind: "raise", visibility: "general" }, who);
   assert.equal(created.kind, "raise");
@@ -1166,19 +1397,32 @@ async function newContact(local: string) {
   assert.equal((await access.accessForSession(token))!.member.contactId, inv.id);
   const forged = access.sealSession({ slug, contactId: other.id, key: ivyKey })!;
   assert.equal(await access.accessForSession(forged), null, "a session must name the key's own member");
+  const tracking = await import("@/lib/market/investor-tracking");
+  const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
   const day = new Date("2026-04-02T10:00:00.000Z");
-  await access.logVisit(a, day);
-  await access.logVisit(a, new Date("2026-04-02T18:00:00.000Z"));
-  await access.logVisit(a, new Date("2026-04-03T09:00:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0001", { userAgent: CHROME }, day);
+  await tracking.logBrowserVisit(a, "visitaaaa0001", { userAgent: CHROME }, new Date("2026-04-02T10:05:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0002", { userAgent: CHROME }, new Date("2026-04-02T18:00:00.000Z"));
+  await tracking.logBrowserVisit(a, "visitaaaa0003", { userAgent: CHROME, webdriver: true }, new Date("2026-04-03T09:00:00.000Z"));
+  await tracking.logTab(a, "visitaaaa0002", "lab", new Date("2026-04-02T18:01:00.000Z"));
+  await tracking.logTab(a, "visitaaaa0002", "lab", new Date("2026-04-02T18:02:00.000Z"));
   const activityLib = await import("@/lib/market/activity");
-  const visits = (await activityLib.listContactActivities(inv.id, 500)).filter((x) => x.type === "investor.visit");
-  assert.equal(visits.length, 2, "one visit a day");
+  const mine = await activityLib.listContactActivities(inv.id, 500);
+  const visits = mine.filter((x) => x.type === "investor.visit");
+  assert.equal(visits.length, 3, "each visit logs once, however often the browser reports it");
   assert.ok(visits.every((v) => v.campaignSlug === slug && v.visibility === "investor"));
-  ok("a session works for its own member, and a visit logs once a day (FR-01, FR-02)");
+  assert.equal(visits.filter((v) => v.scanner).length, 1, "an automated browser's visit is marked");
+  const tabs = mine.filter((x) => x.type === "investor.tab");
+  assert.equal(tabs.length, 1, "a tab logs once per visit");
+  assert.equal(tabs[0].subject, "Scenario Lab");
+  ok("a session works for its own member; each visit and its tabs log, and automation is marked (FR-01, FR-02)");
 
   // The route: cookie, relative redirect, no key in the address.
   const route = await import("@/app/i/[key]/route");
   const res = await route.GET(new Request(`http://localhost/i/${ivyKey}`), { params: Promise.resolve({ key: ivyKey }) });
+  const opens = (await activityLib.listContactActivities(inv.id, 500)).filter((x) => x.type === "investor.link_opened");
+  assert.equal(opens.length, 1, "opening the link is logged as a link open, not a visit");
+  assert.equal(opens[0].scanner, true, "a request with no browser identified is marked");
   assert.equal(res.status, 303);
   assert.equal(res.headers.get("location"), "/investor");
   assert.equal(res.headers.get("referrer-policy"), "no-referrer");
@@ -1315,6 +1559,8 @@ async function newContact(local: string) {
     // A legacy row (no status) counts as approved, introductory, investor.
     const tables = await import("@/lib/market/tables");
     await (await tables.getTable("investorMaterial"))!.upsertEntity({ partitionKey: s2, rowKey: "memo", text: "Legacy memo." }, "Replace");
+    // A raw table write skips the 60-second read cache (ttl-cache.ts); the app's own writes clear it.
+    (await import("@/lib/ttl-cache")).dropCached(`material:${s2}:`);
     const legacy = (await material.getMaterial(s2)).memo;
     assert.deepEqual([legacy.status, legacy.audience.program, legacy.audience.class], ["approved", "investor", "introductory"]);
     assert.equal((await material.approvedMaterial(s2)).memo.text, "Legacy memo.");
@@ -2861,6 +3107,7 @@ async function newContact(local: string) {
     ["Share and Use your own AI", /secondary=\{investorSecondary\(shown\)\}/],
     ["the phone bar", /<PhoneBar /],
     ["the session renewal", /<SessionRenew \/>/],
+    ["the visit and tab tracking", /<VisitTracker \/>/],
   ] as const) assert.ok(re.test(layout), `the layout keeps ${what}`);
   assert.ok(/Sign out/.test(src("components/engagement/AccountMenu.tsx")) && /<SignOut \/>/.test(gate), "sign out is in the account menu and the page note");
 
@@ -3345,7 +3592,7 @@ async function newContact(local: string) {
   // Audit and activity.
   const { listAudit } = await import("@/lib/market/audit");
   const month = new Date().toISOString().slice(0, 7);
-  const audits = (await listAudit(month, 2000)).filter((a) => a.entityId === `${program}/${engagementId}`);
+  const audits = (await listAudit(month, 100_000)).filter((a) => a.entityId === `${program}/${engagementId}`);
   const openAudit = audits.find((a) => a.action === "engagement.diligence_open");
   assert.ok(openAudit && openAudit.who === who, "activation is audited, with who");
   assert.ok(!JSON.stringify(openAudit).includes("Synthetic reason"), "the audit keeps the reason's length, not a copy");
@@ -3360,7 +3607,7 @@ async function newContact(local: string) {
   assert.equal((await get(tok.ann)).status, 404, "closing removes access");
   const closedE = (await records.getEngagement(program, engagementId))!;
   assert.ok(closedE.diligence?.closedAt && closedE.diligence.closedBy === who && closedE.diligence.openedAt === opened.diligence.openedAt);
-  assert.ok((await listAudit(month, 2000)).some((a) => a.action === "engagement.diligence_close" && a.entityId === `${program}/${engagementId}`), "closing is audited");
+  assert.ok((await listAudit(month, 100_000)).some((a) => a.action === "engagement.diligence_close" && a.entityId === `${program}/${engagementId}`), "closing is audited");
   assert.ok((await listContactActivities(dCat.id)).some((a) => a.type === "diligence.closed"));
   // Reopening is a new period.
   const reopened = await records.openDiligence(program, engagementId, "A second look.", who);
@@ -3384,7 +3631,7 @@ async function newContact(local: string) {
   const { investorRequest } = await import("@/lib/market/investor-api");
   const kept = await investorRequest(call(tok.ann, "x"), { body: false, bucket: "dil-kept", perMinute: 1000, action: "read", resource: (a) => authz.introductory(a.access) });
   assert.ok(!(kept instanceof Response), "a deferred engagement's requests still pass");
-  const dispAudit = (await listAudit(month, 2000)).find((a) => a.action === "engagement.disposition" && a.entityId === `${program}/${engagementId}`);
+  const dispAudit = (await listAudit(month, 100_000)).find((a) => a.action === "engagement.disposition" && a.entityId === `${program}/${engagementId}`);
   assert.ok(dispAudit && !JSON.stringify(dispAudit).includes("Synthetic: timing"), "the disposition is audited, the rationale by length");
   assert.ok((await listContactActivities(dAnn.id)).some((a) => a.type === "disposition.recorded" && /Deferred/.test(a.summary ?? "")));
   await records.recordDisposition(program, engagementId, { state: "aligned", rationale: "Synthetic." }, who);

@@ -26,6 +26,7 @@ import type { NetworkAnnualSource } from "./exhibits/network-annual-revenue";
 import { makeSnapshot } from "./snapshot";
 import { openPrintSnapshot } from "./print-snapshot";
 import { printPlan, PRINT_MODES } from "./print-plan";
+import { reportById } from "./registry";
 
 type Carried = { metrics: { id: string; unit: string; value: number | null }[]; series: { id: string; unit: string; values: (number | null)[] }[]; periods: string[]; conclusion: string };
 
@@ -87,7 +88,11 @@ for (const [label, inputs] of [["synthetic", syntheticV5], ["catalog", synthetic
     const opened = openPrintSnapshot(stored);
     assert.ok(opened.ok, "the stored print verifies");
     same("print analysis", carried(opened.result), reference);
+    // Printed inside its report's chapter (the report's Analysis, which reads the same result).
     for (const mode of PRINT_MODES.filter((m) => m !== "executive"))
-      assert.ok(printPlan(mode, "investor").some((e) => e.kind === "exhibit" && e.exhibitId === exhibit.exhibitId), `${mode} prints ${exhibit.exhibitId}`);
+      assert.ok(
+        printPlan(mode, "investor").some((e) => (e.kind === "exhibit" && e.exhibitId === exhibit.exhibitId) || (e.kind === "report" && (reportById(e.reportId)?.exhibits ?? []).includes(exhibit.exhibitId))),
+        `${mode} prints ${exhibit.exhibitId}`,
+      );
   });
 }

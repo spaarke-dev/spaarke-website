@@ -10,6 +10,7 @@ import { openPrintSnapshot, PRINT_REFUSALS } from "@/lib/reports/print-snapshot"
 import { PRINT_MODE_LABELS } from "@/lib/reports/print-plan";
 import { printSelections } from "@/lib/reports/print-selections";
 import "@/components/reports/print/print-analysis.css";
+import "@/components/reports/print/print-report.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = investorMetadata("Scenario Analysis");
@@ -71,9 +72,9 @@ export default async function InvestorPrintAnalysis({ searchParams }: { searchPa
         </Link>
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-fg-mid text-[14px]">
-            {PRINT_MODE_LABELS[mode]} analysis, snapshot {stored.snapshotId}. Landscape; choose Save as PDF in the print dialog.
+            {PRINT_MODE_LABELS[mode]} analysis, snapshot {stored.snapshotId}. Letter; choose Save as PDF in the print dialog.
           </span>
-          <PrintButton auto={q.print === "1"} />
+          <PrintButton auto={q.print === "1"} closeHref={BACK} />
         </div>
       </div>
       <PrintAnalysis
@@ -87,6 +88,8 @@ export default async function InvestorPrintAnalysis({ searchParams }: { searchPa
         asOf={stored.asOf.slice(0, 10)}
         snapshotId={stored.snapshotId}
         pins={stored.print.exhibits}
+        tablePins={stored.print.tables}
+        reportPins={stored.print.reports}
       />
     </div>
   );

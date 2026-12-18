@@ -28,6 +28,7 @@
  * without Azure; `blobReleaseStore` is the production store. Figures are never
  * logged; a manifest carries hashes and ids, not values.
  */
+import { dropCached } from "@/lib/ttl-cache";
 import { BlobServiceClient } from "@azure/storage-blob";
 import { INVESTOR_CONTAINER } from "@/lib/market/investor-files";
 import type { Principal } from "@/lib/market/principal";
@@ -301,6 +302,7 @@ async function movePointer(deps: ReleaseDeps, program: string, audience: Audienc
   if (!(await deps.store.put(name, JSON.stringify(pointer), stored?.etag ?? null))) {
     throw new ReleaseError(`The ${audience} pointer changed while this ${action} ran; read it again and retry`);
   }
+  dropCached(`release:${program}:${audience}`);
   return pointer;
 }
 

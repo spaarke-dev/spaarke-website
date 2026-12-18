@@ -21,7 +21,7 @@ const monthText = (m: number | null, none: string) => (m === null ? none : `Mont
 const fixed = (f: F) => f.mode === "fixedSeed";
 
 const raise: MetricDef<R> = { metricId: "raise", label: "Auto-sized 24-month raise", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise24, format: millions };
-const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month requirement with reserve", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
+const raise60: MetricDef<R> = { metricId: "raise60", label: "60-month funding requirement: operating need, any reserve and minimum cash", unit: "usd", period: "point", read: (r) => r.network.funding.autoRaise60, format: millions };
 const seed: MetricDef<R> = { metricId: "seed", label: "Fixed seed in the scenario", unit: "usd", period: "point", read: (r) => (fixed(r.network.funding) ? r.network.funding.seedAmount : null), format: millions };
 const trough: MetricDef<R> = { metricId: "trough", label: "Lowest cash balance with the chosen funding", unit: "usd", period: "point", read: (r) => r.network.funding.troughCash, format: millions };
 const gap: MetricDef<R> = { metricId: "gapToZero", label: "Further funding needed to stay above zero", unit: "usd", period: "point", read: (r) => r.network.funding.gapToZero, format: millions };
@@ -72,8 +72,8 @@ export const capitalFundingSummary: ExhibitDef<R> = {
         fixed(f)
           ? { label: `Seed in month ${f.seedMonth}`, cells: [f.seedAmount], unit: "usd" }
           : { label: "Auto-sized raise in month 1", cells: [f.autoRaise24], unit: "usd" },
-        { label: fixed(f) ? "Auto-sized raise, for comparison: 24-month peak plus reserve, less opening cash" : "Auto-sized raise: 24-month peak plus reserve, less opening cash", cells: [f.autoRaise24], unit: "usd" },
-        { label: "60-month requirement: 60-month peak plus reserve, less opening cash", cells: [f.autoRaise60], unit: "usd" },
+        { label: fixed(f) ? "Auto-sized raise, for comparison: 24-month peak, any reserve and minimum cash, less opening cash" : "Auto-sized raise: 24-month peak, any reserve and minimum cash, less opening cash", cells: [f.autoRaise24], unit: "usd" },
+        { label: "60-month requirement: 60-month peak, any reserve and minimum cash, less opening cash", cells: [f.autoRaise60], unit: "usd" },
         { label: "Lowest cash balance", cells: [f.troughCash], unit: "usd" },
         { label: "Month of the lowest cash balance", cells: [monthText(f.troughMonth, "None")], unit: "text" },
         { label: "First month below zero", cells: [monthText(f.firstBreachMonth, "None")], unit: "text" },
@@ -109,4 +109,42 @@ export const capitalFundingSummary: ExhibitDef<R> = {
   variants: ["card", "exhibit", "interactive", "detailed"],
   audiences: ["investor", "investor-plan", "staff"],
   status: "approved",
+};
+
+const needed: MetricDef<R> = {
+  metricId: "needed60",
+  label: "Capital needed through month 60, before reserve",
+  unit: "usd",
+  period: "point",
+  read: (r) => r.network.funding.fundingToSustainability ?? null,
+  format: millions,
+};
+
+/**
+ * Version 2 (the investor story, 2026-12-16): the capital the plan needs
+ * through month 60 leads, set against the funding in the scenario, with the
+ * lowest cash balance and the month cash flow turns positive. Version 1 stays
+ * registered so old releases re-render identically.
+ */
+export const capitalFundingSummaryV2: ExhibitDef<R> = {
+  ...capitalFundingSummary,
+  version: 2,
+  conclusion: (r) => {
+    const f = r.network.funding;
+    const funding = fixed(f) ? f.seedAmount : f.autoRaise24;
+    const n = f.fundingToSustainability;
+    if (n === undefined) return conclusion(r);
+    const need = `The plan needs ${millions(n)} of capital through month 60, before any reserve`;
+    const against =
+      n <= funding
+        ? `; the ${fixed(f) ? "seed" : "raise"} of ${millions(funding)} covers it, and cash never falls below ${millions(f.troughCash)}.`
+        : `, more than the ${fixed(f) ? "seed" : "raise"} of ${millions(funding)}.`;
+    return `${need}${against} ${conclusion(r)}`;
+  },
+  metrics: [needed, seed, trough, sustained, raise60, raise, gap],
+  table: {
+    ...capitalFundingSummary.table,
+    rows: (r) => [{ label: needed.label, cells: [r.network.funding.fundingToSustainability ?? null], unit: "usd" as const }, ...capitalFundingSummary.table.rows(r)],
+  },
+  dependsOn: { ...capitalFundingSummary.dependsOn, outputs: [...new Set([...capitalFundingSummary.dependsOn.outputs, "network.funding.fundingToSustainability"])] },
 };

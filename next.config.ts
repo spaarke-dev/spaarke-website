@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
     optimizePackageImports: ["@fluentui/react-icons"],
   },
   serverExternalPackages: ["applicationinsights", "exceljs"],
+  // The file tracer follows a package's "default" export, but Node 22 loads
+  // generator-function's "module-sync" entry (require.mjs), which exceljs
+  // reaches through its dependencies. Without this the deployed server cannot
+  // load exceljs and every Excel export returns 500 (2026-12-15).
+  outputFileTracingIncludes: {
+    // async-function has the same "module-sync" entry and the same parent (which-builtin-type).
+    "/**": ["./node_modules/generator-function/**/*", "./node_modules/async-function/**/*"],
+  },
   async redirects() {
     return [
       // Permanent redirects: old /blog and intermediate /insights routes

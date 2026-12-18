@@ -19,7 +19,7 @@ export type FieldDef = {
   path: string;
   label: string;
   /** Shown after the value. */
-  unit?: "$K" | "%" | "months" | "month" | "";
+  unit?: "$K" | "%" | "months" | "month" | "days" | "years" | "";
   kind: "number" | "select" | "boolean" | "fiscal-month" | "month-list";
   options?: Option[];
   /** The edits one new value makes, when it is more than the field itself (a share and its balance, say). */

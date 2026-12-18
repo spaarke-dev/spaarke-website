@@ -26,6 +26,8 @@ const INVESTOR_NAV = [
   { label: "Engagements", href: "/admin/engagements", ready: true },
   { label: "Investor material", href: "/admin/investor-material", ready: true },
   { label: "Business plan", href: "/admin/plan", ready: true },
+  { label: "Reports", href: "/admin/reports/releases", ready: true },
+  { label: "Help", href: "/admin/help", ready: true },
 ];
 
 export default async function AdminLayout({

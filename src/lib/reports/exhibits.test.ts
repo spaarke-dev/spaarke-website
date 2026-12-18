@@ -26,7 +26,7 @@ test("the conclusion states growth and states a decline plainly", () => {
   const falling = { ...base, network: { ...base.network, annual: [...base.network.annual].reverse() } };
   assert.match(networkAnnualRevenue.conclusion(falling), /falls/);
   const none = { ...base, network: { ...base.network, annual: base.network.annual.map((y) => ({ ...y, revenue: 0 })) } };
-  assert.match(networkAnnualRevenue.conclusion(none), /no recognized revenue/);
+  assert.match(networkAnnualRevenue.conclusion(none), /no revenue/);
 });
 
 test("every registered exhibit is complete and pure", () => {

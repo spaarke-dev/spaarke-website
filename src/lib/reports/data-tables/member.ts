@@ -6,6 +6,7 @@
  */
 import { memberAlternativesParameters, memberBridgeParameters, memberValueParameters } from "./params";
 import { hasMix, sizeRows, sizesIn } from "../exhibits/firm-sizes";
+import { crossoverOf } from "../exhibits/pitch";
 import { CONTRACT_YEARS, ENGINE, FIRM_UNITS, ILLUSTRATIVE, INVESTOR_TABLE_AUDIENCES, NOT_ENTERED, NOT_MEANINGFUL, VERSION, row, type InvestorDataTable } from "./common";
 
 const MIX_NOTE = "With a firm mix, the main rows are the mix-weighted average firm and the rows by size show each size on its own terms.";
@@ -118,7 +119,7 @@ export const memberScaleEconomics: InvestorDataTable = {
     row(
       hasMix(r) ? "Mix-weighted firm" : "One member firm",
       "percent",
-      [hasMix(r) ? NOT_MEANINGFUL : (r.alternatives.crossoverGrowth ?? NOT_MEANINGFUL)],
+      [(hasMix(r) ? crossoverOf(r) : r.alternatives.crossoverGrowth) ?? NOT_MEANINGFUL],
     ),
     ...sizesIn(r).map((s) => row(`${s.label} firms (${Number(s.weight.toFixed(2))}% of the mix)`, "percent", [s.out.alternatives.crossoverGrowth ?? NOT_MEANINGFUL])),
     row("Variable shares entered by the member", "text", [r.alternatives.entered.variableShares ? "Entered" : NOT_ENTERED]),
@@ -130,7 +131,7 @@ export const memberScaleEconomics: InvestorDataTable = {
   notes: [
     ILLUSTRATIVE,
     "The crossover is shown only when it lies between 0% and 100%; otherwise it reads Not meaningful.",
-    "With a firm mix the crossover of the weighted firm is not meaningful, because it belongs to one firm's fee and spend; it is shown for each size.",
+    "With a firm mix the main row is the mix-weighted firm (owner, 2026-12-16), its crossover found from its blended spend, fee and variable shares; each size follows on its own.",
   ],
   audiences: INVESTOR_TABLE_AUDIENCES,
   engine: ENGINE,

@@ -1,4 +1,6 @@
 import type { InvestorView } from "@/lib/market/investor-page";
+import { SocialIcon } from "@/components/SocialIcons";
+import type { SocialPlatform } from "@/content/footer";
 import { createTransferCode } from "@/lib/engagement/transfer";
 import { loadGraphFlow } from "@/lib/meet/graph-flow";
 import { investorWindowDays } from "@/lib/meet/config";
@@ -22,6 +24,9 @@ import { fitOutcome } from "@/lib/engagement/fit-outcome";
 import { hasOpportunity, hasStrategy, parseHighlights, parseOpportunity, parseThesisBriefDoc, type BriefIcon, type Opportunity, type PitchLink } from "@/lib/engagement/pitch";
 import { INVESTOR_VIEW_IDS } from "@/components/scenario/investor/views";
 import { pitchTile, type PitchExhibits } from "@/lib/engagement/pitch-source";
+import { summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
+import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
+import { PropositionSection, VersionTag } from "@/components/engagement/PropositionSection";
 import { ExhibitView, exhibitIdentity, type ExhibitPresentation } from "@/components/reports/ExhibitView";
 
 /**
@@ -110,7 +115,7 @@ const LINK_BLUE =
  * counts), one below; the reading order is the material's order either way.
  * Text and figures come from the approved Thesis TL;DR material.
  */
-export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown: Shown }) {
+export function ThesisBriefSection({ view, shown, plan = null }: { view: InvestorView; shown: Shown; plan?: PitchExhibits | null }) {
   const brief = parseThesisBriefDoc(view.material.thesis_brief.text);
   if (!brief.points.length) return null;
   const footerHref = pitchHref(brief.footer?.link ?? { kind: "deck" }, shown);
@@ -120,7 +125,12 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
         {/* No eyebrow (Ralph, 2026-12-11): the page's own heading, Thesis in Brief, names the section. */}
         {brief.heading ? (
           <h2 id="tldr-h" className="text-[24px] leading-[1.3] font-semibold tracking-[-0.01em] sm:text-[32px]">
-            {brief.heading}
+            {/* Each sentence on its own line (Ralph, 2026-12-16). */}
+            {brief.heading.split(/(?<=[.!?])\s+(?=[A-Z])/).map((line, i) => (
+              <span key={i} className="block">
+                {line}
+              </span>
+            ))}
           </h2>
         ) : (
           <h2 id="tldr-h" className="sr-only">
@@ -179,9 +189,17 @@ export function ThesisBriefSection({ view, shown }: { view: InvestorView; shown:
           </div>
         )}
       </div>
+      {/* Which case and model the pitch's figures are from (Ralph, 2026-12-16): generated, never typed. */}
+      {plan && <VersionTag plan={plan} className="mt-3" />}
     </section>
   );
 }
+
+const FOUNDER_LINKS: { platform: SocialPlatform; href: string; label: string }[] = [
+  { platform: "linkedin", href: "https://linkedin.com/in/ralphschroeder", label: "Ralph on LinkedIn" },
+  { platform: "substack", href: "https://substack.com/@spaarke", label: "Spaarke on Substack" },
+  { platform: "medium", href: "https://medium.com/@ralph.schroeder", label: "Ralph on Medium" },
+];
 
 /** A Word from Ralph: his photo, the bio, career highlights, and the welcome video when there is one. */
 export function FounderSection({ view, shown }: { view: InvestorView; shown: Shown }) {
@@ -202,6 +220,22 @@ export function FounderSection({ view, shown }: { view: InvestorView; shown: Sho
           )}
           <div className={`min-w-0 ${view.photoUrl ? "" : "md:col-span-2"}`}>
             {bio && <Markdown text={bio} />}
+            {/* Where Ralph writes (Ralph, 2026-12-16). */}
+            <ul className="mt-4 flex gap-1" aria-label="Ralph online" data-founder-links="">
+              {FOUNDER_LINKS.map((l) => (
+                <li key={l.platform}>
+                  <a
+                    href={l.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={l.label}
+                    className="text-fg-mid hover:text-fg hover:bg-surface inline-flex h-10 w-10 items-center justify-center rounded-md transition-colors focus-visible:ring-2 focus-visible:ring-[#2f4bc0] focus-visible:outline-none"
+                  >
+                    <SocialIcon platform={l.platform} className="h-5 w-5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
             {highlights.length > 0 && (
               <>
                 <h3 className={`text-[15px] font-semibold ${bio ? "mt-6" : ""}`}>Career highlights</h3>
@@ -422,9 +456,31 @@ function tileExhibit(ref: Opportunity["metrics"][number]["exhibit"], plan: Pitch
   return t === "pending-release" ? null : t;
 }
 
+/**
+ * The Plan Case's full result for the Investment Proposition (Ralph's revision brief, 2026-12-16), or null: no
+ * v5 result, an exhibit this participant may not see, or a release that does not pin the headline exhibit. Then
+ * the section keeps its earlier, material-only layout rather than mixing cases.
+ */
+function propositionResult(plan: PitchExhibits | null): InvestorV5Outputs | null {
+  const t = pitchTile({ id: summaryKpis.exhibitId, variant: "card" }, plan);
+  return t && t !== "pending-release" ? (t.result as InvestorV5Outputs) : null;
+}
+
 export function OpportunitySection({ view, shown, plan = null }: { view: InvestorView; shown: Shown; plan?: PitchExhibits | null }) {
   const o = parseOpportunity(view.material.opportunity.text);
   if (!hasOpportunity(o)) return null;
+  const result = propositionResult(plan);
+  if (plan && result) {
+    const report = (id: string) => (shown.lab ? `${INVESTOR_ROUTES.lab}?report=${id}` : null);
+    const links = {
+      summary: shown.lab ? INVESTOR_ROUTES.lab : null,
+      lab: shown.lab ? INVESTOR_ROUTES.lab : null,
+      capital: report("capital-requirements"),
+      scale: report("mso-profitability"),
+      member: report("member-value"),
+    };
+    return <PropositionSection o={o} plan={plan} result={result} links={links} />;
+  }
   const lab = (v: string) => pitchHref({ kind: "lab", view: v }, shown);
   const funding = shown.lab ? lab("funding") : null;
   const enterprise = shown.lab ? lab("scale") : null;
@@ -579,10 +635,19 @@ export function OpportunitySection({ view, shown, plan = null }: { view: Investo
  * The fit questionnaire, this participant's own answers, with its texts from
  * the approved `fit_questions` material over the standard ones (FR-23).
  */
-export function FitSection({ view, informational = false }: { view: InvestorView; informational?: boolean }) {
+export function FitSection({ view, informational = false, lab = true }: { view: InvestorView; informational?: boolean; lab?: boolean }) {
   // The outcome in words only: the score stays on the server, for Spaarke's tracking (Ralph, 2026-12-09).
-  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult.band) : null;
-  return <FitQuestions initial={view.answers} initialOutcome={outcome} texts={fitTexts(view.material.fit_questions.text)} informational={informational} />;
+  // Its Scenario Lab suggestion only while the lab is in this workspace (features.ts).
+  const outcome = view.fitResult ? fitOutcome(view.answers, view.fitResult, lab) : null;
+  return (
+    <FitQuestions
+      initial={view.answers}
+      initialOutcome={outcome}
+      texts={fitTexts(view.material.fit_questions.text)}
+      informational={informational}
+      stayConnected={view.stayConnected}
+    />
+  );
 }
 
 /** Asking Ralph for what would help decide (investor raise FR-12). */

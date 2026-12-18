@@ -24,7 +24,7 @@ export type ChartSeries = {
 };
 
 /** Clean axis ticks covering lo..hi (the lab's rule in parts.tsx). */
-function ticks(lo: number, hi: number): number[] {
+export function ticks(lo: number, hi: number): number[] {
   const span = hi - lo || 1;
   const raw = span / 4;
   const mag = 10 ** Math.floor(Math.log10(raw));

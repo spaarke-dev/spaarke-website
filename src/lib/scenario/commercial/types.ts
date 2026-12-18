@@ -337,10 +337,324 @@ export const V5_0508_DEFAULTS: Readonly<Record<V50508Key, number>> = {
   ongoingEfficiency: 0,
 };
 
+/**
+ * Keys new in engine release 05.09 (owner-approved, 2026-12-15, model review):
+ * - `signingsMode` 1 sets each size's signings in Years 2 to 5 from its Year 1
+ *   signings (signSmall1, signMedium1, signLarge1) and a growth rate for each
+ *   year (growthSmall2 to growthLarge5, percent over the year before). The
+ *   counts round on the cumulative total, so the five-year total holds. 0 (the
+ *   default) reads the signings as typed, which reproduces 05.08.
+ * - `capacityStepDecline`, read with `capacityMode` 2: central cost is the
+ *   core budget of the year plus capacity steps from month 1, a step for each
+ *   `capacityIncrement` operating Firm-MSOs above `baseCapacity`, each step
+ *   costing `capacityStepDecline`% less than the one before (scale economies).
+ *   0 (the default) gives every step the same cost.
+ */
+export const V5_0509_KEYS = [
+  "signingsMode",
+  "growthSmall2",
+  "growthSmall3",
+  "growthSmall4",
+  "growthSmall5",
+  "growthMedium2",
+  "growthMedium3",
+  "growthMedium4",
+  "growthMedium5",
+  "growthLarge2",
+  "growthLarge3",
+  "growthLarge4",
+  "growthLarge5",
+  "capacityStepDecline",
+] as const;
+export type V50509Key = (typeof V5_0509_KEYS)[number];
+export const V5_0509_DEFAULTS: Readonly<Record<V50509Key, number>> = {
+  signingsMode: 0,
+  growthSmall2: 0,
+  growthSmall3: 0,
+  growthSmall4: 0,
+  growthSmall5: 0,
+  growthMedium2: 0,
+  growthMedium3: 0,
+  growthMedium4: 0,
+  growthMedium5: 0,
+  growthLarge2: 0,
+  growthLarge3: 0,
+  growthLarge4: 0,
+  growthLarge5: 0,
+  capacityStepDecline: 0,
+};
+/** Release 05.09: the signings growth rates by size, Years 2 to 5 in order. */
+export const GROWTH_KEYS = {
+  small: ["growthSmall2", "growthSmall3", "growthSmall4", "growthSmall5"],
+  medium: ["growthMedium2", "growthMedium3", "growthMedium4", "growthMedium5"],
+  large: ["growthLarge2", "growthLarge3", "growthLarge4", "growthLarge5"],
+} as const satisfies Record<string, readonly V50509Key[]>;
+
+/**
+ * Keys new in engine release 05.10 (owner-approved, 2026-12-15, financial
+ * spec Phase B): `capabilityCost`, the annual cost of delivering the new
+ * capabilities to one Firm-MSO at full scope, USD K a year. A profile input,
+ * so each firm size may set its own. Above 0 it replaces the share of the
+ * capability fee (`capabilityCostShare`), so a change to the fee no longer
+ * moves the delivery cost (the spec's cost-separation test). 0, the default,
+ * keeps the share, which reproduces 05.09.
+ */
+export const V5_0510_KEYS = ["capabilityCost"] as const;
+export type V50510Key = (typeof V5_0510_KEYS)[number];
+export const V5_0510_DEFAULTS: Readonly<Record<V50510Key, number>> = { capabilityCost: 0 };
+
+/**
+ * Keys new in engine release 05.11 (owner-approved, 2026-12-15, financial
+ * spec Phase C, contract durability). Profile inputs, so each firm size may
+ * set its own:
+ * - `contractTerm`: the initial contract term in months, counted from
+ *   go-live; each renewal runs another term. 0, the default, is no fixed term
+ *   (today's behavior): the firm stays until `exitAfterMonths`.
+ * - `renewalRate`: the share of firms that renew at each term end, %. Firms
+ *   that do not renew exit at the term end, picked deterministically in
+ *   launch order so the count tracks the rate. 100, the default, renews all.
+ * - `terminationNotice`: months of notice a firm must give to end early.
+ * - `terminationFee`: the fee due on early termination, in months of the
+ *   contracted fee.
+ * Notice and fee feed the termination exposure only, never revenue. The
+ * enforceable minimum is the contracted fee (committed fees less credits).
+ * The defaults reproduce 05.10.
+ */
+export const V5_0511_KEYS = ["contractTerm", "renewalRate", "terminationNotice", "terminationFee"] as const;
+export type V50511Key = (typeof V5_0511_KEYS)[number];
+export const V5_0511_DEFAULTS: Readonly<Record<V50511Key, number>> = { contractTerm: 0, renewalRate: 100, terminationNotice: 0, terminationFee: 0 };
+
+/**
+ * Keys new in engine release 05.12 (owner-approved, 2026-12-15, financial
+ * spec Phase D, operating leverage). They feed the staffing metrics only,
+ * never revenue, cost or cash:
+ * - `deliveryFteCost` (profile): the loaded annual cost of one delivery FTE,
+ *   USD K. Delivery FTEs are the delivery personnel cost over it: under the
+ *   levers, the existing-operations cost times the firm's personnel share
+ *   today (costPersonnel over the comparable baseline); under the planned
+ *   cost lines, the personnel line.
+ * - `onboardingTeam` (profile): FTEs on each firm while it onboards.
+ * - `centralFteCost` (enterprise): the loaded annual cost of one central FTE,
+ *   USD K. Central FTEs are central cost over it.
+ * 0, every default, is not entered: the counts show without FTEs.
+ */
+export const V5_0512_KEYS = ["deliveryFteCost", "onboardingTeam", "centralFteCost"] as const;
+export type V50512Key = (typeof V5_0512_KEYS)[number];
+export const V5_0512_DEFAULTS: Readonly<Record<V50512Key, number>> = { deliveryFteCost: 0, onboardingTeam: 0, centralFteCost: 0 };
+
+/**
+ * Keys new in engine release 05.13 (owner-approved, 2026-12-15): `transformationLead`,
+ * the months of the transformation done before go-live, during onboarding.
+ * A profile input, so each firm size may set its own; under signings by size
+ * it can be at most the months from signing to go-live. The existing
+ * operations then start at go-live already that far along their path. 0, the
+ * default, starts the transformation at go-live and reproduces 05.12.
+ */
+export const V5_0513_KEYS = ["transformationLead"] as const;
+export type V50513Key = (typeof V5_0513_KEYS)[number];
+export const V5_0513_DEFAULTS: Readonly<Record<V50513Key, number>> = { transformationLead: 0 };
+
+/**
+ * Keys new in engine release 05.14 (owner-approved, 2026-12-15): central SG&A
+ * as a floor that scales with revenue (`capacityMode` 3). Central cost holds
+ * at the Year 1 budget until that budget is `centralRevenueShare`% of
+ * annualized Firm-MSO revenue, then follows that share of revenue, with the
+ * share falling by `centralShareDecline`% each time revenue doubles beyond
+ * that point. Both 0 by default; capacityMode 0 to 2 reproduce 05.13.
+ */
+export const V5_0514_KEYS = ["centralRevenueShare", "centralShareDecline"] as const;
+export type V50514Key = (typeof V5_0514_KEYS)[number];
+export const V5_0514_DEFAULTS: Readonly<Record<V50514Key, number>> = { centralRevenueShare: 0, centralShareDecline: 0 };
+
+/**
+ * Keys new in engine release 05.15 (owner-approved, 2026-12-15, financial
+ * spec Phase E, commercial engine and capacity). Report only: they never move
+ * revenue, cost or cash.
+ * - `salesCycle` (profile): months from a qualified opportunity to signing,
+ *   by firm size. 0, the default, is not entered.
+ * - `onboardingCapacity1` to `onboardingCapacity5` (enterprise): onboarding
+ *   FTEs available in each plan year. 0, the default, is no limit.
+ * The defaults reproduce 05.14.
+ */
+export const V5_0515_KEYS = ["salesCycle", "onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
+export type V50515Key = (typeof V5_0515_KEYS)[number];
+export const V5_0515_DEFAULTS: Readonly<Record<V50515Key, number>> = { salesCycle: 0, onboardingCapacity1: 0, onboardingCapacity2: 0, onboardingCapacity3: 0, onboardingCapacity4: 0, onboardingCapacity5: 0 };
+/**
+ * Keys new in engine release 05.17 (owner-approved, 2026-12-16, Builder
+ * Step 2 member value): `demandGrowth`, the cumulative growth in the
+ * member's operating demand over the analysis period, in percent (g). A
+ * profile input read only by the member-side growth view (levers.growth):
+ * conventional spend = B x (1 + v x g), MLO fee = F x (1 + m x g), with v and
+ * m the variable shares. It never moves Spaarke's revenue, delivery cost,
+ * network or capital. 0, the default, reproduces 05.16.
+ */
+export const V5_0517_KEYS = ["demandGrowth"] as const;
+export type V50517Key = (typeof V5_0517_KEYS)[number];
+export const V5_0517_DEFAULTS: Readonly<Record<V50517Key, number>> = { demandGrowth: 0 };
+
+/**
+ * Keys new in engine release 05.18 (owner-approved, 2026-12-16, Builder
+ * Step 4): `acquisitionPace`, percent, -100 to 100. A timing profile, not a
+ * growth rate: at +p, p% of each year's signings in Years 2 to 5 move one year
+ * earlier; at -p, p% of each year's signings in Years 1 to 4 move one year
+ * later, and those moved past Year 5 drop out (reported). Whole firms, largest
+ * remainder, by firm size under signings by size, otherwise on the launch
+ * plan; the funnel driver sets its own launches and is not moved. 0, the
+ * default, reproduces 05.17.
+ */
+export const V5_0518_KEYS = ["acquisitionPace"] as const;
+export type V50518Key = (typeof V5_0518_KEYS)[number];
+export const V5_0518_DEFAULTS: Readonly<Record<V50518Key, number>> = { acquisitionPace: 0 };
+
+/** Release 05.18: what the acquisition pace did to the signings (or launches) by year. */
+export type AcquisitionPaceV5 = {
+  /** The pace, percent; 0 leaves the signings as they are. */
+  pace: number;
+  /** What it moved: signings by firm size, the launch plan, or nothing (the funnel driver, or pace 0). */
+  appliedTo: "signings" | "launches" | null;
+  /** Signings (or launches) by year, all sizes, before and after the pace. */
+  before: number[];
+  after: number[];
+  /** Firms moved to another year, and firms moved past Year 5 (out of the plan). */
+  moved: number;
+  dropped: number;
+  /** True when the five-year total is kept (no firm moved past Year 5). */
+  totalKept: boolean;
+  /** Plan years (1 to 5) whose signings exceed the onboarding FTEs available, or the funnel's expected signings. */
+  overOnboardingCapacity: number[];
+  overFunnel: number[];
+  /** True when any year is over onboarding capacity or the funnel. */
+  infeasible: boolean;
+};
+
+/**
+ * Keys new in engine release 05.19 (2026-12-16, the reports' missing
+ * financial inputs). Every default is 0, which reproduces 05.18 exactly.
+ * - `capex1` to `capex5`: capital expenditure in each model year, USD K,
+ *   spent evenly over the year's twelve months. A cash outflow below
+ *   operating cash flow; depreciated straight line over `depreciationLife`.
+ * - `depreciationLife`: whole years, 1 to 30; 0 is not entered, and is
+ *   refused while any capex is entered. Depreciation runs monthly from the
+ *   month the capex is spent, a non-cash expense below EBITDA.
+ * - `taxRate`: percent of positive pre-tax income (EBIT; the model has no
+ *   interest), after losses carried forward from earlier model years. Computed
+ *   per model year and booked and paid in the year's last month.
+ * - `payablesDays`: days payable outstanding on operating costs (delivery,
+ *   central and launch cost), whole days 0 to 365. Cash timing only: costs are
+ *   paid `payablesDays / (365 / 12)` months after they are incurred, split
+ *   between the two whole months around that lag.
+ * - `badDebtRate`: percent of billed revenue never collected. An expense in
+ *   the month billed (in EBITDA) and the same share of each collection lost.
+ * - `onboardingLimit`: the most members that start operating (go live) in a
+ *   model year; 0 is no limit. Members over the limit go live at the start of
+ *   the next year, ahead of that year's own; past month 60 they fall outside
+ *   the horizon.
+ */
+export const CAPEX_KEYS = ["capex1", "capex2", "capex3", "capex4", "capex5"] as const;
+export const V5_0519_KEYS = [...CAPEX_KEYS, "depreciationLife", "taxRate", "payablesDays", "badDebtRate", "onboardingLimit"] as const;
+export type V50519Key = (typeof V5_0519_KEYS)[number];
+export const V5_0519_DEFAULTS: Readonly<Record<V50519Key, number>> = {
+  capex1: 0,
+  capex2: 0,
+  capex3: 0,
+  capex4: 0,
+  capex5: 0,
+  depreciationLife: 0,
+  taxRate: 0,
+  payablesDays: 0,
+  badDebtRate: 0,
+  onboardingLimit: 0,
+};
+
+/** Release 05.19: the onboarding limit's effect on when members start operating, by model year. */
+export type OnboardingLimitV5 = {
+  /** The most members that go live in a model year; 0 is no limit. */
+  limit: number;
+  /** Members due to go live in each year before the limit, and those that do after it. */
+  plannedByYear: number[];
+  startedByYear: number[];
+  /** Members still waiting at each year end: planned to date less started to date. */
+  carriedByYear: number[];
+  /** Members due within the horizon that the limit pushes past month 60. */
+  beyondHorizon: number;
+  /** True when the limit moves any member. */
+  binding: boolean;
+};
+
+/** Release 05.19: the terms behind the capex, tax, payables and bad debt rows, echoed for the reports. */
+export type FinancialTermsV5 = {
+  capexByYear: number[];
+  depreciationLife: number;
+  taxRate: number;
+  payablesDays: number;
+  badDebtRate: number;
+  /** Which of the 05.19 inputs the scenario enters (above 0); the reports read "Not modeled" for the others. */
+  entered: { capex: boolean; tax: boolean; payables: boolean; badDebt: boolean; onboardingLimit: boolean };
+  onboarding: OnboardingLimitV5;
+  /** Losses carried forward at each year end, after the year's taxable income used them. */
+  lossCarryforward: number[];
+};
+
+/**
+ * Keys new in engine release 05.21 (owner, 2026-12-16, Q11: the commercial
+ * capacity inputs the reports named as missing). Every default is 0, which
+ * reproduces 05.20 exactly; 0 reads "not entered".
+ * - `sellers1` to `sellers5`: sales headcount working member opportunities in
+ *   each model year (whole people).
+ * - `opportunitiesPerSeller`: qualified opportunities one seller can work in a
+ *   year. Sales capacity = sellers x opportunities per seller, tested against
+ *   the qualified opportunities the planned signings require.
+ * - `securedPipeline`: qualified opportunities actually in hand at the start
+ *   of the plan (evidence, not an assumption). Applied to the required
+ *   opportunities in year order until used up.
+ * - `memberCapacityStep`: the member's demand growth, percent, at which its
+ *   conventional operation adds a capacity tier (a hire, a team, a system);
+ *   a tier at each multiple of it.
+ * - `memberCapacityStepCost`: what each tier adds to the member's comparable
+ *   spend, percent of that spend. Analysis only: it shapes the economics of
+ *   growth (Member Value 04), not the network's figures.
+ */
+export const SELLER_KEYS = ["sellers1", "sellers2", "sellers3", "sellers4", "sellers5"] as const;
+export const V5_0521_KEYS = [...SELLER_KEYS, "opportunitiesPerSeller", "securedPipeline", "memberCapacityStep", "memberCapacityStepCost"] as const;
+export type V50521Key = (typeof V5_0521_KEYS)[number];
+export const V5_0521_DEFAULTS: Readonly<Record<V50521Key, number>> = {
+  sellers1: 0,
+  sellers2: 0,
+  sellers3: 0,
+  sellers4: 0,
+  sellers5: 0,
+  opportunitiesPerSeller: 0,
+  securedPipeline: 0,
+  memberCapacityStep: 0,
+  memberCapacityStepCost: 0,
+};
+
+export const ONBOARDING_CAPACITY_KEYS =["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
+
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
 export type LaunchDriver = keyof typeof LAUNCH_DRIVER;
 
-export const INVESTOR_V5_KEYS = [...V5_KEPT_KEYS, ...V5_NEW_KEYS, ...V5_0503_KEYS, ...V5_0504_KEYS, ...V5_0505_KEYS, ...V5_0506_KEYS, ...V5_0507_KEYS, ...V5_0508_KEYS] as const;
+export const INVESTOR_V5_KEYS = [
+  ...V5_KEPT_KEYS,
+  ...V5_NEW_KEYS,
+  ...V5_0503_KEYS,
+  ...V5_0504_KEYS,
+  ...V5_0505_KEYS,
+  ...V5_0506_KEYS,
+  ...V5_0507_KEYS,
+  ...V5_0508_KEYS,
+  ...V5_0509_KEYS,
+  ...V5_0510_KEYS,
+  ...V5_0511_KEYS,
+  ...V5_0512_KEYS,
+  ...V5_0513_KEYS,
+  ...V5_0514_KEYS,
+  ...V5_0515_KEYS,
+  ...V5_0517_KEYS,
+  ...V5_0518_KEYS,
+  ...V5_0519_KEYS,
+  ...V5_0521_KEYS,
+] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
 
@@ -367,7 +681,16 @@ export type FirmSizeTerms = { small?: Partial<InvestorV5Numbers>; large?: Partia
 export type InvestorV5Inputs = InvestorV5Numbers & { firmSizes?: FirmSizeTerms };
 
 /** Keys that may be negative (C3). */
-export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = ["priceAdjustment", "feeEscalation", "costDecline", "targetVcp"];
+export const V5_SIGNED_KEYS: readonly InvestorV5Key[] = [
+  "priceAdjustment",
+  "feeEscalation",
+  "costDecline",
+  "targetVcp",
+  ...GROWTH_KEYS.small,
+  ...GROWTH_KEYS.medium,
+  ...GROWTH_KEYS.large,
+  "acquisitionPace",
+];
 
 /** Keys that are codes: 0 or 1, or a billing term 0 to 2 (C3). */
 export const V5_FLAG_KEYS: readonly InvestorV5Key[] = ["pricingBasis", "dedicatedInCost", "fundingMode", "targetVcpMode", "leverMode"];
@@ -396,6 +719,10 @@ export const V5_NEW_INTEGER_KEYS: readonly InvestorV5Key[] = [
   "rampSmall",
   "rampMedium",
   "rampLarge",
+  "signingsMode",
+  "contractTerm",
+  "terminationNotice",
+  "salesCycle",
 ];
 
 /** Inputs a set or plan may flag as illustrative; approval waits until each is resolved. */
@@ -476,7 +803,13 @@ export type CostLine = {
    * over `months` months live, then by `ongoing`% a year, compounding
    * monthly. It runs on months live, never on the readiness lags.
    */
-  path?: { reduction: number; months: number; ongoing: number };
+  path?: { reduction: number; months: number; ongoing: number; lead?: number };
+  /**
+   * Model review 2026-12-15: the line follows activation alone, with no
+   * delivery floor. The three levers' existing operations move to the
+   * Firm-MSO as scope activates, so their cost follows scope.
+   */
+  followsActivation?: boolean;
 };
 
 export type CostFloors = {
@@ -676,7 +1009,7 @@ export type NetworkMonthV5 = {
   central: number;
   launchExpense: number;
   ebitda: number;
-  /** EBITDA less depreciation; equal in the investor lab, which has no capital expenditure. */
+  /** EBITDA less depreciation (release 05.19; equal to EBITDA with no capital expenditure). */
   ebita: number;
   billed: number;
   collected: number;
@@ -685,7 +1018,25 @@ export type NetworkMonthV5 = {
   contractLiabilities: number;
   otherWC: number;
   operatingCashFlow: number;
+  /** Operating cash flow less capital expenditure and tax paid (release 05.19; equal to it with neither). */
   freeCashFlow: number;
+  // Release 05.19: bad debt, depreciation, tax, capex and payables. Each is 0 at the inputs' defaults.
+  /** Billed revenue never collected, an expense in the month billed (inside EBITDA). */
+  badDebt: number;
+  /** Straight-line depreciation of the capital expenditure, non-cash. */
+  depreciation: number;
+  /** EBITDA less depreciation (no amortization), the pre-tax income: the model has no interest. */
+  ebit: number;
+  /** Income tax booked: the year's tax in the year's last month, 0 in the others. */
+  tax: number;
+  netIncome: number;
+  capex: number;
+  /** Income tax paid in the month (the year's last month). */
+  taxPaid: number;
+  /** Operating costs paid in the month (delivery, central and launch cost, after the payables days). */
+  costsPaid: number;
+  /** Operating costs incurred and not yet paid, at month end. */
+  payables: number;
   /** Funding received this month (the seed in fixed-seed mode). */
   financing: number;
   /** Cash at month end under the funding mode; may be negative (a shortfall, never filled). */
@@ -722,10 +1073,24 @@ export type FundingSummary = {
   capitalSelected?: number;
   openingCash?: number;
   minimumLiquidity?: number;
-  /** The reserve, percent of the peak deficit. */
+  /** The reserve, percent of the peak deficit (the contingency reserve; 0 in the Plan Case from 2026-12-16). */
   reservePercent?: number;
   /** External funding to keep cash at or above zero through month 60, before any reserve. */
   fundingToSustainability?: number;
+  /** Release 05.22, the three components of capitalization. Required operating capital: the peak cumulative operating funding need before reserves, less opening cash. */
+  requiredOperatingCapital?: number;
+  /** The liquidity reserve: the minimum cash balance the plan keeps. */
+  liquidityReserve?: number;
+  /** The contingency reserve: the reserve percentage on the 60-month peak need. */
+  contingencyReserve?: number;
+  /** Opening cash beyond the operating need, applied against the reserves (0 unless opening cash exceeds the peak need). */
+  openingCashCredit?: number;
+  /** Minimum capitalization: required operating capital plus the liquidity reserve (equals autoRaise60). */
+  minimumCapitalization?: number;
+  /** Cumulative external capital raised over the 60 months (the fixed seed, or the auto-sized raise). */
+  externalCapitalRaised?: number;
+  /** External capital raised above the minimum capitalization: available for contingencies or approved growth, otherwise unallocated. */
+  strategicHeadroom?: number;
   /** Always "Through month 60 only"; sustainability is never asserted beyond the horizon. */
   horizonNote: string;
 };
@@ -738,12 +1103,24 @@ export type SensitivityRowV5 = {
   autoRaise24: number;
   autoRaiseDelta: number;
   firstSustainedPositiveMonth: number | null;
+  /** Model review 2026-12-15: the 60-month funding need (peak cash need less opening cash), whatever the funding mode. */
+  fundingNeed60: number;
+  /** The change in the 60-month funding need against the scenario: the measure the tornado ranks. */
+  needDelta: number;
+  /** 2026-12-16, additive: the month of the lowest cash balance in this case. */
+  troughMonth: number;
+  /** 2026-12-16, additive: the 60-month requirement with the scenario's reserve in this case (the base plan's `autoRaise60` basis). */
+  autoRaise60: number;
 };
 
 /** Task 023: the sensitivity cases ranked by the absolute change in required capital, and one combined downside. */
 export type TornadoV5 = {
-  /** The required-capital measure ranked: the auto-sized 24-month raise, by its delta to the baseline. */
-  measure: "autoRaise24";
+  /**
+   * The required-capital measure ranked: the 60-month funding need (funding
+   * through sustainability), by its delta to the baseline (model review
+   * 2026-12-15; the 24-month raise missed cash lows after month 24).
+   */
+  measure: "fundingNeed60";
   /** Largest absolute delta first; ties keep the case order. `caseIndex` is the position in sensitivityCases. */
   ranked: (SensitivityRowV5 & { rank: number; caseIndex: number })[];
   /** Every standard case applied together, on the same funding events. */
@@ -786,6 +1163,10 @@ export type MemberAlternativesV5 = {
    * rate lies within 0 to 100%.
    */
   crossoverGrowth: number | null;
+  /** Release 05.21: the member's capacity tiers (Member Value 04); null when not entered. */
+  capacitySchedule: { stepPercent: number; stepCostPercent: number } | null;
+  /** The variable shares behind the crossover, percent, as entered: today's spend (v) and the MLO fee (w). Zero is "not entered". */
+  variableShares: { baseline: number; mlo: number };
   netCapabilityBenefit: CapabilityBenefitYearV5[];
 };
 
@@ -834,6 +1215,32 @@ export type LeverPointV5 = {
   marginCapability: number | null;
 };
 
+/** Release 05.17: the member's spend and the MLO fee at one level of demand growth (illustrative, linear). */
+export type GrowthPointV5 = {
+  /** Cumulative growth in operating demand, percent. */
+  growth: number;
+  /** Conventional: today's spend grown by its variable share, B x (1 + v x g). */
+  conventional: number;
+  /** MLO: the Year 1 fee grown by its variable share, F x (1 + m x g). */
+  mlo: number;
+  /** Annual gap, conventional less MLO; negative when the MLO costs more. */
+  gap: number;
+};
+
+/** Release 05.17: growth in operating demand, member side only (Builder Step 2). */
+export type GrowthV5 = {
+  /** g, v and m, percent. */
+  demandGrowth: number;
+  variableShareBaseline: number;
+  variableShareMlo: number;
+  /** B and F: today's spend and the Year 1 MLO fee at full scope, as in `inception`. */
+  baseline: number;
+  fee: number;
+  /** At g, and at 0, 25, 50, 75 and 100% growth. */
+  atGrowth: GrowthPointV5;
+  curve: GrowthPointV5[];
+};
+
 /** Release 05.08: the three levers for one firm (or the mix-weighted firm), at full scope. */
 export type LeversV5 = {
   /** Today's comparable spend, Year 1. */
@@ -852,6 +1259,8 @@ export type LeversV5 = {
   inception: LeverPointV5;
   afterTransformation: LeverPointV5;
   year5: LeverPointV5;
+  /** Release 05.17: growth in operating demand, member side only. */
+  growth: GrowthV5;
 };
 
 /** The one repeatable process (the v4 workflow helper's result). */

@@ -124,6 +124,10 @@ const PORTFOLIO: CatalogReportId[] = ["mso-profitability"];
 const SCALE: CatalogReportId[] = ["enterprise-scale"];
 const MIX: CatalogReportId[] = ["member-value", "mso-profitability", "enterprise-scale", "financial-performance", "capital-requirements", "summary"];
 const DRIVER: CatalogReportId[] = ["enterprise-scale", "financial-performance", "capital-requirements", "summary"];
+const STAFFING: CatalogReportId[] = ["mso-profitability", "enterprise-scale"];
+const DURABILITY: CatalogReportId[] = ["financial-performance", "capital-requirements", "summary"];
+const CAPEX: CatalogReportId[] = ["financial-performance", "capital-requirements", "investment-value", "summary"];
+const BILLING_RISK: CatalogReportId[] = ["financial-performance", "capital-requirements", "summary"];
 
 const K_YEAR = "USD K a year";
 const K_ONCE = "USD K";
@@ -152,7 +156,7 @@ const ROWS: Row[] = [
 
   // Commercial quote: components (profile), price position (scenario)
   // Release 05.08: the three levers
-  ["leverMode", "Pricing and cost model", "Whether the fee and delivery cost follow the three levers (operating savings, the Value Capture Premium and delivery efficiency) or the price position and planned cost lines.", "choice", "code", "profile", QUOTE, "advanced"],
+  ["leverMode", "Pricing and cost model", "Whether the fee and delivery cost follow the three levers (operating savings, the Value Capture Premium and process efficiency) or the price position and planned cost lines.", "choice", "code", "profile", QUOTE, "advanced"],
   ["operatingSavings", "Operating savings", "How much less the member pays for its existing operations than it spends on them today.", "rate", PCT, "profile", QUOTE, "advanced"],
   ["capabilityPremium", "Value Capture Premium", "The fee for new capabilities, as a share of the member's spend today.", "rate", PCT, "profile", QUOTE, "advanced"],
   ["pricingBasis", "Pricing basis", "Whether the fee is priced relative to the comparable baseline or built from catalog components.", "choice", "code", "profile", QUOTE, 2],
@@ -168,6 +172,15 @@ const ROWS: Row[] = [
   ["reimbursables", "Annual reimbursables", "Costs passed through to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["credits", "Annual credits", "Credits granted to the member each year.", "money", K_YEAR, "profile", QUOTE, 2],
   ["feeEscalation", "Annual contractual escalation", "The yearly change applied to committed fees under the contract.", "rate", PCT, "profile", QUOTE, 2],
+  // Release 05.11: contract term, renewal and early termination (financial spec Phase C)
+  ["contractTerm", "Contract term", "The initial contract term in months, counted from go-live; each renewal runs another term. Zero means no fixed term: the firm stays until it exits.", "months", "months", "profile", DURABILITY, 2],
+  ["renewalRate", "Renewal rate at term end", "The share of firms that renew at the end of each term; the rest exit then. Not used without a fixed term.", "rate", PCT, "profile", DURABILITY, 2],
+  ["terminationNotice", "Termination notice", "The months of notice a firm must give to end its contract early. Used for the termination exposure, not revenue.", "months", "months", "profile", DURABILITY, 2],
+  // Release 05.12: staffing, for the operating leverage metrics only (financial spec Phase D)
+  ["deliveryFteCost", "Loaded cost per delivery FTE", "The loaded annual cost of one delivery FTE. Delivery FTEs are the delivery personnel cost over it; with the levers on, the personnel cost is the existing operations' cost times the firm's personnel share today. Zero means not entered.", "money", K_YEAR, "profile", STAFFING, 3],
+  ["onboardingTeam", "Onboarding team per firm", "The FTEs working on each firm while it onboards, from signing to go-live. Zero means not entered.", "count", "FTEs", "profile", STAFFING, 4],
+  ["centralFteCost", "Loaded cost per central FTE", "The loaded annual cost of one central FTE. Central FTEs are central cost over it. Zero means not entered.", "money", K_YEAR, "base", STAFFING, 4],
+  ["terminationFee", "Early termination fee", "The fee due on early termination, in months of the contracted fee. Used for the termination exposure, not revenue.", "months", "months of fee", "profile", DURABILITY, 2],
   ["targetVcpMode", "Catalog base fee from a target VCP", "Whether a catalog quote's base fee is set from the target VCP (1) or entered directly as a quote (0).", "choice", "code", "profile", QUOTE, 2],
   ["targetVcp", "Target VCP", "The target price position of a catalog quote against the comparable baseline; it sets the base fee when the target VCP is used (analysis, never revenue).", "rate", PCT, "scenario", QUOTE, 2],
 
@@ -181,12 +194,19 @@ const ROWS: Row[] = [
   ["realizedMarginGain", "Realized margin gain", "Annual margin the firm actually realizes on existing work from the capability; zero means not entered.", "money", K_YEAR, "profile", ALTERNATIVES, "advanced"],
   ["variableShareBaseline", "Variable share of today's spend", "The share of the comparable baseline spend that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
   ["variableShareMlo", "Variable share of the MLO fee", "The share of the MLO fee that grows with demand.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  // Release 05.21: the member's capacity schedule (owner, 2026-12-16)
+  ["memberCapacityStep", "Member capacity step", "The demand growth at which the member's own operation adds a capacity tier (a hire, a team, a system), with a tier at each multiple of it. Zero means not entered.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["memberCapacityStepCost", "Cost of each member capacity tier", "What each capacity tier adds to the member's comparable spend, as a share of that spend.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  // Release 05.17: member side only; it never moves Spaarke's revenue, cost or capital.
+  ["demandGrowth", "Growth in operating demand", "How much the member's operating demand grows over the analysis period, in total. Today's spend grows by its variable share and the MLO fee by its own, so the gap between them shows what growth is worth to the member. Illustrative and linear; it does not change Spaarke's revenue, cost or capital.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
   // Delivery cost: levels (profile), decline and floor (scenario)
   // Release 05.08: delivery efficiency
-  ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee.", "rate", PCT, "profile", DELIVERY, "advanced"],
-  ["transformationReduction", "Delivery efficiency target", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
-  ["transformationMonths", "Transformation period", "The months from launch to reach the delivery efficiency target, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
+  ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee; not used when the annual cost of new capabilities is set.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["capabilityCost", "Annual cost of new capabilities", "The annual cost of delivering the new capabilities to one Firm-MSO at full scope, set on its own so a change to the fee does not change the cost. Zero uses the share of the fee instead.", "money", K_YEAR, "profile", DELIVERY, "advanced"],
+  ["transformationReduction", "Process efficiency gain", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
+  ["transformationMonths", "Transformation period", "The months from launch to reach the process efficiency gain, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
+  ["transformationLead", "Transformation months before go-live", "How many months of the transformation are done during onboarding, before the firm goes live, so its existing operations start at go-live already that far along. At most the months from signing to go-live; zero starts the transformation at go-live.", "months", "months", "profile", DELIVERY, "advanced"],
   ["ongoingEfficiency", "Ongoing efficiency after the transformation", "How much the cost of existing operations keeps falling each year after the transformation, from continuing productivity.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["costPersonnel", "Delivery personnel cost per year", "The annual cost of the people who deliver the service.", "money", K_YEAR, "profile", DELIVERY, 3],
   ["costTechnology", "Technology and AI cost per year", "The annual technology and AI cost of delivery.", "money", K_YEAR, "profile", DELIVERY, 3],
@@ -219,14 +239,16 @@ const ROWS: Row[] = [
   ["exitAfterMonths", "Months before a Firm-MSO exits (attrition)", "How long each Firm-MSO stays live before it exits the network; zero means no exits.", "months", "months", "scenario", NETWORK, 4],
 
   // Launch driver and the top-down revenue target (scenario, release 05.04)
-  ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1) or the plan scaled to reach the Year 5 revenue target (2).", "choice", "code", "scenario", DRIVER, 4],
-  ["revenueTarget5", "Year 5 revenue target", "The Year 5 recognized revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
+  ["launchDriver", "What sets the launches", "Whether the launches come from the launch plan (0), the acquisition funnel's expected signings (1), the plan scaled to reach the Year 5 revenue target (2) or the signings by firm size (3).", "choice", "code", "scenario", DRIVER, 4],
+  ["revenueTarget5", "Year 5 revenue target", "The Year 5 revenue the network aims for; it sets the launches when the revenue target drives them and is a top-down check otherwise. Zero means not set.", "money", K_YEAR, "scenario", DRIVER, 4],
 
   // Signings by firm size, with onboarding and ramp by size (scenario, release 05.05)
   ["signSmall1", "Small firms signed in Year 1", "The number of small member firms that sign in Year 1; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signSmall2", "Small firms signed in Year 2", "The number of small member firms that sign in Year 2; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signSmall3", "Small firms signed in Year 3", "The number of small member firms that sign in Year 3; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signSmall4", "Small firms signed in Year 4", "The number of small member firms that sign in Year 4; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  // Release 05.18: a timing profile on the signings (or launches), keeping the five-year total.
+  ["acquisitionPace", "Acquisition pace", "Moves member signings earlier (positive) or later (negative) while keeping the five-year total: at +20%, a fifth of each year's signings move one year earlier. Signings moved later than Year 5 drop out of the plan and are reported. A timing profile, not a growth rate.", "rate", PCT, "scenario", NETWORK, 4],
   ["signSmall5", "Small firms signed in Year 5", "The number of small member firms that sign in Year 5; each goes live after the small onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signMedium1", "Medium firms signed in Year 1", "The number of medium member firms that sign in Year 1; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signMedium2", "Medium firms signed in Year 2", "The number of medium member firms that sign in Year 2; each goes live after the medium onboarding time.", "count", "firms", "scenario", NETWORK, 4],
@@ -238,6 +260,19 @@ const ROWS: Row[] = [
   ["signLarge3", "Large firms signed in Year 3", "The number of large member firms that sign in Year 3; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signLarge4", "Large firms signed in Year 4", "The number of large member firms that sign in Year 4; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
   ["signLarge5", "Large firms signed in Year 5", "The number of large member firms that sign in Year 5; each goes live after the large onboarding time.", "count", "firms", "scenario", NETWORK, 4],
+  ["signingsMode", "How the signings by year are set", "Whether each size's signings in Years 2 to 5 are entered as counts (0) or set from its Year 1 signings and a growth rate for each year (1).", "choice", "code", "scenario", NETWORK, 4],
+  ["growthSmall2", "Small firm signings growth in Year 2", "How much small firm signings grow in Year 2 over Year 1, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthSmall3", "Small firm signings growth in Year 3", "How much small firm signings grow in Year 3 over Year 2, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthSmall4", "Small firm signings growth in Year 4", "How much small firm signings grow in Year 4 over Year 3, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthSmall5", "Small firm signings growth in Year 5", "How much small firm signings grow in Year 5 over Year 4, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthMedium2", "Medium firm signings growth in Year 2", "How much medium firm signings grow in Year 2 over Year 1, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthMedium3", "Medium firm signings growth in Year 3", "How much medium firm signings grow in Year 3 over Year 2, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthMedium4", "Medium firm signings growth in Year 4", "How much medium firm signings grow in Year 4 over Year 3, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthMedium5", "Medium firm signings growth in Year 5", "How much medium firm signings grow in Year 5 over Year 4, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthLarge2", "Large firm signings growth in Year 2", "How much large firm signings grow in Year 2 over Year 1, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthLarge3", "Large firm signings growth in Year 3", "How much large firm signings grow in Year 3 over Year 2, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthLarge4", "Large firm signings growth in Year 4", "How much large firm signings grow in Year 4 over Year 3, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
+  ["growthLarge5", "Large firm signings growth in Year 5", "How much large firm signings grow in Year 5 over Year 4, in percent; read when signings are set from Year 1 and growth rates.", "rate", PCT, "scenario", NETWORK, 4],
   ["onboardSmall", "Small firm onboarding", "Months from a small firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
   ["onboardMedium", "Medium firm onboarding", "Months from a medium firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
   ["onboardLarge", "Large firm onboarding", "Months from a large firm signing to its Firm-MSO going live; revenue starts at go-live.", "months", "months", "scenario", NETWORK, 4],
@@ -250,6 +285,23 @@ const ROWS: Row[] = [
   ["signQ4", "Signings in quarter 4", "The share of each year's signings that fall in quarter 4; the four quarters add up to 100%.", "rate", PCT, "scenario", NETWORK, 4],
 
   // Funnel (scenario)
+  // Release 05.15: the sales cycle and onboarding capacity, report only (financial spec Phase E)
+  ["salesCycle", "Sales cycle", "The months from a qualified opportunity to signing, by firm size. Used for the pipeline in progress, not revenue. Zero means not entered.", "months", "months", "profile", FUNNEL, 4],
+  ["onboardingCapacity1", "Onboarding FTEs available, Year 1", "The onboarding FTEs available in Year 1, against the onboarding team the firms onboarding need. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity2", "Onboarding FTEs available, Year 2", "The onboarding FTEs available in Year 2. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity3", "Onboarding FTEs available, Year 3", "The onboarding FTEs available in Year 3. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity4", "Onboarding FTEs available, Year 4", "The onboarding FTEs available in Year 4. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  ["onboardingCapacity5", "Onboarding FTEs available, Year 5", "The onboarding FTEs available in Year 5. Zero means no limit.", "count", "FTEs", "base", FUNNEL, 4],
+  // Release 05.19: a limit on the members that start operating each year
+  ["onboardingLimit", "Most members onboarded in a year", "The most new members that can start operating (go live) in a year. Members over the limit start at the beginning of the next year, ahead of that year's own. Zero means no limit.", "count", "members a year", "scenario", NETWORK, 4],
+  // Release 05.21: commercial capacity (owner, 2026-12-16)
+  ["sellers1", "Sales headcount, Year 1", "The people working member opportunities in Year 1. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers2", "Sales headcount, Year 2", "The people working member opportunities in Year 2. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers3", "Sales headcount, Year 3", "The people working member opportunities in Year 3. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers4", "Sales headcount, Year 4", "The people working member opportunities in Year 4. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["sellers5", "Sales headcount, Year 5", "The people working member opportunities in Year 5. With the opportunities each can work, it sets the sales capacity tested against the opportunities the plan requires. Zero means not entered.", "count", "people", "scenario", FUNNEL, 4],
+  ["opportunitiesPerSeller", "Opportunities per seller", "The qualified opportunities one seller can work through to a decision in a year. Zero means not entered.", "count", "opportunities a year", "scenario", FUNNEL, 4],
+  ["securedPipeline", "Secured pipeline", "Qualified opportunities actually in hand at the start of the plan: evidence, not an assumption. Used against the opportunities the plan requires, in year order. Zero means none entered.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["qualified", "Qualified opportunities", "The number of qualified member opportunities.", "count", "opportunities", "scenario", FUNNEL, 4],
   ["designRate", "Share that advance to design", "The share of qualified opportunities that advance to design.", "rate", PCT, "scenario", FUNNEL, 4],
   ["signRate", "Share of designs that sign", "The share of designs that sign as members.", "rate", PCT, "scenario", FUNNEL, 4],
@@ -257,20 +309,26 @@ const ROWS: Row[] = [
 
   // Central cost (base)
   // No longer offered in the lab (Ralph, 2026-12-14); kept at 0 for older records.
-  ["capacityMode", "Stepped central capacity after Year 2", "Whether central capacity grows in steps after Year 2.", "choice", "code", "base", CENTRAL, "advanced"],
+  ["capacityMode", "Stepped central capacity", "Whether central cost is the budget only (0), the Year 2 budget plus capacity steps after Year 2 (1), or each year's core budget plus capacity steps from Year 1 that each cost less than the one before (2), or the Year 1 budget until it is the central share of revenue, then that share of revenue (3).", "choice", "code", "base", CENTRAL, "advanced"],
+  ["centralRevenueShare", "Central cost as a share of revenue", "With central cost scaling with revenue, the share of annualized Firm-MSO revenue that central SG&A follows once the Year 1 budget is outgrown.", "rate", PCT, "base", CENTRAL, "advanced"],
+  ["centralShareDecline", "Fall in the central share per doubling of revenue", "With central cost scaling with revenue, how much the share falls, in percent of itself, each time revenue doubles beyond the point where it took over from the Year 1 budget.", "rate", PCT, "base", CENTRAL, "advanced"],
   ["direct1", "Year 1 direct budget", "The central direct budget for Year 1.", "money", K_YEAR, "base", CENTRAL, 4],
   ["direct2", "Year 2 direct budget", "The central direct budget for Year 2.", "money", K_YEAR, "base", CENTRAL, 4],
   ["indirectShare", "Indirect expenses as a share of total", "The share of the central budget that is indirect expense.", "rate", PCT, "base", CENTRAL, 4],
   ["centralGrowth", "Annual central budget growth after Year 2", "How fast the central budget grows each year after Year 2.", "rate", PCT, "base", CENTRAL, 4],
   ["baseCapacity", "Firm-MSOs the base central budget supports", "The number of Firm-MSOs the base central budget can support.", "count", "Firm-MSOs", "base", CENTRAL, 4],
   ["capacityIncrement", "Firm-MSOs added per capacity step", "The number of Firm-MSOs each capacity step adds.", "count", "Firm-MSOs", "base", CENTRAL, 4],
-  ["capacityCost", "Annual cost per capacity step", "The annual central cost of each capacity step.", "money", K_YEAR, "base", CENTRAL, 4],
+  ["capacityCost", "Annual cost per capacity step", "The annual central cost of each capacity step; with steps from Year 1 and scale economies, the cost of the first step.", "money", K_YEAR, "base", CENTRAL, 4],
+  ["capacityStepDecline", "Scale economies per capacity step", "How much less each capacity step costs than the one before, in percent, with capacity steps.", "rate", PCT, "base", CENTRAL, 4],
 
   // Billing (base) and collection (scenario)
   ["baseBilling", "Base fee billing", "When the base fee is billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
   ["optionBilling", "Option fee billing", "When option fees are billed: in the month, in advance or in arrears.", "choice", "code", "base", BILLING, 5],
   ["advanceMonths", "Months billed per advance invoice", "The number of months each advance invoice covers.", "months", "months", "base", BILLING, 5],
   ["collectionLag", "Collection lag", "The time between billing and collecting cash.", "months", "months", "scenario", BILLING, 5],
+  // Release 05.19: collection risk and payables timing
+  ["badDebtRate", "Bad debt", "The share of billed revenue that is never collected: an expense in the month billed, inside EBITDA, and the same share of each collection lost. Zero means every invoice is paid.", "rate", PCT, "scenario", BILLING_RISK, 5],
+  ["payablesDays", "Days payable outstanding", "The days between incurring an operating cost (delivery, central and launch cost) and paying it. Cash timing only: costs and EBITDA do not change. Zero means costs are paid in the month incurred.", "count", "days", "scenario", BILLING, 5],
 
   // Funding and cash (base; the scenario owns reserve and launch expense)
   ["fundingMode", "Funding", "Whether the plan uses a fixed seed or a raise sized to the cash need.", "choice", "code", "base", FUNDING, 5],
@@ -285,15 +343,24 @@ const ROWS: Row[] = [
   ["launchShareMedium", "Launch cost, medium firms", "The one-time cost of launching a medium firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
   ["launchShareLarge", "Launch cost, large firms", "The one-time cost of launching a large firm's Firm-MSO, as a share of that firm's operating spend today.", "rate", PCT, "scenario", FUNDING, 5],
   ["otherWorkingCapital", "Other working capital per MSO", "Working capital each Firm-MSO needs, excluding receivables.", "money", K_ONCE, "base", FUNDING, 5],
+  // Release 05.19: capital expenditure, depreciation and income tax
+  ["capex1", "Capital expenditure, Year 1", "Central capital expenditure in Year 1, spent evenly over the year: a cash outflow below operating cash flow, depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex2", "Capital expenditure, Year 2", "Central capital expenditure in Year 2, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex3", "Capital expenditure, Year 3", "Central capital expenditure in Year 3, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex4", "Capital expenditure, Year 4", "Central capital expenditure in Year 4, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["capex5", "Capital expenditure, Year 5", "Central capital expenditure in Year 5, spent evenly over the year and depreciated over the depreciation life. Zero means none.", "money", K_YEAR, "base", CAPEX, 5],
+  ["depreciationLife", "Depreciation life", "The years over which capital expenditure is depreciated, straight line from the month it is spent. Depreciation is a non-cash expense below EBITDA. Needed when any capital expenditure is entered; zero means not entered.", "years", "years", "base", CAPEX, 5],
+  ["taxRate", "Income tax rate", "The tax rate on positive pre-tax income, after losses from earlier years are used. Computed for each model year and paid in the year's last month. Zero means tax is not modeled.", "rate", PCT, "base", CAPEX, 5],
 
-  // Steady-state illustrations outside the axes (base)
-  ["small", "Small member firms", "The number of small member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
-  ["mid", "Mid-sized member firms", "The number of mid-sized member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
-  ["large", "Larger member firms", "The number of larger member firms in the steady-state portfolio.", "count", "firms", "base", PORTFOLIO, "advanced"],
-  ["smallFee", "Small firm annual contract", "The annual contract of a small member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
-  ["largeFee", "Larger firm annual contract", "The annual contract of a larger member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
-  ["smallCost", "Small firm annual delivery cost", "The annual delivery cost of a small member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
-  ["largeCost", "Larger firm annual delivery cost", "The annual delivery cost of a larger member firm in the portfolio.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  // Steady-state illustrations outside the axes (base). Model review 2026-12-15 (F3): the portfolio reads the firm sizes now,
+  // so the seven count, fee and cost illustrations below are retired; they stay in the schema so older sets still parse.
+  ["small", "Small member firms", "The number of small member firms in the steady-state portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["mid", "Mid-sized member firms", "The number of mid-sized member firms in the steady-state portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["large", "Larger member firms", "The number of larger member firms in the steady-state portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "count", "firms", "base", PORTFOLIO, "advanced"],
+  ["smallFee", "Small firm annual contract", "The annual contract of a small member firm in the portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["largeFee", "Larger firm annual contract", "The annual contract of a larger member firm in the portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["smallCost", "Small firm annual delivery cost", "The annual delivery cost of a small member firm in the portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
+  ["largeCost", "Larger firm annual delivery cost", "The annual delivery cost of a larger member firm in the portfolio. Retired in engine 05.09: the portfolio now reads the firm sizes, so this input is not used.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
   ["targetFirms", "Target firms", "A planning estimate of the firms the network could serve.", "count", "firms", "base", PORTFOLIO, "advanced"],
   ["incrementalOverhead", "Illustrative annual allocated overhead", "Central overhead allocated to one Firm-MSO, for illustration.", "money", K_YEAR, "base", PORTFOLIO, "advanced"],
   ["initialCapital", "Illustrative initial capital", "The capital one Firm-MSO needs at launch, for illustration.", "money", K_ONCE, "base", PORTFOLIO, "advanced"],
@@ -353,7 +420,20 @@ const CAPACITY_CHOICES: BuilderChoice[] = [
     label: "Stepped capacity after Year 2",
     description: "From Year 3, central cost is the Year 2 budget plus the cost of each capacity step the operating Firm-MSOs need beyond the base capacity.",
   },
+  {
+    value: 2,
+    label: "Core budget plus steps with scale economies",
+    description:
+      "From Year 1, central cost is the year's core budget plus a capacity step for each block of operating Firm-MSOs beyond the base capacity, each step costing less than the one before.",
+  },
+  {
+    value: 3,
+    label: "Year 1 budget, then a share of revenue",
+    description:
+      "Central cost holds at the Year 1 budget until that budget is the central share of annualized Firm-MSO revenue, then follows that share of revenue, the share falling each time revenue doubles.",
+  },
 ];
+const SHARE_MODE = { key: "capacityMode", in: [3] } as const satisfies BuilderVisibility;
 
 const RELATIVE = { key: "pricingBasis", in: [0] } as const satisfies BuilderVisibility;
 const LEVERS_OFF = { key: "leverMode", in: [0] } as const satisfies BuilderVisibility;
@@ -367,7 +447,23 @@ const PLAN_SHAPE = { key: "launchDriver", in: [0, 2] } as const satisfies Builde
 const BY_SIZE = { key: "launchDriver", in: [3] } as const satisfies BuilderVisibility;
 const NOT_BY_SIZE = { key: "launchDriver", in: [0, 1, 2] } as const satisfies BuilderVisibility;
 const FIXED_SEED = { key: "fundingMode", in: [0] } as const satisfies BuilderVisibility;
-const STEPPED = { key: "capacityMode", in: [1] } as const satisfies BuilderVisibility;
+const STEPPED = { key: "capacityMode", in: [1, 2] } as const satisfies BuilderVisibility;
+// Scale economies apply to capacity steps in both stepped modes: after Year 2 (1) and from Year 1 (2).
+const STEP_ECONOMIES = { key: "capacityMode", in: [1, 2] } as const satisfies BuilderVisibility;
+const SIGNINGS_TYPED = { key: "signingsMode", in: [0] } as const satisfies BuilderVisibility;
+const SIGNINGS_GROWTH = { key: "signingsMode", in: [1] } as const satisfies BuilderVisibility;
+const SIGNINGS_MODE_CHOICES: BuilderChoice[] = [
+  {
+    value: 0,
+    label: "Counts by year",
+    description: "The firms signed each year are entered for each size.",
+  },
+  {
+    value: 1,
+    label: "Year 1 and growth rates",
+    description: "Each size's Year 1 signings grow by a rate entered for each later year.",
+  },
+];
 
 const G_PORTFOLIO = "Steady-state portfolio illustration";
 const G_QUOTE = "Quote components";
@@ -388,6 +484,8 @@ const G_LEVERAGE = "Operating leverage illustration";
 const G_BILLING = "Billing and collections";
 const G_WORKING = "Working capital";
 const G_ILLUSTRATIONS = "Illustrations outside the cash plan";
+const G_CAPEX = "Capital expenditure and depreciation";
+const G_TAX = "Income tax";
 
 const MIX_Q = "What share of the Firm-MSOs serve small, medium and large member firms?";
 const LAUNCH_Q = "How many Firm-MSOs launch in each year?";
@@ -395,6 +493,8 @@ const SIGN_Q = "How many firms of each size sign in each year?";
 const G_SIGN = { Small: "Small firms signed", Medium: "Medium firms signed", Large: "Large firms signed" } as const;
 const G_ONBOARD = "Onboarding and ramp by firm size";
 const G_QUARTERS = "Signings by quarter";
+const G_CONTRACT = "Contract term and renewal";
+const G_STAFFING = "Staffing (operating leverage metrics)";
 const BUDGET_Q = "What does the central team cost in Years 1 and 2?";
 
 /** Every input's Builder placement. A Record, so the compiler proves each input has exactly one. */
@@ -428,9 +528,17 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   leverMode: at(2, "decision", "profile", "choice", { choices: LEVER_CHOICES, hidden: true, question: "How are the fee and delivery cost set?" }),
   operatingSavings: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much should the member save on its existing operations?" }),
   capabilityPremium: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What premium does the member pay for new capabilities?" }),
+  demandGrowth: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much could the member's operating demand grow?" }),
   pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, visibleWhen: LEVERS_OFF, question: "How is the fee set?" }),
   priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
   feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
+  contractTerm: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
+  renewalRate: at(2, "detailed", "profile", "percent", { group: G_CONTRACT }),
+  terminationNotice: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
+  terminationFee: at(2, "detailed", "profile", "months", { group: G_CONTRACT }),
+  deliveryFteCost: at(3, "detailed", "profile", "currency", { group: G_STAFFING }),
+  onboardingTeam: at(4, "detailed", "profile", "count", { group: G_STAFFING }),
+  centralFteCost: at(4, "detailed", "enterprise", "currency", { group: G_STAFFING }),
   targetVcpMode: at(2, "material", "profile", "choice", { choices: TARGET_VCP_CHOICES, visibleWhen: CATALOGUE, question: "Is the base fee quoted directly or set from a target price position?" }),
   targetVcp: at(2, "material", "profile", "percent", { visibleWhen: { key: "targetVcpMode", in: [1] }, question: "Where should the quote sit against today's spend?" }),
   baseFee: at(2, "material", "profile", "currency", { visibleWhen: { key: "targetVcpMode", in: [0] }, question: "What is the catalog base fee?" }),
@@ -448,6 +556,9 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   transitionCost: at(2, "detailed", "profile", "currency", { group: G_ALTERNATIVES }),
   variableShareBaseline: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
   variableShareMlo: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  // Release 05.21
+  memberCapacityStep: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
+  memberCapacityStepCost: at(2, "detailed", "profile", "percent", { group: G_ALTERNATIVES }),
   avoidedInvestment: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
   newServiceRevenue: at(2, "detailed", "profile", "currency", { group: G_DIVIDEND }),
   newServiceMargin: at(2, "detailed", "profile", "percent", { group: G_DIVIDEND }),
@@ -457,7 +568,9 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   transformationReduction: at(3, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much more efficient does delivery of existing operations become?" }),
   transformationMonths: at(3, "material", "profile", "months", { visibleWhen: LEVERS_ON, question: "How many months from launch does the transformation take?" }),
   ongoingEfficiency: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much does delivery keep improving each year after that?" }),
+  transformationLead: at(3, "material", "profile", "months", { visibleWhen: LEVERS_ON, question: "How many months of the transformation happen during onboarding, before go-live?" }),
   capabilityCostShare: at(3, "material", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What do new capabilities cost to deliver, as a share of their fee?" }),
+  capabilityCost: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_ON, question: "What do new capabilities cost to deliver each year, whatever their fee?" }),
   costPersonnel: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do the people who deliver the service cost each year?" }),
   costTechnology: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What do technology and AI cost each year?" }),
   costOther: at(3, "material", "profile", "currency", { visibleWhen: LEVERS_OFF, question: "What other delivery cost is there each year?" }),
@@ -482,22 +595,38 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   launches3: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches4: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
   launches5: at(4, "material", "portfolio", "schedule", { group: G_PLAN, visibleWhen: PLAN_SHAPE, question: LAUNCH_Q }),
+  // Release 05.18: not under the funnel driver, which sets its own launches.
+  acquisitionPace: at(4, "material", "portfolio", "percent", { visibleWhen: { key: "launchDriver", in: [0, 2, 3] }, question: "Should members sign sooner or later than planned, keeping the same total?" }),
   // Release 05.05: signings by firm size, shown only when they drive the launches.
   signSmall1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signSmall2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signSmall3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signSmall4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signSmall5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signSmall2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signSmall3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signSmall4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signSmall5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Small, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
   signMedium1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signMedium2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signMedium3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signMedium4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signMedium5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signMedium2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signMedium3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signMedium4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signMedium5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
   signLarge1: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signLarge2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signLarge3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signLarge4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
-  signLarge5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: BY_SIZE, question: SIGN_Q }),
+  signLarge2: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signLarge3: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signLarge4: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  signLarge5: at(4, "material", "portfolio", "schedule", { group: G_SIGN.Large, visibleWhen: SIGNINGS_TYPED, question: SIGN_Q }),
+  // Release 05.09: Year 1 signings and growth rates by size and year, shown when they set the signings.
+  signingsMode: at(4, "material", "portfolio", "choice", { visibleWhen: BY_SIZE, choices: SIGNINGS_MODE_CHOICES, question: "How are the signings by year set?" }),
+  growthSmall2: at(4, "material", "portfolio", "percent", { group: G_SIGN.Small, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthSmall3: at(4, "material", "portfolio", "percent", { group: G_SIGN.Small, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthSmall4: at(4, "material", "portfolio", "percent", { group: G_SIGN.Small, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthSmall5: at(4, "material", "portfolio", "percent", { group: G_SIGN.Small, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthMedium2: at(4, "material", "portfolio", "percent", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthMedium3: at(4, "material", "portfolio", "percent", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthMedium4: at(4, "material", "portfolio", "percent", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthMedium5: at(4, "material", "portfolio", "percent", { group: G_SIGN.Medium, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthLarge2: at(4, "material", "portfolio", "percent", { group: G_SIGN.Large, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthLarge3: at(4, "material", "portfolio", "percent", { group: G_SIGN.Large, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthLarge4: at(4, "material", "portfolio", "percent", { group: G_SIGN.Large, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
+  growthLarge5: at(4, "material", "portfolio", "percent", { group: G_SIGN.Large, visibleWhen: SIGNINGS_GROWTH, question: "How fast do signings grow each year?" }),
   onboardSmall: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
   onboardMedium: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
   onboardLarge: at(4, "material", "portfolio", "months", { group: G_ONBOARD, visibleWhen: BY_SIZE, question: "How long does each size of firm take from signing to go-live?" }),
@@ -511,6 +640,20 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   // Always shown: it sets the launches with the revenue target driver and is the top-down cross-check with the others.
   revenueTarget5: at(4, "material", "portfolio", "currency", { question: "What Year 5 revenue should the network reach?" }),
   // Always shown: the funnel sets the launches with the funnel driver and checks their feasibility with the others.
+  salesCycle: at(4, "detailed", "profile", "months", { group: G_FUNNEL }),
+  onboardingCapacity1: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity2: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity3: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity4: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  onboardingCapacity5: at(4, "detailed", "enterprise", "count", { group: G_STAFFING }),
+  // Release 05.21: sales capacity and the secured pipeline.
+  sellers1: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers2: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers3: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers4: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  sellers5: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  opportunitiesPerSeller: at(4, "detailed", "enterprise", "count", { group: G_FUNNEL }),
+  securedPipeline: at(4, "detailed", "portfolio", "count", { group: G_FUNNEL }),
   qualified: at(4, "material", "portfolio", "count", { group: G_FUNNEL, question: "How many qualified member opportunities are there each year?" }),
   designRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of them advance to design?" }),
   signRate: at(4, "material", "portfolio", "percent", { group: G_FUNNEL, question: "What share of designs sign?" }),
@@ -518,6 +661,8 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   activationRamp: at(4, "material", "portfolio", "months", { question: "How long does a new Firm-MSO take to reach its full scope?" }),
   launchDelay: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
   exitAfterMonths: at(4, "detailed", "portfolio", "months", { group: G_TIMING }),
+  // Release 05.19: a yearly limit on members starting to operate.
+  onboardingLimit: at(4, "detailed", "portfolio", "count", { group: G_TIMING }),
   launchExpense: at(4, "detailed", "enterprise", "currency", { group: G_LAUNCH_COST }),
   launchShareSmall: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
   launchShareMedium: at(4, "detailed", "enterprise", "percent", { group: G_LAUNCH_COST }),
@@ -530,6 +675,9 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   baseCapacity: at(4, "detailed", "enterprise", "count", { group: G_CAPACITY, visibleWhen: STEPPED }),
   capacityIncrement: at(4, "detailed", "enterprise", "count", { group: G_CAPACITY, visibleWhen: STEPPED }),
   capacityCost: at(4, "detailed", "enterprise", "currency", { group: G_CAPACITY, visibleWhen: STEPPED }),
+  capacityStepDecline: at(4, "detailed", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: STEP_ECONOMIES }),
+  centralRevenueShare: at(4, "material", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: SHARE_MODE, question: "Once the business outgrows the Year 1 budget, what share of revenue does central SG&A take?" }),
+  centralShareDecline: at(4, "detailed", "enterprise", "percent", { group: G_CAPACITY, visibleWhen: SHARE_MODE }),
   scaleMembers: at(4, "detailed", "enterprise", "count", { group: G_LEVERAGE }),
   scaleBudget: at(4, "detailed", "enterprise", "currency", { group: G_LEVERAGE }),
 
@@ -545,6 +693,16 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   optionBilling: at(5, "detailed", "portfolio", "choice", { group: G_BILLING, choices: BILLING_CHOICES, visibleWhen: CATALOGUE }),
   advanceMonths: at(5, "detailed", "portfolio", "months", { group: G_BILLING }),
   otherWorkingCapital: at(5, "detailed", "portfolio", "currency", { group: G_WORKING }),
+  // Release 05.19
+  payablesDays: at(5, "detailed", "enterprise", "number", { group: G_WORKING }),
+  badDebtRate: at(5, "detailed", "portfolio", "percent", { group: G_BILLING }),
+  capex1: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex2: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex3: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex4: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  capex5: at(5, "detailed", "enterprise", "currency", { group: G_CAPEX }),
+  depreciationLife: at(5, "detailed", "enterprise", "number", { group: G_CAPEX }),
+  taxRate: at(5, "detailed", "enterprise", "percent", { group: G_TAX }),
   initialCapital: at(5, "detailed", "portfolio", "currency", { group: G_ILLUSTRATIONS }),
 };
 
@@ -573,7 +731,9 @@ export const axisOf = (id: string): Axis | undefined => BY_ID.get(id)?.axis;
  * numeric control or change list ever reads it: the Small and Large firm
  * terms of the firm mix, each a patch of profile-owned inputs over the base
  * (Medium) inputs. It comes from the set's `firmSizes` field (base: the
- * approved set owns it), never from an axis option or the investor.
+ * approved set owns it). A case may replace it with its own terms (2026-12-15):
+ * the Downside or Upside preset and the matching business scenario option
+ * carry the same `firmSizes`. Never from another axis or the investor.
  */
 export const FIRM_SIZES_INPUT = {
   id: "firmSizes",

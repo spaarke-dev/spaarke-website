@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { isDiligenceOpen } from "@/lib/engagement/authorize";
-import { getFitRules, scoreFit, type BandId } from "@/lib/engagement/fit-score";
+import { scoreFit, type BandId } from "@/lib/engagement/fit-score";
 import { DISPOSITION_LABELS, listEngagements, programType, type Engagement, type ProgramType } from "@/lib/engagement/records";
 import { listContactActivities } from "@/lib/market/activity";
 import { listAccessRequests } from "@/lib/market/access-requests";
@@ -193,9 +193,8 @@ export async function loadDashboard(roles: readonly string[], since: string, now
     const results = await campaignResults(campaign.slug, roles);
     if (!results) continue;
     const type = programType(campaign)!;
-    const [list, { rules }, requests, material] = await Promise.all([
+    const [list, requests, material] = await Promise.all([
       listEngagements(campaign.slug),
-      getFitRules(campaign.slug).catch(() => ({ rules: null })),
       listAccessRequests(campaign.slug).catch(() => []),
       getMaterial(campaign.slug).catch(() => null),
     ]);
@@ -210,7 +209,7 @@ export async function loadDashboard(roles: readonly string[], since: string, now
           listContactActivities(r.contactId, 1000).catch(() => [] as Activity[]),
           chatTopicsSince(r.contactId, campaign.slug, since).catch(() => []),
         ]);
-        return [r.contactId, { acts: acts.filter((a) => !a.campaignSlug || a.campaignSlug === campaign.slug), chats }] as const;
+        return [r.contactId, { acts: acts.filter((a) => !a.scanner && (!a.campaignSlug || a.campaignSlug === campaign.slug)), chats }] as const;
       }),
     );
 
@@ -222,9 +221,7 @@ export async function loadDashboard(roles: readonly string[], since: string, now
       const chats = members.flatMap((m) => perMember.get(m.contactId)?.chats ?? []);
       const lab = await scenarioUse({ programSlug: campaign.slug, engagementId: e.id }, since).catch(() => null);
       const recentActs = acts.filter((a) => a.occurredAt >= since);
-      const fitScores = rules
-        ? members.map((m) => scoreFit(fitAnswersOf(m), rules)).filter((s): s is NonNullable<typeof s> => Boolean(s))
-        : [];
+      const fitScores = members.map((m) => scoreFit(fitAnswersOf(m))).filter((s): s is NonNullable<typeof s> => Boolean(s));
       const best = fitScores.sort((a, b) => b.score - a.score)[0];
       const meetings = members.map((m) => upcoming.get(m.contactId)).filter((s): s is string => Boolean(s)).sort();
       for (const c of chats) for (const t of c.topics) topicCounts.set(t, (topicCounts.get(t) ?? 0) + 1);

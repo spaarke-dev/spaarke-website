@@ -4,14 +4,22 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent
 import type { InvestorV5Outputs } from "@/lib/scenario/investor-v5";
 import type { InvestorV5Inputs } from "@/lib/scenario/commercial/types";
 import { CATALOG, catalogEntry, type CatalogEntry, type CatalogReportId } from "@/lib/scenario/catalog";
-import { BUILDER_STAGES } from "@/lib/scenario/builder";
+import { appliesTo, BUILDER_STAGES } from "@/lib/scenario/builder";
+import { launchMode, signedMix, signingsBySize, toBottomUp, toTopDown, type LaunchMode } from "@/lib/scenario/launch-mode";
 import { exhibitById } from "@/lib/reports/registry";
 import { REPORT_TABS, type Audience, type DataTableDef, type ExhibitDef, type ReportDef, type ReportTab, type ReportTarget } from "@/lib/reports/types";
 import { dataTablesFor } from "@/lib/reports/data-tables";
+import { hasReportHeadline, reportHeadline } from "@/lib/reports/report-headlines";
 import { FieldControl } from "@/components/scenario/parts";
-import { allInvestorFieldsV5, investorViewsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
+import { allInvestorFieldsV5, type FieldV5 } from "@/components/scenario/investor/views-v5";
 import { labLinkSearch } from "@/components/scenario/investor/shell-state";
 import { SUMMARY_READS, SummaryDashboard } from "./SummaryDashboard";
+import { scenarioCaseName } from "@/lib/reports/executive-overview";
+import { MemberValueAnalysis } from "./MemberValueReport";
+import { CapitalRequirementsAnalysis } from "./CapitalRequirementsReport";
+import { FinancialPerformanceAnalysis } from "./FinancialPerformanceReport";
+import { EnterpriseScaleAnalysis } from "./EnterpriseScaleReport";
+import { MsoProfitabilityAnalysis } from "./MsoProfitabilityReport";
 import { ViewTitleMenu } from "@/components/scenario/chrome";
 import { money, num } from "@/components/scenario/format";
 import { ExhibitView, RENDERER_VERSION, exhibitIdentity } from "./ExhibitView";
@@ -24,7 +32,7 @@ import { NOT_AVAILABLE } from "./format";
  * One report screen in the investor Scenario Lab (BP-03 task 035): the
  * report's anatomy over the shared exhibits. Title and question, the computed
  * conclusion (the first exhibit's), each exhibit in the interactive variant
- * at full width, then the evidence models. The report's assumptions are
+ * at full width (the Evidence section of lab models was removed on the owner's decision, 2026-12-16). The report's assumptions are
  * reviewed and edited on its Assumptions view (Ralph's UAT, 2026-12-14: no
  * assumptions pane beside each exhibit).
  *
@@ -60,10 +68,15 @@ const FIELD_ENTRIES = CATALOG.filter((e) => FIELD_BY_KEY.has(e.id));
 /**
  * The parameters a report's Assumptions view lists: the catalog entries whose
  * results reach the report (every family for the summary), in catalog order,
- * grouped by family.
+ * grouped by family. Given the inputs, only those that apply to them
+ * (appliesTo): bottom up drops the mix and the launch plan, top down the
+ * signings by size, and the launch driver itself is the switch under bottom up.
  */
-export function reportParameters(reportId: string): { title: string; entries: CatalogEntry[] }[] {
-  const entries = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
+export function reportParameters(reportId: string, inputs?: InvestorV5Inputs): { title: string; entries: CatalogEntry[] }[] {
+  const all = reportId === "summary" ? FIELD_ENTRIES : FIELD_ENTRIES.filter((e) => e.reports.includes(reportId as CatalogReportId));
+  const entries = inputs
+    ? all.filter((e) => appliesTo(e, inputs as unknown as Record<string, number>) && !(e.id === "launchDriver" && launchMode(inputs) === "bottom-up"))
+    : all;
   return FAMILIES.map((fam) => ({ title: fam.title, entries: entries.filter((e) => e.builder.stage === fam.stage) })).filter((g) => g.entries.length > 0);
 }
 
@@ -81,6 +94,10 @@ export function paramText(value: number | undefined, unit: FieldV5["unit"]): str
       return `${num(value)} min`;
     case "months":
       return `${num(value)} months`;
+    case "days":
+      return `${num(value)} days`;
+    case "years":
+      return `${num(value)} years`;
     default:
       return num(value);
   }
@@ -110,6 +127,91 @@ function DependsOn({ outputs, parameters }: { outputs: string[]; parameters: str
   );
 }
 
+/** The parameters that depend on how the launches are set; the switch shows only where a report reads one. */
+const LAUNCH_SWITCH_KEYS = new Set<string>([
+  "launchDriver",
+  "mixSmall",
+  "mixMedium",
+  "mixLarge",
+  "launches1",
+  "launches2",
+  "launches3",
+  "launches4",
+  "launches5",
+  "signSmall1",
+  "signMedium1",
+  "signLarge1",
+]);
+
+const MODES: { mode: LaunchMode; label: string; hint: string }[] = [
+  { mode: "bottom-up", label: "Bottom up", hint: "Firms signed each year by size; the firm mix follows from them." },
+  { mode: "top-down", label: "Top down", hint: "A launch plan, funnel or revenue target, split by the firm mix." },
+];
+
+const pct = (x: number) => `${Math.round(x)}%`;
+
+/**
+ * Bottom up or top down (Ralph, 2026-12-15), above the parameters: it sets
+ * the launch driver, and the list below shows only the parameters that
+ * apply. Switching carries the current launches across (launch-mode.ts).
+ * Under bottom up it states the mix the signings make, which the engine uses.
+ */
+function LaunchSwitch({ inputs, onChange, onReset, resetDisabled }: { inputs: InvestorV5Inputs; onChange?: (next: InvestorV5Inputs) => void; onReset?: () => void; resetDisabled?: boolean }) {
+  const mode = launchMode(inputs);
+  const mix = signedMix(inputs);
+  const firms = signingsBySize(inputs);
+  return (
+    <div className="border-line grid gap-3 rounded-2xl border bg-white p-4 md:p-5" data-launch-switch={mode}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h4 className="text-fg text-[15px] font-semibold">How the launches are set</h4>
+          <p className="text-fg-mid mt-1 text-[13px] leading-relaxed">{MODES.find((m) => m.mode === mode)!.hint}</p>
+        </div>
+        <div className="flex items-center gap-2">
+        <div role="group" aria-label="How the launches are set" className="border-line inline-flex rounded-full border p-1">
+          {MODES.map((m) => (
+            <button
+              key={m.mode}
+              type="button"
+              aria-pressed={mode === m.mode}
+              disabled={!onChange}
+              title={m.hint}
+              onClick={() => mode !== m.mode && onChange?.(m.mode === "bottom-up" ? toBottomUp(inputs) : toTopDown(inputs))}
+              className={`rounded-full px-4 py-1.5 text-[13px] font-semibold ${mode === m.mode ? "bg-fg text-bg" : "text-fg-mid hover:text-fg"} disabled:cursor-default`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        {/* Reset to the right of the switch (Ralph, 2026-12-16): this report's parameters back to the preset. */}
+        {onReset !== undefined && (
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={resetDisabled}
+            data-reset-report=""
+            title="Reset this report's parameters to the preset"
+            aria-label="Reset this report's parameters to the preset"
+            className="text-fg-mid hover:text-fg border-line inline-flex h-9 w-9 items-center justify-center rounded-full border bg-white focus-visible:ring-2 focus-visible:ring-[#2f4bc0] focus-visible:outline-none disabled:cursor-default disabled:opacity-40"
+          >
+            <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 10a6 6 0 1 0 1.8-4.3M4 3.5v3.2h3.2" />
+            </svg>
+          </button>
+        )}
+        </div>
+      </div>
+      {mode === "bottom-up" && (
+        <p className="text-[13px] leading-relaxed" data-signed-mix="">
+          {mix
+            ? `Firm mix from the signings: Small ${pct(mix.small)}, Medium ${pct(mix.medium)}, Large ${pct(mix.large)} (${firms.total.toLocaleString("en-US")} firms signed over five years).`
+            : "No firms are signed yet: set the signings by size below."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Level 4: the report's parameters, current against the preset, editable in place; then methodology and dependencies. */
 function AssumptionsPanel({
   report,
@@ -130,7 +232,11 @@ function AssumptionsPanel({
   onChange?: (next: InvestorV5Inputs) => void;
   versionLine: string;
 }) {
-  const groups = reportParameters(report.reportId);
+  const groups = reportParameters(report.reportId, inputs);
+  // The switch shows where the report depends on how the launches are set.
+  const launchSwitch = reportParameters(report.reportId).some((g) => g.entries.some((e) => LAUNCH_SWITCH_KEYS.has(e.id)));
+  // Every parameter the report can show, under either launch mode, plus the switch's own keys.
+  const resetKeys = [...new Set([...reportParameters(report.reportId).flatMap((g) => g.entries.map((e) => e.id)), ...LAUNCH_SWITCH_KEYS])] as (keyof InvestorV5Inputs)[];
   const changed = baseline ? groups.flatMap((g) => g.entries).filter((e) => differs(inputs[e.id], baseline[e.id])).length : 0;
   return (
     <div className="grid gap-6">
@@ -141,6 +247,14 @@ function AssumptionsPanel({
           {baseline ? ` ${changed === 0 ? "None is changed." : changed === 1 ? "One is changed." : `${changed} are changed.`}` : ""} An edit here changes
           the one scenario, so every report and the summary move with it.
         </p>
+        {launchSwitch && (
+          <LaunchSwitch
+            inputs={inputs}
+            onChange={onChange}
+            onReset={onChange && baseline ? () => onChange({ ...inputs, ...Object.fromEntries(resetKeys.map((k) => [k, baseline[k]])) } as InvestorV5Inputs) : undefined}
+            resetDisabled={!baseline || resetKeys.every((k) => JSON.stringify(inputs[k]) === JSON.stringify(baseline[k]))}
+          />
+        )}
         {groups.map((g) => (
           <section key={g.title} className="border-line rounded-2xl border bg-white p-4 md:p-5">
             <h4 className="text-fg text-[15px] font-semibold">{g.title}</h4>
@@ -272,10 +386,6 @@ export type ReportViewProps = {
   versionLine: string;
   /** R0: opens a report in the lab (the shell's selection); links fall back to `?report=`. */
   onReport?: (id: string) => void;
-  /** Opens an evidence model in the models below the report. */
-  onEvidence?: (modelId: string) => void;
-  /** Renders an evidence model inside its expander (static and print hosts). */
-  renderEvidence?: (modelId: string) => ReactNode;
   /**
    * The reports to choose from: with `onReport`, the title is the report
    * menu ("Select report:"), in place of a row of report buttons (Ralph's
@@ -313,8 +423,6 @@ export function ReportView({
   scenarioLabel,
   versionLine,
   onReport,
-  onEvidence,
-  renderEvidence,
   reports,
   tab: tabProp = "analysis",
   exhibit: exhibitTarget,
@@ -331,8 +439,13 @@ export function ReportView({
   const integer = (key: string) => integerKeys.includes(key);
   const exhibits = report.exhibits.map((id) => exhibitById(id)).filter((e): e is ExhibitDef<R> => e !== null && e.engine === "investor-v5");
   const tables = dataTables ?? (dataTablesFor(report.reportId, audience) as DataTableDef<R>[]);
-  const evidence = report.evidence.map((id) => investorViewsV5.find((v) => v.id === id)).filter((v) => v !== undefined);
-  const headline = run.result && exhibits[0] ? exhibits[0].conclusion(run.result) : null;
+  const headline = !run.result
+    ? null
+    : hasReportHeadline(report.reportId)
+      ? reportHeadline(report.reportId, run.result)
+      : exhibits[0]
+        ? exhibits[0].conclusion(run.result)
+        : null;
   const isSummary = report.reportId === "summary";
   // Without a host to own it, the tabs keep the view themselves.
   const [ownTab, setOwnTab] = useState<ReportTab>(tabProp);
@@ -445,6 +558,7 @@ export function ReportView({
       }}
       // In the lab the identity line is in the report's (i) (Ralph's UAT, 2026-12-14).
       identity={exhibits[0] && !inLab ? identityOf(exhibits[0]) : undefined}
+      caseName={scenarioCaseName(scenarioLabel)}
     />
   );
 
@@ -478,6 +592,21 @@ export function ReportView({
         <div id={`exhibit-${report.exhibits[0]}`} className="scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)]">
           {summaryAnalysis(run.result)}
         </div>
+      ) : report.reportId === "member-value" ? (
+        // The four-question Member Value report (owner brief, 2026-12-16); the schedules stay on Data.
+        <MemberValueAnalysis result={run.result} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
+      ) : report.reportId === "capital-requirements" ? (
+        // The four-section Capital Requirements report (owner brief "06 Capital Efficiency", 2026-12-16); the schedules stay on Data.
+        <CapitalRequirementsAnalysis result={run.result} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
+      ) : report.reportId === "financial-performance" ? (
+        // The four-section Financial Performance report (owner brief, 2026-12-16); the schedules stay on Data.
+        <FinancialPerformanceAnalysis result={run.result} link={linkTo} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
+      ) : report.reportId === "enterprise-scale" ? (
+        // The five-section Enterprise Scale report (owner brief, 2026-12-16); the schedules stay on Data.
+        <EnterpriseScaleAnalysis result={run.result} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
+      ) : report.reportId === "mso-profitability" ? (
+        // The four-section Firm-MSO Profitability report (owner brief, 2026-12-16); the schedules stay on Data.
+        <MsoProfitabilityAnalysis result={run.result} identity={inLab ? undefined : [`Scenario: ${scenarioLabel}`, `Report ${report.reportId} v${report.version}`, "As of Current inputs", versionLine]} />
       ) : (
         exhibits.map((e) => (
           <div key={e.exhibitId} id={`exhibit-${e.exhibitId}`} className="min-w-0 scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)]">
@@ -498,32 +627,6 @@ export function ReportView({
         <p className="text-fg-mid flex flex-wrap gap-x-5 gap-y-1 text-[14px]" data-drill="">
           {drillLinks}
         </p>
-      )}
-
-      {evidence.length > 0 && (
-        <section data-evidence={report.evidence.join(" ")}>
-          <h3 className="text-fg text-[15px] font-semibold">Evidence: {evidence.length === 1 ? "the model" : `the ${evidence.length} models`} behind this report</h3>
-          <div className="mt-2 grid gap-2">
-            {evidence.map((v) => (
-              <details key={v.id} className="border-line rounded-xl border bg-white px-4 py-2">
-                <summary className="text-fg min-h-8 cursor-pointer py-1 text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC]">
-                  {v.title}
-                </summary>
-                <p className="text-fg-mid mt-1 text-[14px] leading-relaxed">{v.description}</p>
-                {onEvidence && (
-                  <button
-                    type="button"
-                    onClick={() => onEvidence(v.id)}
-                    className="border-line-strong mt-2 mb-1 min-h-9 rounded-full border bg-white px-4 text-[13px] font-medium hover:border-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
-                  >
-                    Open {v.title} with its assumptions
-                  </button>
-                )}
-                {renderEvidence && <div className="mt-3 pb-2">{renderEvidence(v.id)}</div>}
-              </details>
-            ))}
-          </div>
-        </section>
       )}
     </>
   );
@@ -645,7 +748,7 @@ export function ReportView({
           <div className="mt-2">{tabsRow}</div>
         </div>
       )}
-      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-2" : ""}`}>
+      <header ref={top} className={`scroll-mt-32 md:scroll-mt-[calc(var(--site-h,88px)+var(--lab-bar-h,0px)+var(--report-head,0px)+12px)] ${lab ? "-mt-5" : ""}`}>
         {/* In the lab the breadcrumb sits beside the report menu (Ralph's UAT, 2026-12-13). */}
         {!isSummary && !lab && breadcrumb("mb-2")}
         {lab ? (
@@ -659,20 +762,9 @@ export function ReportView({
             {report.title}
           </h2>
         )}
-        {lab ? (
-          // In the lab the introduction folds under its question, below the views (Ralph's UAT, 2026-12-13).
-          <details data-report-intro="" className="group">
-            <summary className="flex min-h-9 cursor-pointer list-none flex-wrap items-baseline gap-x-2 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5078DC] [&::-webkit-details-marker]:hidden">
-              <span className="text-[17px] font-medium">{report.question}</span>
-              <span className="text-[14px] font-medium text-[#2f4bc0]">
-                <span className="group-open:hidden">More</span>
-                <span className="hidden group-open:inline">Less</span>
-                <span aria-hidden="true" className="ml-1 inline-block transition-transform group-open:rotate-180">⌄</span>
-              </span>
-            </summary>
-            {intro}
-          </details>
-        ) : (
+        {/* In the lab the question and introduction under the views are gone (Ralph's review, 2026-12-16): the report opens on its
+            first section. They stay on hosts outside the lab. */}
+        {!lab && (
           <>
             <p className="mt-1 text-[17px] font-medium">{report.question}</p>
             {intro}

@@ -1,12 +1,15 @@
 "use client";
 /**
  * Stage 6 of the Scenario Builder, "Your Investment Case" (design addendum
- * v02; it replaces the seven-stage Builder's review of BP-03 task 112). The
- * payoff: the Executive Financial Summary's headline metrics, the key
- * assumptions as the levers set them, the capital result, the execution
- * conditions, and three actions (View Financial Analysis, Generate Financial
- * Presentation, Save Scenario). The comparison with the published case and
- * the report readiness sit behind disclosures.
+ * v02; it replaces the seven-stage Builder's review of BP-03 task 112). Round
+ * 2 revision brief (2026-12-16): a personalized investment presentation, not
+ * a recap of controls. Six headline metrics grouped by scale, profitability
+ * and capital, the capital result, then the Steps 2 to 5 charts themselves
+ * (the same components, the same run), each with a visible takeaway and why
+ * it matters; the key assumptions stay collapsed. The actions are in Report
+ * tools in the title row (Print, Share, Save, Full Analysis); the foot of the
+ * review (comparison, action buttons, report readiness) was removed at
+ * Ralph's review.
  *
  * Every figure is a canonical exhibit selection (`summary.kpis`) or the
  * deterministic capital assessment, from the draft's run and, for the
@@ -15,13 +18,13 @@
  * operationally infeasible scenario never does, but it is never presented as
  * an achievable plan while conditions are unresolved.
  */
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { InvestorV5Inputs, InvestorV5Key } from "@/lib/scenario/commercial/types";
 import type { Audience } from "@/lib/reports/types";
-import { runReport, type ReportRun } from "@/components/scenario/investor/report-run";
-import { CATALOG, catalogEntry, type CatalogEntry } from "@/lib/scenario/catalog";
-import { reportReadiness, type BuilderAudience, type InvestmentTermsState } from "@/lib/scenario/builder";
-import { executionConditions, JOURNEY, LEVERS } from "@/lib/scenario/builder-journey";
+import type { ReportRun } from "@/components/scenario/investor/report-run";
+import { catalogEntry, type CatalogEntry } from "@/lib/scenario/catalog";
+import type { InvestmentTermsState } from "@/lib/scenario/builder";
+import { executionConditions, LEVERS } from "@/lib/scenario/builder-journey";
 import { capitalAssessment, summaryKpis } from "@/lib/reports/exhibits/summary-dashboard";
 import type { FundingStatus } from "@/lib/reports/funding-assessment";
 import { readExhibit } from "@/components/reports/ExhibitView";
@@ -30,7 +33,96 @@ import { allInvestorFieldsV5 } from "@/components/scenario/investor/views-v5";
 import type { FieldSpec } from "../parts";
 import { Conditions } from "./Conditions";
 import { leverText } from "./LeverControl";
-import { Readiness, reviseLinkClass } from "./Readiness";
+import { CapitalCharts, capitalStatement, MemberCharts, memberTakeaway, roughMoney, ScaleCharts, scaleStatement, ServiceCharts, serviceStatement } from "./StageExhibit";
+
+/**
+ * The report's tools in the title row of Your Investment Case (Ralph,
+ * 2026-12-16): Print, Share, Save and Full Analysis, each only where the host
+ * offers it. Save goes to the scenario name field at the foot of the report.
+ */
+export function ReportTools({
+  onPrint,
+  onShare,
+  canSave,
+  onSaveRequest,
+  onAnalysis,
+  disabled,
+}: {
+  onPrint?: () => void;
+  onShare?: () => void;
+  canSave: boolean;
+  /** Shows the save form (Your Investment Case holds it). */
+  onSaveRequest?: () => void;
+  onAnalysis: () => void;
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement | null>(null);
+  const id = useId();
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const save = () => {
+    onSaveRequest?.();
+    // The form shows on the next render; then its name field takes focus.
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLInputElement>("[data-save-name]");
+      field?.scrollIntoView({ block: "center", behavior: "smooth" });
+      field?.focus({ preventScroll: true });
+    });
+  };
+  const items = [
+    onPrint ? { id: "print", label: "Print", run: onPrint } : null,
+    onShare ? { id: "share", label: "Share", run: onShare } : null,
+    canSave ? { id: "save", label: "Save", run: save } : null,
+    { id: "analysis", label: "Full Analysis", run: onAnalysis },
+  ].filter((x): x is { id: string; label: string; run: () => void } => x !== null);
+  return (
+    <div ref={box} className="relative shrink-0" data-report-tools="">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-menu`}
+        onClick={() => setOpen((o) => !o)}
+        className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#3d63c4] px-5 text-[15px] font-medium text-white hover:bg-[#2f4fa8] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
+      >
+        Report tools
+        <svg viewBox="0 0 20 20" className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <path d="m5 8 5 5 5-5" />
+        </svg>
+      </button>
+      {open && (
+        <ul id={`${id}-menu`} className="border-line absolute right-0 z-20 mt-2 min-w-48 rounded-2xl border bg-white p-1.5 shadow-lg">
+          {items.map((it) => (
+            <li key={it.id}>
+              <button
+                type="button"
+                data-tool={it.id}
+                disabled={disabled && it.id !== "save"}
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+                className="text-fg w-full rounded-xl px-3 py-2.5 text-left text-[15px] hover:bg-[#eef2fb] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none disabled:text-[#9aa3b5] disabled:hover:bg-transparent"
+              >
+                {it.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 export type ReviewStageProps = {
   /** The Builder's draft scenario and its engine run (the one state). */
@@ -52,6 +144,9 @@ export type ReviewStageProps = {
   /** Saves the draft under a name; resolves to an error message, or null when saved. Absent when saving is not offered. */
   onSave?: (name: string) => Promise<string | null>;
   generating?: boolean;
+  /** Whether the save form is showing (Report tools, Save). */
+  saveOpen?: boolean;
+  onSaveClose?: () => void;
   /** Staff only: whether investment terms are held, for R6's readiness. Default "absent" (Terms required). */
   investmentTerms?: InvestmentTermsState;
 };
@@ -82,8 +177,6 @@ export function formatInput(key: string, value: number | undefined): string {
   return formatValue(field, value as number);
 }
 
-const valueOf = (inputs: InvestorV5Inputs, key: string) => (inputs as unknown as Record<string, number | undefined>)[key];
-const same = (a: number | undefined, b: number | undefined) => a === b || (typeof a === "number" && typeof b === "number" && Number.isNaN(a) && Number.isNaN(b));
 
 const STATUS_STYLE: Record<FundingStatus, string> = {
   funded: "border-[#1f7a4d]/35 bg-[#eef7f1]",
@@ -91,8 +184,76 @@ const STATUS_STYLE: Record<FundingStatus, string> = {
   "not-sustainable": "border-[#8b2525]/35 bg-[#fdf3f3]",
 };
 
-/** Shorter tile labels for the Executive Financial Summary's headline metrics, by metric id. */
-const KPI_LABELS: Record<string, string> = { firms5: "Operating Firm-MSOs, Year 5", revenue5: "Year 5 revenue", ebitda5: "Year 5 EBITDA", ebitdaMargin5: "Year 5 EBITDA margin" };
+type Tile = { id: string; label: string; text: string; note?: string };
+
+/**
+ * The headline metrics in three groups (Round 2 revision brief): scale,
+ * profitability and capital. Each figure is the Executive Financial Summary's
+ * own selection, or the run's Year 5 recurring revenue; nothing is calculated
+ * here but the signed total, a sum of the run's yearly signings.
+ */
+function headlineGroups(metrics: { id: string; text: string }[], result: NonNullable<ReportRun["result"]>): { title: string; tiles: Tile[] }[] {
+  const m = (id: string) => metrics.find((x) => x.id === id);
+  const signed = result.metrics?.years?.reduce((t, y) => t + (y.signed ?? 0), 0) ?? null;
+  const y5 = result.metrics?.years?.[4];
+  const tile = (id: string, label: string, note?: string): Tile[] => {
+    const x = m(id);
+    return x ? [{ id, label, text: x.text, note }] : [];
+  };
+  const margin = m("ebitdaMargin5");
+  const cash = m("cashPositive");
+  const sustained = result.network.funding.firstSustainedPositiveMonth;
+  return [
+    { title: "Scale", tiles: [...tile("firms5", "Year 5 operating members", signed !== null ? `${signed} signed` : undefined), ...tile("revenue5", "Year 5 revenue", "Recognized")] },
+    {
+      title: "Profitability",
+      tiles: [
+        ...tile("ebitda5", "Year 5 EBITDA", margin ? `${margin.text} margin` : undefined),
+        ...(y5 ? [{ id: "crrArr5", label: "Year 5 CARR / ARR", text: `${roughMoney(y5.crr)} / ${roughMoney(y5.arr)}`, note: "Signed / live" }] : []),
+      ],
+    },
+    {
+      title: "Capital",
+      tiles: [
+        ...(Number.isFinite(result.network.funding.minimumCapitalization ?? NaN)
+          ? [{ id: "minimumCapitalization", label: "Minimum capitalization", text: roughMoney(result.network.funding.minimumCapitalization!), note: "Operating capital plus reserves" }]
+          : tile("capitalNeeded", "Required operating capital", "Before reserves")),
+        ...(y5?.investmentProductivity?.arr !== null && y5?.investmentProductivity?.arr !== undefined
+          ? [{ id: "investmentProductivity", label: "Capital productivity", text: `${y5.investmentProductivity.arr.toFixed(1)}x capital raised`, note: "Year 5 ARR, not an investment return" }]
+          : []),
+        ...(cash ? [{ id: "cashPositive", label: "Operating cash flow", text: cash.text, note: sustained !== null && sustained !== undefined ? "Positive from, sustained to month 60" : undefined }] : []),
+      ],
+    },
+  ].filter((g) => g.tiles.length > 0);
+}
+
+/** The case in charts: the Steps 2 to 5 components, each with why it matters (Ralph's Builder brief, 2026-12-16). */
+const CASE_CHARTS: { id: string; stage: number; title: string; why: string }[] = [
+  {
+    id: "member",
+    stage: 2,
+    title: "Member value",
+    why: "A firm becomes a member because the relationship beats both of its alternatives. Keeping today's operations means carrying a cost base that grows with every new matter, and building enterprise technology, AI and operating capability alone costs more than today and takes years to deliver. As a member, the firm pays less for its existing operations, pays a clear fee for new capabilities, and gains an operating model whose cost grows far more slowly than its workload. That advantage is why members sign, renew and expand, and every other step of the case depends on it.",
+  },
+  {
+    id: "service",
+    stage: 3,
+    title: "Firm-MSO economics",
+    why: "Each Firm-MSO starts at a loss: it takes over the firm's operations at today's cost while charging a lower fee. Technology, AI and engineered workflows then lower the cost of delivering that work, so the margin builds over the transformation and every year after. The upfront investment in each member is repaid within the contract, after which the relationship contributes recurring margin. Because the same method repeats for every member, member savings and Spaarke's profit come from the same source: delivery cost that actually falls.",
+  },
+  {
+    id: "scale",
+    stage: 4,
+    title: "Enterprise scale",
+    why: "Delivery cost sits inside each Firm-MSO and grows with its own workload, while Spaarke's platform, engineering and operating expertise are built once and shared across the network. As members join, revenue grows with every relationship and central cost grows far more slowly, so operating leverage rises year by year. Growth comes from recurring contracts that expand in scope, not only from signing new members. That is how positive member economics become enterprise EBITDA.",
+  },
+  {
+    id: "cash",
+    stage: 5,
+    title: "Capital productivity",
+    why: "Capital pays for the foundation: the platform, the operating team and the investment in each new member before its contract pays back. The cash path shows the lowest point the plan reaches and the month operating cash flow turns positive and stays positive. A plan is funded when cash stays above the minimum liquidity reserve throughout. Capital beyond that adds value only when it enables a credible faster plan; the right raise delivers the plan with a margin of safety, not the largest amount available.",
+  },
+];
 
 type Assumption = { id: string; name: string; text: string; stage: number };
 
@@ -108,20 +269,11 @@ function keyAssumptions(inputs: InvestorV5Inputs, start: InvestorV5Inputs, run: 
       continue;
     }
     if (!l.applies(v)) continue;
+    // A detailed 05.19 setting is listed only when it is in use.
+    if (l.group && l.read(v, s) === 0) continue;
     out.push({ id: l.id, name: l.label, text: leverText(l, l.read(v, s)), stage: l.stage });
   }
   return out;
-}
-
-type Diff = { key: InvestorV5Key; name: string; published: string; yours: string };
-
-function differences(inputs: InvestorV5Inputs, published: InvestorV5Inputs): Diff[] {
-  return CATALOG.filter((e) => !same(valueOf(inputs, e.id), valueOf(published, e.id))).map((e) => ({
-    key: e.id,
-    name: e.name,
-    published: formatInput(e.id, valueOf(published, e.id)),
-    yours: formatInput(e.id, valueOf(inputs, e.id)),
-  }));
 }
 
 const button =
@@ -160,6 +312,7 @@ function SaveScenario({ onSave, disabled }: { onSave: (name: string) => Promise<
           id={`${id}-name`}
           value={name}
           maxLength={60}
+          data-save-name=""
           onChange={(e) => setName(e.target.value)}
           aria-describedby={note ? `${id}-note` : undefined}
           className="border-line-strong mt-1 min-h-11 w-full rounded-xl border bg-white px-3 text-[15px] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:ring-offset-2 focus-visible:outline-none"
@@ -178,24 +331,20 @@ function SaveScenario({ onSave, disabled }: { onSave: (name: string) => Promise<
 }
 
 export function ReviewStage(props: ReviewStageProps) {
-  const { inputs, start, run, published, onRevise, onViewAnalysis, onGenerate, onSave, generating = false } = props;
+  const { inputs, start, run, onSave, saveOpen = false, onSaveClose } = props;
   const uid = useId();
-  const audience: BuilderAudience = props.audience === "staff" ? "staff" : "investor";
   const blocked = run.error !== null;
   const result = run.result;
-  const publishedRun = useMemo(() => runReport(published), [published]);
   const kpis = result ? readExhibit(summaryKpis, result) : null;
-  const publishedKpis = publishedRun.result ? readExhibit(summaryKpis, publishedRun.result) : null;
+  // Six headline metrics in three groups (the Round 2 brief); the selected funding is in Capital productivity.
+  const groups = kpis && result ? headlineGroups(kpis.metrics, result) : [];
   const assessment = result ? capitalAssessment(result) : null;
   // The capital result has its own line, so the funding warning is not repeated among the conditions.
   const conditions = result ? executionConditions(inputs, result).filter((w) => w.id !== "funding") : [];
   const assumptions = keyAssumptions(inputs, start, run);
-  const diffs = differences(inputs, published);
-  const readiness = reportReadiness(inputs, audience, { investmentTerms: props.investmentTerms });
-  const reasonId = `${uid}-reason`;
 
   return (
-    <div data-builder-review="" className="grid gap-5">
+    <div data-builder-review="" className="grid grid-cols-1 gap-5">
       {blocked && (
         <div role="alert" className="rounded-2xl border border-[#8b2525]/40 bg-[#fdf3f3] p-4" data-review-error="">
           <p className="text-[15px] font-semibold text-[#8b2525]">These assumptions cannot be calculated</p>
@@ -203,36 +352,50 @@ export function ReviewStage(props: ReviewStageProps) {
         </div>
       )}
 
-      {kpis && (
-        <dl className="grid grid-cols-2 gap-3 md:grid-cols-4" data-exhibit={summaryKpis.exhibitId}>
-          {kpis.metrics.map((m) => (
-            <div key={m.id} data-metric={m.id} className="rounded-2xl bg-[#eef2fb] px-4 py-3">
-              <dt className="text-fg-mid text-[13px] leading-snug">{KPI_LABELS[m.id] ?? m.label}</dt>
-              <dd className="font-display m-0 mt-1 text-[clamp(22px,2.6vw,30px)] font-semibold tabular-nums tracking-[-0.02em]">{m.text}</dd>
-            </div>
-          ))}
-        </dl>
+      {/* Save, from Report tools (Ralph, 2026-12-16: the actions at the foot of the review are gone). */}
+      {saveOpen && onSave && (
+        <section aria-label="Save this scenario" className={`${frame} p-4`} data-save-panel="">
+          <SaveScenario onSave={onSave} disabled={blocked} />
+          {onSaveClose && (
+            <button type="button" onClick={onSaveClose} className="text-fg-mid mt-2 min-h-9 text-[13px] underline underline-offset-2 hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
+              Close
+            </button>
+          )}
+        </section>
       )}
 
-      <section aria-labelledby={`${uid}-assumptions`}>
-        <h3 id={`${uid}-assumptions`} className="text-fg text-[17px] font-semibold">
+      {kpis && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3" data-exhibit={summaryKpis.exhibitId}>
+          {groups.map((g) => (
+            <section key={g.title} aria-label={g.title} className="grid content-start gap-2" data-metric-group={g.title.toLowerCase()}>
+              <h3 className="text-fg-mid text-[13px] font-semibold tracking-wide uppercase">{g.title}</h3>
+              <dl className="m-0 grid grid-cols-2 gap-3 md:grid-cols-1">
+                {g.tiles.map((t) => (
+                  <div key={t.id} data-metric={t.id} className="rounded-2xl bg-[#eef2fb] px-4 py-3">
+                    <dt className="text-fg-mid text-[14px] leading-snug">{t.label}</dt>
+                    <dd className="font-display m-0 mt-1 text-[clamp(22px,2.4vw,28px)] font-semibold tabular-nums tracking-[-0.02em] text-[#1f3f99]">{t.text}</dd>
+                    {t.note && <dd className="text-fg-mid m-0 mt-0.5 text-[13px]">{t.note}</dd>}
+                  </div>
+                ))}
+              </dl>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Collapsed by default, and read-only: the steps are revised through the walkthrough menu (Ralph, 2026-12-16). */}
+      <details className={`${frame} px-4 py-3`} data-assumptions-section="">
+        <summary className="text-fg min-h-8 cursor-pointer py-1 text-[17px] font-semibold focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
           Your key assumptions
-        </h3>
+        </summary>
         <ul className="mt-2 flex flex-wrap gap-2" data-assumptions={assumptions.length}>
           {assumptions.map((a) => (
-            <li key={a.id} data-assumption={a.id}>
-              <button
-                type="button"
-                onClick={() => onRevise(a.stage)}
-                aria-label={`${a.name}: ${a.text}. Revise in ${JOURNEY[a.stage - 1].title}`}
-                className="border-line min-h-11 rounded-full border bg-white px-3.5 py-1.5 text-left text-[14px] hover:border-[#3d63c4] focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none"
-              >
-                <span className="text-fg-mid">{a.name}:</span> <span className="text-fg font-medium">{a.text}</span>
-              </button>
+            <li key={a.id} data-assumption={a.id} className="border-line rounded-full border bg-white px-3.5 py-1.5 text-[14px]">
+              <span className="text-fg-mid">{a.name}:</span> <span className="text-fg font-medium">{a.text}</span>
             </li>
           ))}
         </ul>
-      </section>
+      </details>
 
       {assessment && (
         <p className={`rounded-2xl border px-4 py-3 text-[14px] leading-relaxed ${STATUS_STYLE[assessment.status]}`} data-assessment={assessment.status}>
@@ -240,152 +403,36 @@ export function ReviewStage(props: ReviewStageProps) {
         </p>
       )}
 
+      {result && (
+        <section aria-labelledby={`${uid}-charts`} className="grid grid-cols-1 gap-5" data-case-charts="">
+          <h3 id={`${uid}-charts`} className="text-fg text-[17px] font-semibold">
+            The case, step by step
+          </h3>
+          {CASE_CHARTS.filter((c) => c.id === "scale" || c.id === "cash" || result.levers).map((c) => (
+            <div key={c.id} className={`${frame} grid grid-cols-1 gap-3 p-4 md:p-5`} data-case-chart={c.id}>
+              <h4 className="text-fg text-[18px] font-semibold">{c.title}</h4>
+              <p className="text-[15px] font-medium text-[#1f3f99]" data-takeaway={c.id}>
+                {c.id === "member" ? memberTakeaway(result) : c.id === "service" ? serviceStatement(result) : c.id === "scale" ? scaleStatement(result) : capitalStatement(result)}
+              </p>
+              {c.id === "member" ? <MemberCharts result={result} /> : c.id === "service" ? <ServiceCharts result={result} /> : c.id === "scale" ? <ScaleCharts result={result} inputs={inputs} /> : <CapitalCharts result={result} />}
+              <details className="rounded-xl bg-[#f6f6f4] px-4 py-2" data-why="">
+                <summary className="text-fg min-h-9 cursor-pointer py-1.5 text-[15px] font-semibold hover:text-black focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">Why this matters</summary>
+                <p className="text-fg mt-1 pb-2 text-[16px] leading-relaxed">{c.why}</p>
+              </details>
+            </div>
+          ))}
+        </section>
+      )}
+
       {result &&
         (conditions.length > 0 ? (
           <Conditions warnings={conditions} id={`${uid}-conditions`} />
         ) : (
           <p className="text-fg text-[14px]" data-conditions="none">
-            No execution conditions were flagged for the method this scenario uses.
+            The model flags no execution conditions for this scenario. That is not validated feasibility: the signing plan, onboarding capacity and the funnel are assumptions to test.
           </p>
         ))}
 
-      <section aria-labelledby={`${uid}-actions`} className={`${frame} p-4 md:p-5`} data-review-actions="">
-        <h3 id={`${uid}-actions`} className="text-fg text-[16px] font-semibold">
-          Use this scenario
-        </h3>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onViewAnalysis}
-            disabled={blocked}
-            aria-describedby={blocked ? reasonId : undefined}
-            data-action="view-analysis"
-            className={`${button} bg-[#3d63c4] text-white hover:bg-[#2f4fa8]`}
-          >
-            View Financial Analysis
-          </button>
-          {onGenerate && (
-            <button
-              type="button"
-              onClick={onGenerate}
-              disabled={blocked || generating}
-              aria-describedby={blocked ? reasonId : undefined}
-              aria-busy={generating || undefined}
-              data-action="generate"
-              className={`${button} border-line text-fg border bg-white hover:bg-[#f6f6f4]`}
-            >
-              {generating ? "Preparing…" : "Generate Financial Presentation"}
-            </button>
-          )}
-        </div>
-        {onSave && (
-          <div className="border-line mt-4 border-t pt-4">
-            <SaveScenario onSave={onSave} disabled={blocked} />
-          </div>
-        )}
-        {blocked && (
-          <p id={reasonId} className="mt-2 text-[13px] text-[#8b2525]">
-            Not available while the assumptions cannot be calculated.
-          </p>
-        )}
-      </section>
-
-      <details className={`${frame} px-4 py-3`} data-compare="">
-        <summary className="text-fg min-h-8 cursor-pointer py-1 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
-          Compare with the published case
-        </summary>
-        <div className="mt-3 grid gap-4">
-          {kpis && publishedKpis && (
-            <div role="region" aria-label="Outcomes against the published case, scrolls sideways" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
-              <table className="w-full border-collapse text-[13px] tabular-nums" data-outcome-compare="">
-                <caption className="text-fg pb-1 text-left text-[13px] font-semibold">Outcomes</caption>
-                <thead>
-                  <tr className="bg-[#f6f6f4]">
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-left font-medium">
-                      Measure
-                    </th>
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-right font-medium">
-                      Published
-                    </th>
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-right font-medium">
-                      Yours
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {kpis.metrics.map((m, i) => (
-                    <tr key={m.id} className="border-line border-b last:border-b-0">
-                      <th scope="row" className="text-fg px-2 py-1.5 text-left font-normal">
-                        {KPI_LABELS[m.id] ?? m.label}
-                      </th>
-                      <td className="text-fg-mid px-2 py-1.5 text-right">{publishedKpis.metrics[i]?.text}</td>
-                      <td className="text-fg px-2 py-1.5 text-right font-medium">{m.text}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {diffs.length === 0 ? (
-            <p className="text-fg text-[14px]" data-differences="none">
-              Every assumption matches the published case.
-            </p>
-          ) : (
-            <div role="region" aria-label="Assumptions that differ from the published case, scrolls sideways" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
-              <table className="w-full border-collapse text-[13px]" data-differences={diffs.length}>
-                <caption className="text-fg pb-1 text-left text-[13px] font-semibold">
-                  {diffs.length} assumption{diffs.length === 1 ? " differs" : "s differ"} from the published case
-                </caption>
-                <thead>
-                  <tr className="bg-[#f6f6f4]">
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-left font-medium">
-                      Assumption
-                    </th>
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-right font-medium">
-                      Published
-                    </th>
-                    <th scope="col" className="text-fg-mid px-2 py-1.5 text-right font-medium">
-                      Yours
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {diffs.map((d) => (
-                    <tr key={d.key} data-difference={d.key} className="border-line border-b last:border-b-0">
-                      <th scope="row" className="text-fg px-2 py-1.5 text-left font-normal">
-                        {d.name}
-                      </th>
-                      <td className="text-fg-mid px-2 py-1.5 text-right tabular-nums">{d.published}</td>
-                      <td className="text-fg px-2 py-1.5 text-right font-medium tabular-nums">{d.yours}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </details>
-
-      <details className={`${frame} px-4 py-3`}>
-        <summary className="text-fg min-h-8 cursor-pointer py-1 text-[15px] font-medium focus-visible:ring-2 focus-visible:ring-[#5078DC] focus-visible:outline-none">
-          Report readiness
-        </summary>
-        <div className="mt-3">
-          <Readiness
-            rows={readiness}
-            onRevise={(stage) => onRevise(Math.min(stage, JOURNEY.length - 1))}
-            headingLevel={3}
-            intro="A report is ready when every input it needs is present and valid. Inputs outside the Builder's levers are revised in each report's Assumptions view."
-          />
-        </div>
-      </details>
-
-      <p className="text-fg-mid text-[13px] leading-relaxed">
-        Every other assumption keeps the starting case&apos;s value. The detailed assumptions, data and methodology are in the Financial Analysis.{" "}
-        <button type="button" className={`${reviseLinkClass} text-[13px]`} onClick={() => onRevise(1)}>
-          Start again at The Market
-        </button>
-      </p>
     </div>
   );
 }

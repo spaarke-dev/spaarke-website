@@ -9,7 +9,27 @@
  * fixtures.test.ts, so a typo here fails before any engine relies on it.
  */
 import { fixture as v4Fixture } from "../test-fixture";
-import { V5_0503_DEFAULTS, V5_0504_DEFAULTS, V5_0505_DEFAULTS, V5_0506_DEFAULTS, V5_0507_DEFAULTS, V5_0508_DEFAULTS, V5_KEPT_KEYS, type InvestorV5Inputs } from "./types";
+import {
+  V5_0503_DEFAULTS,
+  V5_0504_DEFAULTS,
+  V5_0505_DEFAULTS,
+  V5_0506_DEFAULTS,
+  V5_0507_DEFAULTS,
+  V5_0508_DEFAULTS,
+  V5_0509_DEFAULTS,
+  V5_0510_DEFAULTS,
+  V5_0511_DEFAULTS,
+  V5_0512_DEFAULTS,
+  V5_0513_DEFAULTS,
+  V5_0514_DEFAULTS,
+  V5_0515_DEFAULTS,
+  V5_0517_DEFAULTS,
+  V5_0518_DEFAULTS,
+  V5_0519_DEFAULTS,
+  V5_0521_DEFAULTS,
+  V5_KEPT_KEYS,
+  type InvestorV5Inputs,
+} from "./types";
 
 const kept = Object.fromEntries(V5_KEPT_KEYS.map((k) => [k, v4Fixture[k]])) as Pick<InvestorV5Inputs, (typeof V5_KEPT_KEYS)[number]>;
 
@@ -59,6 +79,17 @@ export const convertedFromV4Fixture: InvestorV5Inputs = {
   ...V5_0506_DEFAULTS,
   ...V5_0507_DEFAULTS,
   ...V5_0508_DEFAULTS,
+  ...V5_0509_DEFAULTS,
+  ...V5_0510_DEFAULTS,
+  ...V5_0511_DEFAULTS,
+  ...V5_0512_DEFAULTS,
+  ...V5_0513_DEFAULTS,
+  ...V5_0514_DEFAULTS,
+  ...V5_0515_DEFAULTS,
+  ...V5_0517_DEFAULTS,
+  ...V5_0518_DEFAULTS,
+  ...V5_0519_DEFAULTS,
+  ...V5_0521_DEFAULTS,
 };
 
 /** A v5-native synthetic scenario: relative pricing at a premium, fixed seed, phased activation. */
