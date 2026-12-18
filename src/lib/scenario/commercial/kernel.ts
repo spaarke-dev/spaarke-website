@@ -64,6 +64,8 @@ function addCosts(into: CostMonth, m: CostMonth): void {
   into.other += m.other;
   into.dedicated += m.dedicated;
   into.assurance += m.assurance;
+  // Release 05.23: the pooled delivery cost, carried only when a cohort pools.
+  if (m.pooled !== undefined) into.pooled = (into.pooled ?? 0) + m.pooled;
   into.total += m.total;
 }
 

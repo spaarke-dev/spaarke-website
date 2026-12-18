@@ -33,6 +33,10 @@ const feeFields = [
   f("pricingBasis", "Pricing basis (0 relative to the baseline, 1 catalog)", 0, 1),
   f("priceAdjustment", "Price against the comparable baseline", -40, 40, 0.5, "%"),
   f("feeEscalation", "Annual contractual escalation", -10, 10, 0.5, "%"),
+  // Engine 05.23: member revenue growth (read when the set's leverMode is 1)
+  f("memberGrowth", "Member's annual growth (both fees step up each anniversary)", 0, 30, 0.5, "%"),
+  f("capabilityGrowth", "Annual growth in capabilities", 0, 30, 0.5, "%"),
+  f("capabilityCap", "Ceiling on the capability fee, share of today's spend (0 no ceiling)", 0, 100, 1, "%"),
 ];
 const catalogFields = [
   f("baseFee", "Catalog base fee", 0, 20000, 10, "$K"),
@@ -56,6 +60,10 @@ const costFields = [
   f("transformationLead", "Transformation months before go-live", 0, 12, 1, "months"),
   f("capabilityCostShare", "Cost of new capabilities, share of their fee", 0, 100, 1, "%"),
   f("capabilityCost", "Annual cost of new capabilities", 0, 10000, 10, "$K"),
+  // Engine 05.23: pooled delivery
+  f("pooledShare", "Pooled share of existing operations (0 no pooling)", 0, 100, 1, "%"),
+  f("pooledEfficiency", "Saving from pooling", 0, 90, 1, "%"),
+  f("poolStart", "Months after go-live before work pools (0 at the end of the transformation)", 0, 60, 1, "months"),
   f("costPersonnel", "Delivery personnel cost per year", 0, 10000, 10, "$K"),
   f("costTechnology", "Technology and AI cost per year", 0, 5000, 10, "$K"),
   f("costOther", "Other delivery cost per year", 0, 5000, 10, "$K"),

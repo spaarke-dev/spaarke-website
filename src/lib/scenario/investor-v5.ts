@@ -63,6 +63,8 @@ import {
   V5_0519_KEYS,
   V5_0521_DEFAULTS,
   V5_0521_KEYS,
+  V5_0523_DEFAULTS,
+  V5_0523_KEYS,
   SELLER_KEYS,
   CAPEX_KEYS,
   ONBOARDING_CAPACITY_KEYS,
@@ -178,6 +180,8 @@ export const INVESTOR_V5_INTEGER_KEYS: readonly InvestorV5Key[] = [
   ...SELLER_KEYS,
   "opportunitiesPerSeller",
   "securedPipeline",
+  // Release 05.23
+  "poolStart",
 ];
 
 /** Percentages capped at 100. */
@@ -200,6 +204,10 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "capabilityCostShare",
   "capacityStepDecline",
   "renewalRate",
+  // Release 05.23
+  "memberGrowth",
+  "capabilityGrowth",
+  "pooledShare",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -495,6 +503,10 @@ function validateNumbers(a: InvestorV5Inputs): void {
     if (a.transformationLead > HORIZON) throw new Error("The transformation lead must be 0 to 60 months");
   if (a.salesCycle > HORIZON) throw new Error("The sales cycle must be 0 to 60 months");
   if (a.demandGrowth > 1000) throw new Error("Growth in operating demand must be 0 to 1,000%");
+  // Release 05.23: pooled work is cheaper, never free; the cap is a share of today's spend.
+  if (a.pooledEfficiency >= 100) throw new Error("The pooled efficiency must be below 100%");
+  if (a.capabilityCap > 1000) throw new Error("The capability cap must be 0 to 1,000% of today's spend");
+  if (a.poolStart > 120) throw new Error("The pool start must be 0 to 120 months after go-live");
   }
   if (a.costDecline >= 100) throw new Error("Cost decline must be below 100%");
   // Release 05.19
@@ -590,7 +602,9 @@ export function member(a: InvestorV5Inputs): MemberYearV5[] {
   const terms = toTermsFromInvestor(a);
   const retained = a.firmRevenue - a.partnerProfit - a.comparableBaseline;
   return Array.from({ length: 5 }, (_, i) => {
-    const baseline = a.comparableBaseline * (1 + a.baselineGrowth / 100) ** i;
+    // Release 05.23: the member's comparable spend grows with its business, as its fee does, so the savings stay proportional.
+    const grown = a.leverMode === 1 && a.memberGrowth ? (1 + a.memberGrowth / 100) ** i : 1;
+    const baseline = a.comparableBaseline * (1 + a.baselineGrowth / 100) ** i * grown;
     const fee = representativeYear(terms, i).fee.total;
     const profitBefore = a.firmRevenue - retained - baseline;
     const profitAfter = a.firmRevenue - retained - fee;
@@ -1590,6 +1604,8 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
         other: sum((r) => r.costs.other),
         dedicated: sum((r) => r.costs.dedicated),
         assurance: sum((r) => r.costs.assurance),
+        // Release 05.23: the pooled delivery center's cost, carried only when the plan pools.
+        ...(rows.some((r) => r.costs.pooled !== undefined) ? { pooled: sum((r) => r.costs.pooled ?? 0) } : {}),
       },
       gross: revenue - delivery,
       margin: margin(revenue, delivery),
@@ -1671,13 +1687,15 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
   if (options.metrics && !options.cohortProfiles) {
     // Release 05.12: each size's staffing basis. With the levers on, delivery personnel cost is the existing operations' cost times the
     // firm's personnel share today; under the planned cost lines it is the personnel line. Its baseline is the firm's own personnel cost.
-    const staffBySize = new Map<FirmSize, { share: number | null; fteCost: number; team: number; baseline: number; salesCycle: number }>();
+    const staffBySize = new Map<FirmSize, { share: number | null; fteCost: number; team: number; baseline: number; salesCycle: number; escalation: number | null }>();
     const staffOf = (size: FirmSize) => {
       let x = staffBySize.get(size);
       if (!x) {
         const si = sizeInputs(a, size);
         const share = si.leverMode === 1 ? (si.comparableBaseline > 0 ? Math.min(1, si.costPersonnel / si.comparableBaseline) : 0) : null;
-        x = { share, fteCost: si.deliveryFteCost, team: si.onboardingTeam, baseline: si.costPersonnel, salesCycle: si.salesCycle };
+        // Release 05.23: with the member's growth on, the escalation separates price from scope in the retention bridge.
+        const grows = si.leverMode === 1 && (si.memberGrowth > 0 || si.capabilityGrowth > 0 || si.capabilityCap > 0);
+        x = { share, fteCost: si.deliveryFteCost, team: si.onboardingTeam, baseline: si.costPersonnel, salesCycle: si.salesCycle, escalation: grows ? si.feeEscalation : null };
         staffBySize.set(size, x);
       }
       return x;
@@ -1692,11 +1710,14 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
       const staff = staffOf(size);
       const personnel = z();
       const activation = z();
+      // Release 05.23: the personnel cost of the member's work in the pooled delivery center, at the same personnel share.
+      let pooled: number[] | undefined;
       runs.forEach((k, i) => {
         const d = k.detail?.find((x) => x.cohort === c.cohort);
         const month = i + 1;
         if (d) {
           personnel[i] = staff.share === null ? d.costs.personnel : d.costs.other * staff.share;
+          if (d.costs.pooled !== undefined) (pooled ??= z())[i] = d.costs.pooled * (staff.share ?? 1);
           activation[i] = d.ctx.activation;
           s.revenue[i] = d.fees.total;
           s.delivery[i] = d.costs.total;
@@ -1734,8 +1755,9 @@ export function network(input: InvestorV5Inputs, options: NetworkOptions = {}) {
           secured[i] = Math.min(remaining[i], protectedMonths * monthly);
         } else secured[i] = protectedMonths * monthly;
       }
-      s.staffing = { personnel, activation, fteCost: staff.fteCost, onboardingTeam: staff.team, baselinePersonnel: staff.baseline };
+      s.staffing = { personnel, activation, fteCost: staff.fteCost, onboardingTeam: staff.team, baselinePersonnel: staff.baseline, ...(pooled ? { pooled } : {}) };
       s.salesCycle = staff.salesCycle;
+      if (staff.escalation !== null) s.escalation = staff.escalation;
       s.durability = { term: t, notice: contract.notice, terminationFee: contract.fee, stopMonth: stop.stopMonth, stopReason: stop.reason, termEnds: stop.termEnds, tcv, remaining, remainingMonths, secured };
       return s;
     };
@@ -2336,9 +2358,16 @@ export function upgradeTo0521(inputs: unknown): unknown {
   return { ...V5_0521_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.19. */
+/** The declared schema upgrade from release 05.22 to 05.23: a record with none of the 05.23 keys gets each at 0 (no growth, no pooling), which reproduces 05.22. */
+export function upgradeTo0523(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0523_KEYS.some((k) => k in inputs)) return inputs;
+  return { ...V5_0523_DEFAULTS, ...inputs };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.23. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0521(upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))))))));
+  upgradeTo0523(upgradeTo0521(upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

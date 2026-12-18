@@ -629,6 +629,39 @@ export const V5_0521_DEFAULTS: Readonly<Record<V50521Key, number>> = {
   memberCapacityStepCost: 0,
 };
 
+/**
+ * Keys new in engine release 05.23 (owner, 2026-12-18: member revenue growth
+ * and pooled delivery). Every default is 0, which reproduces 05.22 exactly.
+ * Growth and the cap apply with the three levers on (leverMode 1).
+ * - `memberGrowth`: percent a year, the growth in the member's operating
+ *   demand within the contracted services. The existing-operations fee and
+ *   the capability fee step up on each contract anniversary, compounding, on
+ *   top of `feeEscalation` (the annual scope true-up). The existing
+ *   operations' delivery cost grows by memberGrowth x variableShareMlo only,
+ *   and the member's comparable baseline grows with it in the member views.
+ * - `capabilityGrowth`: percent a year, the growth in the capability fee as
+ *   members adopt more capabilities, compounding, on top of memberGrowth. Its
+ *   delivery cost stays at capabilityCostShare of the fee.
+ * - `capabilityCap`: the capability fee's ceiling, percent of the member's
+ *   comparable spend (grown by memberGrowth); 0 is no cap.
+ * - `pooledShare`: percent of each member's existing-operations delivery cost
+ *   that is shared or standard work, served by a central delivery center
+ *   from `poolStart`.
+ * - `pooledEfficiency`: percent cheaper that work is when pooled.
+ * - `poolStart`: months after go-live when the work moves; 0 is the end of
+ *   the transformation period.
+ */
+export const V5_0523_KEYS = ["memberGrowth", "capabilityGrowth", "capabilityCap", "pooledShare", "pooledEfficiency", "poolStart"] as const;
+export type V50523Key = (typeof V5_0523_KEYS)[number];
+export const V5_0523_DEFAULTS: Readonly<Record<V50523Key, number>> = {
+  memberGrowth: 0,
+  capabilityGrowth: 0,
+  capabilityCap: 0,
+  pooledShare: 0,
+  pooledEfficiency: 0,
+  poolStart: 0,
+};
+
 export const ONBOARDING_CAPACITY_KEYS =["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
@@ -654,6 +687,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0518_KEYS,
   ...V5_0519_KEYS,
   ...V5_0521_KEYS,
+  ...V5_0523_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -774,6 +808,10 @@ export type FeeComponent = {
   advanceMonths?: number;
   /** Months after launch before the component starts; 0 by default. */
   startOffset?: number;
+  /** Release 05.23: percent growth a year, compounding on each contract anniversary, before the escalation. Absent or 0 is none. */
+  growth?: number;
+  /** Release 05.23: a ceiling on the grown annual amount (K at contract year 0), itself growing by its own rate. */
+  cap?: { annual: number; growth: number };
 };
 
 export type CostClassification = "personnel" | "technology" | "other";
@@ -810,6 +848,16 @@ export type CostLine = {
    * Firm-MSO as scope activates, so their cost follows scope.
    */
   followsActivation?: boolean;
+  /** Release 05.23: percent growth a year, compounding by cost year, on top of the path or annual change. */
+  growth?: number;
+  /** Release 05.23: a ceiling on the grown annual amount, as on a fee component (a cost that tracks a capped fee). */
+  cap?: { annual: number; growth: number };
+  /**
+   * Release 05.23: pooled delivery. From `start` months live, `share`% of the
+   * line moves to a central delivery center at (100 - efficiency)% of its
+   * cost, reported as the month's `pooled` cost.
+   */
+  pool?: { share: number; efficiency: number; start: number };
 };
 
 export type CostFloors = {
@@ -916,6 +964,8 @@ export type CostMonth = {
   /** Dedicated capacity cost when it is not already in personnel. */
   dedicated: number;
   assurance: number;
+  /** Release 05.23: the pooled delivery center's cost for this cohort; present only when a line pools. Included in total. */
+  pooled?: number;
   total: number;
 };
 

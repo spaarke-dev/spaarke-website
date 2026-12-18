@@ -5,6 +5,7 @@
  * is derived. Floors are absolute amounts, the readiness proxy delays the cost
  * change, and assurance cost is added once per live cohort. Pure; no figures.
  */
+import { grownAnnual } from "./fees";
 import type { CohortMonthContext, CommercialTerms, CostClassification, CostLine, CostMonth, CostProvider } from "./types";
 
 const CLASSES = new Set<CostClassification>(["personnel", "technology", "other"]);
@@ -38,6 +39,14 @@ export function validateCostTerms(t: CommercialTerms): void {
       if (!wholeIn(p.months, 0, 60)) throw new Error(`The transformation period must be whole months from 0 to 60: ${l.id}`);
       if (!finite(p.ongoing) || p.ongoing < 0 || p.ongoing >= 100) throw new Error(`Ongoing efficiency must be 0 to below 100% a year: ${l.id}`);
     }
+    if (l.growth !== undefined && (!finite(l.growth) || l.growth <= -100)) throw new Error(`Growth must be above -100% a year: ${l.id}`);
+    if (l.cap !== undefined && (!finite(l.cap.annual) || l.cap.annual < 0 || !finite(l.cap.growth) || l.cap.growth <= -100)) throw new Error(`Invalid cap: ${l.id}`);
+    if (l.pool !== undefined) {
+      const q = l.pool;
+      if (!finite(q.share) || q.share < 0 || q.share > 100) throw new Error(`The pooled share must be 0 to 100%: ${l.id}`);
+      if (!finite(q.efficiency) || q.efficiency < 0 || q.efficiency >= 100) throw new Error(`The pooled efficiency must be 0 to below 100%: ${l.id}`);
+      if (!wholeIn(q.start, 0, 120)) throw new Error(`The pool start must be whole months from 0 to 120: ${l.id}`);
+    }
   }
   const f = t.floors;
   if (!finite(f.deliveryFloor) || f.deliveryFloor < 0 || f.deliveryFloor > 100) throw new Error("Delivery floor must be 0 to 100%");
@@ -70,9 +79,14 @@ export function pathFactor(p: NonNullable<CostLine["path"]>, monthsLive: number)
   return target * (1 - p.ongoing / 100) ** ((monthsLive - p.months) / 12);
 }
 
-/** A line's annual amount: on its path by months live (05.08), otherwise by cost year. */
-const lineAnnual = (l: CostLine, year: number, monthsLive: number) =>
-  l.path ? l.annual * pathFactor(l.path, Number.isFinite(monthsLive) ? monthsLive : 12 * year) : l.annual * (1 + l.annualChange / 100) ** year;
+/**
+ * A line's annual amount: on its path by months live (05.08), otherwise by cost year. Release 05.23: a line's growth and cap
+ * apply by cost year before its path or annual change.
+ */
+const lineAnnual = (l: CostLine, year: number, monthsLive: number) => {
+  const base = l.growth || l.cap ? grownAnnual(l.annual, l, year) : l.annual;
+  return l.path ? base * pathFactor(l.path, Number.isFinite(monthsLive) ? monthsLive : 12 * year) : base * (1 + l.annualChange / 100) ** year;
+};
 
 /**
  * Planned annual cost at full scope in a given cost year, by line, before the
@@ -102,13 +116,23 @@ export function costProvider(t: CommercialTerms): CostProvider {
     const { lines, topUp } = plannedAnnual(t, year, ctx.monthsLive);
     const out: CostMonth = { personnel: 0, technology: 0, other: 0, dedicated: 0, assurance: 0, total: 0 };
     for (const { line, annual } of lines) {
-      const monthly = (annual / 12) *
+      let monthly = (annual / 12) *
         (line.driver === "fixed" ? 1 : line.followsActivation ? ctx.activation : ramp);
+      // Release 05.23: from its start, the pooled share leaves the line for the delivery center at the pooled cost.
+      const pool = line.pool;
+      if (pool && pool.share > 0) {
+        if (out.pooled === undefined) out.pooled = 0;
+        if (ctx.monthsLive >= pool.start) {
+          const moved = monthly * (pool.share / 100);
+          monthly -= moved;
+          out.pooled += moved * (1 - pool.efficiency / 100);
+        }
+      }
       if (line.dedicated) out.dedicated += monthly;
       else out[line.classification] += monthly;
     }
     out.assurance = (topUp / 12) * ramp + t.floors.assuranceCost / 12;
-    out.total = out.personnel + out.technology + out.other + out.dedicated + out.assurance;
+    out.total = out.personnel + out.technology + out.other + out.dedicated + out.assurance + (out.pooled ?? 0);
     return out;
   };
 }

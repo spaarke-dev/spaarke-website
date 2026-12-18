@@ -41,6 +41,8 @@ export function validateFeeTerms(t: CommercialTerms): void {
     if (c.startOffset !== undefined && (!Number.isInteger(c.startOffset) || c.startOffset < 0 || c.startOffset > 59)) {
       throw new Error(`Start offset must be whole months from 0 to 59: ${c.id}`);
     }
+    if (c.growth !== undefined && (!finite(c.growth) || c.growth <= -100)) throw new Error(`Growth must be above -100% a year: ${c.id}`);
+    if (c.cap !== undefined && (!finite(c.cap.annual) || c.cap.annual < 0 || !finite(c.cap.growth) || c.cap.growth <= -100)) throw new Error(`Invalid cap: ${c.id}`);
     if (c.kind === "overage") {
       nonNegative(c.includedUnits, `included units: ${c.id}`);
       nonNegative(c.expectedUnits, `expected units: ${c.id}`);
@@ -93,6 +95,16 @@ export function targetBaseFee(comparableBaseline: number, targetVcp: number, oth
   return base;
 }
 
+/**
+ * Release 05.23: an amount after its growth and cap at a contract year, before
+ * escalation: annual x (1 + growth)^year, at most the cap grown by its own
+ * rate. Without growth or a cap it is the annual amount as given.
+ */
+export function grownAnnual(annual: number, x: { growth?: number; cap?: { annual: number; growth: number } }, year: number): number {
+  const grown = x.growth ? annual * (1 + x.growth / 100) ** year : annual;
+  return x.cap ? Math.min(grown, x.cap.annual * (1 + x.cap.growth / 100) ** year) : grown;
+}
+
 /** Escalation applies to committed recurring fees: base, options and dedicated capacity. */
 const ESCALATES = new Set(["base", "option", "dedicated"]);
 
@@ -130,7 +142,8 @@ export function feeProvider(t: CommercialTerms): FeeProvider {
         out.byComponent![c.id] = 0;
         continue;
       }
-      const full = escalates ? annual * e : annual;
+      const amount = c.growth || c.cap ? grownAnnual(annual, c, ctx.contractYear) : annual;
+      const full = escalates ? amount * e : amount;
       const earned = (full / 12) * ctx.activation;
       if (c.kind === "base") out.base += earned;
       else if (c.kind === "option") out.options += earned;

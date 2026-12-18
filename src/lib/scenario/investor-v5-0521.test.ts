@@ -17,7 +17,7 @@ const close = (a: number, b: number, msg?: string) => assert.ok(Math.abs(a - b) 
 const funnel = { qualified: 40, designRate: 50, signRate: 40 };
 
 test("05.21 upgrade: a record without the new inputs gets 0 for each and computes as before", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
   const old = Object.fromEntries(Object.entries(syntheticV5).filter(([k]) => !(V5_0521_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0521(old) as InvestorV5Inputs;
   for (const k of V5_0521_KEYS) assert.equal(up[k], V5_0521_DEFAULTS[k], k);

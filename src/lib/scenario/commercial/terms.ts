@@ -41,8 +41,9 @@ export function investorComponents(a: InvestorV5Inputs): FeeComponent[] {
   const advance = { advanceMonths: a.advanceMonths };
   if (a.leverMode === 1) {
     // Release 05.08: existing operations at the operating savings, new capabilities at the premium; one rule for every size.
-    const list: FeeComponent[] = [{ id: "base", kind: "base", annual: existingFee(a), billing: baseTerm, ...advance }];
-    if (a.capabilityPremium > 0) list.push({ id: "capability", kind: "option", annual: capabilityFee(a), billing: baseTerm, ...advance });
+    // Release 05.23: the member's growth steps both fees up each anniversary; capability growth and its cap act on the capability fee.
+    const list: FeeComponent[] = [{ id: "base", kind: "base", annual: existingFee(a), billing: baseTerm, ...advance, ...memberGrowthOf(a) }];
+    if (a.capabilityPremium > 0) list.push({ id: "capability", kind: "option", annual: openingCapabilityFee(a), billing: baseTerm, ...advance, ...capabilityGrowthOf(a) });
     return list;
   }
   if (pricingBasis(a.pricingBasis) === "relative") {
@@ -68,6 +69,33 @@ export const existingFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "op
 /** Release 05.08: the capability fee, the Value Capture Premium on today's spend. */
 export const capabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityPremium">) => (a.comparableBaseline * a.capabilityPremium) / 100;
 
+/** Release 05.23: compounding two annual rates, in percent. */
+const compound = (p: number, q: number) => ((1 + p / 100) * (1 + q / 100) - 1) * 100;
+
+/** Release 05.23: the base fee's growth, the member's growth; nothing when it is 0. */
+const memberGrowthOf = (a: Pick<InvestorV5Inputs, "memberGrowth">): Pick<FeeComponent, "growth"> => (a.memberGrowth ? { growth: a.memberGrowth } : {});
+
+/** Release 05.23: the capability fee's ceiling, capabilityCap% of the comparable spend growing with the member; null without a cap. */
+const capabilityCapOf = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap" | "memberGrowth">) =>
+  a.capabilityCap > 0 ? { annual: (a.comparableBaseline * a.capabilityCap) / 100, growth: a.memberGrowth } : null;
+
+/** Release 05.23: the capability fee's growth (the member's and its own, compounded) and cap; nothing when neither is set. */
+function capabilityGrowthOf(a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap" | "memberGrowth" | "capabilityGrowth">): Pick<FeeComponent, "growth" | "cap"> {
+  const growth = a.memberGrowth || a.capabilityGrowth ? compound(a.memberGrowth, a.capabilityGrowth) : 0;
+  const cap = capabilityCapOf(a);
+  return { ...(growth ? { growth } : {}), ...(cap ? { cap } : {}) };
+}
+
+/** Release 05.23: the capability fee in contract year 0, at most its cap. */
+export const openingCapabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityPremium" | "capabilityCap" | "memberGrowth">) => {
+  const cap = capabilityCapOf(a);
+  return cap ? Math.min(capabilityFee(a), cap.annual) : capabilityFee(a);
+};
+
+/** Release 05.23: the month after go-live the pooled work moves; 0 is the end of the transformation period. */
+export const poolStartOf = (a: Pick<InvestorV5Inputs, "poolStart" | "transformationMonths" | "transformationLead">) =>
+  a.poolStart > 0 ? a.poolStart : Math.max(0, a.transformationMonths - a.transformationLead);
+
 /**
  * Release 05.08 cost lines: existing operations from the firm's own spend on
  * the transformation path, and new capabilities at their share of the
@@ -89,6 +117,9 @@ function leverCostLines(a: InvestorV5Inputs): CostLine[] {
       // Model review 2026-12-15 (F6): the firm's operations move over as scope activates, so their cost follows scope with no floor;
       // the delivery floor stays on Spaarke's own capability cost, staffed ahead of revenue.
       followsActivation: true,
+      // Release 05.23: only the variable part of delivery grows with the member's demand.
+      ...(a.memberGrowth && a.variableShareMlo ? { growth: (a.memberGrowth * a.variableShareMlo) / 100 } : {}),
+      ...(a.pooledShare > 0 ? { pool: { share: a.pooledShare, efficiency: a.pooledEfficiency, start: poolStartOf(a) } } : {}),
     },
   ];
   // Release 05.10 (financial spec, cost separation): an own annual cost, when set, replaces the share of the fee,
@@ -100,12 +131,20 @@ function leverCostLines(a: InvestorV5Inputs): CostLine[] {
       label: "New capabilities",
       classification: "technology",
       driver: "activation",
-      annual: own ? a.capabilityCost : (capabilityFee(a) * a.capabilityCostShare) / 100,
+      annual: own ? a.capabilityCost : (openingCapabilityFee(a) * a.capabilityCostShare) / 100,
       annualChange: own ? 0 : a.feeEscalation,
+      // Release 05.23: the share of the fee follows the fee's growth and cap; an own annual cost does not.
+      ...(own ? {} : shareOfGrowth(capabilityGrowthOf(a), a.capabilityCostShare)),
     });
   }
   return lines;
 }
+
+/** Release 05.23: a cost at a share of a fee follows the fee's growth, and its cap scaled by the share. */
+const shareOfGrowth = (x: Pick<FeeComponent, "growth" | "cap">, share: number): Pick<CostLine, "growth" | "cap"> => ({
+  ...(x.growth ? { growth: x.growth } : {}),
+  ...(x.cap ? { cap: { annual: (x.cap.annual * share) / 100, growth: x.cap.growth } } : {}),
+});
 
 /** Cost lines from flat investor inputs: three planned lines, plus dedicated capacity when not already in personnel (C2.5, C2.6). */
 export function investorCostLines(a: InvestorV5Inputs): CostLine[] {
