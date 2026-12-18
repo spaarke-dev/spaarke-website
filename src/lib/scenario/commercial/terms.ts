@@ -72,22 +72,28 @@ export const capabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "
 /** Release 05.23: compounding two annual rates, in percent. */
 const compound = (p: number, q: number) => ((1 + p / 100) * (1 + q / 100) - 1) * 100;
 
-/** Release 05.23: the base fee's growth, the member's growth; nothing when it is 0. */
-const memberGrowthOf = (a: Pick<InvestorV5Inputs, "memberGrowth">): Pick<FeeComponent, "growth"> => (a.memberGrowth ? { growth: a.memberGrowth } : {});
+type PassThrough = Pick<InvestorV5Inputs, "memberGrowth" | "growthPassThrough">;
 
-/** Release 05.23: the capability fee's ceiling, capabilityCap% of the comparable spend growing with the member; null without a cap. */
-const capabilityCapOf = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap" | "memberGrowth">) =>
-  a.capabilityCap > 0 ? { annual: (a.comparableBaseline * a.capabilityCap) / 100, growth: a.memberGrowth } : null;
+/** Release 05.24: the part of the member's growth the fees pass on each year, percent: memberGrowth x growthPassThrough. */
+export const passedGrowth = (a: PassThrough) => (a.memberGrowth * a.growthPassThrough) / 100;
 
-/** Release 05.23: the capability fee's growth (the member's and its own, compounded) and cap; nothing when neither is set. */
-function capabilityGrowthOf(a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap" | "memberGrowth" | "capabilityGrowth">): Pick<FeeComponent, "growth" | "cap"> {
-  const growth = a.memberGrowth || a.capabilityGrowth ? compound(a.memberGrowth, a.capabilityGrowth) : 0;
+/** Release 05.23: the base fee's growth, the member's growth as passed on (05.24); nothing when it is 0. */
+const memberGrowthOf = (a: PassThrough): Pick<FeeComponent, "growth"> => (passedGrowth(a) ? { growth: passedGrowth(a) } : {});
+
+/** Release 05.23: the capability fee's ceiling, capabilityCap% of the comparable spend growing with the fee's share of the member's growth; null without a cap. */
+const capabilityCapOf = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap"> & PassThrough) =>
+  a.capabilityCap > 0 ? { annual: (a.comparableBaseline * a.capabilityCap) / 100, growth: passedGrowth(a) } : null;
+
+/** Release 05.23: the capability fee's growth (the member's as passed on, and its own, compounded) and cap; nothing when neither is set. */
+function capabilityGrowthOf(a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityCap" | "capabilityGrowth"> & PassThrough): Pick<FeeComponent, "growth" | "cap"> {
+  const passed = passedGrowth(a);
+  const growth = passed || a.capabilityGrowth ? compound(passed, a.capabilityGrowth) : 0;
   const cap = capabilityCapOf(a);
   return { ...(growth ? { growth } : {}), ...(cap ? { cap } : {}) };
 }
 
 /** Release 05.23: the capability fee in contract year 0, at most its cap. */
-export const openingCapabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityPremium" | "capabilityCap" | "memberGrowth">) => {
+export const openingCapabilityFee = (a: Pick<InvestorV5Inputs, "comparableBaseline" | "capabilityPremium" | "capabilityCap"> & PassThrough) => {
   const cap = capabilityCapOf(a);
   return cap ? Math.min(capabilityFee(a), cap.annual) : capabilityFee(a);
 };

@@ -42,7 +42,7 @@ type R = InvestorV5Outputs;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = ExhibitDef<any>;
 const LEVERS = { leverMode: 1, operatingSavings: 20, capabilityPremium: 10, capabilityCostShare: 50, transformationMonths: 12 };
-const MEMBER = { newServiceRevenue: 600, newServiceMargin: 30, realizedMarginGain: 90, variableShareBaseline: 60, variableShareMlo: 20 };
+const MEMBER = { newServiceRevenue: 600, newServiceMargin: 30, realizedMarginGain: 90, variableShareBaseline: 60, variableShareMlo: 20, growthPassThrough: 20 };
 const plain = calculate(syntheticV5);
 const levers = calculate({ ...syntheticV5, ...LEVERS } as InvestorV5Inputs);
 const entered = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER } as InvestorV5Inputs);
@@ -258,8 +258,8 @@ test("06 version 2: the crossover reads Lower from day one when the MLO already 
   assert.ok(x !== null && x > 0, `crossover ${x}`);
   assert.equal(x, dearer.alternatives.crossoverGrowth);
   assert.match(v2.format(x!), /^\d+\.\d%$/);
-  // Fee above today's spend and the MLO fee growing as fast: they never meet.
-  const never = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER, capabilityPremium: 30, variableShareMlo: 60 } as InvestorV5Inputs);
+  // Fee above today's spend and the MLO fee growing as fast (05.24: the pass-through sets its growth): they never meet.
+  const never = calculate({ ...syntheticV5, ...LEVERS, ...MEMBER, capabilityPremium: 30, variableShareMlo: 60, growthPassThrough: 60 } as InvestorV5Inputs);
   assert.equal(v2.read(never), null);
   assert.equal(v2.empty, "None");
   // Not entered: nothing to read.

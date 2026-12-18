@@ -101,7 +101,12 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // member's growth steps the fees up on each anniversary (delivery cost grows
   // by its variable share only), capability growth with an optional cap, and a
   // pooled delivery center. Every new input at 0 reproduces 05.22.
-  "investor-v5": "05.23",
+  // 05.24 (owner, 2026-12-18): the growth pass-through, a contract term. The
+  // fees pass on memberGrowth x growthPassThrough each anniversary; delivery
+  // cost still grows by memberGrowth x variableShareMlo. The member view grows
+  // the member's own cost by memberGrowth x variableShareBaseline, and the
+  // growth view's fee line uses the pass-through. 100 reproduces 05.23.
+  "investor-v5": "05.24",
   "mlo-v3": "03.00",
 };
 

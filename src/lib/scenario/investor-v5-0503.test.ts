@@ -62,7 +62,7 @@ const strip0503 = (a: InvestorV5Inputs) => Object.fromEntries(Object.entries(a).
 
 test("05.03 defaults equal 05.02: every 05.02 output is unchanged", () => {
   // Release 05.04 since 2026-12-13; with every 05.03 and 05.04 input at its default the 05.02 outputs still hold.
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.24");
   const fixtures = { syntheticV5, syntheticV5Catalogue, convertedFromV4Fixture };
   for (const [name, f] of Object.entries(fixtures)) {
     for (const k of V5_0503_KEYS) assert.equal(f[k], V5_0503_DEFAULTS[k], `${name}.${k} is at its default`);
@@ -320,8 +320,8 @@ test("member alternatives: the scale crossover only when meaningful", () => {
   assert.equal(crossoverGrowth(6000, 3000, 60, 20), null, "above 100%");
   assert.equal(crossoverGrowth(2800, 3000, 60, 20), null, "below 0%: the MLO already costs less");
   assert.equal(crossoverGrowth(3000, 3000, 60, 20), 0);
-  // Through the engine: syntheticV5's fee is the baseline × 1.08.
-  const a: InvestorV5Inputs = { ...syntheticV5, variableShareBaseline: 60, variableShareMlo: 20 };
+  // Through the engine: syntheticV5's fee is the baseline × 1.08. Since 05.24 the fee grows by the pass-through.
+  const a: InvestorV5Inputs = { ...syntheticV5, variableShareBaseline: 60, variableShareMlo: 20, growthPassThrough: 20 };
   const F = contractedFee(a);
   const B = a.comparableBaseline;
   assert.ok(near(memberAlternatives(a).crossoverGrowth!, ((F - B) / (B * 0.6 - F * 0.2)) * 100));
