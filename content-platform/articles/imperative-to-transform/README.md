@@ -18,7 +18,7 @@ zero errors) and rebuilt every exhibit in the house style.
 | Fri 2026-12-11 | The Imperative to Transform: Building a Technology-Led Legal Practice | `building-a-technology-led-legal-practice` | `draft: true` |
 | Fri 2026-12-18 | From Human Capital to Operating Capability: The New Economics of Legal Services | `from-human-capital-to-operating-capability` | `draft: true` |
 | Week of 2026-12-21 (placeholder Tue 2026-12-22) | The Imperative to Transform in Intellectual Property Law | `the-imperative-to-transform-ip-law` | `draft: true` |
-| Fri 2026-12-25 | The Capability Dividend: Creating and Capturing Value in Technology-Led Legal Services | `the-capability-dividend` | `draft: true` |
+| Mon 2026-12-15 (post-dated; release week of 2026-12-21) | The Capability Dividend: Creating and Capturing Value in Technology-Led Legal Services | `the-capability-dividend` | `draft: true` |
 | Fri 2027-01-01 | Financing the Transformation: A New Operating Architecture for Independent Law Firms | `financing-the-transformation` | `draft: true` |
 
 All five merge as drafts (owner decision, 2026-12-10): nothing appears in
@@ -30,8 +30,7 @@ on its day, and in the same PR add its reviewed routing summary
 (`npx tsx scripts/generate-article-summaries.ts`) and entry-card questions
 (`npx tsx scripts/generate-suggested-questions.ts`); the corpus build warns
 when either is missing. If the IP date or either holiday Friday moves,
-change `date`, `posted` and the file name together, and check that no
-article links to a piece with a later display date.
+change `date`, `posted` and the file name together.
 
 ## Files
 
@@ -61,7 +60,7 @@ article links to a piece with a later display date.
   strategy briefing. That reference was removed; the public article cites
   only public sources.
 - **No series numbering** in the text (writer's rule for companion pieces);
-  articles link back only to pieces with earlier display dates.
+  cross-references say "In our article [title]", never "earlier" or "later", so the publication order does not matter (owner decision, 2026-12-18). The Capability Dividend is post-dated to 2026-12-15.
 
 - **Aligned with the v05 commercial model (2026-12-15).** The strategy
   paper "Strategic Value and Commercial Economics v05" splits the fee into

@@ -161,7 +161,7 @@ const MOVEMENT_VERBS =
   "settling|shifting|moving|becoming|emerging|evolving|growing|rising|expanding|converging|changing|trending|heading|drifting|migrating|coalescing";
 const MOVEMENT_HEADING = new RegExp(`\\b(?:is|are)\\s+(?:\\w+ly\\s+)?(?:${MOVEMENT_VERBS})\\b`, "i");
 
-const BIBLIOGRAPHIC_WE = /\bIn our (?:earlier|previous) articles?\b/gi;
+const BIBLIOGRAPHIC_WE = /\bIn our (?:(?:earlier|previous) )?articles?\b/gi;
 const SPAARKE_ARTICLE_LINK = /\]\(\/why-spaarke\//g;
 const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(.*)$/;
 const TERMINAL_CAVEATS = [
@@ -469,7 +469,7 @@ for (const file of files) {
       push(
         "warn",
         spaarkeLinks[0].index,
-        `${biblioWe} citing "we" against ${spaarkeLinks.length} links to Spaarke articles: introduce our own work as "In our earlier article, [title], we ..."`
+        `${biblioWe} citing "we" against ${spaarkeLinks.length} links to Spaarke articles: introduce our own work as "In our article [title], we ..."`
       );
     }
 
