@@ -15,7 +15,7 @@ The menu across the top holds every section. The last five (Engagements, Investo
 | **Home** | Follow-ups due today, the triage count and the week's new contacts. |
 | **Contacts** | Everyone the site knows: their activity, campaigns and notes. |
 | **Organizations** | The firms and companies the contacts belong to. |
-| **Campaigns** | Outreach, events and investor raises. Each campaign has its members, results and pipeline. Investor batches are campaigns of kind Raise. |
+| **Campaigns** | Outreach, events and investor raises. Each campaign has its members, results and pipeline. Investor batches are campaigns of kind Investor raise. |
 | **Triage** | New senders from the shared mailboxes, waiting to become contacts or be ignored. |
 | **Mailboxes** | The mailboxes the site reads, and their sync status. |
 | **Import** | Add contacts from a CSV, such as a target list or LinkedIn leads. |
@@ -28,7 +28,7 @@ The menu across the top holds every section. The last five (Engagements, Investo
 
 ## 2. Campaigns
 
-A campaign is a group of people you contact for one purpose. Investor outreach runs as campaigns of kind **Raise**, one per batch: Investor Batch 1, 2 and 3, plus the Test Investor Campaign and the staff test campaign UAT BP-03.
+A campaign is a group of people you contact for one purpose. Investor outreach runs as campaigns of kind **Investor raise**, one per batch: Investor Batch 1, 2 and 3, plus the Test Investor Campaign and the staff test campaign UAT BP-03.
 
 ![The campaign list. "Investor only" means only admins with the investor role see it.](shot:campaigns-list.jpg)
 
@@ -38,8 +38,8 @@ A campaign is a group of people you contact for one purpose. Investor outreach r
 2. Fill in the form:
    - **Name**: what admins see, such as "Investor Batch 4".
    - **Short name**: used in links and investor codes. Lowercase letters, digits and dashes, such as `inv-b4`. It cannot change later.
-   - **Kind**: **Raise** for an investor batch. The other kinds (Outreach, Event, LinkedIn, Website, Member, Corporate, Other) are for marketing work.
-   - **Who can see this campaign**: choose the investor role for any raise.
+   - **Kind**: **Investor raise** for an investor batch. It gives the campaign the investor stages. The other kinds (Outreach, Event, LinkedIn, Website, Other) are for marketing work.
+   - **Who can see this campaign**: choose **Investor role only** for any raise.
    - Dates and notes are optional.
 3. Select **Create**.
 
@@ -55,7 +55,7 @@ A new raise campaign starts empty: no model, no deck and no texts. Its investors
 2. In **Copy investor setup from**, choose a batch that is ready (the latest live batch) and select **Copy investor setup**.
 3. This copies the model sets, the deck, the photo, the slides and the investor texts with their approval. Members, releases, snapshots and scenarios stay where they are.
 4. Check **What investors see** on the same page. Publish both groups if they show "No release yet" (see section 5).
-5. Only then add members and send invitations.
+5. Only then add members and invite them (see "Invite investors" below).
 
 ![Investor setup, with the campaign to copy from.](shot:campaign-setup-engagements.jpg)
 
@@ -72,7 +72,7 @@ A new raise campaign starts empty: no model, no deck and no texts. Its investors
 - **Engagements**: one row per investor firm. **Open diligence** opens the firm's diligence material; **Record disposition** records where the firm landed.
 - **Brief**: the investor overview text for this campaign.
 - **Links**: each member's personal links, to paste into emails or export.
-- **Stages**: the investor journey (see "Stages" below).
+- **Stages**: the steps an investor moves through (see "Stages" below).
 - **Follow-up steps** and **Open follow-ups**: automatic reminders, for example a nudge a week after an invitation.
 - **Members**: the people in the campaign, with their stage, code, group, last activity and status.
 
@@ -90,7 +90,15 @@ To change the model:
 4. Tick the box that you have reviewed the changes and select **Publish version …**. Only a plan approver can publish; anyone else sends the workbook to an approver.
 5. The publish goes to every open investor campaign, so each batch shows the same model. Staff test campaigns (`uat-`) are left alone; use **Copy investor setup** to bring one up to date.
 
-A new model version does not change the reports investors see until a release is published for it (section 5). The pitch deck figures change only when the deck is re-exported (section 3).
+A published version is approved at once. Where a campaign has a release (section 5), investors keep seeing that release until you publish a new one. Where it has none, they see the new version at their next page load. The pitch deck figures change only when the deck is re-exported (section 3).
+
+### Invite investors
+
+1. Under **Members**, select **Add members** and paste the email addresses, one per line.
+2. Give each member a code, if the page offers **Give everyone a code**. A member with a code and a link reaches "Ready to invite".
+3. Under **Links**, select **Show links** and paste each member's personal links into your own email to them. The mailbox sync records the send, which completes "Invited".
+
+The site also emails a link itself in a few cases: when an investor shares the page with a colleague, when you approve an access request, when an invited firm's colleague asks for a link from the sign-in page, and when you select **New key**.
 
 ### Stages
 
@@ -115,7 +123,7 @@ Stages are the steps an investor moves through. They show on the campaign's Pipe
 On a member's row:
 
 - **Mark … done** completes a hand-marked stage.
-- **New key** issues a new personal link if the old one was lost or forwarded. The old link stops working.
+- **New key** emails the investor a new personal link, if the old one was lost or forwarded. The old link stops working.
 - The status menu keeps the status that comes from activity, or overrides it.
 - **Stop steps** leaves the member out of automatic follow-ups.
 
@@ -232,7 +240,7 @@ The tabs across the top:
 
 1. Select **Submit for review** when the plan is ready.
 2. The checklist on **Review & reports** shows what passes, what needs attention and what blocks approval. Examples are reconciliation checks, opening balances and the tax and accounting policy.
-3. The plan approver approves the plan or returns it.
+3. The plan approver selects **Approve**, or returns the plan with a reason. Approval is blocked while a reconciliation check fails, a required input is missing, or a funding shortfall has no plan to cover it.
 
 The business plan and the investor model can show different figures, because the plan is a separate management view. Investor figures always come from the campaign's model and releases, never from a plan.
 
