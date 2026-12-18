@@ -22,7 +22,7 @@ const A = syntheticV5;
 const run = (patch: Partial<InvestorV5Inputs>) => calculate({ ...A, ...patch });
 
 test("05.19 upgrade: a record without the new inputs gets 0 for each, and the defaults reproduce 05.18", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
   const old = Object.fromEntries(Object.entries(A).filter(([k]) => !(V5_0519_KEYS as readonly string[]).includes(k)));
   const up = upgradeTo0519(old) as InvestorV5Inputs;
   for (const k of V5_0519_KEYS) assert.equal(up[k], V5_0519_DEFAULTS[k], k);

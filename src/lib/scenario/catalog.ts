@@ -197,6 +197,10 @@ const ROWS: Row[] = [
   // Release 05.21: the member's capacity schedule (owner, 2026-12-16)
   ["memberCapacityStep", "Member capacity step", "The demand growth at which the member's own operation adds a capacity tier (a hire, a team, a system), with a tier at each multiple of it. Zero means not entered.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
   ["memberCapacityStepCost", "Cost of each member capacity tier", "What each capacity tier adds to the member's comparable spend, as a share of that spend.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  // Release 05.23: member revenue growth (owner, 2026-12-18)
+  ["memberGrowth", "Member's annual growth", "How much the member's operating demand grows each year within the contracted services: more matters, more volume, more attorneys. Both fees step up by it on each contract anniversary (the annual scope true-up), on top of contractual escalation; the existing operations' delivery cost grows by it times the variable share of the MLO fee. Zero means no growth.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
+  ["capabilityGrowth", "Annual growth in capabilities", "How fast the capability fee grows each year as the member adopts more capabilities and new services, on top of the member's growth. Its delivery cost stays at its share of the fee. Zero means no growth.", "rate", PCT, "profile", QUOTE, "advanced"],
+  ["capabilityCap", "Ceiling on the capability fee", "The most the capability fee can reach, as a share of the member's spend today grown by the member's growth, so long contracts do not compound past what a member would buy. Zero means no ceiling.", "rate", PCT, "profile", QUOTE, "advanced"],
   // Release 05.17: member side only; it never moves Spaarke's revenue, cost or capital.
   ["demandGrowth", "Growth in operating demand", "How much the member's operating demand grows over the analysis period, in total. Today's spend grows by its variable share and the MLO fee by its own, so the gap between them shows what growth is worth to the member. Illustrative and linear; it does not change Spaarke's revenue, cost or capital.", "rate", PCT, "profile", ALTERNATIVES, "advanced"],
 
@@ -204,6 +208,10 @@ const ROWS: Row[] = [
   // Release 05.08: delivery efficiency
   ["capabilityCostShare", "Cost of new capabilities", "The cost of delivering new capabilities, as a share of their fee; not used when the annual cost of new capabilities is set.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["capabilityCost", "Annual cost of new capabilities", "The annual cost of delivering the new capabilities to one Firm-MSO at full scope, set on its own so a change to the fee does not change the cost. Zero uses the share of the fee instead.", "money", K_YEAR, "profile", DELIVERY, "advanced"],
+  // Release 05.23: pooled delivery (owner, 2026-12-18)
+  ["pooledShare", "Pooled share of existing operations", "The share of each member's existing-operations delivery cost that is shared or standard work, moved to a central delivery center. Zero means no pooling.", "rate", PCT, "scenario", DELIVERY, "advanced"],
+  ["pooledEfficiency", "Saving from pooling", "How much cheaper the pooled work is when the delivery center serves it, as a share of its cost in the Firm-MSO.", "rate", PCT, "scenario", DELIVERY, "advanced"],
+  ["poolStart", "Months after go-live before work pools", "When the pooled work moves to the delivery center, in months after the member goes live. Zero means at the end of the transformation period.", "months", "months", "scenario", DELIVERY, "advanced"],
   ["transformationReduction", "Process efficiency gain", "How far the cost of existing operations falls from the firm's own cost by the end of the transformation.", "rate", PCT, "profile", DELIVERY, "advanced"],
   ["transformationMonths", "Transformation period", "The months from launch to reach the process efficiency gain, falling evenly each month.", "months", "months", "scenario", DELIVERY, "advanced"],
   ["transformationLead", "Transformation months before go-live", "How many months of the transformation are done during onboarding, before the firm goes live, so its existing operations start at go-live already that far along. At most the months from signing to go-live; zero starts the transformation at go-live.", "months", "months", "profile", DELIVERY, "advanced"],
@@ -470,6 +478,7 @@ const G_QUOTE = "Quote components";
 const G_ALTERNATIVES = "Alternatives to Spaarke";
 const G_DIVIDEND = "Capability Dividend";
 const G_FLOORS = "Delivery cost floors";
+const G_POOLED = "Pooled delivery";
 const G_ASSURANCE = "Assurance";
 const G_LEDGER = "Productivity ledger";
 const G_CONTRIBUTION = "Firm-MSO contribution";
@@ -529,6 +538,10 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   operatingSavings: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much should the member save on its existing operations?" }),
   capabilityPremium: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "What premium does the member pay for new capabilities?" }),
   demandGrowth: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much could the member's operating demand grow?" }),
+  // Release 05.23: member revenue growth.
+  memberGrowth: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How much does the member's business grow each year?" }),
+  capabilityGrowth: at(2, "decision", "profile", "percent", { visibleWhen: LEVERS_ON, question: "How fast do members add capabilities?" }),
+  capabilityCap: at(2, "detailed", "profile", "percent", { group: G_QUOTE, visibleWhen: LEVERS_ON }),
   pricingBasis: at(2, "decision", "profile", "choice", { choices: PRICING_BASIS_CHOICES, visibleWhen: LEVERS_OFF, question: "How is the fee set?" }),
   priceAdjustment: at(2, "decision", "profile", "percent", { visibleWhen: RELATIVE, question: "Where does the fee sit against today's spend?" }),
   feeEscalation: at(2, "material", "profile", "percent", { question: "How do committed fees change each year under the contract?" }),
@@ -578,6 +591,10 @@ const BUILDER: Record<InvestorV5Key, BuilderMeta> = {
   readinessLag: at(3, "material", "profile", "months", { visibleWhen: LEVERS_OFF, question: "How long before productivity savings start?" }),
   retirementLag: at(3, "material", "profile", "months", { visibleWhen: LEVERS_OFF, question: "How long before the firm's legacy cost retires?" }),
   deliveryFloor: at(3, "detailed", "profile", "percent", { group: G_FLOORS }),
+  // Release 05.23: pooled delivery.
+  pooledShare: at(3, "detailed", "profile", "percent", { group: G_POOLED, visibleWhen: LEVERS_ON }),
+  pooledEfficiency: at(3, "detailed", "profile", "percent", { group: G_POOLED, visibleWhen: LEVERS_ON }),
+  poolStart: at(3, "detailed", "profile", "months", { group: G_POOLED, visibleWhen: LEVERS_ON }),
   resourceFloor: at(3, "detailed", "profile", "currency", { group: G_FLOORS, visibleWhen: LEVERS_OFF }),
   assuranceCost: at(3, "detailed", "profile", "currency", { group: G_ASSURANCE }),
   workflowVolume: at(3, "detailed", "profile", "count", { group: G_LEDGER }),

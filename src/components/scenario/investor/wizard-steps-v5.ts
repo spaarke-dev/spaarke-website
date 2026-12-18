@@ -29,6 +29,10 @@ const ALTERNATIVES: InvestorV5Key[] = [
   // Engine 05.21: the member capacity schedule.
   "memberCapacityStep",
   "memberCapacityStepCost",
+  // Engine 05.23: member revenue growth.
+  "memberGrowth",
+  "capabilityGrowth",
+  "capabilityCap",
 ];
 /** Workflow and productivity: catalog "advanced", asked in step 3. */
 const WORKFLOW: InvestorV5Key[] = ["workflowVolume", "beforeMinutes", "afterMinutes", "hourly", "techPerUnit", "realization"];

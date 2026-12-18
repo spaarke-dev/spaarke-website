@@ -8,7 +8,7 @@
  * input leaves every result the same.
  */
 import type { InvestorV5Inputs, InvestorV5Key } from "./commercial/types";
-import { GROWTH_KEYS, MIX_KEYS, ONBOARD_KEYS, QUARTER_KEYS, RAMP_KEYS, SIGN_KEYS, V5_0507_KEYS, V5_0508_KEYS } from "./commercial/types";
+import { GROWTH_KEYS, MIX_KEYS, ONBOARD_KEYS, QUARTER_KEYS, RAMP_KEYS, SIGN_KEYS, V5_0507_KEYS, V5_0508_KEYS, V5_0523_KEYS } from "./commercial/types";
 
 const LAUNCH_KEYS: readonly InvestorV5Key[] = ["launches1", "launches2", "launches3", "launches4", "launches5"];
 
@@ -41,7 +41,8 @@ const PLANNED_COST_KEYS: readonly InvestorV5Key[] = [
   "retirementLag",
 ];
 
-const LEVER_KEYS: readonly InvestorV5Key[] = [...V5_0508_KEYS.filter((k) => k !== "leverMode"), "capabilityCost", "transformationLead"];
+// Release 05.23: member growth, capability growth and pooled delivery act on the levers' fee and cost.
+const LEVER_KEYS: readonly InvestorV5Key[] = [...V5_0508_KEYS.filter((k) => k !== "leverMode"), "capabilityCost", "transformationLead", ...V5_0523_KEYS];
 const DERIVED_DOLLAR_KEYS: readonly InvestorV5Key[] = ["firmRevenue", "partnerProfit", "comparableBaseline"];
 const DERIVATION_KEYS = V5_0507_KEYS.filter((k) => k !== "attorneys");
 const SIZE_SCHEDULE_KEYS: readonly InvestorV5Key[] = [
@@ -66,6 +67,8 @@ function rules(a: InvestorV5Inputs): [boolean, readonly InvestorV5Key[], string]
     [levers, PLANNED_COST_KEYS.filter((k) => !(k === "costPersonnel" && a.deliveryFteCost > 0)), "Not used while the three levers set the delivery cost"],
     [!levers, LEVER_KEYS, "Not used unless the three levers are on"],
     [levers && a.capabilityCost > 0, ["capabilityCostShare"], "Not used while the annual cost of new capabilities is set"],
+    [levers && a.capabilityPremium <= 0, ["capabilityGrowth", "capabilityCap"], "Not used without a Value Capture Premium"],
+    [levers && a.pooledShare <= 0, ["pooledEfficiency", "poolStart"], "Not used until a pooled share is set"],
     [a.contractTerm <= 0, ["renewalRate"], "Not used without a fixed contract term"],
     [a.capacityMode !== 3, ["centralRevenueShare", "centralShareDecline"], "Not used unless central cost scales with revenue"],
     // Release 05.22: with central cost scaling with revenue, only the Year 1 budget (the floor) is read.

@@ -15,7 +15,7 @@ const close = (a: number | null | undefined, b: number | null | undefined, msg?:
   assert.ok(a !== null && a !== undefined && b !== null && b !== undefined && Math.abs(a - b) < 1e-6, `${msg ?? ""} ${a} vs ${b}`);
 
 test("05.22: the components of capitalization add to the funding requirement", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.22");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
   for (const fx of [syntheticV5, syntheticV5Catalogue, syntheticV5Mix]) {
     for (const reserve of [0, 15]) {
       const f = calculate({ ...fx, reserve, minimumLiquidity: 500 } as InvestorV5Inputs).network.funding;

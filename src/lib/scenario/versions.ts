@@ -97,7 +97,11 @@ export const ENGINE_RELEASES: Record<string, string> = {
   // external capital raised), operating capital efficiency (over the operating
   // funding need) and capital utilization. Central budget inputs beyond Year 1
   // are inactive while central cost scales with revenue. Additive only.
-  "investor-v5": "05.22",
+  // 05.23 (owner, 2026-12-18): member revenue growth and pooled delivery. The
+  // member's growth steps the fees up on each anniversary (delivery cost grows
+  // by its variable share only), capability growth with an optional cap, and a
+  // pooled delivery center. Every new input at 0 reproduces 05.22.
+  "investor-v5": "05.23",
   "mlo-v3": "03.00",
 };
 

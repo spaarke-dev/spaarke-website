@@ -131,6 +131,11 @@ export type MemberSeries = {
   staffing?: Staffing;
   /** Release 05.15: months from a qualified opportunity to signing; 0 is not entered. */
   salesCycle?: number;
+  /**
+   * Release 05.23: the contractual escalation, percent a year, present only when the member's fees grow. The retention bridge
+   * then counts escalation alone as price and the rest of the change in the contracted fee as scope.
+   */
+  escalation?: number;
 };
 
 export type Staffing = {
@@ -144,6 +149,8 @@ export type Staffing = {
   onboardingTeam: number;
   /** The firm's own annual personnel cost at full scope, before the MLO. */
   baselinePersonnel: number;
+  /** Release 05.23: the personnel cost of its work served by the pooled delivery center each month; absent without pooling. */
+  pooled?: number[];
 };
 
 export type Durability = {
@@ -314,8 +321,12 @@ export type MetricsYear = {
   largestRevenueShare: number | null;
   topFiveRevenueShare: number | null;
   // Release 05.12: operating leverage (null where a staffing input is not entered)
+  /** Firm-MSO delivery FTEs; release 05.23 reports the pooled delivery center's apart. */
   deliveryFtes: number | null;
   deliveryFtesEnd: number | null;
+  /** Release 05.23: the pooled delivery center's FTEs (average and year end); null without pooling. The per-FTE measures use delivery plus pooled. */
+  pooledFtes: number | null;
+  pooledFtesEnd: number | null;
   onboardingFirmsAverage: number;
   onboardingFirmsPeak: number;
   onboardingPeakMonth: number | null;
@@ -538,6 +549,20 @@ export function investorMetrics(
     }
     return x;
   });
+  // Release 05.23: the pooled delivery center's FTEs by month, null in every month without pooling.
+  const pooling = cohorts.some((c) => c.staffing?.pooled !== undefined);
+  const pooledFteMonths = Array.from({ length: n }, (_, i) => {
+    if (!pooling) return null;
+    let x = 0;
+    for (const c of cohorts) {
+      const st = c.staffing;
+      const p = st?.pooled?.[i] ?? 0;
+      if (!(p > 0)) continue;
+      if (!(st!.fteCost > 0)) return null;
+      x += (p * 12) / st!.fteCost;
+    }
+    return x;
+  });
   const onboarding = (c: MemberSeries, i: number) => c.crr[i] > 0 && c.contractYear[i] < 0;
   const teamEntered = cohorts.some((c) => (c.staffing?.onboardingTeam ?? 0) > 0);
   const onboardingFteMonths = Array.from({ length: n }, (_, i) => sum(cohorts.filter((c) => onboarding(c, i)).map((c) => c.staffing?.onboardingTeam ?? 0)));
@@ -629,7 +654,11 @@ export function investorMetrics(
       }
       retainedFirms += 1;
       // Price: the change in the full-scope contracted fee at the opening share; scope: the rest of the change.
-      const price = c.crr[p] > 0 ? (c.crr[at] - c.crr[p]) * (arr0 / c.crr[p]) : 0;
+      // Release 05.23: with the member's growth, only the escalation over the contract years passed is price.
+      const price =
+        c.escalation !== undefined
+          ? arr0 * ((1 + c.escalation / 100) ** Math.max(0, c.contractYear[at] - c.contractYear[p]) - 1)
+          : c.crr[p] > 0 ? (c.crr[at] - c.crr[p]) * (arr0 / c.crr[p]) : 0;
       const scope = c.arr[at] - arr0 - price;
       for (const [x, into] of [[price, "price"], [scope, "scope"]] as const) {
         if (x >= 0) {
@@ -655,9 +684,14 @@ export function investorMetrics(
     const deliveryFtes = average(span.map((i) => deliveryFteMonths[i]));
     const onboardingFtes = teamEntered ? average(span.map((i) => onboardingFteMonths[i])) : null;
     const centralFtes = average(span.map((i) => centralFteMonths[i]));
-    const totalFtes = deliveryFtes !== null && centralFtes !== null ? deliveryFtes + (onboardingFtes ?? 0) + centralFtes : null;
+    const pooledFtes = pooling ? average(span.map((i) => pooledFteMonths[i])) : null;
+    // Release 05.23: delivery FTEs for the per-FTE measures, the Firm-MSOs' and the pooled center's; the Firm-MSOs' alone without pooling.
+    const servingFtes = deliveryFtes !== null && pooling ? (pooledFtes === null ? null : deliveryFtes + pooledFtes) : deliveryFtes;
+    const totalFtes = servingFtes !== null && centralFtes !== null ? servingFtes + (onboardingFtes ?? 0) + centralFtes : null;
     const per = (x: number, d: number | null) => (d !== null && d > 0 ? x / d : null);
     const deliveryFtesEnd = deliveryFteMonths[at];
+    const pooledFtesEnd = pooling ? pooledFteMonths[at] : null;
+    const servingFtesEnd = deliveryFtesEnd !== null && pooling ? (pooledFtesEnd === null ? null : deliveryFtesEnd + pooledFtesEnd) : deliveryFtesEnd;
     const centralFtesEnd = centralFteMonths[at];
     const supported = network.centralSupported?.[at] ?? null;
 
@@ -754,6 +788,8 @@ export function investorMetrics(
       topFiveRevenueShare: share(revs, 5),
       deliveryFtes,
       deliveryFtesEnd,
+      pooledFtes,
+      pooledFtesEnd,
       onboardingFirmsAverage: sum(onboardCounts) / 12,
       onboardingFirmsPeak: peakCount,
       onboardingPeakMonth: peakCount > 0 ? span[onboardCounts.indexOf(peakCount)] + 1 : null,
@@ -762,11 +798,11 @@ export function investorMetrics(
       onboardingFtesPeak: teamEntered ? Math.max(0, ...span.map((i) => onboardingFteMonths[i])) : null,
       centralFtes,
       totalFtes,
-      revenuePerDeliveryFte: per(rev, deliveryFtes),
-      grossPerDeliveryFte: per(grossProfit, deliveryFtes),
+      revenuePerDeliveryFte: per(rev, servingFtes),
+      grossPerDeliveryFte: per(grossProfit, servingFtes),
       revenuePerFte: per(rev, totalFtes),
       grossPerFte: per(grossProfit, totalFtes),
-      feePerDeliveryFte: per(sum(cohorts.filter((c) => c.contractYear[at] >= 0).map((c) => c.crr[at])), deliveryFtesEnd),
+      feePerDeliveryFte: per(sum(cohorts.filter((c) => c.contractYear[at] >= 0).map((c) => c.crr[at])), servingFtesEnd),
       membersPerCentralFte: per(liveFirms, centralFtesEnd),
       centralSupported: supported,
       centralUtilization: supported !== null && supported > 0 ? (liveFirms / supported) * 100 : null,
