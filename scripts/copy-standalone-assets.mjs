@@ -6,6 +6,7 @@
 //   .next/static   the client bundles
 //   public         images, SVGs read by InlineSvg and DeploymentModels, seo.ts
 //   content/blog   the articles, read by src/lib/blog.ts at request time
+//   content/admin-help  the admin guide, read by src/lib/admin-help.ts
 //   sharp, @img    image optimization, with its native libraries
 //
 // Node, not `cp -r`, so the build runs the same on Windows.
@@ -25,6 +26,8 @@ const copies = [
   [join(root, ".next", "static"), join(out, ".next", "static")],
   [join(root, "public"), join(out, "public")],
   [join(root, "content", "blog"), join(out, "content", "blog")],
+  // The admin guide, read by src/lib/admin-help.ts at request time.
+  [join(root, "content", "admin-help"), join(out, "content", "admin-help")],
   // Image optimization loads sharp, whose native libvips libraries (.so on
   // Azure's Linux, .dll on Windows) file tracing leaves out: without them
   // sharp fails to load and /_next/image serves originals at full size.
@@ -38,4 +41,4 @@ for (const [from, to] of copies) {
   cpSync(from, to, { recursive: true });
 }
 
-console.log("copy-standalone-assets: copied .next/static, public, content/blog and sharp into .next/standalone");
+console.log("copy-standalone-assets: copied .next/static, public, content/blog, content/admin-help and sharp into .next/standalone");
