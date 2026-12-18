@@ -48,6 +48,12 @@ gated workflows. Use them — they are not optional.
 | `project-pipeline` | (software) Producing plan + tasks from a `spec.md`. |
 | `task-execute` | (software) Working through a generated task. |
 | `push-to-github` | Push the current branch and open a PR. |
+| `update-pitch-materials` | (investor raise) Carry a model, deck or wording change to every surface and every open batch: model, releases, deck, deck text, figure texts, tear sheet. |
+| `campaign-create-new` | (investor raise) Create a batch and make it complete (setup copied, releases published) before anyone is invited. |
+| `campaign-create-emails` | (investor raise) Contacts to members, codes and personal links, personal tear sheets and one `.eml` per investor. Ralph sends. |
+| `campaign-health-check` | (investor raise) Read-only check that every open batch is complete and in step. |
+| `investor-follow-up` | (investor raise) Pipeline review, action list and reply drafts. Nothing is sent. |
+| `update-admin-help` | Keep `/admin/help` (text and private screenshots) current after admin changes. |
 
 If a skill exists for the work being asked, invoke it. Don't write
 a content brief from scratch when `idea-to-brief` is the

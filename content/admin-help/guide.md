@@ -26,6 +26,19 @@ The menu across the top holds every section. The last five (Engagements, Investo
 | **Reports** | Report releases (what investors are served), the pitch deck versions and a renderer preview. |
 | **Help** | This guide. |
 
+### Claude skills for this work
+
+In Claude Code, in the website repository, these commands run the main admin processes step by step. Each one previews production changes and waits for your OK. Under the hood they use `scripts/raise-admin.mts`.
+
+| Command | What it does |
+|---|---|
+| `/campaign-create-new` | Creates an investor batch and fills it: setup copied, releases published, checked complete. |
+| `/campaign-create-emails` | Adds contacts, issues codes and personal links, and builds the personal tear sheets and `.eml` invitations. You send them. |
+| `/update-pitch-materials` | Carries a model, deck or wording change to every surface and every open batch. |
+| `/campaign-health-check` | Checks that every open batch is complete and in step. Changes nothing. |
+| `/investor-follow-up` | Lists who needs what next and drafts replies in your mailbox. Sends nothing. |
+| `/update-admin-help` | Updates this guide and its screenshots. |
+
 ## 2. Campaigns
 
 A campaign is a group of people you contact for one purpose. Investor outreach runs as campaigns of kind **Investor raise**, one per batch: Investor Batch 1, 2 and 3, plus the Test Investor Campaign and the staff test campaign UAT BP-03.
