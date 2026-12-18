@@ -622,6 +622,38 @@ def _():
 
 @exhibit(S6, 4)
 def _():
+    sources = [("New business growth", ["New clients, matters", "and services"]),
+               ("Premium on services", ["Higher value for faster,", "more reliable work"]),
+               ("Work protected", ["Work that would otherwise", "go to competitors"])]
+    lx, lw, bh, gap, top = 60, 330, 108, 22, 70
+    body = text(lx, top - 22, "Sources of value", 17, MUTED, "start", 600)
+    mx, mw, my, mh = 480, 300, 140, 200
+    for i, (t, rows) in enumerate(sources):
+        y = top + i * (bh + gap)
+        body += rect(lx, y, lw, bh, PALE, 12, EDGE)
+        body += text(lx + 24, y + 38, t, 21, NAVY, "start", 600)
+        body += lines(lx + 24, y + 68, rows, 17, NAVY, "start", 400, 24)
+        body += line(lx + lw + 8, y + bh / 2, mx - 10, my + mh / 2 + (i - 1) * 50, BLUE, 2.5, True)
+    body += rect(mx, my, mw, mh, PALE, 12, EDGE)
+    body += lines(mx + mw / 2, my + 62, ["Value of the", "business opportunity"], 22, NAVY, "middle", 600, 30)
+    body += lines(mx + mw / 2, my + 140, ["What the organization", "gains, or avoids losing"], 17, NAVY, "middle", 400, 24)
+    rx, rw = 870, 270
+    body += line(mx + mw + 8, my + mh / 2, rx - 10, my + mh / 2, BLUE, 2.5, True)
+    body += rect(rx, my, rw, mh, BLUE, 12)
+    body += lines(rx + rw / 2, my + 62, ["Investment", "budget"], 22, "#FFFFFF", "middle", 600, 30)
+    body += lines(rx + rw / 2, my + 140, ["Sized to the", "opportunity"], 17, "#FFFFFF", "middle", 400, 24)
+    body += note("Top-down view. The bottom-up view (Exhibit 2) starts instead from savings on existing work; "
+                 "a strategic budget uses both.", h=500)
+    return ("Top down, the investment is sized to the value of the business opportunity",
+            "Three source boxes on the left feed one box in the middle. New business growth: new clients, matters "
+            "and services. Premium on services: higher value for faster, more reliable work. Work protected: work "
+            "that would otherwise go to competitors. Together they make up the value of the business opportunity, "
+            "which leads to a highlighted box: the investment budget, sized to the opportunity.",
+            body, 1200, 500)
+
+
+@exhibit(S6, 5)
+def _():
     base, fee, conv_var, mlo_var = 1.0, 0.9, 0.7, 0.2
     conv = lambda g: base * (1 + conv_var * g)
     mlo = lambda g: fee * (1 + mlo_var * g)
@@ -658,19 +690,19 @@ def _():
             body, 1200, 600)
 
 
-@exhibit(S6, 6)
+@exhibit(S6, 7)
 def _():
     body = flow([("Access", ["Technology, data,", "engineering and", "governed AI"]),
                  ("Transform", ["Workflows and", "delivery redesigned"]),
                  ("Realize", ["Expenditure removed", "or capacity put", "to paid use"]),
-                 ("Compete", ["New services and", "stronger client", "relationships"])],
+                 ("Compete", ["New services, and", "more direct service", "to clients and", "the business"])],
                 y=60, h=250, focus=3)
     body += lines(600, 360, ["Illustrative pattern of realization, not a timetable. Each stage depends on how "
                              "the organization uses the capability."], 17, MUTED, "middle")
     return ("Access to capability comes first, and economic and competitive benefits follow from how it is used",
             "Four boxes joined by arrows. Access: technology, data, engineering and governed AI. Transform: workflows "
             "and delivery redesigned. Realize: expenditure removed or capacity put to paid use. Compete, highlighted: "
-            "new services and stronger client relationships.",
+            "new services, and more direct service to clients and the business.",
             body, 1200, 400)
 
 
