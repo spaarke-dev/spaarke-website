@@ -384,45 +384,48 @@ def _():
 
 @exhibit(S3, 2)
 def _():
-    base, fixed = 1.0, 0.6
-    var = base - fixed
-    ax = Axes(200, 110, 900, 500, 0, 2.4, 0, 2.4)
-    body = ax.ygrid([0, 0.5, 1.0, 1.5, 2.0], lambda t: f"${t:.1f}M", "Annual delivery cost")
-    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    groups = [("Current workload", 1), ("Double the workload", 2)]
-    step = (ax.x1 - ax.x0) / 2
-    bw = 150
-    for gi, (lab, mult) in enumerate(groups):
-        cx = ax.x0 + step * (gi + 0.5)
-        # labor-led
-        xl = cx - bw - 14
-        v = base * mult
-        body += rect(xl, ax.Y(v), bw, ax.Y(0) - ax.Y(v), SLATE)
-        body += text(xl + bw / 2, ax.Y(v) - 12, f"${v:.1f}M", 19, NAVY, "middle", 600)
-        # technology-led
-        xt = cx + 14
-        fv, vv = fixed, var * mult
-        body += rect(xt, ax.Y(fv), bw, ax.Y(0) - ax.Y(fv), NAVY)
-        body += rect(xt, ax.Y(fv + vv), bw, ax.Y(fv) - ax.Y(fv + vv), BLUE)
-        body += text(xt + bw / 2, ax.Y(fv + vv) - 12, f"${fv + vv:.1f}M", 19, NAVY, "middle", 600)
-        body += text(cx, ax.y1 + 32, lab, 18, NAVY, "middle", 600)
-        if mult == 2:
-            y2, y1 = ax.Y(base * mult), ax.Y(fv + vv)
-            bx = xt + bw + 26
-            body += line(bx, y2, bx, y1, BLUE, 2)
-            body += line(bx - 8, y2, bx + 8, y2, BLUE, 2) + line(bx - 8, y1, bx + 8, y1, BLUE, 2)
-            body += lines(bx + 14, (y1 + y2) / 2 - 4, ["$0.6M scale saving", "against the counterfactual"], 16, BLUE,
-                          "start", 600, 22)
-    body += legend(240, 70, [("Labor-led (cost proportional to volume)", SLATE, "box"),
-                             ("Fixed infrastructure", NAVY, "box"), ("Volume-dependent cost", BLUE, "box")], 16)
-    body += note("Hypothetical $1 million baseline. Assumes the fixed infrastructure has capacity for double the "
-                 "workload at unchanged service standards.")
-    return ("At double the workload, a cost structure that is 60% fixed costs $1.4 million, against $2.0 million for a "
-            "labor-led model",
-            "Paired bars at the current workload and at double the workload. At the current workload both models cost "
-            "$1.0 million. At double the workload the labor-led model costs $2.0 million, while the technology-led "
-            "model costs $1.4 million: $0.6 million of fixed infrastructure and $0.8 million of volume-dependent "
-            "cost. The $0.6 million gap is a scale saving against the counterfactual, not a cut in today's spending.",
+    # Conventional operations: $2.57M today, 70% varies with workload.
+    # Managed arrangement: $2.827M today (includes new capabilities), 20% varies with workload.
+    conv0, conv_var, man0, man_var = 2.57, 0.70, 2.827, 0.20
+
+    def conv(g):
+        return conv0 * ((1 - conv_var) + conv_var * (1 + g))
+
+    def man(g):
+        return man0 * ((1 - man_var) + man_var * (1 + g))
+
+    cross = (man0 - conv0) / (conv0 * conv_var - man0 * man_var)
+    gap50 = conv(0.5) - man(0.5)
+    ax = Axes(200, 110, 1060, 490, 0, 100, 2.0, 4.5)
+    body = ax.ygrid([2.0, 2.5, 3.0, 3.5, 4.0, 4.5], lambda t: f"${t:.1f}M", "Annual cost or fee")
+    body += ax.xticks(range(0, 101, 20), lambda t: f"+{t}%" if t else "Today", "Workload growth")
+    gs = [i / 100 for i in range(0, 101, 5)]
+    body += poly([(ax.X(g * 100), ax.Y(conv(g))) for g in gs], SLATE)
+    body += poly([(ax.X(g * 100), ax.Y(man(g))) for g in gs], BLUE)
+    body += text(ax.X(100) + 12, ax.Y(conv(1)) + 6, f"${conv(1):.2f}M", 17, SLATE, "start", 600)
+    body += text(ax.X(100) + 12, ax.Y(man(1)) + 6, f"${man(1):.2f}M", 17, BLUE, "start", 600)
+    body += text(ax.X(0) + 12, ax.Y(man0) - 14, f"${man0:.3f}M", 16, BLUE, "start", 600)
+    body += text(ax.X(0) + 12, ax.Y(conv0) + 26, f"${conv0:.2f}M", 16, SLATE, "start", 600)
+    cx, cy = ax.X(cross * 100), ax.Y(conv(cross))
+    body += dot(cx, cy, NAVY, 9)
+    body += text(cx + 18, cy + 44, f"Curves cross at about {cross:.1%} growth", 17, NAVY, "start", 700)
+    x50 = ax.X(50)
+    y_top, y_bot = ax.Y(conv(0.5)), ax.Y(man(0.5))
+    body += line(x50, y_top, x50, y_bot, NAVY, 2)
+    body += line(x50 - 8, y_top, x50 + 8, y_top, NAVY, 2) + line(x50 - 8, y_bot, x50 + 8, y_bot, NAVY, 2)
+    body += lines(x50 - 14, y_top - 32, [f"${gap50 * 1000:,.0f}K a year", "at +50% workload"], 16,
+                  NAVY, "end", 600, 21)
+    body += legend(220, 64, [("Conventional operations (70% varies with workload)", SLATE, "line"),
+                             ("Managed fee with new capabilities (20% varies)", BLUE, "line")], 16)
+    body += note("Hypothetical. Comparable workload and quality; the managed fee also includes new capabilities. "
+                 "No capacity step-ups or inflation.")
+    return (f"A managed arrangement that starts {(man0 / conv0 - 1):.0%} more expensive costs less once workload "
+            f"grows by about {cross:.0%}",
+            f"Two lines of annual cost against workload growth from today to double. Conventional operations start at "
+            f"${conv0:.2f} million and rise to ${conv(1):.2f} million, because 70% of the cost varies with workload. "
+            f"The managed fee, which also covers new capabilities, starts higher at ${man0:.3f} million and rises to "
+            f"${man(1):.2f} million, because 20% varies. The lines cross at about {cross:.1%} growth. At 50% growth "
+            f"the managed arrangement costs about ${gap50 * 1000:,.0f},000 a year less.",
             body)
 
 
@@ -463,7 +466,7 @@ def _():
     body = ax.ygrid(range(0, 500001, 100000), lambda t: f"${t // 1000}K", "Annual incremental contribution")
     body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of released capacity converted to paid work")
     body += line(ax.X(0), ax.Y(premium), ax.X(100), ax.Y(premium), SLATE, 3)
-    body += text(ax.X(100), ax.Y(premium) + 26, f"Annual premium {money(premium)}", 16, MUTED, "end", 600)
+    body += text(ax.X(100), ax.Y(premium) + 26, f"Net additional investment {money(premium)}", 16, MUTED, "end", 600)
     body += poly([(ax.X(0), ax.Y(0)), (ax.X(100), ax.Y(full))], BLUE, 5)
     body += text(ax.X(100) - 6, ax.Y(full) - 16, money(full), 17, BLUE, "end", 700)
     for p in (30, 60):
@@ -475,13 +478,13 @@ def _():
             body += text(ax.X(p) + 16, ax.Y(v) + 42, money(v), 16, NAVY, "start", 600)
     body += dot(ax.X(be * 100), ax.Y(premium), NAVY, 9)
     body += text(ax.X(be * 100) - 18, ax.Y(premium) - 18, f"Break-even at {be:.1%}", 18, NAVY, "end", 700)
-    body += legend(220, 64, [("Incremental contribution", BLUE, "line"), ("Annual fee premium", SLATE, "line")])
+    body += legend(220, 64, [("Incremental contribution", BLUE, "line"), ("Net additional investment", SLATE, "line")])
     body += note(f"Hypothetical: {lawyers} attorneys x {hours} hours released x ${rev} realized revenue per hour x "
                  f"{margin:.0%} incremental margin = {money(full)} at full realization. Demand is not assured.")
-    return (f"The firm would need to monetize {be:.1%} of released attorney capacity to offset a {money(premium)} "
-            "annual premium",
+    return (f"The firm would need to monetize {be:.1%} of released attorney capacity to cover {money(premium)} "
+            "a year of net additional investment",
             f"A rising line shows incremental contribution from $0 at 0% realization to {money(full)} at 100%. A flat "
-            f"line marks the {money(premium)} annual premium. The lines cross at {be:.1%}. At 30% realization "
+            f"line marks the {money(premium)} net additional investment. The lines cross at {be:.1%}. At 30% realization "
             f"contribution is {money(full * 0.3)}; at 60% it is {money(full * 0.6)}.",
             body)
 
@@ -518,26 +521,27 @@ def _():
 
 @exhibit(S4, 2)
 def _():
-    baseline, years, upfront, added, fee = 2.57, 5, 0.5, 0.4, 2.827
+    baseline, years, upfront, added = 2.57, 5, 0.5, 0.4
+    existing_fee, new_fee, residual = 2.313, 0.514, 0.05  # two levers: lower price for today's scope, priced new scope
     b5 = baseline * years
     indep = b5 + added * years + upfront
-    managed = fee * years
-    ax = Axes(200, 110, 1080, 490, 0, 18, 0, 18)
+    managed = (existing_fee + new_fee) * years + residual
+    ax = Axes(200, 110, 1080, 460, 0, 18, 0, 18)
     body = ax.ygrid(range(0, 19, 3), lambda t: f"${t}M", "Five-year expenditure, undiscounted")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
     totals = [b5, indep, managed]
     body += stacked_bars(ax, [["Status quo", "(without new capabilities)"], ["Independent", "transformation"],
                               ["Managed", "arrangement"]],
-                         [("Baseline comparable operations", SLATE, [b5, b5, b5]),
-                          ("Additional recurring expenditure", BLUE, [0, added * years, managed - b5]),
-                          ("Upfront expenditure", NAVY, [0, upfront, 0])],
-                         210, lambda v, i: f"${totals[i]:.3f}M".replace("0M", "M") if i == 2 else f"${totals[i]:.2f}M",
-                         16)
-    body += legend(240, 70, [("Baseline comparable operations", SLATE, "box"),
-                             ("Additional recurring expenditure", BLUE, "box"), ("Upfront expenditure", NAVY, "box")],
-                   16)
-    body += lines(60, H_ - 50, [f"Hypothetical, undiscounted: ${baseline}M a year baseline; ${upfront}M upfront and "
-                                f"${added}M a year added (independent); ${fee}M a year fee (managed).",
+                         [("Existing operations", SLATE, [b5, b5, existing_fee * years]),
+                          ("New capabilities, recurring", BLUE, [0, added * years, new_fee * years]),
+                          ("Upfront or one-time", NAVY, [0, upfront, residual])],
+                         210, lambda v, i: f"${totals[i]:.3f}M" if i == 2 else f"${totals[i]:.2f}M", 16)
+    body += legend(240, 70, [("Existing operations", SLATE, "box"), ("New capabilities, recurring", BLUE, "box"),
+                             ("Upfront or one-time", NAVY, "box")], 16)
+    body += lines(60, H_ - 72, [f"Hypothetical, undiscounted: ${baseline}M a year baseline. Independent: ${upfront}M "
+                                f"upfront and ${added}M a year added.",
+                                f"Managed: ${existing_fee}M a year for existing scope, ${new_fee}M a year for new "
+                                f"capabilities and ${residual * 1000:.0f}K of internal transition cost.",
                                 "The status quo lacks the new capabilities. Excludes inflation, tax, transition "
                                 "disruption and residual asset value."], 15, MUTED, "start", 400, 22)
     return ("Over five years, the relevant comparison is between alternatives that deliver equivalent future "
@@ -545,7 +549,9 @@ def _():
             f"Three stacked bars of five-year expenditure. The status quo costs ${b5:.2f} million but lacks the new "
             f"capabilities. Independent transformation costs ${indep:.2f} million: the ${b5:.2f} million baseline, "
             f"${added * years:.1f} million of additional recurring expenditure and ${upfront:.1f} million upfront. "
-            f"The managed arrangement costs ${managed:.3f} million: the baseline plus ${managed - b5:.3f} million.",
+            f"The managed arrangement costs ${managed:.3f} million: ${existing_fee * years:.3f} million for existing "
+            f"operations at a lower price, ${new_fee * years:.2f} million for new capabilities and "
+            f"${residual * 1000:.0f},000 of internal transition cost.",
             body)
 
 
