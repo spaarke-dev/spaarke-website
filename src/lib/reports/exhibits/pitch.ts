@@ -706,7 +706,7 @@ export const memberScaleEconomics: ExhibitDef<R> = {
   },
   dependsOn: {
     outputs: ["member.baseline", "member.fee", "alternatives.variableShares", "alternatives.crossoverGrowth", "alternatives.capacitySchedule"],
-    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo", "memberCapacityStep", "memberCapacityStepCost"],
+    parameters: ["comparableBaseline", "operatingSavings", "capabilityPremium", "variableShareBaseline", "variableShareMlo", "growthPassThrough", "memberCapacityStep", "memberCapacityStepCost"],
   },
   methodology:
     "For the one-firm basis (the mix-weighted firm), today's annual cost B x (1 + v x g) against the MLO fees F x (1 + w x g) as operating demand grows by g, with B the comparable spend, F the Year 1 fee, and v and w the shares of each that vary with demand. The advantage is the difference at the same workload. With a member capacity schedule, today's cost also adds a tier of c x B at each step of demand growth (engine 05.21); without one, the straight lines omit capacity step-ups. Inflation is excluded.",

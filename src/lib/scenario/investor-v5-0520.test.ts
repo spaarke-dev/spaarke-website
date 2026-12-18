@@ -12,7 +12,7 @@ import { ENGINE_RELEASES } from "./versions";
 const close = (a: number, b: number, msg?: string) => assert.ok(Math.abs(a - b) < 1e-6, `${msg ?? ""} ${a} vs ${b}`);
 
 test("05.20: the requirement is the peak need with the reserve, plus the minimum cash balance, less opening cash", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.24");
   for (const fx of [syntheticV5, syntheticV5Catalogue, syntheticV5Mix]) {
     const f = calculate(fx).network.funding;
     const reserve = (f.reservePercent ?? 0) / 100;

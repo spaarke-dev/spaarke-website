@@ -65,6 +65,8 @@ import {
   V5_0521_KEYS,
   V5_0523_DEFAULTS,
   V5_0523_KEYS,
+  V5_0524_DEFAULTS,
+  V5_0524_KEYS,
   SELLER_KEYS,
   CAPEX_KEYS,
   ONBOARDING_CAPACITY_KEYS,
@@ -208,6 +210,8 @@ const RATE_KEYS: readonly InvestorV5Key[] = [
   "memberGrowth",
   "capabilityGrowth",
   "pooledShare",
+  // Release 05.24
+  "growthPassThrough",
 ];
 
 const LAUNCH_KEYS = ["launches1", "launches2", "launches3", "launches4", "launches5"] as const;
@@ -602,8 +606,9 @@ export function member(a: InvestorV5Inputs): MemberYearV5[] {
   const terms = toTermsFromInvestor(a);
   const retained = a.firmRevenue - a.partnerProfit - a.comparableBaseline;
   return Array.from({ length: 5 }, (_, i) => {
-    // Release 05.23: the member's comparable spend grows with its business, as its fee does, so the savings stay proportional.
-    const grown = a.leverMode === 1 && a.memberGrowth ? (1 + a.memberGrowth / 100) ** i : 1;
+    // Release 05.24: the member's own (conventional) cost grows by memberGrowth x variableShareBaseline, the part of it that moves
+    // with demand, while the fee passes on memberGrowth x growthPassThrough (release 05.23 grew this cost by the whole memberGrowth).
+    const grown = a.leverMode === 1 && a.memberGrowth ? (1 + (a.memberGrowth * a.variableShareBaseline) / 10000) ** i : 1;
     const baseline = a.comparableBaseline * (1 + a.baselineGrowth / 100) ** i * grown;
     const fee = representativeYear(terms, i).fee.total;
     const profitBefore = a.firmRevenue - retained - baseline;
@@ -683,8 +688,8 @@ export function memberAlternatives(input: InvestorV5Inputs): MemberAlternativesV
     totals: { statusQuo: sum((y) => y.statusQuo), internalBuild: sum((y) => y.internalBuild), mlo: sum((y) => y.mlo) },
     crossoverGrowth:
       a.memberCapacityStep > 0
-        ? steppedCrossover(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo, a.memberCapacityStep, a.memberCapacityStepCost)
-        : crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.variableShareMlo),
+        ? steppedCrossover(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.growthPassThrough, a.memberCapacityStep, a.memberCapacityStepCost)
+        : crossoverGrowth(contractedFee(a), a.comparableBaseline, a.variableShareBaseline, a.growthPassThrough),
     variableShares: { baseline: a.variableShareBaseline, mlo: a.variableShareMlo },
     capacitySchedule: a.memberCapacityStep > 0 ? { stepPercent: a.memberCapacityStep, stepCostPercent: a.memberCapacityStepCost } : null,
     netCapabilityBenefit: rows.map((m) => {
@@ -1981,21 +1986,23 @@ function leverAt(terms: CommercialTerms, months: number[], scale: number): Lever
 /** Release 05.17: the curve's growth levels, percent. */
 export const GROWTH_CURVE = [0, 25, 50, 75, 100] as const;
 
-/** One growth point: conventional = B x (1 + v x g), MLO = F x (1 + m x g), at full precision. */
-export function growthPoint(baseline: number, fee: number, variableShareBaseline: number, variableShareMlo: number, growth: number): GrowthPointV5 {
+/** One growth point: conventional = B x (1 + v x g), MLO = F x (1 + p x g), at full precision; p is the growth pass-through (05.24). */
+export function growthPoint(baseline: number, fee: number, variableShareBaseline: number, growthPassThrough: number, growth: number): GrowthPointV5 {
   const g = growth / 100;
   const conventional = baseline * (1 + (variableShareBaseline / 100) * g);
-  const mlo = fee * (1 + (variableShareMlo / 100) * g);
+  const mlo = fee * (1 + (growthPassThrough / 100) * g);
   return { growth, conventional, mlo, gap: conventional - mlo };
 }
 
 /** Release 05.17: growth in operating demand for one firm, from B and the Year 1 fee F. Member side only. */
 function growthView(a: InvestorV5Inputs, baseline: number, fee: number): GrowthV5 {
-  const at = (g: number) => growthPoint(baseline, fee, a.variableShareBaseline, a.variableShareMlo, g);
+  // Release 05.24: the fee line grows by the growth pass-through, the contract term; variableShareMlo is Spaarke's cost share.
+  const at = (g: number) => growthPoint(baseline, fee, a.variableShareBaseline, a.growthPassThrough, g);
   return {
     demandGrowth: a.demandGrowth,
     variableShareBaseline: a.variableShareBaseline,
     variableShareMlo: a.variableShareMlo,
+    growthPassThrough: a.growthPassThrough,
     baseline,
     fee,
     atGrowth: at(a.demandGrowth),
@@ -2365,9 +2372,23 @@ export function upgradeTo0523(inputs: unknown): unknown {
   return { ...V5_0523_DEFAULTS, ...inputs };
 }
 
-/** Every declared upgrade in order, 05.02 to 05.23. */
+/**
+ * The declared schema upgrade from release 05.23 to 05.24: a record without growthPassThrough gets 100 when it grows its members
+ * (memberGrowth above 0, a 05.23 record), so the fees pass on all of it as in 05.23. Any other record gets its variableShareMlo,
+ * which is the rate its member growth view already used for the fee, so slide 8 and the crossover keep their values; with no
+ * member growth the pass-through has nothing to pass on, so the network results are unchanged either way.
+ */
+export function upgradeTo0524(inputs: unknown): unknown {
+  if (!isRecord(inputs)) return inputs;
+  if (V5_0524_KEYS.some((k) => k in inputs)) return inputs;
+  const grows = typeof inputs.memberGrowth === "number" && inputs.memberGrowth > 0;
+  const share = typeof inputs.variableShareMlo === "number" ? inputs.variableShareMlo : 0;
+  return { ...V5_0524_DEFAULTS, ...inputs, growthPassThrough: grows ? V5_0524_DEFAULTS.growthPassThrough : share };
+}
+
+/** Every declared upgrade in order, 05.02 to 05.24. */
 export const upgradeToCurrent = (inputs: unknown): unknown =>
-  upgradeTo0523(upgradeTo0521(upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs))))))))))))))))));
+  upgradeTo0524(upgradeTo0523(upgradeTo0521(upgradeTo0519(upgradeTo0518(upgradeTo0517(upgradeTo0515(upgradeTo0514(upgradeTo0513(upgradeTo0512(upgradeTo0511(upgradeTo0510(upgradeTo0509(upgradeTo0508(upgradeTo0507(upgradeTo0506(upgradeTo0505(upgradeTo0504(upgradeTo0503(inputs)))))))))))))))))));
 
 /**
  * The declared schema upgrade from release 05.03 to 05.04, as upgradeTo0503:

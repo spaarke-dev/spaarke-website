@@ -662,6 +662,20 @@ export const V5_0523_DEFAULTS: Readonly<Record<V50523Key, number>> = {
   poolStart: 0,
 };
 
+/**
+ * Release 05.24: the growth pass-through, a contract term.
+ * - `growthPassThrough`: percent of the member's growth (memberGrowth) that
+ *   the fees pass on at each anniversary, on top of feeEscalation. It also
+ *   sets how fast the fee grows with demand in the member's growth view.
+ *   Spaarke's delivery cost still grows by memberGrowth x variableShareMlo.
+ *   100 passes on all of it, as release 05.23 did.
+ */
+export const V5_0524_KEYS = ["growthPassThrough"] as const;
+export type V50524Key = (typeof V5_0524_KEYS)[number];
+export const V5_0524_DEFAULTS: Readonly<Record<V50524Key, number>> = {
+  growthPassThrough: 100,
+};
+
 export const ONBOARDING_CAPACITY_KEYS =["onboardingCapacity1", "onboardingCapacity2", "onboardingCapacity3", "onboardingCapacity4", "onboardingCapacity5"] as const;
 
 export const LAUNCH_DRIVER = { plan: 0, funnel: 1, target: 2, tiers: 3 } as const;
@@ -688,6 +702,7 @@ export const INVESTOR_V5_KEYS = [
   ...V5_0519_KEYS,
   ...V5_0521_KEYS,
   ...V5_0523_KEYS,
+  ...V5_0524_KEYS,
 ] as const;
 
 export type InvestorV5Key = (typeof INVESTOR_V5_KEYS)[number];
@@ -1271,7 +1286,7 @@ export type GrowthPointV5 = {
   growth: number;
   /** Conventional: today's spend grown by its variable share, B x (1 + v x g). */
   conventional: number;
-  /** MLO: the Year 1 fee grown by its variable share, F x (1 + m x g). */
+  /** MLO: the Year 1 fee grown by the growth pass-through (release 05.24), F x (1 + p x g). */
   mlo: number;
   /** Annual gap, conventional less MLO; negative when the MLO costs more. */
   gap: number;
@@ -1283,6 +1298,8 @@ export type GrowthV5 = {
   demandGrowth: number;
   variableShareBaseline: number;
   variableShareMlo: number;
+  /** Release 05.24: p, the share of growth the fee passes on; it sets the MLO line (before 05.24 that was m). */
+  growthPassThrough: number;
   /** B and F: today's spend and the Year 1 MLO fee at full scope, as in `inception`. */
   baseline: number;
   fee: number;

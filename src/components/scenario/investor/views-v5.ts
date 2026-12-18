@@ -34,7 +34,9 @@ const feeFields = [
   f("priceAdjustment", "Price against the comparable baseline", -40, 40, 0.5, "%"),
   f("feeEscalation", "Annual contractual escalation", -10, 10, 0.5, "%"),
   // Engine 05.23: member revenue growth (read when the set's leverMode is 1)
-  f("memberGrowth", "Member's annual growth (both fees step up each anniversary)", 0, 30, 0.5, "%"),
+  f("memberGrowth", "Member's annual growth (the fees step up by its passed-on share each anniversary)", 0, 30, 0.5, "%"),
+  // Engine 05.24: the share of that growth the fees pass on (a contract term)
+  f("growthPassThrough", "Growth pass-through (share of the member's growth the fees pass on)", 0, 100, 5, "%"),
   f("capabilityGrowth", "Annual growth in capabilities", 0, 30, 0.5, "%"),
   f("capabilityCap", "Ceiling on the capability fee, share of today's spend (0 no ceiling)", 0, 100, 1, "%"),
 ];

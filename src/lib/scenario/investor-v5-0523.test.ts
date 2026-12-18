@@ -59,7 +59,7 @@ const at = (monthsLive: number): CohortMonthContext => ({ month: monthsLive + 1,
 const without0523 = (x: InvestorV5Inputs) => Object.fromEntries(Object.entries(x).filter(([k]) => !(V5_0523_KEYS as readonly string[]).includes(k)));
 
 test("05.23 upgrade: a record without the new inputs gets 0 for each, and every output equals 05.22", () => {
-  assert.equal(ENGINE_RELEASES["investor-v5"], "05.23");
+  assert.equal(ENGINE_RELEASES["investor-v5"], "05.24");
   for (const fx of [syntheticV5, syntheticV5Catalogue, syntheticV5Mix, LEVERS, EARLY]) {
     const up = upgradeTo0523(without0523(fx)) as InvestorV5Inputs;
     for (const k of V5_0523_KEYS) assert.equal(up[k], V5_0523_DEFAULTS[k], k);
@@ -178,13 +178,11 @@ test("05.23 pooled delivery: Firm-MSO plus pooled cost equals 05.22 delivery les
   assert.ok(costProvider(toTermsFromInvestor(pooled))(at(6)).pooled! > 0);
 });
 
-test("05.23 member view: the comparable spend grows with the member, so the savings stay proportional", () => {
-  const rows = member({ ...LEVERS, memberGrowth: 6 });
-  const flat = member(LEVERS);
-  rows.forEach((m, i) => {
-    close(m.baseline, flat[i].baseline * 1.06 ** i, `baseline, Year ${i + 1}`);
-    close(m.vcp / m.baseline, flat[i].vcp / flat[i].baseline, `VCP share, Year ${i + 1}`);
-  });
+test("05.23 member view (rule of 05.24): the member's own cost grows by memberGrowth x variableShareBaseline", () => {
+  const v = { ...LEVERS, variableShareBaseline: 50 };
+  const rows = member({ ...v, memberGrowth: 6 });
+  const flat = member(v);
+  rows.forEach((m, i) => close(m.baseline, flat[i].baseline * (1 + 0.06 * 0.5) ** i, `baseline, Year ${i + 1}`));
 });
 
 test("05.23 validation, inactive inputs and catalog questions", () => {

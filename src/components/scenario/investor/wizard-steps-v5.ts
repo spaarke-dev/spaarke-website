@@ -31,6 +31,7 @@ const ALTERNATIVES: InvestorV5Key[] = [
   "memberCapacityStepCost",
   // Engine 05.23: member revenue growth.
   "memberGrowth",
+  "growthPassThrough",
   "capabilityGrowth",
   "capabilityCap",
 ];
