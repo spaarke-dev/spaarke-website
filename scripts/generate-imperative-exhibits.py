@@ -223,37 +223,39 @@ def _():
             "".join(out))
 
 
-def cost_index_lines(ax, fixed_share):
+def cost_index_lines(ax, conv_var, tech_var):
     xs = [1, 2, 3, 4, 5]
-    prop = [100 * x for x in xs]
-    tech = [100 * (fixed_share + (1 - fixed_share) * x) for x in xs]
-    area = [(ax.X(x), ax.Y(v)) for x, v in zip(xs, prop)] + [(ax.X(x), ax.Y(v)) for x, v in zip(xs[::-1], tech[::-1])]
+    conv = [100 * ((1 - conv_var) + conv_var * x) for x in xs]
+    tech = [100 * ((1 - tech_var) + tech_var * x) for x in xs]
+    area = [(ax.X(x), ax.Y(v)) for x, v in zip(xs, conv)] + [(ax.X(x), ax.Y(v)) for x, v in zip(xs[::-1], tech[::-1])]
     out = [f'<polygon points="{" ".join(f"{a:.1f},{b:.1f}" for a, b in area)}" fill="{PALE}"/>']
-    out.append(poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, prop)], SLATE))
+    out.append(poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, conv)], SLATE))
     out.append(poly([(ax.X(x), ax.Y(v)) for x, v in zip(xs, tech)], BLUE))
-    for x, a, b in zip(xs, prop, tech):
+    for x, a, b in zip(xs, conv, tech):
         out.append(dot(ax.X(x), ax.Y(a), SLATE))
         out.append(dot(ax.X(x), ax.Y(b), BLUE))
-    out.append(text(ax.X(5) + 14, ax.Y(500) + 6, "500", 17, SLATE, "start", 600))
+    out.append(text(ax.X(5) + 14, ax.Y(conv[-1]) + 6, f"{conv[-1]:.0f}", 17, SLATE, "start", 600))
     out.append(text(ax.X(5) + 14, ax.Y(tech[-1]) + 6, f"{tech[-1]:.0f}", 17, BLUE, "start", 600))
     return "".join(out)
 
 
+# Same sensitivities as Beyond Cost Savings and The Capability Dividend:
+# 70% of conventional cost and 20% of technology-led cost vary with workload.
 @exhibit(S1, 3)
 def _():
-    ax = Axes(170, 90, 1080, 500, 1, 5, 0, 500)
-    body = (ax.ygrid(range(0, 501, 100), lambda t: f"{t}", "Delivery cost index (current workload = 100)")
+    ax = Axes(170, 90, 1080, 500, 1, 5, 0, 400)
+    body = (ax.ygrid(range(0, 401, 100), lambda t: f"{t}", "Delivery cost index (current workload = 100)")
             + ax.xticks([1, 2, 3, 4, 5], lambda t: f"{t}x", "Workload, as a multiple of today")
-            + cost_index_lines(ax, 0.6)
-            + legend(190, 58, [("Cost proportional to workload", SLATE, "line"),
-                               ("60% fixed, 40% variable", BLUE, "line")])
-            + note("Illustrative cost index. Assumes no added fixed-capacity step and no change in quality over "
-                   "the modeled range."))
-    return ("When most delivery cost is fixed, the cost of additional output rises far more slowly than workload",
-            "Line chart of a delivery cost index against workload from one to five times today's level. Where cost "
-            "is proportional to workload the index rises from 100 to 500. Where 60% of cost is fixed and 40% "
-            "variable it rises from 100 to 140, 180, 220 and 260. The shaded gap between the lines widens as "
-            "workload grows.",
+            + cost_index_lines(ax, 0.7, 0.2)
+            + legend(190, 58, [("Conventional operations (70% varies with workload)", SLATE, "line"),
+                               ("Technology-led (20% varies)", BLUE, "line")])
+            + note("Illustrative cost index; both start at 100. Assumes no added fixed-capacity step and no "
+                   "change in quality over the modeled range."))
+    return ("When less of the cost varies with workload, the cost of additional output rises far more slowly",
+            "Line chart of a delivery cost index against workload from one to five times today's level. In "
+            "conventional operations, where 70% of cost varies with workload, the index rises from 100 to 170, "
+            "240, 310 and 380. In a technology-led operation, where 20% varies, it rises from 100 to 120, 140, 160 "
+            "and 180. The shaded gap between the lines widens as workload grows.",
             body)
 
 
