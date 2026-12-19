@@ -553,33 +553,38 @@ def _():
 
 @exhibit(S3, 7)
 def _():
-    lawyers, hours, rev, margin, premium = 12, 170, 350, 0.65, 257000
-    full = lawyers * hours * rev * margin
-    be = premium / full
-    ax = Axes(200, 100, 1080, 490, 0, 100, 0, 500000)
-    body = ax.ygrid(range(0, 500001, 100000), lambda t: f"${t // 1000}K", "Annual incremental contribution")
-    body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of released capacity converted to paid work")
-    body += line(ax.X(0), ax.Y(premium), ax.X(100), ax.Y(premium), SLATE, 3)
-    body += text(ax.X(100), ax.Y(premium) + 26, f"Net additional investment {money(premium)}", 16, MUTED, "end", 600)
-    body += poly([(ax.X(0), ax.Y(0)), (ax.X(100), ax.Y(full))], BLUE, 5)
-    body += text(ax.X(100) - 6, ax.Y(full) - 16, money(full), 17, BLUE, "end", 700)
-    for p in (30, 60):
-        v = full * p / 100
-        body += dot(ax.X(p), ax.Y(v), BLUE, 6)
-        if p == 30:
-            body += text(ax.X(p) + 12, ax.Y(v) + 24, money(v), 16, NAVY, "start", 600)
-        else:
-            body += text(ax.X(p) + 16, ax.Y(v) + 42, money(v), 16, NAVY, "start", 600)
-    body += dot(ax.X(be * 100), ax.Y(premium), NAVY, 9)
-    body += text(ax.X(be * 100) - 18, ax.Y(premium) - 18, f"Break-even at {be:.1%}", 18, NAVY, "end", 700)
-    body += legend(220, 64, [("Incremental contribution", BLUE, "line"), ("Net additional investment", SLATE, "line")])
-    body += note(f"Hypothetical: {lawyers} attorneys x {hours} hours released x ${rev} realized revenue per hour x "
-                 f"{margin:.0%} incremental margin = {money(full)} at full realization. Demand is not assured.")
-    return (f"The firm would need to monetize {be:.1%} of released attorney capacity to cover {money(premium)} "
-            "a year of net additional investment",
-            f"A rising line shows incremental contribution from $0 at 0% realization to {money(full)} at 100%. A flat "
-            f"line marks the {money(premium)} net additional investment. The lines cross at {be:.1%}. At 30% realization "
-            f"contribution is {money(full * 0.3)}; at 60% it is {money(full * 0.6)}.",
+    # Return on the new capabilities at today's workload, without counting attorney hours.
+    invest = 257000
+    services, per_service_gain = 200, 500          # Exhibit 4: fixed fee of $4,500 adds $500 contribution
+    priced = services * per_service_gain
+    clients, sub_fee, sub_margin = 6, 45000, 0.60   # a continuing service sold as an annual subscription
+    newsvc = round(clients * sub_fee * sub_margin)
+    total = priced + newsvc
+    ax = Axes(200, 110, 1100, 470, 0, 300000, 0, 300000)
+    body = ax.ygrid(range(0, 300001, 50000), lambda t: f"${t // 1000}K", "Annual contribution")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    bw = 200
+    c1, c2 = ax.x0 + (ax.x1 - ax.x0) * 0.25, ax.x0 + (ax.x1 - ax.x0) * 0.60
+    body += rect(c1 - bw / 2, ax.Y(invest), bw, ax.Y(0) - ax.Y(invest), SLATE)
+    body += text(c1, ax.Y(invest) - 14, money(invest), 20, NAVY, "middle", 700)
+    body += rect(c2 - bw / 2, ax.Y(priced), bw, ax.Y(0) - ax.Y(priced), MID)
+    body += rect(c2 - bw / 2, ax.Y(total), bw, ax.Y(priced) - ax.Y(total), BLUE)
+    body += text(c2, ax.Y(priced / 2) + 6, money(priced), 18, NAVY, "middle", 700)
+    body += text(c2, (ax.Y(total) + ax.Y(priced)) / 2 + 6, money(newsvc), 18, "#FFFFFF", "middle", 700)
+    body += text(c2, ax.Y(total) - 14, money(total), 20, NAVY, "middle", 700)
+    body += lines(c2 + bw / 2 + 20, (ax.Y(total) + ax.Y(priced)) / 2 - 4,
+                  ["New continuing service", f"{clients} clients at ${sub_fee // 1000}K a year"], 16, NAVY, "start", 400, 21)
+    body += lines(c2 + bw / 2 + 20, ax.Y(priced / 2) - 4,
+                  ["Better-priced existing work", f"{services} services at ${per_service_gain} more each"], 16, NAVY, "start", 400, 21)
+    body += lines(c1, ax.y1 + 30, ["Net additional", "investment"], 17, NAVY, "middle")
+    body += lines(c2, ax.y1 + 30, ["Return from new", "capabilities"], 17, NAVY, "middle")
+    body += note(f"Hypothetical, at today's workload: fixed-fee pricing as in Exhibit 4; subscription at "
+                 f"{sub_margin:.0%} contribution. Growth adds the scale saving in Exhibit 2.")
+    return ("Better-priced work and one continuing service cover the net investment before the firm grows",
+            f"Two bars. Net additional investment: {money(invest)} a year. Return from new capabilities: "
+            f"{money(priced)} from {services} existing services moved to a fixed fee that adds ${per_service_gain} of "
+            f"contribution each, plus {money(newsvc)} from a continuing service sold to {clients} clients at "
+            f"${sub_fee:,} a year, for a total of {money(total)}.",
             body)
 
 
