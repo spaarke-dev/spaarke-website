@@ -16,7 +16,8 @@ import type { CohortMonthContext, InvestorV5Inputs } from "./commercial/types";
 import { V5_0505_KEYS, V5_0524_DEFAULTS, V5_0524_KEYS } from "./commercial/types";
 import { calculate, crossoverGrowth, levers, member, memberAlternatives, contractedFee, upgradeTo0524, upgradeToCurrent, validate } from "./investor-v5";
 import { inactiveInputs } from "./inactive-inputs";
-import { catalogEntry } from "./catalog";
+import { axisOf, catalogEntry } from "./catalog";
+import { validateAxisPatch } from "./assumption-sets";
 import { ENGINE_RELEASES } from "./versions";
 
 const digest = (x: unknown) => createHash("sha256").update(JSON.stringify(x)).digest("hex");
@@ -165,4 +166,14 @@ test("05.24 validation, inactive inputs and the catalog question", () => {
   const e = catalogEntry("growthPassThrough");
   assert.equal(e?.builder.question, "How much of the member's growth does the fee pass on?");
   assert.equal(e?.builder.stage, 2);
+});
+
+test("growth by case: memberGrowth and capabilityGrowth belong to the scenario axis, so a business scenario can carry them", () => {
+  // Ralph, 2026-12-18: the Downside, Plan and Upside Cases set member and capability growth (0/10/20%).
+  assert.equal(axisOf("memberGrowth"), "scenario");
+  assert.equal(axisOf("capabilityGrowth"), "scenario");
+  assert.deepEqual(validateAxisPatch("scenario", { memberGrowth: 7, capabilityGrowth: 3 }), { memberGrowth: 7, capabilityGrowth: 3 });
+  // The pass-through and the cap are contract terms: they stay with the member profile, not the case.
+  assert.equal(axisOf("growthPassThrough"), "profile");
+  assert.equal(axisOf("capabilityCap"), "profile");
 });
