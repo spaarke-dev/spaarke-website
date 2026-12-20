@@ -560,7 +560,7 @@ def _():
 
 def _waterfall(x0, x1, y0, y1, bars, vmax, tick, title, unit_fmt):
     ax = Axes(x0, y0, x1, y1, 0, 1, 0, vmax)
-    out = text((x0 + x1) / 2, y0 - 44, title, 20, NAVY, "middle", 700)
+    out = text((x0 + x1) / 2, y0 - 44, title, 20, NAVY, "middle", 700) if title else ""
     out += ax.ygrid(range(0, vmax + 1, tick), unit_fmt)
     out += line(x0, y1, x1, y1, SLATE, 1.5)
     step = (x1 - x0) / len(bars)
@@ -580,34 +580,22 @@ def _waterfall(x0, x1, y0, y1, bars, vmax, tick, title, unit_fmt):
 
 @exhibit(S3, 6)
 def _():
-    W, H = 1200, 640
+    W, H = 1200, 600
     f = [2570, 257, 514]
     fe = f[0] - f[1]
     ft = fe + f[2]
     firm = [(["Today"], 0, f[0], SLATE, f"${f[0]:,}K"),
-            (["Lower cost,", "existing", "operations"], fe, f[0], MID, f"-${f[1]}K"),
+            (["Lower cost on", "existing operations"], fe, f[0], MID, f"-${f[1]}K"),
             (["Existing", "scope"], 0, fe, SLATE, f"${fe:,}K"),
-            (["New", "capabilities"], fe, ft, BLUE, f"+${f[2]}K"),
+            (["Investment in", "new capabilities"], fe, ft, BLUE, f"+${f[2]}K"),
             (["Total"], 0, ft, NAVY, f"${ft:,}K")]
-    d = [2000, 300, 400]
-    de = d[0] - d[1]
-    dt = de + d[2]
-    dept = [(["Today"], 0, d[0], SLATE, f"${d[0]:,}K"),
-            (["Outside", "spend", "avoided"], de, d[0], MID, f"-${d[1]}K"),
-            (["Existing", "scope"], 0, de, SLATE, f"${de:,}K"),
-            (["New", "capabilities"], de, dt, BLUE, f"+${d[2]}K"),
-            (["Total"], 0, dt, NAVY, f"${dt:,}K")]
-    fmt = lambda t: f"${t:,}K"
-    body = _waterfall(150, 570, 120, 470, firm, 3000, 500, "Law firm", fmt)
-    body += _waterfall(720, 1140, 120, 470, dept, 3000, 500, "Corporate law department", fmt)
-    body += note(f"Illustrative annual spending at today's workload. Firm: 10% lower cost on existing operations, new "
-                 f"capabilities at 20% of today. Department: outside spend avoided.")
-    return ("Savings on existing operations fund half the cost of the new capabilities",
-            f"Two waterfalls of annual spending at today's workload. Law firm: today ${f[0]:,}K; a lower cost on "
-            f"existing operations of ${f[1]}K brings existing scope to ${fe:,}K; new capabilities add ${f[2]}K, for a "
-            f"total of ${ft:,}K, a net additional investment of ${ft - f[0]}K. Corporate law department: today "
-            f"${d[0]:,}K; outside spend avoided of ${d[1]}K brings existing scope to ${de:,}K; new capabilities add "
-            f"${d[2]}K, for a total of ${dt:,}K, a net additional investment of ${dt - d[0]}K.",
+    body = _waterfall(200, 1120, 90, 460, firm, 3000, 500, "", lambda t: f"${t:,}K")
+    body += note("Illustrative annual operating cost at today's workload: 10% lower cost on existing operations; "
+                 "new capabilities at 20% of today's spending. Net increase $257K a year.", h=H)
+    return ("Savings on existing operations fund half the investment in new capabilities",
+            f"A waterfall of annual operating cost at today's workload. Today ${f[0]:,}K. A lower cost on existing "
+            f"operations of ${f[1]}K brings existing scope to ${fe:,}K. The investment in new capabilities adds "
+            f"${f[2]}K, for a total of ${ft:,}K, a net increase of ${ft - f[0]}K a year.",
             body, W, H)
 
 
