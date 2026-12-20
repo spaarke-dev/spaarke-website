@@ -371,23 +371,46 @@ S3 = "the-capability-dividend"
 
 @exhibit(S3, 1)
 def _():
-    body = flow([("Scalability", ["Growth without", "proportionate", "resource growth"]),
-                 (["Competitive", "capability"], ["New services and", "capabilities"]),
-                 ("Service economics", ["Better delivery", "economics and", "pricing flexibility"])],
-                y=60, h=250, focus=1)
-    body += lines(600, 360, ["Capability value depends on market demand, operational execution and commercial "
-                             "realization."], 17, MUTED, "middle")
-    return ("Technology creates capability value through scalability, competitive capability and service economics",
-            "Three boxes joined by arrows. Scalability: growth without proportionate resource growth. Competitive "
-            "capability, highlighted: new services and capabilities. Service economics: better delivery economics "
-            "and pricing flexibility.",
-            body, 1200, 400)
+    W, H = 1200, 600
+    src = [("Scalability", ["Growth in output without", "proportionate growth in", "people and cost"]),
+           ("Service economics", ["Price, cost to serve and", "risk per unit of service", "decide who keeps the gain"]),
+           ("Competitive advantage", ["Better outcomes and new", "services clients cannot", "readily obtain elsewhere"])]
+    x0, gap, bw, y, bh = 60, 30, (1080 - 60) / 3, 60, 200
+    body = ""
+    for i, (t, rows) in enumerate(src):
+        x = x0 + i * (bw + gap)
+        body += rect(x, y, bw, bh, PALE, 12, EDGE)
+        body += text(x + bw / 2, y + 52, t, 23, NAVY, "middle", 600)
+        body += lines(x + bw / 2, y + 100, rows, 18, NAVY, "middle", 400, 27)
+    cy = y + bh + 40
+    body += rect(60, cy, 1080, 110, "#FFFFFF", 12, EDGE)
+    body += text(600, cy + 36, "Realized only where three conditions hold", 18, MUTED, "middle", 600)
+    for i, c in enumerate(["Market demand", "Execution of the change", "Commercial realization"]):
+        cx = 60 + 1080 * (i + 0.5) / 3
+        body += text(cx, cy + 78, c, 20, NAVY, "middle", 600)
+    for i in range(3):
+        cx = x0 + i * (bw + gap) + bw / 2
+        body += line(cx, y + bh + 4, cx, cy - 6, BLUE, 2.5, True)
+    dy = cy + 110 + 26
+    body += line(600, cy + 112, 600, dy - 6, BLUE, 2.5, True)
+    body += rect(260, dy, 680, 84, BLUE, 12)
+    body += text(600, dy + 36, "The Capability Dividend", 22, "#FFFFFF", "middle", 700)
+    body += text(600, dy + 64, "Value captured, net of investment and transition cost", 17, "#FFFFFF", "middle")
+    return ("The Capability Dividend comes from three sources and is realized under three conditions",
+            "Three boxes side by side. Scalability: growth in output without proportionate growth in people and cost. "
+            "Service economics: price, cost to serve and risk per unit of service decide who keeps the gain. "
+            "Competitive advantage: better outcomes and new services clients cannot readily obtain elsewhere. Arrows "
+            "lead to a band of three conditions: market demand, execution of the change and commercial realization. "
+            "Below it, the Capability Dividend: value captured, net of investment and transition cost.",
+            body, W, H)
+
+
+def _s3_cost(conv_var, man_var, conv0=2.57, man0=2.827):
+    return (man0 - conv0) / (conv0 * conv_var - man0 * man_var)
 
 
 @exhibit(S3, 2)
 def _():
-    # Conventional operations: $2.57M today, 70% varies with workload.
-    # Managed arrangement: $2.827M today (includes new capabilities), 20% varies with workload.
     conv0, conv_var, man0, man_var = 2.57, 0.70, 2.827, 0.20
 
     def conv(g):
@@ -396,10 +419,10 @@ def _():
     def man(g):
         return man0 * ((1 - man_var) + man_var * (1 + g))
 
-    cross = (man0 - conv0) / (conv0 * conv_var - man0 * man_var)
+    cross = _s3_cost(conv_var, man_var)
     gap50 = conv(0.5) - man(0.5)
     ax = Axes(200, 110, 1060, 490, 0, 100, 2.0, 4.5)
-    body = ax.ygrid([2.0, 2.5, 3.0, 3.5, 4.0, 4.5], lambda t: f"${t:.1f}M", "Annual cost or fee")
+    body = ax.ygrid([2.0, 2.5, 3.0, 3.5, 4.0, 4.5], lambda t: f"${t:.1f}M", "Annual cost of delivery")
     body += ax.xticks(range(0, 101, 20), lambda t: f"+{t}%" if t else "Today", "Workload growth")
     gs = [i / 100 for i in range(0, 101, 5)]
     body += poly([(ax.X(g * 100), ax.Y(conv(g))) for g in gs], SLATE)
@@ -410,35 +433,33 @@ def _():
     body += text(ax.X(0) + 12, ax.Y(conv0) + 26, f"${conv0:.2f}M", 16, SLATE, "start", 600)
     cx, cy = ax.X(cross * 100), ax.Y(conv(cross))
     body += dot(cx, cy, NAVY, 9)
-    body += text(cx + 18, cy + 44, f"Curves cross at about {cross:.1%} growth", 17, NAVY, "start", 700)
+    body += text(cx + 18, cy + 44, f"Lines cross at about {cross:.1%} growth", 17, NAVY, "start", 700)
     x50 = ax.X(50)
     y_top, y_bot = ax.Y(conv(0.5)), ax.Y(man(0.5))
     body += line(x50, y_top, x50, y_bot, NAVY, 2)
     body += line(x50 - 8, y_top, x50 + 8, y_top, NAVY, 2) + line(x50 - 8, y_bot, x50 + 8, y_bot, NAVY, 2)
     body += lines(x50 - 14, y_top - 32, [f"${gap50 * 1000:,.0f}K a year", "at +50% workload"], 16,
                   NAVY, "end", 600, 21)
-    body += legend(220, 64, [("Conventional operations (70% varies with workload)", SLATE, "line"),
-                             ("Managed fee with new capabilities (20% varies)", BLUE, "line")], 16)
-    body += note("Hypothetical. Comparable workload and quality; the managed fee also includes new capabilities. "
-                 "No capacity step-ups or inflation.")
-    return (f"A managed arrangement that starts {(man0 / conv0 - 1):.0%} more expensive costs less once workload "
-            f"grows by about {cross:.0%}",
-            f"Two lines of annual cost against workload growth from today to double. Conventional operations start at "
-            f"${conv0:.2f} million and rise to ${conv(1):.2f} million, because 70% of the cost varies with workload. "
-            f"The managed fee, which also covers new capabilities, starts higher at ${man0:.3f} million and rises to "
-            f"${man(1):.2f} million, because 20% varies. The lines cross at about {cross:.1%} growth. At 50% growth "
-            f"the managed arrangement costs about ${gap50 * 1000:,.0f},000 a year less.",
+    body += legend(220, 64, [("Current operating model (70% varies with workload)", SLATE, "line"),
+                             ("Transformed operating model (20% varies)", BLUE, "line")], 16)
+    body += note("Illustrative. Comparable workload and quality; the transformed model also includes new "
+                 "capabilities. No capacity step-ups or inflation.")
+    return (f"A transformed operating model that starts {(man0 / conv0 - 1):.0%} more expensive costs less once "
+            f"workload grows by about {cross:.0%}",
+            f"Two lines of annual cost of delivery against workload growth from today to double. The current operating "
+            f"model starts at ${conv0:.2f} million and rises to ${conv(1):.2f} million, because 70% of the cost varies "
+            f"with workload. The transformed operating model, which also covers new capabilities, starts higher at "
+            f"${man0:.3f} million and rises to ${man(1):.2f} million, because 20% varies. The lines cross at about "
+            f"{cross:.1%} growth. At 50% growth the transformed model costs about ${gap50 * 1000:,.0f},000 a year less.",
             body)
 
 
 @exhibit(S3, 3)
 def _():
-    # Revenue replacement under hourly billing: at a constant collected rate and matter mix,
-    # the volume growth needed to hold revenue is h / (1 - h), where h is the share of hours saved.
     need = lambda h: h / (1 - h) * 100
     ax = Axes(200, 110, 1060, 490, 0, 60, 0, 150)
     body = ax.ygrid(range(0, 151, 25), lambda t: f"{t}%", "Matter volume increase needed")
-    body += ax.xticks(range(0, 61, 10), lambda t: f"{t}%", "Reduction in billable hours per matter")
+    body += ax.xticks(range(0, 61, 10), lambda t: f"{t}%", "Reduction in effort per matter")
     hs = [i / 200 for i in range(0, 121)]
     body += poly([(ax.X(h * 100), ax.Y(need(h))) for h in hs], BLUE, 5)
     for h in (0.2, 0.4, 0.5, 0.6):
@@ -451,22 +472,49 @@ def _():
             body += text(x - 16, y - 4, lab, 19, BLUE, "end", 700)
         else:
             body += text(x - 12, y - 18, lab, 19, NAVY if hot else BLUE, "end", 700)
-    body += note("Constant collected hourly rate and matter mix. Volume growth needed = h / (1 - h), where h is the "
-                 "share of hours saved. Revenue only.")
-    return ("Halving the hours per matter requires twice as many matters to keep hourly revenue whole",
-            "A curve rising more steeply as hours per matter fall. To preserve hourly revenue, a 20% reduction in "
-            "billable hours per matter needs 25% more matters, a 40% reduction needs 66.7% more, a 50% reduction "
-            "needs 100% more, and a 60% reduction needs 150% more.",
+    body += note("Illustrative. Constant collected rate and matter mix. Volume growth needed = h / (1 - h), where h "
+                 "is the share of effort saved. Revenue only.")
+    return ("Under effort-based pricing, halving the effort per matter requires twice as many matters to keep "
+            "revenue whole",
+            "A curve rising more steeply as effort per matter falls. To preserve revenue under effort-based pricing, a "
+            "20% reduction in effort per matter needs 25% more matters, a 40% reduction needs 66.7% more, a 50% "
+            "reduction needs 100% more, and a 60% reduction needs 150% more.",
             body)
 
 
 @exhibit(S3, 4)
 def _():
+    ax = Axes(200, 110, 1060, 490, 0, 60, 0, 130)
+    body = ax.ygrid(range(0, 131, 20), lambda t: f"{t}", "Index, today = 100")
+    body += ax.xticks(range(0, 61, 10), lambda t: f"{t}%", "Share of effort performed by AI")
+    hs = [i / 2 for i in range(0, 121)]
+    hold = [(ax.X(h), ax.Y(100)) for h in hs]
+    rise = [(ax.X(h), ax.Y(100 + 20 * h / 60)) for h in hs]
+    band = " ".join(f"{x:.1f},{y:.1f}" for x, y in hold + rise[::-1])
+    body += f'<polygon points="{band}" fill="{PALE}" stroke="none"/>'
+    body += poly(rise, NAVY, 3) + poly(hold, NAVY, 3)
+    price = [(ax.X(h), ax.Y(100 - h)) for h in hs]
+    body += poly(price, BLUE, 5)
+    x50 = ax.X(50)
+    body += line(x50, ax.Y(100), x50, ax.Y(50), MID, 2)
+    body += text(x50 + 12, ax.Y(75) + 6, "The price-value gap", 18, NAVY, "start", 700)
+    body += text(ax.X(60) - 6, ax.Y(120) - 14, "Value delivered holds or rises", 17, NAVY, "end", 600)
+    body += text(ax.X(60) - 6, ax.Y(40) + 30, "Effort-based price", 17, BLUE, "end", 700)
+    body += note("Illustrative. Price falls in proportion to effort; value delivered to the client holds or rises "
+                 "with quality and speed.")
+    return ("As AI does more of the work, effort-based price falls while the value delivered holds or rises",
+            "A falling line shows effort-based price dropping from 100 to 40 as the share of effort performed by AI "
+            "rises from 0% to 60%. A shaded band above it shows value delivered holding at 100 or rising to 120. The "
+            "space between them is labeled the price-value gap.",
+            body)
+
+
+@exhibit(S3, 5)
+def _():
     rate_cost, hours0, other0, hours1, other1, fee0 = 200, 15, 500, 9, 700, 5000
     cost0 = hours0 * rate_cost + other0
     cost1 = hours1 * rate_cost + other1
-    hourly_rate = fee0 / hours0
-    fees = [fee0, round(hourly_rate * hours1), 4500, fee0]
+    fees = [fee0, round(fee0 / hours0 * hours1), 4500, fee0]
     costs = [cost0, cost1, cost1, cost1]
     contrib = [f - c for f, c in zip(fees, costs)]
     saves = [None] + [fee0 - f for f in fees[1:]]
@@ -475,17 +523,16 @@ def _():
     ax = Axes(200, 120, 1100, 440, 0, 6000, 0, 6000)
     body = ax.ygrid(range(0, 6001, 1000), lambda t: f"${t:,}", "Fee per service")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    body += stacked_bars(ax, [["Original", "service"], ["Technology-led,", "billed hourly"],
-                              ["Technology-led,", "lower fixed fee"], ["Technology-led,", "same fixed fee"]],
+    body += stacked_bars(ax, [["Original", "service"], ["Price tracks", "effort"], ["Shared-gain", "price"],
+                              ["Value-based", "price"]],
                          [("Allocated delivery cost", SLATE, costs), ("Firm contribution", BLUE, contrib)],
-                         150, lambda v, i: money(fees[i]), 16)
+                         150, lambda v, i: money(fees[i]), 17)
     step = (ax.x1 - ax.x0) / 4
     for i in range(4):
         cx = ax.x0 + step * (i + 0.5)
-        yc = (ax.Y(costs[i]) + ax.Y(0)) / 2 + 6
-        body += text(cx, yc, money(costs[i]), 16, "#FFFFFF", "middle", 600)
-        yk = (ax.Y(costs[i] + contrib[i]) + ax.Y(costs[i])) / 2 + 6
-        body += text(cx, yk, money(contrib[i]), 16, "#FFFFFF", "middle", 600)
+        body += text(cx, (ax.Y(costs[i]) + ax.Y(0)) / 2 + 6, money(costs[i]), 16, "#FFFFFF", "middle", 600)
+        body += text(cx, (ax.Y(costs[i] + contrib[i]) + ax.Y(costs[i])) / 2 + 6, money(contrib[i]), 16,
+                     "#FFFFFF", "middle", 600)
     r1, r2 = 548, 622
     body += line(ax.x0, r1 - 36, ax.x1, r1 - 36, GRID, 1.5)
     body += text(60, r1 + 10, "Client saves", 17, MUTED, "start", 600)
@@ -494,98 +541,127 @@ def _():
     for i in range(4):
         cx = ax.x0 + step * (i + 0.5)
         if saves[i] is None:
-            body += text(cx, r1 + 10, "Baseline", 17, MUTED, "middle")
-            body += text(cx, r2 + 10, "Baseline", 17, MUTED, "middle")
+            body += text(cx, r1 + 10, "Baseline", 17, MUTED, "middle") + text(cx, r2 + 10, "Baseline", 17, MUTED, "middle")
             continue
         body += text(cx, r1 + 10, money(saves[i]), 20, NAVY, "middle", 700)
         d = dcon[i]
         body += text(cx, r2 + 10, ("+" if d > 0 else "-") + money(abs(d)), 20, BLUE if d > 0 else NAVY, "middle", 700)
     body += legend(700, 74, [("Allocated delivery cost", SLATE, "box"), ("Firm contribution", BLUE, "box")])
-    body += note(f"Hypothetical, equivalent scope and quality: {hours0} vs {hours1} attorney hours at ${rate_cost}/hour "
+    body += note(f"Illustrative. Scope and quality held equal: {hours0} vs {hours1} attorney hours at ${rate_cost} "
                  f"allocated cost; other costs ${other0} vs ${other1}. Changes are against the original service.", h=H)
-    return ("A $4,500 fixed fee leaves the client and the firm each $500 ahead",
-            "Four stacked bars of allocated delivery cost and firm contribution per service. Original service: "
-            "$5,000 fee, $3,500 cost, $1,500 contribution. Technology-led, billed hourly: $3,000 fee, $2,500 cost, "
-            "$500 contribution; the client saves $2,000 and firm contribution falls $1,000. Lower fixed fee of $4,500: "
-            "$2,000 contribution; the client saves $500 and contribution rises $500. Same fixed fee of $5,000: $2,500 "
-            "contribution; the client saves nothing and contribution rises $1,000.",
+    return ("A shared-gain price of $4,500 leaves the client and the firm each $500 ahead",
+            "Four stacked bars of allocated delivery cost and firm contribution per service, with scope and quality held "
+            "equal. Original service: $5,000 fee, $3,500 cost, $1,500 contribution. Price tracks effort: $3,000 fee, "
+            "$2,500 cost, $500 contribution; the client saves $2,000 and firm contribution falls $1,000. Shared-gain "
+            "price of $4,500: $2,000 contribution; the client saves $500 and contribution rises $500. Value-based "
+            "price of $5,000: $2,500 contribution; the client saves nothing and contribution rises $1,000.",
             body, W, H)
+
+
+def _waterfall(x0, x1, y0, y1, bars, vmax, tick, title, unit_fmt):
+    ax = Axes(x0, y0, x1, y1, 0, 1, 0, vmax)
+    out = text((x0 + x1) / 2, y0 - 44, title, 20, NAVY, "middle", 700)
+    out += ax.ygrid(range(0, vmax + 1, tick), unit_fmt)
+    out += line(x0, y1, x1, y1, SLATE, 1.5)
+    step = (x1 - x0) / len(bars)
+    bw = step * 0.62
+    prev = None
+    for i, (lab, lo, hi, color, val) in enumerate(bars):
+        cx = x0 + step * (i + 0.5)
+        out += rect(cx - bw / 2, ax.Y(hi), bw, ax.Y(lo) - ax.Y(hi), color)
+        out += text(cx, ax.Y(hi) - 10, val, 16, BLUE if color == BLUE else NAVY, "middle", 700)
+        out += lines(cx, y1 + 26, lab, 15, NAVY, "middle", 400, 19)
+        if prev is not None:
+            out += line(prev[0], ax.Y(prev[1]), cx - bw / 2, ax.Y(prev[1]), SLATE, 1.5)
+        level = lo if color == MID else hi
+        prev = (cx + bw / 2, level)
+    return out
 
 
 @exhibit(S3, 6)
 def _():
-    base, save_pct, prem_pct = 2.570, 0.10, 0.20
-    saving = base * save_pct
-    existing = base - saving
-    prem = base * prem_pct
-    total = existing + prem
-    ax = Axes(200, 110, 1100, 470, 0, 3.0, 0, 3.0)
-    body = ax.ygrid([0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0], lambda t: f"${t:.1f}M", "Annual spending")
-    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    bars = [("Today", 0, base, SLATE, f"${base:.3f}M"),
-            ("Saving on existing operations", existing, base, MID, f"-${saving * 1000:,.0f}K"),
-            ("Existing scope", 0, existing, SLATE, f"${existing:.3f}M"),
-            ("New capabilities", existing, total, BLUE, f"+${prem * 1000:,.0f}K"),
-            ("Total fee", 0, total, NAVY, f"${total:.3f}M")]
-    step = (ax.x1 - ax.x0) / len(bars)
-    bw = 120
-    prev_top = None
-    for i, (lab, lo, hi, color, val) in enumerate(bars):
-        cx = ax.x0 + step * (i + 0.5)
-        body += rect(cx - bw / 2, ax.Y(hi), bw, ax.Y(lo) - ax.Y(hi), color)
-        body += text(cx, ax.Y(hi) - 12, val, 19, BLUE if i == 3 else NAVY, "middle", 700)
-        words = lab.split(" ")
-        rows = [lab] if len(lab) < 16 else [" ".join(words[:2]), " ".join(words[2:])]
-        body += lines(cx, ax.y1 + 30, rows, 17, NAVY, "middle")
-        if i:
-            px = ax.x0 + step * (i - 0.5) + bw / 2
-            level = {1: base, 2: existing, 3: existing, 4: total}[i]
-            body += line(px, ax.Y(level), cx - bw / 2, ax.Y(level), SLATE, 1.5)
-    body += note(f"Hypothetical: {save_pct:.0%} lower price on existing operations; new capabilities priced at "
-                 f"{prem_pct:.0%} of today's spending. Net additional investment ${(total - base) * 1000:,.0f}K a year.")
+    W, H = 1200, 640
+    f = [2570, 257, 514]
+    fe = f[0] - f[1]
+    ft = fe + f[2]
+    firm = [(["Today"], 0, f[0], SLATE, f"${f[0]:,}K"),
+            (["Lower cost,", "existing", "operations"], fe, f[0], MID, f"-${f[1]}K"),
+            (["Existing", "scope"], 0, fe, SLATE, f"${fe:,}K"),
+            (["New", "capabilities"], fe, ft, BLUE, f"+${f[2]}K"),
+            (["Total"], 0, ft, NAVY, f"${ft:,}K")]
+    d = [2000, 300, 400]
+    de = d[0] - d[1]
+    dt = de + d[2]
+    dept = [(["Today"], 0, d[0], SLATE, f"${d[0]:,}K"),
+            (["Outside", "spend", "avoided"], de, d[0], MID, f"-${d[1]}K"),
+            (["Existing", "scope"], 0, de, SLATE, f"${de:,}K"),
+            (["New", "capabilities"], de, dt, BLUE, f"+${d[2]}K"),
+            (["Total"], 0, dt, NAVY, f"${dt:,}K")]
+    fmt = lambda t: f"${t:,}K"
+    body = _waterfall(150, 570, 120, 470, firm, 3000, 500, "Law firm", fmt)
+    body += _waterfall(720, 1140, 120, 470, dept, 3000, 500, "Corporate law department", fmt)
+    body += note(f"Illustrative annual spending at today's workload. Firm: 10% lower cost on existing operations, new "
+                 f"capabilities at 20% of today. Department: outside spend avoided.")
     return ("Savings on existing operations fund half the cost of the new capabilities",
-            f"A waterfall of annual spending at today's workload. Today: ${base:.3f} million. A saving of "
-            f"${saving * 1000:,.0f},000 on existing operations brings existing scope to ${existing:.3f} million. New "
-            f"capabilities add ${prem * 1000:,.0f},000, for a total fee of ${total:.3f} million, a net additional "
-            f"investment of ${(total - base) * 1000:,.0f},000 a year.",
-            body)
+            f"Two waterfalls of annual spending at today's workload. Law firm: today ${f[0]:,}K; a lower cost on "
+            f"existing operations of ${f[1]}K brings existing scope to ${fe:,}K; new capabilities add ${f[2]}K, for a "
+            f"total of ${ft:,}K, a net additional investment of ${ft - f[0]}K. Corporate law department: today "
+            f"${d[0]:,}K; outside spend avoided of ${d[1]}K brings existing scope to ${de:,}K; new capabilities add "
+            f"${d[2]}K, for a total of ${dt:,}K, a net additional investment of ${dt - d[0]}K.",
+            body, W, H)
 
 
 @exhibit(S3, 7)
 def _():
-    # Return on the new capabilities at today's workload, without counting attorney hours.
+    W, H = 1200, 660
     invest = 257000
-    services, per_service_gain = 200, 500          # Exhibit 4: fixed fee of $4,500 adds $500 contribution
-    priced = services * per_service_gain
-    clients, sub_fee, sub_margin = 6, 45000, 0.60   # a continuing service sold as an annual subscription
-    newsvc = round(clients * sub_fee * sub_margin)
+    services, gain, gain_lo, gain_hi = 200, 500, 300, 700
+    clients, c_lo, c_hi, sub_fee, margin = 6, 4, 8, 45000, 0.60
+    priced = services * gain
+    newsvc = round(clients * sub_fee * margin)
     total = priced + newsvc
-    ax = Axes(200, 110, 1100, 470, 0, 300000, 0, 300000)
-    body = ax.ygrid(range(0, 300001, 50000), lambda t: f"${t // 1000}K", "Annual contribution")
+    lo = services * gain_lo + round(c_lo * sub_fee * margin)
+    hi = services * gain_hi + round(c_hi * sub_fee * margin)
+    ax = Axes(160, 110, 690, 500, 0, 1, 0, 400000)
+    body = text(425, 66, "Law firm: annual contribution", 20, NAVY, "middle", 700)
+    body += ax.ygrid(range(0, 400001, 100000), lambda t: f"${t // 1000}K")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    bw = 200
-    c1, c2 = ax.x0 + (ax.x1 - ax.x0) * 0.25, ax.x0 + (ax.x1 - ax.x0) * 0.60
+    bw = 130
+    c1, c2 = 280, 520
     body += rect(c1 - bw / 2, ax.Y(invest), bw, ax.Y(0) - ax.Y(invest), SLATE)
-    body += text(c1, ax.Y(invest) - 14, money(invest), 20, NAVY, "middle", 700)
+    body += text(c1, ax.Y(invest) - 12, "$257K", 18, NAVY, "middle", 700)
     body += rect(c2 - bw / 2, ax.Y(priced), bw, ax.Y(0) - ax.Y(priced), MID)
     body += rect(c2 - bw / 2, ax.Y(total), bw, ax.Y(priced) - ax.Y(total), BLUE)
-    body += text(c2, ax.Y(priced / 2) + 6, money(priced), 18, NAVY, "middle", 700)
-    body += text(c2, (ax.Y(total) + ax.Y(priced)) / 2 + 6, money(newsvc), 18, "#FFFFFF", "middle", 700)
-    body += text(c2, ax.Y(total) - 14, money(total), 20, NAVY, "middle", 700)
-    body += lines(c2 + bw / 2 + 20, (ax.Y(total) + ax.Y(priced)) / 2 - 4,
-                  ["New continuing service", f"{clients} clients at ${sub_fee // 1000}K a year"], 16, NAVY, "start", 400, 21)
-    body += lines(c2 + bw / 2 + 20, ax.Y(priced / 2) - 4,
-                  ["Better-priced existing work", f"{services} services at ${per_service_gain} more each"], 16, NAVY, "start", 400, 21)
-    body += lines(c1, ax.y1 + 30, ["Net additional", "investment"], 17, NAVY, "middle")
-    body += lines(c2, ax.y1 + 30, ["Return from new", "capabilities"], 17, NAVY, "middle")
-    body += note(f"Hypothetical, at today's workload: fixed-fee pricing as in Exhibit 4; subscription at "
-                 f"{sub_margin:.0%} contribution. Growth adds the scale saving in Exhibit 2.")
-    return ("Better-priced work and one continuing service cover the net investment before the firm grows",
-            f"Two bars. Net additional investment: {money(invest)} a year. Return from new capabilities: "
-            f"{money(priced)} from {services} existing services moved to a fixed fee that adds ${per_service_gain} of "
-            f"contribution each, plus {money(newsvc)} from a continuing service sold to {clients} clients at "
-            f"${sub_fee:,} a year, for a total of {money(total)}.",
-            body)
+    body += text(c2, ax.Y(priced / 2) + 6, f"${priced // 1000}K", 17, NAVY, "middle", 700)
+    body += text(c2, (ax.Y(total) + ax.Y(priced)) / 2 + 6, f"${newsvc // 1000}K", 17, "#FFFFFF", "middle", 700)
+    rx = c2 + bw / 2 + 30
+    body += line(rx, ax.Y(hi), rx, ax.Y(lo), NAVY, 2)
+    body += line(rx - 10, ax.Y(hi), rx + 10, ax.Y(hi), NAVY, 2) + line(rx - 10, ax.Y(lo), rx + 10, ax.Y(lo), NAVY, 2)
+    body += text(rx + 16, ax.Y(hi) + 6, f"${hi // 1000}K", 15, NAVY, "start", 600)
+    body += text(rx + 16, ax.Y(lo) + 6, f"${lo // 1000}K", 15, NAVY, "start", 600)
+    body += text(rx + 16, (ax.Y(hi) + ax.Y(lo)) / 2 + 6, "Range", 15, MUTED, "start", 600)
+    body += text(c2 - bw / 2 - 8, ax.Y(total) - 10, f"${total // 1000}K", 18, NAVY, "end", 700)
+    body += lines(c1, ax.y1 + 28, ["Net additional", "investment"], 16, NAVY, "middle", 400, 20)
+    body += lines(c2, ax.y1 + 28, ["Return from new", "capabilities"], 16, NAVY, "middle", 400, 20)
+    body += legend(170, 590, [("Work moved to a value-based fee", MID, "box"), ("New continuing service", BLUE, "box")], 15)
+    tx, tw = 760, 380
+    body += text(tx + tw / 2, 66, "Law department: what the return looks like", 18, NAVY, "middle", 700)
+    tiles = [("Outside spend avoided", "$250K a year"), ("Demand absorbed", "without two planned hires"),
+             ("Contract turnaround", "from five days to two")]
+    for i, (h, v) in enumerate(tiles):
+        ty = 110 + i * 132
+        body += rect(tx, ty, tw, 112, PALE, 12, EDGE)
+        body += text(tx + 24, ty + 44, h, 18, MUTED, "start", 600)
+        body += text(tx + 24, ty + 84, v, 22, NAVY, "start", 700)
+    body += note(f"Illustrative, at today's workload. Range: {c_lo} to {c_hi} clients at ${sub_fee // 1000}K and "
+                 f"${gain_lo} to ${gain_hi} more per service. The central case is close to break-even by design.", h=H)
+    return ("Work moved to a value-based fee and one continuing service cover the net investment before the firm grows",
+            f"Left panel, law firm: a bar for the $257,000 net additional investment beside a stacked bar for the "
+            f"return, $100,000 from 200 services moved to a value-based fee at $500 more each and $162,000 from a "
+            f"continuing service for six clients at $45,000 a year, a total of $262,000. A range marker runs from "
+            f"${lo:,} to ${hi:,}. Right panel, law department: outside spend avoided of $250,000 a year, demand "
+            f"absorbed without two planned hires, and contract turnaround cut from five days to two.",
+            body, W, H)
 
 
 # ================================================================== Article IV
