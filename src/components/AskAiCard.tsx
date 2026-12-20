@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useState, useSyncExternalStore } from "react";
+import { AiIcon } from "@/components/AiIcon";
+import { useInsightsOptional } from "@/components/ArticleInsights/InsightsProvider";
 import {
   ASK_PROVIDERS,
   ASK_PROVIDER_LABEL,
@@ -29,7 +31,9 @@ type Props = {
 };
 
 /**
- * "Learn more about Spaarke". Three links that open Claude, ChatGPT or Gemini
+ * "Learn more about Spaarke". Ask Spaarke comes first: the Spaarke mark beside
+ * the heading opens the on-site assistant (owner, 2026-12-20: readers did not
+ * notice Spaarke has its own). Then three links that open Claude, ChatGPT or Gemini
  * with a prompt pointing at /llms-full.txt, or at a private brief when the page
  * was opened from a link carrying one (`?k=`, from an investor email).
  *
@@ -38,6 +42,7 @@ type Props = {
  * it is on their clipboard.
  */
 const noSubscribe = () => () => {};
+const DESKTOP_QUERY = "(min-width: 1024px)";
 
 export function AskAiCard({
   src,
@@ -47,6 +52,7 @@ export function AskAiCard({
   library,
 }: Props) {
   const [copied, setCopied] = useState<AskProvider | null>(null);
+  const insights = useInsightsOptional();
   // A page may carry the card twice (one per breakpoint), so the ID is unique per instance.
   const headingId = `ask-ai-heading-${useId()}`;
   // The page is static, so the key is read from the address in the browser
@@ -79,12 +85,31 @@ export function AskAiCard({
             : "text-fg-low font-mono text-[11px] font-medium uppercase tracking-[0.18em]")
         }
       >
-        {title}
+        {briefKey ? (
+          title
+        ) : insights ? (
+          <button
+            type="button"
+            onClick={() => insights.openConsole(window.matchMedia(DESKTOP_QUERY).matches ? "panel" : "sheet")}
+            className={askSpaarkeClass}
+            aria-label={`Ask Spaarke: ${title}`}
+          >
+            <AiIcon size={page ? "md" : "sm"} />
+            <span>{title}</span>
+          </button>
+        ) : (
+          <a href={libraryLink(src)} className={askSpaarkeClass} aria-label={`Ask Spaarke: ${title}`}>
+            <AiIcon size={page ? "md" : "sm"} />
+            <span>{title}</span>
+          </a>
+        )}
       </h2>
       <p className={page ? "text-fg-mid mt-3 text-base leading-relaxed" : "text-fg-mid mt-3 text-[13px] leading-snug"}>
-        {showLibrary
-          ? "Ask our library a question here, or brief your own AI assistant on Spaarke in one click."
-          : "One click briefs your AI assistant on Spaarke. Then ask it anything."}
+        {briefKey
+          ? "One click briefs your AI assistant on Spaarke. Then ask it anything."
+          : page
+            ? "Start with Ask Spaarke, our own assistant. Ask about the platform, our services, or anything in our articles."
+            : "Ask Spaarke about this article or anything in our library. Click the Spaarke logo to start."}
       </p>
       {showLibrary && (
         <a
@@ -96,7 +121,7 @@ export function AskAiCard({
         >
           <span>
             <span className={"block font-medium " + (page ? "text-base" : "text-[13px]")}>
-              Ask the Spaarke library
+              Ask Spaarke
             </span>
             <span className={"block text-white/80 " + (page ? "mt-0.5 text-sm" : "text-[12px]")}>
               Answers from our articles, with sources, right here.
@@ -107,14 +132,14 @@ export function AskAiCard({
           </svg>
         </a>
       )}
-      {showLibrary && (
-        <p className={"text-fg-low " + (page ? "mt-6 text-sm" : "mt-3 text-[12px]")}>
-          Or brief your own assistant:
+      {!briefKey && (
+        <p className={"text-fg-low " + (page ? "mt-6 text-sm" : "mt-4 text-[12px]")}>
+          Or ask your own AI assistant about Spaarke:
         </p>
       )}
       <div
         className={
-          (showLibrary ? (page ? "mt-3 " : "mt-2 ") : page ? "mt-6 " : "mt-3 ") +
+          (!briefKey ? (page ? "mt-3 " : "mt-2 ") : page ? "mt-6 " : "mt-3 ") +
           (page ? "flex flex-wrap gap-3" : "flex flex-col gap-2")
         }
       >
@@ -145,3 +170,6 @@ export function AskAiCard({
     </section>
   );
 }
+
+const askSpaarkeClass =
+  "focus-visible:ring-spaarke-blue -m-1 inline-flex items-center gap-2.5 rounded-lg p-1 text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2";

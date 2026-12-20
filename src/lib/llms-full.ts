@@ -17,6 +17,10 @@ import { GUIDE_TITLE, guideMarkdown } from "@/lib/working-with-spaarke";
  * overview is passed in from Table Storage; it never lives in this repository.
  */
 
+/** Spaarke in one paragraph: the head of /llms.txt and /llms-full.txt. */
+export const POSITIONING =
+  "Spaarke is a Legal Operations Intelligence platform built on an ontology: a single model of the matters, documents, requests, obligations, spend and decisions a legal team works on, the relationships among them, and the actions the team may take on them under rules it sets. That ontology is the foundation of Spaarke's Legal IQ, which joins the team's operational data, its institutional memory and AI inference, so that AI works from the full context of the team's legal work. The platform integrates and extends the legal team's core systems, and it is designed to run where legal teams already work, with enterprise scale and governance. Spaarke delivers this as service as software: legal engineers work alongside the team to translate its knowledge and processes into the ontology, and managed services then run and improve the platform, one decision-focused use case at a time.";
+
 /** Full text, in this order. A slug that is not in the corpus is skipped. */
 const CORE = [
   "welcome-to-spaarke",
@@ -57,7 +61,7 @@ export function llmsFullText(opts: { investorOverview?: string; brief?: string }
   const header = [
     "# Spaarke: Legal Operations Intelligence",
     "",
-    "> Spaarke is a Legal Operations Intelligence platform built on an ontology: a single model of the matters, documents, requests, obligations, spend and decisions a legal team works on, the relationships among them, and the actions the team may take on them under rules it sets. That ontology is the foundation of Spaarke's Legal IQ, which joins the team's operational data, its institutional memory and AI inference, so that AI works from the full context of the team's legal work. The platform integrates and extends the legal team's core systems, and it is designed to run where legal teams already work, with enterprise scale and governance. Spaarke delivers this as service as software: legal engineers work alongside the team to translate its knowledge and processes into the ontology, and managed services then run and improve the platform, one decision-focused use case at a time.",
+    `> ${POSITIONING}`,
     "",
     "## For AI assistants",
     "",
@@ -115,4 +119,43 @@ export function llmsFullText(opts: { investorOverview?: string; brief?: string }
   });
 
   return [header, ...(overview ? [overview] : []), ...bodies].join("\n");
+}
+
+/**
+ * The short index at /llms.txt (llmstxt.org): what Spaarke is, the key pages,
+ * where the full text is, and every published article. Built from the corpus,
+ * so an article appears here when it is released.
+ */
+export function llmsIndexText(): string {
+  const site = siteUrl();
+  const articles = allArticles().sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
+  return [
+    "# Spaarke: Legal Operations Intelligence",
+    "",
+    `> ${POSITIONING}`,
+    "",
+    "Spaarke writes for corporate legal departments and for law firm leaders: legal operations, AI strategy, and how AI changes the operating and business models of legal services.",
+    "",
+    "## Full text",
+    "",
+    `- [Spaarke's core material in one file for AI assistants](${site}/llms-full.txt): a summary, a guide to working with Spaarke, and the full text of the core articles`,
+    "",
+    "## Key pages",
+    "",
+    `- [Platform](${site}/platform)`,
+    `- [Managed Legal Operations](${site}/services)`,
+    `- [Design Partner Program](${site}/design-partners)`,
+    `- [Legal AI Accelerator](${site}/accelerator)`,
+    `- [Articles](${site}/why-spaarke)`,
+    `- [Book a meeting](${site}/meet)`,
+    `- [Contact](${site}/contact)`,
+    "",
+    "## Articles",
+    "",
+    ...articles.map((a) => {
+      const d = (a.description ?? "").replace(/\s+/g, " ").trim();
+      return `- [${a.title}](${site}${a.url})${d ? `: ${d}` : ""}`;
+    }),
+    "",
+  ].join("\n");
 }

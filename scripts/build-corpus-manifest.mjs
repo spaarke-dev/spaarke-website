@@ -14,7 +14,11 @@
 // is cached on every request: the index plus the instructions. There is no
 // chunking, no embedding, and no vector store.
 //
-//   node scripts/build-corpus-manifest.mjs [--ceiling N] [--quiet]
+//   node scripts/build-corpus-manifest.mjs [--ceiling N] [--quiet] [--include-drafts]
+//
+// --include-drafts adds unreleased drafts, so the insights generators can write
+// their summaries and questions before release. Never build the site with it:
+// rerun without the flag (npm run corpus) straight after.
 //
 // Output: src/generated/corpus.json (git ignored, regenerated on every build)
 
@@ -29,6 +33,7 @@ const OUT_FILE = join(OUT_DIR, "corpus.json");
 
 const args = process.argv.slice(2);
 const quiet = args.includes("--quiet");
+const includeDrafts = args.includes("--include-drafts");
 const ceilingArg = args.indexOf("--ceiling");
 // The cached prefix: the tool definition, the index and the instructions. 20K
 // leaves room for a few hundred articles at today's summary length, and keeps a
@@ -117,7 +122,7 @@ for (const file of readdirSync(BLOG_DIR).filter((f) => f.endsWith(".mdx")).sort(
   const raw = readFileSync(join(BLOG_DIR, file), "utf8");
   const { data, content } = matter(raw);
 
-  if (data.draft === true) {
+  if (data.draft === true && !includeDrafts) {
     skipped++;
     continue;
   }

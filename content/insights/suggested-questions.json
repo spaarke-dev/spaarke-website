@@ -214,5 +214,53 @@
     "We run on Microsoft already, does that mean our lawyer-built tools are automatically governed properly?",
     "Which parts of a lawyer-built tool need deterministic controls rather than AI?",
     "Who should own a lawyer-built tool once the whole department relies on it?"
+  ],
+  "building-a-technology-led-legal-practice": [
+    "Our firm bought a drafting tool but pricing hasn't changed at all, where do we start?",
+    "Isn't the billable hour still the safer choice given how unpredictable most legal work is?",
+    "How does the Capability Dividend article show us how to actually price a redesigned service?",
+    "What does Financing the Transformation say about funding this if we're a smaller independent firm?",
+    "We have no formal legal operations function, can we still become technology-led without one?",
+    "How does operating capability differ from the capacity measures we already track today?"
+  ],
+  "the-capability-dividend": [
+    "Our firm has never priced anything beyond hourly, how do we move one service to a shared gain fee?",
+    "Isn't it unrealistic to assume clients will approve extra hours instead of just pocketing the time saved?",
+    "How does the value capture premium relate to the capacity based pricing in your operating capability article?",
+    "How does a corporate law department measure its own version of the Capability Dividend without client fees?",
+    "What's the first proprietary asset we should build to protect competitive advantage before tools commoditize?",
+    "How do we decide which of the four leadership questions to settle first?"
+  ],
+  "from-human-capital-to-operating-capability": [
+    "Our legal operations team has no baseline data at all. How do we even start measuring capacity?",
+    "Isn't this human-equivalent comparison just a reframed FTE replacement argument dressed up in new language?",
+    "How does capability assurance connect to the deterministic guardrails described in the Legal IQ stack articles?",
+    "Does operating capacity data feed into legal spend analytics the way Breaking the Silo describes?",
+    "We bought an AI tool last year and adoption stalled. Does operating capacity thinking explain why?",
+    "How should a department with spend data in four systems set its weighted units of work?"
+  ],
+  "beyond-cost-savings": [
+    "Our legal department has no outside firms to split savings with, how do we apply the top down case?",
+    "Isn't this just a reframe to justify not passing AI savings on to clients?",
+    "How does the benefit register here connect to the Legal IQ stack's Data and Memory layers?",
+    "If AI output is probabilistic, how do we trust the quality gains this article counts as return?",
+    "We've bought AI tools but never changed workflows, what does that cost us by this model?",
+    "How does the capability dividend article extend the four dimensions of return described here?"
+  ],
+  "the-imperative-to-transform-ip-law": [
+    "My firm has one steady-volume patent client under pricing pressure. Where do I start repricing their work?",
+    "Clients will never accept value pricing over hourly billing for patent work. Is that really true?",
+    "How does deterministic versus probabilistic AI apply to the review layer in AI-delivered patent work?",
+    "How does the Capability Dividend concept connect to the three pricing tiers in this article?",
+    "What specific capability assurance measures protect the attorney support staff during this transition?",
+    "Our firm hasn't set a unit cost baseline yet. What does that process actually involve?"
+  ],
+  "financing-the-transformation": [
+    "My firm has 30 attorneys with no internal engineering team. Which architecture fits us?",
+    "Isn't comparing against a historical budget actually the more honest, conservative way to plan?",
+    "How does the capability dividend article's return reasoning connect to this financing case?",
+    "How does building operating capability instead of headcount change what we'd actually finance?",
+    "What governance boundaries does an MSO need to satisfy Model Rule 5.4?",
+    "How do readiness gates from the human capital article apply during our transition?"
   ]
 }
