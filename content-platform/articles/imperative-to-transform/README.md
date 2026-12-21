@@ -15,10 +15,10 @@ zero errors) and rebuilt every exhibit in the house style.
 
 | Publish | Title | Slug | Ships as |
 |---|---|---|---|
-| Fri 2026-12-11 | The Imperative to Transform: Building a Technology-Led Legal Practice | `building-a-technology-led-legal-practice` | `draft: true` |
+| Fri 2026-12-11 | The Imperative to Transform: Building a Technology-Led Legal Practice | `building-a-technology-led-legal-practice` | released 2026-12-21 |
 | Fri 2026-12-18 | From Human Capital to Operating Capability: The New Economics of Legal Services | `from-human-capital-to-operating-capability` | `draft: true` |
 | Week of 2026-12-21 (placeholder Tue 2026-12-22) | The Imperative to Transform in Intellectual Property Law | `the-imperative-to-transform-ip-law` | `draft: true` |
-| Tue 2026-12-15 (post-dated; release week of 2026-12-21) | The Capability Dividend: Creating and Capturing Value in Technology-Led Legal Services | `the-capability-dividend` | `draft: true` |
+| Tue 2026-12-15 (post-dated; released 2026-12-21) | The Capability Dividend: The Return on AI in Legal Services | `the-capability-dividend` | released 2026-12-21 |
 | Fri 2027-01-01 | Financing the Transformation: A New Operating Architecture for Independent Law Firms | `financing-the-transformation` | `draft: true` |
 
 All five merge as drafts (owner decision, 2026-12-10): nothing appears in

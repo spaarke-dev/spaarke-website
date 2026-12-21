@@ -216,20 +216,20 @@
     "Who should own a lawyer-built tool once the whole department relies on it?"
   ],
   "building-a-technology-led-legal-practice": [
-    "Our firm bought a drafting tool but pricing hasn't changed at all, where do we start?",
-    "Isn't the billable hour still the safer choice given how unpredictable most legal work is?",
-    "How does the Capability Dividend article show us how to actually price a redesigned service?",
-    "What does Financing the Transformation say about funding this if we're a smaller independent firm?",
-    "We have no formal legal operations function, can we still become technology-led without one?",
-    "How does operating capability differ from the capacity measures we already track today?"
+    "Our firm has bought AI tools but hasn't changed how work is organized. Where do we start?",
+    "Isn't it unrealistic to tell firms to redesign pricing when clients still expect the billable hour?",
+    "How does the Capability Dividend connect to the Legal IQ stack Spaarke describes elsewhere?",
+    "How would an in-house legal department apply this same technology-led thinking internally?",
+    "If only 20% of cost varies with workload, what exactly has to change to get there?",
+    "What does the deterministic versus probabilistic distinction mean for which services we redesign first?"
   ],
   "the-capability-dividend": [
-    "Our firm has never priced anything beyond hourly, how do we move one service to a shared gain fee?",
-    "Isn't it unrealistic to assume clients will approve extra hours instead of just pocketing the time saved?",
-    "How does the value capture premium relate to the capacity based pricing in your operating capability article?",
-    "How does a corporate law department measure its own version of the Capability Dividend without client fees?",
-    "What's the first proprietary asset we should build to protect competitive advantage before tools commoditize?",
-    "How do we decide which of the four leadership questions to settle first?"
+    "Our firm has spare attorney capacity, should we still move to shared-gain or value-based fees now?",
+    "Isn't moving away from billable hours risky if competitors keep billing hourly and underbidding us?",
+    "How does the Legal Operations Intelligence ontology help us capture the proprietary assets this article mentions?",
+    "How does legal spend data across four systems fit into measuring the return a law department gets?",
+    "What does a legal engineer role actually do inside a technology-led operating model?",
+    "How do we decide which new capabilities to build ourselves versus procure from a platform?"
   ],
   "from-human-capital-to-operating-capability": [
     "Our legal operations team has no baseline data at all. How do we even start measuring capacity?",
