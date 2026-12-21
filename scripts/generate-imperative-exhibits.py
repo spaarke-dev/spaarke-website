@@ -1029,77 +1029,60 @@ def _():
 # ================================================================== Redefining the Legal Business Model
 S7 = "redefining-the-legal-business-model"
 
-# One $10M practice, in $K: original, repriced, expanded (Exhibits 1, 6, 7, 8).
+# One $10M practice doing the same work under three business models, in $K:
+# (collections, nonpartner professional cost, operations). AI cuts effort on
+# the work by 25%; people cost follows effort; platform and legal engineering
+# add $200K to operations; value-based fees are set 5% below prior fees.
+EFFORT_CUT, VALUE_DISC, TECH = 0.25, 0.05, 200
 _S7 = {
-    "Original": (10000, 4000, 2700),
-    "Repriced": (8500, 2800, 2500),
-    "Expanded": (11500, 3400, 3000),
+    "Traditional": (10000, 4000, 2700),
+    "Hourly": (round(10000 * (1 - EFFORT_CUT)), round(4000 * (1 - EFFORT_CUT)), 2700 + TECH),
+    "Value": (round(10000 * (1 - VALUE_DISC)), round(4000 * (1 - EFFORT_CUT)), 2700 + TECH),
 }
+_part = {k: c - p - o for k, (c, p, o) in _S7.items()}
 
 
 @exhibit(S7, 1)
 def _():
     W, H = 1200, 440
-    coll, prof, ops = _S7["Original"]
+    coll, prof, ops = _S7["Traditional"]
     part = coll - prof - ops
     x0, x1, y, h = 80, 1120, 150, 110
     k = (x1 - x0) / coll
-    segs = [("Nonpartner professional cost", prof, SLATE, "#FFFFFF"),
-            ("Operations and other overhead", ops, MID, NAVY),
-            ("Available for partners and reinvestment", part, BLUE, "#FFFFFF")]
+    segs = [(["Nonpartner professional cost"], prof, SLATE, "#FFFFFF"),
+            (["Operations and other overhead"], ops, MID, NAVY),
+            (["Available for partners", "and reinvestment"], part, BLUE, "#FFFFFF")]
     body, x = "", x0
     for lab, v, col, fg in segs:
         w = v * k
         body += rect(x, y, w, h, col)
         body += text(x + w / 2, y + h / 2 + 4, f"${v / 1000:.1f}M", 26, fg, "middle", 700)
         body += text(x + w / 2, y + h / 2 + 30, f"{v / coll:.0%}", 17, fg, "middle", 600)
-        body += lines(x + w / 2, y + h + 40, [lab] if len(lab) < 30 else [lab[:lab.rfind(' ', 0, 28)], lab[lab.rfind(' ', 0, 28) + 1:]],
-                      17, NAVY, "middle", 600, 22)
+        body += lines(x + w / 2, y + h + 40, lab, 17, NAVY, "middle", 600, 22)
         x += w
-    body += text(x0, y - 30, f"Annual collections ${coll / 1000:.0f}M", 20, NAVY, "start", 700)
+    body += text(x0, y - 30, f"Annual collections ${coll / 1000:.0f}M, billed by the hour", 20, NAVY, "start", 700)
     body += note("Illustrative practice. Nonpartner professional cost covers associates and other fee earners; operations "
                  "covers support staff, technology, occupancy and administration.", h=H)
-    return ("In a traditional practice, two-thirds of each fee dollar pays for people and operations before partners are paid",
-            "A single bar showing how $10 million of annual collections divides: $4.0 million (40%) nonpartner "
-            "professional cost, $2.7 million (27%) operations and other overhead, and $3.3 million (33%) available "
-            "for partners and reinvestment.",
+    return ("In the traditional model, fees follow hours and most of each fee dollar pays for people",
+            "A single bar showing how $10 million of annual collections, billed by the hour, divides: $4.0 million "
+            "(40%) nonpartner professional cost, $2.7 million (27%) operations and other overhead, and $3.3 million "
+            "(33%) available for partners and reinvestment.",
             body, W, H)
 
 
-@exhibit(S7, 6)
-def _():
-    W, H = 1200, 620
-    bars = [(["Existing work", "at prior prices"], 0, 10000, SLATE, "$10.0M"),
-            (["Repricing of", "comparable work"], 8500, 10000, MID, "-$1.5M"),
-            (["Added coverage,", "existing clients"], 8500, 9700, BLUE, "+$1.2M"),
-            (["Work previously", "done in-house"], 9700, 10500, BLUE, "+$0.8M"),
-            (["New clients"], 10500, 11500, BLUE, "+$1.0M"),
-            (["Ending", "collections"], 0, 11500, NAVY, "$11.5M")]
-    body = _waterfall(190, 1130, 80, 450, bars, 12000, 2000, "", lambda t: f"${t // 1000}M")
-    body += note("Illustrative annual collections. Assumes no lost clients and categories that do not overlap. "
-                 "Work brought by lateral hires is tracked separately.", h=H)
-    return ("The firm wins $3 million of new work, and its collections grow by $1.5 million",
-            "A waterfall of annual collections. Existing work at prior prices is $10.0 million. Repricing of comparable "
-            "work removes $1.5 million, to $8.5 million. Added coverage for existing clients adds $1.2 million, work "
-            "the client previously did in-house adds $0.8 million, and new clients add $1.0 million, for ending "
-            "collections of $11.5 million.",
-            body, W, H)
-
-
-@exhibit(S7, 7)
+@exhibit(S7, 5)
 def _():
     W, H = 1200, 680
     names = list(_S7)
     prof = [_S7[n][1] for n in names]
     ops = [_S7[n][2] for n in names]
-    part = [_S7[n][0] - _S7[n][1] - _S7[n][2] for n in names]
-    ax = Axes(200, 120, 1000, 500, 0, 12000, 0, 12000)
-    body = ax.ygrid(range(0, 12001, 2000), lambda t: f"${t // 1000}M", "Annual collections")
+    part = [_part[n] for n in names]
+    ax = Axes(200, 120, 1000, 500, 0, 11000, 0, 11000)
+    body = ax.ygrid(range(0, 11001, 2000), lambda t: f"${t // 1000}M", "Annual collections")
     body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
-    cats = [["Original"], ["Repriced", "(same work)"], ["Expanded", "(with new work)"]]
-    body += stacked_bars(ax, cats, [("Nonpartner professional cost", SLATE, prof),
-                                    ("Operations and other overhead", MID, ops),
-                                    ("Available for partners and reinvestment", BLUE, part)],
+    cats = [["Traditional", "(billed by the hour)"], ["AI adopted,", "still billed by the hour"],
+            ["AI adopted,", "value-based fees"]]
+    body += stacked_bars(ax, cats, [("p", SLATE, prof), ("o", MID, ops), ("x", BLUE, part)],
                          170, lambda v, i: f"${v / 1000:.1f}M", 17)
     step = (ax.x1 - ax.x0) / 3
     for i, n in enumerate(names):
@@ -1111,44 +1094,76 @@ def _():
         body += text(cx, (ax.Y(base) + ax.Y(prof[i])) / 2 + 6, f"${ops[i] / 1000:.1f}M", 16, NAVY, "middle", 600)
     body += legend(150, 70, [("Nonpartner professional cost", SLATE, "box"), ("Operations and overhead", MID, "box"),
                              ("Partners and reinvestment", BLUE, "box")], 16)
-    body += note("Illustrative steady states, before transition costs, financing and taxes. Repriced: 15% average "
-                 "reduction on comparable work. Expanded: adds the new work in Exhibit 6.", h=H)
-    return ("Repricing alone leaves the partners slightly behind; the expanded practice leaves them $1.8 million ahead",
-            "Three stacked bars of annual practice economics. Original: $10.0 million of collections, $4.0 million "
-            "nonpartner professional cost, $2.7 million operations, $3.3 million (33.0%) for partners and reinvestment. "
-            "Repriced: $8.5 million, $2.8 million, $2.5 million, $3.2 million (37.6%). Expanded: $11.5 million, $3.4 "
-            "million, $3.0 million, $5.1 million (44.3%).",
+    body += note(f"Illustrative, same work, before transition costs. AI cuts effort {EFFORT_CUT:.0%}; value-based fees "
+                 f"{VALUE_DISC:.0%} below prior fees; platform and engineering +${TECH}K a year.", h=H)
+    t, hr, v = (_S7[k] for k in names)
+    return ("On the same work, hourly billing passes the gain to the client; value-based fees let the firm keep a share",
+            f"Three stacked bars of annual practice economics for the same work. Traditional, billed by the hour: "
+            f"${t[0] / 1000:.1f} million of collections, ${t[1] / 1000:.1f} million nonpartner professional cost, "
+            f"${t[2] / 1000:.1f} million operations, ${_part[names[0]] / 1000:.1f} million for partners and reinvestment. "
+            f"AI adopted, still billed by the hour: ${hr[0] / 1000:.1f} million, ${hr[1] / 1000:.1f} million, "
+            f"${hr[2] / 1000:.1f} million, ${_part[names[1]] / 1000:.1f} million. AI adopted with value-based fees: "
+            f"${v[0] / 1000:.1f} million, ${v[1] / 1000:.1f} million, ${v[2] / 1000:.1f} million, "
+            f"${_part[names[2]] / 1000:.1f} million.",
             body, W, H)
 
 
-@exhibit(S7, 8)
+@exhibit(S7, 6)
 def _():
     W, H = 1200, 640
-    target = 3300
-    base = _S7["Repriced"][0] - _S7["Repriced"][1] - _S7["Repriced"][2]  # 3,200 before new costs
-    added_cost, new_work, one_time = 1100, 3000, 600
-    annual = lambda s: base - added_cost + s * new_work - target
-    first = lambda s: annual(s) - one_time
-    ax = Axes(220, 100, 1080, 480, 0, 100, -1800, 1800)
-    body = ax.ygrid(range(-1800, 1801, 600), lambda t: ("+" if t > 0 else "") + (f"${t / 1000:.1f}M" if t else "$0").replace("$-", "-$"),
-                    "Against prior partner income")
-    body += line(ax.x0, ax.Y(0), ax.x1, ax.Y(0), NAVY, 2)
-    body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of the planned $3 million of new work collected")
-    for fn, col, lab, ly in [(annual, BLUE, "Each year once running", 0), (first, NAVY, "First year, with $0.6M transition cost", 1)]:
-        body += poly([(ax.X(0), ax.Y(fn(0))), (ax.X(100), ax.Y(fn(1)))], col, 5)
-        be = -fn(0) / new_work
-        body += dot(ax.X(be * 100), ax.Y(0), col, 9)
-        body += text(ax.X(be * 100) + 12, ax.Y(0) + 30, f"{be:.0%}", 19, col, "start", 700)
-    body += legend(240, 70, [("Each year once running", BLUE, "line"), ("First year, with $0.6M transition cost", NAVY, "line")], 16)
-    body += note("Illustrative. Repriced existing work earns $3.2M before new costs; $1.1M of added cost is committed "
-                 "in full before new work arrives; target is $3.3M of prior partner income.", h=H)
-    return ("The firm breaks even once it collects 40% of the planned new work, or 60% in the first year",
-            "Two rising lines show the surplus or shortfall against prior partner income as the share of $3 million of "
-            "planned new work collected rises from 0% to 100%. Once running, the line starts at minus $1.2 million and "
-            "crosses zero at 40%. In the first year, with $0.6 million of transition cost, it starts at minus $1.8 "
-            "million and crosses zero at 60%.",
+    t, hr, v = _S7["Traditional"], _S7["Hourly"], _S7["Value"]
+    p0, p1, p2 = _part["Traditional"], _part["Hourly"], _part["Value"]
+    lost = t[0] - hr[0]
+    people = t[1] - hr[1]
+    a = p0 - lost
+    b = a + people
+    bars = [(["Traditional", "practice"], 0, p0, SLATE, f"${p0 / 1000:.1f}M"),
+            (["Fees lost as", "billed time falls"], a, p0, MID, f"-${lost / 1000:.1f}M"),
+            (["Lower", "people cost"], a, b, BLUE, f"+${people / 1000:.1f}M"),
+            (["Platform and", "legal engineering"], p1, b, MID, f"-${TECH / 1000:.1f}M"),
+            (["Still billed", "by the hour"], 0, p1, SLATE, f"${p1 / 1000:.1f}M"),
+            (["Fees set", "on value"], p1, p2, BLUE, f"+${(p2 - p1) / 1000:.1f}M"),
+            (["Value-based", "practice"], 0, p2, NAVY, f"${p2 / 1000:.1f}M")]
+    body = _waterfall(190, 1130, 90, 450, bars, 4000, 1000, "", lambda t: f"${t // 1000}M")
+    body += note("Illustrative annual amounts available for partners and reinvestment, for the same work. Assumptions "
+                 "as in Exhibit 5.", h=H)
+    return ("Value-based fees recover what hourly billing gives away and leave the partners ahead",
+            f"A waterfall of the annual amount available for partners and reinvestment. The traditional practice has "
+            f"${p0 / 1000:.1f} million. Fees lost as billed time falls remove ${lost / 1000:.1f} million. Lower people "
+            f"cost adds back ${people / 1000:.1f} million, and platform and legal engineering cost "
+            f"${TECH / 1000:.1f} million, leaving ${p1 / 1000:.1f} million if the firm still bills by the hour. Setting "
+            f"fees on value adds ${(p2 - p1) / 1000:.1f} million, for ${p2 / 1000:.1f} million.",
             body, W, H)
 
+
+@exhibit(S7, 7)
+def _():
+    W, H = 1200, 640
+    p0, p1, p2, one_time = _part["Traditional"], _part["Hourly"], _part["Value"], 600
+    run = lambda s: p1 + s * (p2 - p1)
+    first = lambda s: run(s) - one_time
+    ax = Axes(220, 100, 1080, 480, 0, 100, 0, 4000)
+    body = ax.ygrid(range(0, 4001, 1000), lambda t: f"${t / 1000:.0f}M", "Partners and reinvestment")
+    body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of the practice's work priced on value")
+    body += line(ax.x0, ax.Y(p0), ax.x1, ax.Y(p0), NAVY, 2)
+    body += text(ax.x0 + 8, ax.Y(p0) - 10, f"Traditional practice ${p0 / 1000:.1f}M", 16, NAVY, "start", 600)
+    for fn, col in [(run, BLUE), (first, SLATE)]:
+        body += poly([(ax.X(0), ax.Y(fn(0))), (ax.X(100), ax.Y(fn(1)))], col, 5)
+    be = (p0 - p1) / (p2 - p1)
+    body += dot(ax.X(be * 100), ax.Y(p0), BLUE, 9)
+    body += text(ax.X(be * 100), ax.Y(p0) + 34, f"{be:.0%}", 19, BLUE, "middle", 700)
+    body += legend(240, 70, [("Once the change is in place", BLUE, "line"),
+                             (f"First year, with ${one_time / 1000:.1f}M transition cost", SLATE, "line")], 16)
+    body += note("Illustrative, for the same work after AI cuts effort by 25%. Work not priced on value is billed by "
+                 "the hour. Assumptions as in Exhibit 5.", h=H)
+    return (f"Once AI cuts the effort, the firm needs about {be:.0%} of its work priced on value to match its "
+            "traditional results",
+            f"Two rising lines show the annual amount available for partners and reinvestment as the share of work "
+            f"priced on value rises from 0% to 100%. Once the change is in place, it rises from ${p1 / 1000:.1f} "
+            f"million to ${p2 / 1000:.1f} million and crosses the traditional practice's ${p0 / 1000:.1f} million at "
+            f"about {be:.0%}. In the first year, with ${one_time / 1000:.1f} million of transition cost, it runs from "
+            f"${(p1 - one_time) / 1000:.1f} million to ${(p2 - one_time) / 1000:.1f} million and stays below it.",
+            body, W, H)
 
 
 def main():
