@@ -6,7 +6,7 @@ import { siteUrl } from "@/lib/ask-ai";
 
 const TITLE = "Learn more about Spaarke";
 const DESCRIPTION =
-  "One click briefs Claude, ChatGPT or Gemini on Spaarke from our own material. Learn how Spaarke is transforming the legal AI market.";
+  "Ask Spaarke, our own assistant, or brief Claude, ChatGPT or Gemini on Spaarke in one click. Learn how Spaarke is transforming the legal AI market.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -22,7 +22,7 @@ export default function AskPage() {
         <PageHeader
           eyebrow="Explore Spaarke"
           title={"Learn how Spaarke is transforming the legal AI market."}
-          lede="One click briefs Claude, ChatGPT or Gemini on Spaarke from our own material. Ask how it works, who it is for, and what sets it apart."
+          lede="Ask Spaarke, our own assistant, how it works, who it is for, and what sets it apart. Or brief Claude, ChatGPT or Gemini on Spaarke in one click."
         />
         <div className="border-line bg-surface mt-12 max-w-2xl rounded-lg border p-6 shadow-sm md:p-8">
           <AskAiCard src="ask-page" variant="page" />

@@ -165,6 +165,9 @@ async function main() {
   // article produces a one-entry diff instead of reordering the file.
   const ordered: QuestionFile = {};
   for (const a of articles) if (existing[a.slug]) ordered[a.slug] = existing[a.slug];
+  // Keep entries for articles outside this manifest (drafts generated ahead of
+  // release with --include-drafts), so a later run does not drop them.
+  for (const [slug, v] of Object.entries(existing)) if (!(slug in ordered)) ordered[slug] = v;
 
   if (!existsSync(dirname(QUESTIONS_FILE))) mkdirSync(dirname(QUESTIONS_FILE), { recursive: true });
   writeFileSync(QUESTIONS_FILE, `${JSON.stringify(ordered, null, 2)}\n`);

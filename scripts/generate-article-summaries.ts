@@ -162,6 +162,9 @@ async function main() {
   // Manifest order, so regenerating one article is a one-line diff.
   const ordered: SummaryFile = {};
   for (const a of articles) if (existing[a.slug]) ordered[a.slug] = existing[a.slug];
+  // Keep entries for articles outside this manifest (drafts generated ahead of
+  // release with --include-drafts), so a later run does not drop them.
+  for (const [slug, v] of Object.entries(existing)) if (!(slug in ordered)) ordered[slug] = v;
   writeFileSync(SUMMARIES_FILE, `${JSON.stringify(ordered, null, 2)}\n`);
 
   console.log(`-> ${SUMMARIES_FILE}, ${Object.keys(ordered).length} article(s) with summaries`);
