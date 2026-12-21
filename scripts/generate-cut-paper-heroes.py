@@ -718,6 +718,23 @@ def _():
     return "".join(out)
 
 
+@hero("redefining-the-legal-business-model",
+      "Two stacks of cut paper blocks stand on a navy base. The left stack, in white, light cyan and pale violet, is "
+      "made of tall even layers; the right stack rises higher, with a slimmer white and cyan base and a large top "
+      "block in a cyan to violet to magenta to orange gradient.")
+def _():
+    out = [glow(1010, 330, 260)]
+    out.append(rr(360, 740, 880, 56, 20, NV, "l"))
+    x, w = 470, 220
+    for y0, h, fl in [(500, 240, W), (340, 160, CYL), (240, 100, VIP)]:
+        out.append(rr(x, y0, w, h - 12, 14, fl))
+    x = 900
+    for y0, h, fl in [(580, 160, W), (470, 110, CYL), (170, 300, AI)]:
+        out.append(rr(x, y0, w, h - 12, 14, fl, "s" if fl == AI else "p"))
+    out.append(fine("M 700 300 C 780 250 830 230 880 240", 0.45, 2.5))
+    return "".join(out)
+
+
 # ------------------------------------------------------------------ output
 def titles():
     t = {}
