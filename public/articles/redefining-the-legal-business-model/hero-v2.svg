@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-labelledby="hero-title hero-desc"><title id="hero-title">Redefining the Legal Business Model</title><desc id="hero-desc">Two stacks of cut paper blocks stand on a navy base. The left stack, in white, light cyan and pale violet, is made of tall even layers; the right stack rises higher, with a slimmer white and cyan base and a large top block in a cyan to violet to magenta to orange gradient.</desc><defs>
+<linearGradient id="canvas" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0%" stop-color="#FAFAF8"/><stop offset="100%" stop-color="#EEEEE9"/>
+</linearGradient>
+<linearGradient id="ai" x1="0" y1="0" x2="1" y2="1">
+  <stop offset="0%" stop-color="#36BDF7"/><stop offset="35%" stop-color="#7B5BFF"/>
+  <stop offset="70%" stop-color="#FF4DCB"/><stop offset="100%" stop-color="#FF8A1F"/>
+</linearGradient>
+<radialGradient id="glow"><stop offset="0%" stop-color="#FF4DCB" stop-opacity="0.30"/><stop offset="55%" stop-color="#7B5BFF" stop-opacity="0.10"/><stop offset="100%" stop-color="#7B5BFF" stop-opacity="0"/></radialGradient>
+<filter id="p" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#1A1E2A" flood-opacity="0.16"/>
+</filter>
+<filter id="s" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#1A1E2A" flood-opacity="0.18"/>
+</filter>
+<filter id="l" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feDropShadow dx="0" dy="18" stdDeviation="24" flood-color="#1A1E2A" flood-opacity="0.20"/>
+</filter>
+<filter id="grain" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="900">
+  <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+  <feColorMatrix in="n" type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.12  0 0 0 0 0.16  0 0 0 0.09 0"/>
+</filter>
+</defs><rect width="1600" height="900" fill="url(#canvas)"/><circle cx="1010.0" cy="330.0" r="260.0" fill="url(#glow)"/><rect x="360.0" y="740.0" width="880.0" height="56.0" rx="20" fill="#1A1E2A" filter="url(#l)"/><rect x="470.0" y="500.0" width="220.0" height="228.0" rx="14" fill="#FFFFFF" filter="url(#p)"/><rect x="470.0" y="340.0" width="220.0" height="148.0" rx="14" fill="#BFE8FD" filter="url(#p)"/><rect x="470.0" y="240.0" width="220.0" height="88.0" rx="14" fill="#EEEAFF" filter="url(#p)"/><rect x="900.0" y="580.0" width="220.0" height="148.0" rx="14" fill="#FFFFFF" filter="url(#p)"/><rect x="900.0" y="470.0" width="220.0" height="98.0" rx="14" fill="#BFE8FD" filter="url(#p)"/><rect x="900.0" y="170.0" width="220.0" height="288.0" rx="14" fill="url(#ai)" filter="url(#s)"/><path d="M 700 300 C 780 250 830 230 880 240" fill="none" stroke="#7B5BFF" stroke-width="2.5" stroke-opacity="0.45" stroke-linecap="round"/><rect width="1600" height="900" filter="url(#grain)"/></svg>

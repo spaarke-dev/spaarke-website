@@ -1026,6 +1026,131 @@ def _():
 
 
 # ------------------------------------------------------------------ main
+# ================================================================== Redefining the Legal Business Model
+S7 = "redefining-the-legal-business-model"
+
+# One $10M practice, in $K: original, repriced, expanded (Exhibits 1, 6, 7, 8).
+_S7 = {
+    "Original": (10000, 4000, 2700),
+    "Repriced": (8500, 2800, 2500),
+    "Expanded": (11500, 3400, 3000),
+}
+
+
+@exhibit(S7, 1)
+def _():
+    W, H = 1200, 440
+    coll, prof, ops = _S7["Original"]
+    part = coll - prof - ops
+    x0, x1, y, h = 80, 1120, 150, 110
+    k = (x1 - x0) / coll
+    segs = [("Nonpartner professional cost", prof, SLATE, "#FFFFFF"),
+            ("Operations and other overhead", ops, MID, NAVY),
+            ("Available for partners and reinvestment", part, BLUE, "#FFFFFF")]
+    body, x = "", x0
+    for lab, v, col, fg in segs:
+        w = v * k
+        body += rect(x, y, w, h, col)
+        body += text(x + w / 2, y + h / 2 + 4, f"${v / 1000:.1f}M", 26, fg, "middle", 700)
+        body += text(x + w / 2, y + h / 2 + 30, f"{v / coll:.0%}", 17, fg, "middle", 600)
+        body += lines(x + w / 2, y + h + 40, [lab] if len(lab) < 30 else [lab[:lab.rfind(' ', 0, 28)], lab[lab.rfind(' ', 0, 28) + 1:]],
+                      17, NAVY, "middle", 600, 22)
+        x += w
+    body += text(x0, y - 30, f"Annual collections ${coll / 1000:.0f}M", 20, NAVY, "start", 700)
+    body += note("Illustrative practice. Nonpartner professional cost covers associates and other fee earners; operations "
+                 "covers support staff, technology, occupancy and administration.", h=H)
+    return ("In a traditional practice, two-thirds of each fee dollar pays for people and operations before partners are paid",
+            "A single bar showing how $10 million of annual collections divides: $4.0 million (40%) nonpartner "
+            "professional cost, $2.7 million (27%) operations and other overhead, and $3.3 million (33%) available "
+            "for partners and reinvestment.",
+            body, W, H)
+
+
+@exhibit(S7, 6)
+def _():
+    W, H = 1200, 620
+    bars = [(["Existing work", "at prior prices"], 0, 10000, SLATE, "$10.0M"),
+            (["Repricing of", "comparable work"], 8500, 10000, MID, "-$1.5M"),
+            (["Added coverage,", "existing clients"], 8500, 9700, BLUE, "+$1.2M"),
+            (["Work previously", "done in-house"], 9700, 10500, BLUE, "+$0.8M"),
+            (["New clients"], 10500, 11500, BLUE, "+$1.0M"),
+            (["Ending", "collections"], 0, 11500, NAVY, "$11.5M")]
+    body = _waterfall(190, 1130, 80, 450, bars, 12000, 2000, "", lambda t: f"${t // 1000}M")
+    body += note("Illustrative annual collections. Assumes no lost clients and categories that do not overlap. "
+                 "Work brought by lateral hires is tracked separately.", h=H)
+    return ("The firm wins $3 million of new work, and its collections grow by $1.5 million",
+            "A waterfall of annual collections. Existing work at prior prices is $10.0 million. Repricing of comparable "
+            "work removes $1.5 million, to $8.5 million. Added coverage for existing clients adds $1.2 million, work "
+            "the client previously did in-house adds $0.8 million, and new clients add $1.0 million, for ending "
+            "collections of $11.5 million.",
+            body, W, H)
+
+
+@exhibit(S7, 7)
+def _():
+    W, H = 1200, 680
+    names = list(_S7)
+    prof = [_S7[n][1] for n in names]
+    ops = [_S7[n][2] for n in names]
+    part = [_S7[n][0] - _S7[n][1] - _S7[n][2] for n in names]
+    ax = Axes(200, 120, 1000, 500, 0, 12000, 0, 12000)
+    body = ax.ygrid(range(0, 12001, 2000), lambda t: f"${t // 1000}M", "Annual collections")
+    body += line(ax.x0, ax.y1, ax.x1, ax.y1, SLATE, 1.5)
+    cats = [["Original"], ["Repriced", "(same work)"], ["Expanded", "(with new work)"]]
+    body += stacked_bars(ax, cats, [("Nonpartner professional cost", SLATE, prof),
+                                    ("Operations and other overhead", MID, ops),
+                                    ("Available for partners and reinvestment", BLUE, part)],
+                         170, lambda v, i: f"${v / 1000:.1f}M", 17)
+    step = (ax.x1 - ax.x0) / 3
+    for i, n in enumerate(names):
+        cx = ax.x0 + step * (i + 0.5)
+        top, base = _S7[n][0], prof[i] + ops[i]
+        body += text(cx, (ax.Y(top) + ax.Y(base)) / 2 + 2, f"${part[i] / 1000:.1f}M", 19, "#FFFFFF", "middle", 700)
+        body += text(cx, (ax.Y(top) + ax.Y(base)) / 2 + 24, f"{part[i] / top:.1%}", 15, "#FFFFFF", "middle", 600)
+        body += text(cx, (ax.Y(prof[i]) + ax.Y(0)) / 2 + 6, f"${prof[i] / 1000:.1f}M", 16, "#FFFFFF", "middle", 600)
+        body += text(cx, (ax.Y(base) + ax.Y(prof[i])) / 2 + 6, f"${ops[i] / 1000:.1f}M", 16, NAVY, "middle", 600)
+    body += legend(150, 70, [("Nonpartner professional cost", SLATE, "box"), ("Operations and overhead", MID, "box"),
+                             ("Partners and reinvestment", BLUE, "box")], 16)
+    body += note("Illustrative steady states, before transition costs, financing and taxes. Repriced: 15% average "
+                 "reduction on comparable work. Expanded: adds the new work in Exhibit 6.", h=H)
+    return ("Repricing alone leaves the partners slightly behind; the expanded practice leaves them $1.8 million ahead",
+            "Three stacked bars of annual practice economics. Original: $10.0 million of collections, $4.0 million "
+            "nonpartner professional cost, $2.7 million operations, $3.3 million (33.0%) for partners and reinvestment. "
+            "Repriced: $8.5 million, $2.8 million, $2.5 million, $3.2 million (37.6%). Expanded: $11.5 million, $3.4 "
+            "million, $3.0 million, $5.1 million (44.3%).",
+            body, W, H)
+
+
+@exhibit(S7, 8)
+def _():
+    W, H = 1200, 640
+    target = 3300
+    base = _S7["Repriced"][0] - _S7["Repriced"][1] - _S7["Repriced"][2]  # 3,200 before new costs
+    added_cost, new_work, one_time = 1100, 3000, 600
+    annual = lambda s: base - added_cost + s * new_work - target
+    first = lambda s: annual(s) - one_time
+    ax = Axes(220, 100, 1080, 480, 0, 100, -1800, 1800)
+    body = ax.ygrid(range(-1800, 1801, 600), lambda t: ("+" if t > 0 else "") + (f"${t / 1000:.1f}M" if t else "$0").replace("$-", "-$"),
+                    "Against prior partner income")
+    body += line(ax.x0, ax.Y(0), ax.x1, ax.Y(0), NAVY, 2)
+    body += ax.xticks(range(0, 101, 20), lambda t: f"{t}%", "Share of the planned $3 million of new work collected")
+    for fn, col, lab, ly in [(annual, BLUE, "Each year once running", 0), (first, NAVY, "First year, with $0.6M transition cost", 1)]:
+        body += poly([(ax.X(0), ax.Y(fn(0))), (ax.X(100), ax.Y(fn(1)))], col, 5)
+        be = -fn(0) / new_work
+        body += dot(ax.X(be * 100), ax.Y(0), col, 9)
+        body += text(ax.X(be * 100) + 12, ax.Y(0) + 30, f"{be:.0%}", 19, col, "start", 700)
+    body += legend(240, 70, [("Each year once running", BLUE, "line"), ("First year, with $0.6M transition cost", NAVY, "line")], 16)
+    body += note("Illustrative. Repriced existing work earns $3.2M before new costs; $1.1M of added cost is committed "
+                 "in full before new work arrives; target is $3.3M of prior partner income.", h=H)
+    return ("The firm breaks even once it collects 40% of the planned new work, or 60% in the first year",
+            "Two rising lines show the surplus or shortfall against prior partner income as the share of $3 million of "
+            "planned new work collected rises from 0% to 100%. Once running, the line starts at minus $1.2 million and "
+            "crosses zero at 40%. In the first year, with $0.6 million of transition cost, it starts at minus $1.8 "
+            "million and crosses zero at 60%.",
+            body, W, H)
+
+
+
 def main():
     filt = sys.argv[1] if len(sys.argv) > 1 else ""
     n = 0
