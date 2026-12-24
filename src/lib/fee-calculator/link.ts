@@ -50,6 +50,18 @@ const HELD = "__feeCalculatorLink";
 /** Runs while the page is parsed, before the analytics scripts. */
 export const LINK_CAPTURE_SCRIPT = `(function(){var h=location.hash;if(h.indexOf(${JSON.stringify(PREFIX)})===0){window.${HELD}=h;history.replaceState(history.state,"",location.pathname+location.search)}})()`;
 
+/**
+ * The same, for a link opened while the page is already open: only the fragment
+ * changes then, so the page is not parsed again. False when there is none.
+ */
+export function captureLink(): boolean {
+  const { hash, pathname, search } = window.location;
+  if (!hash.startsWith(PREFIX)) return false;
+  (window as unknown as Record<string, string | undefined>)[HELD] = hash;
+  window.history.replaceState(window.history.state, "", pathname + search);
+  return true;
+}
+
 /** The captured link. It stays available, because React may run the reading effect twice in development. */
 export function heldLink(): string {
   return (window as unknown as Record<string, string | undefined>)[HELD] ?? "";

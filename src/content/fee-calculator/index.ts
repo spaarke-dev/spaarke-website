@@ -116,7 +116,7 @@ export const labels = {
   copied: "Link copied. It holds the numbers you entered.",
   copyFailed: "The link could not be copied. Select it here:",
   linkField: "Link to this matter",
-  linkInvalid: "That link does not match the current matter types, so the saved example is shown.",
+  linkInvalid: "That link does not match the current matter types, so it was not opened.",
   reset: "Reset",
   resetDone: "Reset to the saved example.",
   updated: "Results updated.",

@@ -6,7 +6,7 @@ import { labels, notes } from "@/content/fee-calculator";
 import { calculateMatter, exampleInput, type FeeConfig, type MatterInput } from "@/lib/fee-calculator/engine";
 import { estimates, firstExample } from "@/lib/fee-calculator/explain";
 import { money, moneyShort } from "@/lib/fee-calculator/format";
-import { decodeMatter, dropHeldLink, encodeMatter, heldLink } from "@/lib/fee-calculator/link";
+import { captureLink, decodeMatter, dropHeldLink, encodeMatter, heldLink } from "@/lib/fee-calculator/link";
 import { track } from "@/lib/analytics";
 import { MatterForm } from "./MatterForm";
 import { FIELD } from "./NumberField";
@@ -49,14 +49,27 @@ export function Calculator({ config }: { config: FeeConfig }) {
 
   useEffect(() => {
     track("Fee Calculator View Opened", { view: "calculator" });
-    const link = heldLink();
-    if (!link) return;
-    const matter = decodeMatter(link, config);
-    // The link can only be read in the browser, after the page has hydrated.
-    /* eslint-disable react-hooks/set-state-in-effect */
-    if (matter) load(matter);
-    else setMessage(labels.linkInvalid);
-    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+
+  // The link can only be read in the browser, after the page has hydrated. A
+  // link opened later changes the fragment alone, so listen for that too.
+  useEffect(() => {
+    const open = () => {
+      const link = heldLink();
+      if (!link) return;
+      const matter = decodeMatter(link, config);
+      if (matter) load(matter);
+      setMessage(matter ? "" : labels.linkInvalid);
+    };
+    const onHash = () => {
+      if (!captureLink()) return;
+      edited.current = true;
+      open();
+    };
+    captureLink();
+    open();
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
   }, [config]);
 
   useEffect(() => {
