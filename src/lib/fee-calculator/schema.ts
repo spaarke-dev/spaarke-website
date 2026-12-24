@@ -72,7 +72,7 @@ const matterType = z.object({
   byProvider: z.record(z.string(), assumptions),
 });
 
-const feeConfig = z.object({
+export const feeConfig = z.object({
   schemaVersion: z.literal(1),
   version: id,
   currency: z.literal("USD"),

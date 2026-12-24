@@ -36,6 +36,9 @@ export const TABLES = {
   scenarios: "MaScenarios",
   // Business Planning Lab (projects/business-planning-lab).
   plans: "MaPlans",
+  // Legal fee calculator (src/lib/fee-calculator/store.ts). Previews never open the first.
+  feeConfig: "MaFeeConfig",
+  feeConfigPreview: "MaFeeConfigPreview",
 } as const;
 
 export type TableKey = keyof typeof TABLES;

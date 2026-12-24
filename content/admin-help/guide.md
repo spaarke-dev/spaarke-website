@@ -310,3 +310,34 @@ To stage a new deck from a scenario:
 **Report renderer preview** shows one sample report in every layout (card, exhibit, interactive, detailed and performance), plus the staff-only valuation views. It uses synthetic test figures, not Spaarke's assumptions. Use it to check how a report looks, never to check figures.
 
 ![The report renderer preview, on synthetic figures.](shot:reports-preview.jpg)
+
+## 6. Fee calculator
+
+**Fee calculator** in the admin menu holds every figure behind the public legal fee calculator. Any admin can edit and publish. Visitors see the published figures only.
+
+### Edit the figures
+
+- **Matter types** holds the saved example, prices, value and pricing for each type, and each provider's hours, technology, risk and price list on that work. The box under the list shows the fees as you type.
+- **Providers** holds rates, costs and platform spend. A new provider starts as a copy of one you pick.
+- **In-house** holds the starting figures for the in-house option, with an outside counsel share for each matter type.
+- **Complexity** holds the levels and their factors.
+
+Each group of figures shows as **Unverified** until you enter a source and a date. Sources stay in the admin area.
+
+Select **Save draft** to keep your work. If someone else saved first, the page says so and keeps your changes on screen. Export them before you reload.
+
+### Publish
+
+1. Open **Review and publish**. It lists what changed and how each fee moves.
+2. Fix anything listed under **Fix before publishing**.
+3. Write a note and select **Publish**. Visitors see the new fees within about a minute.
+
+A provider or matter type that has been published cannot be deleted. Clear **Active** to take it off the calculator.
+
+### Go back to an earlier version
+
+Open **History** and select **Restore** beside a version. It goes into the draft and nothing changes for visitors until you publish it.
+
+### Test sites
+
+A pull request's test site keeps its own drafts and versions. To carry fees to the live site, select **Export** on the test site and **Import** on the live one.

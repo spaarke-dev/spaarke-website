@@ -7,7 +7,7 @@ import { calculateMatter, exampleInput, type FeeConfig, type MatterInput } from 
 import { estimates, firstExample } from "@/lib/fee-calculator/explain";
 import { money, moneyShort } from "@/lib/fee-calculator/format";
 import { captureLink, decodeInHouse, decodeMargins, decodeMatter, dropHeldLink, encodeMatter, heldLink } from "@/lib/fee-calculator/link";
-import { calculateInHouse, type InHouseChanges } from "@/lib/fee-calculator/inhouse";
+import { BUNDLED_IN_HOUSE, calculateInHouse, type InHouseChanges, type InHouseStart } from "@/lib/fee-calculator/inhouse";
 import { applyMargins, type Margins } from "@/lib/fee-calculator/margin";
 import { track } from "@/lib/analytics";
 import { MatterForm } from "./MatterForm";
@@ -24,7 +24,7 @@ const ANNOUNCE_MS = 900;
  * from the engine (src/lib/fee-calculator/engine.ts); none is worked out here.
  * What a visitor enters stays in this component and in links they copy.
  */
-export function Calculator({ config }: { config: FeeConfig }) {
+export function Calculator({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config: FeeConfig; inHouseStart?: InHouseStart }) {
   const { audience } = useAudience();
   const [input, setInput] = useState<MatterInput>(() => firstExample(config));
   /** Margins the visitor lowered, by provider id. Empty means every fee is the engine's own. */
@@ -39,7 +39,7 @@ export function Calculator({ config }: { config: FeeConfig }) {
   const subject = config.providers.find((p) => p.active && p.role === "subject")!;
   const start = useMemo(() => calculateMatter(config, input), [config, input]);
   const result = useMemo(() => applyMargins(start, margins, subject.id), [start, margins, subject.id]);
-  const inHouse = useMemo(() => calculateInHouse(config, input, result, inHouseChanges), [config, input, result, inHouseChanges]);
+  const inHouse = useMemo(() => calculateInHouse(config, input, result, inHouseChanges, inHouseStart), [config, input, result, inHouseChanges, inHouseStart]);
   const rows: Row[] = useMemo(
     () => result.providers.map((r, i) => ({ start: start.providers[i], result: r, provider: config.providers.find((p) => p.id === r.providerId)! })),
     [config, start, result],

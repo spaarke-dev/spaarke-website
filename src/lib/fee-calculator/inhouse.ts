@@ -1,5 +1,5 @@
 import defaults from "./inhouse.default.json";
-import { calculateMatter, type FeeConfig, type Linear, type MatterInput, type MatterResult, type Provider, type ProviderResult } from "./engine";
+import { calculateMatter, type FeeConfig, type Level, type Linear, type MatterInput, type MatterResult, type Provider, type ProviderResult } from "./engine";
 
 /**
  * A technology-enabled legal department doing the work itself. It charges no
@@ -9,7 +9,7 @@ import { calculateMatter, type FeeConfig, type Linear, type MatterInput, type Ma
  * the department still sends out is then priced at the traditional firm's fee.
  *
  * The defaults are placeholders approved by the owner on 2026-12-24, not
- * market data. The visitor can change every one.
+ * market data. An admin can publish others, and the visitor can change every one.
  */
 export interface InHouseAssumptions {
   senior: number;
@@ -40,10 +40,21 @@ export const IN_HOUSE_MAX: Record<InHouseKey, number> = {
 };
 export const IN_HOUSE_KEYS = Object.keys(IN_HOUSE_MAX) as InHouseKey[];
 
-/** A matter type added later keeps everything in-house until a visitor changes it. */
-export function inHouseDefaults(matterTypeId: string): InHouseAssumptions {
-  const { costRates, outsideCounselPct, ...rest } = defaults;
-  return { ...costRates, ...rest, outsideCounselPct: (outsideCounselPct as Record<string, number>)[matterTypeId] ?? 0 };
+/** The starting figures, as the admin area stores them: one outside counsel share per matter type id. */
+export interface InHouseStart {
+  costRates: Record<Level, number>;
+  assistiveAiPerHour: number;
+  hoursPct: number;
+  technologyPct: number;
+  riskPct: number;
+  outsideCounselPct: Record<string, number>;
+}
+export const BUNDLED_IN_HOUSE: InHouseStart = defaults;
+
+/** A matter type added later keeps everything in-house until an admin or a visitor changes it. */
+export function inHouseDefaults(matterTypeId: string, start: InHouseStart = BUNDLED_IN_HOUSE): InHouseAssumptions {
+  const { costRates, outsideCounselPct, ...rest } = start;
+  return { ...costRates, ...rest, outsideCounselPct: outsideCounselPct[matterTypeId] ?? 0 };
 }
 
 export interface InHouseResult {
@@ -73,8 +84,8 @@ const scale = (l: Linear, pct: number): Linear => ({
 });
 
 /** `fees` is the result shown on the page, so a known fee or a lowered margin counts for the outside part too. */
-export function calculateInHouse(config: FeeConfig, input: MatterInput, fees: MatterResult, changes: InHouseChanges = {}): InHouseResult {
-  const a = { ...inHouseDefaults(input.matterTypeId), ...changes };
+export function calculateInHouse(config: FeeConfig, input: MatterInput, fees: MatterResult, changes: InHouseChanges = {}, start: InHouseStart = BUNDLED_IN_HOUSE): InHouseResult {
+  const a = { ...inHouseDefaults(input.matterTypeId, start), ...changes };
   const active = config.providers.filter((p) => p.active);
   const subject = active.find((p) => p.role === "subject")!;
   const baseline = active.find((p) => p.role === "baseline");

@@ -6,6 +6,10 @@ import { parseAmount, plain } from "@/lib/fee-calculator/format";
 export const FIELD =
   "border-line-strong bg-surface text-fg mt-1.5 block min-h-11 w-full scroll-mb-28 scroll-mt-28 rounded-lg border px-3 text-[16px] tabular-nums placeholder:text-fg-low focus-visible:border-cta-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cta-blue";
 
+/** For the admin tables, where the row and column headings are the visible label. */
+const COMPACT =
+  "border-line-strong bg-surface text-fg block h-9 w-full min-w-[5.5rem] rounded-md border px-2 text-sm tabular-nums focus-visible:border-cta-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cta-blue";
+
 /** Two decimals are enough to read back; the value kept is what was typed. */
 const grouped = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
 
@@ -21,6 +25,7 @@ export function NumberField({
   optional = false,
   zeroAllowed = !optional,
   max = Infinity,
+  compact = false,
   invalid,
   onChange,
 }: {
@@ -31,6 +36,8 @@ export function NumberField({
   optional?: boolean;
   zeroAllowed?: boolean;
   max?: number;
+  /** A small field whose label is for assistive technology only. */
+  compact?: boolean;
   invalid: string;
   onChange: (v: number | undefined) => void;
 }) {
@@ -61,7 +68,7 @@ export function NumberField({
 
   return (
     <div>
-      <label htmlFor={id} className="text-fg text-[14px] font-medium">
+      <label htmlFor={id} className={compact ? "sr-only" : "text-fg text-[14px] font-medium"}>
         {label}
       </label>
       <input
@@ -83,7 +90,7 @@ export function NumberField({
         onBlur={() => {
           if (!error) setText(null);
         }}
-        className={`${FIELD} ${error ? "border-fee-alert" : ""}`}
+        className={`${compact ? COMPACT : FIELD} ${error ? "border-fee-alert" : ""}`}
       />
       {error ? (
         <p id={`${id}-error`} className="text-fee-alert mt-1 text-[13px]">
