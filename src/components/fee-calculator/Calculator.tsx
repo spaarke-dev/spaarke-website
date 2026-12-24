@@ -6,11 +6,12 @@ import { labels, notes } from "@/content/fee-calculator";
 import { calculateMatter, exampleInput, type FeeConfig, type MatterInput } from "@/lib/fee-calculator/engine";
 import { estimates, firstExample } from "@/lib/fee-calculator/explain";
 import { money, moneyShort } from "@/lib/fee-calculator/format";
-import { captureLink, decodeMatter, dropHeldLink, encodeMatter, heldLink } from "@/lib/fee-calculator/link";
+import { captureLink, decodeMargins, decodeMatter, dropHeldLink, encodeMatter, heldLink } from "@/lib/fee-calculator/link";
+import { applyMargins, type Margins } from "@/lib/fee-calculator/margin";
 import { track } from "@/lib/analytics";
 import { MatterForm } from "./MatterForm";
 import { FIELD } from "./NumberField";
-import { CompareTable, FeeCards, Flags, RateCheck, Workings, midSentence, type Row } from "./results";
+import { CompareTable, FeeCards, Flags, RateCheck, Savings, Workings, midSentence, type Row } from "./results";
 
 const ACTION =
   "border-line-strong text-fg hover:border-cta-blue hover:text-cta-blue focus-visible:ring-cta-blue min-h-11 rounded-full border px-5 text-[14px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2";
@@ -25,24 +26,28 @@ const ANNOUNCE_MS = 900;
 export function Calculator({ config }: { config: FeeConfig }) {
   const { audience } = useAudience();
   const [input, setInput] = useState<MatterInput>(() => firstExample(config));
+  /** Margins the visitor lowered, by provider id. Empty means every fee is the engine's own. */
+  const [margins, setMargins] = useState<Margins>({});
   const [loaded, setLoaded] = useState(0);
   const [message, setMessage] = useState("");
   const [manualLink, setManualLink] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const edited = useRef(false);
 
-  const result = useMemo(() => calculateMatter(config, input), [config, input]);
-  const rows: Row[] = useMemo(
-    () => result.providers.map((r) => ({ result: r, provider: config.providers.find((p) => p.id === r.providerId)! })),
-    [config, result],
-  );
   const subject = config.providers.find((p) => p.active && p.role === "subject")!;
+  const start = useMemo(() => calculateMatter(config, input), [config, input]);
+  const result = useMemo(() => applyMargins(start, margins, subject.id), [start, margins, subject.id]);
+  const rows: Row[] = useMemo(
+    () => result.providers.map((r, i) => ({ start: start.providers[i], result: r, provider: config.providers.find((p) => p.id === r.providerId)! })),
+    [config, start, result],
+  );
   const baseline = config.providers.find((p) => p.active && p.role === "baseline");
   const guesses = useMemo(() => estimates((i) => calculateMatter(config, i), input, baseline?.id), [config, input, baseline?.id]);
 
   /** Replace the whole matter: a new type, a reset or a link. */
-  const load = (next: MatterInput) => {
+  const load = (next: MatterInput, nextMargins: Margins = {}) => {
     setInput(next);
+    setMargins(nextMargins);
     setLoaded((n) => n + 1);
     setManualLink("");
   };
@@ -58,7 +63,7 @@ export function Calculator({ config }: { config: FeeConfig }) {
       const link = heldLink();
       if (!link) return;
       const matter = decodeMatter(link, config);
-      if (matter) load(matter);
+      if (matter) load(matter, decodeMargins(link, config));
       setMessage(matter ? "" : labels.linkInvalid);
     };
     const onHash = () => {
@@ -90,7 +95,7 @@ export function Calculator({ config }: { config: FeeConfig }) {
   const typeOf = (id: string) => config.matterTypes.find((m) => m.id === id)!;
 
   const copyLink = async () => {
-    const link = `${window.location.origin}${window.location.pathname}?audience=${audience}${encodeMatter(input)}`;
+    const link = `${window.location.origin}${window.location.pathname}?audience=${audience}${encodeMatter(input, margins)}`;
     try {
       await navigator.clipboard.writeText(link);
       setManualLink("");
@@ -148,10 +153,24 @@ export function Calculator({ config }: { config: FeeConfig }) {
         <div className="min-w-0 space-y-6">
           <p className="text-fg text-[15px] font-medium">{notes.illustrative}</p>
           <Flags items={result.flags} />
-          <FeeCards rows={rows} input={input} />
+          <FeeCards
+            rows={rows}
+            input={input}
+            margins={margins}
+            onMargin={(id, pct) => {
+              touched();
+              setMargins((m) => {
+                const next = { ...m };
+                if (pct === undefined) delete next[id];
+                else next[id] = pct;
+                return next;
+              });
+            }}
+          />
+          <Savings rows={rows} result={result} />
           {/* The audience changes the emphasis, never the numbers: a client reads the rate check first. */}
           {audience === "corporate" ? [rateCheck, hoursTable] : [hoursTable, rateCheck]}
-          <Workings config={config} input={input} result={result} rows={rows} />
+          <Workings config={config} input={input} result={start} final={result} rows={rows} />
         </div>
       </div>
 

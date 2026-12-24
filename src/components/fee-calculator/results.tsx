@@ -1,13 +1,16 @@
+import { useId } from "react";
 import { InfoRegular } from "@fluentui/react-icons";
 import { flags as flagCopy, labels, providerDescriptions, sections } from "@/content/fee-calculator";
 import type { FeeConfig, Flag, MatterInput, MatterResult, Provider, ProviderResult } from "@/lib/fee-calculator/engine";
 import { modelSteps, providerSteps, rateStatus, usesModel, type Step } from "@/lib/fee-calculator/explain";
 import { hours, money, percent } from "@/lib/fee-calculator/format";
+import { shareSavings, startingMargin, type Margins } from "@/lib/fee-calculator/margin";
 
 const CARD = "border-line bg-surface rounded-3xl border p-5 sm:p-6";
 const H2 = "font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.015em]";
 
-export type Row = { provider: Provider; result: ProviderResult };
+/** `start` is the engine's result. `result` is the same object unless the visitor lowered the margin. */
+export type Row = { provider: Provider; start: ProviderResult; result: ProviderResult };
 
 const PARTS = [
   { key: "people", fill: "bg-fee-people" },
@@ -17,15 +20,26 @@ const PARTS = [
 ] as const;
 
 /** One card per provider: the fee, and a bar on a scale shared by every card, split into what the fee pays for. */
-export function FeeCards({ rows, input }: { rows: Row[]; input: MatterInput }) {
-  const scale = Math.max(1, ...rows.map(({ result: r }) => (r.fee === null ? 0 : Math.max(r.fee, r.cost))));
+export function FeeCards({
+  rows,
+  input,
+  margins,
+  onMargin,
+}: {
+  rows: Row[];
+  input: MatterInput;
+  margins: Margins;
+  onMargin: (providerId: string, pct: number | undefined) => void;
+}) {
+  // The scale stays on the starting fees, so lowering a margin visibly shortens the bar.
+  const scale = Math.max(1, ...rows.map(({ start: r }) => (r.fee === null ? 0 : Math.max(r.fee, r.cost))));
   return (
     <section aria-labelledby="fee-charge">
       <h2 id="fee-charge" className={H2}>
         {sections.charge}
       </h2>
       <div className="mt-4 space-y-4">
-        {rows.map(({ provider: p, result: r }) => {
+        {rows.map(({ provider: p, start, result: r }) => {
           const loss = r.margin !== null && r.margin < 0;
           const known = p.role === "baseline" && !!input.currentFee;
           return (
@@ -42,7 +56,7 @@ export function FeeCards({ rows, input }: { rows: Row[]; input: MatterInput }) {
               </div>
               <div className="text-fg-mid mt-1 flex flex-wrap justify-between gap-x-6 text-[14px] leading-snug">
                 {providerDescriptions[p.id] ? <p>{providerDescriptions[p.id]}</p> : null}
-                <p>{r.fee === null ? labels.notOffered : known ? labels.knownFee : labels.feeBasis[r.feeMethod]}</p>
+                <p>{r.fee === null ? labels.notOffered : r !== start ? labels.marginLowered(percent(start.marginPct!), percent(r.marginPct!)) : known ? labels.knownFee : labels.feeBasis[r.feeMethod]}</p>
               </div>
               {r.fee === null ? null : (
                 <>
@@ -70,12 +84,99 @@ export function FeeCards({ rows, input }: { rows: Row[]; input: MatterInput }) {
                       </div>
                     ))}
                   </dl>
+                  <MarginSlider name={p.name} start={start} result={r} value={margins[p.id]} onChange={(v) => onMargin(p.id, v)} />
                 </>
               )}
             </article>
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** From 0% up to the firm's starting margin. At the top the fee is the engine's own. */
+function MarginSlider({
+  name,
+  start,
+  result,
+  value,
+  onChange,
+}: {
+  name: string;
+  start: ProviderResult;
+  result: ProviderResult;
+  value: number | undefined;
+  onChange: (v: number | undefined) => void;
+}) {
+  const id = useId();
+  const from = startingMargin(start);
+  if (from === null) return null;
+  const max = Math.ceil(from);
+  return (
+    <div className="border-line mt-4 border-t pt-3">
+      <label htmlFor={id} className="text-fg flex items-baseline justify-between gap-3 text-[14px] font-medium">
+        <span>
+          <span className="sr-only">{labels.marginSliderFor(name)}. </span>
+          {labels.marginSlider}
+        </span>
+        <span aria-hidden="true" className="tabular-nums">
+          {percent(result.marginPct!)}
+        </span>
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={max}
+        step={1}
+        value={Math.min(value ?? max, max)}
+        aria-valuetext={percent(result.marginPct!)}
+        aria-describedby={`${id}-note`}
+        onChange={(e) => onChange(Number(e.target.value) >= max ? undefined : Number(e.target.value))}
+        className="accent-cta-blue focus-visible:ring-cta-blue mt-1 h-6 w-full scroll-mb-28 cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2"
+      />
+      <p id={`${id}-note`} className="text-fg-mid text-[13px] leading-snug">
+        {result === start ? labels.marginStart : labels.marginPassed(money(start.fee! - result.fee!), money(start.fee!))}
+      </p>
+    </div>
+  );
+}
+
+/** Says plainly who gains from the lower cost, which the bars alone leave the reader to work out. */
+export function Savings({ rows, result }: { rows: Row[]; result: MatterResult }) {
+  const base = rows.find((r) => r.provider.role === "baseline")?.result;
+  if (!base) return null;
+  const shared = rows
+    .filter((r) => r.provider.role !== "baseline")
+    .map((row) => ({ ...row, s: shareSavings(base, row.result) }))
+    .filter((r) => r.s !== null);
+  if (!shared.length) return null;
+  const say = (s: NonNullable<(typeof shared)[number]["s"]>) => {
+    const t = labels.sharing;
+    if (s.kind === "costsMore") return t.costsMore;
+    if (s.kind === "firmKeepsAll") return t.firmKeepsAll(money(s.saved));
+    if (s.kind === "shared") return t.shared(money(s.saved), money(s.client), money(s.firm));
+    return t.clientGetsAll(money(s.saved), money(s.client));
+  };
+  return (
+    <section aria-labelledby="fee-savings" className={CARD}>
+      <h2 id="fee-savings" className={H2}>
+        {sections.savings}
+      </h2>
+      <ul className="mt-3">
+        {shared.map(({ provider: p, start, s }) => (
+          <li key={p.id} className="border-line border-t py-3 text-[15px] leading-relaxed">
+            <h3 className="text-fg font-semibold">{p.name}</h3>
+            <p className="text-fg-mid">
+              {say(s!)}
+              {p.role === "subject" && start.feeMethod === "model" && result.flags.includes("cappedAtValue")
+                ? ` ${labels.capExplained(midSentence(p.shortName), money(result.alternativePrice), money(start.fee! - result.alternativePrice))}${result.extraValue ? "" : ` ${labels.capNoValue}`}`
+                : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -110,7 +211,7 @@ export function CompareTable({ rows }: { rows: Row[] }) {
       <h2 id="fee-hours" className={H2}>
         {sections.hours}
       </h2>
-      <div role="region" aria-labelledby="fee-hours" tabIndex={0} className="focus-visible:ring-cta-blue mt-4 overflow-x-auto focus-visible:outline-none focus-visible:ring-2">
+      <div role="region" aria-label={labels.comparison} tabIndex={0} className="focus-visible:ring-cta-blue mt-4 overflow-x-auto focus-visible:outline-none focus-visible:ring-2">
         <table className="w-full text-[13px] tabular-nums sm:text-[14px]">
           <thead>
             <tr className="text-fg align-bottom">
@@ -178,8 +279,22 @@ export function RateCheck({ rows, ratio, subject }: { rows: Row[]; ratio: number
   );
 }
 
-export function Workings({ config, input, result, rows }: { config: FeeConfig; input: MatterInput; result: MatterResult; rows: Row[] }) {
-  const modeled = rows.filter((r) => usesModel(input, r.provider, r.result));
+export function Workings({
+  config,
+  input,
+  result,
+  final,
+  rows,
+}: {
+  config: FeeConfig;
+  input: MatterInput;
+  /** The engine's result. */
+  result: MatterResult;
+  /** The result after any lowered margins. */
+  final: MatterResult;
+  rows: Row[];
+}) {
+  const modeled = rows.filter((r) => usesModel(input, r.provider, r.start));
   // The subject's fee is the one being designed, so its pricing comes first.
   modeled.sort((a, b) => Number(b.provider.role === "subject") - Number(a.provider.role === "subject"));
   return (
@@ -188,11 +303,11 @@ export function Workings({ config, input, result, rows }: { config: FeeConfig; i
         {sections.made}
       </h2>
       <div className="mt-3">
-        {rows.map(({ provider: p, result: r }) =>
-          r.offered ? <Working key={p.id} title={labels.providerMade(p.name)} steps={providerSteps(config, input, result, r)} /> : null,
+        {rows.map(({ provider: p, start, result: r }) =>
+          r.offered ? <Working key={p.id} title={labels.providerMade(p.name)} steps={providerSteps(config, input, result, start, r)} /> : null,
         )}
-        {modeled.map(({ provider: p, result: r }) => (
-          <Working key={p.id} title={labels.modelMade(midSentence(p.shortName))} steps={modelSteps(config, input, result, r)} />
+        {modeled.map(({ provider: p, start, result: r }) => (
+          <Working key={p.id} title={labels.modelMade(midSentence(p.shortName))} steps={modelSteps(config, input, result, start, r, final.subject)} />
         ))}
       </div>
     </section>

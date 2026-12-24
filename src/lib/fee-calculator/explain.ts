@@ -53,7 +53,8 @@ function terms(l: Linear, type: MatterType, input: MatterInput, opts: { money: b
 }
 const group = (s: string) => (s.includes(" + ") ? `(${s})` : s);
 
-export function providerSteps(config: FeeConfig, input: MatterInput, result: MatterResult, r: ProviderResult): Step[] {
+/** `r` is the engine's result. `final` differs from it only when the visitor lowered the margin. */
+export function providerSteps(config: FeeConfig, input: MatterInput, result: MatterResult, r: ProviderResult, final: ProviderResult = r): Step[] {
   const type = config.matterTypes.find((m) => m.id === input.matterTypeId)!;
   const p = config.providers.find((q) => q.id === r.providerId)!;
   const a = type.byProvider[p.id];
@@ -117,10 +118,17 @@ export function providerSteps(config: FeeConfig, input: MatterInput, result: Mat
     });
   }
   if (r.fee === null) return steps;
-  steps.push({ label: "Fee", working: feeWorking(type, input, result, p, r), result: money(r.fee) });
-  if (r.margin !== null) steps.push({ label: r.margin < 0 ? "Loss" : "Margin", working: `${money(r.fee)} fee − ${money(r.cost)} cost`, result: money(r.margin) });
+  steps.push({ label: final === r ? "Fee" : "Starting fee", working: feeWorking(type, input, result, p, r), result: money(r.fee) });
+  if (final !== r) steps.push(loweredStep(final));
+  if (final.margin !== null) steps.push({ label: final.margin < 0 ? "Loss" : "Margin", working: `${money(final.fee!)} fee − ${money(r.cost)} cost`, result: money(final.margin) });
   return steps;
 }
+
+const loweredStep = (final: ProviderResult): Step => ({
+  label: "Fee",
+  working: `${money(final.cost)} cost ÷ (100% − ${plain(Math.round(final.marginPct! * 100) / 100)}% margin you chose)`,
+  result: money(final.fee!),
+});
 
 function feeWorking(type: MatterType, input: MatterInput, result: MatterResult, p: Provider, r: ProviderResult): string {
   if (p.role === "baseline" && input.currentFee) return "The fee you entered";
@@ -134,10 +142,11 @@ function feeWorking(type: MatterType, input: MatterInput, result: MatterResult, 
 export const usesModel = (input: MatterInput, p: Provider, r: ProviderResult): boolean =>
   r.fee !== null && r.feeMethod === "model" && !(p.role === "baseline" && !!input.currentFee);
 
-export function modelSteps(config: FeeConfig, input: MatterInput, result: MatterResult, r: ProviderResult): Step[] {
+export function modelSteps(config: FeeConfig, input: MatterInput, result: MatterResult, r: ProviderResult, final: ProviderResult = r, split: MatterResult["subject"] = result.subject): Step[] {
   const type = config.matterTypes.find((m) => m.id === input.matterTypeId)!;
   const p = config.providers.find((q) => q.id === r.providerId)!;
   const a = type.byProvider[p.id];
+  const feeLabel = final === r ? "Fee" : "Starting fee";
   const fromCost = type.referenceSource === "cost";
   const subject = config.providers.find((q) => q.active && q.role === "subject")!;
   const subjectCost = result.providers.find((q) => q.providerId === subject.id)!.cost;
@@ -166,7 +175,8 @@ export function modelSteps(config: FeeConfig, input: MatterInput, result: Matter
     },
   ];
   if (r.valuePrice === null) {
-    steps.push({ label: "Fee", working: "This provider is the client's alternative, so it is priced on capability alone", result: money(r.modelFee) });
+    steps.push({ label: feeLabel, working: "This provider is the client's alternative, so it is priced on capability alone", result: money(r.modelFee) });
+    if (final !== r) steps.push(loweredStep(final));
     return steps;
   }
   if (method !== "capability") {
@@ -206,7 +216,7 @@ export function modelSteps(config: FeeConfig, input: MatterInput, result: Matter
   }
   const capped = method === "combined" && r.valuePrice < r.capabilityPrice;
   steps.push({
-    label: "Fee",
+    label: feeLabel,
     working:
       method === "capability"
         ? "The capability price"
@@ -217,12 +227,13 @@ export function modelSteps(config: FeeConfig, input: MatterInput, result: Matter
             : `${money(r.capabilityPrice)} + ${plain(Math.min(valueParticipationPct, 100))}% × (${money(r.valuePrice)} − ${money(r.capabilityPrice)})`,
     result: money(r.modelFee),
   });
-  if (p.role === "subject" && result.subject && result.subject.outcomeFeeAtTarget) {
-    const s = result.subject;
+  if (final !== r) steps.push(loweredStep(final));
+  if (p.role === "subject" && split && split.outcomeFeeAtTarget) {
+    const s = split;
     const atRisk = plain(Math.min(type.terms.atRiskPct, 100));
     steps.push(
-      { label: "Fixed part", working: `${money(r.modelFee)} less the ${atRisk}% that depends on the result`, result: money(s.fixedFee) },
-      { label: "Outcome part, at target", working: `${atRisk}% × ${money(r.modelFee)}`, result: money(s.outcomeFeeAtTarget) },
+      { label: "Fixed part", working: `${money(final.fee!)} less the ${atRisk}% that depends on the result`, result: money(s.fixedFee) },
+      { label: "Outcome part, at target", working: `${atRisk}% × ${money(final.fee!)}`, result: money(s.outcomeFeeAtTarget) },
       {
         label: `Total at ${percent(input.resultAchievedPct ?? 100)} of target`,
         working: `${money(s.fixedFee)} + ${money(s.outcomeFeeAtTarget)} × ${plain(s.outcomeMultiple)}`,

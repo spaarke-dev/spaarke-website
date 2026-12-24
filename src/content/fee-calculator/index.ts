@@ -40,6 +40,7 @@ export const sections = {
   hours: "Attorney hours and technology",
   rate: "Is the hourly rate supported?",
   made: "How the numbers were made",
+  savings: "Where the savings go",
 };
 
 export const flags: Record<Flag, string> = {
@@ -97,6 +98,21 @@ export const labels = {
     profitPerHour: "Profit per attorney hour",
     annualFee: "Annual fees",
   },
+  marginLowered: (from: string, to: string) => `Margin lowered from ${from} to ${to}`,
+  marginSlider: "Lower the margin",
+  marginSliderFor: (name: string) => `${name}: margin`,
+  marginStart: "Move left to pass savings to the client.",
+  marginPassed: (amount: string, start: string) => `The client pays ${amount} less than the starting fee of ${start}.`,
+  sharing: {
+    costsMore: "This matter costs no less to deliver than at the traditional firm.",
+    firmKeepsAll: (saved: string) => `The work costs ${saved} less to deliver, but the client pays no less. The firm keeps the saving as margin.`,
+    shared: (saved: string, client: string, firm: string) => `The work costs ${saved} less to deliver. The client gets ${client} of that, and the firm keeps ${firm} as extra margin.`,
+    clientGetsAll: (saved: string, client: string) => `The work costs ${saved} less to deliver. The client gets all of that and pays ${client} less.`,
+  },
+  capExplained: (name: string, alternative: string, share: string) =>
+    `The ${name} fee starts at the price of the client's alternative, ${alternative}, plus ${share} for a better result.`,
+  capNoValue: "No value was entered, so a better result adds nothing to the fee. Enter a value to see its effect.",
+  comparison: "Comparison table",
   measure: "Measure",
   noRate: "No hourly rate",
   none: "None",

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import bundled from "./config.default.json";
 import { exampleInput, type FeeConfig } from "./engine";
 import { parseAmount, money, moneyShort } from "./format";
-import { decodeMatter, encodeMatter } from "./link";
+import { decodeMargins, decodeMatter, encodeMatter } from "./link";
 
 const cfg = bundled as unknown as FeeConfig;
 
@@ -12,6 +12,13 @@ describe("matter links", () => {
       const input = { ...exampleInput(m), quotedRate: 712.5, resultAchievedPct: 0 };
       expect(decodeMatter(encodeMatter(input), cfg)).toEqual(input);
     }
+  });
+  it("carries lowered margins, and drops ones that do not fit", () => {
+    const input = exampleInput(cfg.matterTypes[0]);
+    const link = encodeMatter(input, { techLed: 30, aiNative: 0 });
+    expect(decodeMatter(link, cfg)).toEqual(input);
+    expect(decodeMargins(link, cfg)).toEqual({ techLed: 30, aiNative: 0 });
+    expect(decodeMargins(encodeMatter(input, { gone: 10, techLed: 100, traditional: -5 }), cfg)).toEqual({});
   });
   it("refuses a link that does not fit the configuration", () => {
     const good = encodeMatter(exampleInput(cfg.matterTypes[0]));

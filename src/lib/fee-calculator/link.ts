@@ -1,4 +1,5 @@
 import type { FeeConfig, MatterInput } from "./engine";
+import type { Margins } from "./margin";
 
 /**
  * A matter in a link. It goes in the URL fragment, which browsers never send
@@ -8,7 +9,7 @@ import type { FeeConfig, MatterInput } from "./engine";
 const PREFIX = "#m=1&";
 const OPTIONAL = ["currentFee", "quotedRate", "quotedHours", "knownExtraValue", "resultAchievedPct"] as const;
 
-export function encodeMatter(input: MatterInput): string {
+export function encodeMatter(input: MatterInput, margins: Margins = {}): string {
   const q = new URLSearchParams({
     type: input.matterTypeId,
     value: String(input.value),
@@ -17,6 +18,7 @@ export function encodeMatter(input: MatterInput): string {
     volume: String(input.volumePerYear),
   });
   for (const k of OPTIONAL) if (input[k] !== undefined) q.set(k, String(input[k]));
+  for (const [id, pct] of Object.entries(margins)) q.append("margin", `${id}:${pct}`);
   return PREFIX + q.toString();
 }
 
@@ -43,6 +45,19 @@ export function decodeMatter(hash: string, config: FeeConfig): MatterInput | nul
     if (v !== null) input[k] = v;
   }
   return input;
+}
+
+/** Lowered margins in a link. Anything that does not fit is left out. */
+export function decodeMargins(hash: string, config: FeeConfig): Margins {
+  const out: Margins = {};
+  if (!hash.startsWith(PREFIX)) return out;
+  for (const entry of new URLSearchParams(hash.slice(PREFIX.length)).getAll("margin")) {
+    const at = entry.lastIndexOf(":");
+    const id = entry.slice(0, at);
+    const pct = amount(entry.slice(at + 1));
+    if (at > 0 && pct !== null && pct < 100 && config.providers.some((p) => p.active && p.id === id)) out[id] = pct;
+  }
+  return out;
 }
 
 const HELD = "__feeCalculatorLink";

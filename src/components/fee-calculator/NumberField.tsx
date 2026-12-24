@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { parseAmount, plain } from "@/lib/fee-calculator/format";
 
 export const FIELD =
@@ -37,6 +37,18 @@ export function NumberField({
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState(false);
 
+  const field = useRef<HTMLInputElement>(null);
+  const justFocused = useRef(false);
+
+  // Taking the separators out on focus replaces the text, which drops the
+  // selection that tabbing into a field makes: typing 0 over 5,000,000 would
+  // then give 50000000. Select the plain number again.
+  useLayoutEffect(() => {
+    if (!justFocused.current) return;
+    justFocused.current = false;
+    field.current?.select();
+  }, [text]);
+
   const change = (t: string) => {
     setText(t);
     const v = parseAmount(t);
@@ -51,6 +63,7 @@ export function NumberField({
         {label}
       </label>
       <input
+        ref={field}
         id={id}
         type="text"
         inputMode="decimal"
@@ -60,7 +73,9 @@ export function NumberField({
         aria-invalid={error || undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         onFocus={() => {
-          if (text === null) setText(value === undefined ? "" : plain(value).replace(/,/g, ""));
+          if (text !== null) return;
+          justFocused.current = true;
+          setText(value === undefined ? "" : plain(value).replace(/,/g, ""));
         }}
         onChange={(e) => change(e.target.value)}
         onBlur={() => {
