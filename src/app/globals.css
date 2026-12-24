@@ -139,6 +139,9 @@
   --color-fee-subject: #4060DC;
   --color-fee-baseline: #3D475C;
   --color-fee-competitor: #8590A3;
+  /* Sensitivity charts: an assumption 25% lower, and 25% higher. */
+  --color-fee-lower: #6B4E9B;
+  --color-fee-higher: #C2782E;
 
   /* ===== v2 spacing tokens ===== */
   --spacing-shell-x: clamp(24px, 6vw, 120px);

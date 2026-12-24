@@ -1,6 +1,8 @@
-import { calculatePortfolio, exampleInput, type FeeConfig, type MatterInput, type MatterResult, type MatterType, type Provider, type ProviderResult } from "./engine";
+import { applyLevers, calculatePortfolio, exampleInput, type FeeConfig, type MatterInput, type MatterResult, type MatterType, type Provider, type ProviderResult } from "./engine";
 import { activeTypes } from "./explain";
-import { BUNDLED_IN_HOUSE, calculateInHouse, IN_HOUSE_ID, type InHouseResult, type InHouseStart } from "./inhouse";
+import { BUNDLED_IN_HOUSE, calculateInHouse, IN_HOUSE_ID, type InHouseChanges, type InHouseResult, type InHouseStart } from "./inhouse";
+import { applyMargins } from "./margin";
+import type { FeeScenario } from "./scenario";
 
 /**
  * What the Dashboard shows, arranged from the engine's portfolio. Different
@@ -15,7 +17,16 @@ export interface Filters {
 }
 export const NO_FILTERS: Filters = { hidden: [], volumes: {} };
 
-export const volumeOf = (type: MatterType, filters: Filters): number => filters.volumes[type.id] ?? type.example.volumePerYear;
+/** The work shown: the scenario's own, or each active type's saved example. */
+const workOf = (config: FeeConfig, scenario?: FeeScenario): { type: MatterType; input: MatterInput }[] =>
+  activeTypes(config).flatMap((type) => {
+    const input = scenario ? scenario.inputs.find((i) => i.matterTypeId === type.id) : exampleInput(type);
+    return input ? [{ type, input }] : [];
+  });
+
+/** Every type that can be filtered, with its volume after the filters. */
+export const filterable = (config: FeeConfig, filters: Filters, scenario?: FeeScenario): { type: MatterType; volume: number }[] =>
+  workOf(config, scenario).map(({ type, input }) => ({ type, volume: filters.volumes[type.id] ?? input.volumePerYear }));
 
 /** One provider, or the in-house department, on one matter type. */
 export interface Entry {
@@ -60,6 +71,8 @@ export interface DashboardView {
   baseline: Provider | null;
   subject: Provider;
   types: TypeView[];
+  /** The types behind the totals: those every active provider offers. */
+  counted: TypeView[];
   /** Matters a year behind the totals. */
   volume: number;
   totals: { baseline: Totals | null; subject: Totals; inHouse: { annualCost: number; annualHours: number } };
@@ -67,19 +80,45 @@ export interface DashboardView {
   excluded: MatterType[];
 }
 
+/** The in-house assumptions a scenario changes for one matter type. */
+export const inHouseFor = (scenario: FeeScenario, typeId: string): InHouseChanges => ({
+  ...scenario.inHouse,
+  ...(scenario.outside[typeId] === undefined ? {} : { outsideCounselPct: scenario.outside[typeId] }),
+});
+
+/** A year of work: what the client pays, and what stands behind it. In-house adds no margin. */
+export interface Sum {
+  pays: number;
+  cost: number;
+  margin: number;
+  hours: number;
+  technology: number;
+}
+/** Adds up a year of the types given, each done by the provider `who` names. */
+export const sumOf = (types: TypeView[], who: (v: TypeView) => string): Sum =>
+  types.reduce(
+    (t, v) => {
+      const e = v.entries.find((x) => x.id === who(v))!;
+      const n = v.input.volumePerYear;
+      return { pays: t.pays + (e.pays ?? 0) * n, cost: t.cost + e.cost * n, margin: t.margin + (e.margin ?? 0) * n, hours: t.hours + e.hours * n, technology: t.technology + e.parts.technology * n };
+    },
+    { pays: 0, cost: 0, margin: 0, hours: 0, technology: 0 },
+  );
+
 const share = (part: number, whole: number): number | null => (whole ? (part / whole) * 100 : null);
 
-export function dashboardView(config: FeeConfig, filters: Filters = NO_FILTERS, start: InHouseStart = BUNDLED_IN_HOUSE): DashboardView {
-  const shown = activeTypes(config).filter((m) => !filters.hidden.includes(m.id));
-  const inputs = shown.map((m) => ({ ...exampleInput(m), volumePerYear: volumeOf(m, filters) }));
+export function dashboardView(published: FeeConfig, filters: Filters = NO_FILTERS, start: InHouseStart = BUNDLED_IN_HOUSE, scenario?: FeeScenario): DashboardView {
+  const config = scenario?.levers.length ? applyLevers(published, scenario.levers) : published;
+  const work = workOf(config, scenario).filter(({ type }) => !filters.hidden.includes(type.id));
+  const inputs = work.map(({ type, input }) => ({ ...input, volumePerYear: filters.volumes[type.id] ?? input.volumePerYear }));
   const portfolio = calculatePortfolio(config, inputs);
   const active = config.providers.filter((p) => p.active);
   const baseline = active.find((p) => p.role === "baseline") ?? null;
   const subject = active.find((p) => p.role === "subject")!;
 
-  const types = shown.map((type, i): TypeView => {
-    const matter = portfolio.matters[i];
-    const inHouse = calculateInHouse(config, inputs[i], matter, {}, start);
+  const types = work.map(({ type }, i): TypeView => {
+    const matter = applyMargins(portfolio.matters[i], scenario?.margins ?? {}, subject.id);
+    const inHouse = calculateInHouse(config, inputs[i], matter, scenario ? inHouseFor(scenario, type.id) : {}, start);
     const result = (id: string | undefined) => matter.providers.find((r) => r.providerId === id);
     const base = result(baseline?.id);
     const feeBase = base?.fee ? base.fee : null;
@@ -118,12 +157,12 @@ export function dashboardView(config: FeeConfig, filters: Filters = NO_FILTERS, 
 
   const counted = types.filter((t) => !portfolio.excludedMatterTypeIds.includes(t.type.id));
   const totalsOf = (id: string): Totals => {
-    const t = portfolio.totals.find((x) => x.providerId === id)!;
+    const t = sumOf(counted, () => id);
     return {
-      annualFee: t.annualFee,
-      annualHours: t.annualHours,
-      technologySharePct: share(t.annualTechnology, t.annualCost),
-      profitPerHour: t.annualHours ? t.annualMargin / t.annualHours : null,
+      annualFee: t.pays,
+      annualHours: t.hours,
+      technologySharePct: share(t.technology, t.cost),
+      profitPerHour: t.hours ? t.margin / t.hours : null,
     };
   };
   const sum = (f: (t: TypeView) => number) => counted.reduce((s, t) => s + f(t), 0);
@@ -131,6 +170,7 @@ export function dashboardView(config: FeeConfig, filters: Filters = NO_FILTERS, 
     baseline,
     subject,
     types,
+    counted,
     volume: sum((t) => t.input.volumePerYear),
     totals: {
       baseline: baseline ? totalsOf(baseline.id) : null,

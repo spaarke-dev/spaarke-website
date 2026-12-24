@@ -4,7 +4,7 @@ import type { Audience } from "@/components/services/audience-types";
 import { flags as flagCopy, labels, providerDescriptions, sections } from "@/content/fee-calculator";
 import type { FeeConfig, Flag, MatterInput, MatterResult, Provider, ProviderResult } from "@/lib/fee-calculator/engine";
 import { inHouseSteps, modelSteps, providerSteps, rateStatus, usesModel, type Step } from "@/lib/fee-calculator/explain";
-import { hours, money, percent } from "@/lib/fee-calculator/format";
+import { hours, money, percent, plain } from "@/lib/fee-calculator/format";
 import { IN_HOUSE_KEYS, IN_HOUSE_MAX, type InHouseChanges, type InHouseResult } from "@/lib/fee-calculator/inhouse";
 import { shareSavings, startingMargin, type Margins } from "@/lib/fee-calculator/margin";
 import { NumberField } from "./NumberField";
@@ -421,6 +421,15 @@ export function Workings({
 
 /** "Tech-led" reads "tech-led" inside a sentence; "AI-native" stays as it is. */
 export const midSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
+
+/** "12% lower". Shares differ by points, not by a percentage of a percentage. */
+export function changeText(from: number | null, to: number | null, points = false): string {
+  if (from === null || to === null || (!points && from === 0)) return "";
+  const by = points ? to - from : ((to - from) / Math.abs(from)) * 100;
+  if (Math.round(by) === 0) return labels.dashboard.change.same;
+  const size = points ? labels.dashboard.change.points(plain(Math.round(Math.abs(by)))) : percent(Math.abs(by));
+  return by < 0 ? labels.dashboard.change.lower(size) : labels.dashboard.change.higher(size);
+}
 
 export function Summary({ children }: { children: ReactNode }) {
   return (

@@ -1,18 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useAudience } from "@/components/services/audience";
 import { labels, notes } from "@/content/fee-calculator";
 import { track } from "@/lib/analytics";
-import { dashboardView, NO_FILTERS, volumeOf, type DashboardView, type Filters } from "@/lib/fee-calculator/dashboard";
+import { dashboardView, filterable, inHouseFor, NO_FILTERS, type DashboardView, type Filters } from "@/lib/fee-calculator/dashboard";
 import type { FeeConfig } from "@/lib/fee-calculator/engine";
-import { activeTypes } from "@/lib/fee-calculator/explain";
 import { hours, money, percent, plain } from "@/lib/fee-calculator/format";
 import { BUNDLED_IN_HOUSE, type InHouseStart } from "@/lib/fee-calculator/inhouse";
 import { encodeMatter } from "@/lib/fee-calculator/link";
+import { fit, readyMade, type FeeScenario } from "@/lib/fee-calculator/scenario";
+import { browserStore } from "@/lib/fee-calculator/scenario-store";
 import { FeeIndex, HoursAndTechnology, RateTable, SummaryTable, WhereItGoes, type OpenType } from "./charts";
-import { NumberField } from "./NumberField";
-import { CARD, H2, Summary, midSentence } from "./results";
+import { FIELD, NumberField } from "./NumberField";
+import { CARD, changeText, H2, Summary, midSentence } from "./results";
 
 const t = labels.dashboard;
 /** One announcement per pause in typing. */
@@ -31,8 +32,21 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
   const [resets, setResets] = useState(0);
   const [message, setMessage] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const scenarioId = useId();
   const edited = useRef(false);
-  const view = useMemo(() => dashboardView(config, filters, inHouseStart), [config, filters, inHouseStart]);
+  const [saved, setSaved] = useState<{ usable: FeeScenario[]; older: string[] }>({ usable: [], older: [] });
+  const [chosen, setChosen] = useState("");
+  const ready = useMemo(() => readyMade(config), [config]);
+  const scenario = [...ready, ...saved.usable].find((s) => s.id === chosen);
+  const view = useMemo(() => dashboardView(config, filters, inHouseStart, scenario), [config, filters, inHouseStart, scenario]);
+
+  // Saved scenarios are in the browser, so they can only be read after the page has hydrated.
+  useEffect(() => {
+    const all = browserStore().list().map((s) => s.scenario);
+    const current = all.filter((s) => s.configVersion === config.version);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSaved({ usable: current.flatMap((s) => fit(config, s)?.scenario ?? []), older: all.filter((s) => s.configVersion !== config.version).map((s) => s.name) });
+  }, [config]);
 
   useEffect(() => {
     track("Fee Calculator View Opened", { view: "dashboard" });
@@ -54,10 +68,10 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
   };
 
   const open: OpenType = {
-    href: (v) => `/tools/legal-fee-calculator/calculator?audience=${audience}${encodeMatter(v.input)}`,
+    href: (v) => `/tools/legal-fee-calculator/calculator?audience=${audience}${encodeMatter(v.input, scenario?.margins, scenario && inHouseFor(scenario, v.type.id))}`,
     onOpen: (type) => track("Fee Calculator Matter Type Selected", { type: type.id }),
   };
-  const types = activeTypes(config);
+  const types = filterable(config, filters, scenario);
   const volume = view.types.reduce((s, v) => s + v.input.volumePerYear, 0);
   const goes = <WhereItGoes key="goes" view={view} open={open} />;
   const hoursAndTechnology = <HoursAndTechnology key="hours" view={view} open={open} />;
@@ -67,7 +81,43 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
     <div className="space-y-6">
       <div>
         <p className="text-fg text-[15px] font-medium">{notes.illustrative}</p>
-        <p className="text-fg-mid mt-1 text-[15px]">{t.openHint}</p>
+        <p className="text-fg-mid mt-1 text-[15px]">
+          {t.openHint} {scenario ? t.scenarioHint : null}
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor={scenarioId} className="text-fg text-[14px] font-medium">
+          {t.scenario}
+        </label>
+        <select
+          id={scenarioId}
+          value={chosen}
+          onChange={(e) => {
+            const id = e.target.value;
+            change(() => NO_FILTERS);
+            setResets((n) => n + 1);
+            setChosen(id);
+          }}
+          className={`${FIELD} max-w-md`}
+        >
+          <option value="">{t.published}</option>
+          {[
+            { label: labels.scenarios.readyMade, items: ready },
+            { label: labels.scenarios.saved, items: saved.usable },
+          ].map((g) =>
+            g.items.length ? (
+              <optgroup key={g.label} label={g.label}>
+                {g.items.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </optgroup>
+            ) : null,
+          )}
+        </select>
+        {saved.older.length ? <p className="text-fg-mid mt-1.5 text-[13px]">{t.scenarioOlder(saved.older.join(", "))}</p> : null}
       </div>
 
       <div className={`${CARD} !py-2`}>
@@ -81,7 +131,7 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
           <fieldset key={resets} className="mt-2">
             <legend className="sr-only">{t.filters}</legend>
             <ul className="grid gap-x-10 md:grid-cols-2 xl:grid-cols-3">
-              {types.map((m) => {
+              {types.map(({ type: m, volume: perYear }) => {
                 const on = !filters.hidden.includes(m.id);
                 return (
                   <li key={m.id} className="border-line flex min-h-[60px] items-center justify-between gap-3 border-t py-2">
@@ -99,7 +149,7 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
                         <NumberField
                           compact
                           label={t.volumeFor(m.name)}
-                          value={volumeOf(m, filters)}
+                          value={perYear}
                           invalid={labels.invalidRequired}
                           onChange={(v) => change((f) => ({ ...f, volumes: { ...f.volumes, [m.id]: v ?? 0 } }))}
                         />
@@ -115,6 +165,7 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
               type="button"
               onClick={() => {
                 change(() => NO_FILTERS);
+                setChosen("");
                 setResets((n) => n + 1);
                 setMessage(t.resetDone);
               }}
@@ -147,15 +198,6 @@ export function Dashboard({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config:
       </p>
     </div>
   );
-}
-
-/** "12% lower". Shares differ by points, not by a percentage of a percentage. */
-function changeText(from: number | null, to: number | null, points: boolean): string {
-  if (from === null || to === null || (!points && from === 0)) return "";
-  const by = points ? to - from : ((to - from) / Math.abs(from)) * 100;
-  if (Math.round(by) === 0) return t.change.same;
-  const size = points ? t.change.points(plain(Math.round(Math.abs(by)))) : percent(Math.abs(by));
-  return by < 0 ? t.change.lower(size) : t.change.higher(size);
 }
 
 /** Four figures for a year of matters, the tech-led firm against the traditional one. */

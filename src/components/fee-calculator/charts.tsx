@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowDownRegular, ArrowSortRegular, ArrowUpRegular, CheckmarkCircleRegular } from "@fluentui/react-icons";
 import { labels, sections } from "@/content/fee-calculator";
 import type { DashboardView, Entry, TypeView } from "@/lib/fee-calculator/dashboard";
-import type { MatterType } from "@/lib/fee-calculator/engine";
+import type { MatterType, Provider } from "@/lib/fee-calculator/engine";
 import { rateStatus } from "@/lib/fee-calculator/explain";
 import { hours, money, percent, plain } from "@/lib/fee-calculator/format";
 import { CARD, H2, Summary, midSentence } from "./results";
@@ -14,7 +14,7 @@ const LINK = "text-fg decoration-line-strong hover:text-cta-blue hover:decoratio
 export const nameOf = (e: Entry): string => e.provider?.shortName ?? labels.inHouse.name;
 
 /** The tech-led firm in the brand color, the others neutral. In-house is striped: it is a cost, not a fee. */
-const fillOf = (e: Entry): string =>
+export const fillOf = (e: { provider: Provider | null }): string =>
   e.provider === null
     ? "bg-[repeating-linear-gradient(135deg,var(--color-fee-baseline)_0_3px,var(--color-fee-panel)_3px_6px)]"
     : e.provider.role === "subject"
@@ -38,13 +38,13 @@ function TypeLink({ view, open }: { view: TypeView; open: OpenType }) {
   );
 }
 
-function Section({ id, title, note, children }: { id: string; title: string; note: ReactNode; children: ReactNode }) {
+export function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
     <section aria-labelledby={id} className={CARD}>
       <h2 id={id} className={H2}>
         {title}
       </h2>
-      <p className={NOTE}>{note}</p>
+      {note ? <p className={NOTE}>{note}</p> : null}
       {children}
     </section>
   );
@@ -53,7 +53,7 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 type Column = { key: string; label: string };
 
 /** Scrolls sideways inside itself on a narrow screen, so the page never does. */
-function Scroll({ label, children }: { label: string; children: ReactNode }) {
+export function Scroll({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div role="region" aria-label={label} tabIndex={0} className="focus-visible:ring-cta-blue relative mt-2 overflow-x-auto focus-visible:outline-none focus-visible:ring-2">
       {children}
@@ -61,9 +61,9 @@ function Scroll({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 const TABLE = "w-full min-w-[640px] text-[13px] tabular-nums sm:text-[14px]";
-const HEAD = "text-fg py-2 pl-4 text-right font-semibold first:pl-0 first:text-left";
-const CELL = "text-fg py-2.5 pl-4 text-right";
-const ROW_HEAD = "text-fg py-2.5 text-left font-medium";
+export const HEAD = "text-fg py-2 pl-4 text-right font-semibold first:pl-0 first:text-left";
+export const CELL = "text-fg py-2.5 pl-4 text-right";
+export const ROW_HEAD = "text-fg py-2.5 text-left font-medium";
 
 /** The same figures as a chart, one row per matter type. */
 function DataTable({ title, view, columns, cell }: { title: string; view: DashboardView; columns: Column[]; cell: (v: TypeView, column: string) => string }) {

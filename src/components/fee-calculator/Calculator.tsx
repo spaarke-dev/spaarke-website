@@ -141,6 +141,10 @@ export function Calculator({ config, inHouseStart = BUNDLED_IN_HOUSE }: { config
             <button type="button" className={ACTION} onClick={copyLink}>
               {labels.copyLink}
             </button>
+            {/* A plain link, so the page is loaded afresh and takes the matter out of the address before analytics can read it. */}
+            <a href={`/tools/legal-fee-calculator/scenarios?audience=${audience}${encodeMatter(input, margins, inHouseChanges)}`} className={`${ACTION} inline-flex items-center`}>
+              {labels.toScenario}
+            </a>
             <button
               type="button"
               className={ACTION}

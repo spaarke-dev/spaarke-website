@@ -68,6 +68,7 @@ export type PlausibleEventName =
   // matter type id. Never an input, a result, a name or a note.
   | "Fee Calculator View Opened"
   | "Fee Calculator Matter Type Selected"
+  | "Fee Calculator Scenario Saved"
   | "Fee Calculator CTA";
 
 export type PlausibleProps = Record<string, string | number | boolean>;

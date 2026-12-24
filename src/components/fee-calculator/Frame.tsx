@@ -10,6 +10,7 @@ import { track } from "@/lib/analytics";
 const VIEWS = [
   { id: "dashboard", label: labels.views.dashboard, href: "/tools/legal-fee-calculator" },
   { id: "calculator", label: labels.views.calculator, href: "/tools/legal-fee-calculator/calculator" },
+  { id: "scenarios", label: labels.views.scenarios, href: "/tools/legal-fee-calculator/scenarios" },
 ];
 
 /** What every view shares: the headline and switch above it, the notes and call to action below it. */
@@ -28,7 +29,7 @@ export function Frame({ view, children }: { view: string; children: ReactNode })
         {/* The site's button blue is 4.1:1 under white text; the darker token passes WCAG AA. */}
         <AudienceSwitch className="[&_[aria-checked=true]]:bg-cta-blue mt-7" />
         <nav aria-label={labels.views.nav} className="border-line mt-9 border-b">
-          <ul className="flex gap-7">
+          <ul className="flex gap-5 sm:gap-7">
             {VIEWS.map((v) => (
               <li key={v.id}>
                 <Link

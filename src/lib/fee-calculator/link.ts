@@ -76,9 +76,12 @@ export function decodeInHouse(hash: string): InHouseChanges {
 }
 
 const HELD = "__feeCalculatorLink";
+/** A scenario in a link (scenario-link.ts), held back from analytics the same way. */
+export const SCENARIO_PREFIX = "#s=1&";
+const PREFIXES = [PREFIX, SCENARIO_PREFIX];
 
 /** Runs while the page is parsed, before the analytics scripts. */
-export const LINK_CAPTURE_SCRIPT = `(function(){var h=location.hash;if(h.indexOf(${JSON.stringify(PREFIX)})===0){window.${HELD}=h;history.replaceState(history.state,"",location.pathname+location.search)}})()`;
+export const LINK_CAPTURE_SCRIPT = `(function(){var h=location.hash;if(${JSON.stringify(PREFIXES)}.some(function(p){return h.indexOf(p)===0})){window.${HELD}=location.pathname+h;history.replaceState(history.state,"",location.pathname+location.search)}})()`;
 
 /**
  * The same, for a link opened while the page is already open: only the fragment
@@ -86,15 +89,17 @@ export const LINK_CAPTURE_SCRIPT = `(function(){var h=location.hash;if(h.indexOf
  */
 export function captureLink(): boolean {
   const { hash, pathname, search } = window.location;
-  if (!hash.startsWith(PREFIX)) return false;
-  (window as unknown as Record<string, string | undefined>)[HELD] = hash;
+  if (!PREFIXES.some((p) => hash.startsWith(p))) return false;
+  (window as unknown as Record<string, string | undefined>)[HELD] = pathname + hash;
   window.history.replaceState(window.history.state, "", pathname + search);
   return true;
 }
 
-/** The captured link. It stays available, because React may run the reading effect twice in development. */
+/** The link captured on this page; one held for another view is not returned. It stays available, because React may run the reading effect twice in development. */
 export function heldLink(): string {
-  return (window as unknown as Record<string, string | undefined>)[HELD] ?? "";
+  const held = (window as unknown as Record<string, string | undefined>)[HELD] ?? "";
+  const at = held.indexOf("#");
+  return at >= 0 && held.slice(0, at) === window.location.pathname ? held.slice(at) : "";
 }
 
 /** Forget it once the visitor changes something, so coming back to the page does not restore it. */
