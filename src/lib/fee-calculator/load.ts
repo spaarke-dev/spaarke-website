@@ -17,8 +17,9 @@ export interface LoadedConfig {
 /**
  * Where the public page looks for its configuration, in order. The first one
  * that loads and passes every check is used; the bundled defaults come last.
- * Empty until the admin area can publish (build phase 6). To fall back to the
- * last good version before the defaults, add it here as a second source.
+ * Empty until the admin area can publish (build phase 6). Then it holds two:
+ * the published configuration, and the last good published one (owner,
+ * 2026-12-24: a failed load shows the last good fees before the defaults).
  */
 export const PUBLISHED_SOURCES: ConfigSource[] = [];
 
