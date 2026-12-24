@@ -3,7 +3,8 @@ import bundled from "./config.default.json";
 import { calculateMatter, exampleInput, type FeeConfig, type MatterInput } from "./engine";
 import { inHouseSteps } from "./explain";
 import { money } from "./format";
-import { calculateInHouse, inHouseDefaults, type InHouseChanges } from "./inhouse";
+import { addProvider, setRole } from "./edit";
+import { BUNDLED_IN_HOUSE, calculateInHouse, inHouseDefaults, type InHouseChanges } from "./inhouse";
 import { applyMargins } from "./margin";
 
 const cfg = bundled as unknown as FeeConfig;
@@ -51,6 +52,14 @@ describe("in-house", () => {
   });
 
   it("keeps an unknown matter type in-house", () => expect(inHouseDefaults("new-type").outsideCounselPct).toBe(0));
+
+  it("is not confused with a provider named In house", () => {
+    const { doc, id } = addProvider({ config: cfg, inHouse: BUNDLED_IN_HOUSE, sources: {} }, "In house", "traditional");
+    const { config } = setRole(doc, id, "baseline");
+    const input = { ...exampleInput(cfg.matterTypes.find((m) => m.id === "nda")!), quotedHours: 10 };
+    expect(id).toBe("in-house");
+    expect(calculateInHouse(config, input, calculateMatter(config, input)).hours).toBeCloseTo(0.375, 6);
+  });
 
   it("writes the working out to the same total", () => {
     const { input, fees, r } = run("patent");

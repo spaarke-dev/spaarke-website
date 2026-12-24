@@ -76,7 +76,8 @@ export interface InHouseResult {
   config: FeeConfig;
 }
 
-const ID = "in-house";
+/** Not a valid provider id (fees.ts), so it can never be one an admin added. */
+const ID = "(in-house)";
 const scale = (l: Linear, pct: number): Linear => ({
   fixed: (l.fixed * pct) / 100,
   perSize: l.perSize.map((r) => (r * pct) / 100),
