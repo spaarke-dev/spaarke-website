@@ -13,8 +13,13 @@ export const money = (v: number): string => {
   return `${v < 0 && /[1-9]/.test(text) ? "-" : ""}$${text}`;
 };
 
-/** For the small-screen fee bar: $489,100 stays as it is, $1,616,725 becomes $1.62M. */
-export const moneyShort = (v: number): string => (Math.abs(v) >= 1_000_000 ? `${v < 0 ? "-" : ""}$${two.format(Math.abs(v) / 1_000_000)}M` : money(v));
+/** For the small-screen fee bar, which has no room for six figures: $489K, $1.62M. */
+export const moneyShort = (v: number): string => {
+  const a = Math.abs(v);
+  const sign = v < 0 ? "-" : "";
+  if (a >= 999_500) return `${sign}$${two.format(a / 1_000_000)}M`;
+  return a >= 99_999.5 ? `${sign}$${whole.format(a / 1000)}K` : money(v);
+};
 
 export const hours = (v: number): string => two.format(v);
 export const percent = (v: number): string => `${whole.format(v)}%`;

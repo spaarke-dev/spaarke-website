@@ -20,6 +20,7 @@ export function NumberField({
   estimate,
   optional = false,
   zeroAllowed = !optional,
+  max = Infinity,
   invalid,
   onChange,
 }: {
@@ -29,6 +30,7 @@ export function NumberField({
   estimate?: string;
   optional?: boolean;
   zeroAllowed?: boolean;
+  max?: number;
   invalid: string;
   onChange: (v: number | undefined) => void;
 }) {
@@ -52,7 +54,7 @@ export function NumberField({
   const change = (t: string) => {
     setText(t);
     const v = parseAmount(t);
-    const ok = v === null ? optional : v !== undefined && (v > 0 || zeroAllowed);
+    const ok = v === null ? optional : v !== undefined && (v > 0 || zeroAllowed) && v <= max;
     setError(!ok);
     if (ok) onChange(v ?? undefined);
   };

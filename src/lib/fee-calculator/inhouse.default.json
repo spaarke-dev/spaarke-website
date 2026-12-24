@@ -1,0 +1,15 @@
+{
+ "costRates": { "senior": 190, "mid": 140, "junior": 70 },
+ "assistiveAiPerHour": 4,
+ "hoursPct": 125,
+ "technologyPct": 100,
+ "riskPct": 100,
+ "outsideCounselPct": {
+  "nda": 0,
+  "cre-lease": 10,
+  "mna": 60,
+  "litigation": 70,
+  "employment": 30,
+  "patent": 50
+ }
+}

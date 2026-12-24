@@ -1,4 +1,5 @@
 import type { FeeConfig, MatterInput } from "./engine";
+import { IN_HOUSE_KEYS, IN_HOUSE_MAX, type InHouseChanges } from "./inhouse";
 import type { Margins } from "./margin";
 
 /**
@@ -9,7 +10,7 @@ import type { Margins } from "./margin";
 const PREFIX = "#m=1&";
 const OPTIONAL = ["currentFee", "quotedRate", "quotedHours", "knownExtraValue", "resultAchievedPct"] as const;
 
-export function encodeMatter(input: MatterInput, margins: Margins = {}): string {
+export function encodeMatter(input: MatterInput, margins: Margins = {}, inHouse: InHouseChanges = {}): string {
   const q = new URLSearchParams({
     type: input.matterTypeId,
     value: String(input.value),
@@ -19,6 +20,7 @@ export function encodeMatter(input: MatterInput, margins: Margins = {}): string 
   });
   for (const k of OPTIONAL) if (input[k] !== undefined) q.set(k, String(input[k]));
   for (const [id, pct] of Object.entries(margins)) q.append("margin", `${id}:${pct}`);
+  for (const [key, v] of Object.entries(inHouse)) q.append("inhouse", `${key}:${v}`);
   return PREFIX + q.toString();
 }
 
@@ -56,6 +58,19 @@ export function decodeMargins(hash: string, config: FeeConfig): Margins {
     const id = entry.slice(0, at);
     const pct = amount(entry.slice(at + 1));
     if (at > 0 && pct !== null && pct < 100 && config.providers.some((p) => p.active && p.id === id)) out[id] = pct;
+  }
+  return out;
+}
+
+/** Changed in-house assumptions in a link. Anything that does not fit is left out. */
+export function decodeInHouse(hash: string): InHouseChanges {
+  const out: InHouseChanges = {};
+  if (!hash.startsWith(PREFIX)) return out;
+  for (const entry of new URLSearchParams(hash.slice(PREFIX.length)).getAll("inhouse")) {
+    const [name, text] = entry.split(":");
+    const key = IN_HOUSE_KEYS.find((k) => k === name);
+    const v = amount(text ?? null);
+    if (key && v !== null && v <= IN_HOUSE_MAX[key]) out[key] = v;
   }
   return out;
 }

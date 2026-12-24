@@ -6,6 +6,7 @@ import bundled from "@/lib/fee-calculator/config.default.json";
 import { calculateMatter, exampleInput, type FeeConfig, type MatterInput } from "@/lib/fee-calculator/engine";
 import { modelSteps, providerSteps, rateStatus } from "@/lib/fee-calculator/explain";
 import { money } from "@/lib/fee-calculator/format";
+import { calculateInHouse } from "@/lib/fee-calculator/inhouse";
 import { Calculator } from "./Calculator";
 import { Frame } from "./Frame";
 
@@ -54,6 +55,15 @@ describe("Calculator view", () => {
     expect(shownFees(html)).toEqual(expected);
     expect(html).toContain("Not offered for this matter type");
     expect(html).toContain("No comparable service is available.");
+  });
+
+  it("shows the in-house total from the same calculation, for every type", () => {
+    for (const m of active) {
+      const c = startingWith(m.id);
+      const input = exampleInput(m);
+      const total = money(calculateInHouse(cfg, input, calculateMatter(cfg, input)).total);
+      expect(render(c)).toMatch(new RegExp(`data-inhouse[^>]*>${total.replace("$", "\\$")}<`));
+    }
   });
 
   it("shows the illustrative note, the footer note and the boundary line", () => {

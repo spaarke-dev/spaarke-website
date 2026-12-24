@@ -13,6 +13,7 @@ import {
   type ProviderResult,
 } from "./engine";
 import { hours, money, percent, plain } from "./format";
+import type { InHouseResult } from "./inhouse";
 
 /**
  * Writes each calculation out with its real values. The amounts after "=" are
@@ -122,6 +123,22 @@ export function providerSteps(config: FeeConfig, input: MatterInput, result: Mat
   if (final !== r) steps.push(loweredStep(final));
   if (final.margin !== null) steps.push({ label: final.margin < 0 ? "Loss" : "Margin", working: `${money(final.fee!)} fee − ${money(r.cost)} cost`, result: money(final.margin) });
   return steps;
+}
+
+/** The whole matter done in the department, from the engine, then the part kept and the part sent out. */
+export function inHouseSteps(config: FeeConfig, input: MatterInput, result: MatterResult, r: InHouseResult): Step[] {
+  const steps = providerSteps(r.config, input, result, r.whole);
+  if (!r.outsideFee || r.kept === 1) return steps;
+  const sent = plain(r.assumptions.outsideCounselPct);
+  const firm = config.providers.find((p) => p.id === r.outsideFee!.providerId)!;
+  const inside = r.total - r.outside;
+  return [
+    ...steps.slice(0, -1),
+    { ...steps[steps.length - 1], label: "Cost of the whole matter" },
+    { label: "Kept in-house", working: `${money(r.whole.cost)} × (100% − ${sent}% sent out)`, result: money(inside) },
+    { label: "Outside counsel", working: `${sent}% × the ${firm.shortName} fee of ${money(r.outsideFee.fee)}`, result: money(r.outside) },
+    { label: "In-house total", working: `${money(inside)} + ${money(r.outside)}`, result: money(r.total) },
+  ];
 }
 
 const loweredStep = (final: ProviderResult): Step => ({

@@ -1,10 +1,13 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { InfoRegular } from "@fluentui/react-icons";
+import type { Audience } from "@/components/services/audience-types";
 import { flags as flagCopy, labels, providerDescriptions, sections } from "@/content/fee-calculator";
 import type { FeeConfig, Flag, MatterInput, MatterResult, Provider, ProviderResult } from "@/lib/fee-calculator/engine";
-import { modelSteps, providerSteps, rateStatus, usesModel, type Step } from "@/lib/fee-calculator/explain";
+import { inHouseSteps, modelSteps, providerSteps, rateStatus, usesModel, type Step } from "@/lib/fee-calculator/explain";
 import { hours, money, percent } from "@/lib/fee-calculator/format";
+import { IN_HOUSE_KEYS, IN_HOUSE_MAX, type InHouseChanges, type InHouseResult } from "@/lib/fee-calculator/inhouse";
 import { shareSavings, startingMargin, type Margins } from "@/lib/fee-calculator/margin";
+import { NumberField } from "./NumberField";
 
 const CARD = "border-line bg-surface rounded-3xl border p-5 sm:p-6";
 const H2 = "font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.015em]";
@@ -19,20 +22,25 @@ const PARTS = [
   { key: "margin", fill: "bg-fee-margin" },
 ] as const;
 
+/** The widest bar: the highest starting fee, or the in-house total. Shared, so every bar can be compared. */
+export const barScale = (rows: Row[], inHouse: InHouseResult): number =>
+  Math.max(1, inHouse.total, ...rows.map(({ start: r }) => (r.fee === null ? 0 : Math.max(r.fee, r.cost))));
+
 /** One card per provider: the fee, and a bar on a scale shared by every card, split into what the fee pays for. */
 export function FeeCards({
   rows,
+  scale,
   input,
   margins,
   onMargin,
 }: {
   rows: Row[];
+  /** On the starting fees, so lowering a margin visibly shortens the bar. */
+  scale: number;
   input: MatterInput;
   margins: Margins;
   onMargin: (providerId: string, pct: number | undefined) => void;
 }) {
-  // The scale stays on the starting fees, so lowering a margin visibly shortens the bar.
-  const scale = Math.max(1, ...rows.map(({ start: r }) => (r.fee === null ? 0 : Math.max(r.fee, r.cost))));
   return (
     <section aria-labelledby="fee-charge">
       <h2 id="fee-charge" className={H2}>
@@ -91,6 +99,94 @@ export function FeeCards({
           );
         })}
       </div>
+    </section>
+  );
+}
+
+const IN_HOUSE_PARTS = [
+  { key: "people", fill: "bg-fee-people", label: labels.parts.people },
+  { key: "technology", fill: "bg-fee-technology", label: labels.parts.technology },
+  { key: "risk", fill: "bg-fee-risk", label: labels.parts.risk },
+  { key: "outside", fill: "bg-fee-outside", label: labels.inHouse.outside },
+] as const;
+
+/** The department's own cost, on the same scale as the fees, with every assumption behind it open to change. */
+export function InHouseCard({
+  rows,
+  scale,
+  inHouse,
+  audience,
+  fieldsKey,
+  onChange,
+}: {
+  rows: Row[];
+  scale: number;
+  inHouse: InHouseResult;
+  audience: Audience;
+  /** Changes when a whole matter is loaded, so half-typed text does not carry over. */
+  fieldsKey: string;
+  onChange: (next: InHouseChanges) => void;
+}) {
+  const t = labels.inHouse;
+  const base = rows.find((r) => r.provider.role === "baseline" && r.result.fee !== null) ?? rows.find((r) => r.provider.role === "subject" && r.result.fee !== null);
+  const gap = base ? base.result.fee! - inHouse.total : 0;
+  const against = base ? midSentence(base.provider.shortName) : "";
+  return (
+    <section aria-labelledby="fee-inhouse">
+      <h2 id="fee-inhouse" className={H2}>
+        {sections.inHouse}
+      </h2>
+      <article aria-labelledby="fee-inhouse-name" className={`${CARD} mt-4`}>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h3 id="fee-inhouse-name" className="text-fg text-[17px] font-semibold">
+            {t.name}
+          </h3>
+          <p data-inhouse className="font-display text-fg text-[clamp(28px,3vw,38px)] font-medium leading-none tracking-[-0.02em] tabular-nums">
+            {money(inHouse.total)}
+          </p>
+        </div>
+        <div className="text-fg-mid mt-1 flex flex-wrap justify-between gap-x-6 text-[14px] leading-snug">
+          <p>{t.description}</p>
+          <p>{t.basis[audience]}</p>
+        </div>
+        <div aria-hidden="true" className="bg-surface-2 mt-4 h-6 rounded-r">
+          <div className="flex h-full gap-[2px]" style={{ width: `${(inHouse.total / scale) * 100}%` }}>
+            {IN_HOUSE_PARTS.map(({ key, fill }) =>
+              inHouse[key] > 0 ? <div key={key} className={`${fill} min-w-0 last:rounded-r motion-safe:transition-[flex-grow] motion-safe:duration-300`} style={{ flexGrow: inHouse[key], flexBasis: 0 }} /> : null,
+            )}
+          </div>
+        </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+          {IN_HOUSE_PARTS.map(({ key, fill, label }) => (
+            <div key={key}>
+              <dt className="text-fg-mid flex items-center gap-1.5 text-[13px]">
+                <span aria-hidden="true" className={`${fill} h-2.5 w-2.5 shrink-0 rounded-[2px]`} />
+                {label}
+              </dt>
+              <dd className="text-fg text-[15px] font-medium tabular-nums">{money(inHouse[key])}</dd>
+            </div>
+          ))}
+        </dl>
+        {base ? (
+          <p className="text-fg mt-3 text-[15px]">{Math.abs(gap) < 0.5 ? t.same(against) : gap > 0 ? t.cheaper(money(gap), against) : t.dearer(money(-gap), against)}</p>
+        ) : null}
+        <details className="border-line group mt-4 border-t">
+          <Summary>{t.assumptions}</Summary>
+          <p className="text-fg-mid text-[13px] leading-snug">{t.assumptionsHint}</p>
+          <div key={fieldsKey} className="mt-4 grid gap-4 pb-2 sm:grid-cols-2 sm:items-end">
+            {IN_HOUSE_KEYS.map((k) => (
+              <NumberField
+                key={k}
+                label={t.fields[k]}
+                value={inHouse.assumptions[k]}
+                max={IN_HOUSE_MAX[k]}
+                invalid={t.invalid(IN_HOUSE_MAX[k].toLocaleString("en-US"))}
+                onChange={(v) => onChange({ [k]: v ?? 0 })}
+              />
+            ))}
+          </div>
+        </details>
+      </article>
     </section>
   );
 }
@@ -195,16 +291,18 @@ export function Flags({ items }: { items: Flag[] }) {
   );
 }
 
-export function CompareTable({ rows }: { rows: Row[] }) {
+export function CompareTable({ rows, inHouse }: { rows: Row[]; inHouse: InHouseResult }) {
   const per = (v: number | null) => (v === null ? labels.none : money(v));
-  const lines: [string, (r: ProviderResult) => string][] = [
-    [labels.rows.hours, (r) => hours(r.hours)],
-    [labels.rows.hourlyTotal, (r) => (r.billingRate ? money(r.hourlyTotal) : labels.noRate)],
-    [labels.rows.cost, (r) => money(r.cost)],
-    [labels.rows.technologyShare, (r) => percent(r.technologySharePct)],
-    [labels.rows.feePerHour, (r) => per(r.feePerHour)],
-    [labels.rows.profitPerHour, (r) => per(r.profitPerHour)],
-    [labels.rows.annualFee, (r) => per(r.annualFee)],
+  const { noFee } = labels.inHouse;
+  /** The label, a firm's value, and the in-house value. */
+  const lines: [string, (r: ProviderResult) => string, string][] = [
+    [labels.rows.hours, (r) => hours(r.hours), hours(inHouse.hours)],
+    [labels.rows.hourlyTotal, (r) => (r.billingRate ? money(r.hourlyTotal) : labels.noRate), noFee],
+    [labels.rows.cost, (r) => money(r.cost), money(inHouse.total)],
+    [labels.rows.technologyShare, (r) => percent(r.technologySharePct), percent(inHouse.total ? (inHouse.technology / inHouse.total) * 100 : 0)],
+    [labels.rows.feePerHour, (r) => per(r.feePerHour), noFee],
+    [labels.rows.profitPerHour, (r) => per(r.profitPerHour), noFee],
+    [labels.rows.annualInHouse, (r) => per(r.annualFee), money(inHouse.annual)],
   ];
   return (
     <section aria-labelledby="fee-hours" className={CARD}>
@@ -223,10 +321,13 @@ export function CompareTable({ rows }: { rows: Row[] }) {
                   {p.shortName}
                 </th>
               ))}
+              <th scope="col" className="pb-2 pl-2 text-right font-semibold sm:pl-4">
+                {labels.inHouse.name}
+              </th>
             </tr>
           </thead>
           <tbody>
-            {lines.map(([label, show]) => (
+            {lines.map(([label, show, own]) => (
               <tr key={label} className="border-line border-t align-top">
                 <th scope="row" className="text-fg-mid py-2.5 text-left font-normal">
                   {label}
@@ -236,6 +337,7 @@ export function CompareTable({ rows }: { rows: Row[] }) {
                     {r.offered ? show(r) : labels.none}
                   </td>
                 ))}
+                <td className="text-fg py-2.5 pl-2 text-right sm:pl-4">{own}</td>
               </tr>
             ))}
           </tbody>
@@ -284,6 +386,7 @@ export function Workings({
   input,
   result,
   final,
+  inHouse,
   rows,
 }: {
   config: FeeConfig;
@@ -292,6 +395,7 @@ export function Workings({
   result: MatterResult;
   /** The result after any lowered margins. */
   final: MatterResult;
+  inHouse: InHouseResult;
   rows: Row[];
 }) {
   const modeled = rows.filter((r) => usesModel(input, r.provider, r.start));
@@ -306,6 +410,7 @@ export function Workings({
         {rows.map(({ provider: p, start, result: r }) =>
           r.offered ? <Working key={p.id} title={labels.providerMade(p.name)} steps={providerSteps(config, input, result, start, r)} /> : null,
         )}
+        <Working title={labels.inHouse.made} steps={inHouseSteps(config, input, result, inHouse)} />
         {modeled.map(({ provider: p, start, result: r }) => (
           <Working key={p.id} title={labels.modelMade(midSentence(p.shortName))} steps={modelSteps(config, input, result, start, r, final.subject)} />
         ))}
@@ -317,15 +422,21 @@ export function Workings({
 /** "Tech-led" reads "tech-led" inside a sentence; "AI-native" stays as it is. */
 export const midSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
 
+function Summary({ children }: { children: ReactNode }) {
+  return (
+    <summary className="text-fg focus-visible:ring-cta-blue flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded py-2 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
+      {children}
+      <span aria-hidden="true" className="text-fg-mid text-[20px] font-normal group-open:rotate-45 motion-safe:transition-transform">
+        +
+      </span>
+    </summary>
+  );
+}
+
 function Working({ title, steps }: { title: string; steps: Step[] }) {
   return (
     <details className="border-line group border-t">
-      <summary className="text-fg focus-visible:ring-cta-blue flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded py-2 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
-        {title}
-        <span aria-hidden="true" className="text-fg-mid text-[20px] font-normal group-open:rotate-45 motion-safe:transition-transform">
-          +
-        </span>
-      </summary>
+      <Summary>{title}</Summary>
       <dl className="pb-4">
         {steps.map((s) => (
           <div key={s.label} className="border-line grid gap-x-4 border-t py-2 text-[14px] leading-relaxed sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)_auto]">

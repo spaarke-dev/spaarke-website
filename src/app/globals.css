@@ -129,6 +129,8 @@
   --color-fee-technology: #D98A1F;
   --color-fee-risk: #B03A6F;
   --color-fee-margin: #23A074;
+  /* In-house only, where there is no margin. */
+  --color-fee-outside: #1B8AA8;
   --color-fee-panel: #EBF2FF;
   --color-fee-alert: #B3261E;
 
