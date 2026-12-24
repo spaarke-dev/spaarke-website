@@ -120,6 +120,20 @@
      sections keep text-cta-blue. Utility: text-cta-blue-light. */
   --color-cta-blue-light: #82A5EB;
 
+  /* Legal fee calculator (/tools/legal-fee-calculator), for light sections.
+     The four parts of a fee keep these colors in every view. Checked on white
+     for color blindness, and the order People, Technology, Risk, Margin keeps
+     neighbors apart in grayscale. Technology is under 3:1 on white, so its
+     value is always written beside it. */
+  --color-fee-people: #2F4BB5;
+  --color-fee-technology: #D98A1F;
+  --color-fee-risk: #B03A6F;
+  --color-fee-margin: #23A074;
+  /* In-house only, where there is no margin. */
+  --color-fee-outside: #1B8AA8;
+  --color-fee-panel: #EBF2FF;
+  --color-fee-alert: #B3261E;
+
   /* ===== v2 spacing tokens ===== */
   --spacing-shell-x: clamp(24px, 6vw, 120px);
   --spacing-section-y: clamp(80px, 12vh, 160px);
