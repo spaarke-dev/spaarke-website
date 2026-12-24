@@ -30,6 +30,8 @@ export function FeeAdmin({ initial }: { initial: FeeAdminState }) {
   /** Changes when the whole document is replaced, so the fields start again. */
   const [round, setRound] = useState(0);
   const [busy, setBusy] = useState(false);
+  /** While a publish, restore or discard is about to replace the document, so nothing typed meanwhile is lost. */
+  const [locked, setLocked] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const panel = useRef<HTMLDivElement>(null);
   const alertBox = useRef<HTMLDivElement>(null);
@@ -78,6 +80,15 @@ export function FeeAdmin({ initial }: { initial: FeeAdminState }) {
     }
     return null;
   }
+
+  const whileLocked = async (work: () => Promise<void>) => {
+    setLocked(true);
+    try {
+      await work();
+    } finally {
+      setLocked(false);
+    }
+  };
 
   /** A field showing an error keeps its last good value, so saving then would drop what was typed. */
   const fieldsOk = () => {
@@ -187,7 +198,7 @@ export function FeeAdmin({ initial }: { initial: FeeAdminState }) {
               if (f) void importFile(f);
             }}
           />
-          <button type="button" className={QUIET} disabled={busy || (!draft && !dirty)} onClick={discard}>
+          <button type="button" className={QUIET} disabled={busy || (!draft && !dirty)} onClick={() => whileLocked(discard)}>
             Discard draft
           </button>
           <button
@@ -226,7 +237,7 @@ export function FeeAdmin({ initial }: { initial: FeeAdminState }) {
         ) : null}
       </div>
 
-      <nav aria-label="Fee calculator sections" className="border-line-strong flex flex-wrap gap-x-1 border-b">
+      <nav aria-label="Fee calculator sections" inert={locked} className="border-line-strong flex flex-wrap gap-x-1 border-b">
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -241,13 +252,13 @@ export function FeeAdmin({ initial }: { initial: FeeAdminState }) {
         ))}
       </nav>
 
-      <div ref={panel} key={`${tab}-${round}`}>
+      <div ref={panel} inert={locked} key={`${tab}-${round}`}>
         {tab === "types" ? <TypesTab {...tabProps} /> : null}
         {tab === "providers" ? <ProvidersTab {...tabProps} /> : null}
         {tab === "in-house" ? <InHouseTab {...tabProps} /> : null}
         {tab === "complexity" ? <ComplexityTab {...tabProps} /> : null}
-        {tab === "review" ? <ReviewTab {...tabProps} busy={busy} place={place} onPublish={publish} /> : null}
-        {tab === "history" ? <HistoryTab versions={versions} busy={busy} onRestore={restore} onExport={download} load={async (v) => (await call<{ doc: FeeDoc }>(`/versions/${v}`, "GET"))?.doc ?? null} /> : null}
+        {tab === "review" ? <ReviewTab {...tabProps} busy={busy} place={place} onPublish={(note) => whileLocked(() => publish(note))} /> : null}
+        {tab === "history" ? <HistoryTab versions={versions} busy={busy} onRestore={(v) => whileLocked(() => restore(v))} onExport={download} load={async (v) => (await call<{ doc: FeeDoc }>(`/versions/${v}`, "GET"))?.doc ?? null} /> : null}
       </div>
     </article>
   );
