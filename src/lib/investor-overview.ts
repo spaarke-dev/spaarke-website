@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { TableClient } from "@azure/data-tables";
 import { BlobServiceClient } from "@azure/storage-blob";
 import sgMail from "@sendgrid/mail";
+import { NO_CLICK_TRACKING } from "@/lib/email-tracking";
 import type { Attribution } from "@/lib/attribution";
 import { signatureFromEnv } from "@/lib/meet/emails";
 
@@ -193,7 +194,7 @@ export async function sendVisitorEmail(to: string, url: string, meetUrl: string)
 </body></html>`;
 
   try {
-    await sgMail.send({ to, from: ready.from, subject: "The Spaarke investor overview", text, html });
+    await sgMail.send({ to, from: ready.from, subject: "The Spaarke investor overview", text, html, trackingSettings: NO_CLICK_TRACKING });
     return true;
   } catch (err) {
     console.error("[investor-overview] Visitor email failed:", err instanceof Error ? err.message : err);
@@ -226,6 +227,7 @@ export async function sendTeamNotice(data: {
   ].join("\n");
   try {
     await sgMail.send({
+      trackingSettings: NO_CLICK_TRACKING,
       to,
       from: ready.from,
       replyTo: data.email,
