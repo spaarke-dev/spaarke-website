@@ -1,0 +1,123 @@
+/**
+ * Copy for the legal fee calculator (/tools/legal-fee-calculator).
+ *
+ * `page`, `providerDescriptions`, `sections`, `flags`, `notes` and `cta` are
+ * the build brief's own words: do not reword them here. `labels` was written
+ * for the build and is listed in its pull request.
+ *
+ * Guardrails (build brief, "Rules for this page"):
+ *  - These are fees law firms charge clients, never Spaarke's own fees. No
+ *    link to Managed Operations pricing or to /services/estimate.
+ *  - The rate check is commercial. It never says "reasonable fee", "compliant"
+ *    or "ethical".
+ *  - Nothing calls the defaults benchmarks or averages.
+ */
+import type { ByAudience } from "@/components/services/audience-types";
+import type { FeeMethod, Flag } from "@/lib/fee-calculator/engine";
+
+export const page: { title: string; headline: ByAudience<string>; intro: ByAudience<string> } = {
+  title: "Legal fee calculator",
+  headline: {
+    firm: "What should your firm charge when technology does more of the work?",
+    corporate: "What should you pay when technology does more of the work?",
+  },
+  intro: {
+    firm: "Compare a traditional firm, a tech-led firm and an AI-native firm on the same matter. See the fee, the cost behind it and the margin that remains.",
+    corporate:
+      "Compare a traditional firm, a tech-led firm and an AI-native firm on the same matter. See the fee, what it pays for and whether the hourly rate is supported.",
+  },
+};
+
+/** By provider id. A provider added in the configuration shows without a description. */
+export const providerDescriptions: Record<string, string> = {
+  traditional: "Attorneys do the work and usually bill by the hour.",
+  techLed: "The same kind of firm, with technology doing more of the work and attorneys reviewing it.",
+  aiNative: "A firm built around AI processes, with attorneys supervising.",
+};
+
+export const sections = {
+  charge: "What each provider would charge",
+  hours: "Attorney hours and technology",
+  rate: "Is the hourly rate supported?",
+  made: "How the numbers were made",
+};
+
+export const flags: Record<Flag, string> = {
+  cappedAtValue:
+    "The value of this work is below the capability being applied. The fee is limited to value. Consider a smaller scope or a lighter service.",
+  fixedBelowCost: "The fixed part of the fee does not cover the cost to deliver.",
+  losesMoney: "At least one provider would lose money at this fee.",
+  referenceFromCost: "No market price is available, so the starting price is cost plus a target margin.",
+  noComparable: "No comparable service is available. Value is measured against the client's position today.",
+  costNotEstimated: "Cost has not been estimated for at least one provider.",
+};
+
+export const notes = {
+  illustrative: "Illustrative estimate based on representative assumptions, not a forecast.",
+  footer:
+    "This tool is for general information. It is not legal, financial or pricing advice, and it does not decide whether a fee is reasonable under professional conduct rules. Figures describe fees a law firm might charge its client. They are not Spaarke's fees.",
+  boundary: "The MSO does not practice law, share in your legal fees, or direct legal judgment.",
+};
+
+export const cta = { label: "Start a conversation", href: "/contact" };
+
+export const labels = {
+  matter: "Your matter",
+  matterType: "Matter type",
+  complexity: "Complexity",
+  volume: "Matters like this a year",
+  optional: "If you know them",
+  optionalHint: "Leave a field blank to use the estimate shown in it.",
+  facts: {
+    currentFee: "Current fee or quote, $",
+    quotedRate: "Quoted hourly rate, $",
+    quotedHours: "Quoted hours",
+    knownExtraValue: "Extra value of a better result, $",
+    resultAchievedPct: "Result achieved against target, %",
+  },
+  invalidRequired: "Enter a number, zero or more.",
+  invalidOptional: "Enter a number above zero, or leave this blank.",
+  invalidResult: "Enter a number, zero or more, or leave this blank.",
+  parts: { people: "People", technology: "Technology", risk: "Risk", margin: "Margin" },
+  loss: "Loss",
+  notOffered: "Not offered for this matter type",
+  feeBasis: {
+    hourly: "Billed by the hour",
+    list: "Fixed price from a price list",
+    model: "Priced on capability and value",
+    notOffered: "",
+  } satisfies Record<FeeMethod, string>,
+  knownFee: "The fee you entered",
+  rows: {
+    hours: "Attorney hours",
+    hourlyTotal: "Fee if billed by the hour",
+    cost: "Cost to deliver",
+    technologyShare: "Technology share of cost",
+    feePerHour: "Fee per attorney hour",
+    profitPerHour: "Profit per attorney hour",
+    annualFee: "Annual fees",
+  },
+  measure: "Measure",
+  noRate: "No hourly rate",
+  none: "None",
+  rateExplained: (subject: string) =>
+    `This is a commercial comparison. It takes the ${subject} firm's price for this matter, on capability and on value, and divides it by each provider's attorney hours.`,
+  rateSupports: (range: string, rate: string) => `The work supports ${range} an hour. The hourly rate used here is ${rate}.`,
+  rateRange: (low: string, high: string) => (low === high ? low : `${low} to ${high}`),
+  rateNone: (names: string) => `Not compared, because there is no hourly rate or no fee: ${names}.`,
+  rateStatus: {
+    supported: "Supported",
+    above: (n: string) => `Above by ${n}`,
+    times: (n: string) => `${n} times the supported rate`,
+  },
+  modelMade: (name: string) => `How the ${name} fee was made`,
+  providerMade: (name: string) => `${name}: hours, cost and fee`,
+  copyLink: "Copy a link",
+  copied: "Link copied. It holds the numbers you entered.",
+  copyFailed: "The link could not be copied. Select it here:",
+  linkField: "Link to this matter",
+  linkInvalid: "That link does not match the current matter types, so the saved example is shown.",
+  reset: "Reset",
+  resetDone: "Reset to the saved example.",
+  updated: "Results updated.",
+};

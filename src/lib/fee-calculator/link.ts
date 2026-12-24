@@ -1,0 +1,61 @@
+import type { FeeConfig, MatterInput } from "./engine";
+
+/**
+ * A matter in a link. It goes in the URL fragment, which browsers never send
+ * to the server. The page also takes it out of the address bar before any
+ * analytics script loads (LINK_CAPTURE_SCRIPT), because those read the full URL.
+ */
+const PREFIX = "#m=1&";
+const OPTIONAL = ["currentFee", "quotedRate", "quotedHours", "knownExtraValue", "resultAchievedPct"] as const;
+
+export function encodeMatter(input: MatterInput): string {
+  const q = new URLSearchParams({
+    type: input.matterTypeId,
+    value: String(input.value),
+    sizes: input.sizes.join(","),
+    complexity: input.complexityId,
+    volume: String(input.volumePerYear),
+  });
+  for (const k of OPTIONAL) if (input[k] !== undefined) q.set(k, String(input[k]));
+  return PREFIX + q.toString();
+}
+
+const amount = (s: string | null): number | null => {
+  if (!s) return null;
+  const v = Number(s);
+  return Number.isFinite(v) && v >= 0 ? v : null;
+};
+
+/** Null when the link does not fit the current configuration. */
+export function decodeMatter(hash: string, config: FeeConfig): MatterInput | null {
+  if (!hash.startsWith(PREFIX)) return null;
+  const q = new URLSearchParams(hash.slice(PREFIX.length));
+  const type = config.matterTypes.find((m) => m.active && m.id === q.get("type"));
+  const level = config.complexityLevels.find((c) => c.id === q.get("complexity"));
+  const value = amount(q.get("value"));
+  const volumePerYear = amount(q.get("volume"));
+  const sizes = (q.get("sizes") ?? "").split(",").map(amount);
+  if (!type || !level || value === null || volumePerYear === null) return null;
+  if (sizes.length !== type.sizeMeasures.length || sizes.some((s) => s === null)) return null;
+  const input: MatterInput = { matterTypeId: type.id, value, sizes: sizes as number[], complexityId: level.id, volumePerYear };
+  for (const k of OPTIONAL) {
+    const v = amount(q.get(k));
+    if (v !== null) input[k] = v;
+  }
+  return input;
+}
+
+const HELD = "__feeCalculatorLink";
+
+/** Runs while the page is parsed, before the analytics scripts. */
+export const LINK_CAPTURE_SCRIPT = `(function(){var h=location.hash;if(h.indexOf(${JSON.stringify(PREFIX)})===0){window.${HELD}=h;history.replaceState(history.state,"",location.pathname+location.search)}})()`;
+
+/** The captured link. It stays available, because React may run the reading effect twice in development. */
+export function heldLink(): string {
+  return (window as unknown as Record<string, string | undefined>)[HELD] ?? "";
+}
+
+/** Forget it once the visitor changes something, so coming back to the page does not restore it. */
+export function dropHeldLink(): void {
+  delete (window as unknown as Record<string, string | undefined>)[HELD];
+}
