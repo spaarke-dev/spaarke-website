@@ -1,14 +1,12 @@
 import { calculatePortfolio, exampleInput, type FeeConfig, type MatterInput, type MatterResult, type MatterType, type Provider, type ProviderResult } from "./engine";
 import { activeTypes } from "./explain";
-import { BUNDLED_IN_HOUSE, calculateInHouse, type InHouseResult, type InHouseStart } from "./inhouse";
+import { BUNDLED_IN_HOUSE, calculateInHouse, IN_HOUSE_ID, type InHouseResult, type InHouseStart } from "./inhouse";
 
 /**
  * What the Dashboard shows, arranged from the engine's portfolio. Different
  * matter types run from hundreds of dollars to millions, so types are compared
  * by index or share, never by dollars on one scale.
  */
-export const IN_HOUSE_ID = "in-house";
-
 export interface Filters {
   /** Matter type ids left out. An added type is therefore included without a change here. */
   hidden: string[];

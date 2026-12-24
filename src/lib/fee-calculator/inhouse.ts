@@ -77,7 +77,7 @@ export interface InHouseResult {
 }
 
 /** Not a valid provider id (fees.ts), so it can never be one an admin added. */
-const ID = "(in-house)";
+export const IN_HOUSE_ID = "(in-house)";
 const scale = (l: Linear, pct: number): Linear => ({
   fixed: (l.fixed * pct) / 100,
   perSize: l.perSize.map((r) => (r * pct) / 100),
@@ -92,7 +92,7 @@ export function calculateInHouse(config: FeeConfig, input: MatterInput, fees: Ma
   const baseline = active.find((p) => p.role === "baseline");
   const provider: Provider = {
     ...subject,
-    id: ID,
+    id: IN_HOUSE_ID,
     role: "competitor",
     billingRates: { senior: 0, mid: 0, junior: 0 },
     costRates: { senior: a.senior, mid: a.mid, junior: a.junior },
@@ -109,7 +109,7 @@ export function calculateInHouse(config: FeeConfig, input: MatterInput, fees: Ma
           ...m,
           byProvider: {
             ...m.byProvider,
-            [ID]: {
+            [IN_HOUSE_ID]: {
               ...from,
               feeMethod: "notOffered" as const,
               hours: scale(from.hours, a.hoursPct),
@@ -121,7 +121,7 @@ export function calculateInHouse(config: FeeConfig, input: MatterInput, fees: Ma
         };
       }),
   };
-  const whole = calculateMatter(own, input).providers.find((p) => p.providerId === ID)!;
+  const whole = calculateMatter(own, input).providers.find((p) => p.providerId === IN_HOUSE_ID)!;
 
   const priced = [baseline, subject].flatMap((p) => {
     const fee = p && fees.providers.find((r) => r.providerId === p.id)?.fee;

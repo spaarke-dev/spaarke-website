@@ -6,7 +6,7 @@ import bundled from "@/lib/fee-calculator/config.default.json";
 import { dashboardView, NO_FILTERS } from "@/lib/fee-calculator/dashboard";
 import { calculatePortfolio, exampleInput, type FeeConfig } from "@/lib/fee-calculator/engine";
 import { money } from "@/lib/fee-calculator/format";
-import { calculateInHouse } from "@/lib/fee-calculator/inhouse";
+import { calculateInHouse, IN_HOUSE_ID } from "@/lib/fee-calculator/inhouse";
 import { decodeMatter } from "@/lib/fee-calculator/link";
 import { Dashboard } from "./Dashboard";
 import { Frame } from "./Frame";
@@ -35,7 +35,7 @@ describe("Dashboard view", () => {
     const expected: Record<string, string> = {};
     portfolio.matters.forEach((m, i) => {
       for (const r of m.providers) expected[`${m.matterTypeId}:${r.providerId}`] = money(r.fee!);
-      expected[`${m.matterTypeId}:in-house`] = money(calculateInHouse(cfg, inputs[i], m).total);
+      expected[`${m.matterTypeId}:${IN_HOUSE_ID}`] = money(calculateInHouse(cfg, inputs[i], m).total);
     });
     expect(Object.keys(expected)).toHaveLength(24);
     for (const audience of ["firm", "corporate"] as const) expect(indexFees(render(cfg, audience))).toEqual(expected);
