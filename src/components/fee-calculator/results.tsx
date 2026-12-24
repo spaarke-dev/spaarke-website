@@ -9,8 +9,8 @@ import { IN_HOUSE_KEYS, IN_HOUSE_MAX, type InHouseChanges, type InHouseResult } 
 import { shareSavings, startingMargin, type Margins } from "@/lib/fee-calculator/margin";
 import { NumberField } from "./NumberField";
 
-const CARD = "border-line bg-surface rounded-3xl border p-5 sm:p-6";
-const H2 = "font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.015em]";
+export const CARD = "border-line bg-surface rounded-3xl border p-5 sm:p-6";
+export const H2 = "font-display text-fg text-[clamp(22px,2vw,28px)] font-medium tracking-[-0.015em]";
 
 /** `start` is the engine's result. `result` is the same object unless the visitor lowered the margin. */
 export type Row = { provider: Provider; start: ProviderResult; result: ProviderResult };
@@ -422,7 +422,7 @@ export function Workings({
 /** "Tech-led" reads "tech-led" inside a sentence; "AI-native" stays as it is. */
 export const midSentence = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0].toLowerCase() + name.slice(1) : name);
 
-function Summary({ children }: { children: ReactNode }) {
+export function Summary({ children }: { children: ReactNode }) {
   return (
     <summary className="text-fg focus-visible:ring-cta-blue flex min-h-12 cursor-pointer list-none items-center justify-between gap-4 rounded py-2 text-[16px] font-semibold focus-visible:outline-none focus-visible:ring-2 [&::-webkit-details-marker]:hidden">
       {children}

@@ -1,13 +1,33 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { Dashboard } from "@/components/fee-calculator/Dashboard";
+import { Frame } from "@/components/fee-calculator/Frame";
+import { AudienceProvider } from "@/components/services/audience";
+import { isAudience } from "@/components/services/audience-types";
+import { page } from "@/content/fee-calculator";
+import { readPublishedFees } from "@/lib/fee-calculator/published";
+import { trackException } from "@/lib/logger";
+
+export const metadata: Metadata = {
+  title: page.title,
+  description: page.intro.firm,
+  // Not in the menu, the sitemap or search until the owner approves the launch.
+  robots: { index: false, follow: false },
+};
 
 type Props = { searchParams: Promise<{ audience?: string | string[] }> };
 
-/**
- * The tool's main address. It forwards to the Calculator, with a temporary
- * redirect, until the Dashboard view exists and takes this place.
- */
-export default async function LegalFeeCalculator({ searchParams }: Props) {
-  const { audience } = await searchParams;
-  const q = typeof audience === "string" ? `?${new URLSearchParams({ audience })}` : "";
-  redirect(`/tools/legal-fee-calculator/calculator${q}`);
+export default async function DashboardPage({ searchParams }: Props) {
+  const raw = (await searchParams).audience;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  const fromUrl = isAudience(value);
+  const { config, inHouse } = await readPublishedFees((error, source) =>
+    trackException(error, { area: "fee-calculator-config", source }),
+  );
+  return (
+    <AudienceProvider initial={fromUrl ? value : "firm"} fromUrl={fromUrl}>
+      <Frame view="dashboard">
+        <Dashboard config={config} inHouseStart={inHouse} />
+      </Frame>
+    </AudienceProvider>
+  );
 }

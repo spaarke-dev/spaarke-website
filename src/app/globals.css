@@ -133,6 +133,12 @@
   --color-fee-outside: #1B8AA8;
   --color-fee-panel: #EBF2FF;
   --color-fee-alert: #B3261E;
+  /* Providers on the Dashboard: the tech-led firm in the brand color, the
+     others neutral. In-house is striped, because it is a cost and not a fee.
+     Every bar is also labeled by name. */
+  --color-fee-subject: #4060DC;
+  --color-fee-baseline: #3D475C;
+  --color-fee-competitor: #8590A3;
 
   /* ===== v2 spacing tokens ===== */
   --spacing-shell-x: clamp(24px, 6vw, 120px);
