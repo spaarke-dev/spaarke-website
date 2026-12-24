@@ -1,0 +1,2029 @@
+{
+ "schemaVersion": 1,
+ "version": "2026-12-24.1",
+ "currency": "USD",
+ "complexityLevels": [
+  {
+   "id": "low",
+   "label": "Low",
+   "factor": 0.8
+  },
+  {
+   "id": "standard",
+   "label": "Standard",
+   "factor": 1
+  },
+  {
+   "id": "high",
+   "label": "High",
+   "factor": 1.3
+  },
+  {
+   "id": "veryHigh",
+   "label": "Very high",
+   "factor": 1.6
+  }
+ ],
+ "providers": [
+  {
+   "id": "traditional",
+   "name": "Traditional",
+   "shortName": "Traditional",
+   "order": 1,
+   "active": true,
+   "role": "baseline",
+   "billingRates": {
+    "senior": 1000,
+    "mid": 600,
+    "junior": 300
+   },
+   "costRates": {
+    "senior": 310,
+    "mid": 270,
+    "junior": 90
+   },
+   "assistiveAiPerHour": 0,
+   "tokenPricePerMillion": 0,
+   "platform": {
+    "annualSpend": 0,
+    "serviceSharePct": 0,
+    "unitsPerYear": 0
+   }
+  },
+  {
+   "id": "techLed",
+   "name": "Traditional tech-led",
+   "shortName": "Tech-led",
+   "order": 2,
+   "active": true,
+   "role": "subject",
+   "billingRates": {
+    "senior": 1000,
+    "mid": 600,
+    "junior": 300
+   },
+   "costRates": {
+    "senior": 310,
+    "mid": 270,
+    "junior": 90
+   },
+   "assistiveAiPerHour": 4,
+   "tokenPricePerMillion": 5,
+   "platform": {
+    "annualSpend": 5000000,
+    "serviceSharePct": 60,
+    "unitsPerYear": 10000
+   }
+  },
+  {
+   "id": "aiNative",
+   "name": "AI-native",
+   "shortName": "AI-native",
+   "order": 3,
+   "active": true,
+   "role": "competitor",
+   "billingRates": {
+    "senior": 0,
+    "mid": 0,
+    "junior": 0
+   },
+   "costRates": {
+    "senior": 260,
+    "mid": 260,
+    "junior": 60
+   },
+   "assistiveAiPerHour": 0,
+   "tokenPricePerMillion": 5,
+   "platform": {
+    "annualSpend": 3000000,
+    "serviceSharePct": 80,
+    "unitsPerYear": 20000
+   }
+  }
+ ],
+ "matterTypes": [
+  {
+   "id": "nda",
+   "name": "NDA review",
+   "description": "Review and markup of one non-disclosure agreement.",
+   "order": 1,
+   "active": true,
+   "valueLabel": "Value of the underlying deal, $",
+   "sizeMeasures": [
+    {
+     "id": "pages",
+     "label": "Pages"
+    },
+    {
+     "id": "rounds",
+     "label": "Negotiation rounds"
+    }
+   ],
+   "example": {
+    "value": 250000,
+    "sizes": [
+     5,
+     1
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 300
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 70,
+    "perSize": [
+     18,
+     40
+    ],
+    "pctOfValue": 0
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "provider",
+    "providerId": "aiNative"
+   },
+   "otherProviderPrice": {
+    "fixed": 100,
+    "perSize": [
+     20,
+     50
+    ],
+    "pctOfValue": 0
+   },
+   "value": {
+    "gainPct": 0,
+    "lossAvoidedPct": 0.4,
+    "timePct": 0,
+    "certaintyPct": 0,
+    "attributionPct": 60,
+    "confidencePct": 60,
+    "sharePct": 20,
+    "taper": {
+     "enabled": false,
+     "startsAt": 250000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 25,
+    "atRiskPct": 0
+   },
+   "capabilityWeights": {
+    "expertise": 10,
+    "knowledge": 30,
+    "success": 20,
+    "technology": 40
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 0.3,
+      "perSize": [
+       0.1,
+       0.4
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 10,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.002
+     },
+     "listPrice": {
+      "fixed": 150,
+      "perSize": [
+       40,
+       100
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.1,
+      "knowledge": 1.1,
+      "success": 1.1,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 80
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 0.1,
+      "perSize": [
+       0.02,
+       0.1
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 50,
+      "perSize": [
+       20,
+       50
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0.02,
+      "perSize": [
+       0.004,
+       0.01
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 10,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.002
+     },
+     "listPrice": {
+      "fixed": 80,
+      "perSize": [
+       20,
+       40
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.1,
+      "knowledge": 1.3,
+      "success": 1.1,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "list",
+     "hours": {
+      "fixed": 0.03,
+      "perSize": [
+       0.005,
+       0.045
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 100,
+      "perSize": [
+       40,
+       100
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0.1,
+      "perSize": [
+       0.02,
+       0.05
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 10,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.002
+     },
+     "listPrice": {
+      "fixed": 60,
+      "perSize": [
+       20,
+       40
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.3,
+      "success": 1.1,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 90
+    }
+   }
+  },
+  {
+   "id": "cre-lease",
+   "name": "Commercial real estate lease",
+   "description": "Review and negotiation of one commercial lease for the tenant.",
+   "order": 2,
+   "active": true,
+   "valueLabel": "Total rent over the term, $",
+   "sizeMeasures": [
+    {
+     "id": "pages",
+     "label": "Pages"
+    },
+    {
+     "id": "rounds",
+     "label": "Negotiation rounds"
+    }
+   ],
+   "example": {
+    "value": 2000000,
+    "sizes": [
+     60,
+     2
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 12
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 1000,
+    "perSize": [
+     60,
+     500
+    ],
+    "pctOfValue": 0.05
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "other"
+   },
+   "otherProviderPrice": {
+    "fixed": 800,
+    "perSize": [
+     70,
+     500
+    ],
+    "pctOfValue": 0.05
+   },
+   "value": {
+    "gainPct": 1,
+    "lossAvoidedPct": 1.2,
+    "timePct": 0,
+    "certaintyPct": 0.3,
+    "attributionPct": 60,
+    "confidencePct": 60,
+    "sharePct": 20,
+    "taper": {
+     "enabled": false,
+     "startsAt": 2000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 35,
+    "atRiskPct": 10
+   },
+   "capabilityWeights": {
+    "expertise": 25,
+    "knowledge": 30,
+    "success": 20,
+    "technology": 25
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 3,
+      "perSize": [
+       0.2,
+       2.5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 20,
+      "mid": 50,
+      "junior": 30
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 100,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 3000,
+      "perSize": [
+       120,
+       800
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.1,
+      "success": 1.1,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 90
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 1.5,
+      "perSize": [
+       0.06,
+       1.2
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 20,
+      "mid": 50,
+      "junior": 30
+     },
+     "tokensThousands": {
+      "fixed": 500,
+      "perSize": [
+       40,
+       400
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0.5,
+      "perSize": [
+       0.02,
+       0.15
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 100,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 1500,
+      "perSize": [
+       80,
+       500
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.3,
+      "success": 1.1,
+      "technology": 1.3
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "list",
+     "hours": {
+      "fixed": 0.5,
+      "perSize": [
+       0.025,
+       0.5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 20,
+      "mid": 50,
+      "junior": 30
+     },
+     "tokensThousands": {
+      "fixed": 1000,
+      "perSize": [
+       80,
+       800
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 1,
+      "perSize": [
+       0.05,
+       0.5
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 150,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 400,
+      "perSize": [
+       35,
+       300
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.1,
+      "success": 0.9,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 75
+    }
+   }
+  },
+  {
+   "id": "mna",
+   "name": "M&A transaction",
+   "description": "Sell-side legal work on one private company sale.",
+   "order": 3,
+   "active": true,
+   "valueLabel": "Deal value, $",
+   "sizeMeasures": [
+    {
+     "id": "documents",
+     "label": "Data room documents"
+    },
+    {
+     "id": "agreements",
+     "label": "Main agreements to negotiate"
+    }
+   ],
+   "example": {
+    "value": 60000000,
+    "sizes": [
+     2000,
+     5
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 1
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 60000,
+    "perSize": [
+     30,
+     12000
+    ],
+    "pctOfValue": 0.3
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "other"
+   },
+   "otherProviderPrice": {
+    "fixed": 50000,
+    "perSize": [
+     30,
+     12000
+    ],
+    "pctOfValue": 0.3
+   },
+   "value": {
+    "gainPct": 1.3,
+    "lossAvoidedPct": 0,
+    "timePct": 0,
+    "certaintyPct": 0.45,
+    "attributionPct": 70,
+    "confidencePct": 80,
+    "sharePct": 30,
+    "taper": {
+     "enabled": false,
+     "startsAt": 60000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 50,
+    "atRiskPct": 20
+   },
+   "capabilityWeights": {
+    "expertise": 35,
+    "knowledge": 30,
+    "success": 20,
+    "technology": 15
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 200,
+      "perSize": [
+       0.15,
+       50
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 40,
+      "mid": 40,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 3000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.4,
+      "knowledge": 1.1,
+      "success": 1.2,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 90
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 150,
+      "perSize": [
+       0.05,
+       40
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 40,
+      "mid": 40,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 200000,
+      "perSize": [
+       200,
+       80000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 20,
+      "perSize": [
+       0.025,
+       6
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 3000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.4,
+      "knowledge": 1.2,
+      "success": 1.2,
+      "technology": 1.1
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 75,
+      "perSize": [
+       0.025,
+       25
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 40,
+      "mid": 40,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 400000,
+      "perSize": [
+       400,
+       160000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 60,
+      "perSize": [
+       0.08,
+       16
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 8000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.02
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.1,
+      "success": 0.8,
+      "technology": 1.5
+     },
+     "valueDeliveredPct": 70
+    }
+   }
+  },
+  {
+   "id": "litigation",
+   "name": "Litigation",
+   "description": "Defense of one commercial claim through trial.",
+   "order": 4,
+   "active": true,
+   "valueLabel": "Realistic loss if the case is lost, $",
+   "sizeMeasures": [
+    {
+     "id": "documentsK",
+     "label": "Documents to review, thousands"
+    },
+    {
+     "id": "witnesses",
+     "label": "Witnesses and experts"
+    }
+   ],
+   "example": {
+    "value": 14000000,
+    "sizes": [
+     200,
+     12
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 2
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 160000,
+    "perSize": [
+     2000,
+     25000
+    ],
+    "pctOfValue": 2.5
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "other"
+   },
+   "otherProviderPrice": {
+    "fixed": 200000,
+    "perSize": [
+     2500,
+     37500
+    ],
+    "pctOfValue": 2.5
+   },
+   "value": {
+    "gainPct": 0,
+    "lossAvoidedPct": 15,
+    "timePct": 0,
+    "certaintyPct": 0,
+    "attributionPct": 70,
+    "confidencePct": 70,
+    "sharePct": 25,
+    "taper": {
+     "enabled": false,
+     "startsAt": 14000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 50,
+    "atRiskPct": 30
+   },
+   "capabilityWeights": {
+    "expertise": 35,
+    "knowledge": 15,
+    "success": 35,
+    "technology": 15
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 600,
+      "perSize": [
+       6,
+       50
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 45,
+      "mid": 45,
+      "junior": 10
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 12000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.2
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.3,
+      "knowledge": 1.1,
+      "success": 1.2,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 90
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 500,
+      "perSize": [
+       3,
+       50
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 45,
+      "mid": 45,
+      "junior": 10
+     },
+     "tokensThousands": {
+      "fixed": 360000,
+      "perSize": [
+       12000,
+       20000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 30,
+      "perSize": [
+       0.3,
+       5
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 12000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.2
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.3,
+      "knowledge": 1.1,
+      "success": 1.2,
+      "technology": 1.2
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 320,
+      "perSize": [
+       1.5,
+       40
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 45,
+      "mid": 45,
+      "junior": 10
+     },
+     "tokensThousands": {
+      "fixed": 720000,
+      "perSize": [
+       24000,
+       40000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 80,
+      "perSize": [
+       1.2,
+       15
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 32000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.2
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1,
+      "success": 0.8,
+      "technology": 1.5
+     },
+     "valueDeliveredPct": 70
+    }
+   }
+  },
+  {
+   "id": "employment",
+   "name": "Employment claim",
+   "description": "Defense of one employee claim, from agency charge through settlement.",
+   "order": 5,
+   "active": true,
+   "valueLabel": "Realistic exposure, $",
+   "sizeMeasures": [
+    {
+     "id": "documents",
+     "label": "Documents to review"
+    },
+    {
+     "id": "witnesses",
+     "label": "Witnesses"
+    }
+   ],
+   "example": {
+    "value": 300000,
+    "sizes": [
+     800,
+     4
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 10
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 8000,
+    "perSize": [
+     20,
+     2500
+    ],
+    "pctOfValue": 2
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "other"
+   },
+   "otherProviderPrice": {
+    "fixed": 9000,
+    "perSize": [
+     22,
+     2600
+    ],
+    "pctOfValue": 2
+   },
+   "value": {
+    "gainPct": 0,
+    "lossAvoidedPct": 20,
+    "timePct": 0,
+    "certaintyPct": 0,
+    "attributionPct": 70,
+    "confidencePct": 60,
+    "sharePct": 25,
+    "taper": {
+     "enabled": false,
+     "startsAt": 300000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 40,
+    "atRiskPct": 15
+   },
+   "capabilityWeights": {
+    "expertise": 35,
+    "knowledge": 20,
+    "success": 30,
+    "technology": 15
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 20,
+      "perSize": [
+       0.05,
+       6
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 30,
+      "mid": 50,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 800,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.5
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.1,
+      "success": 1.1,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 90
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 14,
+      "perSize": [
+       0.02,
+       5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 30,
+      "mid": 50,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 5000,
+      "perSize": [
+       30,
+       3000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 2,
+      "perSize": [
+       0.006,
+       0.8
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 800,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.5
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.2,
+      "success": 1.1,
+      "technology": 1.2
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 8,
+      "perSize": [
+       0.01,
+       3.5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 30,
+      "mid": 50,
+      "junior": 20
+     },
+     "tokensThousands": {
+      "fixed": 10000,
+      "perSize": [
+       60,
+       6000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 5,
+      "perSize": [
+       0.02,
+       2
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 1500,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.5
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1,
+      "success": 0.8,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 70
+    }
+   }
+  },
+  {
+   "id": "patent",
+   "name": "Patent application",
+   "description": "Drafting and filing one US non-provisional application. Excludes government fees.",
+   "order": 6,
+   "active": true,
+   "valueLabel": "Value of the protected product, $",
+   "sizeMeasures": [
+    {
+     "id": "claims",
+     "label": "Claims"
+    },
+    {
+     "id": "figures",
+     "label": "Figures"
+    }
+   ],
+   "example": {
+    "value": 5000000,
+    "sizes": [
+     20,
+     8
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 20
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 3000,
+    "perSize": [
+     200,
+     200
+    ],
+    "pctOfValue": 0.028
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "provider",
+    "providerId": "aiNative"
+   },
+   "otherProviderPrice": {
+    "fixed": 4000,
+    "perSize": [
+     250,
+     250
+    ],
+    "pctOfValue": 0.028
+   },
+   "value": {
+    "gainPct": 1.5,
+    "lossAvoidedPct": 0,
+    "timePct": 0,
+    "certaintyPct": 0,
+    "attributionPct": 50,
+    "confidencePct": 50,
+    "sharePct": 20,
+    "taper": {
+     "enabled": false,
+     "startsAt": 5000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 35,
+    "atRiskPct": 0
+   },
+   "capabilityWeights": {
+    "expertise": 35,
+    "knowledge": 25,
+    "success": 25,
+    "technology": 15
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 12,
+      "perSize": [
+       0.6,
+       0.75
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 10,
+      "mid": 40,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 300,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.01
+     },
+     "listPrice": {
+      "fixed": 5000,
+      "perSize": [
+       350,
+       300
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.1,
+      "success": 1.1,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 90
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 4,
+      "perSize": [
+       0.2,
+       0.25
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 10,
+      "mid": 40,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 2000,
+      "perSize": [
+       150,
+       250
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 1,
+      "perSize": [
+       0.1,
+       0.125
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 300,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.01
+     },
+     "listPrice": {
+      "fixed": 4000,
+      "perSize": [
+       250,
+       250
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.2,
+      "success": 1.1,
+      "technology": 1.3
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "list",
+     "hours": {
+      "fixed": 1,
+      "perSize": [
+       0.05,
+       0.0625
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 10,
+      "mid": 40,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 4000,
+      "perSize": [
+       300,
+       500
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 4,
+      "perSize": [
+       0.4,
+       0.5
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 500,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.01
+     },
+     "listPrice": {
+      "fixed": 3000,
+      "perSize": [
+       200,
+       250
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.2,
+      "success": 0.9,
+      "technology": 1.5
+     },
+     "valueDeliveredPct": 80
+    }
+   }
+  },
+  {
+   "id": "contract-review",
+   "name": "Contract review",
+   "description": "Review and negotiation of one customer agreement.",
+   "order": 7,
+   "active": false,
+   "valueLabel": "Contract value, $",
+   "sizeMeasures": [
+    {
+     "id": "pages",
+     "label": "Pages"
+    },
+    {
+     "id": "rounds",
+     "label": "Negotiation rounds"
+    }
+   ],
+   "example": {
+    "value": 1000000,
+    "sizes": [
+     30,
+     1
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 200
+   },
+   "referenceSource": "market",
+   "referencePrice": {
+    "fixed": 200,
+    "perSize": [
+     14,
+     30
+    ],
+    "pctOfValue": 0
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "provider",
+    "providerId": "aiNative"
+   },
+   "otherProviderPrice": {
+    "fixed": 250,
+    "perSize": [
+     15,
+     50
+    ],
+    "pctOfValue": 0
+   },
+   "value": {
+    "gainPct": 0,
+    "lossAvoidedPct": 0.73,
+    "timePct": 0,
+    "certaintyPct": 0,
+    "attributionPct": 60,
+    "confidencePct": 70,
+    "sharePct": 20,
+    "taper": {
+     "enabled": false,
+     "startsAt": 1000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 25,
+    "atRiskPct": 10
+   },
+   "capabilityWeights": {
+    "expertise": 20,
+    "knowledge": 30,
+    "success": 20,
+    "technology": 30
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "hourly",
+     "hours": {
+      "fixed": 0.5,
+      "perSize": [
+       0.1,
+       0.5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 20,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.003
+     },
+     "listPrice": {
+      "fixed": 300,
+      "perSize": [
+       20,
+       100
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.2,
+      "success": 1.1,
+      "technology": 0.8
+     },
+     "valueDeliveredPct": 80
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 0.3,
+      "perSize": [
+       0.015,
+       0.25
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 300,
+      "perSize": [
+       20,
+       300
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0.09,
+      "perSize": [
+       0.006,
+       0.03
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 20,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.003
+     },
+     "listPrice": {
+      "fixed": 200,
+      "perSize": [
+       14,
+       30
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.2,
+      "knowledge": 1.4,
+      "success": 1.1,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "list",
+     "hours": {
+      "fixed": 0.06,
+      "perSize": [
+       0.003,
+       0.1
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 600,
+      "perSize": [
+       60,
+       600
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0.3,
+      "perSize": [
+       0.02,
+       0.1
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 15,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.003
+     },
+     "listPrice": {
+      "fixed": 100,
+      "perSize": [
+       9,
+       30
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.3,
+      "success": 1.1,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 90
+    }
+   }
+  },
+  {
+   "id": "portfolio-monitoring",
+   "name": "Contract portfolio monitoring",
+   "description": "Year-round risk monitoring of a contract portfolio. No comparable service.",
+   "order": 8,
+   "active": false,
+   "valueLabel": "Total value of the contracts, $",
+   "sizeMeasures": [
+    {
+     "id": "contracts",
+     "label": "Contracts"
+    },
+    {
+     "id": "units",
+     "label": "Business units"
+    }
+   ],
+   "example": {
+    "value": 100000000,
+    "sizes": [
+     1500,
+     3
+    ],
+    "complexityId": "standard",
+    "volumePerYear": 1
+   },
+   "referenceSource": "cost",
+   "referencePrice": {
+    "fixed": 0,
+    "perSize": [
+     0,
+     0
+    ],
+    "pctOfValue": 0
+   },
+   "targetMarginPct": 35,
+   "alternative": {
+    "kind": "none"
+   },
+   "otherProviderPrice": {
+    "fixed": 0,
+    "perSize": [
+     0,
+     0
+    ],
+    "pctOfValue": 0
+   },
+   "value": {
+    "gainPct": 0,
+    "lossAvoidedPct": 0.4,
+    "timePct": 0.05,
+    "certaintyPct": 0.15,
+    "attributionPct": 60,
+    "confidencePct": 50,
+    "sharePct": 30,
+    "taper": {
+     "enabled": false,
+     "startsAt": 100000000,
+     "exponent": 0.6
+    }
+   },
+   "terms": {
+    "method": "combined",
+    "valueParticipationPct": 50,
+    "atRiskPct": 10
+   },
+   "capabilityWeights": {
+    "expertise": 15,
+    "knowledge": 35,
+    "success": 15,
+    "technology": 35
+   },
+   "byProvider": {
+    "traditional": {
+     "feeMethod": "notOffered",
+     "hours": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1,
+      "success": 1,
+      "technology": 1
+     },
+     "valueDeliveredPct": 0
+    },
+    "techLed": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 10,
+      "perSize": [
+       0.01,
+       5
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 50000,
+      "perSize": [
+       400,
+       50000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 6,
+      "perSize": [
+       0.01,
+       3
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 2000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.003
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1.1,
+      "knowledge": 1.2,
+      "success": 1,
+      "technology": 1.2
+     },
+     "valueDeliveredPct": 100
+    },
+    "aiNative": {
+     "feeMethod": "model",
+     "hours": {
+      "fixed": 5,
+      "perSize": [
+       0.006,
+       2
+      ],
+      "pctOfValue": 0
+     },
+     "mix": {
+      "senior": 0,
+      "mid": 50,
+      "junior": 50
+     },
+     "tokensThousands": {
+      "fixed": 150000,
+      "perSize": [
+       800,
+       50000
+      ],
+      "pctOfValue": 0
+     },
+     "platformUnits": {
+      "fixed": 15,
+      "perSize": [
+       0.02,
+       5
+      ],
+      "pctOfValue": 0
+     },
+     "risk": {
+      "fixed": 2000,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0.003
+     },
+     "listPrice": {
+      "fixed": 0,
+      "perSize": [
+       0,
+       0
+      ],
+      "pctOfValue": 0
+     },
+     "capability": {
+      "expertise": 1,
+      "knowledge": 1.1,
+      "success": 1,
+      "technology": 1.4
+     },
+     "valueDeliveredPct": 90
+    }
+   }
+  }
+ ]
+}

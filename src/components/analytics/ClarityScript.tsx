@@ -6,12 +6,13 @@ import { usePathname } from "next/navigation";
 
 /**
  * Paths that never load Clarity or any session recording: the investor pages
- * (investor raise FR-05). They are reached by a personal link, so Clarity
- * normally never starts in an investor's tab.
+ * (investor raise FR-05), reached by a personal link, so Clarity normally
+ * never starts in an investor's tab; and the legal fee calculator, where a
+ * recording would capture the figures a visitor enters and their results.
  */
 export function isUnrecordedPath(pathname: string | null): boolean {
   if (!pathname) return false;
-  return pathname === "/investor" || pathname.startsWith("/investor/") || pathname.startsWith("/i/") || pathname.startsWith("/email/");
+  return pathname === "/investor" || pathname.startsWith("/investor/") || pathname.startsWith("/i/") || pathname.startsWith("/email/") || pathname.startsWith("/tools/legal-fee-calculator");
 }
 
 type ClarityWindow = Window & { clarity?: (...args: unknown[]) => void };
@@ -21,10 +22,10 @@ export function ClarityScript() {
   const id = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID;
   const hidden = isUnrecordedPath(pathname);
 
-  // An investor can leave their page for a public one (which starts Clarity in
-  // this document) and come back with the client router. Not rendering the
+  // A visitor can leave one of these pages for a public one (which starts
+  // Clarity in this document) and come back with the client router. Not rendering the
   // script then does not stop the recorder already running, so stop it and
-  // reload: the fresh document is a private route and never starts Clarity.
+  // reload: the fresh document is an unrecorded route and never starts Clarity.
   useEffect(() => {
     if (!hidden) return;
     const w = window as ClarityWindow;

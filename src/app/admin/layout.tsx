@@ -19,6 +19,7 @@ const NAV: { label: string; href: string; ready: boolean }[] = [
   { label: "Mailboxes", href: "/admin/mailboxes", ready: true },
   { label: "Import", href: "/admin/import", ready: true },
   { label: "Email footer", href: "/admin/email-footer", ready: true },
+  { label: "Fee calculator", href: "/admin/fee-calculator", ready: true },
 ];
 
 // Shown only to admins with the investor role (investor raise FR-22).

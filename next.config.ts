@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // and every deploy failed. scripts/copy-standalone-assets.mjs adds what is
   // served or read by path: .next/static, public and content/blog.
   output: "standalone",
+  // Written into the bundle at build time, so a preview cannot be told it is
+  // live by an app setting (src/lib/fee-calculator/environment.ts).
+  env: { FEE_CONFIG_ENV: process.env.FEE_CONFIG_ENV ?? "" },
   experimental: {
     optimizePackageImports: ["@fluentui/react-icons"],
   },

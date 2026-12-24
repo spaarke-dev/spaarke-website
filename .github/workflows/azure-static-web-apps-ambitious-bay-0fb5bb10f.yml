@@ -48,6 +48,10 @@ jobs:
         # which is the switch to reach for if spend runs away.
         env:
           INSIGHTS_ENABLED: "true"
+          # Which fee table this build may use: the live one for main, a table
+          # of their own for pull request previews. See
+          # src/lib/fee-calculator/environment.ts.
+          FEE_CONFIG_ENV: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'live' }}
           # The pages that render a captcha are statically generated, so the site
           # key has to be here and not only in the app settings. Without it the
           # widget never renders, the token is always empty, and the assistant
