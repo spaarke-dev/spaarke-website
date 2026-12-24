@@ -63,7 +63,12 @@ export type PlausibleEventName =
   // A contact request with a reason that starts qualification (MLO,
   // platform evaluation, design partner, accelerator). Props: reason, node,
   // audience. The disposition is recorded in review, not on the site.
-  | "Qualification Requested";
+  | "Qualification Requested"
+  // The legal fee calculator. `view` is the view's name, `type` a configured
+  // matter type id. Never an input, a result, a name or a note.
+  | "Fee Calculator View Opened"
+  | "Fee Calculator Matter Type Selected"
+  | "Fee Calculator CTA";
 
 export type PlausibleProps = Record<string, string | number | boolean>;
 
